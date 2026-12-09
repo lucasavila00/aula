@@ -2,10 +2,10 @@ import { defineProject } from "@beff/aula";
 import { theme } from "../theme.ts";
 
 export default defineProject({
+  id: "bad",
   music: false,
-  title: "Wip",
+  title: "Bad",
   theme,
-  draft: true,
-  lexicon: { "also bad": { say: "no" } },
+  lexicon: { "two words": { say: "no" } },
   chapters: [],
 });

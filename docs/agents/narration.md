@@ -103,6 +103,7 @@ Use `pronounce` only for a word whose reading changes with the context. `pronoun
 import { defineChapter, defineProject, paragraph, pronounce, say } from "@beff/aula";
 
 const pipes = defineChapter({
+  id: "why-lead-pipes-failed",
   heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
   metaphor: "a pipe under a street",
   camera: "push-in",
@@ -133,6 +134,7 @@ import { defineProject } from "@beff/aula";
 import { lexicon, theme } from "example-kit";
 
 export default defineProject({
+  id: "inside-the-rust-engine",
   title: "Inside the Rust Engine",
   music: { seed: "inside-the-rust-engine" },
   theme,

@@ -1,7 +1,7 @@
 // The worker pool on worker threads (#938): tasks of any kind, run at the same time, a module
 // loaded once for each worker, errors with their stack, the end of every thread at close, and the
 // rules of a worker that dies (#807: the tests of the old check pool, with fake worker threads).
-// The check of a playlist project on a worker matches a fresh `aula check` process.
+// The check of a video of a series on a worker matches a fresh `aula check` process.
 import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -24,8 +24,8 @@ import { run as runProcess } from "./process.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CLI = fileURLToPath(new URL("cli.ts", import.meta.url));
-const FIRST = path.join(ROOT, "examples/playlist/01-start-here");
-const SECOND = path.join(ROOT, "examples/playlist/02-next-steps");
+const FIRST = path.join(ROOT, "examples/series/01-start-here");
+const SECOND = path.join(ROOT, "examples/series/02-next-steps");
 
 const tasks = (name: string): URL => new URL(`fixtures/pool-tasks/${name}.ts`, import.meta.url);
 const MEET = nodeTask<typeof barrier.meet>(tasks("barrier"), "meet");
@@ -138,8 +138,14 @@ test(
       const freshFirst = await freshCheck(capabilities, FIRST, json);
       const freshSecond = await freshCheck(capabilities, SECOND, json);
       const pool = testPool(1);
-      const first = await pool.run(CHECK, { cwd: ROOT, projectFolder: FIRST, json, includeDrafts: false });
-      const second = await pool.run(CHECK, { cwd: ROOT, projectFolder: SECOND, json, includeDrafts: false });
+      const first = await pool.run(CHECK, { cwd: ROOT, folder: FIRST, name: "start-here", json, includeDrafts: false });
+      const second = await pool.run(CHECK, {
+        cwd: ROOT,
+        folder: SECOND,
+        name: "next-steps",
+        json,
+        includeDrafts: false,
+      });
       expect(first.ok).toBe(true);
       expect(second.ok).toBe(true);
       // Compare the printed text: a worker may keep a pretty JSON block as one string.

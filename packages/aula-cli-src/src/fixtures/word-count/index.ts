@@ -4,6 +4,7 @@ import spoken from "./spoken.ts";
 import { theme } from "../errors/theme.ts";
 
 export default defineProject({
+  id: "word-count",
   music: false,
   title: "Word counts",
   theme,

@@ -36,7 +36,7 @@ async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
 }
 const out: string[] = [];
 for (const chapter of errors.chapters) {
-  const alone = defineProject({ music: false, title: "Errors", theme, chapters: [chapter] });
+  const alone = defineProject({ id: "errors", music: false, title: "Errors", theme, chapters: [chapter] });
   const read = readChapter(alone, 1, { host: h });
   const result =
     read.value === undefined

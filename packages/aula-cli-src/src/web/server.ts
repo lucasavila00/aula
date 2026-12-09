@@ -22,7 +22,7 @@
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula-core/errors";
@@ -204,7 +204,6 @@ export async function serve(
    * the page at the site's `aula-assets/`. It watches the folder of each media file. */
   const make = async (): Promise<SiteFiles> => {
     const files = await siteFiles(capabilities, options.root, await resolve(), {
-      title: basename(options.root),
       base: null,
       hosts: "site",
       copyAssets: false,

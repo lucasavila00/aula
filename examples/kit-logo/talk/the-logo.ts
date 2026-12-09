@@ -1,6 +1,7 @@
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "the-logo-of-a-kit",
   heading: "The logo of a kit",
   metaphor: "a stamp that each card carries.",
   camera: "off",

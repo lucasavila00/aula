@@ -1,6 +1,7 @@
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "spoken-words",
   heading: "Spoken words",
   metaphor: "a square",
   camera: "off",

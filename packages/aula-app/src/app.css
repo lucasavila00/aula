@@ -89,7 +89,9 @@
   nav ol ol {
     padding: 0 0 0 var(--aula-space-3);
   }
-  nav h2 {
+  nav h2,
+  nav h3,
+  nav h4 {
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
@@ -102,6 +104,16 @@
     font-variant-numeric: tabular-nums;
   }
   nav button.on .number {
+    color: inherit;
+  }
+  /* The id of a video, under its title: two videos can have one title. */
+  nav .id {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--aula-page-fg-2);
+  }
+  nav button.on .id {
     color: inherit;
   }
   nav button {

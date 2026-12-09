@@ -3,6 +3,7 @@ import { theme } from "example-kit";
 import equityAsAFormula from "./equity-as-a-formula.ts";
 
 export default defineProject({
+  id: "equity-formula",
   music: false,
   title: "Equity Formula",
   theme,

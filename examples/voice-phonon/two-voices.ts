@@ -9,6 +9,7 @@ const bar = (width: number) =>
     .moveTo([width / 2 - 3, 0]);
 
 export default defineChapter({
+  id: "a-voice-that-reads-text",
   heading: "A voice that reads text",
   metaphor: "a bar that grows with the words.",
   camera: "off",

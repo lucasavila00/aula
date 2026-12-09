@@ -1,6 +1,7 @@
 import { m, defineChapter, embed, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "a-clip-between-says",
   heading: "A clip between says",
   metaphor: "a square that waits while a clip plays.",
   camera: "breathe",

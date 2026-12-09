@@ -21,6 +21,7 @@ const wave = () =>
     .setStroke("#EBB24C", { width: 3 });
 
 export default defineChapter({
+  id: "lines-into-a-wave",
   heading: "Lines into a wave",
   metaphor: "a column of lines",
   camera: "off",

@@ -63,6 +63,7 @@ function frames(played: Card): Seen[] {
   };
   const chapters = [1, 2, 3, 4].map((i) =>
     defineChapter({
+      id: `chapter-${String(i)}`,
       heading: i === 3 ? LONG : `Chapter ${i}`,
       metaphor: "a sheet",
       camera: "off",
@@ -70,7 +71,7 @@ function frames(played: Card): Seen[] {
     }),
   );
   // The default theme: the project gives none.
-  const project = defineProject({ music: false, title: "Gaps", card: watched, chapters });
+  const project = defineProject({ id: "gaps", music: false, title: "Gaps", card: watched, chapters });
   const texts = [1, 2, 3, 4].map((i) => {
     const read = readChapter(project, i);
     if (read.value === undefined) throw new Error(`chapter ${i} did not read`);

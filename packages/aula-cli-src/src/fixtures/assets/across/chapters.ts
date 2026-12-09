@@ -1,8 +1,9 @@
 import { asset, defineChapter, m, paragraph, say, show, type AssetPath } from "@beff/aula";
 import { framed } from "./helpers/framed.ts";
 
-const chapter = (heading: string, file: () => AssetPath) =>
+const chapter = (id: string, heading: string, file: () => AssetPath) =>
   defineChapter({
+    id,
     heading,
     metaphor: "a frame on a wall.",
     camera: "off",
@@ -15,7 +16,7 @@ const chapter = (heading: string, file: () => AssetPath) =>
     ],
   });
 
-export const asAsset = chapter("An asset", () => asset("./pictures/p.png"));
-export const asString = chapter("A string", () => "pictures/p.png");
+export const asAsset = chapter("an-asset", "An asset", () => asset("./pictures/p.png"));
+export const asString = chapter("a-string", "A string", () => "pictures/p.png");
 const missing = asset("./pictures/missing.png");
-export const madeElsewhere = chapter("Made elsewhere", () => missing);
+export const madeElsewhere = chapter("made-elsewhere", "Made elsewhere", () => missing);

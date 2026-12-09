@@ -5,6 +5,7 @@ const words = Array.from({ length: 4200 }, () => "word").join(" ");
 const long = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
 
 export default defineChapter({
+  id: "long",
   heading: "Long",
   metaphor: "a page",
   camera: "off",

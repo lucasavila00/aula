@@ -211,6 +211,7 @@ Every command prints problems in one format: JS errors, engine rules, kit findin
 import { defineChapter, say } from "@beff/aula";
 
 export default defineChapter({
+  id: "say-first",
   heading: "Say first",
   metaphor: "a sheet",
   camera: "off",

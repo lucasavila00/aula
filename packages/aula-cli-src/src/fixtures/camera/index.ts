@@ -9,6 +9,7 @@ import pushIn from "./push-in.ts";
 import { theme } from "../errors/theme.ts";
 
 export default defineProject({
+  id: "camera",
   music: false,
   title: "Camera modes",
   theme,

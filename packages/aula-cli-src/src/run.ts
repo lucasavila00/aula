@@ -21,62 +21,62 @@ export const USAGE = `\
 aula: storyboard-first narrated aula videos.
 
 <folder> is the root: the path you pass. . means the current folder.
-A project folder (index.ts / defineProject) is a list of one; a playlist
-folder is its subprojects. Drafts are skipped unless --include-drafts.
-check, web and site run on that list; preview, export, script and timeline
-need exactly one project after filtering; tokens takes no folder.
-<chapter> is a chapter id such as 01-double-the-side. title is not a
-chapter argument. The title card is the first scene of the video. It shows
-the project title from defineProject({ music: false, title }). A check or preview of the
-whole project includes the title card.
+Each command reads <folder>/index.ts and nothing else: its default export
+is one video (defineProject) or a series (defineSeries: its videos and
+nested series, in order). Drafts are skipped unless --include-drafts.
+check, web and site run on every video; preview, export, script and
+timeline need one video: on a series, give --video <id>. tokens takes no
+folder.
+<chapter> is a chapter name NN-<id>, such as 01-double-the-side, from the
+id of the chapter. title is not a chapter argument. The title card is the
+first scene of the video. It shows the title from defineProject({ title }).
+A check or preview of the whole video includes the title card.
 Each chapter module holds its script, storyboard notes and animations;
 messages name its lines (file:line:col).
 
 aula check <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]
                                           every check, with no narration and no frames, and
                                           a note for each word whose reading is not clear;
-                                          finds the projects in the folder; skips draft:
-                                          true unless --include-drafts; a playlist prints
-                                          progress and a short summary on stderr, and checks
-                                          projects at the same time up to the CPU count with
-                                          a pool of long-lived check workers;
+                                          checks each video of the folder in order; skips
+                                          draft: true unless --include-drafts; a series
+                                          prints progress and a short summary on stderr, and
+                                          checks videos at the same time up to the CPU count
+                                          with a pool of long-lived check workers;
                                           --json prints each result as one JSON object
-aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts] [--voice <voice>]
+aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts]
+                            [--voice <voice>]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
-aula export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts] [--voice <voice>]
+aula export <folder> <file.mp4> [--video <id>] [--srt <file.srt>] [--include-drafts]
+                                [--voice <voice>]
                                           the video to send: narrated in this run, H.264 at
                                           1280x720 and 60 fps and AAC-LC at 48 kHz, 256 kb/s,
                                           mono, with the captions as a subtitle track;
                                           --srt also writes the captions to that SRT
                                           file; needs ffmpeg
 aula web <folder> [--port N] [--host H] [--include-drafts]
-                                          the web app for a project folder (index.ts) or a
-                                          playlist folder; do not point it at a monorepo root
-                                          that also holds kits; skips draft: true unless
+                                          the web app of the videos of the folder; skips
+                                          draft: true unless
                                           --include-drafts; the page narrates in the
                                           browser; --host defaults to 127.0.0.1 (use
                                           0.0.0.0 to listen on all interfaces)
-aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts] [--copy-assets]
-                         [--voice <voice>]
-                                          a website of a project or playlist folder (same as
-                                          aula web; do not point it at a monorepo root that
-                                          also holds kits; skips draft: true unless
-                                          --include-drafts): the folder's files with the
-                                          packages they import, and the web app, as plain
-                                          files in <out> for any static host; --title is the
-                                          site's title (default: the folder's name); --base
-                                          pins the site to a base path such as /aula/
-                                          (default: it works at any path); --copy-assets
-                                          puts the voice files and the music stems that the
-                                          projects use in the site, so it needs no host of
-                                          aula (default: the page loads them from aula's
-                                          hosts); --voice is the voice of "Use
-                                          recommended" in the player
-aula script <folder> [<chapter> ...] [--include-drafts] [--voice <voice>]
+aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]
+                                          a website of the videos of the folder (same as
+                                          aula web; skips draft: true unless
+                                          --include-drafts): the files that index.ts imports
+                                          with their packages, and the web app, as plain
+                                          files in <out> for any static host; the title is
+                                          the title of index.ts; --base pins the site to a
+                                          base path such as /aula/ (default: it works at any
+                                          path); --copy-assets puts the voice files and the
+                                          music stems that the videos use in the site, so it
+                                          needs no host of aula (default: the page loads them
+                                          from aula's hosts)
+aula script <folder> [<chapter> ...] [--video <id>] [--include-drafts] [--voice <voice>]
                                           the review script: each chapter with its length,
                                           each spoken beat and what is on screen
-aula timeline <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]
+aula timeline <folder> [<chapter> ...] [--video <id>] [--json] [--include-drafts]
+                                 [--voice <voice>]
                                           print the metaphor and camera mode of each
                                           chapter, each say and move with its line,
                                           second and note (agent view), and the pace of
@@ -87,8 +87,8 @@ aula tokens                           Kokoro v1.0's token ids of texts, for trai
                                           stdin, writes {"id"?, "batches": [{"phonemes",
                                           "ids"}]} on stdout, one batch per model run
 
---voice picks the narrator of the run (default: the project's recommendedNarrator, else
-aula-voice). A check with another voice than aula-voice also checks the timeline of aula-voice:
+--voice picks the narrator of the run (default: the video's recommendedNarrator, else the
+one of the nearest series above it that gives one, else aula-voice). A check with another voice than aula-voice also checks the timeline of aula-voice:
 a page that cannot run the voice plays aula-voice.
 
 Errors make the exit code 1. Warnings do not change it.`;
@@ -105,7 +105,7 @@ export interface Args {
 const VALUED: Readonly<Record<string, { what: string; number: boolean }>> = {
   "--port": { what: "a port number", number: true },
   "--host": { what: "a host", number: false },
-  "--title": { what: "a title", number: false },
+  "--video": { what: "the id of a video", number: false },
   "--base": { what: "a base path", number: false },
   "--srt": { what: "an SRT file path", number: false },
   "--voice": { what: "a voice", number: false },
@@ -141,11 +141,11 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   check: ["--json", "--include-drafts", "--voice"],
   web: ["--port", "--host", "--include-drafts"],
-  site: ["--title", "--base", "--include-drafts", "--copy-assets", "--voice"],
-  preview: ["--include-drafts", "--voice"],
-  export: ["--srt", "--include-drafts", "--voice"],
-  script: ["--include-drafts", "--voice"],
-  timeline: ["--json", "--include-drafts", "--voice"],
+  site: ["--base", "--include-drafts", "--copy-assets"],
+  preview: ["--video", "--include-drafts", "--voice"],
+  export: ["--video", "--srt", "--include-drafts", "--voice"],
+  script: ["--video", "--include-drafts", "--voice"],
+  timeline: ["--video", "--json", "--include-drafts", "--voice"],
 };
 
 /** True for the help command. */
@@ -154,7 +154,7 @@ export const isHelp = (command: string | undefined): boolean =>
 
 /** Shared missing-folder error: every command that takes a folder uses this path. */
 function missingFolder(): never {
-  throw wrongArgument("missing <folder>: the project folder, which has index.ts");
+  throw wrongArgument("missing <folder>: the folder of an index.ts (a video or a series)");
 }
 
 /** The number of arguments after the project folder of each project command: `[min, max]`. */
@@ -293,37 +293,30 @@ export function webOptions(
   };
 }
 
-/** The options of `site`: the folder and the output folder (absolute), the title
- * (default: the name of the folder), the base path (null: the site works at any path),
- * `--include-drafts` and `--copy-assets`. */
+/** The options of `site`: the folder and the output folder (absolute), the base path (null: the
+ * site works at any path), `--include-drafts` and `--copy-assets`. */
 export function siteOptions(
   cwd: string,
   args: Args,
 ): {
   folder: string;
   out: string;
-  title: string;
   base: string | null;
   includeDrafts: boolean;
   copyAssets: boolean;
-  voice: Voice | undefined;
 } {
   const [folder, out, ...more] = args.positional;
   if (folder === undefined || out === undefined || more.length > 0)
     throw wrongArgument("aula site takes a folder and an output folder", "run `aula help` for the usage");
-  const title = args.values.get("--title");
   const base = args.values.get("--base");
   if (typeof base === "string" && !(base.startsWith("/") && base.endsWith("/")))
     throw wrongArgument(`--base ${base} must start and end with /`, "for example --base /aula/");
-  const root = path.resolve(cwd, folder);
   return {
-    folder: root,
+    folder: path.resolve(cwd, folder),
     out: path.resolve(cwd, out),
-    title: typeof title === "string" ? title : path.basename(root),
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),
     copyAssets: args.flags.has("--copy-assets"),
-    voice: voiceOption(args.values),
   };
 }
 

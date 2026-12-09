@@ -27,6 +27,7 @@ const theme: Theme = {
 // their still is after them, not 1.5 seconds in.
 test("the still of a move is just before the next move", () => {
   const chapter = defineChapter({
+    id: "tiles",
     heading: "Tiles",
     metaphor: "the floor",
     camera: "off",
@@ -44,7 +45,7 @@ test("the still of a move is just before the next move", () => {
       show`the floor dims``25%`,
     ],
   });
-  const project = defineProject({ music: false, title: "Floors", theme, chapters: [chapter] });
+  const project = defineProject({ id: "floors", music: false, title: "Floors", theme, chapters: [chapter] });
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const estimate = estimateNarration(narrationScript({ title: "Floors" }, [text])[1] ?? []);
@@ -65,12 +66,16 @@ test("the still of a move is just before the next move", () => {
 // starts at frame 120. The still of the first move is frame 119, the last frame before it.
 test("the still of a move is the frame before the next move starts in the drawing", () => {
   const chapter = defineChapter({
+    id: "grid",
     heading: "Grid",
     metaphor: "the floor",
     camera: "off",
     rows: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
-  const { value: text } = readChapter(defineProject({ music: false, title: "Grid", theme, chapters: [chapter] }), 1);
+  const { value: text } = readChapter(
+    defineProject({ id: "grid", music: false, title: "Grid", theme, chapters: [chapter] }),
+    1,
+  );
   if (text === undefined) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
@@ -106,11 +111,13 @@ test("the still of a move is the frame before the next move starts in the drawin
 // as the renderer's review still there (the frame with the guide of the safe area).
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
   const project = defineProject({
+    id: "pixels",
     music: false,
     title: "Pixels",
     theme,
     chapters: [
       defineChapter({
+        id: "pixels",
         heading: "Pixels",
         metaphor: "a square",
         camera: "off",

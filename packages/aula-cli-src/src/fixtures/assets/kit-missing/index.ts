@@ -5,4 +5,11 @@ import { defineProject } from "@beff/aula";
 import { missingLogo } from "asset-error-kit";
 import { theme } from "../../errors/theme.ts";
 
-export default defineProject({ music: false, title: "A missing kit file", theme, card: missingLogo, chapters: [] });
+export default defineProject({
+  id: "kit-missing",
+  music: false,
+  title: "A missing kit file",
+  theme,
+  card: missingLogo,
+  chapters: [],
+});

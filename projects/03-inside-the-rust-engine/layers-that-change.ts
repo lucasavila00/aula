@@ -64,6 +64,7 @@ function pathIcon(i: number, bend = 0): m.Mobject {
 const first = (i: number): Look => ({ dx: 0, bright: i >= 3, bend: 0 });
 
 export default defineChapter({
+  id: "layers-that-change",
   heading: "Layers that change",
   metaphor:
     "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node, with amber keyframe dots only where its look changes.",

@@ -20,6 +20,7 @@ const theme: Theme = {
 // hundredths of a second.
 test("the estimated narration pauses after each cue as the narration does", () => {
   const chapter = defineChapter({
+    id: "a-bank",
     heading: "A bank",
     metaphor: "the sheet",
     camera: "off",
@@ -32,7 +33,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
       show`a deposits block slides in``25%`(() => {}),
     ],
   });
-  const project = defineProject({ music: false, title: "Banks", theme, chapters: [chapter] });
+  const project = defineProject({ id: "banks", music: false, title: "Banks", theme, chapters: [chapter] });
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");

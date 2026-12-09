@@ -8,6 +8,7 @@ import { paragraph } from "./paragraph.ts";
  * its own say: the paragraph checks run when the chapter is checked. */
 function findings(...moves: OpenMove[]): string[] {
   const chapter = defineChapter({
+    id: "a-run",
     heading: "A run",
     metaphor: "the balance sheet",
     camera: "off",
@@ -16,7 +17,7 @@ function findings(...moves: OpenMove[]): string[] {
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });
-  const project = defineProject({ music: false, title: "A run", theme, chapters: [chapter] });
+  const project = defineProject({ id: "a-run", music: false, title: "A run", theme, chapters: [chapter] });
   return checkChapter(project, 1).diagnostics.map((d) => d.message);
 }
 

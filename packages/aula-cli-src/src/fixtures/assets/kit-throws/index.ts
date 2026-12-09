@@ -5,4 +5,11 @@ import { defineProject } from "@beff/aula";
 import { throwing } from "asset-error-kit";
 import { theme } from "../../errors/theme.ts";
 
-export default defineProject({ music: false, title: "A card that throws", theme, card: throwing, chapters: [] });
+export default defineProject({
+  id: "kit-throws",
+  music: false,
+  title: "A card that throws",
+  theme,
+  card: throwing,
+  chapters: [],
+});

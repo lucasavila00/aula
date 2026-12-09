@@ -1,6 +1,7 @@
 import { defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "row-in-a-move",
   heading: "Row in a move",
   metaphor: "a sheet",
   camera: "off",

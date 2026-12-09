@@ -13,6 +13,7 @@ import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
 
 export default defineChapter({
+  id: "double-the-side",
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",
@@ -42,7 +43,7 @@ export default defineChapter({
 });
 ```
 
-The module has imports, plain constants (source paths, numbers) and one `export default defineChapter({ heading, metaphor, camera, rows })`.
+The module has imports, plain constants (source paths, numbers) and one `export default defineChapter({ id, heading, metaphor, camera, rows })`.
 
 - A chapter imports `m`, `defineChapter` and the rows (`paragraph`, `say`, `show`) from `@beff/aula`. It also imports its kit and its own components as ordinary modules.
 - `camera` is the camera mode of the chapter: how the camera moves the picture while the chapter plays. Each chapter chooses one. Refer to [Camera modes](#camera-modes).
@@ -73,7 +74,7 @@ The `theme` of the project gives their colours and text sizes. The card gives th
 
 | Call | Description |
 | --- | --- |
-| `defineChapter({ heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
+| `defineChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
 | `paragraph(notes?, check?, { lead }?)` | Starts a paragraph: one narration cue and one visual idea. `notes`, `check` and `lead` are for kits and frameworks. Refer to [Paragraphs](#paragraphs). |
 | ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, reading)`: one word that the narrator reads differently. The narrator speaks it; accessibility subtitles (the captions of the exported MP4 and the web captions) show the written words. A `say` can also be the `heading` of `defineChapter` or the `title` of `defineProject`, and then the cards show its written text. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |

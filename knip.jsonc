@@ -10,13 +10,13 @@
     "sccache"
   ],
   "workspaces": {
-    // A command takes the project folder: no module imports a project module. In examples, a
-    // project can be in a section: a folder of project folders (playlist/).
+    // A command takes a folder and reads its index.ts: a video, or a series that imports its
+    // videos. A video folder runs alone too, and a series can nest a series (series/).
     "projects": {
-      "entry": ["*/index.ts"]
+      "entry": ["index.ts", "*/index.ts"]
     },
     "examples": {
-      "entry": ["*/index.ts", "*/*/index.ts"]
+      "entry": ["index.ts", "*/index.ts", "*/*/index.ts"]
     },
     "packages/dev-scripts": {
       // The root package.json and .oxlintrc.json run these files by their paths.
@@ -59,19 +59,19 @@
       // worker loads each one by the URL of its task (`taskRef`), and the test tasks too. The
       // resolve hook is registered by URL from
       // load-user.ts (`module.register`), not imported as a module.
-      // check-playlist fixtures: check-playlist.test.ts copies the folder by path; no module
-      // imports those project files.
+      // The check-series fixture: check-series.test.ts checks the folder by its path. Its
+      // 04-unlisted video is in no series: the test shows that a series lists only its imports.
       "entry": [
         "src/pool-worker.ts",
         "src/*-task.ts",
         "src/fixtures/pool-tasks/*.ts",
         "src/aula-resolve-hook.ts",
-        "src/fixtures/check-playlist/*/index.ts",
+        "src/fixtures/check-series/index.ts",
+        "src/fixtures/check-series/04-unlisted/index.ts",
         // The asset fixtures that a test loads by its folder path (the kit errors: the test
         // installs kit-src/ in node_modules of the fixture first).
         "src/fixtures/assets/*/index.ts",
         "src/fixtures/assets/kit-src/card.js",
-        "src/fixtures/check-playlist/theme.ts",
         // The site of the web tests' offline.spec.ts: `aula site` builds it by its folder path.
         "src/fixtures/offline-site/index.ts"
       ],

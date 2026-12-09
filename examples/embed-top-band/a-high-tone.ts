@@ -1,6 +1,7 @@
 import { m, defineChapter, embed, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "a-high-tone",
   heading: "A high tone",
   metaphor: "a square that waits while a high tone plays.",
   camera: "off",

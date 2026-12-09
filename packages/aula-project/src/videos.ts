@@ -924,11 +924,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (projects._tag === "Left") return projects;
         return {
           _tag: "Right",
-          right: projects.right.map(({ name, title, section }) => ({
-            name,
-            title,
-            ...(section === undefined ? {} : { section }),
-          })),
+          right: projects.right.map(({ name, title, sections }) => ({ name, title, sections: [...sections] })),
         };
       },
       watch: (name, watcher) => {

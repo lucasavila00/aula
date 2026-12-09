@@ -1,12 +1,12 @@
-// The project of a command: @beff/aula-project loads it, with an esbuild load that remaps
-// `@beff/aula` to this CLI's public entries. Each command takes the path of the project folder.
-// The CLI entry loads the project one time, and the commands take its `ProjectDefinition`.
+// The videos of a command: @beff/aula-project loads the `index.ts` of its folder, with a load that
+// remaps `@beff/aula` to this CLI's public entries. The CLI entry loads it one time, and the
+// commands take the `ProjectDefinition` of a video.
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ProjectDefinition } from "@beff/aula-core";
+import type { ProjectDefinition, SeriesDefinition } from "@beff/aula-core";
 import type { Host } from "@beff/aula-core/run";
-import { host as nodeHost, loadProject as load } from "@beff/aula-project/node";
+import { host as nodeHost, loadIndex as index, loadProject as load } from "@beff/aula-project/node";
 import type { FsCapability } from "./capabilities.ts";
 import { loadUserModule } from "./load-user.ts";
 
@@ -33,4 +33,16 @@ export function loadProject(
   only: readonly string[] = [],
 ): Promise<ProjectDefinition> {
   return load(capabilities, loadUserModule(), root, folder, only, [SELF]);
+}
+
+/** Imports the `index.ts` of `folder` (an absolute path): a video or a series. Throws Problems for
+ * a folder with no `index.ts`, a wrong export, or an import failure in another chapter when `only`
+ * names chapters. */
+export function loadIndex(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  folder: string,
+  only: readonly string[] = [],
+): Promise<ProjectDefinition | SeriesDefinition> {
+  return index(capabilities, loadUserModule(), root, folder, only, [SELF]);
 }

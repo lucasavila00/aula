@@ -23,7 +23,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = defineProject({ music: false, title: "Marks", theme, chapters: [], card });
+  const project = defineProject({ id: "marks", music: false, title: "Marks", theme, chapters: [], card });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

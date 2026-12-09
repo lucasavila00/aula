@@ -1,6 +1,7 @@
 import { defineChapter, embed, m, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "a-subfolder",
   heading: "A subfolder",
   metaphor: "a drawer in a desk.",
   camera: "off",

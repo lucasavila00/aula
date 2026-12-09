@@ -13,10 +13,9 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { DEFAULT_VOICE, m, renderChapter, type ProjectDefinition, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, m, renderChapter, seriesVideos, type ProjectDefinition, type Voice } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
-import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
 import {
   bedName,
   iso639Code,
@@ -54,7 +53,6 @@ import {
   pictureStills,
   previewJobs,
   previewTargets,
-  Problems,
   scriptView,
   targetChapters,
   timedChapter,
@@ -78,7 +76,6 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { nodeTree } from "./bundler.ts";
 import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
@@ -87,7 +84,7 @@ import { nodeTask } from "./pool-node.ts";
 import type * as checkModule from "./check-task.ts";
 import { attempt, type Pool } from "@beff/aula-project/pool";
 import { tempFolder } from "./temp.ts";
-import { host, loadProject } from "./project.ts";
+import { host, loadIndex } from "./project.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -311,7 +308,7 @@ export async function check(
   return checked.errors === 0;
 }
 
-/** The total time of a playlist check, for the summary line on stderr. */
+/** The total time of a series check, for the summary line on stderr. */
 function checkElapsed(ms: number): string {
   const seconds = Math.max(0, ms) / 1000;
   if (seconds < 60) return `${seconds.toFixed(1)}s`;
@@ -320,17 +317,17 @@ function checkElapsed(ms: number): string {
   return `${minutes}m ${rest}s`;
 }
 
-/** One progress line before a project of a playlist check (stderr). */
+/** One progress line before a project of a series check (stderr). */
 function checkProgressLine(index: number, total: number, label: string): string {
   return `checking ${String(index)}/${String(total)} ${label}`;
 }
 
-/** The short summary after a playlist check (stderr). */
+/** The short summary after a series check (stderr). */
 function checkSummaryLine(passed: number, failed: number, skipped: number, ms: number): string {
   return `${String(passed)} passed, ${String(failed)} failed, ${String(skipped)} skipped, ${checkElapsed(ms)}`;
 }
 
-/** One project's captured check: its exit sense and the stdout lines to print in playlist order. */
+/** One project's captured check: its exit sense and the stdout lines to print in the order of the series. */
 interface CheckSlot {
   ok: boolean;
   lines: readonly string[];
@@ -347,7 +344,7 @@ async function checkCaptured(
   voice?: Voice,
 ): Promise<CheckSlot> {
   const lines: string[] = [];
-  // Capture stdout for ordered playlist printing: a fresh log bag, not the parent's.
+  // Capture stdout for printing in order: a fresh log bag, not the parent's.
   const nested = Capabilities.extend(
     capabilities,
     Capabilities.create<LogCapability>({
@@ -367,23 +364,22 @@ const CHECK = nodeTask<typeof checkModule.check>(
   "check",
 );
 
-/** The check of one project of a playlist on the worker pool. A task whose worker stopped is a
- * failed check with the reason; a pool that failed stops the check of the playlist. */
+/** The check of one video of a series on the worker pool. A task whose worker stopped is a
+ * failed check with the reason; a pool that failed stops the check of the series. */
 async function checkTask(pool: Pool, job: checkModule.CheckJob): Promise<CheckSlot> {
   const ran = await attempt(pool.run(CHECK, job));
   if (ran._tag === "Left") return { ok: false, lines: [`error: ${ran.left.message}`], skipped: false };
   return { ...ran.right, skipped: false };
 }
 
-/** `aula check <folder>`: finds the projects in `folder` the same way as `aula web` /
- * `aula site`, skips drafts unless `includeDrafts`, loads each project with `loadProject`,
- * prints each result, and is false when any fail. Chapters need a list of one project.
- * A playlist (more than one listed project) prints progress and a short summary on stderr, and
- * checks projects at the same time up to `env.parallelism`. With `pool`, each project of a playlist
- * is a check task on the worker pool (check-task.ts: the engine and the narrator load once for each
- * worker); without `pool` (tests), checks share this process. Results print in playlist order. A
- * check task that fails (its worker stopped) is a failed project; a pool that fails stops the
- * check. */
+/** `aula check <folder>`: checks the videos of the `index.ts` of `folder` (a video, or a series in
+ * the order of its `sections`), skips drafts unless `includeDrafts`, prints each result, and is
+ * false when any fail. Chapters need one video. A series of more than one video prints progress
+ * and a short summary on stderr, and checks videos at the same time up to `env.parallelism`. With
+ * `pool`, each video of a series is a check task on the worker pool (check-task.ts: the engine and
+ * the narrator load once for each worker); without `pool` (tests), checks share this process.
+ * Results print in the order of the series. A check task that fails (its worker stopped) is a
+ * failed video; a pool that fails stops the check. */
 export async function checkRoot(
   capabilities: Capabilities<ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability>,
   cwd: string,
@@ -394,39 +390,16 @@ export async function checkRoot(
   pool?: Pool,
   voice?: Voice,
 ): Promise<boolean> {
-  const tree = nodeTree(capabilities, folder);
-  const listed = await projectModules(tree, path.basename(folder));
-  if (listed._tag === "Left") throw new Problems(listed.left);
-  if (listed.right.length === 0) throw new Error(NO_PROJECT_MESSAGE);
-
-  type Entry = { label: string; projectFolder: string; project: ProjectDefinition };
-  const loaded: Entry[] = [];
-  for (const mod of listed.right) {
-    const projectFolder = mod.module === "index.ts" ? folder : path.join(folder, path.dirname(mod.module));
-    const label = mod.module === "index.ts" ? path.basename(folder) : path.dirname(mod.module);
-    // Pass chapters only when the root lists one project, so a broken other chapter keeps the
-    // "stopped by an error in …" message.
-    const project = await loadProject(capabilities, cwd, projectFolder, listed.right.length === 1 ? only : []);
-    loaded.push({ label, projectFolder, project });
-  }
-
-  const projects: Entry[] = [];
-  for (const entry of loaded) {
-    if (!(entry.project.draft && !includeDrafts)) projects.push(entry);
-  }
-  // No project left after drafts: skip the chapter rules and still print progress for a playlist.
-  if (projects.length > 0) {
-    if (projects.length !== 1 && only.length > 0) {
-      throw wrongArgument(
-        "aula check takes chapters only when the folder gives one project",
-        "pass a project folder, or omit the chapters to check every listed project",
-      );
-    }
-    if (listed.right.length !== 1 && projects.length === 1 && only.length > 0) {
-      const entry = projects[0];
-      if (entry === undefined) throw new Error("checkRoot: missing project after draft filter");
-      entry.project = await loadProject(capabilities, cwd, entry.projectFolder, only);
-    }
+  const loaded = seriesVideos(await loadIndex(capabilities, cwd, folder, only)).videos.map(({ project }) => ({
+    label: project.id,
+    project,
+  }));
+  const projects = loaded.filter((each) => includeDrafts || !each.project.draft);
+  if (projects.length > 1 && only.length > 0) {
+    throw wrongArgument(
+      "aula check takes chapters only when the folder gives one video",
+      "pass the folder of one video, or omit the chapters to check every video",
+    );
   }
 
   // Progress lines only when the root lists more than one project, so a single-project run
@@ -456,12 +429,12 @@ export async function checkRoot(
   };
 
   const jobs = loaded.map((entry, index) => ({ entry, index }));
-  // One project, or a playlist on one CPU: keep the in-process path (one engine). A playlist on
+  // One video, or a series on one CPU: keep the in-process path (one engine). A series on
   // more CPUs gives its projects to the worker pool, so each core can work.
   const limit = progress ? Math.max(1, capabilities.env.parallelism) : 1;
   const tasks = progress && limit > 1 ? pool : undefined;
   await parallel(jobs, limit, async ({ entry, index }) => {
-    // Print progress before the await so start order stays playlist order on one thread.
+    // Print progress before the await so start order stays the order of the series on one thread.
     if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
     if (entry.project.draft && !includeDrafts) {
       slots[index] = { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true };
@@ -473,7 +446,8 @@ export async function checkRoot(
         ? await checkCaptured(capabilities, cwd, entry.project, only, json, voice)
         : await checkTask(tasks, {
             cwd,
-            projectFolder: entry.projectFolder,
+            folder,
+            name: entry.label,
             json,
             includeDrafts: entry.project.draft,
             ...(voice === undefined ? {} : { voice }),

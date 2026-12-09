@@ -60,6 +60,7 @@ import { theme } from "example-kit";
 import doubleTheSide from "./double-the-side.ts";
 
 export default defineProject({
+  id: "first-video-draft",
   title: "First Video (draft)",
   music: { seed: "first-video" },
   theme,
@@ -78,6 +79,7 @@ Write the script and the storyboard notes first, with no animation code. Each ``
 import { defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "double-the-side",
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",

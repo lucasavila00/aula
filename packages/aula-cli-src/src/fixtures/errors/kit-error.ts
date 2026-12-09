@@ -3,6 +3,7 @@ import { defineChapter, paragraph, say, show } from "@beff/aula";
 import { thing } from "./thing.ts";
 
 export default defineChapter({
+  id: "kit-error",
   heading: "Kit error",
   metaphor: "a sheet",
   camera: "off",

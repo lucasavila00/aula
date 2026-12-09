@@ -20,10 +20,11 @@ const sentence = (n: number) => `${Array.from({ length: n }, () => "Word").join(
 
 /** The project of one chapter. */
 const project = (chapter: ChapterDefinition, title = "Pipes") =>
-  defineProject({ music: false, title, chapters: [chapter] });
+  defineProject({ id: "video", music: false, title, chapters: [chapter] });
 
 test("each cue has the text of each word for a text voice, and the first word of each sentence", () => {
   const chapter = defineChapter({
+    id: "units",
     heading: "Units",
     metaphor: "a pipe",
     camera: "off",
@@ -60,8 +61,9 @@ test("each cue has the text of each word for a text voice, and the first word of
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", () => {
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
-  const sayLine = 71;
+  const sayLine = 73;
   const chapter = defineChapter({
+    id: "long",
     heading: "Long",
     metaphor: "a pipe",
     camera: "off",
@@ -84,6 +86,7 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
 test("a number counts as its words", () => {
   // "250,000" is five words: "two hundred and fifty thousand".
   const chapter = defineChapter({
+    id: "numbers",
     heading: "Numbers",
     metaphor: "a pipe",
     camera: "off",
@@ -98,7 +101,7 @@ test("a number counts as its words", () => {
 });
 
 test("a title with a sentence over the limit is an error at the defineProject call", () => {
-  const titleLine = 102;
-  const long = defineProject({ music: false, title: sentence(CHUNK_WORDS + 1), chapters: [] });
+  const titleLine = 105;
+  const long = defineProject({ id: "video", music: false, title: sentence(CHUNK_WORDS + 1), chapters: [] });
   expect(checkTitle(long, { host }).map((d) => [d.code, d.location?.line])).toEqual([["sentence-too-long", titleLine]]);
 });

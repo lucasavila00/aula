@@ -147,18 +147,21 @@ test("parallel previews of separate chapters on one project succeed while a thir
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parallel-preview-"));
   const work = workFolder.path;
   const alpha = defineChapter({
+    id: "alpha",
     heading: "Alpha",
     metaphor: "a square",
     camera: "off",
     rows: () => [paragraph(), say`Alpha draws a square.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
   const beta = defineChapter({
+    id: "beta",
     heading: "Beta",
     metaphor: "a circle",
     camera: "off",
     rows: () => [paragraph(), say`Beta draws a circle.`, show`circle``25%`((s) => s.play(m.FadeIn(m.Circle())))],
   });
   const broken = defineChapter({
+    id: "editing",
     heading: "Editing",
     metaphor: "a draft",
     camera: "off",
@@ -166,7 +169,13 @@ test("parallel previews of separate chapters on one project succeed while a thir
       throw new ReferenceError("halfEditedSymbol is not defined");
     },
   });
-  const project = defineProject({ music: false, title: "Parallel", theme, chapters: [alpha, beta, broken] });
+  const project = defineProject({
+    id: "parallel",
+    music: false,
+    title: "Parallel",
+    theme,
+    chapters: [alpha, beta, broken],
+  });
   const outDir = path.join(work, "out");
 
   const runPreview = async (chapter: string) => {
@@ -245,12 +254,13 @@ test("when a module-level error in another chapter stops loading the project, th
 
 test("timeline on a chapter with an unpronounceable paragraph reports the chapter, the text and the line", async () => {
   const silent = defineChapter({
+    id: "silent",
     heading: "Silent",
     metaphor: "a box",
     camera: "off",
     rows: () => [paragraph(), say`...`, show`box``25%`],
   });
-  const project = defineProject({ music: false, title: "Silent", theme, chapters: [silent] });
+  const project = defineProject({ id: "silent", music: false, title: "Silent", theme, chapters: [silent] });
   const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: oneNarrator(realPipelineNarrator([])),

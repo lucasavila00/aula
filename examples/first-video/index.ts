@@ -3,6 +3,7 @@ import { theme } from "example-kit";
 import doubleTheSide from "./double-the-side.ts";
 
 export default defineProject({
+  id: "first-video",
   music: false,
   title: "First Video",
   theme,

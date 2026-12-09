@@ -45,6 +45,7 @@ function handleTag(text: string): m.Mobject {
 }
 
 export default defineChapter({
+  id: "typescript-over-webassembly",
   heading: "TypeScript over WebAssembly",
   metaphor:
     "a wall between two sides: TypeScript at the left in blue, the violet engine at the right; calls cross the wall as arrows, and handles and numbers come back.",
