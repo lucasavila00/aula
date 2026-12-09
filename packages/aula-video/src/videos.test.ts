@@ -842,27 +842,23 @@ describe("the app's build", () => {
     expect(state("demo").building).toBe(false);
   });
 
-  test("a seek back to a dropped chapter draws it at once on its kept clocks, and asks for its speech again", async () => {
-    const { watch, seek, state, rendered, asked, hold, release } = setup({ workers: 4 });
+  test("a seek back to a dropped chapter draws it at once from its kept speech, and asks the narrator for nothing (#1106)", async () => {
+    const { watch, seek, state, rendered, asked } = setup({ workers: 4 });
     watch("demo");
     await settle();
+    // The viewer watches chapter 0 while chapter 1 is made, then clicks the last chapter: chapters
+    // 0 and 1 are outside the kept part (chapter 3 starts at 308 s).
+    expect(heard(state("demo"), 1)).toEqual([true, true, true]);
     seek("demo", { chapter: 3, seconds: 0 });
     await settle();
     expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, true, true]);
     rendered.length = 0;
     asked.length = 0;
-    const one = (SCRIPT[1] ?? []).map((c) => c.text);
-    for (const text of one) hold(text);
-    seek("demo", { chapter: 0, seconds: 0 });
+    // Back to chapter 1: its drawing is made again, with the speech of each cue in it.
+    seek("demo", { chapter: 1, seconds: 0 });
     await settle();
-    // Chapters 0 and 1 are drawn before their speech comes, with silence at each cue.
-    expect(rendered.map(([index]) => index)).toEqual([0, 1]);
-    expect(asked).toEqual(["Title.", "One.", "A one.", "A two."]);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
-    expect(heard(state("demo"), 1)).toEqual([false, false, false]);
-    for (const text of one) release(text);
-    await settle();
-    expect(heard(state("demo"), 0)).toEqual([true]);
+    expect(asked).toEqual([]);
+    expect(rendered.map(([index]) => index)).toEqual([1]);
     expect(heard(state("demo"), 1)).toEqual([true, true, true]);
     expect(state("demo").building).toBe(false);
   });
@@ -884,11 +880,11 @@ describe("the app's build", () => {
     await settle();
     expect(state("demo").building).toBe(false);
     // Back to chapter 1: "A one." came when chapter 1 was out of the kept part (chapter 3 starts at
-    // 308 s), so the build kept its clock alone. The chapter is drawn on it, and the narrator
-    // speaks it again.
+    // 308 s), and the build kept its speech. The chapter is drawn with it, and the narrator does
+    // not speak it again.
     seek("demo", { chapter: 1, seconds: 0 });
     await settle();
-    expect(spoken.filter((text) => text === "A one.")).toEqual(["A one.", "A one."]);
+    expect(spoken.filter((text) => text === "A one.")).toEqual(["A one."]);
     expect(heard(state("demo"), 1)).toEqual([true, true, true]);
   });
   test("a seek while the loop waits for a speech: the loop starts again in the new window (#805)", async () => {
@@ -1151,9 +1147,9 @@ describe("the video on demand", () => {
     expect(spoken).toContain(held);
   });
 
-  test("memory: 5 minutes later, the chapters more than 30 s before have no drawing and no speech; a seek back makes them again", async () => {
+  test("memory: 5 minutes later, the chapters more than 30 s before have no drawing; a seek back draws them again from their kept speech", async () => {
     const video = longVideo(80);
-    const { watch, seek, state, asked, hold, drained } = setup({ video, workers: 4 });
+    const { watch, seek, state, asked, drained } = setup({ video, workers: 4 });
     watch("demo");
     await settle();
     for (let at = 1; at <= 300; at++) {
@@ -1164,15 +1160,15 @@ describe("the video on demand", () => {
     const behind = done.timeline.flatMap((_, i) => ((done.timeline[i + 1]?.start ?? done.duration) < 270 ? [i] : []));
     expect(behind.length).toBeGreaterThan(30);
     expect(behind.filter((i) => done.chapters[i] !== undefined)).toEqual([]);
-    // A seek back to chapter 0: it is drawn on its kept clocks before its speech comes again.
+    // A seek back to chapter 0: it is drawn at once with its kept speech, and the narrator gets
+    // no request for it.
     const first = (video.script[0] ?? []).map((c) => c.text);
-    for (const text of first) hold(text);
     const count = asked.length;
     seek("demo", { chapter: 0, seconds: 0 });
     await settle();
-    expect(asked.slice(count, count + 2)).toEqual(first);
+    expect(asked.slice(count).filter((text) => first.includes(text))).toEqual([]);
     expect(state("demo").chapters[0]).toBeDefined();
-    expect(heard(state("demo"), 0)).toEqual([false, false]);
+    expect(heard(state("demo"), 0)).toEqual([true, true]);
   });
 
   test("long chapter: each cue of a chapter of 9 minutes from the cue at the position, then the next chapter, which the window always holds (#1097)", async () => {

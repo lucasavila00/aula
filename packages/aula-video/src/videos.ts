@@ -56,9 +56,10 @@
 //   pool: no cue waits in its queue. The loop looks at the position again before each request, so
 //   a seek needs no cancel. A request in work is not stopped, and it keeps its place in the limit.
 // - The kept part: from `BEHIND_SECONDS` before the position to `KEEP_SECONDS` after it. Each other
-//   chapter loses its drawing, and its cues lose their speech; the build keeps their clocks and
-//   the length of the chapter. A seek back draws the chapter at once on its clocks, and asks for
-//   its speech again (a voice gives the same speech for the same words: `onClock` checks it).
+//   chapter loses its drawing and the mixed sounds of its cues. The build keeps the speech and the
+//   clock of each cue that it made, for the open video and voice, and the length of the chapter:
+//   speech is slow to make and small (#1106). A seek back draws the chapter at once from them, and
+//   asks the narrator for nothing.
 //
 // The build does not measure the chapters outside the window: a chapter has the length of the
 // engine's estimate from the text (`estimateNarration`) until it is drawn. A drawn chapter keeps
@@ -213,9 +214,8 @@ function hashParts(parts: readonly (string | Uint8Array)[]): string {
 /** What the build keeps of one cue, by its key. */
 interface Kept {
   timing: Timing;
-  /** Its speech, while a chapter of the kept part has the cue. Outside the kept part, the build
-   * keeps only the clock. */
-  speech?: Speech | undefined;
+  /** Its speech. The build keeps it for the open video and voice, also outside the kept part. */
+  speech: Speech;
   /** Its sound at each place where it was published, by the waits inside it (as JSON): so a new
    * drawing with the same place gives the same samples. */
   sounds: Map<string, Float32Array<ArrayBuffer>>;
@@ -246,32 +246,6 @@ interface Drawing {
 
 /** The next thing that the loop makes. */
 type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number };
-
-/** Throws when `speech` is not on the clock `timing` of `cue`: another number of samples, or
- * another start of a word. The build keeps the clock of a cue when it drops its speech: a voice
- * gives the same speech for the same words, so the speech again is on that clock. */
-function onClock(cue: ScriptCue, speech: Speech, timing: Timing): void {
-  const fail = (detail: string): never => {
-    throw new Error(`the speech of ${JSON.stringify(cue.text)} is not on its clock: ${detail}`);
-  };
-  if (speech.sampleRate !== timing.sampleRate || speech.samples.length !== timing.samples) {
-    fail(`${String(speech.samples.length)} samples, and the clock has ${String(timing.samples)}`);
-  }
-  const words = timing.words ?? [];
-  if (speech.words.length !== words.length) {
-    fail(`${String(speech.words.length)} words, and the clock has ${String(words.length)}`);
-  }
-  speech.words.forEach((word, i) => {
-    const start = words[i]?.start;
-    if (word.start !== start)
-      fail(`word ${String(i + 1)} starts at ${String(word.start)} s, and at ${String(start)} s on the clock`);
-  });
-  if (JSON.stringify(speech.sentences) !== JSON.stringify(timing.sentences)) {
-    fail(
-      `its sentences start at ${JSON.stringify(speech.sentences)} s, and at ${JSON.stringify(timing.sentences)} s on the clock`,
-    );
-  }
-}
 
 /** The build of the chosen video. */
 class Build {
@@ -442,8 +416,8 @@ class Build {
     );
   }
 
-  /** Drops the drawing of each chapter outside the kept part, and the speech and the sounds of its
-   * cues: the clocks stay. Returns true when a drawing was dropped. */
+  /** Drops the drawing of each chapter outside the kept part, and the sounds of its cues: the
+   * speeches and the clocks stay. Returns true when a drawing was dropped. */
   prune(): boolean {
     const keep = this.keptPart();
     const keys = this.keptKeys();
@@ -459,7 +433,6 @@ class Build {
         const key = keyOf(cue, this.voice);
         const kept = this.kept.get(key);
         if (!kept || keys.has(key)) continue;
-        kept.speech = undefined;
         kept.sounds.clear();
       }
     });
@@ -497,7 +470,7 @@ class Build {
   /** True when cue `cue` has a speech, or one in progress. */
   said(cue: ScriptCue): boolean {
     const key = keyOf(cue, this.voice);
-    return this.kept.get(key)?.speech !== undefined || this.speaking.has(key);
+    return this.kept.has(key) || this.speaking.has(key);
   }
 
   /** True when each cue of chapter `chapter` has its clock. */
@@ -575,7 +548,7 @@ class Build {
   /** The sound of the cue `key` at `place`, or undefined when it is not spoken. */
   sound(key: string, place: CuePlace): Float32Array<ArrayBuffer> | undefined {
     const kept = this.kept.get(key);
-    if (!kept?.speech) return undefined;
+    if (!kept) return undefined;
     const waits = JSON.stringify(place.waits);
     let samples = kept.sounds.get(waits);
     if (!samples) {
@@ -719,7 +692,7 @@ class Build {
       speeches: this.script.map((cues, index) => {
         const drawing = this.drawings[index];
         if (drawing && !drawing.stale) return null;
-        const done = cues.filter((cue) => this.kept.get(keyOf(cue, this.voice))?.speech !== undefined).length;
+        const done = cues.filter((cue) => this.kept.has(keyOf(cue, this.voice))).length;
         return { done, total: cues.length };
       }),
     };
@@ -894,24 +867,17 @@ export function localVideos(capabilities: BuildCapabilities): {
     const { voice } = build;
     const { cue } = made;
     const key = keyOf(cue, voice);
-    // The clock of a cue is its speech. A speech replaces no clock: it is on the clock that the
-    // build kept.
+    // The clock of a cue is its speech. The build keeps both until the video or the voice changes,
+    // also when the cue is no longer in the kept part: a seek back needs them (#1106).
     const speaking = unlessDropped(
       capabilities.voice.speak(cue, voice).then((speech) => {
-        const kept = build.kept.get(key);
-        if (kept) onClock(cue, speech, kept.timing);
-        const timing = kept?.timing ?? {
+        const timing = {
           samples: speech.samples.length,
           sampleRate: speech.sampleRate,
           words: speech.words,
           sentences: speech.sentences,
         };
-        // A cue that is no longer in the kept part keeps only its clock.
-        build.kept.set(key, {
-          timing,
-          sounds: kept?.sounds ?? new Map(),
-          speech: build.keptKeys().has(key) ? speech : undefined,
-        });
+        build.kept.set(key, { timing, sounds: new Map(), speech });
         // The player counts the cues of the chapter that have their speech (`speeches`).
         if (current === build) build.spoken(key);
       }),
