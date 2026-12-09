@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 
 import { noIndexMessage, PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import {
@@ -88,16 +88,31 @@ const series = (id: string, title: string, folders: readonly string[], more = ""
 
 const site0 = { folder: SERIES, base: null };
 
+/** The site of examples/series with no base path, built one time for the two tests that read
+ * it: its folder, the lines it printed, and the result of `site`. The tests do not change it. */
+let seriesSite: Promise<{ out: string; lines: string[]; ok: boolean }> | undefined;
+const seriesFolder = await temp();
+afterAll(async () => {
+  await seriesFolder[Symbol.asyncDispose]();
+});
+function builtSeries(): Promise<{ out: string; lines: string[]; ok: boolean }> {
+  seriesSite ??= (async () => {
+    const out = seriesFolder.path;
+    const lines: string[] = [];
+    const ok = await site(capabilities(lines), { ...site0, out });
+    return { out, lines, ok };
+  })();
+  return seriesSite;
+}
+
 // It builds the site of examples/series (esbuild and the engine): more than the default 5
 // seconds on a CI runner.
 test(
   "the site of examples/series: prebuilt bundle.json, no tree/ or tree.json, drafts omitted",
   { timeout: 60_000 },
   async () => {
-    await using outFolder = await temp();
-    const out = outFolder.path;
-    const lines: string[] = [];
-    expect(await site(capabilities(lines), { ...site0, out })).toBe(true);
+    const { out, lines, ok } = await builtSeries();
+    expect(ok).toBe(true);
     const { name, code, map, videos, media } = await bundleJson(out);
     expect(name).toBe("series");
     expect(videos).toEqual([
@@ -122,15 +137,13 @@ test(
   },
 );
 
-// It builds the site of examples/series two times (esbuild and the engine): more than the
+// It builds the site of examples/series with a base path (esbuild and the engine): more than the
 // default 5 seconds on a CI runner.
 test(
   "each video of examples/series has its page, with its title and Open Graph tags, at the site root",
   { timeout: 60_000 },
   async () => {
-    await using outFolder = await temp();
-    const out = outFolder.path;
-    await site(capabilities([]), { ...site0, out });
+    const { out } = await builtSeries();
     const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
     expect(start).toContain('<base href="../" />');
     expect(start).toContain("<title>Start Here</title>");
@@ -145,8 +158,11 @@ test(
     expect(next.match(script)?.[1]).toBe((await fs.readFile(path.join(out, "index.html"), "utf8")).match(script)?.[1]);
     expect(existsSync(path.join(out, "wip"))).toBe(false);
     // With a base path, the page's base is the base path.
-    await site(capabilities([]), { ...site0, out, base: "/videos/" });
-    expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain('<base href="/videos/" />');
+    await using baseFolder = await temp();
+    await site(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
+    expect(await fs.readFile(path.join(baseFolder.path, "start-here/index.html"), "utf8")).toContain(
+      '<base href="/videos/" />',
+    );
   },
 );
 

@@ -95,6 +95,9 @@ async function build(component: Component): Promise<void> {
   const { files } = await transpile(built, {
     name: component.name,
     ...(component.lazy === true ? { instantiation: "async" as const } : {}),
+    // The runtime with no diagnostics: the glue of the debug profile calls `debugLog` (it reads
+    // `process.env.JCO_DEBUG`) on each call into the engine.
+    runtimeProfile: "checked",
     quiet: true,
   });
   rmSync(component.out, { recursive: true, force: true });
