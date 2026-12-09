@@ -5,9 +5,9 @@ description: Continue, change or polish a narrated explainer video that exists i
 
 # Improve a video with aula
 
-This skill continues, changes or polishes one video that exists. Read [METHOD.md](../../METHOD.md) first (`node_modules/@beff/aula-method/METHOD.md` in a project): it has the words, the roles, the effort levels, the commands, steps 1 to 9, the briefs and the loop limits. [RULES.md](../../RULES.md) has the rules, and [REVIEW.md](../../REVIEW.md) has the review rubric. When there is a project skill, read it first.
+This skill continues, changes or polishes one video that exists. When there is a project skill, read it first. Then read [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project): it has the shared steps and links to the rules and the review rubric.
 
-The skill keeps no state. It does not know which reviews ran before: it runs the reviews of the target level again, on the video as it is. A review is cheap and edits nothing.
+The skill does not know which reviews ran before. It runs the reviews of the target level again, on the video as it is.
 
 ## Step 0: start
 
@@ -17,11 +17,11 @@ The skill keeps no state. It does not know which reviews ran before: it runs the
 
 ## A change of the script or the pictures
 
-When the person asks for a change, make it first. The [Rewrites](../../METHOD.md#rewrites) table gives the edit and the steps to do again. Then do [the steps](#the-steps) only for the changed paragraphs: step 2 for each changed paragraph, and step 6 for each chapter whose pictures changed. A change of the words also goes through step 6, because the timing moved.
+When the person asks for a change, make it first. The [Rewrites](../../METHOD.md#rewrites) table gives the edit and the steps to do again. A text finding on an animated paragraph is also a rewrite.
 
 ## The steps
 
-Do these steps at the target level. With no change, do them on the whole video. After a change, do them only on the changed paragraphs and chapters:
+Do these steps at the target level: on the whole video when there is no change, else only on the paragraphs and chapters that the Rewrites table names.
 
 1. Review the text (step 2) with the first-round brief, on the video as it is. Apply the findings (step 3), for the rounds of the level.
 2. The text gate (step 4), when the text changed.
@@ -30,4 +30,4 @@ Do these steps at the target level. With no change, do them on the whole video. 
 5. Polish (step 8), when the level has it.
 6. Watch (step 9).
 
-A text finding on an animated paragraph is a rewrite: the [Rewrites](../../METHOD.md#rewrites) table gives what to do again. At the end, give the person the video and the open findings (refer to [Loop limits](../../METHOD.md#loop-limits)).
+At the end, give the person the video and the open findings (refer to [Loop limits](../../METHOD.md#loop-limits)).
