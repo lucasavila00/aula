@@ -15,6 +15,12 @@ macro_rules! here {
 /// A heading cue (2 s) and one paragraph cue at 24 kHz, 10 s in all. At 60 frames a second,
 /// "A" (the first word) is frame 130 and "It" (the first word of the second say) is frame 355.
 fn narration() -> Narration {
+    speech_from(52000)
+}
+
+/// [`narration`] with the speech of the paragraph from audio sample `speech_start`: a speech
+/// keeps some of the voice's audio before its first word.
+fn speech_from(speech_start: i64) -> Narration {
     let text = "A line ends there. It then restarts.";
     let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
     let words = aula_engine::words(text)
@@ -35,7 +41,7 @@ fn narration() -> Narration {
         end_frame: 240000,
         cues: vec![
             cue("A heading.", 0, 2000, 42000, vec![]),
-            cue(text, 48000, 52000, 232000, words),
+            cue(text, 48000, speech_start, 232000, words),
         ],
     }
 }
@@ -53,7 +59,12 @@ struct Drawn {
 /// for `card` seconds, then one paragraph of two says, with a move of timing `first` (one
 /// part: a wait) under the first say and a move of `25%` under the second.
 fn draw(lead: f64, card: f64, first: &str) -> Result<Drawn, Diagnostic> {
-    let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: true }, None);
+    draw_on(&narration(), lead, card, first)
+}
+
+/// [`draw`] on the narration `n`.
+fn draw_on(n: &Narration, lead: f64, card: f64, first: &str) -> Result<Drawn, Diagnostic> {
+    let mut s = Chapter::new(n, 1, 2, BLACK, Options { lint: true }, None);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.hold(&here!(), Some(card))?;
     s.paragraph_with_lead(&here!(), vec![], lead)?;
@@ -132,4 +143,20 @@ fn a_lead_below_0_or_not_a_number_is_an_error_at_the_paragraph() {
         let error = draw(lead, 0.0, "25%").unwrap_err();
         assert_eq!(error.code.as_deref(), Some("paragraph-bad-lead"), "{lead}");
     }
+}
+
+#[test]
+fn a_wait_for_the_first_word_of_a_cue_is_before_its_speech() {
+    // The speech of the paragraph starts 150 ms (3600 samples) before its first word: the
+    // margin before its first sound. The card docks after the first word, so the narration waits
+    // for it before the speech, not between the margin and the word.
+    let led = draw_on(&speech_from(52000 - 3600), 0.0, 2.5, "25%").unwrap();
+    let plain = draw(0.0, 2.5, "25%").unwrap();
+    assert_eq!(plain.waits.len(), 1);
+    assert_eq!(led.waits, [(52000 - 3600, plain.waits[0].1)]);
+    // A wait for a later word stays at its word.
+    assert_eq!(
+        draw_on(&speech_from(52000 - 3600), 0.0, 0.0, "4s").unwrap().waits,
+        [(142000, 15 * 400)]
+    );
 }

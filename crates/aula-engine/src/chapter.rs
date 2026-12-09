@@ -922,12 +922,16 @@ impl Chapter {
         let end = p.first_word(p.says.len());
         let cue = &self.cues[self.written.paragraphs.len()];
         let (first, next) = (sample_at(cue, start), sample_at(cue, end));
+        // A wait for the first word of a cue is before the samples of its speech: the speech
+        // keeps some of the voice's audio before its first sound (a soft onset), and a wait must
+        // not come between that audio and its sound.
+        let wait_at = if start == 0 { cue.speech_start_frame.min(first) } else { first };
         self.say_frames = self.frame_of(next) - self.frame_of(first);
         let at = self.frame_of(first) + self.delay;
         // The narration waits only for a move that ends after the first word. A move that ends
         // in the lead only makes the next move start later.
         if self.frame > at {
-            self.narration_waits(first, self.frame - at);
+            self.narration_waits(wait_at, self.frame - at);
         }
         self.wait_frames(at - self.lead - self.frame);
         Ok(())

@@ -16,8 +16,9 @@
 //    word, read alone, is aligned to these phonemes (`timesOfWords`), so each word gets a start and
 //    an end. These times are for the captions only.
 // 5. The audio of each sentence goes to the one path of every voice (`pacedSpeech` of pace.ts): it
-//    is cut to its sound (the -40 dBFS level scan), and the sentences go one after the other with
-//    the set pause between them. Phonon does the same, so the pauses are the same for each voice.
+//    is cut to its sound (the -40 dBFS level scan) with a fixed margin on each side, and the
+//    sentences go one after the other with the set pause between them. Phonon does the same, so
+//    the pauses are the same for each voice.
 //
 // The narrator takes the words of a cue as the engine splits them (`ScriptCue.words`), joins the
 // words of each sentence with one space, and phonemizes each sentence in context. It gives the

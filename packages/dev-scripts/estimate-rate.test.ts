@@ -6,7 +6,8 @@
 // narrator (`time`, the clock of the cue), and fails when the estimate of all the paragraphs is
 // more than 2 % from the narrator's clock. When it fails, set `CHARS_PER_SECOND`
 // (crates/aula-project/src/narration.rs) to the rate of the sound that it prints: the characters
-// over the seconds of the clock without the pauses between sentences.
+// over the seconds of the clock without the pauses between sentences and without the two margins of
+// each cue (`LEAD_MARGIN` and `TRAIL_MARGIN`).
 //
 // It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
 // release files there). `pnpm test` runs it with the narration tests, after fetch-assets.ts.
@@ -17,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { estimateNarration, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
@@ -55,7 +56,7 @@ test(
         if (cue.kind !== "paragraph") continue;
         const timing = await narrator.time(cue.words, cue);
         measured += timing.samples / timing.sampleRate;
-        pauses += (cue.sentences.length - 1) * cue.sentencePause;
+        pauses += (cue.sentences.length - 1) * cue.sentencePause + LEAD_MARGIN + TRAIL_MARGIN;
         const estimate = estimateNarration([cue]);
         const [one] = estimate.cues;
         if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
@@ -67,7 +68,7 @@ test(
     }
     const rate = characters / (measured - pauses);
     console.log(
-      `estimate-rate: ${String(paragraphs)} paragraphs, ${String(characters)} characters in ${measured.toFixed(1)} s, ${pauses.toFixed(1)} s of them pauses between sentences: ${rate.toFixed(2)} characters a second of sound; the estimate gives ${estimated.toFixed(1)} s`,
+      `estimate-rate: ${String(paragraphs)} paragraphs, ${String(characters)} characters in ${measured.toFixed(1)} s, ${pauses.toFixed(1)} s of them pauses between sentences and margins: ${rate.toFixed(2)} characters a second of sound; the estimate gives ${estimated.toFixed(1)} s`,
     );
     expect(paragraphs).toBeGreaterThan(20);
     expect(Math.abs(estimated / measured - 1)).toBeLessThanOrEqual(0.02);
