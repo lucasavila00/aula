@@ -42,7 +42,6 @@ aula puts all the silence of the narration ([#1009](https://github.com/lucasavil
 
 The pause between two sentences of a paragraph is `pauseBetweenSentencesSeconds` (default 1.0), and the pause between two paragraphs is `pauseBetweenParagraphsSeconds` (default 2.0): fields of `AulaVideo` and of `AulaSeries`. The other pauses are fixed. After the title it is 1.7 seconds, and after a heading it is 1.5 seconds: the card docks 1.0 second after the cue ends. At the end of a chapter it is at least 2.0 seconds. A pause is longer only when the narration waits for a move. `packages/dev-scripts/pauses.test.ts` measures the pauses that you hear in the audio of aula-voice and of a Phonon voice: each is within 20 ms of the set value.
 
-The CLI and the browser give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, and keeps them as a snapshot. It runs in CI.
 
 The CLI commands `check`, `preview`, `script` and `timeline` use the clock (`time`), and `export` narrates. `--voice` gives the voice of the run ([Voices](#voices)). They give all the cues of the video to the worker pool at once, so the cues are made in parallel (the pool grows to one worker for each core when many cues wait), and they read the results in the order of the script. Each worker runs the same WebAssembly build on the same inputs as one process and as the browser, so each cue gives the same samples and word times with any number of workers (`packages/dev-scripts/cue-pool.test.ts`). Each worker holds its own copy of the model and the G2P data: the first worker adds about 340 MB to the process, each other one about 80 MB. A cue that fails stops the narration with its error, and stops the other cues.
 
@@ -226,7 +225,7 @@ The library is the release [v0.1.0 of aula-ost](https://github.com/lucasavila00/
 
 ## Reproducibility
 
-aula-voice gives the same samples and the same word times on each run (`packages/aula-cli-src/src/reproducibility.test.ts`): it has no noise input. Refer to [Development](./development.md#the-narration).
+aula-voice gives the same samples and the same word times on each run (`packages/aula-cli-src/src/reproducibility.test.ts`): it has no noise input. The CLI and the browser run the same engine (`@beff/aula-narration/tts`), so they give the same word times: `packages/dev-scripts/same-times.test.ts` checks it in CI, and keeps the word times as a snapshot.
 
 The clock of a cue is the clock of its speech: for the same words, `time` and `speak` give the same number of samples and the same start for each word, exactly. They run the same code (`layout` of `packages/aula-narration/src/aula-voice.ts`), and `time` only leaves out the sound. The web app depends on it: it draws each chapter on the clocks, and plays the speeches at the places of the drawing. So it shows the pictures and plays the samples of `aula export`. Two checks keep it true:
 
