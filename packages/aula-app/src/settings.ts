@@ -6,8 +6,9 @@
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
 import { type Voice, voices } from "@beff/aula-core";
+import { VOICES } from "@beff/aula-narration";
 
-import { type PickedNarrator, type KeptCaptions, type NarratorSetting, Parsers } from "./parsers.ts";
+import { type KeptCaptions, type NarratorSetting, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -67,19 +68,19 @@ export function writeSetting<T>(store: SettingStore, setting: Setting<T>, value:
   else store.setItem(setting.key, text);
 }
 
-/** The narrator setting of the player's setting of the voice (`VoiceChoice.picked`, where null is
- * "Use recommended"), and back: the voice that a picked narrator names, or undefined when this
- * player does not know its engine or its voice. */
-export const narrator = {
-  setting(picked: Voice | null): NarratorSetting {
-    if (picked === null) return { _tag: "recommended" };
-    return picked === "aula-voice"
-      ? { _tag: "picked", engine: "aula", voice: "aula" }
-      : { _tag: "picked", engine: "phonon", voice: picked.slice("phonon/".length) };
-  },
-  voice(picked: PickedNarrator): Voice | undefined {
-    if (picked.engine === "aula") return picked.voice === "aula" ? "aula-voice" : undefined;
-    if (picked.engine === "phonon") return voices.find((voice) => voice === `phonon/${picked.voice}`);
-    return undefined;
-  },
-};
+/** The voice of a picked narrator (`engine`, `language`, `voice`), or null when this player does not
+ * know it: the page cannot run it. */
+export function asNarrator(engine: string, language: string, voice: string): Voice | null {
+  const id = engine === "aula" && voice === "aula" ? "aula-voice" : engine === "phonon" ? `phonon/${voice}` : null;
+  const known = voices.find((each) => each === id);
+  return known !== undefined && VOICES[known].language.toLowerCase() === language ? known : null;
+}
+
+/** The narrator setting of the player's setting of the voice (`VoiceChoice.picked`: null is "Use
+ * recommended"). The inverse of `asNarrator`. */
+export function narratorSetting(picked: Voice | null): NarratorSetting {
+  if (picked === null) return { _tag: "recommended" };
+  const language = VOICES[picked].language.toLowerCase();
+  if (picked === "aula-voice") return { _tag: "picked", engine: "aula", language, voice: "aula" };
+  return { _tag: "picked", engine: "phonon", language, voice: picked.slice("phonon/".length) };
+}

@@ -271,6 +271,7 @@ test("a reload keeps the picked voice: the page builds the video one time, with 
   expect(JSON.parse((await kept(page, NARRATOR_KEY)) ?? "null")).toEqual({
     _tag: "picked",
     engine: "aula",
+    language: "en-gb",
     voice: "aula",
   });
   await page.reload();
@@ -352,7 +353,7 @@ test("a kept voice that this player does not know: a toast says so, the video pl
   await fakeNarrator(page, recordsVoices);
   await page.goto("/voice-phonon/");
   await page.evaluate(
-    (key) => localStorage.setItem(key, '{"_tag":"picked","engine":"phonon","voice":"nobody"}'),
+    (key) => localStorage.setItem(key, '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"nobody"}'),
     NARRATOR_KEY,
   );
   await page.reload();

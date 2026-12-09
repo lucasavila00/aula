@@ -5,8 +5,8 @@
 
 import parse from "../generated/parser.js";
 
-/** The narrator setting: "Use recommended", or a picked voice (`{ engine: "aula", voice: "aula" }`,
- * `{ engine: "phonon", voice: "hugh" }`). The player checks the engine and the voice: one that it
+/** The narrator setting: "Use recommended", or a picked voice (`{ engine: "aula", language:
+ * "en-gb", voice: "aula" }`, `{ engine: "phonon", language: "en-gb", voice: "hugh" }`). The player checks the engine and the voice: one that it
  * does not know is a voice that the page cannot run. */
 export type NarratorSetting = { _tag: "recommended" } | PickedNarrator;
 
@@ -14,6 +14,8 @@ export type NarratorSetting = { _tag: "recommended" } | PickedNarrator;
 export interface PickedNarrator {
   _tag: "picked";
   engine: string;
+  /** The language of the voice, lower case: `en-gb` or `en-us`. */
+  language: string;
   voice: string;
 }
 
