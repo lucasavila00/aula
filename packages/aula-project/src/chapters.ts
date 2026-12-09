@@ -11,7 +11,7 @@ import { Problems, wrongArgument } from "./diagnostics.ts";
 export function rejectTitleChapter(name: string): void {
   if (name !== TITLE) return;
   throw wrongArgument(
-    "title is not a chapter: give a chapter id such as 01-double-the-side",
+    "title is not a chapter: give a chapter id such as double-the-side",
     "omit <chapter> to check or preview the whole project, including the title card",
   );
 }

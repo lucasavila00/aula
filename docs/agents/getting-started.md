@@ -128,11 +128,11 @@ Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes
 
 ```bash
 pnpm exec tsc --noEmit
-pnpm aula check first-video 01-double-the-side
-pnpm aula preview first-video /tmp/preview 01-double-the-side
+pnpm aula check first-video double-the-side
+pnpm aula preview first-video /tmp/preview double-the-side
 ```
 
-`preview` uses the predicted word times: it does not narrate. It prints a warning at each move that the narration waits for 1 second or more. It writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`preview` uses the predicted word times: it does not narrate. It prints a warning at each move that the narration waits for 1 second or more. It writes PNG pictures of the chapter into `/tmp/preview/double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 

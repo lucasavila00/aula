@@ -10,7 +10,7 @@ The name of a video is its `id` from `defineProject({ id })`. The commands print
 
 - `<folder>` is the root: the path you pass, such as `.`, `first-video`, `examples/two-columns` or `projects`. It has `index.ts`: a video or a series.
 - `--video <id>` picks one video of a series for `preview`, `export`, `script` and `timeline`. On a series with no `--video`, the command stops and lists the ids.
-- `<chapter>` is a chapter name, such as `01-double-the-side`: its number in the video and its `id` from `defineChapter({ id })`. It is not `title`. The title card is the first scene of the video. It shows the project title from `defineProject({ title })`. It is not a chapter and it has no chapter name. A `check` or `preview` of the whole project includes the title card.
+- `<chapter>` is a chapter name: its `id` from `defineChapter({ id })`, such as `double-the-side`. The name has no number, so it stays when the order of `chapters` changes. It is not `title`. The title card is the first scene of the video. It shows the project title from `defineProject({ title })`. It is not a chapter and it has no chapter name. A `check` or `preview` of the whole project includes the title card.
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 

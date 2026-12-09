@@ -99,9 +99,9 @@ test("check options: required folder, chapters, --json, --include-drafts; . is t
     json: true,
     includeDrafts: true,
   });
-  expect(checkArgs(["examples/first-video", "01-double-the-side"])).toEqual({
+  expect(checkArgs(["examples/first-video", "double-the-side"])).toEqual({
     root: "/work/examples/first-video",
-    only: ["01-double-the-side"],
+    only: ["double-the-side"],
     json: false,
     includeDrafts: false,
   });
