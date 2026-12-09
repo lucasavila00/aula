@@ -11,7 +11,7 @@ import parse from "../generated/parser.js";
 export type NarratorSetting = { _tag: "recommended" } | PickedNarrator;
 
 /** A picked voice of the narrator setting. */
-export interface PickedNarrator {
+interface PickedNarrator {
   _tag: "picked";
   engine: string;
   /** The language of the voice, lower case: `en-gb` or `en-us`. */
