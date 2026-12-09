@@ -912,6 +912,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     seed: string;
     bed: Promise<Either<string, LoadedBed>>;
     progress: { done: number; total: number };
+    /** The bed, once it is loaded. */
+    loaded: LoadedBed | null;
   } | null = null;
 
   /** Loads the stems of the bed of `seed` for `build`, once, while the narration runs. The player
@@ -927,15 +929,27 @@ export function localVideos(capabilities: BuildCapabilities): {
         progress.done = done;
         if (current?.loading === seed) current.changed();
       });
-      beds = {
+      const entry: NonNullable<typeof beds> = {
         seed,
-        bed: stems.then((result) =>
-          result._tag === "Left" ? result : { _tag: "Right", right: loadMusicBed(result.right) },
-        ),
+        bed: stems.then((result) => {
+          if (result._tag === "Left") return result;
+          entry.loaded = loadMusicBed(result.right);
+          return { _tag: "Right", right: entry.loaded };
+        }),
         progress,
+        loaded: null,
       };
+      beds = entry;
     }
     const loading = beds;
+    // A bed that is already loaded: the build has it at once, and its state never waits for it
+    // (#1060).
+    if (loading.loaded) {
+      build.loading = null;
+      build.bed = { seed, bed: loading.loaded };
+      build.scored();
+      return;
+    }
     build.stems = loading.progress;
     void loading.bed.then((bed) => {
       // Stems that did not load: the next try loads them again.
