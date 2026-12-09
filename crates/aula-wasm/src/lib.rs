@@ -408,7 +408,7 @@ impl Guest for Component {
         mobject::text(content, settings)
     }
     fn set_fonts(
-        files: Vec<bindings::exports::aula::engine::engine::FontFile>,
+        files: Vec<bindings::exports::aula::engine::engine::LoadedFont>,
         defaults: bindings::exports::aula::engine::engine::FontDefaults,
     ) -> Vec<String> {
         mobject::set_fonts(files, defaults)

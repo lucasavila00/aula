@@ -31,7 +31,7 @@ import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
 import type { MediaSource } from "./media.ts";
-import type { FontDefaults, FontFile, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
+import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
 import {
   type AssetPlace,
   type AssetUse,
@@ -340,15 +340,15 @@ type FontProject = Pick<AulaVideo, "fonts" | "theme" | "call">;
 /** The font files of `project` in the engine's form, read with the host, and the problem of
  * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
  * be read goes to the engine with its problem, so a text in its family names the file. */
-function fontFiles(project: FontProject, host: Host): { files: FontFile[]; problems: Diagnostic[] } {
+function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; problems: Diagnostic[] } {
   const place = assetPlace(project, host, -1, definedAt(project, host));
   const problems: Diagnostic[] = [];
-  const files = project.fonts.map((font): FontFile => {
+  const files = project.fonts.map((font): LoadedFont => {
     const found = resolveAsset(place, font.path, project.call, "fonts");
     // A project in plain JavaScript can give any value: the engine names it as a string.
     const given: unknown = font.path;
     const written = typeof given === "string" ? given : isAsset(given) ? given.path : String(given);
-    const fail = (d: Diagnostic): FontFile["bytes"] => {
+    const fail = (d: Diagnostic): LoadedFont["bytes"] => {
       problems.push({
         ...d,
         code: "font-file",
@@ -356,7 +356,7 @@ function fontFiles(project: FontProject, host: Host): { files: FontFile[]; probl
       });
       return { tag: "err", val: d.message.replace(/^fonts: /, "").replace(`${JSON.stringify(written)} `, "") };
     };
-    let bytes: FontFile["bytes"];
+    let bytes: LoadedFont["bytes"];
     if (isUnresolved(found)) {
       bytes = fail(found);
     } else if (found.size > MAX_FONT_BYTES) {

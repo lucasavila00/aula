@@ -60,7 +60,7 @@ test("each cue has the text of each word for a text voice, and the first word of
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", () => {
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
-  const sayLine = 73;
+  const sayLine = 72;
   const chapter = AulaChapter({
     id: "long",
     heading: "Long",
@@ -100,7 +100,7 @@ test("a number counts as its words", () => {
 });
 
 test("a title with a sentence over the limit is an error at the AulaVideo call", () => {
-  const titleLine = 105;
+  const titleLine = 104;
   const long = AulaVideo({ id: "video", music: false, title: sentence(CHUNK_WORDS + 1), chapters: [] });
   expect(checkTitle(long, { host }).map((d) => [d.code, d.location?.line])).toEqual([["sentence-too-long", titleLine]]);
 });
