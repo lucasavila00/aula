@@ -8,6 +8,8 @@
     "./vite": "./vite.ts"
   },
   "scripts": {
+    "prepare": "beff -p beff.json",
+    "build:parsers": "beff -p beff.json",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
@@ -16,6 +18,7 @@
     "@beff/aula-core": "workspace:*",
     "@beff/aula-narration": "workspace:*",
     "@beff/aula-project": "workspace:*",
+    "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@tailwindcss/vite": "^4.3.5",

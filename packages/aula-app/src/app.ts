@@ -34,6 +34,7 @@ import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
+import { asNarrator, narratorSetting, readSetting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type List, next, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
@@ -47,6 +48,8 @@ export interface Services {
   /** The voices that this page can run (#934): each voice of the table on an isolated page, else
    * only aula-voice. */
   voices: readonly Voice[];
+  /** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`. */
+  settings: SettingStore;
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
   frame(callback: (time: number) => void): void;
   audio: Capabilities<AudioCapability>["audio"];
@@ -122,10 +125,27 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   const page = new Page(document, () => services.renderer());
   /** The voice of the video that plays, for the bug report: null before its first build. */
   let voiceInUse: Voice | null = null;
-  /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
-   * recommended". */
+  // The kept settings (#1024), read once before the first build. A kept voice that this page cannot
+  // run is removed, and a toast says so.
+  page.captionSetting(readSetting(services.settings, SETTINGS.captions));
+  page.onCaptions = (captions) => {
+    writeSetting(services.settings, SETTINGS.captions, captions);
+  };
+  const setting = readSetting(services.settings, SETTINGS.narrator);
+  /** `VoiceChoice.picked` of the kept setting: a voice that this page runs, else "Use recommended". */
+  let keptPick: VoiceChoice["picked"] = null;
+  if (setting._tag === "picked") {
+    const named = asNarrator(setting.engine, setting.language, setting.voice);
+    const runnable = services.voices.find((voice) => voice === named);
+    if (runnable === undefined) {
+      writeSetting(services.settings, SETTINGS.narrator, SETTINGS.narrator.default);
+      const name = named === null ? setting.voice : VOICE_INFO[named].name;
+      page.toast(`The voice ${name} is not available here. The video uses its recommended voice.`);
+    } else keptPick = runnable;
+  }
+  /** The player's setting of the voice (#934). */
   let voices: VoiceChoice = {
-    forced: null,
+    picked: keptPick,
     runnable: services.voices,
   };
   const narrator = services.narrator(
@@ -142,12 +162,17 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   });
   /** The voice that the video recommends, as the build said last. */
   let recommended: Voice = "aula-voice";
-  /** The setting is `forced` now: the build makes the video again with it, from the place that
+  /** The setting is `picked` now: the build makes the video again with it, from the place that
    * plays, with no reload. */
-  const apply = (forced: Voice | null): void => {
-    voices = { ...voices, forced };
+  const apply = (picked: Voice | null): void => {
+    voices = { ...voices, picked };
     page.voiceSetting(voices);
     built.voices(voices, player.place());
+  };
+  /** The viewer's pick in the dialog of the voices: the browser keeps it, and the build uses it. */
+  const choose = (picked: Voice | null): void => {
+    writeSetting(services.settings, SETTINGS.narrator, narratorSetting(picked));
+    apply(picked);
   };
   /** The pick of a voice whose files are not loaded yet, while they download. */
   let picking: AbortController | null = null;
@@ -163,12 +188,12 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
    * indicator names each step (the download of a Phonon voice, its start, the drawing, the
    * speech). Playback goes on after it, if the viewer wanted it. A failed download keeps the voice
    * that played, and the page says what failed. */
-  const force = (forced: Voice | null): void => {
+  const pickVoice = (picked: Voice | null): void => {
     unpick();
-    const voice = effectiveVoice(recommended, { ...voices, forced });
+    const voice = effectiveVoice(recommended, { ...voices, picked });
     player.expect(voice);
     if (VOICES[voice].family === "aula-voice") {
-      apply(forced);
+      choose(picked);
       return;
     }
     const pick = new AbortController();
@@ -183,11 +208,11 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         page.toast(`The voice ${VOICE_INFO[voice].name} did not load: ${result.left.message}`);
         return;
       }
-      apply(forced);
+      choose(picked);
     });
   };
   page.voiceSetting(voices);
-  page.onVoice = force;
+  page.onVoice = pickVoice;
   // "Cancel": a pick stops and keeps the voice that played; the load of the voice of the video
   // (its first cue) makes the choice aula-voice.
   page.onCancelLoad = () => {
@@ -257,7 +282,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
             tag,
             commit,
             url: document.URL,
-            voice: `${voiceInUse ?? "none yet"} (setting: ${voices.forced ?? "recommended"})`,
+            voice: `${voiceInUse ?? "none yet"} (setting: ${voices.picked ?? "recommended"})`,
             browser: services.browser,
             crash: first,
             later,

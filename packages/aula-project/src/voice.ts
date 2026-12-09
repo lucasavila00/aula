@@ -55,17 +55,17 @@ export async function projectNarrator(
 
 /** The player's setting of the voice, and the voices that the page can run. */
 export interface VoiceChoice {
-  /** "Use recommended" (null, the default) or "Force <voice>". */
-  forced: Voice | null;
+  /** "Use recommended" (null, the default) or the id of the picked voice. */
+  picked: Voice | null;
   /** The voices that this page can run: aula-voice always; another voice only on a page that is
    * cross-origin isolated and that has its files. */
   runnable: readonly Voice[];
 }
 
 /** The voice that speaks a video whose project recommends `recommended`, with the setting
- * `choice`: the forced voice, else the recommended one, and aula-voice when the page cannot run
+ * `choice`: the picked voice, else the recommended one, and aula-voice when the page cannot run
  * that voice. */
 export function effectiveVoice(recommended: Voice, choice: VoiceChoice): Voice {
-  const wanted = choice.forced ?? recommended;
+  const wanted = choice.picked ?? recommended;
   return choice.runnable.includes(wanted) ? wanted : DEFAULT_VOICE;
 }
