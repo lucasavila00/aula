@@ -83,6 +83,9 @@ pub struct Resampler {
     /// The taps of each phase, `width` of them: phase `p` is the filter at `p / phases` of a
     /// sample after an input sample. Tap `k` is input sample `k - center` from that sample.
     taps: Vec<f32>,
+    /// For each phase, true when it is the input sample itself (one tap of 1, the others 0):
+    /// phase 0 when the rate goes up, so half of the samples at 48 kHz cost nothing.
+    identity: Vec<bool>,
 }
 
 impl Resampler {
@@ -113,15 +116,30 @@ impl Resampler {
             for k in 0..count {
                 let t = k as f64 - center as f64 - frac;
                 let x = pi * factor * t;
-                let sinc = if x == 0.0 { 1.0 } else { sine(x) / x };
+                // At a whole multiple of π the sine is 0 exactly: so phase 0 of a filter with no
+                // cut (the rate goes up) is the input sample, with no rounding.
+                let turns = factor * t;
+                let sinc = if x == 0.0 {
+                    1.0
+                } else if turns == turns.round() {
+                    0.0
+                } else {
+                    sine(x) / x
+                };
                 let w = 2.0 * t / count as f64;
                 let window = bessel0(BETA * (1.0 - w * w).max(0.0).sqrt());
                 rows[p * width + k] = sinc * window;
             }
         }
         let norm: f64 = rows[..width].iter().sum();
-        let taps = rows.iter().map(|value| (value / norm) as f32).collect();
-        Ok(Resampler { step, phases, center, width, taps })
+        let taps: Vec<f32> = rows.iter().map(|value| (value / norm) as f32).collect();
+        let identity = (0..phases)
+            .map(|p| {
+                let row = &taps[p * width..(p + 1) * width];
+                row.iter().enumerate().all(|(k, &v)| v == if k == center { 1.0 } else { 0.0 })
+            })
+            .collect();
+        Ok(Resampler { step, phases, center, width, taps, identity })
     }
 
     /// The first output sample at or after input sample `at`.
@@ -135,26 +153,51 @@ impl Resampler {
         self.first(length)
     }
 
+    /// The input sample at or before output sample `n`.
+    fn sample(&self, n: usize) -> usize {
+        n * self.step / self.phases
+    }
+
+    /// The input samples that output samples `first` to `first + count` read: from `from` (which
+    /// can be before 0) to `to`.
+    pub fn reads(&self, first: usize, count: usize) -> (isize, isize) {
+        let last = self.sample(first + count.max(1) - 1);
+        let from = self.sample(first) as isize - self.center as isize;
+        (from, last as isize - self.center as isize + self.width as isize)
+    }
+
     /// Output samples `first` to `first + count` of `input`, whose first sample is input sample
-    /// `at`. The input is 0 outside its samples. `first` is at or after `first(at)`, and the last
-    /// output sample is before `length(at + input.len())`.
-    pub fn resample(&self, input: &[f32], at: usize, first: usize, count: usize) -> Vec<f32> {
+    /// `at`. The input is 0 outside its samples.
+    pub fn resample(&self, input: &[f32], at: isize, first: usize, count: usize) -> Vec<f32> {
+        if count == 0 {
+            return Vec::new();
+        }
         let width = self.width;
-        // The input with `width` zeros on each side: each output sample reads `width` samples.
-        let mut padded = vec![0.0f32; input.len() + 2 * width];
-        padded[width..width + input.len()].copy_from_slice(input);
+        // The input that the outputs read, with zeros out of `input`.
+        let (from, to) = self.reads(first, count);
+        let mut window = vec![0.0f32; (to - from) as usize];
+        let start = from.max(at);
+        let end = to.min(at + input.len() as isize);
+        if start < end {
+            window[(start - from) as usize..(end - from) as usize]
+                .copy_from_slice(&input[(start - at) as usize..(end - at) as usize]);
+        }
         let mut out = Vec::with_capacity(count);
         for n in first..first + count {
             let position = n * self.step;
             let sample = position / self.phases;
             let phase = position % self.phases;
-            // Tap k reads input sample `sample + k - center`: padded sample
-            // `sample + k - center - at + width`.
-            let from = sample + width - self.center - at;
-            out.push(dot(
-                &padded[from..from + width],
-                &self.taps[phase * width..(phase + 1) * width],
-            ));
+            // Tap k reads input sample `sample + k - center`: window sample
+            // `sample + k - center - from`.
+            let offset = (sample as isize - self.center as isize - from) as usize;
+            if self.identity[phase] {
+                out.push(window[offset + self.center]);
+            } else {
+                out.push(dot(
+                    &window[offset..offset + width],
+                    &self.taps[phase * width..(phase + 1) * width],
+                ));
+            }
         }
         out
     }
