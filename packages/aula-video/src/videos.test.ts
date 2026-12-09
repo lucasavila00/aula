@@ -685,11 +685,10 @@ describe("the app's build", () => {
     built.build.watch("demo", { changed: (changed) => states.push(changed) });
     await drained();
     const total = MUSIC_LIBRARY.instruments.length;
-    for (const changed of states)
-      if (changed.stems !== null) {
-        expect(changed.stems.total).toBe(total);
-        expect(changed.chapters.every((chapter) => chapter?.sound === undefined)).toBe(true);
-      }
+    const loading = states.filter((changed) => changed.stems !== null);
+    expect(loading.length).toBeGreaterThan(0);
+    expect(loading.map((changed) => changed.stems?.total)).toEqual(loading.map(() => total));
+    expect(loading.every((changed) => changed.chapters.every((chapter) => chapter?.sound === undefined))).toBe(true);
     expect(states.at(-1)?.stems).toBeNull();
     expect(states.at(-1)?.chapters.some((chapter) => chapter?.sound !== undefined)).toBe(true);
     expect(events.filter((e) => e.startsWith("music"))).toHaveLength(2);
