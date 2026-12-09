@@ -67,7 +67,7 @@ test(
     expect(cues.length).toBeGreaterThan(2);
     const narrator = aulaVoice(capabilities, options);
     const speeches: Speech[] = [];
-    for (const cue of cues) speeches.push(await narrator.speak(cue.words));
+    for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration, samples } = joinChapter(cues, speeches);
     const rate = narration.sampleRate;
 

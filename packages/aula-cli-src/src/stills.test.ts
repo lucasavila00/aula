@@ -48,7 +48,11 @@ test("the still of a move is just before the next move", () => {
   const project = defineProject({ id: "floors", music: false, title: "Floors", theme, chapters: [chapter] });
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const estimate = estimateNarration(narrationScript({ title: "Floors" }, [text])[1] ?? []);
+  const estimate = estimateNarration(
+    narrationScript({ title: "Floors", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
+      text,
+    ])[1] ?? [],
+  );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn === undefined) throw new Error("the chapter did not draw");
   const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);

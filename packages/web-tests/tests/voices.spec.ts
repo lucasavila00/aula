@@ -95,7 +95,7 @@ test("the settings menu switches the voice at run time: a second Phonon voice, t
   await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
   const row = page.getByRole("menuitem", { name: /^Narrator/ });
   await expect(row).toBeFocused();
-  await expect(row).toContainText("Maeve (recommended)");
+  await expect(row).toHaveAccessibleName("Narrator: Auto · Maeve");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
   await expect(page.getByRole("menu", { name: "Settings" })).toBeHidden();

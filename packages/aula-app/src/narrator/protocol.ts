@@ -20,7 +20,7 @@ export interface SpeakRequest {
   words: readonly string[];
   /** The voice that speaks the cue. */
   voice: Voice;
-  /** The text of the cue for a voice that reads text (`plain` and `sentences`). */
+  /** The text of the cue (`plain`, `sentences` and `sentencePause`). */
   text: TextCue;
 }
 

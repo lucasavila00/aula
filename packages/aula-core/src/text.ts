@@ -54,16 +54,30 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
  * each chapter (its heading and paragraphs). `project` is the project (`defineProject`), or its
- * title, the parts of its title and its lexicon. The spoken text of the title has the readings of
- * its `pronounce` words and of the project lexicon, as each `say` of `texts` has; without
- * `titleParts`, the title is one plain part. The spoken text of each heading is the
- * `headingSpoken` of its chapter text. The CLI and the browser make the script with this call. */
+ * title, the parts of its title, its lexicon and its pauses. The spoken text of the title has the
+ * readings of its `pronounce` words and of the project lexicon, as each `say` of `texts` has;
+ * without `titleParts`, the title is one plain part. The spoken text of each heading is the
+ * `headingSpoken` of its chapter text. The pause after each paragraph is
+ * `pauseBetweenParagraphsSeconds`, and each cue has `pauseBetweenSentencesSeconds` as its
+ * `sentencePause`. The CLI and the browser make the script with this call. */
 export function narrationScript(
-  project: { readonly title: string; readonly titleParts?: readonly SayPart[]; readonly lexicon?: Lexicon },
+  project: {
+    readonly title: string;
+    readonly titleParts?: readonly SayPart[];
+    readonly lexicon?: Lexicon;
+    readonly pauseBetweenParagraphsSeconds: number;
+    readonly pauseBetweenSentencesSeconds: number;
+  },
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
   const title = project.titleParts ?? [{ text: project.title }];
-  return engine.narrationScript([...title], lexiconEntries(project.lexicon ?? {}), [...texts]);
+  return engine.narrationScript(
+    [...title],
+    lexiconEntries(project.lexicon ?? {}),
+    [...texts],
+    project.pauseBetweenParagraphsSeconds,
+    project.pauseBetweenSentencesSeconds,
+  );
 }
 
 /** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`

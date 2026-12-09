@@ -85,10 +85,10 @@ const harness = {
   async phonon(url: string, weights: string, files: Record<string, string>, voice: string, words: string[]) {
     await using made = pool(url, 1, weights, files).pool;
     type Run = TaskRef<
-      { words: string[]; voice: string; text: { plain: string[]; sentences: number[] } },
+      { words: string[]; voice: string; text: { plain: string[]; sentences: number[]; sentencePause: number } },
       { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }
     >;
-    const cue = { words, voice, text: { plain: words, sentences: [0] } };
+    const cue = { words, voice, text: { plain: words, sentences: [0], sentencePause: 1 } };
     const one: Run = { module: "cue", name: "speak" };
     const threads: Run = { module: "cue-threads", name: "speak" };
     const single = await hash(await made.run(one, cue));

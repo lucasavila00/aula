@@ -4,7 +4,7 @@
 // - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table (vocab.ts) and
 //   misaki (in the engine).
 // - aula-voice on aula's engine, aula-tts (`aula-voice-tts.ts`, the model of the browser too), with
-//   misaki: `speak` for `aula export`, and `time` for the commands that draw with no audio. Its
+//   misaki: `speak` for `aula export`, and `time` for the commands that draw with no sound. Its
 //   weight file comes from `AULA_VOICE_HOST`. `aula web` serves it to its page, which narrates in
 //   the browser.
 // - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the

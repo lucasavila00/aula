@@ -104,12 +104,12 @@ export function pooledNarrators(
     task: TaskRef<cue.Cue, R>,
     voice: Voice,
     words: readonly string[],
-    text: TextCue | undefined,
+    text: TextCue,
   ): Promise<R> => {
     await files(voice);
     // Only the fields of the text: a script cue has more, and the task sends its argument.
-    const plain = text && { plain: [...text.plain], sentences: Array.from(text.sentences) };
-    return cues(task, { words, voice, ...(plain && { text: plain }) });
+    const { plain, sentences, sentencePause } = text;
+    return cues(task, { words, voice, text: { plain: [...plain], sentences: Array.from(sentences), sentencePause } });
   };
   return {
     warm: () => {

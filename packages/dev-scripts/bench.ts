@@ -194,7 +194,7 @@ async function sceneBuild(
   for (let index = 0; index < project.chapters; index++) {
     const cues = script.right.script[index] ?? [];
     const speeches = [];
-    for (const cue of cues) speeches.push(await narrator.speak(cue.words));
+    for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     metas.push(joinChapter(cues, speeches).narration);
   }
   const session = new Session();
@@ -241,10 +241,10 @@ function firstChapter(
  * The model loads first, outside the timing. */
 async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSeconds: number }> {
   log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${NARRATOR})`);
-  await narrator.speak(["Warm", "up."]);
+  await narrator.speak(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const start = performance.now();
   const speeches = [];
-  for (const cue of cues) speeches.push(await narrator.speak(cue.words));
+  for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
   const narrated = joinChapter(cues, speeches);
   return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
 }

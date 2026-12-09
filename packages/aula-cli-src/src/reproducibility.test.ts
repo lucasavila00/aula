@@ -18,6 +18,9 @@ import { createAulaVoice } from "./aula-voice.ts";
 
 const ASSETS = assetCache(process.env, os.homedir());
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
+/** The words of `SENTENCE`, and its text: one sentence. */
+const WORDS = SENTENCE.split(" ");
+const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
 
 const capabilities = Capabilities.create<FsCapability | LogCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
@@ -35,8 +38,8 @@ const noDownload = (url: string): Promise<Response> =>
   );
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
-  const first = await createAulaVoice(capabilities, noDownload, ASSETS).speak(SENTENCE.split(" "));
-  const second = await createAulaVoice(capabilities, noDownload, ASSETS).speak(SENTENCE.split(" "));
+  const first = await createAulaVoice(capabilities, noDownload, ASSETS).speak(WORDS, TEXT);
+  const second = await createAulaVoice(capabilities, noDownload, ASSETS).speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.
   expect({
     words: first.words.map((w) => w.text),

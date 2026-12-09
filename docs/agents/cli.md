@@ -30,7 +30,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 `check`, `script`, `preview` and `timeline` do not narrate.
 `export` narrates in its run.
-After the order pass, `check` times the moves on the clock of the narrator (`time`, with no audio).
+After the order pass, `check` times the moves on the clock of the narrator (`time`).
 `script`, `preview` and `timeline` use the same clock.
 The narrator is aula-voice on WebAssembly.
 aula keeps no narration on disk.

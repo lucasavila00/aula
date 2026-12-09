@@ -25,3 +25,5 @@ export {
   oneNarrator,
   type VoiceDownload,
 } from "./narrator.ts";
+export type { Pace } from "./pace.ts";
+export { speechNarrator, timingOf } from "./speech-narrator.ts";
