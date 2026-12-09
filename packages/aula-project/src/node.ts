@@ -133,12 +133,12 @@ function propertyOf(e: unknown, key: string): unknown {
 }
 
 /** The chapter files that `projectFile` (`index.ts`) lists in `chapters: [ … ]`, with each
- * chapter's `NN-<id>` name from the `id` of its module (none when it cannot be read). */
+ * chapter's name, the `id` of its module (none when it cannot be read). */
 function listedChapters(
   capabilities: Capabilities<FsCapability>,
   folder: string,
   projectFile: string,
-): { number: number; file: string; name: string }[] {
+): { file: string; name: string }[] {
   const source = capabilities.fs.readFileSync(projectFile, "utf8");
   const imports = new Map<string, string>();
   for (const match of source.matchAll(/^\s*import\s+([A-Za-z_$][\w$]*)\s+from\s+["'](\.[^"']+)["']/gm)) {
@@ -153,20 +153,19 @@ function listedChapters(
     .split(",")
     .map((part) => part.trim())
     .filter((part) => /^[A-Za-z_$][\w$]*$/.test(part));
-  return ids.flatMap((id, index) => {
+  return ids.flatMap((id) => {
     const chapterFile = imports.get(id);
     if (chapterFile === undefined) return [];
-    const number = index + 1;
     const body = capabilities.fs.existsSync(chapterFile) ? capabilities.fs.readFileSync(chapterFile, "utf8") : "";
     const found = /\bid\s*:\s*(?:"([^"]+)"|'([^']+)')/.exec(body);
     const given = found?.[1] ?? found?.[2];
     if (given === undefined) return [];
-    return [{ number, file: chapterFile, name: `${String(number).padStart(2, "0")}-${given}` }];
+    return [{ file: chapterFile, name: given }];
   });
 }
 
 /** When `only` names chapters and `thrown` failed in another chapter module of `projectFile`,
- * returns the diagnostic naming that chapter (`stopped by an error in NN-…: …`). */
+ * returns the diagnostic naming that chapter (`stopped by an error in <id>: …`). */
 function stoppedByOtherChapter(
   capabilities: Capabilities<FsCapability>,
   root: string,
@@ -180,8 +179,7 @@ function stoppedByOtherChapter(
   const chapters = listedChapters(capabilities, folder, projectFile);
   if (chapters.length === 0) return undefined;
   const wanted = only.map((arg) => arg.split(":")[0] ?? arg);
-  const isWanted = (entry: { number: number; name: string }): boolean =>
-    wanted.some((w) => w === entry.name || Number(/^(\d+)-/.exec(w)?.[1]) === entry.number);
+  const isWanted = (entry: { name: string }): boolean => wanted.includes(entry.name);
   const diagnostics = diagnosticsOf(thrown, host(capabilities, root, glue));
   const [first] = diagnostics;
   if (first === undefined) return undefined;
@@ -226,7 +224,7 @@ export async function loadIndex(
     throw new Problems([
       error(`the default export of ${rel} is not made by defineProject or defineSeries`, {
         location: { file: rel, line: 1, col: 0 },
-        hint: 'write `export default defineProject({ id: "my-video", title, music: false, chapters: [ … ] })` or `export default defineSeries({ id, title, sections: [ … ] })`',
+        hint: 'write `export default defineProject({ id: "my-video", title, music: false, chapters: [ … ] })` or `export default defineSeries({ id, title, videos: [ … ] })`',
       }),
     ]);
   }
@@ -249,9 +247,6 @@ export async function loadProject(
     "give the folder of one video",
   );
 }
-
-/** The name of a project, in messages and in the line of `check`: its id. */
-export const nameOf = (project: ProjectDefinition): string => project.id;
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
  * location, no source yet, and the file has that line. */

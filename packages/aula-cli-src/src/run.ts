@@ -27,8 +27,8 @@ nested series, in order). Drafts are skipped unless --include-drafts.
 check, web and site run on every video; preview, export, script and
 timeline need one video: on a series, give --video <id>. tokens takes no
 folder.
-<chapter> is a chapter name NN-<id>, such as 01-double-the-side, from the
-id of the chapter. title is not a chapter argument. The title card is the
+<chapter> is a chapter name: the id of the chapter, such as
+double-the-side. title is not a chapter argument. The title card is the
 first scene of the video. It shows the title from defineProject({ title }).
 A check or preview of the whole video includes the title card.
 Each chapter module holds its script, storyboard notes and animations;

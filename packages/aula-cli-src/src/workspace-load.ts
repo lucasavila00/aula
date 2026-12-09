@@ -87,7 +87,7 @@ export async function resolveRootProjects(
   const { title, projects: loaded } = await loadWorkspaceProjects(capabilities, bundle);
   const projects = listedProjects(loaded, { includeDrafts });
   for (const project of loaded) {
-    if (project.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(project.name));
+    if (project.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(project.id));
   }
   return { title, loaded, projects, bundle, inputs };
 }

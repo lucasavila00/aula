@@ -1,4 +1,4 @@
-// `aula check` on a folder: its `index.ts` is one video or a series, in the order of `sections`.
+// `aula check` on a folder: its `index.ts` is one video or a series, in the order of `videos`.
 // Drafts are skipped with the shared message unless `--include-drafts`; only-drafts exits 0 (#660).
 // A series prints progress and a short summary on stderr (#677).
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -137,10 +137,10 @@ test("singleton list: --include-drafts checks a draft project folder", async () 
 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
   const { ok: resolved } = await withCaps((capabilities) => resolveRootProjects(capabilities, SERIES, true));
-  expect(resolved.projects.map((p) => p.name)).toEqual(["start-here", "next-steps", "wip"]);
+  expect(resolved.projects.map((p) => p.id)).toEqual(["start-here", "next-steps", "wip"]);
 });
 
-test("a series: the order of sections, not of the folder names; false when any video fails", async () => {
+test("a series: the order of videos, not of the folder names; false when any video fails", async () => {
   const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true));
   expect(ok).toBe(false);
   expect(out).toContain(draftSkipMessage("wip"));

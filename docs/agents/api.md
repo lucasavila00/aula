@@ -588,7 +588,7 @@ A text keeps the fonts that were set when it was made. The fonts of the project 
 
 ## A series: `defineSeries`
 
-A group of videos is a series, with one voice and one look. Its `index.ts` has `export default defineSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `sections`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
+A group of videos is a series, with one voice and one look. Its `index.ts` has `export default defineSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
 
 ```ts
 import { defineSeries } from "@beff/aula";
@@ -599,7 +599,7 @@ export default defineSeries({
   id: "course",
   title: "A Course",
   recommendedNarrator: "phonon/maeve",
-  sections: [startHere, nextSteps],
+  videos: [startHere, nextSteps],
 });
 ```
 
@@ -607,7 +607,7 @@ export default defineSeries({
 | --- | --- |
 | `id` | Required. A URL-safe slug, as the `id` of a video. Two sections of one series with one id are an error that names both. |
 | `title` | Required. The title of the site, or the heading of the section. A display string only. |
-| `sections` | Required. The videos and the series of the series, in order: default exports of `defineProject` and `defineSeries`. |
+| `videos` | Required. Videos and nested series, in order: default exports of `defineProject` and `defineSeries`. |
 | `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon` | Optional. The same fields as `defineProject`. A string `path` of `fonts` starts at the folder of the series file. |
 
 A video uses each of these five fields that it gives itself. For each other one, it uses the value of the nearest series above it that gives it, as a whole value: there is no merge (a video with its own `lexicon` gets no word of the series lexicon). A video that a command runs from its own folder uses only its own fields. Two videos of one series with one id, or one video two times, are an error.

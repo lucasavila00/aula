@@ -216,7 +216,7 @@ async function mediaFiles(capabilities: Capabilities<FsCapability>, folder: stri
 
 /** The `videos` list of `bundle.json` from loaded projects (drafts already filtered). */
 const videosOf = (projects: readonly LocalProject[]): Video[] =>
-  projects.map(({ name, title, sections }) => ({ name, title, sections: [...sections] }));
+  projects.map(({ id, title, sections }) => ({ id, title, sections: [...sections] }));
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
@@ -273,7 +273,7 @@ export async function siteFiles(
   files.set("bundle.json", text(JSON.stringify(json)));
   for (const project of projects) {
     const html = videoHtml(built, title, { title: project.title, description: firstParagraph(project) }, options.base);
-    files.set(`${project.name}/index.html`, text(html));
+    files.set(`${project.id}/index.html`, text(html));
   }
   // A file of a package (`node_modules/<name>/…`) is read where the tree finds the package.
   for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file) ?? path.join(folder, file)));
@@ -299,7 +299,7 @@ async function olderVideos(capabilities: Capabilities<FsCapability>, out: string
     await capabilities.fs.readFile(file, "utf8"),
   );
   return (parsed.right?.videos ?? parsed.videos ?? [])
-    .map((video) => video.name)
+    .map((video) => video.id)
     .filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
 }
 

@@ -65,7 +65,7 @@ import {
   wordNotes,
   wrongArgument,
 } from "@beff/aula-project";
-import { diskPath, nameOf } from "@beff/aula-project/node";
+import { diskPath } from "@beff/aula-project/node";
 import type {
   ClockCapability,
   EnvCapability,
@@ -182,7 +182,7 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: 
 
 /** The line of one project in `check`. */
 const rowLine = (project: ProjectDefinition, r: Checked): string =>
-  `${nameOf(project)}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves`;
+  `${project.id}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves`;
 
 /** Prints the findings and the line of a checked project, with one line for the findings of the
  * other chapters when there are some. */
@@ -297,7 +297,7 @@ export async function check(
   ];
   if (json) {
     const { others, errors, open } = checked;
-    const result = { name: nameOf(project), errors, warnings, openMoves: open, others, findings, notes };
+    const result = { name: project.id, errors, warnings, openMoves: open, others, findings, notes };
     capabilities.log.out(JSON.stringify(result, null, 2));
     return errors === 0;
   }
@@ -373,7 +373,7 @@ async function checkTask(pool: Pool, job: checkModule.CheckJob): Promise<CheckSl
 }
 
 /** `aula check <folder>`: checks the videos of the `index.ts` of `folder` (a video, or a series in
- * the order of its `sections`), skips drafts unless `includeDrafts`, prints each result, and is
+ * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
  * false when any fail. Chapters need one video. A series of more than one video prints progress
  * and a short summary on stderr, and checks videos at the same time up to `env.parallelism`. With
  * `pool`, each video of a series is a check task on the worker pool (check-task.ts: the engine and
@@ -594,7 +594,7 @@ export async function exportVideo(
   const checked = exportCheck(project, host(capabilities, root));
   await printChecked(capabilities, root, project, checked);
   if (checked.errors > 0) {
-    capabilities.log.out(`export ${nameOf(project)}: stopped at check: fix the errors above`);
+    capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);
     return false;
   }
   // Before the narration, which takes minutes.

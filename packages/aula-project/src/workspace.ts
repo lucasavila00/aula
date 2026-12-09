@@ -1,5 +1,5 @@
 // The videos of a tree of files, as the web app runs them: the `index.ts` of its root, a video
-// (`defineProject`) or a series (`defineSeries`), in the order of `sections`. Each load bundles the
+// (`defineProject`) or a series (`defineSeries`), in the order of `videos`. Each load bundles the
 // modules afresh from the files (@beff/aula-bundle), imports the bundle with the caller's
 // `ModulesLike`, and runs the chapters on the engine with the same functions as the CLI.
 
@@ -52,7 +52,7 @@ export interface ModulesLike {
 /** One project of the workspace, as the engine runs it. */
 export interface LocalProject {
   /** The id of the video (`defineProject({ id })`): its URL. */
-  name: string;
+  id: string;
   /** The nested series that hold it, from the root down: the headings of its sections. */
   sections: readonly Engine.SeriesSection[];
   title: string;
@@ -67,7 +67,7 @@ export interface LocalProject {
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
   titles: string[];
-  /** The name of each chapter: `title`, then `NN-<id>` (`chapterNames`). */
+  /** The name of each chapter: `title`, then the id of each chapter (`chapterNames`). */
   names: string[];
   /** `script` after it reads the files that the texts of the chapters ask for (the clips of the
    * `embed` rows, in the web build), which the engine cannot read at once. It runs `script` once
@@ -142,7 +142,7 @@ export interface LoadedWorkspace {
 
 /** The error of an `index.ts` whose default export is not a video or a series. */
 export const notIndexMessage = (file: string): string =>
-  `the default export of ${file} is not made by defineProject or defineSeries: write \`export default defineProject({ id, title, music, chapters })\` or \`export default defineSeries({ id, title, sections })\``;
+  `the default export of ${file} is not made by defineProject or defineSeries: write \`export default defineProject({ id, title, music, chapters })\` or \`export default defineSeries({ id, title, videos })\``;
 
 /** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links
  * the canonical external specifiers to `player`, imports the module through `modules`, and runs
@@ -216,7 +216,7 @@ export function localProject(
 ): LocalProject {
   const count = definition.chapters.length + 1;
   return {
-    name: definition.id,
+    id: definition.id,
     sections,
     title: definition.title,
     draft: definition.draft,
@@ -270,25 +270,25 @@ export function localProject(
 /** The video of a command that needs one (`preview`, `export`, `script`, `timeline`) from the
  * videos of the `index.ts` of `folder`, in order, with their drafts: `video` (`--video <id>`)
  * names it. A video alone needs no `--video`; a series does. A draft needs `includeDrafts`. */
-export function oneVideo<T extends { name: string; draft: boolean }>(
+export function oneVideo<T extends { id: string; draft: boolean }>(
   videos: readonly T[],
   options: { command: string; folder: string; series: boolean; video: string | undefined; includeDrafts: boolean },
 ): T {
   const { command, folder, series, video, includeDrafts } = options;
   const listed = videos.filter((each) => includeDrafts || !each.draft);
-  const names = `the videos: ${listed.map((each) => each.name).join(", ") || "none"}`;
+  const ids = `the ids of the videos: ${listed.map((each) => each.id).join(", ") || "none"}`;
   if (video === undefined) {
     const [only] = videos;
     if (!series && only !== undefined) {
       if (only.draft && !includeDrafts) {
-        throw wrongArgument(`aula ${command}: ${only.name} is a draft`, "pass --include-drafts to run a draft");
+        throw wrongArgument(`aula ${command}: ${only.id} is a draft`, "pass --include-drafts to run a draft");
       }
       return only;
     }
-    throw wrongArgument(`aula ${command} needs one video: ${folder}/${INDEX} is a series; give --video <name>`, names);
+    throw wrongArgument(`aula ${command} needs one video: ${folder}/${INDEX} is a series; give --video <id>`, ids);
   }
-  const found = videos.find((each) => each.name === video);
-  if (found === undefined) throw wrongArgument(`aula ${command}: ${folder}/${INDEX} has no video ${video}`, names);
+  const found = videos.find((each) => each.id === video);
+  if (found === undefined) throw wrongArgument(`aula ${command}: ${folder}/${INDEX} has no video ${video}`, ids);
   if (found.draft && !includeDrafts) {
     throw wrongArgument(`aula ${command}: ${video} is a draft`, "pass --include-drafts to run a draft");
   }

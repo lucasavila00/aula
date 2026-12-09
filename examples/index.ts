@@ -20,7 +20,7 @@ import voicePhonon from "./voice-phonon/index.ts";
 export default defineSeries({
   id: "examples",
   title: "Aula examples",
-  sections: [
+  videos: [
     bankFunding,
     embedClip,
     embedTopBand,

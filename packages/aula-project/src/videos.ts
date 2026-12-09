@@ -702,7 +702,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const projects = await (loaded ?? loadProjects());
     if (!fresh()) return null;
     if (projects._tag === "Left") return projects;
-    const project = projects.right.find((p) => p.name === build.name);
+    const project = projects.right.find((p) => p.id === build.name);
     // A bad route alone must not crash the app: a draft that the list skipped, a rename, a
     // removal, or an empty list. The player shows the diagnostic and keeps running.
     if (!project) {
@@ -924,7 +924,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (projects._tag === "Left") return projects;
         return {
           _tag: "Right",
-          right: projects.right.map(({ name, title, sections }) => ({ name, title, sections: [...sections] })),
+          right: projects.right.map(({ id, title, sections }) => ({ id, title, sections: [...sections] })),
         };
       },
       watch: (name, watcher) => {
