@@ -2,7 +2,7 @@
 
 The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
-Each command reads only `<folder>/index.ts`: no config file, no search and no folder scan. `.` means the current folder. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`). Refer to [API](./api.md#a-series-defineseries). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on every video; `preview`, `export`, `script` and `timeline` need one video: on a series, give `--video <id>`. `tokens` takes no folder. Refer to [Getting started](./getting-started.md#lay-out-the-videos).
+Each command reads only `<folder>/index.ts`: no config file, no search and no folder scan. `.` means the current folder. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`). Refer to [API](./api.md#a-series-aulaseries). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on every video; `preview`, `export`, `script` and `timeline` need one video: on a series, give `--video <id>`. `tokens` takes no folder. Refer to [Getting started](./getting-started.md#lay-out-the-videos).
 
 The name of a video is its `id` from `AulaVideo({ id })`. The commands print and use the id.
 

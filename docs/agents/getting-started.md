@@ -120,7 +120,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web
 ```
 
-`web` prints the address of a local page. Pass the folder of a video or of a series (or `cd` there): that path is the root. For a set of videos, add an `index.ts` with `AulaSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-defineseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` prints the address of a local page. Pass the folder of a video or of a series (or `cd` there): that path is the root. For a set of videos, add an `index.ts` with `AulaSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 
