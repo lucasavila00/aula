@@ -3,45 +3,48 @@ import type { Video } from "@beff/aula-project";
 import { describe, expect, test } from "vitest";
 
 import type { Crash } from "./crash.ts";
-import { next, type Open, start, type Workspace, type WorkspaceEvent } from "./workspace.ts";
+import { type Effect, next, type Open, start, title, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 
-const video = (name: string): Video => ({ id: name, title: name, sections: [] });
+const video = (name: string): Video => ({ id: name, title: `The ${name}`, sections: [] });
 const TWO = [video("a"), video("b")];
 const ONE = [video("a")];
 const BROKE: Diagnostic[] = [
   { severity: "error", message: "broke", location: { file: "index.ts", line: 1, col: 1 }, stack: [], related: [] },
 ];
 const CRASH: Crash = { message: "boom", place: null, stack: [] };
+const SITE = "The site";
 
-const listed = (videos: readonly Video[]): WorkspaceEvent => ({
+const listed = (videos: readonly Video[], site: string | null = SITE): WorkspaceEvent => ({
   type: "listed",
   result: { _tag: "Right", right: videos },
+  site,
 });
+const FAILED: WorkspaceEvent = { type: "listed", result: { _tag: "Left", left: BROKE }, site: null };
 
 /** The state after each event, from `state`. */
-const run = (state: Workspace, ...events: WorkspaceEvent[]): Workspace => events.reduce(next, state);
+const run = (state: Workspace, ...events: WorkspaceEvent[]): Workspace =>
+  events.reduce((now, event) => next(now, event).state, state);
 
-/** The module's files, listed with two videos, and `b` chosen. */
-const chosenB = (): Open => {
-  const state = run(start(), listed(TWO), { type: "chose", name: "b", play: true });
+/** The effects of `event` in `state`. */
+const effects = (state: Workspace, event: WorkspaceEvent): readonly Effect[] => next(state, event).effects;
+
+/** `state`, which must be open. */
+const open = (state: Workspace): Open => {
   if (state.kind !== "open") throw new Error("the app crashed");
   return state;
 };
 
-/** The open states of `states`. */
-const opens = (): Open[] => states().filter((state): state is Open => state.kind === "open");
+/** The module's files, listed with two videos, and `b` chosen by a click. */
+const chosenB = (): Open => open(run(start(), listed(TWO), { type: "chose", name: "b" }));
 
 /** One state of each kind of list and choice, and the crashed state. */
 const states = (): Workspace[] => {
   const opening = start();
-  return [
-    opening,
-    { ...opening, chosen: { kind: "chosen", name: "b", play: false } },
-    chosenB(),
-    { ...opening, list: { kind: "failed", errors: BROKE } },
-    { kind: "crashed" },
-  ];
+  return [opening, start("b"), chosenB(), { ...opening, list: { kind: "failed", errors: BROKE } }, { kind: "crashed" }];
 };
+
+/** The open states of `states`. */
+const opens = (): Open[] => states().filter((state): state is Open => state.kind === "open");
 
 /** Every kind of event. */
 const EVENTS: WorkspaceEvent[] = [
@@ -49,65 +52,182 @@ const EVENTS: WorkspaceEvent[] = [
   listed(TWO),
   listed(ONE),
   listed([]),
-  { type: "listed", result: { _tag: "Left", left: BROKE } },
-  { type: "chose", name: "a", play: true },
+  FAILED,
+  { type: "chose", name: "a" },
+  { type: "url changed", name: "b" },
+  { type: "url changed", name: null },
   { type: "crashed", crash: CRASH },
 ];
 
 describe("the rules, for each state and each event", () => {
-  test("after a crash, no event changes the state", () => {
+  test("after a crash, no event changes the state; a later error goes to the bug report", () => {
     const crashed: Workspace = { kind: "crashed" };
-    for (const event of EVENTS) expect(next(crashed, event)).toBe(crashed);
+    for (const event of EVENTS) {
+      const step = next(crashed, event);
+      expect(step.state).toBe(crashed);
+      expect(step.effects).toEqual(event.type === "crashed" ? [{ kind: "later", crash: CRASH }] : []);
+    }
   });
 
-  test("a crash stops the app from any state", () => {
-    for (const state of states()) expect(next(state, { type: "crashed", crash: CRASH })).toEqual({ kind: "crashed" });
+  test("a crash stops the app from any open state", () => {
+    for (const state of opens()) {
+      expect(next(state, { type: "crashed", crash: CRASH })).toEqual({
+        state: { kind: "crashed" },
+        effects: [{ kind: "stop", crash: CRASH }],
+      });
+    }
   });
 
-  test("a change of the module's files changes nothing: the build makes its chapters again", () => {
-    for (const state of opens()) expect(next(state, { type: "module changed" })).toBe(state);
+  test("a change of the module's files keeps the state: the build makes its chapters again", () => {
+    for (const state of opens()) {
+      expect(next(state, { type: "module changed" })).toEqual({ state, effects: [{ kind: "refresh" }] });
+    }
   });
 
   test("a list that came already changes nothing", () => {
     for (const state of opens().filter((one) => one.list.kind !== "loading")) {
-      expect(next(state, listed(ONE))).toBe(state);
+      const step = next(state, listed(ONE));
+      expect(step.state).toBe(state);
+      expect(step.effects).toEqual([]);
     }
   });
 
-  test("a click on a video chooses it in any open state", () => {
+  test("a click on a video chooses it, to play, and its URL is the page's URL", () => {
     for (const state of opens()) {
-      expect(next(state, { type: "chose", name: "a", play: true })).toEqual({
+      expect(next(state, { type: "chose", name: "a" }).state).toEqual({
         ...state,
         chosen: { kind: "chosen", name: "a", play: true },
+        url: "a",
       });
     }
   });
 });
 
 describe("the choice when the list comes", () => {
-  test("at the start, the first video is chosen, paused", () => {
-    expect(next(start(), listed(TWO))).toMatchObject({
+  test("at the start, the first video is chosen, paused, and the page shows the list", () => {
+    const step = next(start(), listed(TWO));
+    expect(step.state).toMatchObject({
       list: { kind: "listed", videos: TWO },
       chosen: { kind: "chosen", name: "a", play: false },
     });
+    expect(step.effects).toEqual([
+      { kind: "show", list: { kind: "listed", videos: TWO } },
+      { kind: "choose", name: "a", play: false },
+      { kind: "title", text: SITE },
+    ]);
   });
 
-  test("the video of the page's URL that is in the list is chosen, paused", () => {
-    expect(next(start("b"), listed(TWO))).toMatchObject({ chosen: { kind: "chosen", name: "b", play: false } });
+  test("the URL of a video opens it, paused, with its title, and the URL stays", () => {
+    const step = next(start("b"), listed(TWO));
+    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "b", play: false }, url: "b" });
+    expect(step.effects).toEqual([
+      { kind: "show", list: { kind: "listed", videos: TWO } },
+      { kind: "choose", name: "b", play: false },
+      { kind: "title", text: "The b" },
+    ]);
   });
 
   test("a video of the page's URL that is not in the list: the first one is chosen", () => {
-    expect(next(start("c"), listed(TWO))).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false } });
+    expect(next(start("c"), listed(TWO)).state).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false } });
   });
 
   test("an empty list, or a list that failed, chooses no video", () => {
-    expect(next(start("b"), listed([]))).toMatchObject({
-      list: { kind: "listed", videos: [] },
-      chosen: { kind: "none" },
-    });
-    expect(next(start("b"), { type: "listed", result: { _tag: "Left", left: BROKE } })).toMatchObject({
-      list: { kind: "failed", errors: BROKE },
-      chosen: { kind: "none" },
-    });
+    const empty = next(start("b"), listed([]));
+    expect(empty.state).toMatchObject({ list: { kind: "listed", videos: [] }, chosen: { kind: "none" } });
+    expect(empty.effects).toEqual([
+      { kind: "show", list: { kind: "listed", videos: [] } },
+      { kind: "title", text: SITE },
+    ]);
+    const failed = next(start("b"), FAILED);
+    expect(failed.state).toMatchObject({ list: { kind: "failed", errors: BROKE }, chosen: { kind: "none" } });
+    expect(failed.effects).toEqual([{ kind: "show", list: { kind: "failed", errors: BROKE } }]);
+  });
+});
+
+describe("the URL and the title", () => {
+  test("a click on another video puts its URL in the history, and its title, and plays it", () => {
+    const listedAtRoot = run(start(), listed(TWO));
+    expect(effects(listedAtRoot, { type: "chose", name: "b" })).toEqual([
+      { kind: "push", name: "b" },
+      { kind: "title", text: "The b" },
+      { kind: "choose", name: "b", play: true },
+    ]);
+  });
+
+  test("a click on the chosen video plays it, and the build does not start again", () => {
+    // At the list, the first video is chosen: a click on it puts its URL in the history.
+    expect(effects(run(start(), listed(TWO)), { type: "chose", name: "a" })).toEqual([
+      { kind: "push", name: "a" },
+      { kind: "title", text: "The a" },
+      { kind: "play" },
+    ]);
+    // At its own URL, the URL stays.
+    expect(effects(chosenB(), { type: "chose", name: "b" })).toEqual([
+      { kind: "title", text: "The b" },
+      { kind: "play" },
+    ]);
+  });
+
+  test("back to the list chooses the first video, paused, with the site's title", () => {
+    const step = next(chosenB(), { type: "url changed", name: null });
+    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false }, url: null });
+    expect(step.effects).toEqual([
+      { kind: "choose", name: "a", play: false },
+      { kind: "title", text: SITE },
+    ]);
+  });
+
+  test("back and forward to a video choose it, paused, with its title", () => {
+    const atRoot = run(chosenB(), { type: "url changed", name: null });
+    const step = next(atRoot, { type: "url changed", name: "b" });
+    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "b", play: false }, url: "b" });
+    expect(step.effects).toEqual([
+      { kind: "choose", name: "b", play: false },
+      { kind: "title", text: "The b" },
+    ]);
+  });
+
+  test("a URL of the chosen video keeps it: the player does not start it again", () => {
+    // At the list, the first video is chosen: its own URL keeps it.
+    const step = next(run(start(), listed(TWO)), { type: "url changed", name: "a" });
+    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false }, url: "a" });
+    expect(step.effects).toEqual([{ kind: "title", text: "The a" }]);
+  });
+
+  test("a URL of a video that is not in the list chooses the first video", () => {
+    expect(effects(chosenB(), { type: "url changed", name: "c" })).toEqual([
+      { kind: "choose", name: "a", play: false },
+      { kind: "title", text: SITE },
+    ]);
+  });
+
+  test("a URL change before the list comes: the list chooses the video of the new URL", () => {
+    const moved = next(start("b"), { type: "url changed", name: "a" });
+    expect(moved.effects).toEqual([]);
+    expect(next(moved.state, listed(TWO)).state).toMatchObject({ chosen: { kind: "chosen", name: "a" }, url: "a" });
+  });
+
+  test("with no site title (no bundle.json), the page keeps its title", () => {
+    const state = run(start("b"), listed(TWO, null));
+    expect(title(state)).toBeNull();
+    expect(effects(state, { type: "chose", name: "a" })).toEqual([
+      { kind: "push", name: "a" },
+      { kind: "choose", name: "a", play: true },
+    ]);
+  });
+});
+
+describe("the title of the page", () => {
+  test("is the title of the video of the URL, or the site's title for the list", () => {
+    expect(title(run(start("b"), listed(TWO)))).toBe("The b");
+    expect(title(run(start(), listed(TWO)))).toBe(SITE);
+    // A URL of no video in the list: the site's title.
+    expect(title(run(start("c"), listed(TWO)))).toBe(SITE);
+  });
+
+  test("is not known while the list loads, after a list that failed, and after a crash", () => {
+    expect(title(start("b"))).toBeNull();
+    expect(title(run(start("b"), FAILED))).toBeNull();
+    expect(title({ kind: "crashed" })).toBeNull();
   });
 });

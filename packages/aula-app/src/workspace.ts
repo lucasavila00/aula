@@ -1,24 +1,24 @@
-// The state of the page's workspace (#806): the list of the videos of the module's files, and the
-// chosen video. One state, and one pure function that changes it.
+// The state of the page's workspace (#806): the list of the videos of the module's files, the
+// chosen video, and the video of the page's URL. One state, and one pure function that changes it.
 //
 // `runApp` (app.ts) sends each event here: a change of the module's files, a list that comes from
-// the build, a click on a video, and an error that stops the app. `next(state, event)` gives the
-// new state. It is the only place that changes the state. It has no effects: the effects follow a
-// change of state, in app.ts:
-//
-// - A change of the module's files: the build makes its chapters again (`refresh`).
-// - A list: the page shows it, and the chosen video is chosen in the player (#772): its build
-//   starts.
-// - A choice: the player watches the video.
+// the build, a click on a video, a move back or forward in the history, and an error that stops the
+// app. `next(state, event)` gives the new state and its effects. It is the only place that changes
+// the state. app.ts runs the effects: the build, the page, the player, the history and the title.
 //
 // The rules:
 //
 // - Only the first list counts: a list that comes after it is dropped.
 // - When the list comes, the chosen video is chosen again if it is in the list. Else the first
 //   video is chosen. An empty list or a list that failed chooses no video.
+// - A click on a video puts its URL in the history and plays it. A click on the chosen video plays
+//   it, and the build does not start again.
+// - Back and forward choose the video of the URL, paused (the first video for the list).
+// - The title of the page follows its URL (`title`), as each page of a site has its own.
+// - The first error stops the app. No event changes the state after it.
 
 import type { Either } from "@beff/aula-core/errors";
-import type { Video } from "@beff/aula-project";
+import { pageTitle, type Video } from "@beff/aula-project";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { Crash } from "./crash.ts";
@@ -30,13 +30,17 @@ export type List =
   | { kind: "failed"; errors: Diagnostic[] };
 
 /** The chosen video, and whether it plays when it is chosen. */
-export type Chosen = { kind: "none" } | { kind: "chosen"; name: string; play: boolean };
+type Chosen = { kind: "none" } | { kind: "chosen"; name: string; play: boolean };
 
 /** The page shows the module's files. */
 export interface Open {
   kind: "open";
   list: List;
   chosen: Chosen;
+  /** The video of the page's URL: null for the list. */
+  url: string | null;
+  /** The site's title, from `bundle.json`: null while it is not known, or with no `bundle.json`. */
+  site: string | null;
 }
 
 export type Workspace =
@@ -47,12 +51,40 @@ export type Workspace =
 export type WorkspaceEvent =
   /** The module's files changed. */
   | { type: "module changed" }
-  /** The list of the videos: its videos, or the diagnostics of its code. */
-  | { type: "listed"; result: Either<Diagnostic[], readonly Video[]> }
-  /** The viewer chose a video in the list. */
-  | { type: "chose"; name: string; play: boolean }
+  /** The list of the videos: its videos, or the diagnostics of its code; and the site's title
+   * (null: not known). */
+  | { type: "listed"; result: Either<Diagnostic[], readonly Video[]>; site: string | null }
+  /** The viewer clicked the video `name`: in the list, or "Next". */
+  | { type: "chose"; name: string }
+  /** The URL changed with back or forward: it has the video `name` (null: the list). */
+  | { type: "url changed"; name: string | null }
   /** An error stopped the app: the page shows `crash`. */
   | { type: "crashed"; crash: Crash };
+
+/** What app.ts does after an event. */
+export type Effect =
+  /** The build makes its chapters again, from the chapter that plays. */
+  | { kind: "refresh" }
+  /** The page shows the list that came. */
+  | { kind: "show"; list: Exclude<List, { kind: "loading" }> }
+  /** The page highlights the video `name`, and the player watches it: it plays or stays paused. */
+  | { kind: "choose"; name: string; play: boolean }
+  /** The player plays the video that it watches. */
+  | { kind: "play" }
+  /** The URL of the video `name` goes in the history. */
+  | { kind: "push"; name: string }
+  /** The title of the page is `text`. */
+  | { kind: "title"; text: string }
+  /** The first error: the app stops, and the error screen shows `crash`. */
+  | { kind: "stop"; crash: Crash }
+  /** An error after the first one: the bug report gets `crash`. */
+  | { kind: "later"; crash: Crash };
+
+/** The new state and the effects of an event. */
+interface Step {
+  state: Workspace;
+  effects: readonly Effect[];
+}
 
 /** The state at the start: the list loads, and the video `name` of the page's URL is chosen,
  * paused (null: no video is chosen). When the list comes without it, the first video is chosen. */
@@ -60,7 +92,18 @@ export const start = (name: string | null = null): Open => ({
   kind: "open",
   list: { kind: "loading" },
   chosen: name === null ? { kind: "none" } : { kind: "chosen", name, play: false },
+  url: name,
+  site: null,
 });
+
+/** The title of the page in `state` (`pageTitle`, as `aula site` writes it in the page): the title
+ * of the video of the URL, or the site's title. Null while the site's title or the list is not
+ * known: the page keeps its title. */
+export function title(state: Workspace): string | null {
+  if (state.kind !== "open" || state.site === null || state.list.kind !== "listed") return null;
+  const { url } = state;
+  return pageTitle(state.site, state.list.videos.find((video) => video.id === url) ?? null);
+}
 
 /** The video to choose when the list `videos` comes. */
 const choice = (videos: readonly Video[], chosen: Chosen): Chosen => {
@@ -72,25 +115,58 @@ const choice = (videos: readonly Video[], chosen: Chosen): Chosen => {
   return { kind: "chosen", name: first.id, play: false };
 };
 
-/** The state after `event`. An event that does not apply to the state gives the same state. */
-export function next(state: Workspace, event: WorkspaceEvent): Workspace {
-  if (state.kind === "crashed") return state;
+/** The effect that sets the title of `state`, when it is known. */
+const retitle = (state: Workspace): Effect[] => {
+  const text = title(state);
+  return text === null ? [] : [{ kind: "title", text }];
+};
+
+/** The effect that makes the player watch the chosen video of `state`, when one is chosen. */
+const watch = (chosen: Chosen): Effect[] =>
+  chosen.kind === "chosen" ? [{ kind: "choose", name: chosen.name, play: chosen.play }] : [];
+
+/** The state after `event`, and its effects. An event that does not apply to the state gives the
+ * same state and no effect. */
+export function next(state: Workspace, event: WorkspaceEvent): Step {
+  if (state.kind === "crashed") {
+    return { state, effects: event.type === "crashed" ? [{ kind: "later", crash: event.crash }] : [] };
+  }
   switch (event.type) {
     case "crashed":
-      return { kind: "crashed" };
+      return { state: { kind: "crashed" }, effects: [{ kind: "stop", crash: event.crash }] };
     case "module changed":
       // The build makes its chapters again, and the list stays.
-      return state;
+      return { state, effects: [{ kind: "refresh" }] };
     case "listed": {
-      if (state.list.kind !== "loading") return state;
-      const { result } = event;
-      if (result._tag === "Left")
-        return { ...state, list: { kind: "failed", errors: result.left }, chosen: { kind: "none" } };
-      const videos = result.right;
-      return { ...state, list: { kind: "listed", videos }, chosen: choice(videos, state.chosen) };
+      if (state.list.kind !== "loading") return { state, effects: [] };
+      const { result, site } = event;
+      const list: Exclude<List, { kind: "loading" }> =
+        result._tag === "Left" ? { kind: "failed", errors: result.left } : { kind: "listed", videos: result.right };
+      const chosen: Chosen = list.kind === "listed" ? choice(list.videos, state.chosen) : { kind: "none" };
+      const after: Open = { ...state, site, list, chosen };
+      return { state: after, effects: [{ kind: "show", list }, ...watch(chosen), ...retitle(after)] };
     }
-    default:
-      // The viewer chose a video.
-      return { ...state, chosen: { kind: "chosen", name: event.name, play: event.play } };
+    case "chose": {
+      const { name } = event;
+      const again = state.chosen.kind === "chosen" && state.chosen.name === name;
+      const after: Open = { ...state, chosen: { kind: "chosen", name, play: true }, url: name };
+      const push: Effect[] = state.url === name ? [] : [{ kind: "push", name }];
+      const play: Effect[] = again ? [{ kind: "play" }] : watch(after.chosen);
+      return { state: after, effects: [...push, ...retitle(after), ...play] };
+    }
+    default: {
+      // Back or forward: the video of the URL, or the first video for the list, paused.
+      const url = event.name;
+      if (state.list.kind === "loading") {
+        // The list comes later, and chooses the video of the URL then.
+        return { state: { ...start(url), site: state.site }, effects: [] };
+      }
+      const videos = state.list.kind === "listed" ? state.list.videos : [];
+      const target = videos.some((video) => video.id === url) ? url : (videos[0]?.id ?? null);
+      const same = target === null || (state.chosen.kind === "chosen" && state.chosen.name === target);
+      const chosen: Chosen = same ? state.chosen : { kind: "chosen", name: target, play: false };
+      const after: Open = { ...state, chosen, url };
+      return { state: after, effects: [...(same ? [] : watch(chosen)), ...retitle(after)] };
+    }
   }
 }

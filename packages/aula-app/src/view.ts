@@ -198,10 +198,6 @@ export class Page implements View {
   private selected: string | null = null;
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
-  /** Chooses a button of the list: it plays or stays paused. */
-  private select: (button: HTMLButtonElement, play: boolean) => void = () => undefined;
-  /** Plays the chosen video (`wire` sets it). */
-  private play: () => void = () => undefined;
   /** The clip of the `embed` row that shows now. */
   private clip: { key: string; element: HTMLElement; media: HTMLMediaElement } | null = null;
   /** The blob URL of each clip file that was read. */
@@ -217,7 +213,8 @@ export class Page implements View {
   /** Called when the page has something to show in place of the loading splash: a picture on the
    * stage, an error or a failed build. */
   onSettled: () => void = () => undefined;
-  /** Called with the name of the video that the viewer clicks: in the list, or "Next". */
+  /** Called with the name of the video that the viewer clicks: in the list, or "Next". The app
+   * chooses it (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
 
   readonly document: Document;
@@ -575,7 +572,6 @@ export class Page implements View {
       const name = this.nextButton.dataset["id"];
       if (name === undefined) return;
       this.onViewerChoice(name);
-      this.pick(name, true);
     });
   }
 
@@ -965,11 +961,10 @@ export class Page implements View {
     }
   }
 
-  /** The list of videos, in order; a click on one calls `choose` with its name, to play. A click on
-   * the chosen video plays it. Each video shows its number (its place in the list, across the
+  /** The list of videos, in order; a click on one calls `onViewerChoice` with its name. Each video shows its number (its place in the list, across the
    * sections), its title and, under it, its id; a list of one video shows no number. The videos of
    * a section come under its heading, and a section in a section is indented a little more. */
-  videos(videos: readonly Video[], choose: (name: string, play: boolean) => void): void {
+  videos(videos: readonly Video[]): void {
     const nav = find(this.document, "nav", HTMLElement);
     find(nav, ":scope > .loading", HTMLElement).hidden = true;
     find(nav, ":scope > .empty", HTMLElement).hidden = videos.length > 0;
@@ -991,19 +986,9 @@ export class Page implements View {
       button.classList.toggle("on", video.id === this.selected);
       return button;
     });
-    this.select = (button, play) => {
-      this.selected = button.dataset["id"] ?? null;
-      for (const other of buttons) other.classList.toggle("on", other === button);
-      this.playButton.disabled = false;
-      this.seekBar.disabled = false;
-      this.nextVideo();
-      choose(button.dataset["id"] ?? "", play);
-    };
     for (const button of buttons) {
       button.addEventListener("click", () => {
         this.onViewerChoice(button.dataset["id"] ?? "");
-        if (button.dataset["id"] === this.selected) this.play();
-        else this.select(button, true);
       });
     }
     // The items of the list: a video, or a section with its heading and its own list of videos.
@@ -1047,11 +1032,16 @@ export class Page implements View {
     this.nextVideo();
   }
 
-  /** Chooses the video `name` of the list, to play or paused at 0:00. */
-  pick(name: string, play: boolean): void {
+  /** Shows the video `name` as the chosen one: its button in the list is highlighted, the
+   * controls work, and "Next" names the video after it. */
+  pick(name: string): void {
+    this.selected = name;
     for (const button of find(this.document, "nav", HTMLElement).querySelectorAll(":scope > ol button")) {
-      if (button instanceof HTMLButtonElement && button.dataset["id"] === name) this.select(button, play);
+      if (button instanceof HTMLButtonElement) button.classList.toggle("on", button.dataset["id"] === name);
     }
+    this.playButton.disabled = false;
+    this.seekBar.disabled = false;
+    this.nextVideo();
   }
 
   /** Connects the controls to `player`. `level` sets the output volume. */
@@ -1063,9 +1053,6 @@ export class Page implements View {
     };
     this.onChapter = (start) => {
       player.chapter(start);
-    };
-    this.play = () => {
-      player.play();
     };
     const toggle = (): void => {
       player.toggle();
