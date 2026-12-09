@@ -134,18 +134,18 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
       [],
     ),
   ).toMatchInlineSnapshot(`
-      [
-        "Rows (5.4 s)  rows.test.ts",
-        "  118    1.3s paragraph",
-        "        mechanism: a square tiles the plane.",
-        "        sources: notes/a.md, notes/b.md",
-        "  119    1.3s   say  A square with sides of one unit has an area of one.",
-        "  120    1.3s   show a unit square fades in (25%)",
-        "  121    5.2s paragraph",
-        "  122    5.2s   say  So.",
-        "  123    5.2s   open it holds (25%)",
-      ]
-    `);
+    [
+      "Rows (6.5 s)  rows.test.ts",
+      "  118    1.8s paragraph",
+      "        mechanism: a square tiles the plane.",
+      "        sources: notes/a.md, notes/b.md",
+      "  119    1.8s   say  A square with sides of one unit has an area of one.",
+      "  120    1.8s   show a unit square fades in (25%)",
+      "  121    6.4s paragraph",
+      "  122    6.4s   say  So.",
+      "  123    6.4s   open it holds (25%)",
+    ]
+  `);
 });
 
 /** A row tag of a kit: the written text of its template. */

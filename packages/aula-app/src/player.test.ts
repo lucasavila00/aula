@@ -180,6 +180,8 @@ function setup() {
   const errors: string[] = [];
   /** The title of the last fail call (above the diagnostics). */
   const fails: string[] = [];
+  /** The chapters and the length of each seek bar that the view drew. */
+  const bars: { starts: number[]; duration: number }[] = [];
   /** The audio clock: the samples that the worklet made. */
   let made = 0;
   let time = 0;
@@ -284,7 +286,9 @@ function setup() {
       frames.push(frame);
     },
     clear: () => undefined,
-    chapters: () => undefined,
+    chapters: (chapters, duration) => {
+      bars.push({ starts: chapters.map((chapter) => chapter.start), duration });
+    },
     fail: (message, diagnostics) => {
       if (diagnostics === undefined) throw new Error(message);
       fails.push(message);
@@ -330,6 +334,7 @@ function setup() {
     fails,
     clips,
     wake,
+    bars,
   };
 }
 
@@ -408,6 +413,18 @@ describe("the player", () => {
     audio.advance(3);
     expect(player.position()).toBeCloseTo(5);
     expect(seeks).toEqual([]);
+  });
+
+  test("the seek bar is drawn again when only the length of the video changes: its ticks move", () => {
+    const { player, publish, timeline, bars } = setup();
+    player.choose("a", false);
+    publish(timeline([4, 4], [done(4), null]));
+    // The last chapter is measured: the starts stay, and the video is longer.
+    publish(timeline([4, 6], [done(4), null]));
+    expect(bars.slice(-2)).toEqual([
+      { starts: [0, 4], duration: 8 },
+      { starts: [0, 4], duration: 10 },
+    ]);
   });
 
   test("plays built chapters back to back and stops where the build has not reached", () => {
@@ -806,7 +823,7 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: false, wait: null });
   });
 
-  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when the new voice is drawn", () => {
+  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when the new voice has drawn the chapter and the next one", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4), done(4)]));
@@ -831,11 +848,22 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // The position did not move during the wait.
     expect(player.tick()?.now).toBeCloseTo(at, 1);
+    // Chapter 0 is drawn, and 3 seconds of it are left: the wait goes on until the new voice
+    // draws chapter 1 too, so that no second wait comes at its start.
     publish({ ...timeline([4, 4], [done(4, 1), stale(done(4))]), voice: "phonon/hugh" });
+    audio.advance(0.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 1 } });
+    expect(player.tick()?.now).toBeCloseTo(at, 1);
+    publish({ ...timeline([4, 4], [done(4, 1), done(4, 1)]), voice: "phonon/hugh" });
     audio.advance(0.5);
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
     expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
+    // It plays into chapter 1 with no wait.
+    audio.advance(3.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
   });
 
   test("a pick whose files still load goes on in the next video: its chapters with the old voice do not play", () => {

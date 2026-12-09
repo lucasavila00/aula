@@ -8,7 +8,7 @@ import type { WordTime } from "./align.ts";
 
 /** How a cue is paced: the first word of each sentence (`ScriptCue.sentences`), and the seconds
  * from the last sound of a sentence to the first sound of the next (`ScriptCue.sentencePause`). */
-export interface Pace {
+export interface SentencePace {
   sentences: ArrayLike<number>;
   sentencePause: number;
 }

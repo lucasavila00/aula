@@ -47,8 +47,10 @@
 /// Samples per second of the bed: the rate of the stems and of the narration. The coefficients
 /// of [`DIP`] are for this rate.
 pub const RATE: f64 = 24_000.0;
-/// The level of every stem, in decibels, added to the stem's gain.
-pub const LEVEL: f64 = -13.0;
+/// The level of every stem, in decibels, added to the stem's gain. Since #1009 aula-voice speaks
+/// each sentence in its own calls, and its speech is about 0.4 LU louder: the bed is 0.4 dB louder
+/// too, so it stays the same number of LU under the narration.
+pub const LEVEL: f64 = -12.6;
 /// Seconds of the shortest pause between two spans in which the duck ends.
 pub const HOLD: f64 = 4.0;
 /// Seconds that the duck starts before the speech: it is full at the speech start.
@@ -660,7 +662,7 @@ mod tests {
         let hash = bits(&a).iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
             (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
         });
-        assert_eq!(hash, 0x9bac_c414_b4ef_7a0e, "{hash:#x}");
+        assert_eq!(hash, 0x90d3_6950_4bb9_6a06, "{hash:#x}");
     }
 
     #[test]

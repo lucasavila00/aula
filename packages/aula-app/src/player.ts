@@ -234,10 +234,9 @@ interface Video {
   /** The voice that the viewer picked while the build's state has another one (`Player.expect`),
    * else null. Until the build's state has it, no chapter is ready: they have the old voice. */
   expected: Voice | null;
-  /** True from a pick of a voice to the next start of playback: that start needs `BUFFER` seconds
-   * of the new voice's speech from the position, not only of the silence before it
-   * (`readyFrom`). So the wait of a pick ends when the new voice speaks, and a second wait does
-   * not follow a moment of silence. */
+  /** True from a pick of a voice to the next start of playback: that start needs the chapter at
+   * the position and `BUFFER` seconds of the speech of the next chapter in the new voice
+   * (`readyFrom`). So the wait of a pick is the only wait: none follows at the next chapter. */
   picked: boolean;
   /** The build's `speeches`: for each chapter that is not drawn, the cues that have their speech,
    * for a voice whose clock is its speech. */
@@ -310,12 +309,17 @@ function speechAt(current: Video, from: number): number {
 }
 
 /** Where the ready part from video second `from` ends, for a start there. After a pick of a voice
- * (`Video.picked`), the ready part counts only when it has `BUFFER` seconds of speech after
- * `speechAt` (or the rest of the video): else it ends at `from`, and the start waits. */
+ * (`Video.picked`), the new voice makes the chapter at `from` and then the next one, and the
+ * speech of a chapter can take longer than the rest of the chapter before it (a title card has
+ * seconds). So the ready part counts only when it goes `BUFFER` seconds into the speech of the
+ * next chapter (`speechAt` its start), or to the end of the video: else it ends at `from`, and the
+ * start waits. One wait, and no second wait at the next chapter. */
 function readyFrom(current: Video, from: number): number {
   const end = readyAt(current, from);
   if (!current.picked) return end;
-  return end >= Math.min(speechAt(current, from) + BUFFER, current.duration) ? end : from;
+  const following = current.chapters[chapterAt(current.chapters, from) + 1]?.start ?? current.duration;
+  const speech = speechAt(current, Math.max(from, Math.min(following, current.duration)));
+  return end >= Math.min(speech + BUFFER, current.duration) ? end : from;
 }
 
 /** The sentences of the cues that a start or a hold at video second `from` needs (each cue that
@@ -363,7 +367,8 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
     return { kind: "draw", chapter: block.chapter };
   }
   if (!loaded.source.sound) return { kind: "music", done: 0, total: 0 };
-  return { kind: "speech", ...needed(current, current.picked ? speechAt(current, from) : from) };
+  // After a pick, the start waits for the speech where the ready part ends (`readyFrom`).
+  return { kind: "speech", ...needed(current, current.picked ? speechAt(current, end) : from) };
 }
 
 /** The events that come from a click: each one starts the audio clock when it wants playback. */
@@ -556,6 +561,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Takes the build's new state: the timeline, the chapters and errors. */
   const update = (current: Video, build: BuildState): void => {
+    // The ticks of the seek bar are places on it: a new length moves them too.
+    const lengthChanged = current.duration !== build.duration;
     current.duration = build.duration;
     current.stems = build.stems;
     current.voice = build.voice;
@@ -575,6 +582,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         segments = segments.map((segment) => ({ ...segment, at: segment.at + by }));
       }
       current.chapters = timeline;
+      view.chapters(timeline, current.duration);
+    } else if (lengthChanged) {
       view.chapters(timeline, current.duration);
     }
     const count = Math.max(build.chapters.length, current.loaded.length);
