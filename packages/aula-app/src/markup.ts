@@ -65,15 +65,15 @@ export const MARKUP = `
             </button>
             <div class="settings-menu" id="settings-menu" role="menu" aria-label="Settings">
               <div class="panel" data-panel="main">
-                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-open="narrator" hidden>
+                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-open="narrator" data-item="narrator" hidden>
                   <span class="name">Narrator</span><span class="value"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions">
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions" data-item="captions">
                   <span class="name">Captions</span><span class="value">On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
               </div>
               <div class="panel" data-panel="captions" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
                 <div role="group" aria-label="Show">
                   <span class="settings-group" aria-hidden="true">Show</span>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="show:off">Off</button>
