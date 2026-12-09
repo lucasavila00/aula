@@ -378,9 +378,7 @@ const typing = m.TypeWithCursor(m.Text("hello"), m.Rectangle({ width: 0.05, heig
 
 ## Run times
 
-In a chapter move, each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
-
-Write the function of the move as Manim code: the run times below are Manim seconds, and the engine multiplies all of them by one factor, so that the move has the length of its timing. Each `s.play`, `s.wait` and `s.fadeAll` is one part of the move, and the parts split its length in proportion to their Manim lengths (the run time of a play, the seconds of a wait, 1 for a fade), each at least 0.5 seconds. A `runTime` or the seconds of a wait make a part longer or shorter than the other parts, and do not change the length of the move. As Manim's `construct()`, the function of a move runs one time. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move). `preview` warns at a move that runs 3 times its Manim length, or more: give the move a smaller share, or, for a slow motion on purpose, write its run times as in Manim.
+In a chapter move, the run times below are Manim lengths: the engine scales them to the timing of the `show`. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes). As Manim's `construct()`, the function of a move runs one time. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
 
 Outside a move (the card of a kit), run times are seconds, as in Manim CE. The Manim parity tests run there.
 
