@@ -66,6 +66,7 @@ const GROUPS = [
       "audio-ready.spec.ts",
       "clock.spec.ts",
       "player-look.spec.ts",
+      "on-demand.spec.ts",
     ],
   },
   {

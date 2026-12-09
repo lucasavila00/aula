@@ -1,10 +1,9 @@
 // An init script (`fakeNarrator(page, controlledNarrator)`, narrator-swap.ts) for the playback tests. It puts two
 // things in the page:
 //
-// - A fake in place of the page's narrator (narrator-swap.ts). It answers
-//   each clock (`time`) at once, with the length and the word times of its speech. For each speech,
-//   it calls `window.narrate`, a function that the test exposes: the test can hold a speech (a
-//   slow or busy narrator) or fail it. The build worker is real. CI downloads no model.
+// - A fake in place of the page's narrator (narrator-swap.ts). For each speech, it calls
+//   `window.narrate`, a function that the test exposes: the test can hold a speech (a slow or busy
+//   narrator) or fail it. The build worker is real. CI downloads no model.
 // - A record of each sound of the video that the page starts (`window.sounds`): the time
 //   (`performance.now()`) when the sound starts to play. The player's audio worklet says it: a
 //   segment of its clock where the position moves.
