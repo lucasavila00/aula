@@ -32,6 +32,7 @@ function slowModel(): void {
         return;
       }
       if (data.voice !== voice) {
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a MessagePort
         real.postMessage(data);
         return;
       }
@@ -39,6 +40,7 @@ function slowModel(): void {
       held = queue;
       void window.modelGate().then(() => {
         held = null;
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a MessagePort
         for (const message of queue) real.postMessage(message);
       });
     });
@@ -76,7 +78,7 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   await page.exposeFunction("modelGate", () => model.promise);
   await fakeNarrator(page, slowModel);
   // The download of the biggest file of the voice waits for the test.
-  const [modelFile] = [...VOICES[PICKED].files].sort((a, b) => b.bytes - a.bytes);
+  const [modelFile] = VOICES[PICKED].files.toSorted((a, b) => b.bytes - a.bytes);
   const download = Promise.withResolvers<void>();
   const asked: string[] = [];
   await page.route(`**/${modelFile?.path ?? ""}`, async (route) => {
@@ -88,7 +90,10 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   // aula-voice first, so that the video plays before the pick.
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("menuitem", { name: /^Narrator/ }).click();
-  await page.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "aula-voice (female)", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Narrator" })
+    .getByRole("button", { name: "aula-voice (female)", exact: true })
+    .click();
   // A click on the video puts its URL in the history: the page is at /voice-phonon/ from now.
   await page.getByRole("button", { name: TITLE }).click();
   await expect(page).toHaveURL(/\/voice-phonon\/$/);
@@ -99,7 +104,10 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   await page.evaluate(startRecord);
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("menuitem", { name: /^Narrator/ }).click();
-  await page.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "Hugh (male)", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Narrator" })
+    .getByRole("button", { name: "Hugh (male)", exact: true })
+    .click();
   const busy = page.locator("main .player .busy");
   await expect(busy).toHaveText(/^Loading the voice Hugh… \d+%$/);
   download.resolve();
@@ -130,7 +138,7 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
         ? "start"
         : /^Drawing (the title card|chapter \d+)…$/.test(text)
           ? "draw"
-          : /^Making the narration…/.test(text)
+          : text.startsWith("Making the narration…")
             ? "speech"
             : text,
   );
