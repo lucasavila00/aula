@@ -237,7 +237,8 @@ async function timeChapters(
 /** The timing warnings of `timeChapters` on the timeline of `voice`, and on the timeline of
  * aula-voice when `voice` is another voice: a viewer can get either (a page that cannot run the
  * voice plays aula-voice). A warning of one timeline only names its voice (`twoTimelines`). The
- * unclear words come from aula-voice's clock. */
+ * unclear words come from aula-voice's clock. The cues of both voices go to the pool at once,
+ * before it reads either clock. */
 async function timeVoices(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   root: string,
@@ -247,11 +248,12 @@ async function timeVoices(
   voice: Voice,
 ): Promise<{ warnings: Diagnostic[]; unclear: ScriptUnclear }> {
   const h = host(capabilities, root);
-  const timelines = [];
-  for (const each of new Set<Voice>([voice, DEFAULT_VOICE])) {
-    const narrator = await projectNarrator(capabilities.narrator, project, each, h);
-    timelines.push({ voice: each, ...(await timeChapters(capabilities, root, project, cues, only, narrator)) });
-  }
+  const timelines = await Promise.all(
+    [...new Set<Voice>([voice, DEFAULT_VOICE])].map(async (each) => {
+      const narrator = await projectNarrator(capabilities.narrator, project, each, h);
+      return { voice: each, ...(await timeChapters(capabilities, root, project, cues, only, narrator)) };
+    }),
+  );
   const [first, second] = timelines;
   if (first === undefined) throw new Error("timeVoices: no timeline");
   if (second === undefined) return first;
