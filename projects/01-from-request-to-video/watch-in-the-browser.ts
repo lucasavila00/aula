@@ -14,9 +14,9 @@ const WIN_H = 4.0;
 const CHAPTERS = 5;
 const BLOCK_H = 0.34;
 const BLOCK_GAP = 0.12;
-/** The project folder and the zip box of the bundle. */
+/** The project folder and the website that aula site makes of it. */
 const FOLDER_C: m.Point = [-4.6, -2.75];
-const ZIP_C: m.Point = [-0.6, -2.75];
+const SITE_C: m.Point = [-0.6, -2.75];
 /** The second browser window, the page on GitHub Pages. */
 const PAGES_C: m.Point = [3.8, 0.5];
 /** How far the window of aula web moves left when the second window opens, so the pair is centred. */
@@ -130,18 +130,16 @@ function folder(center: m.Point): m.Mobject {
     .setFill(FAINT, { opacity: 1 });
 }
 
-/** A small zip box: a grey box with a zipper down its middle. `full` fills it. */
-function zipBox(center: m.Point, full: boolean): m.Mobject {
+/** A small website: a grey page with a title bar at its top. `full` fills it. */
+function siteBox(center: m.Point, full: boolean): m.Mobject {
   const [x, y] = center;
   const frame = m
     .RoundedRectangle({ width: 1.0, height: 0.8, cornerRadius: 0.08 })
     .setStroke(GREY, { width: 3 })
     .setFill(full ? GREY : FAINT, { opacity: full ? 0.45 : 1 })
     .moveTo(center);
-  const teeth = [0, 1, 2, 3].map((i) =>
-    m.Line([x - 0.06, y + 0.28 - i * 0.16], [x + 0.06, y + 0.28 - i * 0.16]).setStroke(INK, { width: 2 }),
-  );
-  return m.VGroup(frame, ...teeth);
+  const bar = m.Line([x - 0.5, y + 0.24], [x + 0.5, y + 0.24]).setStroke(GREY, { width: 2 });
+  return m.VGroup(frame, bar);
 }
 
 /** A grey slab of the layer stack, as in chapter 1: a wide slab with its name at its left. */
@@ -227,7 +225,7 @@ export default defineChapter({
     // Paragraph 2: the steps of the narration after an edit, in a row above the play bar.
     const again = steps.map((row, i) => row.map((_, j) => stepRect([stepX(i, j), win.barY + AGAIN_DY], stepW, true)));
 
-    // Paragraph 3: the project folder, its pages and kit, the zip box, the page on GitHub Pages.
+    // Paragraph 3: the project folder, its pages and kit, the website, the page on GitHub Pages.
     const projectFolder = folder(FOLDER_C);
     const folderName = label("project", INK, 20).nextTo(projectFolder, m.LEFT, { buff: 0.2 });
     const pages = [0, 1, 2].map((i) =>
@@ -239,8 +237,8 @@ export default defineChapter({
       .setFill(FAINT, { opacity: 1 })
       .moveTo([FOLDER_C[0] + 0.32, FOLDER_C[1] - 0.05]);
     const kitBox = m.VGroup(kitFrame, label("kit", INK, 20).moveTo(kitFrame.getCenter()));
-    const zip = zipBox(ZIP_C, false);
-    const zipName = label("zip", INK, 20).nextTo(zip, m.RIGHT, { buff: 0.2 });
+    const site = siteBox(SITE_C, false);
+    const siteName = label("website", INK, 20).nextTo(site, m.RIGHT, { buff: 0.2 });
     const second = browserWindow(PAGES_C, PAGES_W, WIN_H);
     const pagesName = label("GitHub Pages", HOST, 18).moveTo([PAGES_C[0], second.titleY]);
     /** The green steps of the second play bar, as on the first: three for each block. */
@@ -381,31 +379,33 @@ export default defineChapter({
         },
       ),
 
-      paragraph`aula bundle packs the files of the project into a zip that the page on GitHub Pages can play.`({
-        sources: ["docs/agents/web.md", "docs/agents/cli.md"],
-      }),
-      say`aula bundle packs the project folder and its kit into one zip file to share.`,
-      show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small zip box``65%`(
+      paragraph`aula site makes a website of the project folder, and any static host, such as GitHub Pages, serves it.`(
+        {
+          sources: ["docs/agents/web.md", "docs/agents/cli.md"],
+        },
+      ),
+      say`aula site makes the project folder and its kit into a website.`,
+      show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small grey website page``65%`(
         (s) => {
-          s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName));
+          s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(site), m.FadeIn(siteName));
           s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })));
           s.play(
             m.LaggedStart(
-              // Pages shrink away into the zip. The kit stays ≥ font 14 and fully inside the
-              // 1.0×0.8 zip box so packing does not raise text–shape or tiny-text warnings.
-              ...pages.map((x) => x.animate.scale(0.35).moveTo(ZIP_C).setOpacity(0)),
-              kitBox.animate.scale(0.75).moveTo(ZIP_C),
+              // Pages shrink away into the website. The kit stays ≥ font 14 and fully inside the
+              // 1.0×0.8 page so the build does not raise text–shape or tiny-text warnings.
+              ...pages.map((x) => x.animate.scale(0.35).moveTo(SITE_C).setOpacity(0)),
+              kitBox.animate.scale(0.75).moveTo([SITE_C[0], SITE_C[1] - 0.08]),
               { lagRatio: 0.2 },
             ),
           );
         },
       ),
-      say`Drop the zip on the aula page on GitHub Pages, and the video plays with its narration.`,
-      show`the zip box closes; the first window moves a little left as a second browser window opens beside it; the zip moves into the second window, and its play bar fills green from left to right``85%`(
+      say`Any static host, such as GitHub Pages, can serve it. The video plays there with its narration.`,
+      show`the website page fills grey; the first window moves a little left as a second browser window opens beside it; the website moves into the second window, and its play bar fills green from left to right``85%`(
         (s) => {
-          s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)));
+          s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(site, siteBox(SITE_C, true)));
           s.play(
-            m.FadeOut(projectFolder, folderName, zipName),
+            m.FadeOut(projectFolder, folderName, siteName),
             m
               .VGroup(win.frame, win.chrome, webName, ...win.blocks, ...steps.flat(), head)
               .animate.shift([-PAIR_SHIFT, 0]),
@@ -414,7 +414,7 @@ export default defineChapter({
             m.FadeIn(pagesName),
             ...second.blocks.map((b) => m.FadeIn(b)),
           );
-          s.play(zip.animate.moveTo([PAGES_C[0] - 1.4, PAGES_C[1] + 0.85]));
+          s.play(site.animate.moveTo([PAGES_C[0] - 1.4, PAGES_C[1] + 0.85]));
           s.play(
             m.Succession(...secondSteps.map((x) => m.GrowFromEdge(x, m.LEFT, { runTime: 0.17, rateFunc: m.linear }))),
           );
@@ -430,7 +430,7 @@ export default defineChapter({
       show`the window moves left, and the layer stack comes back beside it at a readable size; its three slabs stack again``25%`(
         (s) => {
           s.play(
-            m.FadeOut(second.frame, second.chrome, pagesName, zip, webName, ...second.blocks, ...secondSteps),
+            m.FadeOut(second.frame, second.chrome, pagesName, site, webName, ...second.blocks, ...secondSteps),
             m
               .VGroup(win.frame, win.chrome, ...win.blocks, ...steps.flat(), head)
               .animate.scale(RECAP_SCALE)
