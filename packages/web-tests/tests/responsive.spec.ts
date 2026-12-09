@@ -371,6 +371,8 @@ test.describe("on a phone, 360 × 740, with touch", () => {
     });
 
     await test.step("turned to 740 × 360, the player fills the viewport; turned back, the portrait layout returns", async () => {
+      // The picture of the video that the last step chose.
+      await expect(page.locator(".stage > canvas.frame")).toBeVisible({ timeout: 60_000 });
       await page.setViewportSize({ width: 740, height: 360 });
       await expect.poll(() => box(player(page))).toEqual({ x: 0, y: 0, width: 740, height: 360 });
       await expect(page.locator(".site-header")).toBeHidden();
