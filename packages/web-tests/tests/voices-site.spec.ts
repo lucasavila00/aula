@@ -36,9 +36,7 @@ test("a kept voice that the page cannot run: a toast says so, the video plays it
   await page.getByRole("button", { name: "Another Voice" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
+  // A page that is not isolated has no Narrator row: its one voice is aula-voice.
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("menuitem", { name: /^Narrator/ }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "Use recommended (Maeve)" }),
-  ).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
 });

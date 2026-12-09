@@ -338,3 +338,20 @@ test("a kept value that is not valid: the setting is its default, and its key go
   await captionsAre(page, "On · Medium");
   await expect(page.locator(".voice-toast")).toHaveText("");
 });
+
+test("a kept voice that this player does not know: a toast says so, the video plays its recommended voice, and the key goes", async ({
+  page,
+}) => {
+  await fakeNarrator(page, recordsVoices);
+  await page.goto("/voice-phonon/");
+  await page.evaluate((key) => localStorage.setItem(key, '{"engine":"phonon","voice":"nobody"}'), NARRATOR_KEY);
+  await page.reload();
+  await expect(page.locator(".voice-toast")).toHaveText(
+    "The voice nobody is not available here. The video uses its recommended voice.",
+  );
+  expect(await kept(page, NARRATOR_KEY)).toBeNull();
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
+  await narrator(page);
+  await expect(voice(page, "Use recommended (Maeve)")).toHaveAttribute("aria-current", "true");
+});
