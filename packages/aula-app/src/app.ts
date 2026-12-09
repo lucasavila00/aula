@@ -18,10 +18,8 @@
 
 import { Capabilities } from "@beff/diy";
 
-import { NARRATORS, type Voice } from "@beff/aula-core";
-import { VOICES } from "@beff/aula-narration";
-import { type BuildCapability, effectiveVoice, type VoiceChoice } from "@beff/aula-project";
-import { attempt } from "@beff/aula-project/pool";
+import type { Voice } from "@beff/aula-core";
+import type { BuildCapability, VoiceChoice } from "@beff/aula-project";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
@@ -34,7 +32,7 @@ import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
-import { readSetting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
+import { readSetting, SETTINGS, type SettingStore } from "./settings.ts";
 import { browserEdge } from "./ui/edge.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
@@ -123,29 +121,36 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The list of videos and the chosen video: `send` changes it. */
   let state: Workspace = start(router.current());
   const current = () => (state.kind === "open" ? files.files() : null);
-  const page = new Page(document, browserEdge(services.settings), () => services.renderer());
+  const window = document.defaultView;
+  if (window === null) throw new Error("the page has no window");
+  // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
+  // pick, the player's wait for the new voice, and the build with the new setting.
+  const page = new Page(
+    document,
+    browserEdge(services.settings, window, {
+      prepare: (voice, signal) => services.prepare(voice, signal),
+      cancelLoad: () => {
+        services.cancelLoad();
+      },
+      expect: (voice) => {
+        player.expect(voice);
+      },
+      useVoice: (choice) => {
+        built.voices(choice, player.place());
+      },
+    }),
+    () => services.renderer(),
+  );
   /** The voice of the video that plays, for the bug report: null before its first build. */
   let voiceInUse: Voice | null = null;
   // The kept settings (#1024), read once before the first build. A kept voice that this page cannot
   // run is removed, and a toast says so.
-  page.send({ type: "kept", captions: readSetting(services.settings, SETTINGS.captions) });
-  const setting = readSetting(services.settings, SETTINGS.narrator);
-  /** `VoiceChoice.picked` of the kept setting: a voice that this page runs, else "Use recommended". */
-  let keptPick: VoiceChoice["picked"] = null;
-  if (setting._tag === "picked") {
-    const runnable = services.voices.find((voice) => voice === setting.narrator);
-    if (runnable === undefined) {
-      writeSetting(services.settings, SETTINGS.narrator, SETTINGS.narrator.default);
-      page.toast(
-        `The voice ${NARRATORS[setting.narrator].name} is not available here. The video uses its recommended voice.`,
-      );
-    } else keptPick = runnable;
-  }
-  /** The player's setting of the voice (#934). */
-  let voices: VoiceChoice = {
-    picked: keptPick,
+  page.send({
+    type: "kept",
+    captions: readSetting(services.settings, SETTINGS.captions),
+    narrator: readSetting(services.settings, SETTINGS.narrator),
     runnable: services.voices,
-  };
+  });
   const narrator = services.narrator(
     weights,
     (report) => {
@@ -155,116 +160,9 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       player.voice(load);
     },
   );
-  const built = buildClient(services.build(narrator, voices), current, (stage) => {
+  const built = buildClient(services.build(narrator, page.uiState.voices), current, (stage) => {
     splash.engine(stage === "engine" ? "project" : "done");
   });
-  /** The voice that the video recommends, as the build said last. */
-  let recommended: Voice = "aula-voice";
-  /** The video that the build watches, and the voice that its project recommends: null before the
-   * build loads it. */
-  let opened: { name: string; recommended: Voice | null } | null = null;
-  /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog of
-   * the voices, or with the "Cancel" of a load. */
-  const answered = new Set<string>();
-  /** The banner (#1038): it shows while the setting is a picked voice that is not the voice that
-   * the video recommends, until the viewer chooses a voice for the video. A recommended voice that
-   * this page cannot run gives no banner: the viewer cannot use it here. */
-  const paintBanner = (): void => {
-    const wanted = opened?.recommended ?? null;
-    const { picked } = voices;
-    const hides =
-      opened === null ||
-      answered.has(opened.name) ||
-      wanted === null ||
-      picked === null ||
-      picked === wanted ||
-      !voices.runnable.includes(wanted);
-    page.recommendation(hides ? null : { recommended: wanted, picked });
-  };
-  /** The viewer chose a voice for the video that plays: its banner hides. */
-  const answer = (): void => {
-    if (opened) answered.add(opened.name);
-    paintBanner();
-  };
-  /** The setting is `picked` now: the build makes the video again with it, from the place that
-   * plays, with no reload. */
-  const apply = (picked: Voice | null): void => {
-    voices = { ...voices, picked };
-    page.voiceSetting(voices);
-    paintBanner();
-    built.voices(voices, player.place());
-  };
-  /** The viewer's pick in the dialog of the voices: the browser keeps it, and the build uses it. */
-  const choose = (picked: Voice | null): void => {
-    writeSetting(
-      services.settings,
-      SETTINGS.narrator,
-      picked === null ? { _tag: "recommended" } : { _tag: "picked", narrator: picked },
-    );
-    apply(picked);
-  };
-  /** The pick of a voice whose files are not loaded yet, while they download. */
-  let picking: AbortController | null = null;
-  /** Stops the download of a pick, and its indicator. */
-  const unpick = (): void => {
-    if (!picking) return;
-    picking.abort();
-    picking = null;
-    services.cancelLoad();
-  };
-  /** The viewer chose a voice in the menu. From the pick to the first sound of the new voice, the
-   * player waits once, at the place where it was: the sound of the old voice stops, and the
-   * indicator names each step (the download of a Phonon voice, its start, the drawing, the
-   * speech). Playback goes on after it, if the viewer wanted it. A failed download keeps the voice
-   * that played, and the page says what failed. */
-  const pickVoice = (picked: Voice | null): void => {
-    unpick();
-    const voice = effectiveVoice(recommended, { ...voices, picked });
-    player.expect(voice);
-    if (VOICES[voice].family === "aula-voice") {
-      choose(picked);
-      return;
-    }
-    const pick = new AbortController();
-    picking = pick;
-    void attempt(services.prepare(voice, pick.signal)).then((result) => {
-      if (picking !== pick) return;
-      picking = null;
-      if (result._tag === "Left") {
-        services.cancelLoad();
-        player.expect(null);
-        page.voiceSetting(voices);
-        page.toast(`The voice ${NARRATORS[voice].name} did not load: ${result.left.message}`);
-        return;
-      }
-      choose(picked);
-    });
-  };
-  page.voiceSetting(voices);
-  page.onVoice = (picked) => {
-    answer();
-    pickVoice(picked);
-  };
-  // "Use <recommended>" is "Use recommended" of the dialog: it holds for each video.
-  page.onUseRecommended = () => {
-    answer();
-    pickVoice(null);
-  };
-  page.onKeepPicked = answer;
-  // "Cancel": a pick stops and keeps the voice that played; the load of the voice of the video
-  // (its first cue) makes the choice aula-voice.
-  page.onCancelLoad = () => {
-    answer();
-    if (picking) {
-      unpick();
-      player.expect(null);
-      page.voiceSetting(voices);
-      return;
-    }
-    services.cancelLoad();
-    player.expect("aula-voice");
-    apply("aula-voice");
-  };
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
   page.onSettled = () => {
     splash.end();
@@ -279,10 +177,8 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         built.build.watch(name, {
           changed: (now) => {
             voiceInUse = now.voice;
-            if (now.recommended !== null) recommended = now.recommended;
-            page.playingVoice(now.voice, recommended);
-            opened = { name, recommended: now.recommended };
-            paintBanner();
+            page.playingVoice(now.voice);
+            page.send({ type: "video", name, recommended: now.recommended });
             watching.changed(now);
           },
         });
@@ -339,7 +235,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
               tag,
               commit,
               url: document.URL,
-              voice: `${voiceInUse ?? "none yet"} (setting: ${voices.picked ?? "recommended"})`,
+              voice: `${voiceInUse ?? "none yet"} (setting: ${page.uiState.voices.picked ?? "recommended"})`,
               browser: services.browser,
               crash: first,
               later,

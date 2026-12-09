@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 
-import { readWithProgress } from "./download.ts";
+import { createHash } from "node:crypto";
+
+import type { PinnedFile } from "@beff/aula-narration";
+
+import { phononFiles, readWithProgress } from "./download.ts";
 
 /** A response that sends `chunks`, with `headers`. */
 function sent(chunks: number[][], headers: Record<string, string>): Response {
@@ -52,4 +56,72 @@ test("the length is the pinned one, whatever the server says", async () => {
     );
     expect(totals.every((total) => total === 1)).toBe(true);
   }
+});
+
+/** The SHA-256 of `data`, as SubtleCrypto gives it. */
+function sha256(data: BufferSource): ArrayBuffer {
+  const bytes = ArrayBuffer.isView(data)
+    ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+    : new Uint8Array(data);
+  return new Uint8Array(createHash("sha256").update(bytes).digest()).buffer;
+}
+
+/** A pinned file whose bytes are `bytes`. */
+const pinned = (path: string, bytes: number[]): PinnedFile => ({
+  path,
+  url: `https://elsewhere.test/${path}`,
+  bytes: bytes.length,
+  sha256: createHash("sha256").update(new Uint8Array(bytes)).digest("hex"),
+});
+
+/** The downloads of the Phonon files from a host whose answers are `answers`, by URL (404 for
+ * another URL), in a page with SubtleCrypto and no Cache Storage. It records each URL asked and
+ * each progress report. */
+function host(answers: Map<string, () => Response>) {
+  const asked: string[] = [];
+  const progress: [string, number][] = [];
+  const files = phononFiles({
+    host: "https://host.test/",
+    store: {
+      caches: undefined,
+      subtle: { digest: (_, data) => Promise.resolve(sha256(data)) },
+    },
+    fetch: (url) => {
+      asked.push(url);
+      return Promise.resolve(answers.get(url)?.() ?? new Response(null, { status: 404 }));
+    },
+    now: () => 0,
+    progress: (file, received) => progress.push([file.path, received]),
+    share: (bytes) => bytes.buffer,
+  });
+  return { files, asked, progress };
+}
+
+test("a Phonon file downloads one time, is checked, and reports its progress", async () => {
+  const file = pinned("abc/voice.bin", [1, 2, 3]);
+  const { files, asked, progress } = host(
+    new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([1, 2, 3]))]]),
+  );
+  const [one, two] = await Promise.all([files(file), files(file)]);
+  expect([...new Uint8Array(one ?? new ArrayBuffer(0))]).toEqual([1, 2, 3]);
+  expect(two).toBe(one);
+  expect(await files(file)).toBe(one);
+  expect(asked).toEqual(["https://host.test/abc/voice.bin"]);
+  expect(progress.at(-1)).toEqual(["abc/voice.bin", 3]);
+});
+
+test("a Phonon file that the host does not have: the error names the file and the HTTP status, and a later ask tries again", async () => {
+  const file = pinned("abc/voice.bin", [1]);
+  const { files, asked } = host(new Map());
+  await expect(files(file)).rejects.toThrow(/^abc\/voice\.bin: HTTP 404$/);
+  await expect(files(file)).rejects.toThrow("abc/voice.bin: HTTP 404");
+  expect(asked).toHaveLength(2);
+});
+
+test("a Phonon file with other bytes: the error names the file and its SHA-256", async () => {
+  const file = pinned("abc/voice.bin", [1, 2]);
+  const { files } = host(new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([9, 9]))]]));
+  await expect(files(file)).rejects.toThrow(
+    /^abc\/voice\.bin: https:\/\/host\.test\/abc\/voice\.bin: the file has the SHA-256 /,
+  );
 });

@@ -13,17 +13,17 @@
 
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import { type Voice, voices as allVoices } from "@beff/aula-core";
-import { AULA_VOICE_WEIGHTS, assetUrl, type PinnedFile, VOICES } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, assetUrl, VOICES } from "@beff/aula-narration";
 import { bundleFrames } from "@beff/aula-project";
-import { attempt, type RunOptions } from "@beff/aula-project/pool";
+import type { RunOptions } from "@beff/aula-project/pool";
 
 import { runApp, type Services } from "./app.ts";
-import { assetResponse, keepAsset } from "./asset-cache.ts";
+import { keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
 import type { Router } from "./route.ts";
-import { readWithProgress } from "./narrator/download.ts";
+import { phononFiles, readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
@@ -142,37 +142,17 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       loads.ended(spoken);
     }
   };
-  /** A file of a Phonon voice, from the host of the Phonon files (src/hosts.ts): the copy in the
-   * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
-  const download = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
-    const url = `${hosts.phonon}${file.path}`;
-    const response = await assetResponse(store, url, (at) => platform.fetch(at));
-    if (!response.ok) throw new Error(`${file.path}: HTTP ${String(response.status)}`);
-    const bytes = await readWithProgress(
-      response,
-      file.bytes,
-      (received) => {
-        loads.progress(file, received);
-      },
-      () => platform.performance.now(),
-    );
-    const checked = await keepAsset(store, url, bytes, file.sha256);
-    if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);
-    return share(bytes);
-  };
-  /** The downloads of the files, by path: one each. A failed one goes, so a later pick tries again. */
-  const downloads = new Map<string, Promise<ArrayBuffer | SharedArrayBuffer>>();
-  const voiceFile = (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
-    let found = downloads.get(file.path);
-    if (!found) {
-      found = download(file);
-      downloads.set(file.path, found);
-      void attempt(found).then((result) => {
-        if (result._tag === "Left") downloads.delete(file.path);
-      });
-    }
-    return found;
-  };
+  /** The files of the Phonon voices, from the host of the Phonon files (src/hosts.ts). */
+  const voiceFile = phononFiles({
+    host: hosts.phonon,
+    store,
+    fetch: (url) => platform.fetch(url),
+    now: () => platform.performance.now(),
+    progress: (file, received) => {
+      loads.progress(file, received);
+    },
+    share,
+  });
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>
