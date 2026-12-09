@@ -19,6 +19,7 @@
     "knip": "knip",
     "check:static": "node packages/dev-scripts/check-static.ts",
     "check:bundles": "node packages/dev-scripts/check-bundles.ts",
+    "check:types-pack": "node packages/dev-scripts/types-pack-check.ts",
     "check": "pnpm check:static && pnpm test"
   },
   "devDependencies": {

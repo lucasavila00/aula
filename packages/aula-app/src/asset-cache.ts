@@ -16,9 +16,9 @@ import { checkAsset } from "./asset-check.ts";
 export const ASSET_CACHE = "aula-assets";
 
 /** What the page uses to keep and check the files: undefined when the page does not have it. */
-interface AssetStore {
+export interface AssetStore {
   caches: CacheStorage | undefined;
-  subtle: SubtleCrypto | undefined;
+  subtle: Pick<SubtleCrypto, "digest"> | undefined;
 }
 
 /** The response for `url`: its kept copy, or the network (`fetcher`). */

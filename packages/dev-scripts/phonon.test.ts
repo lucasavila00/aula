@@ -15,9 +15,9 @@ import { v8Frames } from "@beff/aula-core/run";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { CHUNK_WORDS, VOICES } from "../aula-narration/src/index.ts";
-import { type FsCapability, narrators } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
+import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "../aula-narration/src/index.ts";
+import { type FsCapability, narratorParts, narrators } from "../aula-narration/src/node.ts";
+import { ASSETS, noDownload, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "./assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the models, as the CLI gives them. */
@@ -127,5 +127,43 @@ test(
     if (cue === undefined) throw new Error("the script has no paragraph");
     const speech = await narrators(capabilities, options).of(PHONON_TEST_VOICE).speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
+  },
+);
+
+// A worker of the page's pool runs each cue of the Phonon voices with `narratorsOf` (#1049): a pick
+// of a second Phonon voice uses the runtime and the model that the first voice loaded, and reads
+// only its own voice file.
+test(
+  "the narrators of one worker speak Maeve, then Hugh, with one runtime and one model",
+  { timeout: 600_000 },
+  async () => {
+    const files = narratorParts(capabilities, options);
+    let runtimes = 0;
+    /** The reads of each file, by its path. */
+    const reads = new Map<string, number>();
+    const parts: NarratorParts = {
+      aulaVoice: () => files.aulaVoice(),
+      file: (pinned) => {
+        reads.set(pinned.path, (reads.get(pinned.path) ?? 0) + 1);
+        return files.file(pinned);
+      },
+      phonon: () => {
+        runtimes += 1;
+        return files.phonon();
+      },
+    };
+    const worker = narratorsOf(parts);
+    const words = ["It", "runs."];
+    const text = { plain: words, sentences: [0], sentencePause: 1 };
+    const maeve = await worker.of(PHONON_TEST_VOICE).speak(words, text);
+    const hugh = await worker.of(PHONON_SECOND_VOICE).speak(words, text);
+    expect(hash(hugh.samples)).not.toBe(hash(maeve.samples));
+    expect(runtimes).toBe(1);
+    const model = VOICES[PHONON_TEST_VOICE].files.slice(0, 3);
+    const voiceFiles = [VOICES[PHONON_TEST_VOICE].files[3], VOICES[PHONON_SECOND_VOICE].files[3]];
+    expect(VOICES[PHONON_SECOND_VOICE].files.slice(0, 3)).toEqual(model);
+    expect(Object.fromEntries(reads)).toEqual(
+      Object.fromEntries([...model, ...voiceFiles].map((pinned) => [pinned?.path ?? "", 1])),
+    );
   },
 );

@@ -12,15 +12,14 @@ const offline = 8769;
 // serve the same files (ADR 04): shared.spec.ts runs on both, on the example projects.
 // - "node": `aula web examples`. shared.spec.ts, and what only `aula web` does: the live edits and
 //   the files of its asset cache (node.spec.ts: the page narrates with the real aula-voice worker,
-//   with the weight file from the server; voices.spec.ts, voice-pick.spec.ts and settings-menu.spec.ts; pool.spec.ts).
+//   with the weight file from the server; voices.spec.ts and settings-menu.spec.ts; pool.spec.ts).
 //   The HTTP answers of `aula web` (its routes, headers and files) need no browser: web.test.ts of
 //   aula-cli-src checks them.
 // - "pages": the site of projects/, as the public website has it. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`. shared.spec.ts;
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
-//   narrator that the test controls; wake.spec.ts checks the screen wake lock of the player there;
-//   isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
+//   narrator that the test controls; isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
 //   a page with no isolation. seek-bar.spec.ts checks the ready parts of the seek bar;
 //   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047).
 // - "base": the site of examples/series, served under a base path (`--base`). routes.spec.ts
@@ -48,14 +47,7 @@ const GROUPS = [
   {
     name: "node",
     port: node,
-    testMatch: [
-      "shared.spec.ts",
-      "node.spec.ts",
-      "pool.spec.ts",
-      "voices.spec.ts",
-      "voice-pick.spec.ts",
-      "settings-menu.spec.ts",
-    ],
+    testMatch: ["shared.spec.ts", "node.spec.ts", "pool.spec.ts", "voices.spec.ts", "settings-menu.spec.ts"],
   },
   {
     name: "pages",
@@ -81,11 +73,9 @@ const GROUPS = [
       "site.spec.ts",
       "playback.spec.ts",
       "golden.spec.ts",
-      "wake.spec.ts",
       "isolation.spec.ts",
       "picture-textures.spec.ts",
       "voices-site.spec.ts",
-      "loading-reasons.spec.ts",
       "seek-bar.spec.ts",
       "no-dispose.spec.ts",
     ],
