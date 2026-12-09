@@ -12,7 +12,7 @@ import { narratorSwap } from "../narrator-swap.ts";
 // (before the output of the page's audio context), and the test logs each message between the
 // page and the player's worklet. During play, the page's thread is busy for 1 s.
 //
-// - The player holds, with the indicator "Making the narration…", and it plays again: the
+// - The player holds, with the indicator "Making the speech of chapter <n>…", and it plays again: the
 //   position moves on after the holds.
 // - The sound never comes to the end of the ready part: the worklet never says that it stalled.
 // - Each run of silence in the recording (the music never is exact silence) starts at a hold:
@@ -74,7 +74,10 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
       return { words, samples, rate };
     };
     // The narrator: the speech of a cue (its clock too) after `slow` times its length. One speech
-    // at a time, as one narrator worker.
+    // at a time, as one narrator worker. So the page has one worker of the pool (2 CPUs, less the
+    // page's thread): the build sends one request at a time, and a request of the video before the
+    // click does not wait in the queue of the fake.
+    Object.defineProperty(Navigator.prototype, "hardwareConcurrency", { get: () => 2 });
     let free = 0;
     window.aulaNarrator = (port) => {
       port.addEventListener(
@@ -174,8 +177,12 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
   // The player held with the indicator, and played again.
   const holds = await page.evaluate(() => window.holds);
   expect(holds.length).toBeGreaterThan(0);
-  expect(holds.map((hold) => hold.wait)).toContain("speech");
-  expect(holds.find((hold) => hold.wait === "speech")?.text).toMatch(/^Making the narration…/);
+  // The clock of a cue is its speech: a chapter is drawn when all its cues are spoken, so the
+  // player waits for the speech of the next chapter.
+  expect(holds.map((hold) => hold.wait)).toContain("speak");
+  expect(holds.find((hold) => hold.wait === "speak")?.text).toMatch(
+    /^Making the speech of chapter \d+… \d+\/\d+ cues?$/,
+  );
   // The page's thread is busy for 1 s while the sound plays: the sound plays on, and the picture
   // catches up with it.
   await expect.poll(() => page.locator("main .player .busy").textContent(), { timeout: 60_000 }).toBe("");

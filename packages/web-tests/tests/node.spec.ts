@@ -194,6 +194,12 @@ const edit = async (file: URL, from: string, to: string): Promise<string> => {
 test("an edit: the page builds the changed chapter again and shows it without a reload", async () => {
   // A reload of the page would lose this mark.
   await page.evaluate("document.body.dataset.mark = 'same page'");
+  // The build makes only the chapters near the position: chapter 1 comes into the window, and the
+  // narrator speaks it again (the video ended, so its speech was dropped).
+  await chapters().nth(1).click();
+  await page.locator("main .play").click();
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   const pictures = (await scenes()).length;
   expect(await spoken()).not.toEqual([]);
   const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
