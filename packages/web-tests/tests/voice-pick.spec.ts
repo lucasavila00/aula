@@ -1,12 +1,14 @@
 import { expect, test } from "../test.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { indicatorOnStage } from "../on-stage.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
 
 // A pick of a voice while the video plays is one wait (#934), on the isolated page of `aula web
 // examples`, with the real narrators. The download of the voice and the start of its model are
 // slow: the test holds each one, and the speech of the cues of the chapter after the first one.
 // From the pick to the first sound of the new voice, the indicator shows with no gap, names each
-// step with the name of the voice, and the position does not move.
+// step with the name of the voice, and the position does not move. While the start of the model
+// waits, the picture of the old voice stays and the indicator is on the stage.
 
 declare global {
   interface Window {
@@ -97,6 +99,8 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const seek = page.getByRole("slider", { name: "Seek" });
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(0.5);
+  const canvas = page.locator("main .player .stage canvas");
+  await expect(canvas).toBeVisible();
   await page.evaluate(startRecord);
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("menuitem", { name: /^Narrator/ }).click();
@@ -108,6 +112,12 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   await expect(busy).toHaveText(/^Loading the voice Hugh… \d+%$/);
   download.resolve();
   await expect(busy).toHaveText("Starting the voice Hugh…", { timeout: 60_000 });
+  await test.step("a change of voice while it plays: the picture stays, and the indicator on the stage says that the voice starts", async () => {
+    await expect(page.locator(".build-tag .playing-voice")).toHaveText(`voice ${PICKED}`, { timeout: 60_000 });
+    await expect(busy).toHaveText("Starting the voice Hugh…");
+    await indicatorOnStage(page);
+    await expect(canvas).toBeVisible();
+  });
   model.resolve();
   // The drawing of the chapter after the title card waits for the speech of each of its cues:
   // the indicator says so, with the count of the cues that have it.

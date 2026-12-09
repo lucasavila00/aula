@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { indicatorOnStage } from "../on-stage.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
 
 // The player's voice setting (#934, #987: the dialog of the voices), on the isolated page of `aula web examples`, with the real
@@ -48,31 +47,6 @@ test("the page loads the recommended Phonon voice with an indicator, and Cancel 
   await expect(voice(page, "Use recommended (Maeve)")).toHaveAttribute("aria-current", "true");
 });
 
-test("with aula-voice picked, the page asks for no Phonon file", async ({ page }) => {
-  test.setTimeout(5 * 60_000);
-  const asked: string[] = [];
-  page.on("request", (request) => {
-    const { pathname } = new URL(request.url());
-    if (PHONON_FILES.has(pathname)) asked.push(pathname);
-  });
-  await page.goto("/");
-  await narrator(page);
-  await voice(page, "aula-voice (female)").click();
-  await page.getByRole("button", { name: TITLE }).click();
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
-  await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
-  expect(asked).toEqual([]);
-});
-
-test("the page plays the recommended Phonon voice", async ({ page }) => {
-  test.setTimeout(5 * 60_000);
-  await page.goto("/");
-  await page.getByRole("button", { name: TITLE }).click();
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 4 * 60_000 });
-  await expect(page.locator(".build-tag")).toContainText("voice phonon/maeve");
-  await expect(page.locator("main .player .voice-cancel")).toBeHidden();
-});
-
 /** The voice that speaks the video, as the build tag names it. */
 const playingVoice = (page: Page) => page.locator(".build-tag .playing-voice");
 
@@ -82,10 +56,32 @@ const pick = async (page: Page, name: string): Promise<void> => {
   await voice(page, name).click();
 };
 
+// One start of the model of Maeve for the checks of the recommended Phonon voice: it builds and
+// plays, a seek plays at the new place, and the settings menu switches the voice (#1035).
 test("the settings menu switches the voice at run time: a second Phonon voice, then aula-voice", async ({ page }) => {
-  test.setTimeout(4 * 60_000);
+  test.setTimeout(5 * 60_000);
+  // examples/voice-phonon recommends phonon/maeve.
   await page.goto("/voice-phonon/");
   const main = page.locator("main");
+  await test.step("the page plays the recommended Phonon voice", async () => {
+    await expect(main).toHaveAttribute("data-build", "done", { timeout: 4 * 60_000 });
+    await expect(page.locator(".build-tag")).toContainText("voice phonon/maeve");
+    await expect(page.locator("main .player .voice-cancel")).toBeHidden();
+  });
+  await test.step("a seek with a Phonon voice plays at the new place in seconds", async () => {
+    await page.getByRole("button", { name: "Play" }).first().click();
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    // The middle of the cue of the last chapter.
+    const seek = page.getByRole("slider", { name: "Seek" });
+    const target = Number(await seek.getAttribute("max")) * 0.7;
+    await seek.fill(String(target));
+    await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(target + 0.5);
+    // The poll above is the time to play: 30 seconds at most from the seek.
+    await expect(main).toHaveAttribute("data-playback", "playing");
+    // The steps after this one start from a paused video, as their test did.
+    await page.locator("main .play").click();
+    await expect(main).toHaveAttribute("data-playback", "paused");
+  });
   const settings = page.getByRole("button", { name: "Settings" });
   // The keyboard: the menu button opens the menu on the Narrator row, which shows the voice; Enter
   // opens the dialog of the voices on the voice of the setting; Escape closes it, and the focus
@@ -126,77 +122,31 @@ test("the settings menu switches the voice at run time: a second Phonon voice, t
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
+// The pick of aula-voice before the video is also the check that the page asks for no file of the
+// Phonon voice that the project recommends (#1035).
 test("a pick whose download fails keeps the voice that played, and a toast says what failed", async ({ page }) => {
   test.setTimeout(60_000);
   const [, , , voiceFile] = VOICES["phonon/hugh"].files;
   await page.route(`**/aula-assets/${voiceFile?.path ?? ""}`, (route) => route.fulfill({ status: 404 }));
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (PHONON_FILES.has(pathname)) asked.push(pathname);
+  });
   await page.goto("/");
   await pick(page, "aula-voice (female)");
   await page.getByRole("button", { name: TITLE }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 30_000 });
+  await test.step("with aula-voice picked, the page asks for no Phonon file", async () => {
+    await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
+    expect(asked).toEqual([]);
+  });
   await pick(page, "Hugh (male)");
   const toast = page.locator(".voice-toast");
   await expect(toast).toContainText(`The voice Hugh did not load: ${voiceFile?.path ?? ""}: HTTP 404`);
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
   await narrator(page);
   await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
-});
-
-test("a seek with a Phonon voice plays at the new place in seconds", async ({ page }) => {
-  test.setTimeout(2 * 60_000);
-  // examples/voice-phonon recommends phonon/maeve.
-  await page.goto("/voice-phonon/");
-  const main = page.locator("main");
-  await page.getByRole("button", { name: "Play" }).first().click();
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // The middle of the cue of the last chapter.
-  const seek = page.getByRole("slider", { name: "Seek" });
-  const target = Number(await seek.getAttribute("max")) * 0.7;
-  await seek.fill(String(target));
-  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(target + 0.5);
-  // The poll above is the time to play: 30 seconds at most from the seek.
-  await expect(main).toHaveAttribute("data-playback", "playing");
-});
-
-/** A fake narrator: aula-voice gives each clock and each speech at once (silence), and a Phonon
- * voice never answers, so the new voice of a change has no clock. Playwright serializes it into
- * the page: it uses nothing from this module. */
-function phononNeverAnswers(): void {
-  window.aulaNarrator = (port) => {
-    port.addEventListener(
-      "message",
-      ({ data: { id, words, voice: asked } }: MessageEvent<{ id: number; words: string[]; voice: string }>) => {
-        if (asked !== "aula-voice") return;
-        const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
-        const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-        const sound = new Float32Array(samples);
-        port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
-      },
-    );
-    port.start();
-  };
-}
-
-test("a change of voice while it plays: the picture stays, and the indicator on the stage says that the voice starts", async ({
-  page,
-}) => {
-  test.setTimeout(2 * 60_000);
-  await fakeNarrator(page, phononNeverAnswers);
-  await page.goto("/");
-  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: "Bank Funding and Solvency" }).click();
-  // A click on the chosen video plays it.
-  const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  const canvas = page.locator("main .player .stage canvas");
-  await expect(canvas).toBeVisible();
-  await pick(page, "Hugh (male)");
-  await expect(playingVoice(page)).toHaveText("voice phonon/hugh", { timeout: 60_000 });
-  // The new voice never answers: the player waits, it says why on the stage (the voice starts),
-  // and the picture of the old voice stays.
-  const busy = page.locator("main .player .busy");
-  await expect(busy).toHaveText("Starting the voice Hugh…");
-  await indicatorOnStage(page);
-  await expect(canvas).toBeVisible();
 });
 
 // The browser keeps the player's settings (#1024): `localStorage`, one key for each setting.

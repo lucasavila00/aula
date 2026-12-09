@@ -35,8 +35,8 @@ let page: Page;
 /** All request pathnames issued by `page` across cold load, playback, and live edits. */
 const requestedPaths: string[] = [];
 
-/** The requests of the weight file of `page`. */
-let weightRequests = 0;
+/** The paths of the requests of the weight file of `page`. */
+const weightRequests: string[] = [];
 /** Holds the weight file of `page` until the seek test releases it: so the narrator is not ready,
  * and the seek comes before the narration. */
 const weightsHeld = Promise.withResolvers<void>();
@@ -78,7 +78,7 @@ test.beforeAll(async ({ browser }) => {
   });
   await fakeNarrator(page, recordSpeech);
   await page.route(`**${SERVER_WEIGHTS_PATH}`, async (route: Route) => {
-    weightRequests++;
+    weightRequests.push(new URL(route.request().url()).pathname);
     await weightsHeld.promise;
     await route.continue();
   });
@@ -102,32 +102,11 @@ const scenes = () =>
     .then((s) => (s ?? "").split(" ").filter(Boolean));
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
 
-test("the page narrates with the aula-voice worker, and gets its weight file from the server", async ({ browser }) => {
-  // A page of its own: its weight file waits until the test releases it.
-  await using other = await browser.newPage();
-  const held = Promise.withResolvers<void>();
-  const asked: string[] = [];
-  await other.route(`**${SERVER_WEIGHTS_PATH}`, async (route) => {
-    asked.push(new URL(route.request().url()).pathname);
-    await held.promise;
-    await route.continue();
-  });
-  await other.goto("/");
-  // The build waits for the narrator, which waits for its download (33.5 MB). The splash says so.
-  await expect.poll(() => asked, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
-  await expect(other.locator("#splash .splash-status")).toHaveText("Loading the voice…");
-  await expect(other.locator("#splash")).not.toHaveAttribute("data-state", "done");
-  held.resolve();
-  // The first picture needs the narrator's clock: the splash goes with it.
-  await expect(other.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
-  await other.locator("nav ol button", { hasText: title }).first().click();
-  // Then the narrator loads, the page narrates the cues and plays.
-  const seek = other.getByRole("slider", { name: "Seek" });
-  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 3 * 60_000 }).toBeGreaterThan(0.5);
-  await other.unrouteAll({ behavior: "ignoreErrors" });
-});
-
-test("the server serves the weight file of the asset cache, and has no narration routes", async ({ request }) => {
+test("the server serves the weight file of the asset cache, and has no narration routes", async ({
+  request,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "HTTP requests and files only: the browser does not change the result");
   // The CLI's npm package carries the build of the app (aula-cli-src/web/site/): no model file.
   const assets = readdirSync(new URL("../../aula-cli-src/web/site/assets/", import.meta.url));
   expect(assets.filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
@@ -142,9 +121,13 @@ test("the server serves the weight file of the asset cache, and has no narration
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
-  // The weight file is held: the splash covers the page, and says so, until it comes.
-  await expect(page.locator("#splash .splash-status")).toHaveText("Loading the voice…");
-  expect(weightRequests).toBe(1);
+  await test.step("the page narrates with the aula-voice worker, and gets its weight file from the server", async () => {
+    // The build waits for the narrator, which waits for its download (33.5 MB). The weight file is
+    // held: the splash covers the page, and says so, until it comes.
+    await expect.poll(() => weightRequests, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
+    await expect(page.locator("#splash .splash-status")).toHaveText("Loading the voice…");
+    await expect(page.locator("#splash")).not.toHaveAttribute("data-state", "done");
+  });
   weightsHeld.resolve();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
   // The first picture shows; the rest of the video is not narrated yet, and the seek comes first.

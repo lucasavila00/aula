@@ -289,15 +289,14 @@ const expectListed = async () => {
   }
 };
 
-test("the page lists the real videos in the order of videos in projects/index.ts, with numbers and their ids", async () => {
-  await expectListed();
-  // Cold visit: the list needs no esbuild. (The page builds the first video when the engine loads,
-  // and its chapters may load MathJax then: the test of the sidebar before the engine checks that
-  // the list needs no MathJax (#626), with the engine held.)
-  expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
-});
-
 test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {
+  await test.step("the page lists the real videos in the order of videos in projects/index.ts, with numbers and their ids", async () => {
+    await expectListed();
+    // Cold visit: the list needs no esbuild. (The page builds the first video when the engine
+    // loads, and its chapters may load MathJax then: the test of the sidebar before the engine
+    // checks that the list needs no MathJax (#626), with the engine held.)
+    expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  });
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await videos().filter({ hasText: VIDEO.title }).click();
   // The video is the same entry of the list, highlighted: it shows one time.
@@ -414,9 +413,9 @@ test("the loading indicator: none for a ready chapter; for a wait it shows, then
     await page.waitForTimeout(500);
     expect(await shown()).toEqual([]);
 
-    // A seek to 0.5 s before the end of chapter 4, which is not drawn: playback needs the last cue
-    // of chapter 4, then the drawing of chapter 5 and its first cue. The narrator holds every
-    // speech, so the indicator shows.
+    // A seek to 0.5 s before the end of chapter 4, which is not drawn: its drawing needs the
+    // speech of each of its cues (their clocks). The narrator holds every speech, so the indicator
+    // shows.
     gate = holding();
     const at = (await start(5)) - 0.5;
     await page.evaluate((to) => {
@@ -425,7 +424,7 @@ test("the loading indicator: none for a ready chapter; for a wait it shows, then
       seek.value = String(to);
       seek.dispatchEvent(new Event("change", { bubbles: true }));
     }, at);
-    await expect(busy).toHaveText(/^Making the narration… \d+\/\d+ sentences$/);
+    await expect(busy).toHaveText(/^Making the speech of chapter 4… 0\/\d+ cues?$/);
     await expect(marked).toHaveCount(1);
     // The page draws no frame until the sound starts: the drawing of chapter 5 (it changes the
     // timeline) and the sound come between two frames, as with a fast narrator.

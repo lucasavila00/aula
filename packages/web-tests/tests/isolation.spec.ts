@@ -92,6 +92,8 @@ test("on a host with no isolation headers, the page is isolated after one load a
   const weights = await weightFetches(page);
   await page.goto("first-video/");
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
+  // The list shows on the isolated page (this check was in shared.spec.ts for the static site).
+  await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
   await plays(page);
   expect(documents.count).toBe(2);
   expect(await weights()).toBe(1);
@@ -183,25 +185,23 @@ test("while videos with an embed clip and an m.Image play, each request of the p
   });
   await openIsolated(page, "embed-clip/");
   await plays(page);
+  await test.step("a range request for a media file through the worker gives 206 and the asked bytes", async () => {
+    const file = "media/embed-clip/clips/demo.mp4";
+    expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+    const answer = await page.evaluate(async (path) => {
+      const response = await fetch(new URL(path, document.baseURI), { headers: { Range: "bytes=100-199" } });
+      return {
+        status: response.status,
+        range: response.headers.get("Content-Range"),
+        bytes: [...new Uint8Array(await response.arrayBuffer())],
+      };
+    }, file);
+    const whole = await readFile(join(EXAMPLES_SITE, file));
+    expect(answer.status).toBe(206);
+    expect(answer.range).toBe(`bytes 100-199/${String(whole.length)}`);
+    expect(answer.bytes).toEqual([...whole.subarray(100, 200)]);
+  });
   await openIsolated(page, "image-scene/");
   await plays(page);
   expect(others).toEqual([]);
-});
-
-test("a range request for a media file through the worker gives 206 and the asked bytes", async ({ page }) => {
-  const file = "media/embed-clip/clips/demo.mp4";
-  await openIsolated(page, "embed-clip/");
-  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
-  const answer = await page.evaluate(async (path) => {
-    const response = await fetch(new URL(path, document.baseURI), { headers: { Range: "bytes=100-199" } });
-    return {
-      status: response.status,
-      range: response.headers.get("Content-Range"),
-      bytes: [...new Uint8Array(await response.arrayBuffer())],
-    };
-  }, file);
-  const whole = await readFile(join(EXAMPLES_SITE, file));
-  expect(answer.status).toBe(206);
-  expect(answer.range).toBe(`bytes 100-199/${String(whole.length)}`);
-  expect(answer.bytes).toEqual([...whole.subarray(100, 200)]);
 });
