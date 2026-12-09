@@ -196,7 +196,14 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     await new Promise((resolve) => requestAnimationFrame(resolve));
     return { began, moved: position() - before, clock: window.audioClock() - began };
   });
-  await page.waitForTimeout(3_000);
+  // The recording has 1 s of the sound after the busy second.
+  await page.waitForFunction(
+    (until) => {
+      const last = window.played.at(-1);
+      return last !== undefined && last.time + last.samples.length / window.playedRate >= until;
+    },
+    busy.began + busy.clock + 1,
+  );
   const found = await page.evaluate(
     ({ step, gap }) => {
       const rate = window.playedRate;
