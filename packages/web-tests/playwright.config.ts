@@ -20,7 +20,7 @@ const offline = 8769;
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
 //   narrator that the test controls; wake.spec.ts checks the screen wake lock of the player there;
 //   isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
-//   a page with no isolation.
+//   a page with no isolation. seek-bar.spec.ts checks the ready parts of the seek bar.
 // - "base": the site of examples/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
@@ -82,6 +82,7 @@ const GROUPS = [
       "picture-textures.spec.ts",
       "voices-site.spec.ts",
       "loading-reasons.spec.ts",
+      "seek-bar.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },
