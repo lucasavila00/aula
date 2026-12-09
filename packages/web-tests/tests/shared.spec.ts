@@ -16,8 +16,8 @@ import { fakeNarrator } from "../narrator-swap.ts";
 const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
 
-/** The title of the site: the name of the folder, as both commands give it by default. */
-const SITE_TITLE = "examples";
+/** The title of the site: the title of the defineSeries of examples/index.ts. */
+const SITE_TITLE = "Aula examples";
 
 /** A path of a file of a package's kit (#922): examples/kit-logo/talk uses the kit logo-kit. */
 const LOGO = "node_modules/logo-kit/brand/logo.svg";
@@ -40,15 +40,32 @@ test("the list page has the site's title and the splash in its HTML, and lists t
   await fakeNarrator(page, idleNarrators);
   await page.goto("/");
   await expect(page).toHaveTitle(SITE_TITLE);
-  // examples/playlist/ has no index.ts: its subfolders are the videos of the section "Playlist".
-  await expect(page.getByRole("heading", { name: "Playlist" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Playlist" }).getByRole("button")).toHaveText([
-    numbered("Start Here"),
-    numbered("Next Steps"),
-  ]);
+  // examples/series is a series in the series of examples/index.ts: its videos come under its
+  // heading. Its draft (wip) is not in the list.
+  await expect(page.getByRole("heading", { name: "Series" })).toBeVisible();
+  const series = page.getByRole("list", { name: "Series" }).getByRole("button");
+  await expect(series).toHaveCount(2);
+  await expect(series.nth(0)).toHaveAccessibleName(numbered("Start Here"));
+  await expect(series.nth(1)).toHaveAccessibleName(numbered("Next Steps"));
   const videos = page.getByRole("list", { name: "Videos" }).getByRole("button");
-  await expect(videos.first()).toHaveText(/^1\. /);
-  for (const example of EXAMPLES) await expect(videos.filter({ hasText: numbered(example.title) })).toHaveCount(1);
+  await expect(videos.first()).toHaveAccessibleName(/^1\. /);
+  for (const example of EXAMPLES) {
+    await expect(
+      page.getByRole("list", { name: "Videos" }).getByRole("button", { name: numbered(example.title) }),
+    ).toHaveCount(1);
+  }
+});
+
+test("each video of the list shows its id under its title", async ({ page }) => {
+  await fakeNarrator(page, idleNarrators);
+  await page.goto("/");
+  const video = page.getByRole("list", { name: "Series" }).getByRole("button", { name: numbered("Next Steps") });
+  const id = video.locator(".id");
+  await expect(id).toBeVisible();
+  await expect(id).toHaveText("next-steps");
+  // Under the title: the id starts below the top of the title's line.
+  const [button, line] = [await video.boundingBox(), await id.boundingBox()];
+  expect(line?.y ?? 0).toBeGreaterThan((button?.y ?? 0) + 4);
 });
 
 test("each video has its page, with its title and its Open Graph tags", async ({ request }) => {
@@ -68,15 +85,15 @@ test("the URL of a video opens it; a click puts the URL and the title of the vid
   // A narrator that answers: the splash covers the page until the first picture of the video.
   await fakeNarrator(page, fastNarrators, 50);
   await page.goto("/embed-clip/");
-  await expect(chosen(page)).toHaveText(/Embed Clip$/);
+  await expect(chosen(page)).toHaveAccessibleName(/Embed Clip$/);
   await expect(page).toHaveTitle("Embed Clip");
   await page.getByRole("button", { name: numbered(first.title) }).click();
   await expect(page).toHaveURL((url) => url.pathname === `/${first.name}/`);
-  await expect(chosen(page)).toHaveText(new RegExp(`${first.title}$`));
+  await expect(chosen(page)).toHaveAccessibleName(new RegExp(`${first.title}$`));
   await expect(page).toHaveTitle(first.title);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === "/embed-clip/");
-  await expect(chosen(page)).toHaveText(/Embed Clip$/);
+  await expect(chosen(page)).toHaveAccessibleName(/Embed Clip$/);
   await expect(page).toHaveTitle("Embed Clip");
   await page.goto("/");
   await page.getByRole("button", { name: numbered("Next Steps") }).click();
@@ -96,10 +113,9 @@ test("bundle.json has the workspace, the site's title, the videos and the media 
     right?: {
       name: string;
       title: string;
-      projects: { name: string; module: string; section?: string }[];
       code: string;
       map: string;
-      videos: { name: string; title: string; section?: string }[];
+      videos: { name: string; title: string; sections: { id: string; title: string }[] }[];
       media: string[];
     };
   } = await response.json();
@@ -108,17 +124,15 @@ test("bundle.json has the workspace, the site's title, the videos and the media 
   if (bundle === undefined) throw new Error("bundle.json has no Right");
   expect(bundle.name).toBe("examples");
   expect(bundle.title).toBe(SITE_TITLE);
-  expect(bundle.projects).toContainEqual({
-    name: "start-here",
-    module: "playlist/01-start-here/index.ts",
-    section: "Playlist",
-  });
   expect(bundle.code.length).toBeGreaterThan(0);
   expect(bundle.map.length).toBeGreaterThan(0);
-  expect(bundle.videos).toContainEqual({ name: "start-here", title: "Start Here", section: "Playlist" });
+  expect(bundle.videos).toContainEqual({
+    name: "start-here",
+    title: "Start Here",
+    sections: [{ id: "series", title: "Series" }],
+  });
   // A draft project is not in the site.
   expect(bundle.videos.some((video) => video.name === "wip")).toBe(false);
-  expect(bundle.projects.some((project) => project.name === "wip")).toBe(false);
   expect(bundle.media).toContain("embed-clip/clips/demo.mp4");
   expect(bundle.media).toContain(LOGO);
   for (const file of bundle.media) {
@@ -172,7 +186,7 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
 test("a video page plays its video with a fake narrator", async ({ page }) => {
   await fakeNarrator(page, fastNarrators, 50);
   await page.goto("/next-steps/");
-  await expect(chosen(page)).toHaveText(numbered("Next Steps"));
+  await expect(chosen(page)).toHaveAccessibleName(numbered("Next Steps"));
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   await page.locator("main .play").click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });

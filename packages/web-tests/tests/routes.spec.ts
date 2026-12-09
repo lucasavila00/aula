@@ -5,7 +5,7 @@ import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
-// The URL of each video (#904), on the site of examples/playlist that `aula site --base` made,
+// The URL of each video (#904), on the site of examples/series that `aula site --base` made,
 // served under a base path (sites.ts). The page of a video opens that video, ready to play. A
 // click in the list puts the URL of the video in the history, and back and forward move between
 // the list and the videos. A fake narrator speaks silence at once (fast-narrator.ts).
@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
 test("the URL of a video opens it, ready to play, and play plays it", async ({ page }) => {
   await page.goto("next-steps/");
   await expect(page).toHaveTitle("Next Steps");
-  await expect(chosen(page)).toHaveText(/Next Steps$/);
+  await expect(chosen(page)).toHaveAccessibleName(/Next Steps$/);
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   await expect(main).not.toHaveAttribute("data-playback", "playing");
@@ -41,18 +41,18 @@ test("a click in the list changes the URL, back returns to the list, and forward
   page,
 }) => {
   await page.goto("");
-  await expect(chosen(page)).toHaveText(/Start Here$/);
+  await expect(chosen(page)).toHaveAccessibleName(/Start Here$/);
   await button(page, "Next Steps").click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
-  await expect(chosen(page)).toHaveText(/Next Steps$/);
+  await expect(chosen(page)).toHaveAccessibleName(/Next Steps$/);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
-  await expect(chosen(page)).toHaveText(/Start Here$/);
+  await expect(chosen(page)).toHaveAccessibleName(/Start Here$/);
   await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
   await page.goForward();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
-  await expect(chosen(page)).toHaveText(/Next Steps$/);
+  await expect(chosen(page)).toHaveAccessibleName(/Next Steps$/);
   // The files of the site still come from its root after the URL changed.
   await page.locator("main .play").click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });

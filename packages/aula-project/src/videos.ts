@@ -114,12 +114,12 @@ import type {
 } from "./video-types.ts";
 import type { LocalProject } from "./workspace.ts";
 
-/** The build error when the chosen name is not in the playlist (a draft that was skipped, a
- * rename, a removal, or an empty playlist). The player shows it and keeps the app running. */
-export const NOT_IN_PLAYLIST_CODE = "not-in-playlist";
+/** The build error when the chosen name is not in the list (a draft that was skipped, a
+ * rename, a removal, or an empty list). The player shows it and keeps the app running. */
+export const NOT_LISTED_CODE = "not-listed";
 
-/** The message of {@link NOT_IN_PLAYLIST_CODE}. */
-export const notInPlaylistMessage = (name: string): string => `This video is not in the playlist (${name}).`;
+/** The message of {@link NOT_LISTED_CODE}. */
+export const notListedMessage = (name: string): string => `This video is not in the list (${name}).`;
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
  * the workspace's code. */
@@ -703,17 +703,17 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (!fresh()) return null;
     if (projects._tag === "Left") return projects;
     const project = projects.right.find((p) => p.name === build.name);
-    // A bad route alone must not crash the app: a draft that the playlist skipped, a rename, a
+    // A bad route alone must not crash the app: a draft that the list skipped, a rename, a
     // removal, or an empty list. The player shows the diagnostic and keeps running.
     if (!project) {
       return {
         _tag: "Left",
         left: [
-          error(notInPlaylistMessage(build.name), {
-            code: NOT_IN_PLAYLIST_CODE,
+          error(notListedMessage(build.name), {
+            code: NOT_LISTED_CODE,
             hint:
               projects.right.length === 0
-                ? "The playlist has no video. Pass --include-drafts when every project is a draft."
+                ? "The list has no video. Pass --include-drafts when every project is a draft."
                 : "Choose a video in the list, or pass --include-drafts when the video is a draft.",
           }),
         ],

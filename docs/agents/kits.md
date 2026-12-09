@@ -253,7 +253,7 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The default card, `m.card`, draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each project gives it to `defineProject({ theme })`. With no `theme`, a project has the default theme, `m.theme`. Refer to [Getting started](./getting-started.md#make-a-first-project).
+The default card, `m.card`, draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each project gives it to `defineProject({ theme })`, or one series gives it to all of its videos (`defineSeries({ theme })`, refer to [API](./api.md#a-series-defineseries)). With no `theme`, a project has the default theme, `m.theme`. Refer to [Getting started](./getting-started.md#make-a-first-project).
 
 A kit spreads `m.theme` and gives the colours of its palette. It keeps the default text sizes:
 

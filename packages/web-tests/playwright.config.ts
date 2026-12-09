@@ -21,7 +21,7 @@ const offline = 8769;
 //   narrator that the test controls; wake.spec.ts checks the screen wake lock of the player there;
 //   isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
 //   a page with no isolation.
-// - "base": the site of examples/playlist, served under a base path (`--base`). routes.spec.ts
+// - "base": the site of examples/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
@@ -132,7 +132,7 @@ export default defineConfig({
       timeout: 5 * 60_000,
     },
     {
-      command: `pnpm aula site examples/playlist ${BASE_SITE} --base ${BASE_PATH} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm aula site examples/series ${BASE_SITE} --base ${BASE_PATH} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
       reuseExistingServer: false,
