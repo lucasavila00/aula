@@ -855,25 +855,33 @@ interface engine {
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
   /// The engine's rules on the text of a chapter.
   check: func(text: chapter-text) -> list<diagnostic>;
-  /// Each say and move of a chapter with its line and its second. `starts` is the frame where
-  /// each move started in the drawing (`move-starts` of the chapter), in order; a move that is
-  /// not in it gets the second of its say.
-  timeline: func(narration: narration, text: chapter-text, starts: list<u32>) -> list<string>;
-  /// A spoken line or an embed in the review script (`aula script`).
-  enum script-beat-kind { say, embed }
-  /// One beat of `aula script`: its time on the engine clock, its kind, and its text.
-  record script-beat {
-    /// Seconds from the chapter start, on the frame grid of the picture.
-    seconds: f64,
-    kind: script-beat-kind,
-    /// The spoken words, or the embed note.
+  /// The kind of a row of the timeline: a paragraph, a `say`, a move with its function, an
+  /// open move, or an `embed`.
+  enum row-kind { paragraph, say, show, open, embed }
+  /// The clip of an `embed` row: its file as written, and its length (`2.0 s`).
+  record row-clip { path: string, length: string }
+  /// One row of the timeline of a chapter.
+  record timeline-row {
+    kind: row-kind,
+    /// The chapter line of the row (a paragraph can have none).
+    place: option<location>,
+    /// Seconds from the start of the chapter, on the frame grid of the picture; none when the
+    /// timeline has no narration.
+    seconds: option<f64>,
+    /// The words of a `say`, or the note of a move or an `embed`. Empty for a paragraph.
     text: string,
-    /// Show/open notes of the moves of this say (empty for an embed).
-    on-screen: list<string>,
+    /// The timing of a move as written (`25%`, `2s`). Empty for the other rows.
+    timing: string,
+    /// The notes of a paragraph, in order. Empty for the other rows.
+    notes: list<note>,
+    /// The clip of an `embed` row.
+    clip: option<row-clip>,
   }
-  /// The review beats of a chapter: each say and each embed, with the notes of its moves.
-  /// Times use the same engine clock as `timeline`.
-  script-beats: func(narration: narration, text: chapter-text) -> list<script-beat>;
+  /// Each paragraph, say, move and embed of a chapter, in order, with its line and, with a
+  /// `narration`, its second. `starts` is the frame where each move started in the drawing
+  /// (`move-starts` of the chapter), in order; a move that is not in it gets the second of its
+  /// say. With no narration (an error stopped the clock), every row is there with no second.
+  timeline: func(narration: option<narration>, text: chapter-text, starts: list<u32>) -> list<timeline-row>;
   /// The frame where each paragraph of a chapter starts (its cue start), in order, up to the
   /// last narrated one: scene frames from the chapter start, on the engine's frame grid. The
   /// frame where each move starts is the drawing's (`move-starts` of the chapter).

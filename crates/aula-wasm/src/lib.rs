@@ -1048,17 +1048,11 @@ impl Guest for Component {
         text::check(t)
     }
     fn timeline(
-        narration: bindings::exports::aula::engine::engine::Narration,
+        narration: Option<bindings::exports::aula::engine::engine::Narration>,
         t: bindings::aula::engine::types::ChapterText,
         starts: Vec<u32>,
-    ) -> Vec<String> {
+    ) -> Vec<bindings::exports::aula::engine::engine::TimelineRow> {
         text::timeline(narration, t, starts)
-    }
-    fn script_beats(
-        narration: bindings::exports::aula::engine::engine::Narration,
-        t: bindings::aula::engine::types::ChapterText,
-    ) -> Vec<bindings::exports::aula::engine::engine::ScriptBeat> {
-        text::script_beats(narration, t)
     }
     fn video_pace(
         chapters: Vec<bindings::exports::aula::engine::engine::Pace>,

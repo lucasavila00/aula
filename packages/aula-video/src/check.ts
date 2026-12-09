@@ -163,6 +163,12 @@ export interface Checked {
   /** The number of open moves (``show`note``25%` `` with no move function) of the checked chapters. */
   open: number;
   texts: ChapterText[];
+  /** The findings of the video that no chapter gives: the fonts, the lexicon and the title. */
+  video: Diagnostic[];
+  /** The findings of each checked chapter (0 is the title card), by its index. */
+  chapters: ReadonlyMap<number, readonly Diagnostic[]>;
+  /** The indexes of the chapters that did not load. */
+  unloaded: ReadonlySet<number>;
 }
 
 /** The narration script takes a text for each chapter: a chapter that did not load counts as
@@ -214,12 +220,12 @@ export function checkProject(project: AulaVideo, host: Host, only: readonly numb
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
-  const reported = [
+  const video = [
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),
-    ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : [])),
   ];
+  const reported = [...video, ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : []))];
   const elsewhere = byChapter.flatMap(([index, d]) => (inScope(index) ? [] : d));
   const errors = reported.filter(isError).length;
   const otherErrors = elsewhere.filter(isError).length;
@@ -230,6 +236,9 @@ export function checkProject(project: AulaVideo, host: Host, only: readonly numb
     warnings: reported.length - errors,
     open: openCount(all, targets),
     texts: all,
+    video,
+    chapters: new Map(byChapter.filter(([index]) => inScope(index))),
+    unloaded: new Set(unloaded.keys()),
   };
 }
 

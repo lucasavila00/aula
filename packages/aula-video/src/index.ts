@@ -12,7 +12,7 @@ export * from "./preview.ts";
 export * from "./ready.ts";
 export * from "./rows.ts";
 export * from "./stills.ts";
-export * from "./timeline.ts";
+export * from "./video-timeline.ts";
 export * from "./video-types.ts";
 export * from "./videos.ts";
 export * from "./workspace.ts";

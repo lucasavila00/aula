@@ -1,28 +1,14 @@
-// The timed row model: script beats and the full chapter view share one clock.
+// The text of the model of a video: the chapter view, the script and the pace, from the rows of
+// the engine on one clock.
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo } from "@beff/aula-core";
-import {
-  chapterNarration,
-  narrationScript,
-  scriptBeats,
-  timeline,
-  type ChapterText,
-  type Narration,
-} from "@beff/aula-core/text";
-import type { Host } from "@beff/aula-core/run";
-import type { CheckClock } from "./check.ts";
-import {
-  formatDuration,
-  formatScript,
-  formatTimeline,
-  loadTimed,
-  movesMarkdown,
-  timedChapter,
-  timelineJson,
-} from "./rows.ts";
+import { AulaChapter, AulaVideo, DEFAULT_VOICE } from "@beff/aula-core";
+import { chapterNarration, narrationScript, videoPace, type ChapterText, type Narration } from "@beff/aula-core/text";
 import type { Pace } from "@beff/aula-core/text";
+import { chapterIndexes } from "./check.ts";
+import { formatChapter, formatDuration, formatScript, formatTimeline, timelineJson } from "./rows.ts";
+import { type ChapterTimeline, drawnChapter, type VideoTimeline } from "./video-timeline.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -107,21 +93,47 @@ function narrate(projectTitle: string, text: ChapterText): Narration {
   return chapterNarration(cues, spoken, 1000);
 }
 
-test("script beats list each say once with On screen notes, and skip mechanism and sources", () => {
-  const text = sampleText();
-  const narration = narrate("How speech is made", text);
-  const beats = scriptBeats(narration, text);
-  expect(beats.map((b) => b.text)).toEqual([
-    "The narrator reads a sentence as a list of sounds.",
-    "Each sound gets a length.",
-  ]);
-  expect(beats[0]?.onScreen).toEqual(["the sentence, then its phonemes under it"]);
-  expect(beats[1]?.onScreen).toEqual(["a bar for each phoneme, its width the length"]);
-  const script = formatScript({
+/** A video of one chapter for each of `texts`, with ids `01-a`, `02-b`, …, camera `drift`. */
+function videoOf(texts: readonly ChapterText[]) {
+  return AulaVideo({
+    id: "v",
+    music: false,
     title: "How speech is made",
     storyboard: "bars for phonemes",
-    chapters: [timedChapter(1, "01-the-teacher", text, "drift", narration, [])],
+    chapters: texts.map((t, i) =>
+      AulaChapter({
+        id: `0${String(i + 1)}-${"abc"[i] ?? "x"}`,
+        heading: t.heading,
+        metaphor: t.metaphor,
+        camera: "drift",
+        rows: () => [],
+      }),
+    ),
   });
+}
+
+/** The model of chapters drawn on `narration`, with the paces `paces`. */
+function model(chapters: readonly ChapterTimeline[], paces: readonly (Pace | null)[] = []): VideoTimeline {
+  return {
+    name: "v",
+    title: "How speech is made",
+    storyboard: "bars for phonemes",
+    voice: DEFAULT_VOICE,
+    errors: 0,
+    warnings: 0,
+    openMoves: 0,
+    others: { errors: 0, warnings: 0 },
+    findings: [],
+    notes: [],
+    chapters: chapters.map((c, i) => ({ ...c, pace: paces[i] ?? null })),
+    video: null,
+  };
+}
+
+test("the script lists each say once with the notes of its moves, and skips mechanism and sources", () => {
+  const text = sampleText();
+  const narration = narrate("How speech is made", text);
+  const script = formatScript(model([drawnChapter(videoOf([text]), 1, text, narration, [])]));
   expect(script).toContain("On screen: the sentence, then its phonemes under it");
   expect(script).toContain("On screen: a bar for each phoneme, its width the length");
   expect(script).not.toContain("mechanism");
@@ -132,28 +144,24 @@ test("script beats list each say once with On screen notes, and skip mechanism a
   expect(script).toContain("01 The teacher (");
 });
 
-test("chapter length and full lines match the engine timeline", () => {
+test("the chapter view has its rows with their lines, seconds and notes", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
-  const chapter = timedChapter(1, "01-the-teacher", text, "drift", narration, []);
-  const engine = timeline(narration, text, []);
-  expect(chapter.fullLines).toEqual(engine);
+  const chapter = drawnChapter(videoOf([text]), 1, text, narration, []);
   expect(chapter.seconds).toBe(narration.endFrame / narration.sampleRate);
-  expect(engine[0]).toContain(`(${chapter.seconds.toFixed(1)} s)`);
-});
-
-test("moves.md is the full chapter view and includes the words of each move", () => {
-  const text = sampleText();
-  const narration = narrate("How speech is made", text);
-  const chapter = timedChapter(1, "01-the-teacher", text, "drift", narration, []);
-  const moves = movesMarkdown(chapter);
-  expect(moves).toContain("## 01-the-teacher");
-  expect(moves).toContain("Metaphor: a sentence of bars\nCamera: drift\n");
-  expect(moves).toContain("say  The narrator reads a sentence as a list of sounds.");
-  expect(moves).toContain("show the sentence, then its phonemes under it");
-  expect(moves).toBe(
-    `## 01-the-teacher\nMetaphor: a sentence of bars\nCamera: drift\n${timeline(narration, text, []).join("\n")}\n`,
-  );
+  const view = formatChapter(chapter);
+  expect(view.split("\n").slice(0, 7)).toEqual([
+    "## 01-a",
+    "Metaphor: a sentence of bars",
+    "Camera: drift",
+    `The teacher (${(chapter.seconds ?? 0).toFixed(1)} s)  chapter.ts`,
+    `   10 ${(chapter.rows[0]?.seconds ?? 0).toFixed(1).padStart(6)}s paragraph`,
+    "        mechanism: the sentence splits into sounds",
+    "        sources: notes.txt",
+  ]);
+  expect(view).toContain("say  The narrator reads a sentence as a list of sounds.");
+  expect(view).toContain("show the sentence, then its phonemes under it (25%)");
+  expect(chapter.rows.map((r) => r.still)).toEqual([undefined, undefined, "L0012", undefined, undefined, "L0022"]);
 });
 
 test("formatDuration uses seconds under a minute and min s above", () => {
@@ -161,24 +169,13 @@ test("formatDuration uses seconds under a minute and min s above", () => {
   expect(formatDuration(252)).toBe("4 min 12 s");
 });
 
-test("script and timeline reject title with the shared chapter error", async () => {
-  const project = AulaVideo({
-    id: "t",
-    music: false,
-    title: "T",
-    chapters: [AulaChapter({ id: "a", heading: "A", metaphor: "m", camera: "off", rows: () => [] })],
-  });
-  // Unused: loadTimed rejects title before it reads the host or the clock.
-  const host: Host = { frames: () => [], name: () => undefined, exists: () => false };
-  const narrator: CheckClock = {
-    tryTime: () => Promise.reject(new Error("title is not a chapter")),
-  };
-  await expect(loadTimed(project, host, narrator, ["title"])).rejects.toThrow(
+test("title is not a chapter argument", () => {
+  expect(() => chapterIndexes(videoOf([sampleText()]), ["title"])).toThrow(
     "title is not a chapter: give a chapter id such as double-the-side",
   );
 });
 
-test("an embed is a script beat with its note", () => {
+test("an embed is a line of the script with its note", () => {
   const text: ChapterText = {
     heading: "Clip",
     headingSpoken: "Clip",
@@ -221,18 +218,17 @@ test("an embed is a script beat with its note", () => {
     ],
   };
   const narration = narrate("Clip", text);
-  const beats = scriptBeats(narration, text);
-  expect(beats.map((b) => [b.kind, b.text])).toEqual([
+  const chapter = drawnChapter(videoOf([text]), 1, text, narration, []);
+  expect(chapter.rows.map((r) => [r.kind, r.text])).toEqual([
+    ["paragraph", ""],
     ["say", "A clip plays."],
     ["embed", "the demo plays"],
     ["say", "Then words again."],
+    ["open", "the sheet"],
   ]);
-  const script = formatScript({
-    title: "Clip",
-    storyboard: "",
-    chapters: [timedChapter(1, "01-clip", text, "drift", narration, [])],
-  });
-  expect(script).toContain("embed: the demo plays");
+  expect(chapter.rows[2]?.clip).toEqual({ path: "clips/demo.mp4", length: "2.0 s" });
+  expect(chapter.rows[2]?.still).toBe("E0007");
+  expect(formatScript(model([chapter]))).toContain("embed: the demo plays");
 });
 
 /** The pace of a chapter of 12 words in 12 s, as the engine gives it (crates/aula-engine/tests/pace.rs). */
@@ -257,14 +253,10 @@ function chapterPace(file: string, words: number): Pace {
 test("timeline prints the pace of each chapter and of the video, and --json gives the same numbers", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
-  const project = {
-    title: "How speech is made",
-    storyboard: "",
-    chapters: [
-      timedChapter(1, "01-a", text, "drift", narration, [], chapterPace("a.ts", 12)),
-      timedChapter(2, "02-b", text, "drift", narration, [], chapterPace("b.ts", 18)),
-    ],
-  };
+  const video = videoOf([text, text]);
+  const chapters = [drawnChapter(video, 1, text, narration, []), drawnChapter(video, 2, text, narration, [])];
+  const paces = [chapterPace("a.ts", 12), chapterPace("b.ts", 18)];
+  const project = { ...model(chapters, paces), video: videoPace(paces) };
   const out = formatTimeline(project);
   expect(out).toContain(
     [
@@ -300,7 +292,7 @@ test("timeline prints the pace of each chapter and of the video, and --json give
     video: { words: 30, wordsAMinute: 75, longestStill: chapterPace("a.ts", 12).longestStill },
   });
   // A chapter that the narrator did not count has no pace.
-  expect(formatTimeline({ ...project, chapters: [timedChapter(1, "01-a", text, "drift", narration, [])] })).toContain(
+  expect(formatTimeline(model([drawnChapter(video, 1, text, narration, [])]))).toContain(
     "Pace: none (the narrator did not count the words)",
   );
 });

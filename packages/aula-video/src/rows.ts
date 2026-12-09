@@ -1,126 +1,10 @@
-// Timed rows of a chapter: the same narrator clock as `aula timeline`, one model for the agent
-// view (full lines) and the review script (beats with on-screen notes).
+// The text of the model of a video (`VideoTimeline`): `aula timeline`, its JSON, and the lists of
+// findings and notes of `aula check`. Pure functions: the callers print.
 
-import { readChapter, renderChapter, type AulaChapter, type AulaVideo } from "@beff/aula-core";
-import { chapterNames, type Host } from "@beff/aula-core/run";
-import {
-  narrationScript,
-  scriptBeats,
-  timeline as timelineOf,
-  videoPace,
-  type ChapterText,
-  type Location,
-  type Narration,
-  type Pace,
-  type PaceStretch,
-  type ScriptBeat,
-} from "@beff/aula-core/text";
-import { chapterIndex, chapterText } from "./chapters.ts";
-import { type CheckClock, clock, narrationAt } from "./check.ts";
-import { Problems } from "./diagnostics.ts";
-
-export type { ScriptBeat };
-
-/** Placeholder text for a chapter outside `only` that did not load, so each chapter keeps its index. */
-const EMPTY: ChapterText = {
-  heading: "",
-  headingSpoken: "",
-  headingPlain: [],
-  headingReaders: [],
-  metaphor: "",
-  paragraphs: [],
-};
-
-/** One chapter on the narrator's clock: its full agent lines and its review beats. */
-export interface TimedChapter {
-  index: number;
-  name: string;
-  heading: string;
-  metaphor: string;
-  /** The camera mode of the chapter (`AulaChapter({ camera })`). */
-  camera: AulaChapter["camera"];
-  /** Length of the chapter audio, in seconds (`Narration.endFrame / sampleRate`). */
-  seconds: number;
-  /** What `aula timeline` prints for this chapter (engine lines, no `##`, Metaphor or Camera). */
-  fullLines: readonly string[];
-  beats: readonly ScriptBeat[];
-  /** The pace of the chapter on the narrator's clock (`ChapterRun.pace`): undefined for a
-   * narration that the narrator did not count. */
-  pace: Pace | undefined;
-}
-
-/** The timed chapters of a project (all, or the names in `only`). */
-export interface TimedProject {
-  title: string;
-  storyboard: string;
-  chapters: readonly TimedChapter[];
-}
-
-/** One timed chapter from its narration on the picture clock, its text, its camera mode and the
- * frame where each move started in the drawing (`moves`, `ChapterRun.moves`). */
-export function timedChapter(
-  index: number,
-  name: string,
-  text: ChapterText,
-  camera: AulaChapter["camera"],
-  narration: Narration,
-  moves: readonly number[],
-  pace?: Pace,
-): TimedChapter {
-  return {
-    index,
-    name,
-    heading: text.heading,
-    metaphor: text.metaphor,
-    camera,
-    seconds: narration.endFrame / narration.sampleRate,
-    fullLines: timelineOf(narration, text, moves),
-    beats: scriptBeats(narration, text),
-    pace,
-  };
-}
-
-/** Loads the chapters named `only` (all when none) on the narrator's clock, as `timeline` does. */
-export async function loadTimed(
-  project: AulaVideo,
-  host: Host,
-  narrator: CheckClock,
-  only: readonly string[],
-): Promise<TimedProject> {
-  const names = chapterNames(project);
-  const indexes =
-    only.length === 0 ? project.chapters.map((_, i) => i + 1) : only.map((name) => chapterIndex(names, name));
-  const loaded = new Map<number, ChapterText>();
-  for (const index of indexes) loaded.set(index, chapterText(project, host, index));
-  const all = project.chapters.map((_, i) => {
-    const index = i + 1;
-    return loaded.get(index) ?? readChapter(project, index, { host }).value ?? EMPTY;
-  });
-  const n = await clock(narrator, narrationScript(project, all), indexes, names);
-  const chapters: TimedChapter[] = [];
-  for (const index of indexes) {
-    const text = loaded.get(index) ?? chapterText(project, host, index);
-    const run = renderChapter(project, index, { host, narration: narrationAt(n, index), lint: true });
-    if (!run.ok || run.value === undefined) throw new Problems(run.diagnostics);
-    const camera = project.chapters[index - 1]?.camera ?? "off";
-    chapters.push(
-      timedChapter(index, names[index] ?? "", text, camera, run.value.narration, run.value.moves, run.value.pace),
-    );
-  }
-  return { title: project.title, storyboard: project.storyboard, chapters };
-}
-
-/** The agent view of one chapter: `## name`, metaphor, camera mode, and the engine timeline lines. */
-export function formatFullChapter(chapter: TimedChapter): string {
-  let out = `## ${chapter.name}\nMetaphor: ${chapter.metaphor}\nCamera: ${chapter.camera}\n`;
-  for (const line of chapter.fullLines) out += `${line}\n`;
-  return out;
-}
-
-/** The text of `moves.md` for a drawn chapter: the full agent view of that chapter. */
-export function movesMarkdown(chapter: TimedChapter): string {
-  return formatFullChapter(chapter);
-}
+import type { Location, Pace, PaceStretch } from "@beff/aula-core/text";
+import type { Diagnostic } from "./diagnostics.ts";
+import type { WordNote } from "./notes.ts";
+import type { ChapterTimeline, TimelineRow, VideoTimeline } from "./video-timeline.ts";
 
 /** Storyboard header: `# <title>`, then the project's storyboard. */
 function storyboardHeader(title: string, storyboard: string): string {
@@ -128,31 +12,74 @@ function storyboardHeader(title: string, storyboard: string): string {
   return body === "" ? `# ${title}\n` : `# ${title}\n\n${body}\n`;
 }
 
-/** `aula timeline`: storyboard header, then the full agent view and the pace of each chapter,
- * then the pace of the video (of the chapters that it prints). */
-export function formatTimeline(project: TimedProject): string {
-  let out = storyboardHeader(project.title, project.storyboard);
-  for (const chapter of project.chapters) out += `\n${formatFullChapter(chapter)}\n${formatPace(chapter.pace)}`;
-  out += `\n## Pace of the video\n${formatPace(projectPace(project))}`;
+/** The second column of a row: `  12.5s`, or `      -` when the chapter is not timed. */
+const secondsText = (seconds: number | null): string =>
+  seconds === null ? "      -" : `${seconds.toFixed(1).padStart(6)}s`;
+
+/** The lines of one row: its line, its second, its kind and its text, and the notes of a
+ * paragraph. */
+function rowLines(row: TimelineRow): string[] {
+  const head = `${String(row.line).padStart(5)} ${secondsText(row.seconds)}`;
+  if (row.kind === "paragraph")
+    return [`${head} paragraph`, ...(row.notes ?? []).map(([key, values]) => `        ${key}: ${values.join(", ")}`)];
+  if (row.kind === "say") return [`${head}   say  ${row.text}`];
+  if (row.kind === "embed") return [`${head}   embed ${row.text} (${row.clip?.path ?? ""}, ${row.clip?.length ?? ""})`];
+  return [`${head}   ${row.kind} ${row.text} (${row.timing ?? ""})`];
+}
+
+/** The chapter line: the heading, its length when it is timed, and its file. */
+function chapterLine(chapter: ChapterTimeline): string {
+  const length = chapter.seconds === null ? "" : ` (${(Math.round(chapter.seconds * 10) / 10).toFixed(1)} s)`;
+  return `${chapter.heading}${length}  ${chapter.file}`;
+}
+
+/** The view of one chapter (and the text of `moves.md`): `## name`, metaphor, camera mode, the chapter line and its rows. */
+export function formatChapter(chapter: ChapterTimeline): string {
+  const lines = [
+    `## ${chapter.name}`,
+    `Metaphor: ${chapter.metaphor}`,
+    `Camera: ${chapter.camera}`,
+    chapterLine(chapter),
+    ...chapter.rows.flatMap(rowLines),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+/** `aula timeline`: storyboard header, then the view and the pace of each chapter, then the pace
+ * of the video (of the chapters that it prints). */
+export function formatTimeline(model: VideoTimeline): string {
+  let out = storyboardHeader(model.title, model.storyboard);
+  for (const chapter of model.chapters) out += `\n${formatChapter(chapter)}\n${formatPace(chapter.pace)}`;
+  out += `\n## Pace of the video\n${formatPace(model.video)}`;
   return out;
 }
 
-/** The pace of the video from the chapters of `project` that have a pace: undefined when none
- * has one. */
-export function projectPace(project: TimedProject): Pace | undefined {
-  const paces = project.chapters.flatMap((c) => (c.pace === undefined ? [] : [c.pace]));
-  return paces.length === 0 ? undefined : videoPace(paces);
+/** `aula timeline --json`: the pace of each chapter and of the video, as one JSON object. */
+export function timelineJson(model: VideoTimeline): string {
+  const chapters = model.chapters.map((c) => ({ name: c.name, heading: c.heading, camera: c.camera, pace: c.pace }));
+  return `${JSON.stringify({ title: model.title, chapters, video: model.video }, null, 2)}\n`;
 }
 
-/** `aula timeline --json`: the pace of each chapter and of the video, as one JSON object. */
-export function timelineJson(project: TimedProject): string {
-  const chapters = project.chapters.map((c) => ({
-    name: c.name,
-    heading: c.heading,
-    camera: c.camera,
-    pace: c.pace ?? null,
-  }));
-  return `${JSON.stringify({ title: project.title, chapters, video: projectPace(project) ?? null }, null, 2)}\n`;
+/** The findings of the model as one list, in the order of the timeline: the video's, then for
+ * each chapter its own and those of its rows. */
+export function findingsOf(model: VideoTimeline): Diagnostic[] {
+  return [...model.findings, ...model.chapters.flatMap((c) => [...c.findings, ...c.rows.flatMap((r) => r.findings)])];
+}
+
+/** The notes of the model as one list, in the order of the timeline. */
+export function notesOf(model: VideoTimeline): WordNote[] {
+  return [...model.notes, ...model.chapters.flatMap((c) => [...c.notes, ...c.rows.flatMap((r) => r.unclear)])];
+}
+
+/** The last line of `check`: the counts of the video. */
+export function countLine(model: Pick<VideoTimeline, "name" | "errors" | "warnings" | "openMoves">): string {
+  return `${model.name}: ${String(model.errors)} errors, ${String(model.warnings)} warnings, ${String(model.openMoves)} open moves`;
+}
+
+/** The line of the counts of the chapters out of the scope, when they have findings. */
+export function othersLine(model: Pick<VideoTimeline, "others">): string | undefined {
+  const { errors, warnings } = model.others;
+  return errors + warnings > 0 ? `other chapters: ${String(errors)} errors, ${String(warnings)} warnings` : undefined;
 }
 
 /** A row of a pace: `file:line`, or nothing. */
@@ -166,8 +93,8 @@ function stretchText(stretch: PaceStretch | undefined): string {
 }
 
 /** The pace report of a chapter or of the video, as `aula timeline` prints it. */
-export function formatPace(pace: Pace | undefined): string {
-  if (pace === undefined) return "Pace: none (the narrator did not count the words)\n";
+export function formatPace(pace: Pace | null): string {
+  if (pace === null) return "Pace: none (the narrator did not count the words)\n";
   const p = pace.longestParagraph;
   const lines = [
     `Pace: ${pace.wordsAMinute.toFixed(0)} words a minute (${String(pace.words)} words in ${formatDuration(pace.seconds)})`,
@@ -179,6 +106,15 @@ export function formatPace(pace: Pace | undefined): string {
     `  Waits: ${String(pace.waits)} (${pace.waitSeconds.toFixed(1)} s)`,
   ];
   return `${lines.join("\n")}\n`;
+}
+
+/** Total length for the video line: `12.4 s` or `4 min 12 s`. */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds.toFixed(1)} s`;
+  const whole = Math.round(seconds);
+  const m = Math.floor(whole / 60);
+  const s = whole % 60;
+  return `${String(m)} min ${String(s)} s`;
 }
 
 /** Chapter label in the review script: `01 The teacher` from name `01-the-teacher` and its heading. */
@@ -195,30 +131,30 @@ function formatClock(seconds: number): string {
   return `${String(m)}:${String(s).padStart(2, "0")}`;
 }
 
-/** Total length for the video line: `12.4 s` or `4 min 12 s`. */
-export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(1)} s`;
-  const whole = Math.round(seconds);
-  const m = Math.floor(whole / 60);
-  const s = whole % 60;
-  return `${String(m)} min ${String(s)} s`;
-}
-
-/** `aula script`: the review script for people. */
-export function formatScript(project: TimedProject): string {
-  const total = project.chapters.reduce((sum, c) => sum + c.seconds, 0);
-  const lines: string[] = [`Video: ${project.title} (${formatDuration(total)})`, ""];
-  for (const chapter of project.chapters) {
-    lines.push(`${chapterLabel(chapter.name, chapter.heading)} (${chapter.seconds.toFixed(1)} s)`);
-    for (const beat of chapter.beats) {
-      const at = formatClock(beat.seconds);
-      if (beat.kind === "say") {
-        lines.push(`  ${at}  "${beat.text}"`);
-        if (beat.onScreen.length > 0) lines.push(`        On screen: ${beat.onScreen.join("; ")}`);
-      } else {
-        lines.push(`  ${at}  embed: ${beat.text}`);
-      }
+/** `aula script`: the review script for people, from the rows of the model: each `say` with the
+ * notes of its moves, and each `embed`. */
+export function formatScript(model: VideoTimeline): string {
+  const total = model.chapters.reduce((sum, c) => sum + (c.seconds ?? 0), 0);
+  const lines: string[] = [`Video: ${model.title} (${formatDuration(total)})`, ""];
+  for (const chapter of model.chapters) {
+    lines.push(`${chapterLabel(chapter.name, chapter.heading)} (${(chapter.seconds ?? 0).toFixed(1)} s)`);
+    let screen: string[] = [];
+    const flush = (): void => {
+      if (screen.length > 0) lines.push(`        On screen: ${screen.join("; ")}`);
+      screen = [];
+    };
+    for (const row of chapter.rows) {
+      const at = formatClock(row.seconds ?? 0);
+      if (row.kind === "say") {
+        flush();
+        lines.push(`  ${at}  "${row.text}"`);
+      } else if (row.kind === "show" || row.kind === "open") screen.push(row.text);
+      else if (row.kind === "embed") {
+        flush();
+        lines.push(`  ${at}  embed: ${row.text}`);
+      } else flush();
     }
+    flush();
     lines.push("");
   }
   return `${lines.join("\n").replace(/\n+$/, "")}\n`;

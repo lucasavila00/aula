@@ -13,7 +13,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { DEFAULT_VOICE, m, NARRATORS, renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
+import { m, renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import {
@@ -31,38 +31,40 @@ import {
   chapterIndexes,
   checkProject,
   type Checked,
-  type CheckClock,
   clipPlan,
   clock,
-  clockWithUnclear,
+  countLine,
   type Diagnostic,
   draftSkipMessage,
+  drawnChapter,
   exportAudio,
   exportCheck,
+  findingsOf,
+  formatChapter,
+  formatScript,
+  formatTimeline,
   isError,
-  movesMarkdown,
   narrationAt,
   noteLine,
-  scriptSubtitles,
   notesLine,
+  notesOf,
+  othersLine,
   type Overlay,
-  type ScriptUnclear,
-  type TileGroup,
   overlayPlan,
   pictureGroups,
   pictureStills,
   previewJobs,
   previewTargets,
-  scriptView,
+  Problems,
+  scriptSubtitles,
   targetChapters,
-  timedChapter,
-  timelineView,
+  type TileGroup,
+  timelineJson,
+  type VideoTimeline,
+  videoTimeline,
   musicCollisions,
   projectNarrator,
   runVoice,
-  twoTimelines,
-  providerNotes,
-  wordNotes,
   wrongArgument,
 } from "@beff/aula-video";
 import { diskPath } from "@beff/aula-video/node";
@@ -179,10 +181,6 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: 
     }),
   }));
 
-/** The line of one project in `check`. */
-const rowLine = (project: AulaVideo, r: Checked): string =>
-  `${project.id}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves`;
-
 /** Prints the findings and the line of a checked project, with one line for the findings of the
  * other chapters when there are some. */
 async function printChecked(
@@ -192,86 +190,38 @@ async function printChecked(
   checked: Checked,
 ): Promise<void> {
   await printDiagnostics(capabilities, root, checked.findings);
-  printCounts(capabilities, project, checked);
+  printCounts(capabilities, { name: project.id, ...checked, openMoves: checked.open });
 }
 
-/** Prints the line of a checked project, with one line for the findings of the other chapters
- * when there are some. */
-function printCounts(capabilities: Capabilities<LogCapability>, project: AulaVideo, checked: Checked): void {
-  const { errors, warnings } = checked.others;
-  if (errors + warnings > 0)
-    capabilities.log.out(`other chapters: ${String(errors)} errors, ${String(warnings)} warnings`);
-  capabilities.log.out(rowLine(project, checked));
+/** Prints the line of the counts of the other chapters when they have findings, then the count
+ * line. */
+function printCounts(
+  capabilities: Capabilities<LogCapability>,
+  counts: Parameters<typeof countLine>[0] & Parameters<typeof othersLine>[0],
+): void {
+  const others = othersLine(counts);
+  if (others !== undefined) capabilities.log.out(others);
+  capabilities.log.out(countLine(counts));
 }
 
-/** The timing warnings of chapters `only` (all when null) on the narrator's clock, with no
- * frames (`lint: true`). Same path as `preview`'s clock phase: `time` then `renderChapter`.
- * `cues` is the narration script of the project (shared with `wordNotes`). Also returns the
- * unclear words of each cue so `wordNotes` can reuse that list. */
-async function timeChapters(
-  capabilities: Capabilities<FsCapability>,
-  root: string,
-  project: AulaVideo,
-  cues: ReturnType<typeof narrationScript>,
-  only: readonly number[] | null,
-  narrator: CheckClock,
-): Promise<{ warnings: Diagnostic[]; unclear: ScriptUnclear }> {
-  const names = chapterNames(project);
-  const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
-  if (indexes.length === 0) return { warnings: [], unclear: cues.map((chapter) => chapter.map(() => [])) };
-  const { narrations: n, unclear } = await clockWithUnclear(narrator, cues, only, names);
-  const h = host(capabilities, root);
-  const warnings: Diagnostic[] = [];
-  for (const index of indexes) {
-    const drawn = renderChapter(project, index, {
-      host: h,
-      narration: narrationAt(n, index),
-      lint: true,
-    });
-    warnings.push(...drawn.diagnostics.filter((d) => !isError(d)));
-  }
-  return { warnings, unclear };
-}
-
-/** The timing warnings of `timeChapters` on the timeline of `voice`, and on the timeline of
- * aula-voice when `voice` is another voice: a viewer can get either (a page that cannot run the
- * voice plays aula-voice). A warning of one timeline only names its voice (`twoTimelines`). The
- * unclear words come from aula-voice's clock. The cues of both voices go to the pool at once,
- * before it reads either clock. */
-async function timeVoices(
+/** The model of `project` for the chapters `only` (all when none), with the voice of the run. */
+function modelOf(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   root: string,
   project: AulaVideo,
-  cues: ReturnType<typeof narrationScript>,
-  only: readonly number[] | null,
-  voice: Voice,
-): Promise<{ warnings: Diagnostic[]; unclear: ScriptUnclear }> {
-  const h = host(capabilities, root);
-  const timelines = await Promise.all(
-    [...new Set<Voice>([voice, DEFAULT_VOICE])].map(async (each) => {
-      const narrator = await projectNarrator(capabilities.narrator, project, each, h);
-      return { voice: each, ...(await timeChapters(capabilities, root, project, cues, only, narrator)) };
-    }),
-  );
-  const [first, second] = timelines;
-  if (first === undefined) throw new Error("timeVoices: no timeline");
-  if (second === undefined) return first;
-  return {
-    warnings: twoTimelines(
-      { voice: first.voice, warnings: first.warnings },
-      { voice: second.voice, warnings: second.warnings },
-    ),
-    unclear: second.unclear,
-  };
+  only: readonly string[],
+  given?: Voice,
+): Promise<VideoTimeline> {
+  const voice = runVoice(project, given);
+  return videoTimeline(capabilities.narrator, project, host(capabilities, root), voice, chapterIndexes(project, only));
 }
 
-/** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given).
- * After the order-pass findings, when there is no error it times the moves on the narrator's
- * clock (`time`, no audio) and prints the timing warnings (narration waits, slow moves, long paragraphs and fast chapters), the
- * same texts as `aula preview`. After the findings, it prints a note
- * for each word of the narration of those chapters whose reading is not clear: a note does not
- * change the result. With `json`, it prints one JSON object in place of the text: the counts, the
- * findings and the notes. */
+/** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
+ * the order pass, and with no error the timing on the narrator's clock (`time`, no audio) with its
+ * warnings (narration waits, slow moves, long paragraphs and fast chapters). After the findings,
+ * it prints a note for each word of the narration of those chapters whose reading is not clear: a
+ * note does not change the result. With `json`, it prints one JSON object in place of the text:
+ * the counts, the findings and the notes. */
 export async function check(
   capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
@@ -280,33 +230,19 @@ export async function check(
   json = false,
   given?: Voice,
 ): Promise<boolean> {
-  const chapters = chapterIndexes(project, only);
-  const h = host(capabilities, root);
-  const checked = checkProject(project, h, chapters);
-  const cues = narrationScript(project, checked.texts);
-  const voice = runVoice(project, given);
-  const timed =
-    checked.errors === 0
-      ? await timeVoices(capabilities, root, project, cues, chapters, voice)
-      : { warnings: [] as Diagnostic[], unclear: null };
-  const findings = [...checked.findings, ...timed.warnings];
-  const warnings = checked.warnings + timed.warnings.length;
-  // The clock builds the unclear lists once; the notes reuse that value (like `cues`).
-  const notes = [
-    ...wordNotes(cues, chapters, timed.unclear),
-    ...providerNotes(cues, chapters, NARRATORS[voice].provider),
-  ];
+  const model = await modelOf(capabilities, root, project, only, given);
+  const findings = findingsOf(model);
+  const notes = notesOf(model);
   if (json) {
-    const { others, errors, open } = checked;
-    const result = { name: project.id, errors, warnings, openMoves: open, others, findings, notes };
-    capabilities.log.out(JSON.stringify(result, null, 2));
+    const { name, errors, warnings, openMoves, others } = model;
+    capabilities.log.out(JSON.stringify({ name, errors, warnings, openMoves, others, findings, notes }, null, 2));
     return errors === 0;
   }
   await printDiagnostics(capabilities, root, findings);
   for (const note of notes) capabilities.log.out(noteLine(note));
   if (notes.length > 0) capabilities.log.out(notesLine(notes));
-  printCounts(capabilities, project, { ...checked, findings, warnings });
-  return checked.errors === 0;
+  printCounts(capabilities, model);
+  return model.errors === 0;
 }
 
 /** The total time of a series check, for the summary line on stderr. */
@@ -470,9 +406,9 @@ export async function script(
   only: readonly string[],
   given?: Voice,
 ): Promise<boolean> {
-  const h = host(capabilities, root);
-  const narrator = await projectNarrator(capabilities.narrator, project, runVoice(project, given), h);
-  capabilities.log.write(await scriptView(project, h, narrator, only));
+  const model = await modelOf(capabilities, root, project, only, given);
+  if (model.errors > 0) throw new Problems(findingsOf(model).filter(isError));
+  capabilities.log.write(formatScript(model));
   return true;
 }
 
@@ -488,9 +424,9 @@ export async function timeline(
   json = false,
   given?: Voice,
 ): Promise<boolean> {
-  const h = host(capabilities, root);
-  const narrator = await projectNarrator(capabilities.narrator, project, runVoice(project, given), h);
-  capabilities.log.write(await timelineView(project, h, narrator, only, json));
+  const model = await modelOf(capabilities, root, project, only, given);
+  if (model.errors > 0) throw new Problems(findingsOf(model).filter(isError));
+  capabilities.log.write(json ? timelineJson(model) : formatTimeline(model));
   return true;
 }
 
@@ -548,16 +484,7 @@ export async function preview(
       const moves =
         job.text === null
           ? "title card\n"
-          : movesMarkdown(
-              timedChapter(
-                job.index,
-                job.name,
-                job.text,
-                project.chapters[job.index - 1]?.camera ?? "off",
-                drawn.narration,
-                drawn.moves,
-              ),
-            );
+          : formatChapter(drawnChapter(project, job.index, job.text, drawn.narration, drawn.moves));
       await capabilities.fs.writeFile(path.join(out, "moves.md"), moves);
       job.written.push(path.join(out, "moves.md"), ...sheets);
     });
