@@ -20,11 +20,11 @@ type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
 type CueTaskCapabilities = Capabilities<NarratorCapability>;
 
 /** One cue: the words of a script cue (`ScriptCue.words`), the voice that speaks it, and the text
- * of the cue for a voice that reads text (`plain` and `sentences`). */
+ * of the cue (`plain`, `sentences` and `sentencePause`). */
 export interface Cue {
   words: readonly string[];
   voice: Voice;
-  text?: TextCue;
+  text: TextCue;
 }
 
 /** The speech of a cue: its samples and its word times. */
@@ -47,5 +47,7 @@ export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Ei
  * worker of a command runs it before the first cue (`Pool.warm`). Each voice needs aula-voice:
  * it is the reference of the word times and the fallback of the page. */
 export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
-  await capabilities.narrator.of("aula-voice").time(["Ready."]);
+  await capabilities.narrator
+    .of("aula-voice")
+    .time(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
 }

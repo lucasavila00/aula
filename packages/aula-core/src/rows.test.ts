@@ -123,8 +123,17 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
     show`it holds``25%`,
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
-  expect(timeline(estimateNarration(narrationScript({ title: "Rows" }, [text])[1] ?? []), text, []))
-    .toMatchInlineSnapshot(`
+  expect(
+    timeline(
+      estimateNarration(
+        narrationScript({ title: "Rows", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
+          text,
+        ])[1] ?? [],
+      ),
+      text,
+      [],
+    ),
+  ).toMatchInlineSnapshot(`
       [
         "Rows (5.4 s)  rows.test.ts",
         "  118    1.3s paragraph",
@@ -188,7 +197,10 @@ test("a say keeps the written text and the spoken text", () => {
     ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/)."],
     ["No change.", "No change."],
   ]);
-  const cue = narrationScript({ title: "Rows" }, text === undefined ? [] : [text])[1]?.[1];
+  const cue = narrationScript(
+    { title: "Rows", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 },
+    text === undefined ? [] : [text],
+  )[1]?.[1];
   expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
   expect(cue?.words).toEqual([
     ..."The file is 4".split(" "),

@@ -26,7 +26,6 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** A fake model: each token lasts one frame. The words and their count come from the real G2P. */
 const model: AulaVoiceModel = {
   speak: (ids) => ({ audio: new Float32Array(ids.length * 300).fill(0.25), durations: ids.map(() => 1) }),
-  durations: (ids) => ids.map(() => 1),
 };
 const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
 const storage = runStorageCapabilities(processRunStorage);
@@ -38,7 +37,7 @@ beforeAll(async () => {
 
 /** The narrator's count of the spoken words of `words` (`Timing.spoken`). */
 async function spoken(words: readonly string[]): Promise<number> {
-  const timed = await tryTimeAulaVoice(storage, parts, words);
+  const timed = await tryTimeAulaVoice(storage, parts, words, { sentences: [0], sentencePause: 0 });
   if (timed._tag === "Left" || timed.right.spoken === undefined) throw new Error("no count");
   return timed.right.spoken;
 }
@@ -50,12 +49,12 @@ function capabilities(out: string[]): Capabilities<FsCapability | LogCapability 
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check and timeline do not speak")),
-      time: async (words) => {
-        const timed = await tryTimeAulaVoice(storage, parts, words);
+      time: async (words, text) => {
+        const timed = await tryTimeAulaVoice(storage, parts, words, text);
         if (timed._tag === "Left") throw new Error("no spoken sound");
         return timed.right;
       },
-      tryTime: (runStorage, words) => tryTimeAulaVoice(runStorage, parts, words),
+      tryTime: (runStorage, words, text) => tryTimeAulaVoice(runStorage, parts, words, text),
     }),
   });
 }

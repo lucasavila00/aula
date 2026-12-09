@@ -3804,7 +3804,18 @@ const SERIES = Symbol("aula.series");
 const OWN = Symbol("aula.own");
 
 /** The fields that a series gives to its videos: a video that gives one uses its own. */
-const SERIES_FIELDS = ["recommendedNarrator", "theme", "card", "fonts", "lexicon"] as const;
+const SERIES_FIELDS = [
+  "recommendedNarrator",
+  "theme",
+  "card",
+  "fonts",
+  "lexicon",
+  "pauseBetweenParagraphsSeconds",
+  "pauseBetweenSentencesSeconds",
+] as const;
+
+/** The pauses of a video that gives none and whose series give none, in seconds. */
+const DEFAULT_PAUSES = { pauseBetweenParagraphsSeconds: 2.0, pauseBetweenSentencesSeconds: 1.0 } as const;
 
 /** A field that a series gives to its videos. */
 type SeriesField = (typeof SERIES_FIELDS)[number];
@@ -3914,6 +3925,14 @@ export interface ProjectFields {
    * setting of each run (`aula check --voice`, `aula export --voice`, the player's settings); this
    * field is only its default. The default of this field is `"aula-voice"`. */
   recommendedNarrator?: Voice;
+  /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of the
+   * chapter: 0 or more. The pause is longer only when the narration waits for a move. The default
+   * is the value of the nearest series that gives one, else 2.0. */
+  pauseBetweenParagraphsSeconds?: number;
+  /** Seconds from the last sound of a sentence to the first sound of the next sentence of the
+   * paragraph: 0 or more. The default is the value of the nearest series that gives one, else
+   * 1.0. */
+  pauseBetweenSentencesSeconds?: number;
 }
 
 /** A font file of the project: one face of a family. */
@@ -3971,6 +3990,7 @@ export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): Pro
   checkMusic(fields.music);
   checkFonts("defineProject", fields.fonts);
   checkVoice("defineProject", fields.recommendedNarrator, call);
+  checkPauses("defineProject", fields, call);
   checkUnique(
     "defineProject",
     "chapters",
@@ -3989,6 +4009,8 @@ export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): Pro
     titleParts: title.parts,
     titleCall: title.call,
     recommendedNarrator: fields.recommendedNarrator ?? DEFAULT_VOICE,
+    pauseBetweenParagraphsSeconds: fields.pauseBetweenParagraphsSeconds ?? DEFAULT_PAUSES.pauseBetweenParagraphsSeconds,
+    pauseBetweenSentencesSeconds: fields.pauseBetweenSentencesSeconds ?? DEFAULT_PAUSES.pauseBetweenSentencesSeconds,
     call,
   };
 }
@@ -4029,6 +4051,27 @@ function checkVoice(name: string, voice: unknown, call: Error): void {
     },
     call,
   );
+}
+
+/** Throws `pause-invalid` at the define call `call` when a pause field of `fields` is given and
+ * is not a finite number of 0 or more. A project in JavaScript, or a bundle, has no type check:
+ * this is the same rule at run time. */
+function checkPauses(name: string, fields: Partial<Record<keyof typeof DEFAULT_PAUSES, unknown>>, call: Error): void {
+  for (const field of ["pauseBetweenParagraphsSeconds", "pauseBetweenSentencesSeconds"] as const) {
+    const value = fields[field];
+    if (value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= 0)) continue;
+    throw new AulaError(
+      {
+        severity: "error",
+        code: "pause-invalid",
+        message: `${name}: ${field} must be a number of seconds, 0 or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
+        hint: `${field}: ${String(DEFAULT_PAUSES[field])}, or leave it out for the value of the series or the default`,
+        stack: [],
+        related: [],
+      },
+      call,
+    );
+  }
 }
 
 /** Faults when `fonts` is not a list of `{ family, path, weight?, style? }`. A project in
@@ -4083,6 +4126,10 @@ export interface SeriesFields {
   fonts?: readonly ProjectFont[];
   /** The words of its videos that give none. */
   lexicon?: Lexicon;
+  /** The pause between paragraphs of its videos that give none, in seconds. */
+  pauseBetweenParagraphsSeconds?: number;
+  /** The pause between sentences of its videos that give none, in seconds. */
+  pauseBetweenSentencesSeconds?: number;
 }
 
 /** What `defineSeries` returns. */
@@ -4128,6 +4175,7 @@ export function defineSeries(fields: SeriesFields): SeriesDefinition {
   checkUnique("defineSeries", "series", series, call);
   checkFonts("defineSeries", fields.fonts);
   checkVoice("defineSeries", fields.recommendedNarrator, call);
+  checkPauses("defineSeries", fields, call);
   // A path of a font starts at the file of this call, also when a video of another folder uses it.
   const fonts = fields.fonts?.map((font) =>
     typeof font.path === "string" ? { ...font, path: assetAt(font.path, call) } : font,

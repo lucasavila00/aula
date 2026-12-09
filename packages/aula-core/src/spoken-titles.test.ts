@@ -142,7 +142,9 @@ test("a plain string is one part with no reading, and its script does not change
     [["Summary.", ["Summary."]]],
   ]);
   // Without titleParts, the title is one plain part.
-  expect(narrationScript({ title: "Pipes" }, [text])).toEqual(cues);
+  expect(
+    narrationScript({ title: "Pipes", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [text]),
+  ).toEqual(cues);
 });
 
 test("the word time of a pronounce word of a title and of a heading is on its written word", () => {

@@ -54,8 +54,8 @@ test("the clock of each cue of examples/ is the clock of its speech", { timeout:
       const timings: Timing[] = [];
       const speeches: Speech[] = [];
       for (const cue of chapter) {
-        const timing = await narrator.time(cue.words);
-        const speech = await narrator.speak(cue.words);
+        const timing = await narrator.time(cue.words, cue);
+        const speech = await narrator.speak(cue.words, cue);
         // Exact: the same number of samples and the same start for each word. `time` may also
         // carry `cue` phonemes for `aula check` notes; that value is not part of the speech clock.
         const { cue: _cuePhonemes, ...clock } = timing;

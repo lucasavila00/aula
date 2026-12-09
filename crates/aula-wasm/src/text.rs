@@ -34,6 +34,8 @@ fn line(c: ScriptCue) -> narration::Line {
         },
         place: c.place,
         pause: c.pause,
+        sentences: c.sentences.into_iter().map(|i| i as usize).collect(),
+        sentence_pause: c.sentence_pause,
     }
 }
 
@@ -242,6 +244,7 @@ pub(crate) fn narration_script(
     title: Vec<SayPart>,
     lexicon: Vec<LexiconEntry>,
     t: Vec<ChapterText>,
+    pauses: narration::Pauses,
 ) -> Vec<Vec<ScriptCue>> {
     let project = crate::lexicon::project(lexicon).0;
     let title = title_texts(title, &project);
@@ -254,7 +257,7 @@ pub(crate) fn narration_script(
         cues.extend(c.paragraphs.iter().map(aula_engine::ParagraphText::plain_words));
         plain.push(cues);
     }
-    narration::script(&title.text, &title.spoken, &t)
+    narration::script(&title.text, &title.spoken, &t, pauses)
         .into_iter()
         .zip(plain)
         .map(|(chapter, plain)| {
@@ -269,14 +272,9 @@ pub(crate) fn narration_script(
                     {
                         last.push('.');
                     }
-                    let written = aula_engine::words(&line.text);
-                    let sentences = crate::sentences::sentence_starts(&written)
-                        .into_iter()
-                        .map(|i| i as u32)
-                        .collect();
-                    (line, plain, sentences)
+                    (line, plain)
                 })
-                .map(|(line, plain, sentences)| ScriptCue {
+                .map(|(line, plain)| ScriptCue {
                     text: line.text,
                     words: line.words,
                     kind: match line.kind {
@@ -287,7 +285,8 @@ pub(crate) fn narration_script(
                     place: line.place,
                     pause: line.pause,
                     plain,
-                    sentences,
+                    sentences: line.sentences.iter().map(|&i| i as u32).collect(),
+                    sentence_pause: line.sentence_pause,
                 })
                 .collect()
         })

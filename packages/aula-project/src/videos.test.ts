@@ -15,6 +15,7 @@ const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   words: text.split(" "),
   plain: text.split(" "),
   sentences: Uint32Array.of(0),
+  sentencePause: 1,
   kind,
   pause: 0,
 });
