@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { beforeEach, expect, test } from "vitest";
 
 import { MARKUP } from "../markup.ts";
@@ -8,10 +7,6 @@ import type { UiEdge } from "./edge.ts";
 import { listen, uiDom } from "./render.ts";
 import { start } from "./state.ts";
 import { createUi, type Ui } from "./ui.ts";
-
-// The DOM of the happy-dom environment (#1049).
-// oxlint-disable-next-line no-restricted-globals -- the test environment is the browser
-const doc = document;
 
 /** A store in memory, as `localStorage`. */
 const memory = (): SettingStore & { entries: Map<string, string> } => {
@@ -29,14 +24,14 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
 };
 
 beforeEach(() => {
-  doc.body.innerHTML = MARKUP;
+  document.body.innerHTML = MARKUP;
 });
 
 /** A UI on a new page with the store `settings`, as the app makes it: it reads the kept captions
  * one time. */
 const open = (settings: SettingStore): Ui => {
-  doc.body.innerHTML = MARKUP;
-  const dom = uiDom(doc.body);
+  document.body.innerHTML = MARKUP;
+  const dom = uiDom(document.body);
   const edge: UiEdge = { settings };
   const ui = createUi(dom, edge, start());
   listen(dom, (event) => {
@@ -46,9 +41,11 @@ const open = (settings: SettingStore): Ui => {
   return ui;
 };
 
-const button = (): HTMLElement => doc.body.querySelector<HTMLElement>(".controls .captions") ?? doc.body;
-const menuItem = (id: string): HTMLElement => doc.body.querySelector<HTMLElement>(`[data-item="${id}"]`) ?? doc.body;
-const rowValue = (): string | null | undefined => doc.body.querySelector("[data-open=captions] .value")?.textContent;
+const button = (): HTMLElement => document.body.querySelector<HTMLElement>(".controls .captions") ?? document.body;
+const menuItem = (id: string): HTMLElement =>
+  document.body.querySelector<HTMLElement>(`[data-item="${id}"]`) ?? document.body;
+const rowValue = (): string | null | undefined =>
+  document.body.querySelector("[data-open=captions] .value")?.textContent;
 
 test("a click on the captions button keeps the setting; a click back to the default removes its key", () => {
   const store = memory();
@@ -72,12 +69,12 @@ test("a new page on the same store shows the kept captions: off, and their size"
   expect(rowValue()).toBe("Off");
   button().click();
   expect(rowValue()).toBe("On · Large");
-  expect(doc.body.querySelector(".stage .caption")?.getAttribute("data-size")).toBe("large");
+  expect(document.body.querySelector(".stage .caption")?.getAttribute("data-size")).toBe("large");
 });
 
 test("the page hides the caption line while the captions are off, and shows the text of the frame when they are on", () => {
   const store = memory();
-  const page = new Page(doc, { settings: store });
+  const page = new Page(document, { settings: store });
   page.send({ type: "kept", captions: readSetting(store, SETTINGS.captions) });
   const line = page.captionLine;
   page.caption("A dot appears.");

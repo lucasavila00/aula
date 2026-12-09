@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { beforeEach, expect, test } from "vitest";
 
 import { MARKUP } from "../markup.ts";
@@ -6,18 +5,14 @@ import { Writes } from "../writes.ts";
 import { listen, render, type UiDom, uiDom } from "./render.ts";
 import { type ItemId, ITEMS, type UiEvent } from "./state.ts";
 
-// The DOM of the happy-dom environment (#1049).
-// oxlint-disable-next-line no-restricted-globals -- the test environment is the browser
-const doc = document;
-
 let dom: UiDom;
 beforeEach(() => {
-  doc.body.innerHTML = MARKUP;
-  dom = uiDom(doc.body);
+  document.body.innerHTML = MARKUP;
+  dom = uiDom(document.body);
 });
 
 /** The item `item` of the menu. */
-const item = (id: ItemId): HTMLElement => dom.items.get(id) ?? doc.body;
+const item = (id: ItemId): HTMLElement => dom.items.get(id) ?? document.body;
 
 /** The ids of the checked items of the menu. */
 const checked = (): ItemId[] => ITEMS.filter((id) => item(id).getAttribute("aria-checked") === "true");
@@ -59,5 +54,5 @@ test("a click on the captions button or on an item of the Captions submenu is an
 
 test("a missing element of the UI is an error", () => {
   item("size:large").remove();
-  expect(() => uiDom(doc.body)).toThrow('the page has no [data-item="size:large"]');
+  expect(() => uiDom(document.body)).toThrow('the page has no [data-item="size:large"]');
 });
