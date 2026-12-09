@@ -242,7 +242,7 @@ test("the banner names the recommended voice and the picked voice, with its two 
   expect(dom.banner.text.textContent).toBe("This video recommends Maeve. You hear aula-voice.");
   expect([...dom.banner.text.querySelectorAll("strong")].map((name) => name.textContent)).toEqual([
     "Maeve",
-    "aula/aula",
+    "aula-voice",
   ]);
   expect(dom.banner.use.textContent).toBe("Use Maeve");
   expect(dom.banner.keep.textContent).toBe("Keep aula-voice");

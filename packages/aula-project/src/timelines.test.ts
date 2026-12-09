@@ -21,6 +21,6 @@ test("a warning of both timelines is given once; a warning of one names its voic
   expect(merged.map((d) => [d.location?.line, d.message])).toEqual([
     [10, "the narration waits 1.2 s"],
     [20, "the narration waits 1.5 s (only with the voice phonon/maeve)"],
-    [30, "the narration waits 2 s (only with the voice aula-voice)"],
+    [30, "the narration waits 2 s (only with the voice aula/aula)"],
   ]);
 });

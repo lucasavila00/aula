@@ -169,14 +169,14 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
     narrator: "aula/aula",
   });
   // aula-voice downloads nothing.
-  expect(calls).toEqual(["expect aula-voice", "use aula-voice"]);
+  expect(calls).toEqual(["expect aula/aula", "use aula/aula"]);
   const again = fakeEdge(store);
   const ui = open(again);
   // The first build of the new page uses the kept voice: the app gives it `ui.state.voices`.
   expect(ui.state.voices).toEqual({ picked: "aula/aula", runnable: allVoices });
   expect(again.calls).toEqual([]);
   expect(currentVoice()).toBe("aula-voice (female)");
-  expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("aula/aula");
+  expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("aula-voice");
   expect(rowValue()).toBe("On · Small");
   // Back to the defaults: each key goes.
   voiceRow("Use recommended (aula-voice)").click();

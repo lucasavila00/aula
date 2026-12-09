@@ -274,9 +274,9 @@ describe("the app's build", () => {
     const { watch, voices } = setup();
     watch("demo");
     await settle();
-    expect(voices[0]).toBe("effective aula-voice");
+    expect(voices[0]).toBe("effective aula/aula");
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
-    expect(new Set(voices.slice(1))).toEqual(new Set(["speak aula-voice"]));
+    expect(new Set(voices.slice(1))).toEqual(new Set(["speak aula/aula"]));
   });
 
   test("after a change of the voice, each cue of the window is spoken again with the new voice", async () => {
@@ -289,7 +289,7 @@ describe("the app's build", () => {
     await settle();
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
     expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
-    expect(voices.filter((call) => call.endsWith(" aula-voice") && !call.startsWith("effective"))).toEqual([]);
+    expect(voices.filter((call) => call.endsWith(" aula/aula") && !call.startsWith("effective"))).toEqual([]);
   });
 
   test.each(["aula/aula", "phonon/maeve"] as const)(
