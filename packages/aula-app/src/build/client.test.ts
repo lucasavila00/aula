@@ -55,6 +55,7 @@ const message = (scene: Uint8Array<ArrayBuffer> | null, sound: ChapterMessage["s
   cues: [{ at: 0, length: 2, spoken: sound !== undefined, sentences: 1 }],
   embeds: [],
   captions: [],
+  stale: false,
 });
 
 describe("the page's side of the build", () => {

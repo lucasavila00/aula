@@ -283,7 +283,8 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
   // Nothing blocks: the wait is for the end of a wait that the state did not see yet.
   if (!block) return { kind: "speech", done: 0, total: 0 };
   const loaded = current.loaded[block.chapter];
-  if (!loaded) return { kind: "draw", chapter: block.chapter };
+  // A drawing of the voice before a change shows its picture: the chapter is drawn again.
+  if (!loaded || loaded.source.stale) return { kind: "draw", chapter: block.chapter };
   if (!loaded.source.sound) return { kind: "music", done: 0, total: 0 };
   return { kind: "speech", ...needed(current, from) };
 }

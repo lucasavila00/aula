@@ -1,6 +1,7 @@
 import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { indicatorOnStage } from "../on-stage.ts";
 
 // The loading indicator names the step that the player waits for (#986), on the site of the
 // examples with a fake narrator. A test holds one step, and checks the text of the indicator:
@@ -55,6 +56,7 @@ test("a slow build: the indicator says that the video is built", async ({ page }
   await expect(video).toBeVisible({ timeout: 60_000 });
   await video.dispatchEvent("click");
   await expect(page.locator("main .player .busy")).toHaveText("Building the video…");
+  await indicatorOnStage(page);
   engine.resolve();
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
@@ -73,6 +75,7 @@ test("a chapter that is not drawn: the indicator names it", async ({ page }) => 
   await chapter.dispatchEvent("click");
   await expect(busy).toHaveText("Drawing chapter 2…");
   await expect(chapter).toHaveAttribute("aria-busy", "true");
+  await indicatorOnStage(page);
   clocks.resolve();
   await expect(busy).toBeEmpty({ timeout: 60_000 });
 });

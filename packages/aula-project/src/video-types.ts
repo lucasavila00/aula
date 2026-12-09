@@ -78,6 +78,10 @@ export interface BuiltChapter {
   embeds: BuiltEmbed[];
   /** Caption blocks for this chapter, on the picture clock (waits included). */
   captions: Subtitle[];
+  /** True for a drawing on the clocks of a voice that no longer speaks the video: after a change
+   * of voice, the build keeps it for its picture, with no sound, until it draws the chapter again
+   * with the new voice. The player shows it and waits. */
+  stale: boolean;
 }
 
 /** The state of a video's build. */

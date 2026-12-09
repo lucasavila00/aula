@@ -289,6 +289,35 @@ describe("the app's build", () => {
     expect(voices.filter((call) => call.endsWith(" aula-voice") && !call.startsWith("effective"))).toEqual([]);
   });
 
+  test("after a change of the voice, the drawings of the old voice keep their picture with no sound until the new voice draws them", async () => {
+    const { watch, built, setting, state, hold, release } = setup();
+    watch("demo");
+    await settle();
+    const before = state("demo").chapters[0];
+    expect(before?.sound).toBeDefined();
+    hold("Title.");
+    setting.forced = "phonon/maeve";
+    built.refresh({ chapter: 0, seconds: 0 });
+    await settle();
+    // The new voice has no clock of the title yet: chapter 0 shows the picture of the old voice,
+    // with no sound and no spoken cue.
+    const held = state("demo").chapters[0];
+    expect(held?.stale).toBe(true);
+    expect(held?.scene).toBe(before?.scene);
+    expect(held?.sound).toBeUndefined();
+    expect(held?.cues.every((c) => !c.spoken)).toBe(true);
+    // Back to the old voice before the new one spoke: the chapter is drawn again, with its sound.
+    setting.forced = null;
+    built.refresh({ chapter: 0, seconds: 0 });
+    await settle();
+    release("Title.");
+    await settle();
+    const after = state("demo").chapters[0];
+    expect(after?.stale).toBe(false);
+    expect(after?.sound).toBeDefined();
+    expect(after?.cues.every((c) => c.spoken)).toBe(true);
+  });
+
   test("lists the projects, each with its section", async () => {
     const { built } = setup();
     expect(await built.build.list()).toEqual({
