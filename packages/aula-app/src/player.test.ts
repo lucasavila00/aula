@@ -756,10 +756,13 @@ describe("the player with cues", () => {
     audio.advance(0.2);
     expect(player.tick()).toMatchObject({ loading: true, chapter: 1, wait: { kind: "draw", chapter: 1 } });
     // A voice loads: the drawing waits for it.
-    player.voice({ voice: "phonon/maeve", received: 30, total: 120 });
+    player.voice({ voice: "phonon/maeve", step: "download", received: 30, total: 120 });
     expect(player.tick()).toMatchObject({
       wait: { kind: "voice", voice: "phonon/maeve", received: 30, total: 120 },
     });
+    // Its files are here: a worker starts it.
+    player.voice({ voice: "phonon/maeve", step: "start" });
+    expect(player.tick()).toMatchObject({ wait: { kind: "start", voice: "phonon/maeve" } });
     player.voice(null);
     // Chapter 1 is drawn: the start at 5 s needs its two cues to 6 s, of 2 and 3 sentences. The
     // first one is spoken.
@@ -800,6 +803,53 @@ describe("the player with cues", () => {
     audio.advance(0.1);
     player.tick();
     expect(player.tick()).toMatchObject({ waiting: false, wait: null });
+  });
+
+  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when the new voice is drawn", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), done(4)]));
+    audio.advance(1);
+    player.tick();
+    const at = player.tick()?.now ?? 0;
+    expect(at).toBeGreaterThan(0.5);
+    // The pick: the files of the voice download. The build still has the old voice.
+    player.expect("phonon/hugh");
+    player.voice({ voice: "phonon/hugh", step: "download", received: 10, total: 100 });
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "voice" } });
+    // A new state of the build with the old voice: its chapters are not ready.
+    publish(timeline([4, 4], [done(4), done(4)]));
+    player.voice({ voice: "phonon/hugh", step: "start" });
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "start" } });
+    // The build has the new voice: the drawings of the old voice keep their picture.
+    publish({ ...timeline([4, 4], [stale(done(4)), stale(done(4))]), voice: "phonon/hugh" });
+    player.voice(null);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
+    // The position did not move during the wait.
+    expect(player.tick()?.now).toBeCloseTo(at, 1);
+    publish({ ...timeline([4, 4], [done(4, 1), stale(done(4))]), voice: "phonon/hugh" });
+    audio.advance(0.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
+    expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
+  });
+
+  test("a pick that stops (Cancel, a failed download) plays the old voice on, from the position", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4], [done(4)]));
+    audio.advance(1);
+    player.tick();
+    player.expect("phonon/hugh");
+    audio.advance(0.3);
+    expect(player.tick()).toMatchObject({ waiting: true });
+    player.expect(null);
+    audio.advance(0.3);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
   });
 
   test("a failed build during a wait: the indicator shows its error", () => {

@@ -67,8 +67,9 @@ function waitText(wait: Wait): string {
   if (wait.kind === "build") return "Building the video…";
   if (wait.kind === "voice") {
     const share = wait.total > 0 ? Math.floor((100 * wait.received) / wait.total) : 0;
-    return `Loading the voice ${wait.voice}… ${String(share)}%`;
+    return `Loading the voice ${VOICE_INFO[wait.voice].name}… ${String(share)}%`;
   }
+  if (wait.kind === "start") return `Starting the voice ${VOICE_INFO[wait.voice].name}…`;
   if (wait.kind === "music") return `Loading music…${count(wait)}`;
   if (wait.kind === "draw")
     return wait.chapter === 0 ? "Drawing the title card…" : `Drawing chapter ${String(wait.chapter)}…`;
@@ -769,7 +770,7 @@ export class Page implements View {
     const error = moment?.error ?? null;
     this.writes.text(this.busy, error ?? (wait ? waitText(wait) : ""));
     this.writes.attribute(this.busy, "data-wait", error === null ? (wait?.kind ?? null) : "failed");
-    this.writes.hidden(this.voiceCancel, error !== null || wait?.kind !== "voice");
+    this.writes.hidden(this.voiceCancel, error !== null || (wait?.kind !== "voice" && wait?.kind !== "start"));
   }
 
   /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page

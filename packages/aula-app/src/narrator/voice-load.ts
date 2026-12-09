@@ -1,17 +1,17 @@
 // The load of a voice that is not aula-voice in the page (#934): the player shows it with a
-// loading indicator and a "Cancel" button. A load starts with the first cue of the voice, counts
-// the bytes of its files as they arrive, and ends with the answer to that first cue (the worker
-// has the files, the runtime and the model then).
+// loading indicator and a "Cancel" button. A load starts with the first cue of the voice, or with
+// a pick of the voice in the menu. It has two steps, and the indicator names each one: `download`,
+// while the bytes of its files arrive; then `start`, while a worker loads the runtime and the
+// model and makes the first answer. It ends with the answer to the first cue of the voice.
 
 import type { Voice } from "@beff/aula-core";
 import { type PinnedFile, VOICES } from "@beff/aula-narration";
 
-/** A voice that loads: its bytes that arrived, and the bytes of its files. */
-export interface VoiceLoad {
-  voice: Voice;
-  received: number;
-  total: number;
-}
+/** A voice that loads: its files download (`received` of `total` bytes), or every file is here and
+ * the voice starts. */
+export type VoiceLoad =
+  | { voice: Voice; step: "download"; received: number; total: number }
+  | { voice: Voice; step: "start" };
 
 /** The loads of the voices of the page. `report` gets each change of the load that shows: null
  * when no voice loads. */
@@ -20,42 +20,44 @@ export function voiceLoads(report: (load: VoiceLoad | null) => void) {
   const received = new Map<string, number>();
   /** The voices that answered a cue: they do not load again. */
   const ready = new Set<Voice>();
+  /** The cues of each voice that run now. */
+  const running = new Map<Voice, number>();
   /** The voice that loads now. */
   let loading: Voice | null = null;
+  /** The load that shows, as JSON: a report only for a change. */
+  let shown = "null";
   const show = (): void => {
-    if (loading === null) {
-      report(null);
-      return;
+    let load: VoiceLoad | null = null;
+    if (loading !== null) {
+      const { files } = VOICES[loading];
+      const got = files.reduce((sum, file) => sum + (received.get(file.path) ?? 0), 0);
+      const total = files.reduce((sum, file) => sum + file.bytes, 0);
+      load =
+        got >= total ? { voice: loading, step: "start" } : { voice: loading, step: "download", received: got, total };
     }
-    const { files } = VOICES[loading];
-    const got = files.reduce((sum, file) => sum + (received.get(file.path) ?? 0), 0);
-    const total = files.reduce((sum, file) => sum + file.bytes, 0);
-    report({ voice: loading, received: got, total });
+    const text = JSON.stringify(load);
+    if (text === shown) return;
+    shown = text;
+    report(load);
   };
-  /** The listeners of the bytes that arrive (`watch`). */
-  const watchers = new Set<(received: (files: readonly PinnedFile[]) => number) => void>();
-  const of = (files: readonly PinnedFile[]): number =>
-    files.reduce((sum, file) => sum + (received.get(file.path) ?? 0), 0);
+  /** Starts the load of `voice`, if it is not aula-voice and did not answer a cue yet. */
+  const load = (voice: Voice): void => {
+    if (VOICES[voice].family === "aula-voice" || ready.has(voice) || loading === voice) return;
+    loading = voice;
+    show();
+  };
   return {
-    /** Calls `listener` with the bytes of the files that arrived, at each change; the result
-     * stops it. */
-    watch(listener: (received: (files: readonly PinnedFile[]) => number) => void): () => void {
-      watchers.add(listener);
-      return () => {
-        watchers.delete(listener);
-      };
-    },
+    /** The viewer picked `voice` in the menu: its load shows from now, before its first cue. */
+    pick: load,
     /** A cue of `voice` was asked. */
     asked(voice: Voice): void {
-      if (VOICES[voice].family === "aula-voice" || ready.has(voice) || loading === voice) return;
-      loading = voice;
-      show();
+      running.set(voice, (running.get(voice) ?? 0) + 1);
+      load(voice);
     },
     /** `bytes` of `file` arrived. */
     progress(file: PinnedFile, bytes: number): void {
       received.set(file.path, bytes);
-      for (const listener of watchers) listener(of);
-      if (loading !== null) show();
+      show();
     },
     /** A cue of `voice` was answered. */
     answered(voice: Voice): void {
@@ -64,14 +66,17 @@ export function voiceLoads(report: (load: VoiceLoad | null) => void) {
       loading = null;
       show();
     },
-    /** A cue of `voice` ended with no answer (the build dropped it): its load no longer shows. */
+    /** A cue of `voice` ended, with an answer or with none (the build dropped it). When no cue of
+     * the voice runs and none was answered, its load no longer shows. */
     ended(voice: Voice): void {
-      if (loading !== voice) return;
+      const left = Math.max((running.get(voice) ?? 0) - 1, 0);
+      running.set(voice, left);
+      if (left > 0 || loading !== voice) return;
       loading = null;
       show();
     },
-    /** The viewer cancelled the load: the indicator goes. The files that download go on, so a
-     * later choice of the voice uses them. */
+    /** The viewer cancelled the load, or the download of a pick failed: the indicator goes. The
+     * files that download go on, so a later choice of the voice uses them. */
     cancel(): void {
       loading = null;
       show();

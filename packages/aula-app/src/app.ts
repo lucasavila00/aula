@@ -18,7 +18,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import { isVoice, type Voice } from "@beff/aula-core";
+import { isVoice, type Voice, VOICE_INFO } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
 import { type BuildCapability, effectiveVoice, pageTitle, type VoiceChoice } from "@beff/aula-project";
 import { attempt } from "@beff/aula-project/pool";
@@ -71,9 +71,10 @@ export interface Services {
   ): MessagePort;
   /** The viewer cancelled the load of a voice: its indicator goes. */
   cancelLoad(): void;
-  /** Downloads and checks the files of `voice` (a pick in the cog menu): `progress` gets the share
-   * that arrived, from 0 to 1. It rejects with what failed: the file and the cause. */
-  prepare(voice: Voice, progress: (share: number) => void, signal: AbortSignal): Promise<void>;
+  /** Downloads and checks the files of `voice` (a pick in the cog menu). The load of the voice
+   * (`loading` of `narrator`) shows from now: the download, then the start of the voice, until its
+   * first answer. It rejects with what failed: the file and the cause. */
+  prepare(voice: Voice, signal: AbortSignal): Promise<void>;
   /** Stops every worker of the pool: an error stopped the app. */
   stop(): void;
   /** Calls `crash` with each error that went up to the page (its `error` and
@@ -151,40 +152,39 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   };
   /** The pick of a voice whose files are not loaded yet, while they download. */
   let picking: AbortController | null = null;
-  /** The viewer chose a voice in the menu. A Phonon voice downloads first: the video pauses, the
-   * page shows the load with "Cancel", and the voice applies when its files are there. A failed
-   * download keeps the voice that played, and the page says what failed. */
-  const force = (forced: Voice | null): void => {
-    picking?.abort();
+  /** Stops the download of a pick, and its indicator. */
+  const unpick = (): void => {
+    if (!picking) return;
+    picking.abort();
     picking = null;
+    services.cancelLoad();
+  };
+  /** The viewer chose a voice in the menu. From the pick to the first sound of the new voice, the
+   * player waits once, at the place where it was: the sound of the old voice stops, and the
+   * indicator names each step (the download of a Phonon voice, its start, the drawing, the
+   * speech). Playback goes on after it, if the viewer wanted it. A failed download keeps the voice
+   * that played, and the page says what failed. */
+  const force = (forced: Voice | null): void => {
+    unpick();
     const voice = effectiveVoice(recommended, { ...voices, forced });
+    player.expect(voice);
     if (VOICES[voice].family === "aula-voice") {
       apply(forced);
       return;
     }
-    const playing = page.wantsPlayback();
-    player.pause();
     const pick = new AbortController();
     picking = pick;
-    player.voice({ voice, received: 0, total: 1 });
-    const prepared = services.prepare(
-      voice,
-      (share) => {
-        if (picking === pick) player.voice({ voice, received: share, total: 1 });
-      },
-      pick.signal,
-    );
-    void attempt(prepared).then((result) => {
+    void attempt(services.prepare(voice, pick.signal)).then((result) => {
       if (picking !== pick) return;
       picking = null;
-      player.voice(null);
       if (result._tag === "Left") {
+        services.cancelLoad();
+        player.expect(null);
         page.voiceSetting(voices);
-        page.toast(`The voice ${voice} did not load: ${result.left.message}`);
+        page.toast(`The voice ${VOICE_INFO[voice].name} did not load: ${result.left.message}`);
         return;
       }
       apply(forced);
-      if (playing) player.play();
     });
   };
   page.voiceSetting(voices);
@@ -193,13 +193,13 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // (its first cue) makes the choice aula-voice.
   page.onCancelLoad = () => {
     if (picking) {
-      picking.abort();
-      picking = null;
-      player.voice(null);
+      unpick();
+      player.expect(null);
       page.voiceSetting(voices);
       return;
     }
     services.cancelLoad();
+    player.expect("aula-voice");
     apply("aula-voice");
   };
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
