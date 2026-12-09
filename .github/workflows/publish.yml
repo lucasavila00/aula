@@ -74,6 +74,10 @@ jobs:
       - name: Consumer pack check (authoring API only, no aula-core, no version skew)
         timeout-minutes: 5
         run: AULA_TGZ="$RUNNER_TEMP/aula.tgz" CLI_TGZ="$RUNNER_TEMP/aula-cli.tgz" METHOD_TGZ="$RUNNER_TEMP/aula-method.tgz" node packages/dev-scripts/consumer-pack-check.ts
+      # The types of the tarball that npm gets: the same names as its JS (types-pack-check.ts).
+      - name: Types of the packed @beff/aula
+        timeout-minutes: 2
+        run: AULA_TGZ="$RUNNER_TEMP/aula.tgz" node packages/dev-scripts/types-pack-check.ts
       # The files of each tarball, and the CLI alone from its tarball in a new folder outside the
       # checkout. @beff/aula is not on npm before the first release, so its tarball comes too.
       - name: Check the tarballs and run the CLI from a clean folder
