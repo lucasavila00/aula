@@ -43,12 +43,12 @@ function capabilities(out: string[]): Capabilities<FsCapability | LogCapability 
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("timeline does not speak")),
-      time: async (words) => {
-        const timed = await tryTimeAulaVoice(storage, parts, words);
+      time: async (words, text) => {
+        const timed = await tryTimeAulaVoice(storage, parts, words, text);
         if (timed._tag === "Left") throw new Error("no spoken sound");
         return timed.right;
       },
-      tryTime: (runStorage, words) => tryTimeAulaVoice(runStorage, parts, words),
+      tryTime: (runStorage, words, text) => tryTimeAulaVoice(runStorage, parts, words, text),
     }),
   });
 }

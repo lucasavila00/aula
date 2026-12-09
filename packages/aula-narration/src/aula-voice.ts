@@ -9,15 +9,19 @@
 //    (`splitPhonemes`). No training clip is longer than 15 s, so a batch is about that long.
 // 3. One model call for each batch (aula's engine, aula-tts: `aula-voice-tts.ts`), with the pad
 //    token 0 at both ends, gives its audio and the length of each token in frames of 300 samples.
-// 4. The frames of the two pad tokens are cut, but the last `LEAD` frames of the first pad stay,
-//    so that the cut is in silence before the first sound. The audio ends `TRAIL` frames after the
-//    end of the last sound, in the silence of the last pad. The pause that the batch's last mark
-//    calls for (`pauseAfter`) follows each batch but the last.
-// 5. The token lengths give each phoneme a start and an end: the frames of its own token. The model
+// 4. The token lengths give each phoneme a start and an end: the frames of its own token. The model
 //    learned durations that put each token on its own sound (aula-voice issue #81): the first pad
 //    holds the silence before the first sound, and the last pad the silence after the last sound.
 //    Each given word, read alone, is aligned to these phonemes (`timesOfWords`), so each word gets
-//    a start and an end.
+//    a start and an end. The pause that the batch's last mark calls for (`pauseAfter`) follows each
+//    batch but the last.
+// 5. The pace of the cue (pace.ts, #1009): each sentence is cut from the start of its first sound
+//    token to `TAIL` after the end of its last sound token, and the sentences go one after the
+//    other with the set pause between them. The pads are not in the speech. On the 134 calls of
+//    projects/ (#1009), the sound (above -40 dBFS) starts from 70 ms before to 35 ms after its
+//    first sound token (the median is 11 ms after), and ends from 120 ms before to 170 ms after
+//    its last sound token (the median is 40 ms after). The fade at each cut (`cutSpans`) keeps a
+//    cut in the sound from a click.
 //
 // The narrator takes the words of a cue as the engine splits them (`ScriptCue.words`), joins them
 // with one space, and phonemizes the whole cue in context. It splits no text: it gives the time of
@@ -35,6 +39,7 @@ import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
 import type { AssetFile } from "./assets.ts";
+import { cutSpans, type Pace, placeSpans, placeWords, type Span, spansOfWords } from "./pace.ts";
 import { keepVocab } from "./phonemize.ts";
 import {
   type CuePhonemes,
@@ -142,14 +147,9 @@ const SAMPLE_RATE = 24_000;
 const HOP = 300;
 /** Tokens of one model call: about 15 s of speech, the longest training clip. */
 export const MAX_TOKENS = 250;
-/** Frames of the first pad that stay before the speech of a call (200 ms). The model starts the
- * first sound where the first pad ends, but a few frames sooner in some calls, and a cut in the
- * sound clicks. */
-const LEAD = 16;
-/** Frames that stay after the end of the last sound of a call (200 ms, as `LEAD`): the decay of the
- * last sound, then silence. The last pad holds the pause after the call, about 0.7 s of silence
- * (issue #531). */
-const TRAIL = 16;
+/** Samples that stay after the end of the last sound token of a sentence (40 ms): the decay of
+ * its sound (#1009). */
+const TAIL = 960;
 /** Tokens with no sound of their own: the marks and the space. */
 const SILENT = new Set(';:,.!?—…"()“” ');
 
@@ -202,8 +202,14 @@ function filteredCueFor(capabilities: RunStorageCaps, words: readonly string[], 
 
 /** The successful layout of a cue. */
 interface LaidOut {
+  /** The batches, one after the other: the raw audio. */
   pieces: Piece[];
+  /** The sound of each sentence in the raw audio, and its place in the paced audio. */
+  spans: Span[];
+  at: number[];
+  /** The samples of the paced audio. */
   total: number;
+  /** The time of each word in the paced audio. */
   words: WordTime[];
   /** The number of words of the phonemes that the model speaks (`spokenWords`). */
   spoken: number;
@@ -217,14 +223,15 @@ function throwNoSpoken(kind: NoSpokenKind, text: string): never {
 }
 
 /** The batches of `words` (joined with one space), spoken and laid out end to end: the pieces,
- * the length of all of them, and the time of each word. Without `audio`, the model gives the
- * token lengths only. When `collectCue` is set, the layout asks diy `runStorage` for cue phonemes
+ * the span of each sentence of `pace` and its place, the length of the paced audio, and the time
+ * of each word in it. Without `audio`, the model gives the token lengths only. When `collectCue` is set, the layout asks diy `runStorage` for cue phonemes
  * and reuses those strings for the model batches and the word times. A cue with no phonemes or no
  * spoken sound is a `Left`; a batch whose phonemes are not in the token table still throws. */
 async function layout(
   capabilities: RunStorageCaps,
   parts: AulaVoiceParts,
   words: readonly string[],
+  pace: Pace,
   audio: boolean,
   collectCue: boolean,
 ): Promise<Either<NoSpokenKind, LaidOut>> {
@@ -254,16 +261,15 @@ async function layout(
     const spoken = audio
       ? parts.model.speak(padded, VOICE)
       : { audio: null, durations: parts.model.durations(padded, VOICE) };
-    // edges[i] is the first sample of token i of `padded`; the speech is from `LEAD` frames before
-    // the end of the first pad to `TRAIL` frames after the end of the last sound (`tail`).
+    // edges[i] is the first sample of token i of `padded`; the batch is from the end of the first
+    // pad to `TAIL` after the end of its last sound (`tail`), in the last pad.
     const edges = [0];
     for (let i = 0; i < spoken.durations.length; i++) edges.push((edges[i] ?? 0) + Number(spoken.durations[i]) * HOP);
-    const head = Math.max((edges[1] ?? 0) - LEAD * HOP, 0);
-    // Phoneme i is token i + 1 of `padded`. The end of the last phoneme with a sound; `TRAIL`
-    // frames after it, the audio ends (in the last pad).
+    const head = edges[1] ?? 0;
+    // Phoneme i is token i + 1 of `padded`.
     const last = known.findLastIndex((phoneme) => !SILENT.has(phoneme));
     const end = edges.at(-1) ?? head;
-    const tail = last < 0 ? (edges.at(-2) ?? head) : Math.min(end, (edges[last + 2] ?? end) + TRAIL * HOP);
+    const tail = last < 0 ? (edges.at(-2) ?? head) : Math.min(end, (edges[last + 2] ?? end) + TAIL);
     known.forEach((phoneme, i) => {
       const start = Math.min(edges[i + 1] ?? head, tail) - head + offset;
       const stop = Math.min(edges[i + 2] ?? tail, tail) - head + offset;
@@ -277,31 +283,36 @@ async function layout(
     filtered === undefined
       ? await timesOfWords(parts.phonemize, words, timings)
       : timesOfWordsFrom(words, timings, filtered.alone);
+  const sounds = timings.filter((timing) => isSound(timing.phoneme));
+  const spans = spansOfWords(wordTimes, pace.sentences, sounds, SAMPLE_RATE, TAIL, offset);
+  const { at, length } = placeSpans(spans, Math.round(pace.sentencePause * SAMPLE_RATE));
   return {
     _tag: "Right",
     right: {
       pieces,
-      total: offset,
-      words: wordTimes,
+      spans,
+      at,
+      total: length,
+      words: placeWords(wordTimes, pace.sentences, spans, at, SAMPLE_RATE),
       spoken: spokenWords(phonemes),
       ...(cue === undefined ? {} : { cue }),
     },
   };
 }
 
-/** Speaks `words` (the words of a cue), and times each of them. */
-export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Speech> {
+/** Speaks `words` (the words of a cue) at the pace `pace`, and times each of them. */
+export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[], pace: Pace): Promise<Speech> {
   const text = given.join(" ");
-  const laid = await layout(unusedRunStorage(), parts, given, true, false);
+  const laid = await layout(unusedRunStorage(), parts, given, pace, true, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
-  const { pieces, total, words, spoken } = laid.right;
-  const samples = new Float32Array(total);
+  const { pieces, spans, at, total, words, spoken } = laid.right;
+  const raw = new Float32Array(pieces.reduce((sum, piece) => sum + piece.length + piece.pause, 0));
   let offset = 0;
   for (const piece of pieces) {
-    if (piece.audio) samples.set(piece.audio, offset);
+    if (piece.audio) raw.set(piece.audio, offset);
     offset += piece.length + piece.pause;
   }
-  return { samples, sampleRate: SAMPLE_RATE, words, spoken };
+  return { samples: cutSpans(raw, SAMPLE_RATE, spans, at, total), sampleRate: SAMPLE_RATE, words, spoken };
 }
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
@@ -312,8 +323,9 @@ export async function tryTimeAulaVoice(
   capabilities: RunStorageCaps,
   parts: AulaVoiceParts,
   given: readonly string[],
+  pace: Pace,
 ): Promise<Either<NoSpokenKind, Timing>> {
-  const laid = await layout(capabilities, parts, given, false, true);
+  const laid = await layout(capabilities, parts, given, pace, false, true);
   if (laid._tag === "Left") return laid;
   const { total, words, spoken, cue } = laid.right;
   return {
@@ -325,9 +337,9 @@ export async function tryTimeAulaVoice(
 /** The clock of `words`: the length of `speakAulaVoice`'s samples and its word times,
  * from the token lengths alone. No cue phonemes: the web seek path uses this, and `aula check`
  * takes them from `tryTimeAulaVoice` instead. */
-export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Timing> {
+export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[], pace: Pace): Promise<Timing> {
   const text = given.join(" ");
-  const laid = await layout(unusedRunStorage(), parts, given, false, false);
+  const laid = await layout(unusedRunStorage(), parts, given, pace, false, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
   const { total, words, spoken } = laid.right;
   return { samples: total, sampleRate: SAMPLE_RATE, words, spoken };

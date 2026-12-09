@@ -50,7 +50,7 @@ const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
   const cli = aulaVoice(capabilities, options);
   // The CLI's narrator makes the weight file from the kept raw files; the browser's parts read it.
-  await cli.time(["Warm", "up."]);
+  await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const parts = {
     model: await aulaVoiceModel(new Uint8Array(readFileSync(weights))),
     phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
@@ -58,10 +58,12 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   const clocks = [];
   for (const text of TEXTS) {
     const words = wordsOf(text);
-    const [a, b] = [await cli.time(words), await timeAulaVoice(parts, words)];
+    // Each text is paced as one sentence: the pace is the same in the CLI and in the browser.
+    const cue = { plain: words, sentences: [0], sentencePause: 1 };
+    const [a, b] = [await cli.time(words, cue), await timeAulaVoice(parts, words, cue)];
     expect({ text, clock: b }).toEqual({ text, clock: a });
     // `time` is `speak` without the samples. `cue` on the clock is only for `aula check` notes.
-    const spoken = await speakAulaVoice(parts, words);
+    const spoken = await speakAulaVoice(parts, words, cue);
     expect({
       samples: spoken.samples.length,
       sampleRate: spoken.sampleRate,

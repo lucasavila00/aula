@@ -3,9 +3,10 @@
 // workers (node.ts) and the player's workers give the runtime and the bytes of the files.
 //
 // - One call of the runtime for each sentence of the cue (the `sentences` of the script cue), with
-//   its `plain` words joined with one space. The sounds of the sentences are joined in order, with
-//   no pause added and nothing cut. The inputs of the runtime are constants, so a cue gives the
-//   same samples on each run.
+//   its `plain` words joined with one space. Each sound is cut to its first and last 10 ms frame
+//   above -40 dBFS, and the sounds go one after the other with `sentencePause` between them
+//   (pace.ts, #1009). The inputs of the runtime are constants, so a cue gives the same samples on
+//   each run.
 // - Phonon gives no word times. aula-voice speaks the same cue (the reference), and `warp` of the
 //   engine maps the start of each word of the reference to the Phonon speech. The start of each
 //   sentence is an anchor: it is exact in both sounds.
@@ -18,6 +19,7 @@ import type * as Raw from "phonon-tts/raw";
 
 import type { Timing } from "./aula-voice.ts";
 import type { Narrator, TextCue } from "./narrator.ts";
+import { cutSpans, placeSpans, type Span, soundSpan } from "./pace.ts";
 import type { Speech } from "./tokens.ts";
 import type { PinnedFile } from "./voices.ts";
 
@@ -128,9 +130,8 @@ export function phononNarrator(
   const sound = async (text: string): Promise<Float32Array> => model.sound(await model.voice(voice, name), text, name);
   /** The last speeches, by the key of their cue. */
   const kept = new Map<string, Promise<Speech>>();
-  const speak = (words: readonly string[], text?: TextCue): Promise<Speech> => {
-    if (text === undefined) return fault("a Phonon voice needs the text of the cue", "report it");
-    const key = JSON.stringify([words, text.plain, Array.from(text.sentences)]);
+  const speak = (words: readonly string[], text: TextCue): Promise<Speech> => {
+    const key = JSON.stringify([words, text.plain, Array.from(text.sentences), text.sentencePause]);
     const found = kept.get(key);
     if (found) return found;
     const made = speech(words, text, sound, reference());
@@ -141,7 +142,7 @@ export function phononNarrator(
     }
     return made;
   };
-  const time = async (words: readonly string[], text?: TextCue): Promise<Timing> => {
+  const time = async (words: readonly string[], text: TextCue): Promise<Timing> => {
     const { samples, sampleRate, words: times } = await speak(words, text);
     return { samples: samples.length, sampleRate, words: times };
   };
@@ -168,27 +169,8 @@ function join(frames: readonly Float32Array[]): Float32Array {
   return out;
 }
 
-/** The samples of one frame of the onset: 10 ms. */
-const FRAME = 240;
-/** A frame is sound when its level is this share of the loudest frame of the piece. */
-const SOUND = 0.05;
-
-/** The first sample of the first frame of `piece` that is sound, not silence. */
-function onset(piece: Float32Array | undefined): number {
-  if (!piece) return 0;
-  const levels: number[] = [];
-  for (let at = 0; at + FRAME <= piece.length; at += FRAME) {
-    let power = 0;
-    for (let i = at; i < at + FRAME; i++) power += (piece[i] ?? 0) ** 2;
-    levels.push(Math.sqrt(power / FRAME));
-  }
-  const loudest = Math.max(0, ...levels);
-  const first = levels.findIndex((level) => level > SOUND * loudest);
-  return first < 0 ? 0 : first * FRAME;
-}
-
-/** The speech of a cue: each sentence by `sound`, joined, and the start of each word from the
- * speech of the reference by the warp. */
+/** The speech of a cue: each sentence by `sound`, cut to its sound (`soundSpan`) and paced
+ * (`placeSpans`), and the start of each word from the speech of the reference by the warp. */
 async function speech(
   words: readonly string[],
   text: TextCue,
@@ -196,23 +178,24 @@ async function speech(
   reference: Narrator,
 ): Promise<Speech> {
   const starts = Array.from(text.sentences);
-  const pieces = await Promise.all(
-    starts.map((start, k) => sound(text.plain.slice(start, starts[k + 1] ?? text.plain.length).join(" "))),
-  );
-  const samples = join(pieces);
-  const offsets: number[] = [];
-  let at = 0;
-  for (const piece of pieces) {
-    offsets.push(at);
-    at += piece.length;
+  const sentences = starts.map((start, k) => text.plain.slice(start, starts[k + 1] ?? text.plain.length).join(" "));
+  const pieces = await Promise.all(sentences.map((sentence) => sound(sentence)));
+  // Each piece is cut to its sound, so the pieces go one after the other: the spans are on the
+  // pieces joined.
+  const spans: Span[] = [];
+  let offset = 0;
+  for (const [k, piece] of pieces.entries()) {
+    const span = soundSpan(piece, RATE);
+    if (!span) throw new Error(`the voice gave no sound for the sentence ${JSON.stringify(sentences[k] ?? "")}`);
+    spans.push({ start: offset + span.start, end: offset + span.end });
+    offset += piece.length;
   }
-  const said = await reference.speak(words);
+  const { at, length } = placeSpans(spans, Math.round(text.sentencePause * RATE));
+  const samples = cutSpans(join(pieces), RATE, spans, at, length);
+  const said = await reference.speak(words, text);
   const marks = said.words.map((word) => Math.min(Math.round(word.start * RATE), said.samples.length));
-  // The start of each sentence: the first word in the reference, and the onset of the sound of
-  // the sentence in the speech (the runtime starts each sound with a short silence).
-  const anchors = starts
-    .slice(1)
-    .map((start, k): [number, number] => [marks[start] ?? 0, (offsets[k + 1] ?? 0) + onset(pieces[k + 1])]);
+  // The start of each sentence is the start of its sound in both speeches.
+  const anchors = starts.slice(1).map((start, k): [number, number] => [marks[start] ?? 0, at[k + 1] ?? 0]);
   const warped = tts.warp(said.samples, samples, Uint32Array.from(marks), anchors);
   return {
     samples,

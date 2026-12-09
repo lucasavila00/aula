@@ -152,9 +152,10 @@ async function unlessDropped<T>(request: Promise<T>): Promise<T | undefined> {
  * of a chapter all at once, and measures the other chapters only after the window is spoken. */
 const clockIsSpeech = (voice: Voice): boolean => VOICES[voice].family !== "aula-voice";
 
-/** The key of a cue with the voice `voice`: the voice key (its id and its pins, `voiceKey`) and
- * the words. A change of the voice makes each cue again, and a new pin never uses an old sound. */
-const keyOf = (cue: ScriptCue, voice: Voice): string => JSON.stringify([voiceKey(voice), cue.words]);
+/** The key of a cue with the voice `voice`: the voice key (its id and its pins, `voiceKey`), the
+ * words and the pause between sentences. A change of the voice makes each cue again, and a new pin
+ * never uses an old sound. */
+const keyOf = (cue: ScriptCue, voice: Voice): string => JSON.stringify([voiceKey(voice), cue.words, cue.sentencePause]);
 
 /** A 64-bit hash over `parts`, mixing each part's length at its boundary so a large scene is
  * fingerprinted without copying or retaining it in `Drawing.made`. */

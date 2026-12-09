@@ -35,13 +35,13 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice): Voic
   /** Posts a request of `kind` and waits for its answer. */
   const ask = (
     kind: SpeakRequest["kind"],
-    { words, plain, sentences }: { words: readonly string[] } & TextCue,
+    { words, plain, sentences, sentencePause }: { words: readonly string[] } & TextCue,
     voice: Voice,
   ): Promise<NarratorAnswer> =>
     new Promise((resolve) => {
       const id = next++;
       waiting.set(id, resolve);
-      const text = { plain: [...plain], sentences: Array.from(sentences) };
+      const text = { plain: [...plain], sentences: Array.from(sentences), sentencePause };
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
       port.postMessage({ id, kind, words, voice, text } satisfies SpeakRequest);
     });

@@ -72,7 +72,7 @@ test(
     const sentences = [0, 19, 30];
     const speech = await narrators(capabilities, options)
       .of(PHONON_TEST_VOICE)
-      .speak(words, { plain: words, sentences });
+      .speak(words, { plain: words, sentences, sentencePause: 1 });
     expect(speech.words.map((word) => word.text)).toEqual(words);
     const off = speech.words.map((word, i) => Math.abs(word.start - (ALIGNED[i] ?? 0)));
     expect(Math.max(...off)).toBeLessThan(0.12);
@@ -84,7 +84,7 @@ test(
   { timeout: 600_000 },
   async () => {
     const words = ["It", "runs.", "Then", "it", "stops."];
-    const text = { plain: words, sentences: [0, 2] };
+    const text = { plain: words, sentences: [0, 2], sentencePause: 1 };
     const first = narrators(capabilities, options).of(PHONON_TEST_VOICE);
     const timing = await first.time(words, text);
     const speech = await first.speak(words, text);

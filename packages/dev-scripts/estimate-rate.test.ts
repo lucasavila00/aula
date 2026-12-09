@@ -1,11 +1,12 @@
 // The engine's estimate of a narration (`estimateNarration`) speaks a fixed number of characters a
-// second. The web app shows it as the length of a chapter only before the narrator loads
-// (packages/aula-project/src/videos.ts), so it must stay near the narrator's real rate. The
-// narrator changes with each release of aula-voice, and this test checks the rate again on each
-// run: it times each paragraph of projects/ with the pinned narrator (`time`, the clock of the
-// cue), and fails when the estimate of all the paragraphs is more than 2 % from the narrator's
-// clock. When it fails, set `CHARS_PER_SECOND` (crates/aula-project/src/narration.rs) to the rate
-// that it prints.
+// second, with the set pause between two sentences. The web app shows it as the length of a
+// chapter only before the narrator loads (packages/aula-project/src/videos.ts), so it must stay
+// near the narrator's real clock. The narrator changes with each release of aula-voice, and this
+// test checks the rate again on each run: it times each paragraph of projects/ with the pinned
+// narrator (`time`, the clock of the cue), and fails when the estimate of all the paragraphs is
+// more than 2 % from the narrator's clock. When it fails, set `CHARS_PER_SECOND`
+// (crates/aula-project/src/narration.rs) to the rate of the sound that it prints: the characters
+// over the seconds of the clock without the pauses between sentences.
 //
 // It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
 // release files there). `pnpm test` runs it with the narration tests, after fetch-assets.ts.
@@ -45,14 +46,16 @@ test(
     let characters = 0;
     let paragraphs = 0;
     let measured = 0;
+    let pauses = 0;
     let estimated = 0;
     for (const folder of found) {
       const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
       const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;
-        const timing = await narrator.time(cue.words);
+        const timing = await narrator.time(cue.words, cue);
         measured += timing.samples / timing.sampleRate;
+        pauses += (cue.sentences.length - 1) * cue.sentencePause;
         const estimate = estimateNarration([cue]);
         const [one] = estimate.cues;
         if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
@@ -62,9 +65,9 @@ test(
         paragraphs++;
       }
     }
-    const rate = characters / measured;
+    const rate = characters / (measured - pauses);
     console.log(
-      `estimate-rate: ${String(paragraphs)} paragraphs, ${String(characters)} characters in ${measured.toFixed(1)} s: ${rate.toFixed(2)} characters a second; the estimate gives ${estimated.toFixed(1)} s`,
+      `estimate-rate: ${String(paragraphs)} paragraphs, ${String(characters)} characters in ${measured.toFixed(1)} s, ${pauses.toFixed(1)} s of them pauses between sentences: ${rate.toFixed(2)} characters a second of sound; the estimate gives ${estimated.toFixed(1)} s`,
     );
     expect(paragraphs).toBeGreaterThan(20);
     expect(Math.abs(estimated / measured - 1)).toBeLessThanOrEqual(0.02);

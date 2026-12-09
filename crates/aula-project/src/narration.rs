@@ -33,6 +33,12 @@ pub struct Line {
     /// cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video has none. No
     /// cue has silence before it: a chapter starts with its first sound.
     pub pause: f64,
+    /// The first word of each sentence ([`crate::sentences::sentence_starts`] of the written
+    /// words): the narrator puts `sentence_pause` seconds between two sentences, from the last
+    /// sound of one to the first sound of the next.
+    pub sentences: Vec<usize>,
+    /// Seconds between two sentences of the cue (the pause between sentences of [`Pauses`]).
+    pub sentence_pause: f64,
 }
 
 /// The `m.card` of `@beff/aula-core` docks the heading 1.0 second after the heading cue ends
@@ -40,20 +46,14 @@ pub struct Line {
 /// that: if it does, the narration waits for the card. So the pause after a heading, and after
 /// the title, is at least this.
 const CARD_DOCKED: f64 = 1.0;
-/// Seconds that each pause has in addition to what it needs: a narrator cuts the silence around
-/// its speech (each voice had 0.3 s to 0.8 s of it), so each pause is 0.5 s longer to keep the
-/// pace of the video.
-const MORE: f64 = 0.5;
-/// Seconds of silence after the title: the card docks, then the docked title holds 0.2 s.
-pub const TITLE_PAUSE: f64 = CARD_DOCKED + 0.2 + MORE;
-/// Seconds of silence after a heading: the first word comes after the card is docked.
-pub const HEADING_PAUSE: f64 = CARD_DOCKED + MORE;
+/// Seconds of silence after the title: the card docks, then the docked title holds 0.7 s.
+pub const TITLE_PAUSE: f64 = CARD_DOCKED + 0.7;
+/// Seconds of silence after a heading: the card docks, then 0.5 s before the first word.
+pub const HEADING_PAUSE: f64 = CARD_DOCKED + 0.5;
 /// Seconds of silence at the end of a chapter, before the next chapter: the pause of the last
 /// cue of a chapter is at least this. It is at the end of the chapter, so a chapter starts at
 /// once when the viewer picks it.
-pub const CHAPTER_GAP: f64 = 1.5 + MORE;
-// The card docks within the pause after the title and after a heading.
-const _: () = assert!(TITLE_PAUSE >= CARD_DOCKED + 0.2 && HEADING_PAUSE >= CARD_DOCKED);
+pub const CHAPTER_GAP: f64 = 2.0;
 
 /// The pauses that a project sets (`pauseBetweenParagraphsSeconds` and
 /// `pauseBetweenSentencesSeconds` of `defineProject`), in seconds from the last sound to the next
@@ -66,6 +66,7 @@ pub struct Pauses {
     pub sentences: f64,
 }
 
+#[cfg(test)]
 impl Default for Pauses {
     /// The defaults of `defineProject`.
     fn default() -> Pauses {
@@ -86,7 +87,8 @@ impl Line {
             Kind::Heading => HEADING_PAUSE,
             Kind::Paragraph => pauses.paragraphs,
         };
-        Line { text, words, kind, place, pause }
+        let sentences = crate::sentences::sentence_starts(&aula_engine::words(&text));
+        Line { text, words, kind, place, pause, sentences, sentence_pause: pauses.sentences }
     }
 
     /// A cue that is spoken as it is written.
@@ -210,22 +212,22 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
     Ok(Narration { sample_rate, end_frame: at, cues })
 }
 
-/// Characters per second of the aula-voice narrator: its clock (`time`) on the 106
-/// paragraphs of `projects/` (15,277 characters in 868 seconds, aula-voice 0.2.10).
-/// `packages/dev-scripts/estimate-rate.test.ts` measures it again on each run, and fails when the
-/// estimate is more than 2 % from the narrator.
-pub(crate) const CHARS_PER_SECOND: f64 = 17.6;
+/// Characters per second of the sound of the aula-voice narrator: its clock (`time`) on the
+/// paragraphs of `projects/`, with no pause between sentences. `packages/dev-scripts/estimate-rate.test.ts`
+/// measures it again on each run, and fails when the estimate is more than 2 % from the narrator.
+pub(crate) const CHARS_PER_SECOND: f64 = 20.5;
 /// Audio samples per second of the estimate.
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 /// The narration of a chapter estimated from its script `lines`, without running the narrator:
-/// each cue speaks `CHARS_PER_SECOND`, with no word times. The web app uses it for
+/// each cue speaks `CHARS_PER_SECOND`, with its pause between two sentences, and no word times. The web app uses it for
 /// the length of a chapter until the chapter is narrated; the tests use it as a fixed clock.
 pub fn estimate(lines: &[Line]) -> Narration {
     let spoken: Vec<Spoken> = lines
         .iter()
         .map(|line| {
-            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND;
+            let pauses = line.sentences.len().saturating_sub(1) as f64 * line.sentence_pause;
+            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND + pauses;
             Spoken { samples: (seconds * ESTIMATE_RATE).round() as i64, words: None, starts: None }
         })
         .collect();
@@ -344,6 +346,17 @@ mod tests {
         );
         assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 150);
         assert_eq!(n.end_frame, n.cues[1].end_frame + 200);
+    }
+
+    #[test]
+    fn the_estimate_has_the_pause_between_sentences() {
+        let mut one = line("It runs. Then it stops. Done.", Kind::Paragraph);
+        assert_eq!(one.sentences, [0, 2, 5]);
+        one.sentence_pause = 0.75;
+        let n = estimate(&[one]);
+        // 29 characters, and two pauses of 0.75 s.
+        let seconds = 29.0 / CHARS_PER_SECOND + 1.5;
+        assert_eq!(n.cues[0].end_frame, (seconds * 100.0f64).round() as i64);
     }
 
     #[test]

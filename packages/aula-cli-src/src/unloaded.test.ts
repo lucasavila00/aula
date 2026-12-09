@@ -86,14 +86,14 @@ function realPipelineNarrator(timed: string[]): Narrator {
     durations: (ids: readonly number[]) => durations(ids),
   };
   return {
-    speak: (words) => speakAulaVoice({ model, phonemize }, words),
-    time: (words) => {
+    speak: (words, text) => speakAulaVoice({ model, phonemize }, words, text),
+    time: (words, text) => {
       timed.push(words.join(" "));
-      return timeAulaVoice({ model, phonemize }, words);
+      return timeAulaVoice({ model, phonemize }, words, text);
     },
-    tryTime: (capabilities, words) => {
+    tryTime: (capabilities, words, text) => {
       timed.push(words.join(" "));
-      return tryTimeAulaVoice(capabilities, { model, phonemize }, words);
+      return tryTimeAulaVoice(capabilities, { model, phonemize }, words, text);
     },
   };
 }

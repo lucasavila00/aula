@@ -16,6 +16,7 @@ import {
   type Timing,
   tryTimeAulaVoice,
 } from "./aula-voice.ts";
+import type { Pace } from "./pace.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
@@ -29,27 +30,28 @@ import { type PinnedFile, VOICES } from "./voices.ts";
  * token table. */
 export const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
-/** The text of a cue for a voice that reads text (#934): `plain` and `sentences` of the script
- * cue. aula-voice reads the phonemes of `words` and does not use it. */
-export interface TextCue {
+/** The text of a cue beside its words: `plain`, `sentences` and `sentencePause` of the script
+ * cue. A voice that reads text (#934) speaks `plain`; aula-voice reads the phonemes of `words`.
+ * Each voice paces the sentences (`Pace`). */
+export interface TextCue extends Pace {
   plain: readonly string[];
-  sentences: ArrayLike<number>;
 }
 
 /** A narrator: the speech of a cue, and its clock with no audio. Each family of voices gives one
- * (`narrator`). A voice that reads text needs `text`. */
+ * (`narrator`). The speech has no silence before its first sound or after its last sound, and
+ * `text.sentencePause` seconds from the last sound of a sentence to the first sound of the next. */
 export interface Narrator {
   /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
-  speak(words: readonly string[], text?: TextCue): Promise<Speech>;
+  speak(words: readonly string[], text: TextCue): Promise<Speech>;
   /** The word times and the length of `words`, with no audio: the clock of `speak`. */
-  time(words: readonly string[], text?: TextCue): Promise<Timing>;
+  time(words: readonly string[], text: TextCue): Promise<Timing>;
   /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
    * check` branches on this so it can report `cue-no-spoken` without a catch. Pass diy
    * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
   tryTime(
     capabilities: Capabilities<RunStorageCapability>,
     words: readonly string[],
-    text?: TextCue,
+    text: TextCue,
   ): Promise<Either<NoSpokenKind, Timing>>;
 }
 
@@ -65,9 +67,9 @@ export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
       return { model: await aulaVoiceModel(await weights()), phonemize };
     })());
   return {
-    speak: async (words) => speakAulaVoice(await parts(), words),
-    time: async (words) => timeAulaVoice(await parts(), words),
-    tryTime: async (runStorage, words) => tryTimeAulaVoice(runStorage, await parts(), words),
+    speak: async (words, text) => speakAulaVoice(await parts(), words, text),
+    time: async (words, text) => timeAulaVoice(await parts(), words, text),
+    tryTime: async (runStorage, words, text) => tryTimeAulaVoice(runStorage, await parts(), words, text),
   };
 }
 

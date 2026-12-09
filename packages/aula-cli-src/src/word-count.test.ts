@@ -38,7 +38,7 @@ beforeAll(async () => {
 
 /** The narrator's count of the spoken words of `words` (`Timing.spoken`). */
 async function spoken(words: readonly string[]): Promise<number> {
-  const timed = await tryTimeAulaVoice(storage, parts, words);
+  const timed = await tryTimeAulaVoice(storage, parts, words, { sentences: [0], sentencePause: 0 });
   if (timed._tag === "Left" || timed.right.spoken === undefined) throw new Error("no count");
   return timed.right.spoken;
 }
@@ -50,12 +50,12 @@ function capabilities(out: string[]): Capabilities<FsCapability | LogCapability 
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check and timeline do not speak")),
-      time: async (words) => {
-        const timed = await tryTimeAulaVoice(storage, parts, words);
+      time: async (words, text) => {
+        const timed = await tryTimeAulaVoice(storage, parts, words, text);
         if (timed._tag === "Left") throw new Error("no spoken sound");
         return timed.right;
       },
-      tryTime: (runStorage, words) => tryTimeAulaVoice(runStorage, parts, words),
+      tryTime: (runStorage, words, text) => tryTimeAulaVoice(runStorage, parts, words, text),
     }),
   });
 }

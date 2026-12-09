@@ -41,7 +41,7 @@ test("the whole mixed audio of project 01 has a true peak of -1 dBTP or lower", 
   const chapters = [];
   for (const [index, cues] of script.entries()) {
     const speeches: Speech[] = [];
-    for (const cue of cues) speeches.push(await narrator.speak(cue.words));
+    for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const narrated = joinChapter(cues, speeches);
     const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);

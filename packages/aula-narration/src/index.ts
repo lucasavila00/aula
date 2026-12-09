@@ -25,3 +25,4 @@ export {
   oneNarrator,
   type VoiceDownload,
 } from "./narrator.ts";
+export type { Pace } from "./pace.ts";
