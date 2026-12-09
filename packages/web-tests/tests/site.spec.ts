@@ -11,7 +11,9 @@ const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name}$`);
 
 test.describe.configure({ mode: "serial" });
 
-test("one click plays a video to its end with the real narrator, and Next chooses the next video", async ({ page }) => {
+test("one click plays a video to its end with the real narrator, and Next chooses the next video", async ({
+  warmPage: page,
+}) => {
   await page.goto("/");
   const section = page.getByRole("list", { name: "Series" });
   // The first video is chosen and paused; one click plays another to its end, and Next follows.
@@ -25,7 +27,7 @@ test("one click plays a video to its end with the real narrator, and Next choose
   await expect(page.locator("nav ol button.on")).toHaveAccessibleName(numbered("Next Steps"));
 });
 
-test("a video with m.MathTex loads MathJax and plays to its end", async ({ page }) => {
+test("a video with m.MathTex loads MathJax and plays to its end", async ({ warmPage: page }) => {
   await fakeNarrator(page, fastNarrators, 20);
   const requests: string[] = [];
   page.on("request", (request) => {

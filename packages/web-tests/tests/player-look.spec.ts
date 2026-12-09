@@ -86,7 +86,7 @@ async function contrasts(page: Page, pairs: Pair[]): Promise<{ name: string; rat
   }, pairs);
 }
 
-test("the colors of the player and of the page have the contrast of WCAG 2.2 AA", async ({ page }) => {
+test("the colors of the player and of the page have the contrast of WCAG 2.2 AA", async ({ warmPage: page }) => {
   test.setTimeout(3 * 60_000);
   await open(page);
   const text = 4.5;
@@ -158,7 +158,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
 });
 
 test("the player does 2 layouts a second or fewer while it plays, none while it is paused, and none for the menu", async ({
-  page,
+  warmPage: page,
 }) => {
   test.setTimeout(3 * 60_000);
   await open(page);

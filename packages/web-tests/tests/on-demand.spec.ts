@@ -11,7 +11,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 const VIDEO = "From Request to Video";
 
 test("the build makes about 60 s after the position, stops while the position does not move, and makes more when it moves", async ({
-  page,
+  warmPage: page,
 }) => {
   test.setTimeout(3 * 60_000);
   /** The seconds of speech of each request to the narrator. */

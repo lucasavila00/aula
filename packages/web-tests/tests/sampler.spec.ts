@@ -39,7 +39,7 @@ window.hashes = async (frames) => {
 };`;
 
 test("the browser and Node sample the same command buffers from the scenes of the 3 videos", async ({
-  page,
+  warmPage: page,
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "the check of #826 is Chromium against Node");

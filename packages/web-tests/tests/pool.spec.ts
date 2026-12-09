@@ -82,7 +82,9 @@ async function nodeSpeech(voice: "aula-voice" | "phonon/maeve" = "aula-voice"): 
   };
 }
 
-test("a cue of aula-voice gives the same bytes in a Node worker thread and in a Web Worker", async ({ page }) => {
+test("a cue of aula-voice gives the same bytes in a Node worker thread and in a Web Worker", async ({
+  warmPage: page,
+}) => {
   test.setTimeout(5 * 60_000);
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
@@ -100,7 +102,7 @@ test("a cue of aula-voice gives the same bytes in a Node worker thread and in a 
 });
 
 test("a sentence of Phonon gives the same bytes in Node, and with the one-thread and the thread build in a Web Worker", async ({
-  page,
+  warmPage: page,
   browserName,
 }) => {
   // The thread build in Chromium (#934, #968): the other browsers run the same code.
@@ -126,14 +128,14 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   expect(inBrowser.threaded).toEqual(inNode);
 });
 
-test("a task in a browser worker that puts a task on the pool gets task-in-task", async ({ page }) => {
+test("a task in a browser worker that puts a task on the pool gets task-in-task", async ({ warmPage: page }) => {
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
   await page.waitForFunction(() => "poolHarness" in window);
   expect(await page.evaluate(async () => window.poolHarness.nested("/pool-harness/worker.js"))).toBe("task-in-task");
 });
 
-test("a worker that dies is replaced once, and its task fails with the reason", async ({ page }) => {
+test("a worker that dies is replaced once, and its task fails with the reason", async ({ warmPage: page }) => {
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
   await page.waitForFunction(() => "poolHarness" in window);
@@ -144,7 +146,7 @@ test("a worker that dies is replaced once, and its task fails with the reason", 
   expect(result.crashes).toEqual(["the worker broke"]);
 });
 
-test("a worker that dies of an error with causes gives the page each cause, in order", async ({ page }) => {
+test("a worker that dies of an error with causes gives the page each cause, in order", async ({ warmPage: page }) => {
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
   await page.waitForFunction(() => "poolHarness" in window);

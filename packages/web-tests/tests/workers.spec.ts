@@ -25,7 +25,7 @@ function poolWorker(): string {
   return `/assets/${id}/pool-worker.js`;
 }
 
-test("the worker of the pool reads a task posted when it starts", async ({ page }) => {
+test("the worker of the pool reads a task posted when it starts", async ({ warmPage: page }) => {
   await page.goto("/");
   const answer: unknown = await page.evaluate(
     async (url) =>

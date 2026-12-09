@@ -41,7 +41,7 @@ interface Frames {
 }
 
 test("while a chapter plays, the page writes its DOM only when something that shows changes", async ({
-  page,
+  warmPage: page,
   browserName,
 }) => {
   test.setTimeout(4 * 60_000);

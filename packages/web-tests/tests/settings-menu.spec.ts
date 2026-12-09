@@ -80,7 +80,7 @@ const recommended = async (page: Page): Promise<void> => {
 // One page for each width and for the ellipsis (#1035): `setViewportSize` between the widths, and
 // the style of a narrow menu last, as it stays on the page.
 test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async ({
-  page,
+  warmPage: page,
 }) => {
   const [narrowest] = WIDTHS;
   if (!narrowest) throw new Error("no width");

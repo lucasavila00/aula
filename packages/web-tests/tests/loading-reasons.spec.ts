@@ -55,7 +55,7 @@ function heldSpeeches(): void {
   };
 }
 
-test("a slow build: the indicator says that the video is built", async ({ page }) => {
+test("a slow build: the indicator says that the video is built", async ({ warmPage: page }) => {
   await fakeNarrator(page, fastNarrators, 50);
   const engine = Promise.withResolvers<void>();
   await page.route(/aula\.core[^/]*\.wasm$/, async (route) => {
@@ -72,7 +72,7 @@ test("a slow build: the indicator says that the video is built", async ({ page }
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("a chapter with no speech: the indicator names it", async ({ page }) => {
+test("a chapter with no speech: the indicator names it", async ({ warmPage: page }) => {
   const speeches = Promise.withResolvers<void>();
   await page.exposeFunction("speechGate", () => speeches.promise);
   await fakeNarrator(page, heldSpeeches);

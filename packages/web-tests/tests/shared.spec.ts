@@ -60,7 +60,7 @@ test("the list page lists the videos in the order and the sections of the layout
 });
 
 test("the URL of a video opens it; a click puts the URL and the title of the video in the page, and back returns to the list", async ({
-  page,
+  warmPage: page,
 }) => {
   // A narrator that answers: the splash covers the page until the first picture of the video.
   await fakeNarrator(page, fastNarrators, 50);
@@ -92,7 +92,7 @@ test("the URL of a video opens it; a click puts the URL and the title of the vid
 });
 
 test("a video plays the clips of its embed rows and the file of its kit, and the page fetches no esbuild and no .ts source", async ({
-  page,
+  warmPage: page,
 }) => {
   await fakeNarrator(page, clickBrowser);
   const read: { path: string; status: number }[] = [];

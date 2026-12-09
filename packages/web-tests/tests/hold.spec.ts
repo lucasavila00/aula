@@ -48,7 +48,9 @@ const STEP = 0.05;
 /** A run of silence longer than this, in seconds, is a gap or a hold. */
 const GAP = 0.005;
 
-test("a slow narrator: the player holds with the indicator, and the sound has no gap and no step", async ({ page }) => {
+test("a slow narrator: the player holds with the indicator, and the sound has no gap and no step", async ({
+  warmPage: page,
+}) => {
   test.setTimeout(3 * 60_000);
   await page.addInitScript(narratorSwap);
   await page.addInitScript((narrator: typeof NARRATOR) => {

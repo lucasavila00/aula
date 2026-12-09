@@ -6,7 +6,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // downloads no model. Captions are on by default; the captions button, or "Show" of the settings
 // menu, hides them.
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ warmPage: page }) => {
   await fakeNarrator(page, clickBrowser);
   await page.goto("/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 // One page and one video for both ways to turn the captions off (#1035): the button, then the
 // keyboard in the settings menu.
 test("captions show the spoken words while audio plays; the toggle hides them, and the keyboard alone turns them off in the settings menu", async ({
-  page,
+  warmPage: page,
 }) => {
   const video = page.getByRole("list", { name: "Series" }).getByRole("button", { name: /Start Here/ });
   await video.click();

@@ -41,7 +41,7 @@ async function open(page: Page): Promise<void> {
 test.use({ deviceScaleFactor: 1, viewport: { width: 1000, height: 700 } });
 
 test("a smaller window makes no texture, and a larger one makes the textures that need more pixels", async ({
-  page,
+  warmPage: page,
 }) => {
   test.setTimeout(4 * 60_000);
   await open(page);
@@ -55,7 +55,7 @@ test("a smaller window makes no texture, and a larger one makes the textures tha
 });
 
 test("a change of the device pixel ratio makes the textures again, as a larger window does", async ({
-  page,
+  warmPage: page,
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "only Chromium changes the pixel ratio of an open page (DevTools protocol)");

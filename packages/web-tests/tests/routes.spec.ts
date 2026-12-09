@@ -20,11 +20,11 @@ const chosen = (page: Page) => page.locator("nav ol button.on");
 
 const button = (page: Page, title: string) => page.getByRole("button", { name: new RegExp(`^\\d+\\. ${title}$`) });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ warmPage: page }) => {
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
 });
 
-test("the URL of a video opens it, ready to play, and play plays it", async ({ page }) => {
+test("the URL of a video opens it, ready to play, and play plays it", async ({ warmPage: page }) => {
   await page.goto("next-steps/");
   await expect(page).toHaveTitle("Next Steps");
   await expect(chosen(page)).toHaveAccessibleName(/Next Steps$/);
@@ -38,7 +38,7 @@ test("the URL of a video opens it, ready to play, and play plays it", async ({ p
 });
 
 test("a click in the list changes the URL, back returns to the list, and forward opens the video again", async ({
-  page,
+  warmPage: page,
 }) => {
   await page.goto("");
   await expect(chosen(page)).toHaveAccessibleName(/Start Here$/);
