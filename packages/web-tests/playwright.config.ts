@@ -10,17 +10,19 @@ const offline = 8769;
 
 // The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula web` and `aula site`
 // serve the same files (ADR 04): shared.spec.ts runs on both, on the example projects.
-// - "node": `aula web examples`. shared.spec.ts, parity.spec.ts (each file of the site of the
-//   examples has the same bytes on `aula web`), and what only `aula web` does: the live edits and
+// - "node": `aula web examples`. shared.spec.ts, and what only `aula web` does: the live edits and
 //   the files of its asset cache (node.spec.ts: the page narrates with the real aula-voice worker,
 //   with the weight file from the server; voices.spec.ts, voice-pick.spec.ts and settings-menu.spec.ts; pool.spec.ts; captions.spec.ts).
+//   The HTTP answers of `aula web` (its routes, headers and files) need no browser: web.test.ts of
+//   aula-cli-src checks them.
 // - "pages": the site of projects/, as the public website has it. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`. shared.spec.ts;
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
 //   narrator that the test controls; wake.spec.ts checks the screen wake lock of the player there;
 //   isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
-//   a page with no isolation. seek-bar.spec.ts checks the ready parts of the seek bar.
+//   a page with no isolation. seek-bar.spec.ts checks the ready parts of the seek bar;
+//   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047).
 // - "base": the site of examples/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
@@ -45,7 +47,6 @@ const GROUPS = [
     port: node,
     testMatch: [
       "shared.spec.ts",
-      "parity.spec.ts",
       "node.spec.ts",
       "captions.spec.ts",
       "pool.spec.ts",
@@ -84,6 +85,7 @@ const GROUPS = [
       "voices-site.spec.ts",
       "loading-reasons.spec.ts",
       "seek-bar.spec.ts",
+      "no-dispose.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },

@@ -154,6 +154,15 @@ export class Page implements View {
   onCaptions: (captions: KeptCaptions) => void = () => undefined;
   /** Called when the viewer cancels the load of a voice. */
   onCancelLoad: () => void = () => undefined;
+  /** The banner of a picked voice that is not the voice that the video recommends (#1038), above
+   * the stage: a status region with "Use <recommended>" and "Keep <picked>". */
+  readonly recommend: HTMLElement;
+  /** The two voices of the banner that shows ("<recommended> <picked>"), or "" when it is hidden. */
+  private bannerVoices = "";
+  /** Called on "Use <recommended>" of the banner. */
+  onUseRecommended: () => void = () => undefined;
+  /** Called on "Keep <picked>" of the banner. */
+  onKeepPicked: () => void = () => undefined;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
@@ -497,6 +506,34 @@ export class Page implements View {
     return playback === "playing" || playback === "starting";
   }
 
+  /** Shows the banner of a picked voice that is not the voice that the video recommends, with the
+   * names of both voices; null hides it. It does not take the focus. */
+  recommendation(shown: { recommended: Voice; picked: Voice } | null): void {
+    // The app calls it at each state of the build: the region changes only when the banner does,
+    // so that a screen reader reads it one time.
+    const key = shown === null ? "" : `${shown.recommended} ${shown.picked}`;
+    if (key === this.bannerVoices) return;
+    this.bannerVoices = key;
+    this.recommend.hidden = shown === null;
+    if (shown === null) return;
+    const recommended = NARRATORS[shown.recommended].name;
+    const picked = NARRATORS[shown.picked].name;
+    const name = (text: string): HTMLElement => {
+      const strong = this.document.createElement("strong");
+      strong.textContent = text;
+      return strong;
+    };
+    this.find(this.recommend, ".recommend-text").replaceChildren(
+      "This video recommends ",
+      name(recommended),
+      ". You hear ",
+      name(picked),
+      ".",
+    );
+    this.find(this.recommend, ".recommend-use").textContent = `Use ${recommended}`;
+    this.find(this.recommend, ".recommend-keep").textContent = `Keep ${picked}`;
+  }
+
   /** Names the voice that speaks the video in the build tag, and the recommended voice of the
    * video in the menu. */
   playingVoice(voice: Voice, recommended: Voice): void {
@@ -544,6 +581,13 @@ export class Page implements View {
     this.menu = find(this.box, ".settings-menu", HTMLElement);
     this.voiceDialog = find(this.box, ".voices", HTMLDialogElement);
     this.voiceToast = find(this.waits, ".voice-toast", HTMLElement);
+    this.recommend = find(this.box, ".recommend", HTMLElement);
+    this.find(this.recommend, ".recommend-use").addEventListener("click", () => {
+      this.onUseRecommended();
+    });
+    this.find(this.recommend, ".recommend-keep").addEventListener("click", () => {
+      this.onKeepPicked();
+    });
     this.wireMenu();
     this.wireVoices();
     this.paintCaptionMenu();

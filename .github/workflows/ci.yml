@@ -114,6 +114,11 @@ jobs:
       - name: Static checks
         run: pnpm check:static
         timeout-minutes: 3
+      # No file of the web app's build uses a feature above the supported browsers
+      # (packages/dev-scripts/check-bundles.ts). `pnpm install` built the site.
+      - name: Bundle check
+        run: pnpm check:bundles
+        timeout-minutes: 2
       # Every chapter of every published project and example runs, with every check and no frames.
       # `aula check` on a series skips draft: true; check a draft with --include-drafts.
       - run: |

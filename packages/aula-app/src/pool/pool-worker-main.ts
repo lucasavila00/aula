@@ -12,6 +12,8 @@
 // one time (`compileEngineModules`) and the G2P data that the page read one time (`g2pData`): the
 // engine of this worker loads with no download and no compile of its own.
 
+// oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
+import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { useEngineModules, useG2pData } from "@beff/aula-core/run";
 import { narratorsOf } from "@beff/aula-narration/narrator";
