@@ -15,6 +15,7 @@ const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
   words: text.split(" "),
   plain: text.split(" "),
+  readers: text.split(" ").map(() => ({ aula: false, phonon: false })),
   sentences: Uint32Array.of(0),
   sentencePause: 1,
   kind,

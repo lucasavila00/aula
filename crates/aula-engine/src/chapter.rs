@@ -794,6 +794,7 @@ impl Chapter {
         self.written.heading = texts.text;
         self.written.heading_spoken = texts.spoken;
         self.written.heading_plain = texts.plain;
+        self.written.heading_readers = texts.readers;
         self.written.metaphor = metaphor.to_string();
     }
 
@@ -874,7 +875,7 @@ impl Chapter {
         for (code, message, hint) in texts.problems {
             self.problem(code, message, &place, hint);
         }
-        let (text, spoken, plain) = (texts.text, texts.spoken, texts.plain);
+        let (text, spoken, plain, readers) = (texts.text, texts.spoken, texts.plain, texts.readers);
         let text = text.as_str();
         if text.trim().is_empty() {
             self.problem(
@@ -903,7 +904,7 @@ impl Chapter {
         // it: in the written text it is a mistake, also when it starts in the say before.
         let before = p.text();
         let inline = !has_inline_form(&before) && has_inline_form(&format!("{before} {text}"));
-        p.says.push(Say { place: place.clone(), text: text.to_string(), spoken, plain });
+        p.says.push(Say { place: place.clone(), text: text.to_string(), spoken, plain, readers });
         if inline {
             self.problem(
                 "say-inline-form",

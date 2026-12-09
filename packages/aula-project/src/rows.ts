@@ -22,7 +22,14 @@ import { Problems } from "./diagnostics.ts";
 export type { ScriptBeat };
 
 /** Placeholder text for a chapter outside `only` that did not load, so each chapter keeps its index. */
-const EMPTY: ChapterText = { heading: "", headingSpoken: "", headingPlain: [], metaphor: "", paragraphs: [] };
+const EMPTY: ChapterText = {
+  heading: "",
+  headingSpoken: "",
+  headingPlain: [],
+  headingReaders: [],
+  metaphor: "",
+  paragraphs: [],
+};
 
 /** One chapter on the narrator's clock: its full agent lines and its review beats. */
 export interface TimedChapter {

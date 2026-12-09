@@ -34,8 +34,11 @@ interface types {
   /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
   /// in misaki's inline form `[word](/phonemes/)`.
   /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
-  /// the words of a `{ say }` reading, else the written word.
-  record say { place: location, text: string, spoken: string, plain: list<string> }
+  /// the words of its `phonon` reading, else the written word. `readers` is, for each word of
+  /// `spoken`, the providers that have a reading for it (`pronounce` or the project lexicon).
+  record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<providers> }
+  /// The providers of voices (#1071): `aula` reads phonemes, `phonon` reads text.
+  flags providers { aula, phonon }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, timing: string, done: bool, say: u32 }
   /// What a prepared clip is: a video (with its sound), or a sound.
@@ -64,6 +67,8 @@ interface types {
     heading-spoken: string,
     /// The text that a voice that reads text speaks for each word of `heading-spoken`.
     heading-plain: list<string>,
+    /// The providers that have a reading for each word of `heading-spoken`.
+    heading-readers: list<providers>,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -93,7 +98,7 @@ interface host {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, note, chapter-text, embed-kind};
+  use types.{point, color, diagnostic, location, note, chapter-text, embed-kind, providers};
 
   /// One object on screen: its id (the same in every instant while it lives), the chapter line
   /// of the call that first showed it, its text as written (empty for a shape), the corners
@@ -659,12 +664,16 @@ interface engine {
   /// clock of the picture, in the silence of its wait. `frames` is its length in frames.
   record played-embed { path: string, image: option<string>, kind: embed-kind, start: u32, frames: u32 }
 
-  /// How the narrator reads a `pronounce` word: words, which misaki reads with aula's
-  /// lexicon (`{ say: "…" }`), or phonemes of Kokoro's token table (`{ phonemes: "…" }`).
+  /// How the voices of `aula` read a word: words, which misaki reads with aula's lexicon
+  /// (`{ say: "…" }`), or phonemes of Kokoro's token table (`{ phonemes: "…" }`).
   variant pronunciation { words(string), phonemes(string) }
-  /// One part of a `say` text: plain text (no reading), or one written word and its reading
+  /// The readings of one word, one for each provider (#1071). `aula`: the reading of the voices
+  /// of `aula`. `phonon`: the words that the voices of Phonon say (they read text). A provider
+  /// with no reading reads the word as written.
+  record word-readings { aula: option<pronunciation>, phonon: option<string> }
+  /// One part of a `say` text: plain text (no readings), or one written word and its readings
   /// (`pronounce`).
-  record say-part { text: string, reading: option<pronunciation> }
+  record say-part { text: string, reading: option<word-readings> }
   /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
   /// aula's lexicon gives it one reading. `unknown`: no dictionary has it, so eSpeak NG guesses
   /// its phonemes.
@@ -676,8 +685,8 @@ interface engine {
   /// One G2P pass of a text: its phonemes, and the words that went to eSpeak NG, in text order.
   record g2p-result { phonemes: string, unknowns: list<string> }
   /// One entry of the project lexicon (`defineProject({ lexicon })`): a written word and its
-  /// reading.
-  record lexicon-entry { word: string, reading: pronunciation }
+  /// readings.
+  record lexicon-entry { word: string, reading: word-readings }
 
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
@@ -813,10 +822,12 @@ interface engine {
   /// from the last sound of each sentence to the first sound of the next.
   ///
   /// A voice that reads text (not phonemes, #934) speaks `plain`: for word i, the words of its
-  /// `{ say }` reading, else the written word, after the rules of aula's lexicon (a unit, a
+  /// `phonon` reading, else the written word, after the rules of aula's lexicon (a unit, a
   /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
-  /// voice speaks each sentence in its own call.
-  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, sentences: list<u32>, sentence-pause: f64 }
+  /// voice speaks each sentence in its own call. `readers` is, for word i, the providers that
+  /// have a reading for it (`pronounce` or the project lexicon): `aula check` names a word with
+  /// no reading for the provider of the voice of the run.
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, readers: list<providers>, sentences: list<u32>, sentence-pause: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
@@ -900,8 +911,8 @@ interface engine {
     gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
   ) -> result<_, diagnostic>;
   /// The problems of a project lexicon, at `place` (the `defineProject` call): a key that is
-  /// not one word, a reading in words that is empty, and a reading in phonemes with a symbol
-  /// that is not in Kokoro's token table or with no phonemes.
+  /// not one word, a reading in words that is empty (of either provider), and an `aula` reading
+  /// in phonemes with a symbol that is not in Kokoro's token table or with no phonemes.
   check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` row with the same parts gives.

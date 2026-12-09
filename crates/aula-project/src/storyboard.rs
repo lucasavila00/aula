@@ -248,6 +248,7 @@ mod tests {
             heading: "Funding".into(),
             heading_spoken: "Funding".into(),
             heading_plain: aula_engine::words("Funding").into_iter().map(str::to_string).collect(),
+            heading_readers: Vec::new(),
             metaphor: "the sheet".into(),
             paragraphs,
         }
