@@ -74,7 +74,13 @@ export interface Platform {
   /** The network: the files of a Phonon voice (#934). */
   fetch(url: string): Promise<Response>;
   crypto: { readonly subtle?: SubtleCrypto };
+  /** The player's voice setting is kept here (#1024). An error of the storage goes up. */
+  localStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
 }
+
+/** The key of the player's voice setting in `localStorage`: one for the origin, so the setting
+ * holds for each video of the site (#1024). */
+const VOICE_KEY = "aula.voice";
 
 declare global {
   interface Window {
@@ -203,6 +209,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     isolated: platform.crossOriginIsolated,
     // Phonon runs only on an isolated page (#934, ADR 03): aula-voice is the fallback.
     voices: isolated ? allVoices : ["aula-voice"],
+    keptVoice: {
+      read: () => platform.localStorage.getItem(VOICE_KEY),
+      write: (forced) => {
+        if (forced === null) platform.localStorage.removeItem(VOICE_KEY);
+        else platform.localStorage.setItem(VOICE_KEY, forced);
+      },
+    },
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(
       (options) => new AudioContext(options),

@@ -18,7 +18,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import { type Voice, VOICE_INFO } from "@beff/aula-core";
+import { isVoice, type Voice, VOICE_INFO } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
 import { type BuildCapability, effectiveVoice, pageTitle, type VoiceChoice } from "@beff/aula-project";
 import { attempt } from "@beff/aula-project/pool";
@@ -47,6 +47,10 @@ export interface Services {
   /** The voices that this page can run (#934): each voice of the table on an isolated page, else
    * only aula-voice. */
   voices: readonly Voice[];
+  /** The player's voice setting as the browser keeps it (`localStorage`, #1024): null is "Use
+   * recommended". `read` gives the text that is kept, which can be a voice that this page cannot
+   * run. An error of the storage goes up. */
+  keptVoice: { read(): string | null; write(forced: Voice | null): void };
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
   frame(callback: (time: number) => void): void;
   audio: Capabilities<AudioCapability>["audio"];
@@ -122,10 +126,17 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   const page = new Page(document, () => services.renderer());
   /** The voice of the video that plays, for the bug report: null before its first build. */
   let voiceInUse: Voice | null = null;
-  /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
-   * recommended". */
+  /** The player's setting of the voice (#934), read once from the browser before the first build
+   * (#1024). A kept voice that this page cannot run is removed, and a toast says so. */
+  const kept = services.keptVoice.read();
+  const keptVoice = services.voices.find((voice) => voice === kept) ?? null;
+  if (kept !== null && keptVoice === null) {
+    services.keptVoice.write(null);
+    const name = isVoice(kept) ? VOICE_INFO[kept].name : kept;
+    page.toast(`The voice ${name} is not available here. The video uses its recommended voice.`);
+  }
   let voices: VoiceChoice = {
-    forced: null,
+    forced: keptVoice,
     runnable: services.voices,
   };
   const narrator = services.narrator(
@@ -149,6 +160,11 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     page.voiceSetting(voices);
     built.voices(voices, player.place());
   };
+  /** The viewer's pick in the dialog of the voices: the browser keeps it, and the build uses it. */
+  const choose = (forced: Voice | null): void => {
+    services.keptVoice.write(forced);
+    apply(forced);
+  };
   /** The pick of a voice whose files are not loaded yet, while they download. */
   let picking: AbortController | null = null;
   /** Stops the download of a pick, and its indicator. */
@@ -168,7 +184,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     const voice = effectiveVoice(recommended, { ...voices, forced });
     player.expect(voice);
     if (VOICES[voice].family === "aula-voice") {
-      apply(forced);
+      choose(forced);
       return;
     }
     const pick = new AbortController();
@@ -183,7 +199,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         page.toast(`The voice ${VOICE_INFO[voice].name} did not load: ${result.left.message}`);
         return;
       }
-      apply(forced);
+      choose(forced);
     });
   };
   page.voiceSetting(voices);

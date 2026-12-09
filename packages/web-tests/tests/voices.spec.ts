@@ -204,3 +204,82 @@ test("a change of voice while it plays: the picture stays, and the indicator on 
   await indicatorOnStage(page);
   await expect(canvas).toBeVisible();
 });
+
+// The browser keeps the player's voice setting (#1024): `localStorage`, one key for the origin.
+
+/** The key of the voice setting in `localStorage`. */
+const VOICE_KEY = "aula.voice";
+
+declare global {
+  interface Window {
+    /** The voice of each request of the build to the fake narrator. */
+    askedVoices: string[];
+  }
+}
+
+/** A fake narrator: it answers each request at once (silence), whatever the voice, and records
+ * the voice of each request in `window.askedVoices`. Playwright serializes it into the page: it
+ * uses nothing from this module. */
+function recordsVoices(): void {
+  window.askedVoices = [];
+  window.aulaNarrator = (port) => {
+    port.addEventListener(
+      "message",
+      ({
+        data: { id, kind, words, voice: asked },
+      }: MessageEvent<{ id: number; kind: string; words: string[]; voice: string }>) => {
+        window.askedVoices.push(asked);
+        const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+        const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
+        if (kind === "time") {
+          port.postMessage({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
+          return;
+        }
+        const sound = new Float32Array(samples);
+        port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
+      },
+    );
+    port.start();
+  };
+}
+
+/** The voice setting that the browser keeps: null when there is none. */
+const keptVoice = (page: Page) => page.evaluate((key) => localStorage.getItem(key), VOICE_KEY);
+
+test("a reload keeps the picked voice: the page builds the video one time, with that voice", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await fakeNarrator(page, recordsVoices);
+  // examples/voice-phonon recommends phonon/maeve.
+  await page.goto("/voice-phonon/");
+  await pick(page, "aula-voice (female)");
+  expect(await keptVoice(page)).toBe("aula-voice");
+  await page.reload();
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(playingVoice(page)).toHaveText("voice aula-voice");
+  // One build: the build asked for no voice but the kept one.
+  const asked = await page.evaluate(() => window.askedVoices);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(new Set(asked)).toEqual(new Set(["aula-voice"]));
+  await narrator(page);
+  await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
+});
+
+test("the picked voice holds for another video of the site", async ({ page }) => {
+  await fakeNarrator(page, recordsVoices);
+  await page.goto("/");
+  await pick(page, "aula-voice (female)");
+  await page.goto("/voice-phonon/");
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(playingVoice(page)).toHaveText("voice aula-voice");
+  await narrator(page);
+  await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
+});
+
+test('"Use recommended" removes the kept voice', async ({ page }) => {
+  await fakeNarrator(page, recordsVoices);
+  await page.goto("/");
+  await pick(page, "aula-voice (female)");
+  expect(await keptVoice(page)).toBe("aula-voice");
+  await pick(page, "Use recommended (aula-voice)");
+  expect(await keptVoice(page)).toBeNull();
+});

@@ -21,3 +21,24 @@ test("a page that is not isolated plays a project that recommends Phonon with au
   await expect(page.locator("select.voice")).toBeHidden();
   expect(phonon).toEqual([]);
 });
+
+test("a kept voice that the page cannot run: a toast says so, the video plays its recommended voice, and the key goes", async ({
+  page,
+}) => {
+  await fakeNarrator(page, fastNarrators, 50);
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("aula.voice", "phonon/hugh"));
+  await page.reload();
+  await expect(page.locator(".voice-toast")).toHaveText(
+    "The voice Hugh is not available here. The video uses its recommended voice.",
+  );
+  expect(await page.evaluate(() => localStorage.getItem("aula.voice"))).toBeNull();
+  await page.getByRole("button", { name: "Another Voice" }).click();
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("menuitem", { name: /^Narrator/ }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "Use recommended (Maeve)" }),
+  ).toHaveAttribute("aria-current", "true");
+});
