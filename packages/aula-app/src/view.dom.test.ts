@@ -14,7 +14,7 @@ import { Page } from "./view.ts";
 /** A store that keeps nothing: these tests change no setting. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 
-/** What the app gives the page: the store, and a voice edge that does nothing (these tests pick no voice). */
+/** The outside of the page: the store, and a voice that does nothing (these tests pick no voice). */
 const outside: Outside = {
   settings: store,
   prepare: () => Promise.resolve(),

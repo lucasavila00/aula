@@ -9,11 +9,12 @@ export interface WordNote {
   /** The written word, with no marks around it. */
   word: string;
   /** `ambiguous`: the context decides its reading, and aula's lexicon gives it one reading.
-   * `unknown`: no dictionary has it, so eSpeak NG guesses it. `phonemes`: its reading is in
-   * phonemes, and the voice of the run reads text (#934): it says the word as written. */
-  kind: UnclearKind | "phonemes";
-  /** The reading now: words for an ambiguous word, phonemes for an unknown word, the voice for a
-   * word with a reading in phonemes. */
+   * `unknown`: no dictionary has it, so eSpeak NG guesses it. `provider`: it has a reading for
+   * another provider of voices, but none for the provider of the voice of the run (#1071): that
+   * voice says the word as written. */
+  kind: UnclearKind | "provider";
+  /** The reading now: words for an ambiguous word, phonemes for an unknown word, and the
+   * provider with no reading (`aula` or `phonon`) for a `provider` note. */
   reading: string;
   /** The number of times that the narration has the word. */
   uses: number;
@@ -71,26 +72,28 @@ export function wordNotes(
 /** misaki's inline form of a word (`[word](/phonemes/)`): its written word. */
 const INLINE = /\[([^\]\s]+)\]\(\/[^/]*\/\)/;
 
-/** The notes of a run whose voice `voice` reads text (#934): one for each word with a reading in
- * phonemes (`pronounce` or the project lexicon, with `{ phonemes }`), at its first use. Such a
- * voice cannot speak phonemes: it says the written word. A reading in words (`{ say }`) has no
- * note: the voice says its words. */
-export function textVoiceNotes(
+/** The marks around a word, and a possessive `'s` at its end. */
+const MARKS = /^[^\p{L}\p{N}]+|(?:['’]s)?[^\p{L}\p{N}]*$/gu;
+
+/** The notes of a run whose voice is of `provider` (#1071): one for each word that has a reading
+ * (`pronounce` or the project lexicon) for another provider, but none for `provider`, at its
+ * first use. The voice of the run says that word as written. */
+export function providerNotes(
   script: readonly ScriptCue[][],
   only: readonly number[] | null,
-  voice: string,
+  provider: "aula" | "phonon",
 ): WordNote[] {
   const notes = new Map<string, WordNote>();
   script.forEach((cues, index) => {
     if (only !== null && !only.includes(index)) return;
     for (const cue of cues) {
       cue.words.forEach((spoken, i) => {
-        const written = INLINE.exec(spoken)?.[1];
-        // A reading in words: `plain` has its words, not the written word.
-        if (written === undefined || cue.plain[i] !== spoken.replace(INLINE, written)) return;
-        const note = notes.get(written);
+        const readers = cue.readers[i];
+        if (readers === undefined || readers[provider] || !(readers.aula || readers.phonon)) return;
+        const word = INLINE.exec(spoken)?.[1] ?? spoken.replace(MARKS, "");
+        const note = notes.get(word);
         if (note === undefined)
-          notes.set(written, { word: written, kind: "phonemes", reading: voice, uses: 1, place: cue.place ?? null });
+          notes.set(word, { word, kind: "provider", reading: provider, uses: 1, place: cue.place ?? null });
         else note.uses += 1;
       });
     }
@@ -98,13 +101,16 @@ export function textVoiceNotes(
   return [...notes.values()];
 }
 
+/** `word` as a key of an object in the source: as it is when it is a name, else in quotes. */
+const key = (word: string): string => (/^[A-Za-z_$][\w$]*$/.test(word) ? word : JSON.stringify(word));
+
 /** The line of one note in `aula check`. */
 export function noteLine(note: WordNote): string {
   const why =
     note.kind === "ambiguous"
       ? `the context decides its reading, and the lexicon says "${note.reading}"`
-      : note.kind === "phonemes"
-        ? `the voice ${note.reading} reads text: it says the word as written. Give { say: "…" }`
+      : note.kind === "provider"
+        ? `it has no ${note.reading} reading, so the voices of ${note.reading} say it as written. Give ${note.reading}: { ${key(note.word)}: { say: "…" } }`
         : `no dictionary has it, and eSpeak NG says /${note.reading}/`;
   const place = note.place ?? "the title";
   const uses = note.uses === 1 ? `1 use, at ${place}` : `${String(note.uses)} uses, the first at ${place}`;

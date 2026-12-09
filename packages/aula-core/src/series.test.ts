@@ -53,7 +53,7 @@ test("the videos come in the order of videos, with the nested series that hold t
 });
 
 test("the nearest series wins, a video's own value wins, and a value replaces as a whole", () => {
-  const lexicon = { Phonon: { say: "foe non" } };
+  const lexicon = { phonon: { Phonon: { say: "foe non" } } };
   const root = defineSeries({
     id: "root",
     title: "Root",
@@ -63,7 +63,7 @@ test("the nearest series wins, a video's own value wins, and a value replaces as
     lexicon,
     videos: [
       video("plain"),
-      video("voiced", { recommendedNarrator: "phonon/hugh", lexicon: { Aula: { say: "ow la" } } }),
+      video("voiced", { recommendedNarrator: "phonon/hugh", lexicon: { aula: { Aula: { say: "ow la" } } } }),
       defineSeries({
         id: "inner",
         title: "Inner",
@@ -81,7 +81,7 @@ test("the nearest series wins, a video's own value wins, and a value replaces as
   const voiced = of(root, "voiced");
   expect(voiced.recommendedNarrator).toBe("phonon/hugh");
   // Its own lexicon, whole: no word of the series.
-  expect(voiced.lexicon).toEqual({ Aula: { say: "ow la" } });
+  expect(voiced.lexicon).toEqual({ aula: { Aula: { say: "ow la" } } });
   expect(voiced.theme).toBe(theme);
   const nested = of(root, "nested");
   expect(nested.recommendedNarrator).toBe("aula-voice");

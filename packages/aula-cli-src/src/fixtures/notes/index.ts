@@ -9,6 +9,6 @@ export default defineProject({
   music: false,
   title: "Notes on Vello",
   theme,
-  lexicon: { Lottie: { phonemes: "lˈɒti" } },
+  lexicon: { aula: { Lottie: { phonemes: "lˈɒti" } } },
   chapters: [words, decided],
 });

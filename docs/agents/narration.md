@@ -11,7 +11,7 @@ aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled in
 The voice is a setting of the run, never of the project ([#934](https://github.com/lucasavila00/aula/issues/934)). `--voice <voice>` of a command, or the voice setting of the player, gives it. Else the video's `recommendedNarrator` gives it (its own, or the one of the nearest series above it), else it is aula-voice. The voices are in one table (`VOICES` of `@beff/aula-narration`): aula-voice, and the 25 English voices of [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) (`phonon/<name>`, for example `phonon/maeve`). `examples/voice-phonon/` recommends `phonon/maeve`.
 
 - **Phonon** runs on its WebAssembly runtime `phonon-tts` (pinned, with its SIMD build: Relaxed SIMD can give other bits on another CPU). Its inputs are constants (the q8 weights, the temperature 0.3 and a fixed seed), so a cue gives the same samples on each run and on each machine. Its files come from the host of aula's models, `https://lucasavila00.github.io/aula-models/phonon/<sha256>/<file>`, through the asset cache, as aula-voice's weight file does.
-- **It reads text, not phonemes.** It gets the plain words of a cue (`plain` of a script cue): a reading in words (`{ say }`) is in them, a reading in phonemes (`{ phonemes }`) is not. `aula check` with a Phonon voice gives a note for each word with a reading in phonemes.
+- **It reads text, not phonemes.** It gets the plain words of a cue (`plain` of a script cue): each word with its `phonon` reading, else the written word. The lexicon and `pronounce` give one reading for each provider (`aula` and `phonon`, [#1071](https://github.com/lucasavila00/aula/issues/1071)), and a `phonon` reading is words only (`{ say }`). `aula check` gives a note for each word that has a reading for the other provider but none for the provider of the voice of the run.
 - **One sentence for each call.** aula gives each sentence of a cue (`sentences` of a script cue) to Phonon in its own call, and joins the sounds. A sentence has at most 22 words (`CHUNK_WORDS`), so the runtime never cuts it; a longer one is the error `sentence-too-long` of `aula check`, at its `say`.
 - **Word times.** Phonon gives no durations. aula-voice speaks the same cue, and a time warp (DTW, `warp` of the engine) of the two sounds maps aula-voice's word starts to the Phonon sound. The start of each sentence is a fixed anchor. Refer to [ADR 03](../adr/03-voices.md).
 
@@ -97,15 +97,15 @@ Write the word as it is in the code: the narration says it with the lexicon. Whe
 Some words have more than one reading, and only the context tells which one: `GB`, `sin`, `3:00`, `v1.2.3`, `*`, `read`. The lexicon gives each word one reading. To give one word another reading in one place, use `pronounce` in the `say` template ([#482](https://github.com/lucasavila00/aula/issues/482)):
 
 ```ts
-say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
-say`Here ${pronounce("sin", { say: "sine" })} is a function.`,
-say`The base class is ${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })}.`,
+say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })}.`,
+say`Here ${pronounce("sin", { aula: { say: "sine" }, phonon: { say: "sine" } })} is a function.`,
+say`The base class is ${pronounce("Mobject", { aula: { phonemes: "ˈɛm ˈɒbʤɪkt" }, phonon: { say: "M object" } })}.`,
 ```
 
 - The first argument is the written word. The word times, `aula script`, `aula timeline`, the captions of the exported MP4, and the captions in the web player show it. The narrator speaks the reading. Accessibility subtitles (the captions of the exported MP4 and the player captions) show the written words in sync with the sound; they are not storyboard text drawn on the picture. The text of a `say` that is the title or a heading is also on the screen as the title card, the chapter card and the docked heading.
-- The second argument is the reading, and the narrator speaks it. `{ say: "…" }` is plain text: the lexicon and misaki read it. `{ phonemes: "…" }` is phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as the lexicon and `aula tokens` write them.
+- The second argument has one reading for each provider of voices, and each voice speaks the reading of its provider. A provider with no reading says the word as written. `aula` takes `{ say: "…" }` (plain text: the lexicon and misaki read it) or `{ phonemes: "…" }` (phonemes with misaki's symbols: `A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ, as the lexicon and `aula tokens` write them). `phonon` reads text, so it takes only `{ say: "…" }`.
 - The written part is one word: no space, no square bracket, and no letter or digit joined to it. A mark before or after it is correct (`(GB)`, `GB,`). Its word time covers all of the reading.
-- `aula check` gives an error when the written part is not one word, when a symbol of `phonemes` is not in Kokoro's token table, or when the reading has no phonemes. `pronounce` takes only `{ say }` or `{ phonemes }`, and a `say` takes no other `${…}`: the source still shows the words that the narrator speaks.
+- `aula check` gives an error when the written part is not one word, when a symbol of `phonemes` is not in Kokoro's token table, or when the `aula` reading has no phonemes. `pronounce` takes only the keys `aula` and `phonon`, and a `say` takes no other `${…}`: the source still shows the words that the narrator speaks.
 
 Use `pronounce` only for a word whose reading changes with the context. `pronounce` goes in a `say`, and a `say` can be a row, the `title` of `defineProject` or the `heading` of `defineChapter` ([#499](https://github.com/lucasavila00/aula/issues/499)). A plain string is the usual form of a title and of a heading. Use a `say` there only when a word needs `pronounce`:
 
@@ -114,14 +114,14 @@ import { defineChapter, defineProject, paragraph, pronounce, say } from "@beff/a
 
 const pipes = defineChapter({
   id: "why-lead-pipes-failed",
-  heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
+  heading: say`Why ${pronounce("lead", { aula: { say: "led" }, phonon: { say: "led" } })} pipes failed`,
   metaphor: "a pipe under a street",
   camera: "push-in",
-  rows: () => [paragraph(), say`The ${pronounce("lead", { say: "led" })} pipes are old.`],
+  rows: () => [paragraph(), say`The ${pronounce("lead", { aula: { say: "led" }, phonon: { say: "led" } })} pipes are old.`],
 });
 
 export default defineProject({
-  title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
+  title: say`The ${pronounce("GB", { aula: { say: "Great Britain" }, phonon: { say: "Great Britain" } })} story`,
   music: { seed: "the-gb-story" },
   chapters: [pipes],
 });
@@ -131,13 +131,13 @@ The title card shows "The GB story", and the narrator says "The Great Britain st
 
 A word that has one reading in the whole video goes in the [project lexicon](#the-project-lexicon). A word that is read badly in every video goes in the lexicon.
 
-How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the word times and the script use it, and the cards show it for the title and a heading. The spoken text (`spoken` of a say) is the written text with each `pronounce` word in misaki's inline form, `[word](/phonemes/)`. A reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The engine splits the spoken text of each `say` into words (`words` of `crates/aula-engine/src/text.rs`), and an inline form is a part of one word, also when its phonemes have spaces. These are the words of the script cue (`words`), and the narrator speaks them. So written word i and spoken word i are one pair, and `chapter-narration` puts start i on written word i. A heading has its two texts in the chapter text (`heading` and `headingSpoken`), made with the code of a `say` row (`header` of the engine). The title has its parts in the project (`titleParts`), and `narrationScript` makes its two texts. The words of the title cue and of a heading cue are the words of their spoken text. `checkTitle` of `@beff/aula` gives the problems of the title, and `aula check` calls it once for the project.
+How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the word times and the script use it, and the cards show it for the title and a heading. The spoken text (`spoken` of a say) is the written text with each `pronounce` word that has an `aula` reading in misaki's inline form, `[word](/phonemes/)`. A word with no `aula` reading stays as written, and misaki reads it in its context. The `phonon` readings go in `plain` of the say, one text for each word of the spoken text, and `readers` gives, for each word, the providers that have a reading. An `aula` reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The engine splits the spoken text of each `say` into words (`words` of `crates/aula-engine/src/text.rs`), and an inline form is a part of one word, also when its phonemes have spaces. These are the words of the script cue (`words`), and the narrator speaks them. So written word i and spoken word i are one pair, and `chapter-narration` puts start i on written word i. A heading has its two texts in the chapter text (`heading` and `headingSpoken`), made with the code of a `say` row (`header` of the engine). The title has its parts in the project (`titleParts`), and `narrationScript` makes its two texts. The words of the title cue and of a heading cue are the words of their spoken text. `checkTitle` of `@beff/aula` gives the problems of the title, and `aula check` calls it once for the project.
 
 Only `pronounce` and the project lexicon make the inline form. A `say` whose written text has the inline form (`[x](/y/)`) is an error of `aula check`: misaki would read `y` as phonemes and not say the text ([#492](https://github.com/lucasavila00/aula/issues/492)). Use `pronounce` to give a word a reading.
 
 ### The project lexicon
 
-Some words have one reading in all of one video, but a different reading in another video: the name `aula`, an API name (`Mobject`, `addUpdater`), a person's name, or an abbreviation that means one thing in this video (`GB` for Great Britain). Put these words in the `lexicon` of `defineProject`. Each key is a written word, and each value is a reading: `{ say: "…" }` (plain text, which goes through aula's lexicon and misaki) or `{ phonemes: "…" }` (phonemes of Kokoro's token table, as `aula tokens` shows them).
+Some words have one reading in all of one video, but a different reading in another video: the name `aula`, an API name (`Mobject`, `addUpdater`), a person's name, or an abbreviation that means one thing in this video (`GB` for Great Britain). Put these words in the `lexicon` of `defineProject`. It has one table for each provider of voices ([#1071](https://github.com/lucasavila00/aula/issues/1071)), and each voice uses the table of its provider. In a table, each key is a written word, and each value is a reading. The `aula` table takes `{ say: "…" }` (plain text, which goes through aula's lexicon and misaki) or `{ phonemes: "…" }` (phonemes of Kokoro's token table, as `aula tokens` shows them). The `phonon` table takes only `{ say: "…" }`: the Phonon voices read text. A provider with no reading for a word says the word as written.
 
 ```ts
 import { defineProject } from "@beff/aula";
@@ -149,9 +149,12 @@ export default defineProject({
   music: { seed: "inside-the-rust-engine" },
   theme,
   lexicon: {
-    ...lexicon, // the kit's words, for example the Manim API names
-    aula: { phonemes: "ˈWlə" }, // "OW-la"
-    GB: { say: "Great Britain" }, // in place of aula's reading, "gigabytes"
+    aula: {
+      ...lexicon.aula, // the kit's words, for example the Manim API names
+      aula: { phonemes: "ˈWlə" }, // "OW-la"
+      GB: { say: "Great Britain" }, // in place of aula's reading, "gigabytes"
+    },
+    phonon: { ...lexicon.phonon, aula: { say: "ow la" }, GB: { say: "Great Britain" } },
   },
   chapters,
 });
@@ -161,11 +164,11 @@ export default defineProject({
 - **The match.** It is the match of aula's lexicon: the whole word, with marks around it (`(aula)`, `“aula”`) and a possessive (`aula's`). The case must be the same. One exception: a key that starts with a lowercase letter also matches the word with a capital first letter, for the start of a sentence (`aula` matches `Aula`). `Mobject` does not match `mobject` or `Mobjects`, and `GB` does not match `gb`.
 - **The order.** For each word, the first that has it gives the reading: `pronounce` in the `say`, then the project lexicon, then aula's lexicon (its words and its rules), then misaki's dictionaries, and then eSpeak NG. The title and the headings have the same order.
 - **Titles and headings.** A word of the title or of a heading that has one reading in all of the video goes in the project lexicon, as for a `say` row ([#491](https://github.com/lucasavila00/aula/issues/491)). When the word must have another reading only there, write the title or the heading as a `say` with `pronounce` (refer to [A reading that depends on the context](#a-reading-that-depends-on-the-context)).
-- **Kits.** A kit exports a `lexicon` object next to its `theme` (refer to [Kits](./kits.md#lexicon)). A project spreads it into its own. A key that comes later in the object replaces the earlier one, as in any JavaScript object.
+- **Kits.** A kit exports a `lexicon` object next to its `theme`, with the same tables (refer to [Kits](./kits.md#lexicon)). A project spreads each table into its own table. A key that comes later in the object replaces the earlier one, as in any JavaScript object.
 - **The same in each place.** The CLI and the browser (`aula web`, a site) read the lexicon from the project module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
 - **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.
 
-`aula check` gives an error at the `defineProject` call when a key is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when a reading is not `{ say }` or `{ phonemes }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error. Test a reading with `aula check --json` (its notes).
+`aula check` gives an error at the `defineProject` call when a key of the lexicon is not `aula` or `phonon` (the flat lexicon of before #1071), when a key of a table is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when an `aula` reading is not `{ say }` or `{ phonemes }`, when a `phonon` reading is not `{ say }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error. Test a reading with `aula check --json` (its notes).
 
 ### Words whose reading is not clear
 
@@ -184,8 +187,14 @@ Each word has one note for the project, at its first use, with the number of its
 
 A word that `pronounce` or the project lexicon decides has no note. So to remove a note, give the word its reading:
 
-- In the project lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it: `Lottie: { phonemes: "lˈɒti" }`. This entry tells the next reader that a person, or an agent, decided the reading.
+- In the project lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it: `aula: { Lottie: { phonemes: "lˈɒti" } }`. This entry tells the next reader that a person, or an agent, decided the reading.
 - With `pronounce` at that use, when the reading changes with the context (`sin`, `3:00`, `*`).
+
+A word that has a reading for one provider, but none for the provider of the voice of the run, gets a note too: that voice says the word as written. The note names the provider and the key to add (`providerNotes` of `@beff/aula-project`):
+
+```
+note: "Felix": it has no phonon reading, so the voices of phonon say it as written. Give phonon: { Felix: { say: "…" } } (1 use, at chapters/names.ts:12)
+```
 
 The notes come from the narration script (`wordNotes` of `@beff/aula-project`). The engine reads the words of each cue (`words` of a script cue) as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
 

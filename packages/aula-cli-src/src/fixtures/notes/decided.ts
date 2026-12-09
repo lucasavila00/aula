@@ -8,7 +8,7 @@ export default defineChapter({
   rows: () => [
     paragraph(),
     // `pronounce` decides the two words, so they have no note here. `vello` has one.
-    say`${pronounce("Manim", { say: "man im" })} draws the ${pronounce("sin", { say: "sine" })} with vello.`,
+    say`${pronounce("Manim", { aula: { say: "man im" }, phonon: { say: "man im" } })} draws the ${pronounce("sin", { aula: { say: "sine" }, phonon: { say: "sine" } })} with vello.`,
     show`a circle fades in``25%`((s) => {
       s.play(m.FadeIn(m.Circle({ radius: 1 })));
     }),
