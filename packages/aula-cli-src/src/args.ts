@@ -22,7 +22,7 @@ interface Option {
   about: string;
 }
 
-const OPTIONS = {
+export const OPTIONS = {
   "--json": { about: "print the result as one JSON object" },
   "--video": {
     value: "<id>",
@@ -138,12 +138,12 @@ export const COMMANDS = {
 /** The name of a command. */
 export type CommandName = keyof typeof COMMANDS;
 
-const NAMES = Object.keys(COMMANDS) as CommandName[];
+const isCommand = (name: string): name is CommandName => Object.hasOwn(COMMANDS, name);
+const NAMES: readonly CommandName[] = Object.keys(COMMANDS).filter(isCommand);
 
 /** The names of the commands, in the order of the table. */
 export const commandNames = (): readonly CommandName[] => NAMES;
 
-const isCommand = (name: string): name is CommandName => (NAMES as readonly string[]).includes(name);
 const isOption = (name: string): name is OptionName => Object.hasOwn(OPTIONS, name);
 
 /** The parsed command line after the command. */
@@ -316,7 +316,8 @@ export function commandLine(argv: readonly string[]): CommandLine {
     return { kind: "version" };
   }
   const command = commandOf(first);
-  if (rest.includes("--help") || rest.includes("-h")) return { kind: "print", text: commandHelp(command), error: false };
+  if (rest.includes("--help") || rest.includes("-h"))
+    return { kind: "print", text: commandHelp(command), error: false };
   return { kind: "run", command, args: parseArgs(command, rest) };
 }
 

@@ -109,7 +109,8 @@ async function main(argv: readonly string[]): Promise<number> {
   const line = commandLine(argv);
   if (line.kind === "print") {
     // With no command, the list of the commands is an error: a call with nothing to do.
-    (line.error ? capabilities.log.err : capabilities.log.out)(line.text);
+    if (line.error) capabilities.log.err(line.text);
+    else capabilities.log.out(line.text);
     return line.error ? 1 : 0;
   }
   if (line.kind === "version") {

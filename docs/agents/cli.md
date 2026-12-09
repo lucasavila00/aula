@@ -1,6 +1,6 @@
 # CLI
 
-The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnpm aula help` prints the usage.
+The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aula help` (or `aula --help`) prints the list of the commands, and `aula <command> --help` (or `aula help <command>`) prints the arguments and the options of one command. `aula --version` prints the version of `@beff/aula-cli`. `aula` with no command prints the list on stderr and exits with code 1.
 
 ## Arguments
 
@@ -12,19 +12,30 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnp
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 
+The CLI reads the arguments of each command from one table in the code (`packages/aula-cli-src/src/args.ts`), so each argument error has one form, with the hint ``run `aula <command> --help` ``:
+
+| Error | Example |
+| --- | --- |
+| A missing argument | `error: missing <out>` |
+| An extra argument | `error: unexpected argument extra` |
+| An unknown option, long or short | `error: unknown option -j` |
+| An option two times | `error: --json is given two times` |
+| An option of another command | `error: aula check takes no --video` |
+| An option with no value | `error: missing <port> after --port` |
+
 Each command reads the video's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings do not change the exit code. An error stops `preview`; a warning is advice.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
-| [`check <folder> [<chapter> …] [--json] [--include-drafts] [--voice <voice>]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
-| [`timeline <folder> [<chapter>[:<line>] …] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
-| [`preview <folder> <out> [<chapter>[:<line>] …] [--video <id>] [--include-drafts] [--voice <voice>]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
-| [`export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
-| [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
-| [`site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
-| [`tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
+| [`aula check <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
+| [`aula timeline <folder> [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
+| [`aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--voice <voice>]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
+| [`aula export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
+| [`aula web <folder> [--port <port>] [--host <host>] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
+| [`aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
+| [`aula tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
 `check`, `timeline` and `preview` do not narrate: they time the moves on the clock of the narrator (`time`). `export` narrates in its run, and `aula web` in the browser. aula keeps no narration on disk. A `check` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
 

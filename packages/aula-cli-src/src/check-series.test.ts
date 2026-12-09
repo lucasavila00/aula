@@ -21,7 +21,8 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 import { checkRoot } from "./commands.ts";
-import { checkOptions, optionsOf, parse } from "./run.ts";
+import { parseArgs } from "./args.ts";
+import { checkOptions } from "./run.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
@@ -89,10 +90,10 @@ function jsonResults(out: string[]): { name: string; errors: number }[] {
     });
 }
 
-const checkArgs = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
+const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
 test("check options: required folder, chapters, --json, --include-drafts; . is the current folder", () => {
-  expect(() => checkArgs([])).toThrow("missing <folder>: the folder of an index.ts (a video or a series)");
+  expect(() => checkArgs([])).toThrow("missing <folder>");
   expect(checkArgs(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
   expect(checkArgs(["examples", "--json", "--include-drafts"])).toEqual({
     root: "/work/examples",

@@ -26,7 +26,7 @@ export function chapterIndex(names: readonly string[], name: string): number {
   rejectTitleChapter(name);
   const at = names.indexOf(name);
   if (at >= 0) return at;
-  throw wrongArgument(`No chapter '${name}': use one of [${chapterHintNames(names)}]`);
+  throw wrongArgument(`no chapter '${name}': use one of [${chapterHintNames(names)}]`);
 }
 
 /** The storyboard header: `# <title>`, then the project's storyboard. */
