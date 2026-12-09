@@ -5,19 +5,10 @@
 
 import parse from "../generated/parser.js";
 
-/** The narrator setting: "Use recommended", or a picked voice (`{ engine: "aula", language:
- * "en-gb", voice: "aula" }`, `{ engine: "phonon", language: "en-gb", voice: "hugh" }`). The player checks the engine and the voice: one that it
- * does not know is a voice that the page cannot run. */
-export type NarratorSetting = { _tag: "recommended" } | PickedNarrator;
-
-/** A picked voice of the narrator setting. */
-interface PickedNarrator {
-  _tag: "picked";
-  engine: string;
-  /** The language of the voice, lower case: `en-gb` or `en-us`. */
-  language: string;
-  voice: string;
-}
+/** The narrator setting: "Use recommended", or a picked voice by its id (`{ _tag: "picked",
+ * narrator: "phonon/hugh" }`, #1040). An id that is not in `NARRATORS` is not valid here
+ * (src/settings.ts). */
+export type NarratorSetting = { _tag: "recommended" } | { _tag: "picked"; narrator: string };
 
 /** The size of the captions. */
 export type CaptionSize = "small" | "medium" | "large";

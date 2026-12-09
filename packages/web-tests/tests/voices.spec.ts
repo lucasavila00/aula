@@ -229,12 +229,7 @@ test("a reload keeps the picked voice: the page builds the video one time, with 
   // examples/voice-phonon recommends phonon/maeve.
   await page.goto("/voice-phonon/");
   await pick(page, "aula-voice (female)");
-  expect(JSON.parse((await kept(page, NARRATOR_KEY)) ?? "null")).toEqual({
-    _tag: "picked",
-    engine: "aula",
-    language: "en-gb",
-    voice: "aula",
-  });
+  expect(JSON.parse((await kept(page, NARRATOR_KEY)) ?? "null")).toEqual({ _tag: "picked", narrator: "aula-voice" });
   await page.reload();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
@@ -320,7 +315,7 @@ test("the settings hold for another video of the site; a setting set back to its
 });
 
 // One page for the kept values that this player cannot use (#1035).
-test("a kept value that does not parse here: the setting is its default, and its key stays; a kept voice that this player does not know: a toast says so, and the key goes", async ({
+test("a kept value that does not parse here, or a voice id that is not in NARRATORS: the setting is its default, and its key stays", async ({
   page,
 }) => {
   await fakeNarrator(page, recordsVoices);
@@ -344,18 +339,15 @@ test("a kept value that does not parse here: the setting is its default, and its
   await expect(page.locator(".voice-toast")).toHaveText("");
   expect(await kept(page, NARRATOR_KEY)).toBe(newer);
   expect(await kept(page, CAPTIONS_KEY)).toBe(huge);
-  await test.step("a kept voice that this player does not know: a toast says so, the video plays its recommended voice, and the key goes", async () => {
-    await page.evaluate(
-      (key) => localStorage.setItem(key, '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"nobody"}'),
-      NARRATOR_KEY,
-    );
+  await test.step("a kept id that is not in NARRATORS: the video plays its recommended voice, with no toast, and the key stays", async () => {
+    /** A voice of a newer version. */
+    const unknown = '{"_tag":"picked","narrator":"phonon/nobody"}';
+    await page.evaluate(([key, text]) => localStorage.setItem(key ?? "", text ?? ""), [NARRATOR_KEY, unknown]);
     await page.reload();
-    await expect(page.locator(".voice-toast")).toHaveText(
-      "The voice nobody is not available here. The video uses its recommended voice.",
-    );
-    expect(await kept(page, NARRATOR_KEY)).toBeNull();
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
     await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
+    await expect(page.locator(".voice-toast")).toHaveText("");
+    expect(await kept(page, NARRATOR_KEY)).toBe(unknown);
     await narrator(page);
     await expect(voice(page, "Use recommended (Maeve)")).toHaveAttribute("aria-current", "true");
   });

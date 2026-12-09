@@ -1,15 +1,7 @@
 import { voices } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
-import {
-  asNarrator,
-  narratorSetting,
-  readSetting,
-  type Setting,
-  SETTINGS,
-  type SettingStore,
-  writeSetting,
-} from "./settings.ts";
+import { readSetting, type Setting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
 
 /** A store in memory, as `localStorage`. */
 const memory = (entries: Record<string, string> = {}): SettingStore & { entries: Map<string, string> } => {
@@ -33,36 +25,32 @@ const read = <T>(setting: Setting<T>, text: string): { value: T; kept: boolean }
   return { value, kept: store.entries.has(setting.key) };
 };
 
-test("the narrator parser takes the valid shapes, and ignores the fields that it does not know", () => {
+test("the narrator parser takes each id of NARRATORS, and ignores the fields that it does not know", () => {
   expect(read(SETTINGS.narrator, '{"_tag":"recommended"}')).toEqual({ value: { _tag: "recommended" }, kept: true });
-  expect(read(SETTINGS.narrator, '{"_tag":"picked","engine":"aula","language":"en-gb","voice":"aula"}')).toEqual({
-    value: { _tag: "picked", engine: "aula", language: "en-gb", voice: "aula" },
-    kept: true,
-  });
-  expect(
-    read(SETTINGS.narrator, '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"hugh","speed":2}').value,
-  ).toMatchObject({
+  for (const narrator of voices)
+    expect(read(SETTINGS.narrator, JSON.stringify({ _tag: "picked", narrator }))).toEqual({
+      value: { _tag: "picked", narrator },
+      kept: true,
+    });
+  expect(read(SETTINGS.narrator, '{"_tag":"picked","narrator":"phonon/hugh","speed":2}').value).toEqual({
     _tag: "picked",
-    engine: "phonon",
-    voice: "hugh",
-  });
-  // An engine or a voice that the player does not know parses: the page cannot run it.
-  expect(read(SETTINGS.narrator, '{"_tag":"picked","engine":"kokoro","language":"en-us","voice":"af"}').value).toEqual({
-    _tag: "picked",
-    engine: "kokoro",
-    language: "en-us",
-    voice: "af",
+    narrator: "phonon/hugh",
   });
 });
 
-test("a narrator value that does not parse here is the default, and its key stays", () => {
+test("a narrator value that does not parse here, or an id that is not in NARRATORS, is the default, and its key stays", () => {
   for (const text of [
     "{bad",
     "42",
     '"phonon/hugh"',
-    '{"engine":"phonon","voice":"hugh"}',
-    '{"_tag":"picked","engine":"phonon","voice":"hugh"}',
-    '{"_tag":"picked","engine":1,"voice":"hugh"}',
+    '{"narrator":"phonon/hugh"}',
+    '{"_tag":"picked"}',
+    '{"_tag":"picked","narrator":1}',
+    // An id that this player does not know: a voice of a newer version.
+    '{"_tag":"picked","narrator":"phonon/nobody"}',
+    '{"_tag":"picked","narrator":"kokoro/af"}',
+    // The shape of #1024 before #1040.
+    '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"hugh"}',
     // A `_tag` of a newer version.
     '{"_tag":"mixed","voices":["hugh"]}',
   ])
@@ -96,11 +84,9 @@ test("a setting with no key is its default; a write keeps it, and the default re
   expect(readSetting(store, SETTINGS.captions)).toEqual({ on: false, size: "medium" });
   writeSetting(store, SETTINGS.captions, { on: true, size: "medium" });
   expect(store.entries.size).toBe(0);
-  writeSetting(store, SETTINGS.narrator, narratorSetting("phonon/hugh"));
-  expect(store.getItem(SETTINGS.narrator.key)).toBe(
-    '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"hugh"}',
-  );
-  writeSetting(store, SETTINGS.narrator, narratorSetting(null));
+  writeSetting(store, SETTINGS.narrator, { _tag: "picked", narrator: "phonon/hugh" });
+  expect(store.getItem(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
+  writeSetting(store, SETTINGS.narrator, { _tag: "recommended" });
   expect(store.entries.size).toBe(0);
 });
 
@@ -112,18 +98,4 @@ test("an error of the storage goes up", () => {
     },
   };
   expect(() => writeSetting(store, SETTINGS.captions, { on: false, size: "large" })).toThrow("full");
-});
-
-test("each voice has a narrator setting that gives it back; an unknown engine or voice gives null", () => {
-  for (const voice of voices) {
-    const setting = narratorSetting(voice);
-    expect(setting._tag === "picked" && asNarrator(setting.engine, setting.language, setting.voice)).toBe(voice);
-  }
-  expect(narratorSetting(null)).toEqual({ _tag: "recommended" });
-  expect(narratorSetting("aula-voice")).toEqual({ _tag: "picked", engine: "aula", language: "en-gb", voice: "aula" });
-  expect(narratorSetting("phonon/zoey")).toMatchObject({ language: "en-us", voice: "zoey" });
-  expect(asNarrator("phonon", "en-gb", "nobody")).toBeNull();
-  expect(asNarrator("phonon", "en-us", "hugh")).toBeNull();
-  expect(asNarrator("aula", "en-gb", "other")).toBeNull();
-  expect(asNarrator("kokoro", "en-gb", "hugh")).toBeNull();
 });

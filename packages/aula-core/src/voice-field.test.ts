@@ -5,7 +5,7 @@
 import { expect, test } from "vitest";
 
 import { AulaError } from "./errors.ts";
-import { defineProject, voices } from "./index.ts";
+import { defineProject, isVoice, NARRATORS, type Narrator, voices } from "./index.ts";
 import { diagnosticOf, v8Frames } from "./run.ts";
 import { runUserCode } from "./user-code.ts";
 
@@ -20,6 +20,16 @@ test("the default voice is aula-voice", () => {
         .recommendedNarrator,
     ).toBe(voice);
   }
+});
+
+test("NARRATORS has the facts of each voice, and the type Narrator rejects an id that is not in it", () => {
+  const hugh: Narrator = "phonon/hugh";
+  expect(NARRATORS[hugh]).toMatchObject({ engine: "phonon", language: "en-gb", name: "Hugh", gender: "male" });
+  expect(NARRATORS["phonon/zoey"]).toMatchObject({ engine: "phonon", language: "en-us" });
+  expect(NARRATORS["aula-voice"]).toMatchObject({ engine: "aula", language: "en-gb" });
+  // @ts-expect-error "phonon/nobody" is not an id of NARRATORS.
+  const nobody: Narrator = "phonon/nobody";
+  expect(isVoice(nobody)).toBe(false);
 });
 
 /** A project of this file whose voice is "nope", and the frame of the line of its call. */
