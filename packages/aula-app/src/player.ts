@@ -315,8 +315,8 @@ function speechAt(current: Video, from: number): number {
 function readyFrom(current: Video, from: number): number {
   const end = readyAt(current, from);
   if (!current.picked) return end;
-  const next = current.chapters[chapterAt(current.chapters, from) + 1]?.start ?? current.duration;
-  const speech = speechAt(current, Math.max(from, Math.min(next, current.duration)));
+  const following = current.chapters[chapterAt(current.chapters, from) + 1]?.start ?? current.duration;
+  const speech = speechAt(current, Math.max(from, Math.min(following, current.duration)));
   return end >= Math.min(speech + BUFFER, current.duration) ? end : from;
 }
 
