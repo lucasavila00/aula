@@ -181,9 +181,16 @@ test.describe("on a phone, 360 × 740, with touch", () => {
     await test.step("one column, edge to edge; the player sticks to the top", async () => {
       const found = await oneColumn(page);
       expect(found.player).toMatchObject({ x: 0, width: 360 });
+      // The open Videos panel makes the page long enough to scroll the player past the top.
+      const videos = page.getByRole("button", { name: /^Videos/ });
+      await tap(videos);
+      await expect(videos).toHaveAttribute("aria-expanded", "true");
       await page.evaluate(() => window.scrollTo(0, 400));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
       await expect.poll(async () => (await box(player(page))).y).toBe(0);
       await page.evaluate(() => window.scrollTo(0, 0));
+      await tap(videos);
+      await expect(videos).toHaveAttribute("aria-expanded", "false");
     });
 
     await test.step("the controls are over the picture, 44 px or more; mute and the volume slider hide", async () => {
