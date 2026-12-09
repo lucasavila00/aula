@@ -1,9 +1,9 @@
 ---
 name: example-video
-description: Make or change one video or example of the aula repository with the aula method.
+description: Make a new video or example of the aula repository, or continue, change or polish one, with the aula method.
 ---
 
-Read `packages/aula-method/SKILL.md` and do its steps. This file adds only the rules of this repository.
+This skill wraps the two skills of `@beff/aula-method`. For a new video, follow the skill `aula-video-new` (`packages/aula-method/skills/aula-video-new/SKILL.md`). To continue, change or polish a video that exists, follow the skill `aula-video-improve` (`packages/aula-method/skills/aula-video-improve/SKILL.md`). This file adds only the rules of this repository.
 
 - Videos: a real video is `projects/<slug>/`. An example or a test fixture is `examples/<slug>/`. Each has the video module `index.ts`. List a video only in the `videos` of the `index.ts` of its series, `projects/index.ts` or `examples/index.ts`.
 - Kit: `packages/example-kit/` (the package `example-kit`). A video module gives its `theme` to `AulaVideo`. It keeps only generic parts. Add a component to the kit only when two videos use it. A part that only one video uses stays in the folder of that video.

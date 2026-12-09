@@ -2,7 +2,7 @@
   "name": "@beff/aula-method",
   "version": "0.19.2",
   "type": "module",
-  "description": "The aula method: one way to make a narrated explainer video with aula. SKILL.md has the production steps, RULES.md the rules for scripts, storyboards and pictures, REVIEW.md the review rubric, and `paragraph` the checks of the rules that a program can check.",
+  "description": "The aula method: one way to make a narrated explainer video with aula. the skills aula-video-new and aula-video-improve and METHOD.md have the production steps, RULES.md the rules for scripts, storyboards and pictures, REVIEW.md the review rubric, and `paragraph` the checks of the rules that a program can check.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -15,7 +15,8 @@
   "files": [
     "dist",
     "README.md",
-    "SKILL.md",
+    "METHOD.md",
+    "skills",
     "RULES.md",
     "REVIEW.md"
   ],

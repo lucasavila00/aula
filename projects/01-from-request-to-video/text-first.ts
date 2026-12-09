@@ -216,7 +216,7 @@ export default AulaChapter({
     return [
       paragraph`the writer writes each chapter as rows of text: paragraphs, say rows and show rows with a note.`({
         sources: [
-          "packages/aula-method/SKILL.md",
+          "packages/aula-method/METHOD.md",
           "examples/first-video-draft/double-the-side.ts",
           "docs/agents/chapters.md",
         ],
@@ -244,7 +244,7 @@ export default AulaChapter({
 
       paragraph`a show with no function is an open move: the writer writes no animation code yet.`({
         sources: [
-          "packages/aula-method/SKILL.md",
+          "packages/aula-method/METHOD.md",
           "examples/first-video-draft/double-the-side.ts",
           "docs/agents/chapters.md",
         ],
@@ -266,7 +266,7 @@ export default AulaChapter({
         sources: [
           "packages/aula-method/src/index.ts",
           "packages/aula-method/RULES.md",
-          "packages/aula-method/SKILL.md",
+          "packages/aula-method/METHOD.md",
           "docs/agents/kits.md",
         ],
       }),
@@ -371,7 +371,7 @@ export default AulaChapter({
 
       paragraph`a new reviewer reads only the printed script and timeline and the sources, edits nothing, and gives its findings to the writer.`(
         {
-          sources: ["packages/aula-method/SKILL.md", "packages/aula-method/REVIEW.md"],
+          sources: ["packages/aula-method/METHOD.md", "packages/aula-method/REVIEW.md"],
         },
       ),
       say`Then a new agent reviews the text. It reads only the output of the script and timeline commands, and the sources.`,
@@ -403,7 +403,7 @@ export default AulaChapter({
       ),
 
       paragraph`each round has a new reviewer; after three rounds that fail, the agent stops and reports the open findings to the person.`(
-        { sources: ["packages/aula-method/SKILL.md", "packages/aula-method/REVIEW.md"] },
+        { sources: ["packages/aula-method/METHOD.md", "packages/aula-method/REVIEW.md"] },
       ),
       say`Each round has a new reviewer, with no memory of the last one.`,
       show`a round count appears under the reviewer; the reviewer leaves and a new one comes in its place, the count goes to two, and the new reviewer sends a red finding mark to a tile``25%`(

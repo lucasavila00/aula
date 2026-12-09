@@ -1,6 +1,6 @@
 # Rules
 
-These are the rules of the aula method for scripts, storyboards and pictures. [SKILL.md](SKILL.md) gives the steps that use them. [REVIEW.md](REVIEW.md) gives what blocks a review.
+These are the rules of the aula method for scripts, storyboards and pictures. [METHOD.md](METHOD.md) gives the steps that use them. [REVIEW.md](REVIEW.md) gives what blocks a review.
 
 The narrator says every word. The picture has one job: it shows the **mechanism**. It shows what connects to what, what moves, what grows or drains, what blocks what, and what is bigger than what. A viewer with the sound off must be able to say what happens in each chapter. A video that puts the words of the narration on screen is a slideshow. It fails, also when its animation is good.
 
