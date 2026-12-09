@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
@@ -211,8 +212,12 @@ const media = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]
 
 // Outside CI it skips when ffmpeg or ffprobe is missing. In CI it always runs: the workflow
 // installs them, and a missing ffmpeg fails the test with "ffmpeg is not on the PATH".
-/** An input of ffmpeg that fails before its first frame. */
-const failingFrames = (): Promise<void> => Promise.reject(new Error("the frame cannot be drawn"));
+/** An input of ffmpeg that fails before its first frame, when ffmpeg already waits for it on its
+ * stdin: a SIGTERM alone does not stop ffmpeg there. */
+const failingFrames = async (): Promise<void> => {
+  await delay(200);
+  throw new Error("the frame cannot be drawn");
+};
 
 test.skipIf(!media && process.env["CI"] === undefined)(
   "when the input of ffmpeg throws, its error comes out and ffmpeg stops",

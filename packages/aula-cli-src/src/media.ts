@@ -29,7 +29,7 @@ export async function ffmpeg(capabilities: Capabilities<SpawnCapability>, args: 
 }
 
 /** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message.
- * When `input` throws, ffmpeg stops (`using`: SIGTERM) and the error of `input` comes out. */
+ * When `input` throws, ffmpeg stops and the error of `input` comes out. */
 export async function ffmpegFed(
   capabilities: Capabilities<SpawnCapability>,
   args: readonly string[],
@@ -57,7 +57,16 @@ export async function ffmpegFed(
   child.stdin.on("error", () => undefined);
   // ffmpeg can stop while the frames are still being drawn: the writes stop, and its exit has the
   // reason.
-  await input(child.stdin);
+  try {
+    await input(child.stdin);
+  } catch (error) {
+    // ffmpeg that waits on a read of its stdin does not stop on a SIGTERM alone: the end of its
+    // stdin wakes the read. The SIGTERM comes first, so ffmpeg takes that end as a stop and does
+    // not finish the output file.
+    child.kill();
+    child.stdin.destroy();
+    throw error;
+  }
   child.stdin.end();
   const failed = await exited;
   if (failed !== undefined) throw failed;
