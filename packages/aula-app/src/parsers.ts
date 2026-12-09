@@ -5,10 +5,14 @@
 
 import parse from "../generated/parser.js";
 
-/** The kept narrator: `{ engine: "aula", voice: "aula" }` or `{ engine: "phonon", voice: "hugh" }`.
- * The player checks the engine and the voice: one that it does not know is a voice that the page
- * cannot run. */
-export interface KeptNarrator {
+/** The narrator setting: "Use recommended", or a picked voice (`{ engine: "aula", voice: "aula" }`,
+ * `{ engine: "phonon", voice: "hugh" }`). The player checks the engine and the voice: one that it
+ * does not know is a voice that the page cannot run. */
+export type NarratorSetting = { _tag: "recommended" } | PickedNarrator;
+
+/** A picked voice of the narrator setting. */
+export interface PickedNarrator {
+  _tag: "picked";
   engine: string;
   voice: string;
 }
@@ -23,6 +27,6 @@ export interface KeptCaptions {
 }
 
 export const Parsers = parse.buildParsers<{
-  KeptNarrator: KeptNarrator;
+  NarratorSetting: NarratorSetting;
   KeptCaptions: KeptCaptions;
 }>();

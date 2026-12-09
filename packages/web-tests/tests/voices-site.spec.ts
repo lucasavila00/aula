@@ -27,7 +27,9 @@ test("a kept voice that the page cannot run: a toast says so, the video plays it
 }) => {
   await fakeNarrator(page, fastNarrators, 50);
   await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("aula.narrator", '{"engine":"phonon","voice":"hugh"}'));
+  await page.evaluate(() =>
+    localStorage.setItem("aula.narrator", '{"_tag":"picked","engine":"phonon","voice":"hugh"}'),
+  );
   await page.reload();
   await expect(page.locator(".voice-toast")).toHaveText(
     "The voice Hugh is not available here. The video uses its recommended voice.",

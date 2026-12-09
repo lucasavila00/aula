@@ -114,7 +114,7 @@ export class Page implements View {
   /** The size of the captions. */
   private size: CaptionSize = "medium";
   /** The setting that the menu shows, and the voice that the video recommends. */
-  private choice: VoiceChoice = { forced: null, runnable: [] };
+  private choice: VoiceChoice = { picked: null, runnable: [] };
   private recommended: Voice = "aula-voice";
   /** The toast of a voice that did not load (a pick in the menu): empty when none shows. */
   readonly voiceToast: HTMLElement;
@@ -122,7 +122,7 @@ export class Page implements View {
   /** The voice that speaks the video, in the build tag. */
   private voiceTag: HTMLElement | null = null;
   /** Called with the viewer's choice of a voice: null is "Use recommended". */
-  onVoice: (forced: Voice | null) => void = () => undefined;
+  onVoice: (picked: Voice | null) => void = () => undefined;
   /** Called with the captions after the viewer changes them. */
   onCaptions: (captions: KeptCaptions) => void = () => undefined;
   /** Called when the viewer cancels the load of a voice. */
@@ -206,11 +206,11 @@ export class Page implements View {
    * page can run: its name, its gender and its description. The row of the setting has
    * `aria-current`. The Narrator row of the menu shows the voice of the setting. */
   private paintVoices(): void {
-    const row = (forced: Voice | null, label: string, description: string): HTMLButtonElement => {
+    const row = (picked: Voice | null, label: string, description: string): HTMLButtonElement => {
       const button = this.document.createElement("button");
       button.type = "button";
-      button.dataset["voice"] = forced ?? "";
-      if (this.choice.forced === forced) button.ariaCurrent = "true";
+      button.dataset["voice"] = picked ?? "";
+      if (this.choice.picked === picked) button.ariaCurrent = "true";
       const name = this.document.createElement("span");
       name.className = "voice-name";
       name.textContent = label;
@@ -220,7 +220,7 @@ export class Page implements View {
       if (description !== "") {
         const text = this.document.createElement("span");
         text.className = "voice-description";
-        text.id = `voice-description-${forced ?? ""}`.replace("/", "-");
+        text.id = `voice-description-${picked ?? ""}`.replace("/", "-");
         text.textContent = description;
         button.setAttribute("aria-describedby", text.id);
         button.append(text);
@@ -258,7 +258,7 @@ export class Page implements View {
     // name of the voice. The word "recommended" is in the dialog, where there is room for it.
     this.rowValue(
       "narrator",
-      this.choice.forced === null ? `Auto · ${recommended}` : VOICE_INFO[this.choice.forced].name,
+      this.choice.picked === null ? `Auto · ${recommended}` : VOICE_INFO[this.choice.picked].name,
     );
   }
 

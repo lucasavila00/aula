@@ -1,12 +1,13 @@
 // The player's settings that the browser keeps (#1024): one key for each setting in the origin's
 // `localStorage`, so a setting holds for each video of the site. The app reads each one once, before
-// the first build, and writes it at each change. A setting at its default has no key. A kept value
-// that is not valid (bad JSON, or a shape that its Beff parser rejects) is removed, and the setting
-// is its default. An error of the storage goes up: nothing here catches it.
+// the first build, and writes it when the viewer changes it. A setting at its default has no key. A
+// kept value that is not valid here (bad JSON, or a shape that its Beff parser rejects, for example
+// from a newer version) is ignored: the setting is its default, and the key stays, so a newer player
+// still finds its value. An error of the storage goes up: nothing here catches it.
 
 import { type Voice, voices } from "@beff/aula-core";
 
-import { type KeptCaptions, type KeptNarrator, Parsers } from "./parsers.ts";
+import { type PickedNarrator, type KeptCaptions, type NarratorSetting, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -23,14 +24,14 @@ export interface Setting<T> {
  * The kept shapes are a public contract: they stay in the browsers of viewers across versions. A
  * change never gives an old key a new meaning. A new field is optional, and its absence means the
  * old behaviour; a new shape gets a new key (for example `aula.captions.v2`), and the old key is
- * then not read. */
+ * then not read. A value that this player cannot parse (a newer `_tag`, a newer shape) is ignored and
+ * kept: its key changes only when the viewer changes that setting. */
 export const SETTINGS = {
-  /** The voice: null is "Use recommended". */
   narrator: {
     key: "aula.narrator",
-    default: null,
-    parse: (value) => Parsers.KeptNarrator.safeParse(value),
-  } satisfies Setting<KeptNarrator | null>,
+    default: { _tag: "recommended" },
+    parse: (value) => Parsers.NarratorSetting.safeParse(value),
+  } satisfies Setting<NarratorSetting>,
   captions: {
     key: "aula.captions",
     default: { on: true, size: "medium" },
@@ -50,15 +51,13 @@ function json(text: string): unknown {
   }
 }
 
-/** The kept value of `setting`: its default when there is none, or when it is not valid (and then
- * its key goes). */
+/** The kept value of `setting`: its default when there is none, or when it is not valid here (and
+ * then its key stays). */
 export function readSetting<T>(store: SettingStore, setting: Setting<T>): T {
   const text = store.getItem(setting.key);
   if (text === null) return setting.default;
   const parsed = setting.parse(json(text));
-  if (parsed.success) return parsed.data;
-  store.removeItem(setting.key);
-  return setting.default;
+  return parsed.success ? parsed.data : setting.default;
 }
 
 /** Keeps `value` for `setting`: at its default, the key goes. */
@@ -68,17 +67,19 @@ export function writeSetting<T>(store: SettingStore, setting: Setting<T>, value:
   else store.setItem(setting.key, text);
 }
 
-/** The kept form of a voice, and back: the voice of a kept narrator, or null when the engine or the
- * voice is not one that this player knows. */
+/** The narrator setting of the player's setting of the voice (`VoiceChoice.picked`, where null is
+ * "Use recommended"), and back: the voice that a picked narrator names, or undefined when this
+ * player does not know its engine or its voice. */
 export const narrator = {
-  kept(voice: Voice): KeptNarrator {
-    return voice === "aula-voice"
-      ? { engine: "aula", voice: "aula" }
-      : { engine: "phonon", voice: voice.slice("phonon/".length) };
+  setting(picked: Voice | null): NarratorSetting {
+    if (picked === null) return { _tag: "recommended" };
+    return picked === "aula-voice"
+      ? { _tag: "picked", engine: "aula", voice: "aula" }
+      : { _tag: "picked", engine: "phonon", voice: picked.slice("phonon/".length) };
   },
-  voice(kept: KeptNarrator): Voice | null {
-    if (kept.engine === "aula") return kept.voice === "aula" ? "aula-voice" : null;
-    if (kept.engine === "phonon") return voices.find((voice) => voice === `phonon/${kept.voice}`) ?? null;
-    return null;
+  voice(picked: PickedNarrator): Voice | undefined {
+    if (picked.engine === "aula") return picked.voice === "aula" ? "aula-voice" : undefined;
+    if (picked.engine === "phonon") return voices.find((voice) => voice === `phonon/${picked.voice}`);
+    return undefined;
   },
 };
