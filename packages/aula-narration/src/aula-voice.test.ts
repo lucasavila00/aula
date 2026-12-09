@@ -102,8 +102,13 @@ describe("aula-voice", () => {
     const cue = { plain: split(text), ...pace };
     expect(await narrator.time(split(text), cue)).toEqual(timingOf(speech));
     const calls = model.calls.length;
-    expect((await narrator.speak(split(text), cue)).samples).toEqual(speech.samples);
+    const spoken = await narrator.speak(split(text), cue);
+    expect(spoken.samples).toEqual(speech.samples);
     expect(model.calls.length).toBe(calls);
+    // A caller may transfer the samples to another thread: the kept speech stays whole.
+    structuredClone(spoken.samples.buffer, { transfer: [spoken.samples.buffer] });
+    expect(await narrator.time(split(text), cue)).toEqual(timingOf(speech));
+    expect((await narrator.speak(split(text), cue)).samples).toEqual(speech.samples);
     const checked = await tryTimeAulaVoice(
       runStorageCapabilities(processRunStorage),
       { model: fakeModel(), phonemize },
