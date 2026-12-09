@@ -3726,9 +3726,9 @@ export type CameraMode = "push-in" | "drift" | "breathe" | "off";
 
 /** The fields of `defineChapter`: one chapter of a project. */
 export interface ChapterFields {
-  /** The id of the chapter: a URL-safe slug (lowercase letters, digits and `-`), unique in its
-   * project. The chapter name of the commands is `NN-<id>`. The author owns it: aula never makes
-   * or changes an id. */
+  /** The id of the chapter: lowercase letters and digits, in words joined by one `-`, unique in
+   * its project, and not `title` (the name of the title card). It is the chapter name of the
+   * commands. aula never makes or changes an id. */
   id: string;
   /** The `##` heading, spoken first: a plain string (the usual form), or a ``say`…` `` when a word
    * needs `pronounce`. The cards show the written text, and the narrator speaks the reading. */
@@ -3761,6 +3761,19 @@ export interface ChapterDefinition extends Readonly<Omit<ChapterFields, "heading
 export function defineChapter(fields: ChapterFields): ChapterDefinition {
   const call = new Error("defineChapter");
   checkId("defineChapter", fields.id, call);
+  if (fields.id === TITLE_ID) {
+    throw new AulaError(
+      {
+        severity: "error",
+        code: "id-invalid",
+        message: `defineChapter: the id "${TITLE_ID}" is the name of the title card`,
+        hint: "give the chapter another id",
+        stack: [],
+        related: [],
+      },
+      call,
+    );
+  }
   const heading = spokenField("defineChapter", "heading", fields.heading, call);
   return { ...fields, heading: heading.text, headingParts: heading.parts, headingCall: heading.call, call };
 }
@@ -3799,7 +3812,11 @@ type SeriesField = (typeof SERIES_FIELDS)[number];
 /** An id: lowercase letters and digits, in words joined by one `-`. */
 const ID_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Throws `id-invalid` at the define call `call` when `id` is not a URL-safe slug. */
+/** The name of the title card in the commands: no chapter has this id. */
+const TITLE_ID = "title";
+
+/** Throws `id-invalid` at the define call `call` when `id` is not lowercase letters and digits,
+ * in words joined by one `-`. */
 function checkId(name: string, id: unknown, call: Error): void {
   if (typeof id === "string" && ID_SLUG.test(id)) return;
   throw new AulaError(
@@ -3809,8 +3826,8 @@ function checkId(name: string, id: unknown, call: Error): void {
       message:
         id === undefined
           ? `${name}: the id is required`
-          : `${name}: the id ${JSON.stringify(id)} is not a URL-safe slug`,
-      hint: 'give an id of lowercase letters, digits and "-", for example id: "bank-funding"; the author owns it',
+          : `${name}: the id ${JSON.stringify(id)} is not lowercase letters and digits, in words joined by one "-"`,
+      hint: 'give an id of lowercase letters and digits, in words joined by one "-", for example id: "bank-funding"',
       stack: [],
       related: [],
     },
@@ -3853,9 +3870,9 @@ const isChapter = (v: unknown): v is ChapterDefinition =>
 
 /** The fields of `defineProject`: one project. */
 export interface ProjectFields {
-  /** The id of the video: a URL-safe slug (lowercase letters, digits and `-`). It is the name of
-   * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. The author
-   * owns it, and its URL stays while it stays: aula never makes or changes an id. */
+  /** The id of the video: lowercase letters and digits, in words joined by one `-`. It is the name of
+   * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
+   * makes or changes an id. */
   id: string;
   /** The project title: the title card (chapter 0). Only a display string for people: aula derives
    * nothing from it.
@@ -4047,15 +4064,14 @@ export function isProjectDefinition(v: unknown): v is ProjectDefinition {
 
 /** The fields of `defineSeries`: a group of videos, with one look and one voice. */
 export interface SeriesFields {
-  /** The id of the series: a URL-safe slug (lowercase letters, digits and `-`), unique among its
-   * siblings. The author owns it. */
+  /** The id of the series: lowercase letters and digits, in words joined by one `-`. It is unique
+   * among the series of one `videos` list. */
   id: string;
   /** The site title (the root series) or the heading of the section (a nested series): a plain
    * string, for people. */
   title: string;
-  /** The videos (`defineProject` values) and the nested series (`defineSeries` values), in
-   * order. */
-  sections: readonly (ProjectDefinition | SeriesDefinition)[];
+  /** Videos and nested series, in order. */
+  videos: readonly (ProjectDefinition | SeriesDefinition)[];
   /** The voice of its videos that give none (`defineProject({ recommendedNarrator })`). */
   recommendedNarrator?: Voice;
   /** The theme of its videos that give none. */
@@ -4076,10 +4092,10 @@ export interface SeriesDefinition extends Readonly<SeriesFields> {
   readonly call: Error;
 }
 
-const SERIES_KEYS = new Set(["id", "title", "sections", ...SERIES_FIELDS]);
+const SERIES_KEYS = new Set(["id", "title", "videos", ...SERIES_FIELDS]);
 
-/** `export default defineSeries({ id, title, sections, … })`: a group of videos, in the `index.ts`
- * of its folder. Each entry of `sections` is a video or a nested series. A video uses each field of
+/** `export default defineSeries({ id, title, videos, … })`: a group of videos, in the `index.ts`
+ * of its folder. Each entry of `videos` is a video or a nested series. A video uses each field of
  * `SERIES_FIELDS` that it does not give itself from the nearest series above it that gives it: the
  * whole value, with no merge. Makes no engine call. */
 export function defineSeries(fields: SeriesFields): SeriesDefinition {
@@ -4096,19 +4112,20 @@ export function defineSeries(fields: SeriesFields): SeriesDefinition {
       );
     }
   }
-  const sections: unknown = fields.sections;
-  if (!Array.isArray(sections) || sections.length === 0) {
-    fault("defineSeries: sections must be a list of videos and series", "sections: [firstVideo, otherSeries]");
+  const videosOrSeries: unknown = fields.videos;
+  if (!Array.isArray(videosOrSeries) || videosOrSeries.length === 0) {
+    fault("defineSeries: videos must be a list of videos and series", "videos: [firstVideo, otherSeries]");
   }
-  const items = (sections as readonly unknown[]).map((entry, i) => {
-    if (isProjectDefinition(entry)) return { id: entry.id, title: entry.title };
+  // seriesVideos checks the ids of the videos across the whole tree; here, the nested series.
+  const series = (videosOrSeries as readonly unknown[]).map((entry, i) => {
+    if (isProjectDefinition(entry)) return undefined;
     if (isSeriesDefinition(entry)) return { id: entry.id, title: entry.title };
     return fault(
-      `defineSeries: sections[${String(i)}] is not made by defineProject or defineSeries`,
+      `defineSeries: videos[${String(i)}] is not made by defineProject or defineSeries`,
       "import the default export of the index.ts of the video or of the series",
     );
   });
-  checkUnique("defineSeries", "sections", items, call);
+  checkUnique("defineSeries", "series", series, call);
   checkFonts("defineSeries", fields.fonts);
   checkVoice("defineSeries", fields.recommendedNarrator, call);
   // A path of a font starts at the file of this call, also when a video of another folder uses it.
@@ -4136,7 +4153,7 @@ export interface SeriesVideo {
   sections: readonly SeriesSection[];
 }
 
-/** The videos of `root` (the default export of an `index.ts`), in the order of `sections`, and
+/** The videos of `root` (the default export of an `index.ts`), in the order of `videos`, and
  * its title. A video alone is a list of one, with only its own fields. Two videos with one id, or
  * the same video two times, throw `id-duplicate` at the defineProject call of the second. */
 export function seriesVideos(root: ProjectDefinition | SeriesDefinition): {
@@ -4155,7 +4172,7 @@ export function seriesVideos(root: ProjectDefinition | SeriesDefinition): {
     for (const field of SERIES_FIELDS) {
       if (series[field] !== undefined) Object.assign(here, { [field]: series[field] });
     }
-    for (const entry of series.sections) {
+    for (const entry of series.videos) {
       if (isSeriesDefinition(entry)) {
         visit(entry, here, [...headings, { id: entry.id, title: entry.title }]);
         continue;

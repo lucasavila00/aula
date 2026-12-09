@@ -7,5 +7,5 @@ import insideTheRustEngine from "./03-inside-the-rust-engine/index.ts";
 export default defineSeries({
   id: "aula-videos",
   title: "Aula videos",
-  sections: [fromRequestToVideo, fromChapterModuleToVideo, insideTheRustEngine],
+  videos: [fromRequestToVideo, fromChapterModuleToVideo, insideTheRustEngine],
 });

@@ -59,16 +59,16 @@ One click builds and plays the video in the page:
 
 ## The order of the videos
 
-The `index.ts` of the folder gives the videos and their order. A series lists everything it plays: it imports each video and each nested series, and puts them in `sections`. The page makes the numbers.
+The `index.ts` of the folder gives the videos and their order. A series lists everything it plays: it imports each video and each nested series, and puts them in `videos`. The page makes the numbers.
 
 ```ts
 // course/index.ts
 import { defineSeries } from "@beff/aula";
 import startHere from "./start-here/index.ts";
-import basics from "./basics/index.ts"; // defineSeries({ id: "basics", title: "Basics", sections: [rows, moves] })
+import basics from "./basics/index.ts"; // defineSeries({ id: "basics", title: "Basics", videos: [rows, moves] })
 import extras from "./extras/index.ts";
 
-export default defineSeries({ id: "course", title: "A Course", sections: [startHere, basics, extras] });
+export default defineSeries({ id: "course", title: "A Course", videos: [startHere, basics, extras] });
 ```
 
 ```
@@ -80,8 +80,8 @@ BASICS
 4. Extras
 ```
 
-- **Order.** The order of `sections` is the order of the list. No folder name and no file name changes it.
-- **Name.** The name of a video is its `id` (`defineProject({ id })`): a URL-safe slug, lowercase letters, digits and `-`. It is the URL of the video and its name in `aula check` and `--video`. Two videos of one series with one id are an error that names both ids and both titles. One video two times in a series is an error too. The title is a display string: titles can repeat.
+- **Order.** The order of `videos` is the order of the list. No folder name and no file name changes it.
+- **Name.** The name of a video is its `id` (`defineProject({ id })`): lowercase letters and digits, in words joined by one `-`. It is the URL of the video and its name in `aula check` and `--video`. Two videos of one series with one id are an error that names both ids and both titles. One video two times in a series is an error too. The title is a display string: titles can repeat.
 - **Sections.** A nested series is a section: its `title` is the heading, and its videos come under it. A series in a series is indented a little more.
 - **Numbers.** The number of a video is its place in the whole list. It continues across the sections. Do not write a number in the title: the page adds it.
 - **Ids in the list.** The list shows the id of each video under its title, in small text.
@@ -139,7 +139,7 @@ A narrator can use WebAssembly threads only in a cross-origin isolated page (`cr
 
 ## A site
 
-`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists the videos of `projects/index.ts`, in the [order of its `sections`](#the-order-of-the-videos). A new real video is on the page after it is added to `projects/index.ts`. The examples of `examples/` are not on the page.
+`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists the videos of `projects/index.ts`, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on the page after it is added to `projects/index.ts`. The examples of `examples/` are not on the page.
 
 Only the output folder as a whole is the output. Its files and names can change (for example #956 moved the narrator weight file and the stems to their hosts). Deploy or host that folder; do not depend on a particular file name inside it. The page title is the title of the root `index.ts`. With `--base`, the command sets the `<base>` of the page. No raw `.ts` source tree is copied.
 

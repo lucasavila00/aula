@@ -501,7 +501,7 @@ export class Page implements View {
       this.paintBar(this.share);
     }).observe(this.seekBar);
     this.nextButton.addEventListener("click", () => {
-      const name = this.nextButton.dataset["name"];
+      const name = this.nextButton.dataset["id"];
       if (name === undefined) return;
       this.onViewerChoice(name);
       this.pick(name, true);
@@ -797,7 +797,7 @@ export class Page implements View {
       "aria-label",
       playback === "playing" || playback === "starting" ? "Pause" : "Play",
     );
-    this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["name"] === undefined);
+    this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] === undefined);
     this.caption(moment.caption);
   }
 
@@ -815,14 +815,14 @@ export class Page implements View {
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
   private nextVideo(): void {
-    const at = this.listed.findIndex((video) => video.name === this.selected);
+    const at = this.listed.findIndex((video) => video.id === this.selected);
     const next = at < 0 ? undefined : this.listed[at + 1];
     if (next === undefined) {
-      this.nextButton.removeAttribute("data-name");
+      this.nextButton.removeAttribute("data-id");
       this.writes.hidden(this.nextButton, true);
       return;
     }
-    this.nextButton.dataset["name"] = next.name;
+    this.nextButton.dataset["id"] = next.id;
     this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
   }
 
@@ -852,28 +852,28 @@ export class Page implements View {
     };
     const buttons = videos.map((video, index) => {
       const button = element("button");
-      button.dataset["name"] = video.name;
+      button.dataset["id"] = video.id;
       if (videos.length > 1) {
         const number = element("span", "number");
         number.textContent = `${String(index + 1)}.`;
         button.append(number, " ");
       }
       button.append(video.title);
-      button.classList.toggle("on", video.name === this.selected);
+      button.classList.toggle("on", video.id === this.selected);
       return button;
     });
     this.select = (button, play) => {
-      this.selected = button.dataset["name"] ?? null;
+      this.selected = button.dataset["id"] ?? null;
       for (const other of buttons) other.classList.toggle("on", other === button);
       this.playButton.disabled = false;
       this.seekBar.disabled = false;
       this.nextVideo();
-      choose(button.dataset["name"] ?? "", play);
+      choose(button.dataset["id"] ?? "", play);
     };
     for (const button of buttons) {
       button.addEventListener("click", () => {
-        this.onViewerChoice(button.dataset["name"] ?? "");
-        if (button.dataset["name"] === this.selected) this.play();
+        this.onViewerChoice(button.dataset["id"] ?? "");
+        if (button.dataset["id"] === this.selected) this.play();
         else this.select(button, true);
       });
     }
@@ -888,7 +888,7 @@ export class Page implements View {
       // and its title.
       const id = element("span", "id");
       id.setAttribute("aria-hidden", "true");
-      id.textContent = button.dataset["name"] ?? "";
+      id.textContent = button.dataset["id"] ?? "";
       button.append(id);
       item.append(button);
       const sections = videos[index]?.sections ?? [];
@@ -919,7 +919,7 @@ export class Page implements View {
   /** Chooses the video `name` of the list, to play or paused at 0:00. */
   pick(name: string, play: boolean): void {
     for (const button of find(this.document, "nav", HTMLElement).querySelectorAll(":scope > ol button")) {
-      if (button instanceof HTMLButtonElement && button.dataset["name"] === name) this.select(button, play);
+      if (button instanceof HTMLButtonElement && button.dataset["id"] === name) this.select(button, play);
     }
   }
 

@@ -501,7 +501,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 
 | Field | What it gives |
 | --- | --- |
-| `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. A URL-safe slug: lowercase letters, digits and `-`, such as `"first-video"`. A missing or bad id is an error at the `defineProject` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
+| `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. Lowercase letters and digits, in words joined by one `-`, such as `"first-video"`. A missing or bad id is an error at the `defineProject` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
 | `music` | Required. The music bed under the narration: `{ seed: "…" }` for aula's music, or `false` for no music. Refer to [Narration](./narration.md#the-music-bed). |
 | `title` | A display string only: aula derives no name from it, and titles can repeat. The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
@@ -511,7 +511,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 | `fonts` | The font files of the project: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-projects). |
 | `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is aula-voice. A project has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
-| `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`defineChapter({ id, … })`), a URL-safe slug; two chapters of one video with one id are an error that names both. |
+| `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`defineChapter({ id, … })`): the chapter name of the commands, with the rule of the video id, and not `title`. Two chapters of one video with one id are an error that names both. |
 
 ```ts
 export default defineProject({
@@ -588,7 +588,7 @@ A text keeps the fonts that were set when it was made. The fonts of the project 
 
 ## A series: `defineSeries`
 
-A group of videos is a series, with one voice and one look. Its `index.ts` has `export default defineSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `sections`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
+A group of videos is a series, with one voice and one look. Its `index.ts` has `export default defineSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
 
 ```ts
 import { defineSeries } from "@beff/aula";
@@ -599,15 +599,15 @@ export default defineSeries({
   id: "course",
   title: "A Course",
   recommendedNarrator: "phonon/maeve",
-  sections: [startHere, nextSteps],
+  videos: [startHere, nextSteps],
 });
 ```
 
 | Field | What it gives |
 | --- | --- |
-| `id` | Required. A URL-safe slug, as the `id` of a video. Two sections of one series with one id are an error that names both. |
+| `id` | Required. The same rule as the `id` of a video. Two series of one `videos` list with one id are an error that names both. |
 | `title` | Required. The title of the site, or the heading of the section. A display string only. |
-| `sections` | Required. The videos and the series of the series, in order: default exports of `defineProject` and `defineSeries`. |
+| `videos` | Required. Videos and nested series, in order: default exports of `defineProject` and `defineSeries`. |
 | `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon` | Optional. The same fields as `defineProject`. A string `path` of `fonts` starts at the folder of the series file. |
 
 A video uses each of these five fields that it gives itself. For each other one, it uses the value of the nearest series above it that gives it, as a whole value: there is no merge (a video with its own `lexicon` gets no word of the series lexicon). A video that a command runs from its own folder uses only its own fields. Two videos of one series with one id, or one video two times, are an error.

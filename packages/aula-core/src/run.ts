@@ -101,9 +101,10 @@ export { loadTex } from "./tex.ts";
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";
 
-/** The chapter names of a project in narration order: the title card, then `NN-<id>`. */
+/** The chapter names of a project in narration order: the title card, then the id of each
+ * chapter. */
 export function chapterNames(project: Pick<ProjectDefinition, "chapters">): string[] {
-  return [TITLE, ...project.chapters.map((c, i) => `${String(i + 1).padStart(2, "0")}-${c.id}`)];
+  return [TITLE, ...project.chapters.map((c) => c.id)];
 }
 
 /** The hint of a wrong name: `tsc` names the name and its line. */

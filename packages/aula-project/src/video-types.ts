@@ -13,7 +13,7 @@ export type { Subtitle };
 /** One video the page lists: a project. */
 export interface Video {
   /** Its id (`defineProject({ id })`): its URL. */
-  name: string;
+  id: string;
   title: string;
   /** The nested series that hold it, from the root down: the headings of its sections. */
   sections: SeriesSection[];

@@ -115,7 +115,7 @@ test("bundle.json has the workspace, the site's title, the videos and the media 
       title: string;
       code: string;
       map: string;
-      videos: { name: string; title: string; sections: { id: string; title: string }[] }[];
+      videos: { id: string; title: string; sections: { id: string; title: string }[] }[];
       media: string[];
     };
   } = await response.json();
@@ -127,12 +127,12 @@ test("bundle.json has the workspace, the site's title, the videos and the media 
   expect(bundle.code.length).toBeGreaterThan(0);
   expect(bundle.map.length).toBeGreaterThan(0);
   expect(bundle.videos).toContainEqual({
-    name: "start-here",
+    id: "start-here",
     title: "Start Here",
     sections: [{ id: "series", title: "Series" }],
   });
   // A draft project is not in the site.
-  expect(bundle.videos.some((video) => video.name === "wip")).toBe(false);
+  expect(bundle.videos.some((video) => video.id === "wip")).toBe(false);
   expect(bundle.media).toContain("embed-clip/clips/demo.mp4");
   expect(bundle.media).toContain(LOGO);
   for (const file of bundle.media) {

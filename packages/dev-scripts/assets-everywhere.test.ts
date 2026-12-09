@@ -99,7 +99,7 @@ test(
     };
     const loaded = await loadBuiltProjects(bundled.right.bundle, workspaceHost(bundleFrames, media), loader, player);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-    const opened = loaded.right.projects.find((video) => video.name === VIDEO);
+    const opened = loaded.right.projects.find((video) => video.id === VIDEO);
     if (opened === undefined) throw new Error("the bundle has no project");
     narrations.forEach((narration, index) => {
       const drawn = opened.render(index, narration);

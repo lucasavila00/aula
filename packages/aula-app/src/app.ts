@@ -303,7 +303,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   function retitle(): void {
     if (siteTitle === null || state.kind !== "open" || state.list.kind !== "listed") return;
     const name = router.current();
-    document.title = pageTitle(siteTitle, state.list.videos.find((video) => video.name === name) ?? null);
+    document.title = pageTitle(siteTitle, state.list.videos.find((video) => video.id === name) ?? null);
   }
   /** Lists the videos: from `bundle.json`, so the list shows at once, without waiting for the
    * engine. When it has diagnostics, the build lists them. */
@@ -341,7 +341,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       if (state.kind !== "open" || state.list.kind !== "listed") return;
       const { videos } = state.list;
       const name = urls.current();
-      const target = videos.some((video) => video.name === name) ? name : videos[0]?.name;
+      const target = videos.some((video) => video.id === name) ? name : videos[0]?.id;
       if (target === undefined || target === null) return;
       if (state.chosen.kind === "chosen" && state.chosen.name === target) return;
       page.pick(target, false);

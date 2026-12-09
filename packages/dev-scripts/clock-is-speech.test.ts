@@ -11,41 +11,27 @@
 // release files there). It runs the model. `pnpm test` runs it with the narration tests, after
 // fetch-assets.ts.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript } from "@beff/aula-core/text";
+import { seriesVideos } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
 import { joinChapter, type Speech, timeChapter, type Timing } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
 import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
+import { host, loadIndex } from "../aula-project/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
 const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
-
-/** The subfolders of `folder`, with no `node_modules` and no hidden folder. */
-const folders = (folder: string): string[] =>
-  readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== "node_modules" && !entry.name.startsWith("."))
-    .map((entry) => path.join(folder, entry.name));
-
-/** The project folders of examples/: each folder with `index.ts`, one level deep or in a section. */
-function projects(): string[] {
-  return folders(path.join(ROOT, "examples")).flatMap((folder) =>
-    existsSync(path.join(folder, "index.ts"))
-      ? [folder]
-      : folders(folder).filter((inner) => existsSync(path.join(inner, "index.ts"))),
-  );
-}
 
 /** The clock of a speech: its length, its rate, its word times and its spoken words. */
 const clockOf = (speech: Speech): Timing => ({
@@ -57,11 +43,12 @@ const clockOf = (speech: Speech): Timing => ({
 
 test("the clock of each cue of examples/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   const narrator = aulaVoice(capabilities, options);
-  const found = projects();
+  // The videos of examples/index.ts, drafts too.
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
+  const found = seriesVideos(root).videos.map((video) => video.project);
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;
-  for (const folder of found) {
-    const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
+  for (const project of found) {
     const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
     for (const [index, chapter] of script.entries()) {
       const timings: Timing[] = [];
@@ -77,7 +64,7 @@ test("the clock of each cue of examples/ is the clock of its speech", { timeout:
         speeches.push(speech);
         cues++;
       }
-      const place = `${path.relative(ROOT, folder)}, chapter ${String(index)}`;
+      const place = `${project.id}, chapter ${String(index)}`;
       expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
         place,
         narration: joinChapter(chapter, speeches).narration,

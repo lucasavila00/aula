@@ -2,7 +2,7 @@
 
 The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
-Each command reads only `<folder>/index.ts`: no config file, no search and no folder scan. `.` means the current folder. Its default export is `defineProject(...)` (one video) or `defineSeries(...)` (the videos that it imports, in the order of `sections`). Refer to [API](./api.md#a-series-defineseries). With no `index.ts`, a command stops with `no index.ts in <folder>: export default defineProject(...) or defineSeries(...)`. Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on every video; `preview`, `export`, `script` and `timeline` need one video: on a series, give `--video <id>`. `tokens` takes no folder. Refer to [Getting started](./getting-started.md#make-the-project).
+Each command reads only `<folder>/index.ts`: no config file, no search and no folder scan. `.` means the current folder. Its default export is `defineProject(...)` (one video) or `defineSeries(...)` (the videos that it imports, in the order of `videos`). Refer to [API](./api.md#a-series-defineseries). With no `index.ts`, a command stops with `no index.ts in <folder>: export default defineProject(...) or defineSeries(...)`. Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on every video; `preview`, `export`, `script` and `timeline` need one video: on a series, give `--video <id>`. `tokens` takes no folder. Refer to [Getting started](./getting-started.md#make-the-project).
 
 The name of a video is its `id` from `defineProject({ id })`. The commands print and use the id.
 
@@ -10,7 +10,7 @@ The name of a video is its `id` from `defineProject({ id })`. The commands print
 
 - `<folder>` is the root: the path you pass, such as `.`, `first-video`, `examples/two-columns` or `projects`. It has `index.ts`: a video or a series.
 - `--video <id>` picks one video of a series for `preview`, `export`, `script` and `timeline`. On a series with no `--video`, the command stops and lists the ids.
-- `<chapter>` is a chapter name, such as `01-double-the-side`: its number in the video and its `id` from `defineChapter({ id })`. It is not `title`. The title card is the first scene of the video. It shows the project title from `defineProject({ title })`. It is not a chapter and it has no chapter name. A `check` or `preview` of the whole project includes the title card.
+- `<chapter>` is a chapter name: its `id` from `defineChapter({ id })`, such as `double-the-side`. The name has no number, so it stays when the order of `chapters` changes. It is not `title`. The title card is the first scene of the video. It shows the project title from `defineProject({ title })`. It is not a chapter and it has no chapter name. A `check` or `preview` of the whole project includes the title card.
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 
@@ -42,7 +42,7 @@ Refer to [Narration](./narration.md#word-timings).
 
 `check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the engine checks look at the picture after each play. Then the paragraph checks of the kit run one time, with what was on screen. When there is still no error, it times the moves on the narrator's clock (`time`, no audio) with no frames (`lint: true`), and prints the timing warnings: each move that the narration waits for 1 second or more, and each move that runs 3 times its Manim length or more. Those are the same warnings as `aula preview`. It writes no files.
 
-The folder is the root. Pass `.` for the current folder. `aula check` finds the videos the same way as [`aula web`](./web.md) and `aula site`: a video, or the videos of a series and of its nested series, in the order of `sections`. The command skips drafts unless you pass `--include-drafts`. For each draft that it skips, it prints one line. It prints the result for each project that it checks. If any project fails, the exit code is 1. If every project is a draft, the exit code is 0. You can pass chapter names only when the folder is one video.
+The folder is the root. Pass `.` for the current folder. `aula check` finds the videos the same way as [`aula web`](./web.md) and `aula site`: a video, or the videos of a series and of its nested series, in the order of `videos`. The command skips drafts unless you pass `--include-drafts`. For each draft that it skips, it prints one line. It prints the result for each project that it checks. If any project fails, the exit code is 1. If every project is a draft, the exit code is 0. You can pass chapter names only when the folder is one video.
 
 When the folder lists more than one project, `check` prints progress on stderr: one line `checking N/M <id>` before each project, in the same count for drafts that it skips. At the end it prints a short summary on stderr: how many projects passed, failed and were skipped, and the total time. A single-project run does not print those lines. Progress and the summary stay on stderr so `--json` on stdout stays valid. The projects run at the same time, up to the CPU count. Each project's result still prints in the order of the series.
 

@@ -74,7 +74,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
   );
   const audio: Float32Array[] = [];
   let last: BuildState | null = null;
-  built.build.watch(local.name, {
+  built.build.watch(local.id, {
     changed: (state) => {
       last = state;
       state.chapters.forEach((chapter, i) => {
@@ -90,7 +90,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
   await idle();
   const count = (last as BuildState | null)?.timeline.length ?? 0;
   for (let chapter = 0; chapter < count; chapter++) {
-    built.build.seek(local.name, { chapter, seconds: 0 });
+    built.build.seek(local.id, { chapter, seconds: 0 });
     await idle();
   }
   expect(audio.filter(Boolean)).toHaveLength(count);
