@@ -1,5 +1,6 @@
 // The page's markup, the same in `aula web` and on a site. The sidebar has the videos (an ordered list, each
-// one time). Then the player: the stage (with the loading indicator, which is empty when nothing
+// one time). Then the player: the banner of a picked voice that is not the voice that the video
+// recommends (#1038), the stage (with the loading indicator, which is empty when nothing
 // loads, with the "Cancel" of the load of a voice and the toast of a voice that did not load), the
 // control bar (the seek bar with its ready parts, the part that is being made and the tooltip of a
 // place, then a row of buttons) with the settings menu and its panels (#987),
@@ -16,6 +17,11 @@ export const MARKUP = `
     </nav>
     <main data-build="idle" data-playback="idle">
       <div class="player">
+        <div class="recommend" role="status" hidden>
+          <p class="recommend-text"></p>
+          <button type="button" class="recommend-use"></button>
+          <button type="button" class="recommend-keep"></button>
+        </div>
         <div class="stage">
           <p class="hint">Choose a video.</p>
           <p class="caption" data-size="medium" hidden aria-live="polite"></p>
