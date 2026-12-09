@@ -331,7 +331,7 @@ export const makeCard =
 
 - A project replaces a file of the kit with a value: the kit takes an optional asset, and the project gives its own, `makeCard({ logo: asset("./brand/logo.svg") })` in its `index.ts`. The path of that asset starts at the project file.
 - A project spreads the fonts of the kit into its own: `fonts: [...fonts]`.
-- `aula site` carries the asset files of each package that the project imports, at `node_modules/<name>/<path>`. `aula web` serves them at the same names.
+- `aula site` carries each asset file of a kit one time, at the name of the file (refer to [Files](./api.md#files)). A kit in the root folder (a `file:` package that `node_modules` links to) has its real path, `logo-kit/brand/logo.svg`. A kit outside the root has `node_modules/<name>/<path>`. `aula web` serves the files at the same names.
 - A kit on npm lists its asset folders in `files` of its `package.json` (`"files": ["card.ts", "brand", "fonts"]`), so the files are in the package.
 
 ## Replace the card
