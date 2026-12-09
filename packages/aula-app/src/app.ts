@@ -321,8 +321,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  /** The site's title, from `bundle.json`: null while it is not known. */
+  /** The site's title, from `bundle.json`: null while it is not known. Until then, and on a page
+   * with no `bundle.json`, the header shows the title of the page's HTML. */
   let siteTitle: string | null = null;
+  page.siteTitle(document.title);
   /** The title of the page follows its URL, as each page of a site has its own (`pageTitle`, as
    * `aula site` writes it in the page). */
   function retitle(): void {
@@ -336,6 +338,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     const listing = await files.files()?.listing();
     if (listing !== null && listing !== undefined) {
       siteTitle = listing.title;
+      page.siteTitle(listing.title);
       send({ type: "listed", result: { _tag: "Right", right: listing.videos } });
       retitle();
       return;

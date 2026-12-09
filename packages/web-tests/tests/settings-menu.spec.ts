@@ -8,10 +8,10 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // `aula web examples`, which runs every voice. The narrator is a fake that answers at once, so CI
 // downloads no model. The page opens on its first video, whose project recommends aula-voice.
 
-/** The narrowest width of the page where the control bar of the player fits next to the list of
- * videos (its buttons need about 370 px, and the list is 21rem wide), and a desktop width. */
+/** The narrowest width of the page (a phone, #1039: there the menu is a bottom sheet), and a
+ * desktop width. */
 const WIDTHS = [
-  { name: "the narrowest width", viewport: { width: 800, height: 600 } },
+  { name: "the narrowest width", viewport: { width: 360, height: 740 } },
   { name: "a desktop width", viewport: { width: 1280, height: 800 } },
 ];
 

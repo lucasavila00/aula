@@ -16,7 +16,7 @@ const SPEAK_MS = 50;
 const pathOf = (page: Page): string => new URL(page.url()).pathname.slice(BASE_PATH.length);
 
 /** The button of the chosen video in the list. */
-const chosen = (page: Page) => page.locator("nav ol button.on");
+const chosen = (page: Page) => page.locator("nav ol button[aria-current=true]");
 
 const button = (page: Page, title: string) => page.getByRole("button", { name: new RegExp(`^\\d+\\. ${title}$`) });
 

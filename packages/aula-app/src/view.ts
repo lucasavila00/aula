@@ -1,6 +1,12 @@
-// The page: the list of videos (each one time, numbered, under the heading of its section, the
-// chosen one highlighted), the player's controls and pictures, the "Next" button at the end of a
-// video, the chapters and errors. markup.ts holds the markup.
+// The page (#1039): the header, the player's controls and pictures, the "Next" button at the end of
+// a video, the title block, the errors, and the panels of the chapters and of the videos (each
+// video one time, numbered, under the heading of its section, the chosen one marked). markup.ts
+// holds the markup, and app.css lays it out for each width.
+//
+// The controls are over the picture. They always show while the video does not play; during play
+// they hide 3 s after the last move of a mouse or the last touch, and at once when the mouse
+// leaves the player. With touch a tap on the picture shows or hides them; with a mouse a click
+// plays or pauses. The player's `data-input` is the kind of the last pointer.
 //
 // The pictures are on one canvas on the stage, which the render worker (src/render/) controls: the
 // page gives it the scene of each chapter and, on each animation frame, the frame to show. The
@@ -16,7 +22,8 @@ import type { ToRender } from "./render/protocol.ts";
 import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
-import { barStep, clock } from "./timeline.ts";
+import { barStep, chapterAt, clock, type Span } from "./timeline.ts";
+import { fillScreen, TURN_MS } from "./fill-screen.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
 
@@ -44,6 +51,19 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
 
 /** How long the toast shows. */
 const TOAST_MS = 8000;
+
+/** How long the controls show after the last move of a mouse, the last touch or a key. */
+const AWAKE_MS = 3000;
+
+/** The seconds of a jump of the center buttons and of the arrow keys. */
+const JUMP = 10;
+
+/** The kind of the input of `event`: a pen is a mouse. */
+const inputOf = (event: PointerEvent): "touch" | "mouse" => (event.pointerType === "touch" ? "touch" : "mouse");
+
+/** The "playing" mark of the chosen video: three bars. */
+const PLAYING_ICON =
+  '<svg class="playing" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3v8H2zM6.5 2h3v12h-3zM11 8h3v6h-3z" /></svg>';
 
 /** The groups of the voices in the dialog of the voices, in order. */
 const GROUPS: readonly VoiceInfo["accent"][] = ["British English", "American English"];
@@ -109,6 +129,32 @@ export class Page implements View {
   readonly settings: HTMLButtonElement;
   readonly menu: HTMLElement;
   readonly voiceDialog: HTMLDialogElement;
+  /** The center buttons of touch: back 10 s, play or pause, forward 10 s. */
+  readonly centerPlay: HTMLButtonElement;
+  readonly jumpBack: HTMLButtonElement;
+  readonly jumpForward: HTMLButtonElement;
+  /** The label of the seek bar: the time, the chapter and the state of a place. */
+  readonly seekLabel: HTMLElement;
+  /** The title of the chosen video, and its sections and its place in the list. */
+  readonly videoTitle: HTMLElement;
+  readonly videoMeta: HTMLElement;
+  /** The side column, with the panels of the chapters and of the videos. */
+  readonly side: HTMLElement;
+  readonly videoPanel: HTMLElement;
+  /** The chapters of the video, and its length, for the label of the seek bar. */
+  private timeline: readonly TimelineChapter[] = [];
+  /** The ready parts of the last frame, for the label of the seek bar. */
+  private ready: readonly Span[] = [];
+  /** The chapter at the position on the last frame. */
+  private current = -1;
+  /** True while the video plays: the controls can hide. */
+  private playing = false;
+  /** The controls show until this time (`this.now()`). */
+  private awakeUntil = 0;
+  /** True while the mouse is over the control bar. */
+  private overBar = false;
+  /** True while a finger is down on the seek bar. */
+  private touching = false;
   /** The panel of the menu that shows. */
   private panel: Panel = "main";
   /** The size of the captions. */
@@ -135,7 +181,7 @@ export class Page implements View {
    * only through it. */
   private readonly writes = new Writes();
   /** The width of the seek bar, in CSS pixels and in device pixels. */
-  private track = { width: 0, pixels: 0 };
+  private track = { width: 0, pixels: 0, head: 12 };
   /** The share of the seek bar that shows as played, from 0 to 1. */
   private share = 0;
   /** The position and the playback state of the last frame, and the time text that shows. */
@@ -451,14 +497,14 @@ export class Page implements View {
     this.paintCaptionMenu();
   }
 
-  /** Shows `text` in the toast for a few seconds. */
-  toast(text: string): void {
+  /** Shows `text` in the toast for `ms` milliseconds. */
+  toast(text: string, ms = TOAST_MS): void {
     this.voiceToast.textContent = text;
     const window = this.document.defaultView;
     window?.clearTimeout(this.toastTimer);
     this.toastTimer = window?.setTimeout(() => {
       this.voiceToast.textContent = "";
-    }, TOAST_MS);
+    }, ms);
   }
 
   /** True when the viewer wants playback now. */
@@ -511,7 +557,17 @@ export class Page implements View {
     this.menu = find(this.box, ".settings-menu", HTMLElement);
     this.voiceDialog = find(this.box, ".voices", HTMLDialogElement);
     this.voiceToast = find(this.waits, ".voice-toast", HTMLElement);
+    this.centerPlay = find(this.box, ".center-play", HTMLButtonElement);
+    this.jumpBack = find(this.box, ".back10", HTMLButtonElement);
+    this.jumpForward = find(this.box, ".forward10", HTMLButtonElement);
+    this.seekLabel = find(this.box, ".seek-label", HTMLElement);
+    this.videoTitle = find(this.main, ".video-title", HTMLElement);
+    this.videoMeta = find(this.main, ".video-meta", HTMLElement);
+    this.side = find(this.main, ".side", HTMLElement);
+    this.videoPanel = find(this.side, "nav", HTMLElement);
     this.wireMenu();
+    this.wirePanels();
+    this.wireControls();
     this.wireVoices();
     this.paintCaptionMenu();
     this.voiceCancel.addEventListener("click", () => {
@@ -525,9 +581,13 @@ export class Page implements View {
     new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width ?? 0;
       const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
-      this.track = { width, pixels: Math.round(width * ratio) };
+      this.track = { width, pixels: Math.round(width * ratio), head: this.head.offsetWidth };
       this.paintBar(this.share);
     }).observe(this.seekBar);
+    // The height of the player: the settings menu is not higher than the picture less the bar.
+    new ResizeObserver(([entry]) => {
+      this.box.style.setProperty("--aula-player-height", `${String(entry?.contentRect.height ?? 0)}px`);
+    }).observe(this.box);
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["id"];
       if (name === undefined) return;
@@ -591,13 +651,16 @@ export class Page implements View {
 
   add(index: number, scene: Uint8Array): number {
     const id = ++this.scenes;
+    const info = sceneInfo(scene);
+    // The player's box takes the aspect ratio of the scene (app.css).
+    this.writes.style(this.main, "--aula-ratio", `${String(info.width)} / ${String(info.height)}`);
     const copy = new Uint8Array(scene);
     this.post({ kind: "add", index, id, scene: copy });
     this.loaded.set(index, id);
     this.textures.delete(index);
     this.mark();
     if (this.shown === index) this.frame = -1;
-    return sceneInfo(scene).frames;
+    return info.frames;
   }
 
   remove(index: number): void {
@@ -716,19 +779,28 @@ export class Page implements View {
     this.indicate(null);
     this.chapterList.replaceChildren();
     this.chapterButtons = [];
+    this.timeline = [];
+    this.current = -1;
+    this.panelCount(this.chapterList, "Chapters", "");
     this.ticks.replaceChildren();
     this.alert.hidden = true;
   }
 
-  /** The chapters below the player, and their gaps on the seek bar: each chapter is a segment of
-   * the bar. */
+  /** The rows of the chapters, and their gaps on the seek bar: each chapter is a segment of the
+   * bar. A row has the start of its chapter, its title and its length (the next start less its
+   * start). */
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
-    const items = chapters.map((chapter) => {
+    this.timeline = chapters;
+    this.current = -1;
+    const items = chapters.map((chapter, index) => {
       const button = this.document.createElement("button");
-      const at = this.document.createElement("span");
-      at.className = "at";
-      at.textContent = clock(chapter.start);
-      button.append(at, chapter.title);
+      button.className = "row";
+      const at = this.span("lead at", clock(chapter.start));
+      const end = chapters[index + 1]?.start ?? duration;
+      const text = this.span("text", "");
+      text.append(this.span("title", chapter.title));
+      button.append(at, text, this.span("trail", clock(end - chapter.start)));
+      button.ariaLabel = `${clock(chapter.start)} ${chapter.title}`;
       button.addEventListener("click", () => {
         this.onChapter(chapter.start);
       });
@@ -744,6 +816,143 @@ export class Page implements View {
       return mark;
     });
     this.ticks.replaceChildren(...marks);
+  }
+
+  /** A span with the class `className` and the text `text`. */
+  private span(className: string, text: string): HTMLSpanElement {
+    const made = this.document.createElement("span");
+    made.className = className;
+    made.textContent = text;
+    return made;
+  }
+
+  /** Writes the head of the panel of `list`: its name and `count` ("2 / 7"). */
+  private panelCount(list: HTMLElement, name: string, place: string): void {
+    const panel = list.closest(".panel");
+    if (!panel) return;
+    const text = place === "" ? name : `${name} · ${place}`;
+    for (const head of panel.querySelectorAll<HTMLElement>(".panel-name, .panel-toggle")) this.writes.text(head, text);
+  }
+
+  /** The heads of the panels fold and open their lists (narrow and medium layouts). */
+  private wirePanels(): void {
+    for (const toggle of this.side.querySelectorAll<HTMLButtonElement>(".panel-toggle")) {
+      toggle.addEventListener("click", () => {
+        const open = toggle.ariaExpanded !== "true";
+        toggle.ariaExpanded = String(open);
+        toggle.closest<HTMLElement>(".panel")?.setAttribute("data-open", String(open));
+      });
+    }
+  }
+
+  /** Shows the title of the site in the header. */
+  siteTitle(title: string): void {
+    this.writes.text(find(this.document, ".site-title", HTMLElement), title);
+  }
+
+  /** Shows the chosen video in the title block: "3. Its title", then its sections and "Video 3 of
+   * 5"; a list of one video has no number. */
+  private paintTitle(): void {
+    const at = this.listed.findIndex((video) => video.id === this.selected);
+    const video = this.listed[at];
+    if (video === undefined) return;
+    const many = this.listed.length > 1;
+    const place = String(at + 1);
+    this.writes.text(this.videoTitle, many ? `${place}. ${video.title}` : video.title);
+    const meta = video.sections.map((section) => section.title);
+    if (many) meta.push(`Video ${place} of ${String(this.listed.length)}`);
+    this.writes.text(this.videoMeta, meta.join(" · "));
+  }
+
+  /** Scrolls a list with its own scroll (the side column of the wide layout) to show `row`. The
+   * page never scrolls for it. */
+  private reveal(row: HTMLElement): void {
+    const side = this.side;
+    if (side.scrollHeight <= side.clientHeight) return;
+    const shown = side.getBoundingClientRect();
+    const at = row.getBoundingClientRect();
+    if (at.top < shown.top) side.scrollTop -= shown.top - at.top;
+    else if (at.bottom > shown.bottom) side.scrollTop += at.bottom - shown.bottom;
+  }
+
+  /** The time now, in milliseconds (`performance.now()` of the page). */
+  private now(): number {
+    return this.document.defaultView?.performance.now() ?? 0;
+  }
+
+  /** Shows the controls for `AWAKE_MS`. */
+  private wake(): void {
+    this.awakeUntil = this.now() + AWAKE_MS;
+    this.paintControls();
+  }
+
+  /** Shows or hides the controls: they show while the video does not play, while the menu is
+   * open, during a drag of the seek bar, while the mouse is over the bar, and for `AWAKE_MS` after
+   * the last move, touch or key. (The keyboard focus in them shows them too: app.css.) */
+  private paintControls(): void {
+    const shown =
+      !this.playing ||
+      this.settings.ariaExpanded === "true" ||
+      this.dragging ||
+      this.overBar ||
+      this.now() < this.awakeUntil;
+    this.writes.attribute(this.box, "data-controls", shown ? "shown" : "hidden");
+  }
+
+  /** The kind of input of the player, and the pointers that show the controls. */
+  private wireControls(): void {
+    const view = this.document.defaultView;
+    this.box.dataset["input"] = view?.matchMedia("(hover: none)").matches ? "touch" : "mouse";
+    this.box.addEventListener("pointerdown", (event) => {
+      this.box.dataset["input"] = inputOf(event);
+    });
+    this.box.addEventListener("pointermove", (event) => {
+      if (inputOf(event) === "touch") return;
+      this.box.dataset["input"] = "mouse";
+      this.wake();
+    });
+    this.box.addEventListener("pointerleave", (event) => {
+      if (inputOf(event) === "touch") return;
+      this.awakeUntil = 0;
+      this.overBar = false;
+      this.paintControls();
+    });
+    const bar = find(this.box, ".controls", HTMLElement);
+    bar.addEventListener("pointerenter", (event) => {
+      if (inputOf(event) === "touch") return;
+      this.overBar = true;
+      this.paintControls();
+    });
+    bar.addEventListener("pointerleave", () => {
+      this.overBar = false;
+      this.paintControls();
+    });
+    // A touch on a control keeps the controls for `AWAKE_MS` more.
+    for (const part of [bar, find(this.box, ".center", HTMLElement)]) {
+      part.addEventListener("pointerdown", (event) => {
+        if (inputOf(event) === "touch") this.wake();
+      });
+    }
+  }
+
+  /** Shows the label of the seek bar for the place at `x` (a client coordinate) above the bar,
+   * inside the player; its video second. */
+  private label(x: number): number {
+    const bar = this.seekBar.getBoundingClientRect();
+    const duration = Number(this.seekBar.max);
+    const at = bar.width > 0 ? Math.min(Math.max((x - bar.left) / bar.width, 0), 1) * duration : 0;
+    const chapter = this.timeline[chapterAt(this.timeline, at)]?.title;
+    const ready = this.ready.some((part) => part.start <= at && at < part.end);
+    this.seekLabel.textContent = [clock(at), chapter, ready ? "Ready" : "Not made yet"]
+      .filter((part) => part !== undefined)
+      .join(" · ");
+    this.seekLabel.hidden = false;
+    const box = this.box.getBoundingClientRect();
+    const width = this.seekLabel.offsetWidth;
+    const margin = 4;
+    const left = Math.min(Math.max(x - width / 2, box.left + margin), box.right - margin - width);
+    this.seekLabel.style.transform = `translateX(${String(left - bar.left)}px)`;
+    return at;
   }
 
   /** Shows `message`, and the text of each diagnostic under it. */
@@ -820,13 +1029,27 @@ export class Page implements View {
     this.writes.text(this.time, time);
     this.writes.attribute(this.main, "data-playback", playback);
     // The name of the play button says what a press does, as its icon shows.
-    this.writes.attribute(
-      this.playButton,
-      "aria-label",
-      playback === "playing" || playback === "starting" ? "Pause" : "Play",
-    );
+    const press = playback === "playing" || playback === "starting" ? "Pause" : "Play";
+    this.writes.attribute(this.playButton, "aria-label", press);
+    this.writes.attribute(this.centerPlay, "aria-label", press);
+    this.ready = moment.ready;
+    this.playing = playback === "playing" && !moment.waiting && moment.error === null;
+    this.paintControls();
+    this.paintCurrent(moment.chapter);
     this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] === undefined);
     this.caption(moment.caption);
+  }
+
+  /** Marks the chapter `index` (the one at the position) as the current one, and shows it in the
+   * side column. */
+  private paintCurrent(index: number): void {
+    for (const [at, button] of this.chapterButtons.entries())
+      this.writes.attribute(button, "aria-current", at === index ? "true" : null);
+    const total = this.chapterButtons.length;
+    this.panelCount(this.chapterList, "Chapters", total > 0 ? `${String(index + 1)} / ${String(total)}` : "");
+    const row = this.chapterButtons[index];
+    if (index !== this.current && row) this.reveal(row);
+    this.current = index;
   }
 
   /** Shows `share` of the seek bar as played, to the nearest device pixel: the played part and the
@@ -837,8 +1060,8 @@ export class Page implements View {
     const shown = pixels > 0 ? barStep(this.share, pixels) / pixels : this.share;
     this.writes.style(this.played, "transform", `scaleX(${String(shown)})`);
     // The head stays on the bar, as the thumb of a range input does: its left edge goes from 0 to
-    // the width less its own width (12 px, app.css).
-    this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - 12))}px)`);
+    // the width less its own width (app.css).
+    this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - this.track.head))}px)`);
   }
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
@@ -854,48 +1077,67 @@ export class Page implements View {
     this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
   }
 
-  /** Shows or hides the loading state in the sidebar while the video list is being loaded. */
+  /** The list of the Videos panel. */
+  private videoList(): HTMLElement {
+    return find(this.videoPanel, ".panel-body > ol", HTMLElement);
+  }
+
+  /** Shows or hides the loading state in the Videos panel while the video list is being loaded. */
   listing(loading: boolean): void {
-    const nav = find(this.document, "nav", HTMLElement);
-    find(nav, ":scope > .loading", HTMLElement).hidden = !loading;
+    find(this.videoPanel, ".loading", HTMLElement).hidden = !loading;
     if (loading) {
-      find(nav, ":scope > .empty", HTMLElement).hidden = true;
-      find(nav, ":scope > ol", HTMLElement).replaceChildren();
+      this.videoPanel.hidden = false;
+      find(this.videoPanel, ".empty", HTMLElement).hidden = true;
+      this.videoList().replaceChildren();
     }
   }
 
   /** The list of videos, in order; a click on one calls `choose` with its name, to play. A click on
-   * the chosen video plays it. Each video shows its number (its place in the list, across the
-   * sections), its title and, under it, its id; a list of one video shows no number. The videos of
-   * a section come under its heading, and a section in a section is indented a little more. */
+   * the chosen video plays it. Each row shows its number (its place in the list, across the
+   * sections; the chosen one has a "playing" mark in its place), its title and, under it, its id.
+   * The videos of a section come under its heading, and a section in a section is indented a
+   * little more. The panel does not show for a list of one video. */
   videos(videos: readonly Video[], choose: (name: string, play: boolean) => void): void {
-    const nav = find(this.document, "nav", HTMLElement);
-    find(nav, ":scope > .loading", HTMLElement).hidden = true;
-    find(nav, ":scope > .empty", HTMLElement).hidden = videos.length > 0;
+    find(this.videoPanel, ".loading", HTMLElement).hidden = true;
+    find(this.videoPanel, ".empty", HTMLElement).hidden = videos.length > 0;
+    this.videoPanel.hidden = videos.length === 1;
     this.listed = videos;
     const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ""): HTMLElementTagNameMap[K] => {
       const made = this.document.createElement(tag);
       if (className !== "") made.className = className;
       return made;
     };
+    const many = videos.length > 1;
     const buttons = videos.map((video, index) => {
-      const button = element("button");
+      const button = element("button", "row");
       button.dataset["id"] = video.id;
-      if (videos.length > 1) {
-        const number = element("span", "number");
-        number.textContent = `${String(index + 1)}.`;
-        button.append(number, " ");
+      const lead = element("span", "lead");
+      if (many) {
+        lead.append(this.span("number", `${String(index + 1)}.`));
+        lead.insertAdjacentHTML("beforeend", PLAYING_ICON);
       }
-      button.append(video.title);
-      button.classList.toggle("on", video.id === this.selected);
+      // The name of the row is its number and its title.
+      button.ariaLabel = many ? `${String(index + 1)}. ${video.title}` : video.title;
+      const text = this.span("text", "");
+      text.append(this.span("title", video.title));
+      button.append(lead, text);
+      if (video.id === this.selected) button.ariaCurrent = "true";
       return button;
     });
     this.select = (button, play) => {
       this.selected = button.dataset["id"] ?? null;
-      for (const other of buttons) other.classList.toggle("on", other === button);
+      for (const other of buttons) {
+        if (other === button) other.ariaCurrent = "true";
+        else other.removeAttribute("aria-current");
+      }
       this.playButton.disabled = false;
+      this.centerPlay.disabled = false;
+      this.jumpBack.disabled = false;
+      this.jumpForward.disabled = false;
       this.seekBar.disabled = false;
       this.nextVideo();
+      this.paintVideoCount();
+      this.paintTitle();
       choose(button.dataset["id"] ?? "", play);
     };
     for (const button of buttons) {
@@ -914,12 +1156,11 @@ export class Page implements View {
       const item = element("li");
       // The id tells two videos with one title apart. It shows under the title, and it is the
       // description of the button: the name of the button stays its number and its title.
-      const id = element("span", "id");
+      const id = this.span("sub id", button.dataset["id"] ?? "");
       id.setAttribute("aria-hidden", "true");
       id.id = `video-id-${String(index)}`;
-      id.textContent = button.dataset["id"] ?? "";
       button.setAttribute("aria-describedby", id.id);
-      button.append(id);
+      button.querySelector(".text")?.append(id);
       item.append(button);
       const sections = videos[index]?.sections ?? [];
       // Keep the open sections that this video is in too.
@@ -929,7 +1170,7 @@ export class Page implements View {
       for (const [depth, section] of sections.entries()) {
         if (depth < kept) continue;
         const headingId = `section-${String(index)}-${String(depth)}`;
-        const heading = element(depth === 0 ? "h2" : depth === 1 ? "h3" : "h4");
+        const heading = element(depth === 0 ? "h3" : depth === 1 ? "h4" : "h5");
         heading.id = headingId;
         heading.textContent = section.title;
         const list = element("ol");
@@ -942,13 +1183,22 @@ export class Page implements View {
       (open.at(-1)?.list ?? top).append(item);
     });
     const items = [...top.children];
-    find(nav, ":scope > ol", HTMLElement).replaceChildren(...items);
+    this.videoList().replaceChildren(...items);
     this.nextVideo();
+    this.paintVideoCount();
+    this.paintTitle();
+  }
+
+  /** The count of the Videos panel: "3 / 5", with the place of the chosen video. */
+  private paintVideoCount(): void {
+    const at = this.listed.findIndex((video) => video.id === this.selected);
+    const total = String(this.listed.length);
+    this.panelCount(this.videoList(), "Videos", at < 0 ? total : `${String(at + 1)} / ${total}`);
   }
 
   /** Chooses the video `name` of the list, to play or paused at 0:00. */
   pick(name: string, play: boolean): void {
-    for (const button of find(this.document, "nav", HTMLElement).querySelectorAll(":scope > ol button")) {
+    for (const button of this.videoList().querySelectorAll("button")) {
       if (button instanceof HTMLButtonElement && button.dataset["id"] === name) this.select(button, play);
     }
   }
@@ -969,14 +1219,75 @@ export class Page implements View {
     const toggle = (): void => {
       player.toggle();
     };
+    /** Jumps `seconds` from the position, inside the video. */
+    const jump = (seconds: number): void => {
+      player.seek(Math.min(Math.max(player.position() + seconds, 0), Number(this.seekBar.max)));
+    };
     this.playButton.addEventListener("click", toggle);
-    this.stage.addEventListener("click", toggle);
-    this.seekBar.addEventListener("pointerdown", () => {
-      this.dragging = true;
+    this.centerPlay.addEventListener("click", toggle);
+    this.jumpBack.addEventListener("click", () => {
+      jump(-JUMP);
     });
+    this.jumpForward.addEventListener("click", () => {
+      jump(JUMP);
+    });
+    // A click on the picture plays or pauses. A tap shows the controls when they are hidden, and
+    // hides them when they show: a finger has no hover.
+    this.stage.addEventListener("click", () => {
+      if (this.box.dataset["input"] !== "touch") {
+        toggle();
+        return;
+      }
+      if (this.box.dataset["controls"] === "shown") this.awakeUntil = 0;
+      else this.awakeUntil = this.now() + AWAKE_MS;
+      // A tap that hides them takes the focus out of them too.
+      if (this.awakeUntil === 0 && this.document.activeElement instanceof HTMLElement)
+        this.document.activeElement.blur();
+      this.paintControls();
+    });
+    this.seekBar.addEventListener("pointerdown", (event) => {
+      this.dragging = true;
+      if (inputOf(event) !== "touch") return;
+      // A finger on the seek bar: the label follows it, and the seek happens when it goes up.
+      this.touching = true;
+      const max = Number(this.seekBar.max);
+      const at = this.label(event.clientX);
+      this.paintBar(max > 0 ? at / max : 0);
+    });
+    this.seekBar.addEventListener("pointermove", (event) => {
+      if (inputOf(event) === "touch") {
+        if (!this.touching) return;
+        const max = Number(this.seekBar.max);
+        const at = this.label(event.clientX);
+        this.paintBar(max > 0 ? at / max : 0);
+      } else this.label(event.clientX);
+    });
+    this.seekBar.addEventListener("pointerleave", (event) => {
+      if (inputOf(event) !== "touch") this.seekLabel.hidden = true;
+    });
+    this.seekBar.addEventListener("pointerup", (event) => {
+      if (!this.touching) return;
+      this.touching = false;
+      this.seekLabel.hidden = true;
+      player.seek(this.label(event.clientX));
+      this.seekLabel.hidden = true;
+    });
+    this.seekBar.addEventListener("pointercancel", () => {
+      this.touching = false;
+      this.seekLabel.hidden = true;
+    });
+    // The page seeks for a finger itself: the slider of the browser does not move under it.
+    this.seekBar.addEventListener(
+      "touchstart",
+      (event) => {
+        event.preventDefault();
+      },
+      { passive: false },
+    );
     this.document.addEventListener("pointerup", () => {
       this.dragging = false;
     });
+    this.wireKeys(player, jump);
     // The bar follows the viewer's drag or key, before the player seeks.
     this.seekBar.addEventListener("input", () => {
       const max = Number(this.seekBar.max);
@@ -996,12 +1307,68 @@ export class Page implements View {
       this.mute.ariaPressed = "false";
       loudness();
     });
-    // A browser that does not allow full screen has no button. In a click, a request that it
-    // allows does not fail.
+    // A browser that does not allow full screen (an iPhone) has no button. In a click, a request
+    // that it allows does not fail. At its start, a phone held upright is asked to turn
+    // (fill-screen.ts).
     this.fullscreen.hidden = !this.document.fullscreenEnabled;
     this.fullscreen.addEventListener("click", () => {
-      void (this.document.fullscreenElement ? this.document.exitFullscreen() : this.box.requestFullscreen());
+      this.toggleFullscreen();
     });
     loudness();
+  }
+
+  /** Starts or ends full screen. */
+  private toggleFullscreen(): void {
+    if (this.document.fullscreenElement) {
+      void this.document.exitFullscreen();
+      return;
+    }
+    const view = this.document.defaultView;
+    void this.box.requestFullscreen().then(async () => {
+      if (view)
+        await fillScreen(view, (text) => {
+          this.toast(text, TURN_MS);
+        });
+    });
+  }
+
+  /** The shortcut keys, when the focus is not in a control, the menu or a dialog: Space or K plays
+   * or pauses, Left and Right jump 10 s, F is full screen, M is mute and C is captions. A key shows
+   * the controls for `AWAKE_MS`. */
+  private wireKeys(player: Player, jump: (seconds: number) => void): void {
+    const actions: Record<string, () => void> = {
+      " ": () => {
+        player.toggle();
+      },
+      k: () => {
+        player.toggle();
+      },
+      arrowleft: () => {
+        jump(-JUMP);
+      },
+      arrowright: () => {
+        jump(JUMP);
+      },
+      f: () => {
+        if (!this.fullscreen.hidden) this.toggleFullscreen();
+      },
+      m: () => {
+        this.mute.click();
+      },
+      c: () => {
+        this.captions.click();
+      },
+    };
+    this.document.addEventListener("keydown", (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest("button, input, select, textarea, a, [role=menu], dialog"))
+        return;
+      const action = actions[event.key.toLowerCase()];
+      if (!action || this.playButton.disabled) return;
+      event.preventDefault();
+      action();
+      this.wake();
+    });
   }
 }

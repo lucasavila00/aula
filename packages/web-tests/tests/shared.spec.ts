@@ -30,7 +30,7 @@ const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAl
 const ONE_BROWSER = "HTTP requests only: the browser does not change the result";
 
 /** The button of the chosen video in the list. */
-const chosen = (page: Page) => page.locator("nav ol button.on");
+const chosen = (page: Page) => page.locator("nav ol button[aria-current=true]");
 
 test("the list page has the site's title and the splash in its HTML, and lists the videos in the order and the sections of the layout", async ({
   page,
