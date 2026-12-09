@@ -9,8 +9,8 @@
 import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import { NARRATORS, type NarratorInfo, type Voice, voices } from "@beff/aula-core";
-import { readyEnd, type Span, type TimelineChapter, type Video, type VoiceChoice } from "@beff/aula-project";
+import { NARRATORS, type Voice } from "@beff/aula-core";
+import { readyEnd, type Span, type TimelineChapter, type Video } from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
@@ -18,9 +18,9 @@ import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
-import { browserEdge, type UiEdge } from "./ui/edge.ts";
-import { listen, rowValue, uiDom } from "./ui/render.ts";
-import { level, start as startState, type UiEvent } from "./ui/state.ts";
+import { browserEdge, type Outside } from "./ui/edge.ts";
+import { listen, uiDom } from "./ui/render.ts";
+import { level, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
@@ -44,15 +44,6 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   if (!(found instanceof kind)) throw new Error(`the page has no ${selector}`);
   return found;
 };
-
-/** How long the toast shows. */
-const TOAST_MS = 8000;
-
-/** The groups of the voices in the dialog of the voices, in order: a language and its heading. */
-const GROUPS: readonly { language: NarratorInfo["language"]; heading: string }[] = [
-  { language: "en-gb", heading: "British English" },
-  { language: "en-us", heading: "American English" },
-];
 
 /** `done/total`, after a space; nothing when the total is not known. */
 const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>
@@ -128,31 +119,11 @@ export class Page implements View {
    * and sets their size. */
   readonly settings: HTMLButtonElement;
   readonly menu: HTMLElement;
-  readonly voiceDialog: HTMLDialogElement;
-  /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions and the
-   * sound. */
+  /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
+   * the voice setting and its dialog, the banner and the toast. */
   private readonly ui: Ui;
-  /** The setting that the menu shows, and the voice that the video recommends. */
-  private choice: VoiceChoice = { picked: null, runnable: [] };
-  private recommended: Voice = "aula-voice";
-  /** The toast of a voice that did not load (a pick in the menu): empty when none shows. */
-  readonly voiceToast: HTMLElement;
-  private toastTimer: number | undefined;
   /** The voice that speaks the video, in the build tag. */
   private voiceTag: HTMLElement | null = null;
-  /** Called with the viewer's choice of a voice: null is "Use recommended". */
-  onVoice: (picked: Voice | null) => void = () => undefined;
-  /** Called when the viewer cancels the load of a voice. */
-  onCancelLoad: () => void = () => undefined;
-  /** The banner of a picked voice that is not the voice that the video recommends (#1038), above
-   * the stage: a status region with "Use <recommended>" and "Keep <picked>". */
-  readonly recommend: HTMLElement;
-  /** The two voices of the banner that shows ("<recommended> <picked>"), or "" when it is hidden. */
-  private bannerVoices = "";
-  /** Called on "Use <recommended>" of the banner. */
-  onUseRecommended: () => void = () => undefined;
-  /** Called on "Keep <picked>" of the banner. */
-  onKeepPicked: () => void = () => undefined;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
@@ -214,119 +185,9 @@ export class Page implements View {
 
   readonly document: Document;
 
-  /** Shows the player's setting of the voice in the dialog of the voices. A page that runs one
-   * voice has no setting to show: the main panel of the menu has no Narrator row. */
-  voiceSetting(choice: VoiceChoice): void {
-    this.choice = choice;
-    this.send({ type: "voice setting", choice });
-    this.paintVoices();
-  }
-
-  /** The element `selector` in `root`. */
-  private find(root: ParentNode, selector: string): HTMLElement {
-    return find(root, selector, HTMLElement);
-  }
-
-  /** The rows of the dialog of the voices: "Use recommended (<name>)", then a section for each
-   * group (British English with aula-voice first, then American English), with each voice that the
-   * page can run: its name, its gender and its description. The row of the setting has
-   * `aria-current`. The Narrator row of the menu shows the voice of the setting. */
-  private paintVoices(): void {
-    const row = (picked: Voice | null, label: string, description: string): HTMLButtonElement => {
-      const button = this.document.createElement("button");
-      button.type = "button";
-      button.dataset["voice"] = picked ?? "";
-      if (this.choice.picked === picked) button.ariaCurrent = "true";
-      const name = this.document.createElement("span");
-      name.className = "voice-name";
-      name.textContent = label;
-      button.append(name);
-      // The name of the row is the name of the voice; its description describes it.
-      button.ariaLabel = label;
-      if (description !== "") {
-        const text = this.document.createElement("span");
-        text.className = "voice-description";
-        text.id = `voice-description-${picked ?? ""}`.replace("/", "-");
-        text.textContent = description;
-        button.setAttribute("aria-describedby", text.id);
-        button.append(text);
-      }
-      return button;
-    };
-    const sections = GROUPS.flatMap((group, index) => {
-      const runnable = this.choice.runnable.filter((voice) => NARRATORS[voice].language === group.language);
-      if (runnable.length === 0) return [];
-      // Female voices first, as the demo of Phonon lists them.
-      const sorted = [
-        ...runnable.filter((v) => NARRATORS[v].gender === "female"),
-        ...runnable.filter((v) => NARRATORS[v].gender !== "female"),
-      ];
-      const section = this.document.createElement("section");
-      const heading = this.document.createElement("h3");
-      heading.id = `voices-group-${String(index)}`;
-      heading.textContent = group.heading;
-      section.setAttribute("aria-labelledby", heading.id);
-      section.append(
-        heading,
-        ...sorted.map((voice) => {
-          const { name, gender, description } = NARRATORS[voice];
-          return row(voice, `${name} (${gender})`, description);
-        }),
-      );
-      return [section];
-    });
-    const recommended = NARRATORS[this.recommended].name;
-    this.find(this.voiceDialog, ".voices-list").replaceChildren(
-      row(null, `Use recommended (${recommended})`, ""),
-      ...sections,
-    );
-    // A short value, as the Captions row has: "Auto · <name>" for "Use recommended", else the
-    // name of the voice. The word "recommended" is in the dialog, where there is room for it.
-    rowValue(
-      this.writes,
-      this.find(this.menu, "[data-item=narrator]"),
-      this.choice.picked === null ? `Auto · ${recommended}` : NARRATORS[this.choice.picked].name,
-    );
-  }
-
-  /** Opens the dialog of the voices, with the focus on the voice of the setting. It is modal: the
-   * rest of the page is inert while it shows. */
-  private openVoices(): void {
-    this.voiceDialog.showModal();
-    this.voiceDialog.querySelector<HTMLElement>("[aria-current=true]")?.focus();
-  }
-
-  /** Closes the dialog of the voices, and gives the focus back to the settings button. */
-  private closeVoices(): void {
-    if (this.voiceDialog.open) this.voiceDialog.close();
-    this.settings.focus();
-  }
-
-  /** The dialog of the voices: a click on a voice picks it and closes the dialog; Escape, "Close"
-   * or a click on the backdrop closes it. The focus goes back to the settings button. */
-  private wireVoices(): void {
-    this.voiceDialog.addEventListener("click", (event) => {
-      // A click on the backdrop is a click on the dialog itself.
-      if (event.target === this.voiceDialog) {
-        this.closeVoices();
-        return;
-      }
-      const target = event.target instanceof Element ? event.target.closest("button") : null;
-      if (!target) return;
-      if (target.classList.contains("voices-close")) {
-        this.closeVoices();
-        return;
-      }
-      const value = target.dataset["voice"];
-      if (value === undefined) return;
-      this.closeVoices();
-      this.onVoice(voices.find((voice) => voice === value) ?? null);
-    });
-    // Escape: the browser closes the dialog.
-    this.voiceDialog.addEventListener("close", () => {
-      if (this.document.activeElement === this.document.body || this.voiceDialog.contains(this.document.activeElement))
-        this.settings.focus();
-    });
+  /** The UI state that shows. */
+  get uiState(): UiState {
+    return this.ui.state;
   }
 
   /** Gives `event` to the UI, and shows the caption line of its new state. */
@@ -335,57 +196,14 @@ export class Page implements View {
     this.paintCaption();
   }
 
-  /** Shows `text` in the toast for a few seconds. */
-  toast(text: string): void {
-    this.voiceToast.textContent = text;
-    const window = this.document.defaultView;
-    window?.clearTimeout(this.toastTimer);
-    this.toastTimer = window?.setTimeout(() => {
-      this.voiceToast.textContent = "";
-    }, TOAST_MS);
-  }
-
   /** True when the viewer wants playback now. */
   wantsPlayback(): boolean {
     const { playback } = this.main.dataset;
     return playback === "playing" || playback === "starting";
   }
 
-  /** Shows the banner of a picked voice that is not the voice that the video recommends, with the
-   * names of both voices; null hides it. It does not take the focus. */
-  recommendation(shown: { recommended: Voice; picked: Voice } | null): void {
-    // The app calls it at each state of the build: the region changes only when the banner does,
-    // so that a screen reader reads it one time.
-    const key = shown === null ? "" : `${shown.recommended} ${shown.picked}`;
-    if (key === this.bannerVoices) return;
-    this.bannerVoices = key;
-    this.recommend.hidden = shown === null;
-    if (shown === null) return;
-    const recommended = NARRATORS[shown.recommended].name;
-    const picked = NARRATORS[shown.picked].name;
-    const name = (text: string): HTMLElement => {
-      const strong = this.document.createElement("strong");
-      strong.textContent = text;
-      return strong;
-    };
-    this.find(this.recommend, ".recommend-text").replaceChildren(
-      "This video recommends ",
-      name(recommended),
-      ". You hear ",
-      name(picked),
-      ".",
-    );
-    this.find(this.recommend, ".recommend-use").textContent = `Use ${recommended}`;
-    this.find(this.recommend, ".recommend-keep").textContent = `Keep ${picked}`;
-  }
-
-  /** Names the voice that speaks the video in the build tag, and the recommended voice of the
-   * video in the menu. */
-  playingVoice(voice: Voice, recommended: Voice): void {
-    if (recommended !== this.recommended) {
-      this.recommended = recommended;
-      this.paintVoices();
-    }
+  /** Names the voice that speaks the video in the build tag. */
+  playingVoice(voice: Voice): void {
     if (!this.voiceTag) {
       const footer = this.main.querySelector(".build-tag");
       if (!(footer instanceof HTMLElement)) return;
@@ -397,7 +215,7 @@ export class Page implements View {
     if (this.voiceTag.textContent !== text) this.voiceTag.textContent = text;
   }
 
-  constructor(document: Document, outside: Pick<UiEdge, "settings">, renderer?: () => RenderLike) {
+  constructor(document: Document, outside: Outside, renderer?: () => RenderLike) {
     this.document = document;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
@@ -423,23 +241,13 @@ export class Page implements View {
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.menu = find(this.box, ".settings-menu", HTMLElement);
-    this.voiceDialog = find(this.box, ".voices", HTMLDialogElement);
-    this.voiceToast = find(this.waits, ".voice-toast", HTMLElement);
-    this.recommend = find(this.box, ".recommend", HTMLElement);
-    this.find(this.recommend, ".recommend-use").addEventListener("click", () => {
-      this.onUseRecommended();
-    });
-    this.find(this.recommend, ".recommend-keep").addEventListener("click", () => {
-      this.onKeepPicked();
-    });
-    this.wireVoices();
     const dom = uiDom(this.box);
-    const edge = browserEdge(document, dom, outside.settings, {
+    const edge = browserEdge(document, dom, outside, {
       volume: (value) => {
         this.loudness(value);
       },
-      voices: () => {
-        this.openVoices();
+      after: (ms, then) => {
+        document.defaultView?.setTimeout(then, ms);
       },
     });
     this.ui = createUi(dom, edge, startState());
@@ -447,9 +255,6 @@ export class Page implements View {
     this.fullscreen.hidden = !document.fullscreenEnabled;
     listen(dom, (event) => {
       this.send(event);
-    });
-    this.voiceCancel.addEventListener("click", () => {
-      this.onCancelLoad();
     });
     this.canvas = document.createElement("canvas");
     this.canvas.className = "frame";
