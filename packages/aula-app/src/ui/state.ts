@@ -3,10 +3,12 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import type { VoiceChoice } from "@beff/aula-project";
+import { NARRATORS, type Voice } from "@beff/aula-core";
+import { VOICES } from "@beff/aula-narration";
+import { effectiveVoice, type VoiceChoice } from "@beff/aula-project";
 
 import type { CaptionSize, KeptCaptions } from "../parsers.ts";
-import { SETTINGS } from "../settings.ts";
+import { type KeptNarrator, SETTINGS } from "../settings.ts";
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 export type Panel = "main" | "captions";
@@ -20,9 +22,27 @@ export interface UiState {
   muted: boolean;
   /** The value of the volume slider, from 0 to 1. */
   volume: number;
-  /** The player's setting of the voice: the Narrator row shows when the page runs 2 voices or
-   * more. */
+  /** The player's setting of the voice (#934): the picked voice (null: "Use recommended"), and the
+   * voices that this page can run. The Narrator row shows when the page runs 2 voices or more. */
   voices: VoiceChoice;
+  /** The dialog of the voices shows. */
+  dialog: boolean;
+  /** The voice that the video recommends, as the build said last. */
+  recommended: Voice;
+  /** The video that the build watches, and the voice that its project recommends: null before the
+   * build loads it. */
+  video: { name: string; recommended: Voice | null } | null;
+  /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog
+   * of the voices, or with the "Cancel" of a load. Their banner does not show. */
+  answered: readonly string[];
+  /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
+   * setting that it gives when its files are here. */
+  picking: { id: number; voice: Voice; picked: Voice | null } | null;
+  /** The toast of a voice that did not load: its id, and its text. */
+  toast: { id: number; text: string } | null;
+  /** The last id of a pick or a toast: the result of an old pick, or the end of an old toast,
+   * changes nothing. */
+  ids: number;
 }
 
 /** An item of the Captions submenu that sets the captions. */
@@ -67,24 +87,50 @@ export type UiEvent =
   | { type: "mute click" }
   | { type: "volume"; value: number }
   | { type: "fullscreen click" }
-  // The app: the kept settings, read one time at the start, and the setting of the voice.
-  | { type: "kept"; captions: KeptCaptions }
-  | { type: "voice setting"; choice: VoiceChoice };
+  /** A voice of the dialog: null is "Use recommended". */
+  | { type: "voice click"; picked: Voice | null }
+  /** Escape, "Close" or the backdrop closed the dialog of the voices. */
+  | { type: "dialog closed" }
+  /** "Cancel" of the load of a voice. */
+  | { type: "cancel click" }
+  /** "Use <recommended>" and "Keep <picked>" of the banner. */
+  | { type: "use recommended click" }
+  | { type: "keep click" }
+  // The app.
+  /** The kept settings, read one time at the start, and the voices that this page can run. */
+  | { type: "kept"; captions: KeptCaptions; narrator: KeptNarrator; runnable: readonly Voice[] }
+  /** The build watches the video `name`, whose project recommends `recommended`. */
+  | { type: "video"; name: string; recommended: Voice | null }
+  /** The files of the pick `id` are here, or did not load. */
+  | { type: "prepared"; id: number }
+  | { type: "prepare failed"; id: number; message: string }
+  /** The time of the toast `id` ended. */
+  | { type: "toast expired"; id: number };
 
-/** What can get the focus: the settings button, or an item of the menu. */
-export type FocusTarget = "settings" | ItemId;
+/** What can get the focus: the settings button, an item of the menu, or the row of the voice of the
+ * setting in the dialog of the voices. */
+export type FocusTarget = "settings" | "current voice" | ItemId;
 
 export type Effect =
   /** Keep the state's value of the setting (`writeSetting`). */
-  | { kind: "keep"; setting: "captions" }
+  | { kind: "keep"; setting: "captions" | "narrator" }
   /** Move the focus to `target`. */
   | { kind: "focus"; target: FocusTarget }
   /** Set the output volume. */
   | { kind: "volume"; level: number }
   /** Go into full screen, or out of it. */
   | { kind: "fullscreen" }
-  /** Open the dialog of the voices. */
-  | { kind: "voices" };
+  /** The player waits for the first sound of `voice` at its place (`Player.expect`); null: it
+   * waits no more. */
+  | { kind: "expect"; voice: Voice | null }
+  /** Download the files of `voice`: the result is the event `prepared` or `prepare failed`. */
+  | { kind: "prepare"; id: number; voice: Voice }
+  /** Stop the download of a pick, and the indicator of the load of a voice. */
+  | { kind: "cancel load" }
+  /** The build makes the video again with `choice`, from the place that plays. */
+  | { kind: "use voice"; choice: VoiceChoice }
+  /** The toast `id` hides after its time. */
+  | { kind: "toast timer"; id: number };
 
 /** The result of an event: the new state, and the effects to do. */
 export interface Step {
@@ -101,7 +147,29 @@ export function start(): UiState {
     muted: false,
     volume: 1,
     voices: { picked: null, runnable: [] },
+    dialog: false,
+    recommended: "aula-voice",
+    video: null,
+    answered: [],
+    picking: null,
+    toast: null,
+    ids: 0,
   };
+}
+
+/** The kept narrator setting of `state`. */
+export const keptNarrator = ({ voices: { picked } }: UiState): KeptNarrator =>
+  picked === null ? { _tag: "recommended" } : { _tag: "picked", narrator: picked };
+
+/** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
+ * voices, or null when it hides. It shows until the viewer chooses a voice for the video. A
+ * recommended voice that this page cannot run gives no banner: the viewer cannot use it here. */
+export function banner({ video, answered, voices }: UiState): { recommended: Voice; picked: Voice } | null {
+  if (video === null || answered.includes(video.name)) return null;
+  const { recommended } = video;
+  const { picked, runnable } = voices;
+  if (recommended === null || picked === null || picked === recommended || !runnable.includes(recommended)) return null;
+  return { recommended, picked };
 }
 
 /** The items of the menu panel that shows, in order; none while the menu is closed. The Narrator
@@ -188,7 +256,10 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
 function menuClick(state: UiState, item: ItemId): Step {
   switch (item) {
     case "narrator":
-      return { state: { ...state, menu: { open: false } }, effects: [{ kind: "voices" }] };
+      return {
+        state: { ...state, menu: { open: false }, dialog: true },
+        effects: [{ kind: "focus", target: "current voice" }],
+      };
     case "captions":
       return submenu(state);
     case "back":
@@ -196,6 +267,92 @@ function menuClick(state: UiState, item: ItemId): Step {
     default:
       return captions(state, PICKS[item](state.captions));
   }
+}
+
+/** The viewer chose a voice for the video that plays: its banner hides. */
+const answer = (state: UiState): UiState =>
+  state.video === null || state.answered.includes(state.video.name)
+    ? state
+    : { ...state, answered: [...state.answered, state.video.name] };
+
+/** Shows `text` in a new toast. */
+const toast = (state: UiState, text: string): Step => {
+  const id = state.ids + 1;
+  return { state: { ...state, ids: id, toast: { id, text } }, effects: [{ kind: "toast timer", id }] };
+};
+
+/** The setting is `picked` now: the browser keeps it, and the build uses it. */
+const choose = (state: UiState, picked: Voice | null): Step => {
+  const voices = { ...state.voices, picked };
+  return {
+    state: { ...state, voices, picking: null },
+    effects: [
+      { kind: "keep", setting: "narrator" },
+      { kind: "use voice", choice: voices },
+    ],
+  };
+};
+
+/** The viewer chose `picked` for the video. From the pick to the first sound of the new voice, the
+ * player waits once, at its place. The setting changes at once for aula-voice; a Phonon voice first
+ * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
+ * the download of the one before. */
+function pick(state: UiState, picked: Voice | null): Step {
+  const before: Effect[] = state.picking ? [{ kind: "cancel load" }] : [];
+  const voice = effectiveVoice(state.recommended, { ...state.voices, picked });
+  before.push({ kind: "expect", voice });
+  if (VOICES[voice].family === "aula-voice") {
+    const chosen = choose(state, picked);
+    return { state: chosen.state, effects: [...before, ...chosen.effects] };
+  }
+  const id = state.ids + 1;
+  return {
+    state: { ...state, ids: id, picking: { id, voice, picked } },
+    effects: [...before, { kind: "prepare", id, voice }],
+  };
+}
+
+/** The viewer's "Cancel" of the load of a voice. A pick stops, and the voice that played stays. The
+ * load of the voice of the video (its first cue) makes the choice aula-voice: the browser keeps no
+ * setting, so a reload is back on "Use recommended". */
+function cancel(state: UiState): Step {
+  const answered = answer(state);
+  if (state.picking)
+    return {
+      state: { ...answered, picking: null },
+      effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }],
+    };
+  const voices: VoiceChoice = { ...state.voices, picked: "aula-voice" };
+  return {
+    state: { ...answered, voices },
+    effects: [{ kind: "cancel load" }, { kind: "expect", voice: "aula-voice" }, { kind: "use voice", choice: voices }],
+  };
+}
+
+/** The kept settings. A kept voice that this page cannot run: the setting goes back to its default
+ * (its key goes), and a toast says so. */
+function kept(state: UiState, event: Extract<UiEvent, { type: "kept" }>): Step {
+  const { narrator, runnable } = event;
+  const read = { ...state, captions: event.captions, voices: { picked: null, runnable } };
+  if (narrator._tag === "recommended") return same(read);
+  const picked = runnable.find((voice) => voice === narrator.narrator);
+  if (picked !== undefined) return same({ ...read, voices: { picked, runnable } });
+  const shown = toast(
+    read,
+    `The voice ${NARRATORS[narrator.narrator].name} is not available here. The video uses its recommended voice.`,
+  );
+  return { state: shown.state, effects: [{ kind: "keep", setting: "narrator" }, ...shown.effects] };
+}
+
+/** The download of the files of the pick `id` failed: the voice that played stays, and the toast
+ * says what failed. The result of an old pick changes nothing. */
+function failed(state: UiState, id: number, message: string): Step {
+  if (state.picking?.id !== id) return same(state);
+  const shown = toast(
+    { ...state, picking: null },
+    `The voice ${NARRATORS[state.picking.voice].name} did not load: ${message}`,
+  );
+  return { state: shown.state, effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }, ...shown.effects] };
 }
 
 /** The one place that changes the state. Pure. The captions button and "Show" of the menu are one
@@ -222,10 +379,34 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return sound({ ...state, muted: false, volume: event.value });
     case "fullscreen click":
       return { state, effects: [{ kind: "fullscreen" }] };
+    case "dialog closed":
+      return state.dialog
+        ? { state: { ...state, dialog: false }, effects: [{ kind: "focus", target: "settings" }] }
+        : same(state);
+    case "voice click": {
+      const picked = pick(answer({ ...state, dialog: false }), event.picked);
+      return { state: picked.state, effects: [{ kind: "focus", target: "settings" }, ...picked.effects] };
+    }
+    case "use recommended click":
+      return pick(answer(state), null);
+    case "keep click":
+      return same(answer(state));
+    case "cancel click":
+      return cancel(state);
     case "kept":
-      return { state: { ...state, captions: event.captions }, effects: [] };
-    case "voice setting":
-      return { state: { ...state, voices: event.choice }, effects: [] };
+      return kept(state, event);
+    case "video":
+      return same({
+        ...state,
+        recommended: event.recommended ?? state.recommended,
+        video: { name: event.name, recommended: event.recommended },
+      });
+    case "prepared":
+      return state.picking?.id === event.id ? choose(state, state.picking.picked) : same(state);
+    case "prepare failed":
+      return failed(state, event.id, event.message);
+    case "toast expired":
+      return same(state.toast?.id === event.id ? { ...state, toast: null } : state);
     default:
       // A new event that `reduce` does not handle is a type error here.
       return event satisfies never;

@@ -5,8 +5,9 @@
     "rewriteRelativeImportExtensions": false,
     "noEmit": true,
     "declaration": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": { "@beff/aula-core": ["../aula-core/dist/index.d.ts"] }
   },
-  "include": ["type-entries/*.ts", "../aula-core/dist/**/*.d.ts"],
-  "exclude": ["node_modules", "dist", "src", "scripts"]
+  "files": ["src/index.ts"],
+  "include": ["../aula-core/dist/**/*.d.ts"]
 }
