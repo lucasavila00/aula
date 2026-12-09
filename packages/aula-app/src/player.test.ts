@@ -806,7 +806,7 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: false, wait: null });
   });
 
-  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when the new voice is drawn", () => {
+  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when the new voice has drawn the chapter and the next one", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4), done(4)]));
@@ -831,11 +831,22 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // The position did not move during the wait.
     expect(player.tick()?.now).toBeCloseTo(at, 1);
+    // Chapter 0 is drawn, and 3 seconds of it are left: the wait goes on until the new voice
+    // draws chapter 1 too, so that no second wait comes at its start.
     publish({ ...timeline([4, 4], [done(4, 1), stale(done(4))]), voice: "phonon/hugh" });
+    audio.advance(0.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 1 } });
+    expect(player.tick()?.now).toBeCloseTo(at, 1);
+    publish({ ...timeline([4, 4], [done(4, 1), done(4, 1)]), voice: "phonon/hugh" });
     audio.advance(0.5);
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
     expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
+    // It plays into chapter 1 with no wait.
+    audio.advance(3.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
   });
 
   test("a chapter that waits for the speech of its cues (a Phonon clock) names the speech, then the drawing", () => {
