@@ -97,6 +97,9 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   await expect(page).toHaveURL(/\/voice-phonon\/$/);
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The build of aula-voice is complete before the pick. Else the old voice can wait for the speech
+  // or the drawing of chapter 1 before the pick, and that wait is not part of the wait of the pick.
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   const seek = page.getByRole("slider", { name: "Seek" });
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(0.5);
   const canvas = page.locator("main .player .stage canvas");
