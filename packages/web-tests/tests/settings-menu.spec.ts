@@ -81,7 +81,7 @@ for (const { name, viewport } of WIDTHS) {
     await expect(narrator(menu).locator(".value")).toHaveText("Auto · aula-voice");
     await oneLine(page, menu);
     await page.keyboard.press("Escape");
-    // A forced voice: its name. Then the voice with the longest name.
+    // A picked voice: its name. Then the voice with the longest name.
     for (const [row, value] of [
       ["Hugh (male)", "Hugh"],
       ["Elodie-Rose (female)", "Elodie-Rose"],
