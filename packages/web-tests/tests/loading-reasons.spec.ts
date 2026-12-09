@@ -23,11 +23,12 @@ declare global {
 
 const VIDEO = "Bank Funding and Solvency";
 
-// https://github.com/microsoft/playwright/issues/43967: in Playwright 1.65's Firefox (build 1572),
-// a read of `ariaLabelledByElements` in Playwright's world and then in the page's world crashes the
-// page. `locator.dispatchEvent` resolves a role locator with a name in the page's world, after
-// `toBeVisible` resolved it in Playwright's world. Firefox build 1575 has the fix: when Playwright
-// 1.66 is out, `locator.dispatchEvent("click")` can come back.
+// https://github.com/microsoft/playwright/issues/43967: in Playwright's Firefox build 1572, a read
+// of `ariaLabelledByElements` in Playwright's world and then in the page's world crashes the page.
+// It still crashes on Playwright 1.65.2, which has that build. `locator.dispatchEvent` resolves a
+// role locator with a name in the page's world, after `toBeVisible` resolved it in Playwright's
+// world. Firefox build 1575 has the fix: with a Playwright that has it,
+// `locator.dispatchEvent("click")` can come back.
 
 /** Clicks `target` under the splash: the page dispatches a click event on the element that the
  * locator finds. */
