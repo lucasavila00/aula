@@ -1,0 +1,208 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "../test.ts";
+import { fastNarrators } from "../fast-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
+
+// The look of the player (#987), on a real video of the Pages build, in Chromium:
+// - the contrast of its colors, from the computed styles, on WCAG 2.2 AA: text 4.5:1 or more;
+//   icons, the seek track, the chapter gaps and the focus ring 3:1 or more;
+// - its cost while it plays, from the performance metrics of Chromium (the DevTools protocol): 2
+//   layouts a second or fewer while it plays, none while it is paused, and none when the settings
+//   menu opens or closes.
+// The narrator is a fake in place of the narrator workers (fast-narrator.ts), so CI downloads no
+// model. The colors are the same in each browser, and only Chromium has the metrics.
+
+/** A real video of projects/, with chapters and captions. */
+const VIDEO = "From Request to Video";
+
+test.skip(
+  ({ browserName }) => browserName !== "chromium",
+  "the colors are the same in each browser; only Chromium has the metrics",
+);
+
+/** Opens the video; it plays. */
+async function open(page: Page): Promise<void> {
+  await fakeNarrator(page, fastNarrators, 50);
+  await page.goto("/");
+  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  const main = page.locator("main");
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+}
+
+/** A pair of colors to check: what shows, on what, and the least contrast it needs. */
+interface Pair {
+  name: string;
+  /** The element and the CSS property of the color that shows. */
+  fg: [selector: string, property: string, pseudo?: string];
+  /** The element whose background is under it. */
+  bg: string;
+  least: number;
+}
+
+/** The contrast of each pair, from the computed colors of the page. */
+async function contrasts(page: Page, pairs: Pair[]): Promise<{ name: string; ratio: number; least: number }[]> {
+  return page.evaluate((given) => {
+    type Rgba = [number, number, number, number];
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+    const parse = (color: string): Rgba => {
+      const [r = 0, g = 0, b = 0, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+      return [r, g, b, color.startsWith("rgba") ? a : 1];
+    };
+    const over = ([r, g, b, a]: Rgba, [R, G, B]: Rgba): Rgba => [
+      r * a + R * (1 - a),
+      g * a + G * (1 - a),
+      b * a + B * (1 - a),
+      1,
+    ];
+    /** The background that shows under `element`: its own, over the ones of its ancestors. */
+    const background = (element: Element | null): Rgba => {
+      const layers: Rgba[] = [];
+      for (let at = element; at; at = at.parentElement) {
+        const color = parse(getComputedStyle(at).backgroundColor);
+        if (color[3] > 0) layers.push(color);
+        if (color[3] === 1) break;
+      }
+      return layers.reduceRight<Rgba>((under, layer) => over(layer, under), [255, 255, 255, 1]);
+    };
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+    const linear = (v: number): number => {
+      const s = v / 255;
+      return s <= 0.040_45 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = ([r, g, b]: Rgba): number => {
+      return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    };
+    return given.map(({ name, fg: [selector, property, pseudo], bg, least }) => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error(`no ${selector}`);
+      const under = background(document.querySelector(bg));
+      const color = over(parse(getComputedStyle(element, pseudo).getPropertyValue(property)), under);
+      const [one, two] = [luminance(color), luminance(under)];
+      const ratio = (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+      return { name, ratio: Math.round(ratio * 100) / 100, least };
+    });
+  }, pairs);
+}
+
+test("the colors of the player and of the page have the contrast of WCAG 2.2 AA", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await open(page);
+  const text = 4.5;
+  const shape = 3;
+  const pairs: Pair[] = [
+    { name: "bar: icon", fg: [".controls .play", "color"], bg: ".controls", least: shape },
+    { name: "bar: time", fg: [".controls .time", "color"], bg: ".controls", least: text },
+    {
+      name: "bar: captions-on line",
+      fg: [".controls .captions", "background-color", "::after"],
+      bg: ".controls",
+      least: shape,
+    },
+    {
+      name: "menu: row",
+      fg: ["#settings-menu [data-open=captions] .name", "color"],
+      bg: "#settings-menu",
+      least: text,
+    },
+    {
+      name: "menu: value",
+      fg: ["#settings-menu [data-open=captions] .value", "color"],
+      bg: "#settings-menu",
+      least: text,
+    },
+    { name: "menu: group label", fg: ["#settings-menu .settings-group", "color"], bg: "#settings-menu", least: text },
+    {
+      name: "menu: check mark",
+      fg: ["#settings-menu [aria-checked=true]", "color", "::before"],
+      bg: "#settings-menu",
+      least: shape,
+    },
+    { name: "seek track", fg: [".controls .bar", "background-color"], bg: ".controls", least: shape },
+    { name: "chapter gap", fg: [".controls .ticks span", "background-color"], bg: ".controls .bar", least: shape },
+    { name: "sidebar: heading", fg: ["nav h1", "color"], bg: "nav", least: text },
+    { name: "sidebar: video", fg: ["nav button:not(.on)", "color"], bg: "nav button:not(.on)", least: text },
+    { name: "sidebar: chosen video", fg: ["nav button.on", "color"], bg: "nav button.on", least: text },
+    { name: "chapter list: time", fg: [".chapters .at", "color"], bg: ".chapters", least: text },
+    { name: "chapter list: title", fg: [".chapters button", "color"], bg: ".chapters", least: text },
+    { name: "build tag", fg: [".build-tag", "color"], bg: ".build-tag", least: text },
+  ];
+  const found = await contrasts(page, pairs);
+
+  // The focus ring: on the bar, in the menu and on the page. A key before the focus makes it a
+  // keyboard focus, which shows the ring.
+  const ring = async (selector: string, bg: string, name: string): Promise<void> => {
+    await page.keyboard.press("Shift");
+    await page.locator(selector).focus();
+    expect(await page.locator(selector).evaluate((e) => e.matches(":focus-visible"))).toBe(true);
+    const style = await page
+      .locator(selector)
+      .evaluate((e) => ({ width: getComputedStyle(e).outlineWidth, offset: getComputedStyle(e).outlineOffset }));
+    expect(style.width).toBe("2px");
+    found.push(...(await contrasts(page, [{ name, fg: [selector, "outline-color"], bg, least: shape }])));
+  };
+  await ring(".controls .settings-button", ".controls", "focus ring: bar");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
+  await ring("#settings-menu [data-open=captions]", "#settings-menu", "focus ring: menu");
+  await page.keyboard.press("Escape");
+  await ring("nav button:not(.on)", "nav", "focus ring: sidebar");
+  await ring(".chapters button", ".chapters", "focus ring: chapter list");
+
+  console.log(found.map(({ name, ratio }) => `${name}: ${String(ratio)}:1`).join("\n"));
+  expect(found.filter(({ ratio, least }) => ratio < least)).toEqual([]);
+});
+
+test("the player does 2 layouts a second or fewer while it plays, none while it is paused, and none for the menu", async ({
+  page,
+}) => {
+  test.setTimeout(3 * 60_000);
+  await open(page);
+  const main = page.locator("main");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const layouts = async (): Promise<{ count: number; at: number }> => {
+    const { metrics } = await cdp.send("Performance.getMetrics");
+    const get = (name: string): number => metrics.find((metric) => metric.name === name)?.value ?? 0;
+    return { count: get("LayoutCount"), at: get("Timestamp") };
+  };
+
+  // 5 s of playback.
+  const start = await layouts();
+  await page.waitForTimeout(5_000);
+  const played = await layouts();
+  await expect(main).toHaveAttribute("data-playback", "playing");
+  const perSecond = (played.count - start.count) / (played.at - start.at);
+
+  // Paused: no layout.
+  await page.keyboard.press("Shift");
+  await page.getByRole("button", { name: "Pause" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(main).toHaveAttribute("data-playback", "paused");
+  // The frame of the pause, and the move of the focus, are done.
+  await page.waitForTimeout(500);
+  const paused = await layouts();
+  await page.waitForTimeout(2_000);
+  const still = await layouts();
+
+  // The menu opens and closes with no layout.
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.focus();
+  await page.keyboard.press("Enter");
+  await expect(settings).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
+  const opened = await layouts();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu", { name: "Settings" })).toBeHidden();
+  await expect(settings).toBeFocused();
+  const closed = await layouts();
+
+  const line = `${perSecond.toFixed(2)} layouts a second while it plays, ${String(still.count - paused.count)} in 2 s paused, ${String(opened.count - still.count)} for the open of the menu, ${String(closed.count - opened.count)} for its close.`;
+  console.log(line);
+  test.info().annotations.push({ type: "layouts", description: line });
+  expect(perSecond).toBeLessThanOrEqual(2);
+  expect(still.count - paused.count).toBe(0);
+  expect(opened.count - still.count).toBe(0);
+  expect(closed.count - opened.count).toBe(0);
+});

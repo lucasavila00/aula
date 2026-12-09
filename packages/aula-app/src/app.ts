@@ -19,7 +19,9 @@
 import { Capabilities } from "@beff/diy";
 
 import { isVoice, type Voice } from "@beff/aula-core";
-import type { BuildCapability, VoiceChoice } from "@beff/aula-project";
+import { VOICES } from "@beff/aula-narration";
+import { type BuildCapability, effectiveVoice, type VoiceChoice } from "@beff/aula-project";
+import { attempt } from "@beff/aula-project/pool";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
@@ -69,6 +71,9 @@ export interface Services {
   ): MessagePort;
   /** The viewer cancelled the load of a voice: its indicator goes. */
   cancelLoad(): void;
+  /** Downloads and checks the files of `voice` (a pick in the cog menu): `progress` gets the share
+   * that arrived, from 0 to 1. It rejects with what failed: the file and the cause. */
+  prepare(voice: Voice, progress: (share: number) => void, signal: AbortSignal): Promise<void>;
   /** Stops every worker of the pool: an error stopped the app. */
   stop(): void;
   /** Calls `crash` with each error that went up to the page (its `error` and
@@ -112,18 +117,16 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     });
   /** The list of videos and the chosen video: `send` changes it. */
   // The query of the page's URL can give the video to open (`?video=<name>`, for a build with no
-  // router: `aula web`) and the start of the voice setting (`?voice=<voice>`: "Force <voice>").
-  const query = new URL(document.URL).searchParams;
-  let state: Workspace = start(router?.current() ?? query.get("video"));
+  // router: `aula web`).
+  let state: Workspace = start(router?.current() ?? new URL(document.URL).searchParams.get("video"));
   const current = () => (state.kind === "open" ? files.files() : null);
   const page = new Page(document, () => services.renderer());
+  /** The voice of the video that plays, for the bug report: null before its first build. */
+  let voiceInUse: Voice | null = null;
   /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
    * recommended". */
-  const asked = query.get("voice");
-  /** The voice of the video that plays, for the bug report: null before its first build. */
-  let playing: Voice | null = null;
   let voices: VoiceChoice = {
-    forced: isVoice(asked) && services.voices.includes(asked) ? asked : null,
+    forced: null,
     runnable: services.voices,
     recommended: siteVoice(document),
   };
@@ -139,19 +142,67 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   const built = buildClient(services.build(narrator, voices), current, (stage) => {
     splash.engine(stage === "engine" ? "project" : "done");
   });
-  /** The viewer chose a voice: the build makes the video again with it, from the place that plays,
-   * with no reload. */
-  const force = (forced: Voice | null): void => {
+  /** The voice that the video recommends, as the build said last. */
+  let recommended: Voice = "aula-voice";
+  /** The setting is `forced` now: the build makes the video again with it, from the place that
+   * plays, with no reload. */
+  const apply = (forced: Voice | null): void => {
     voices = { ...voices, forced };
     page.voiceSetting(voices);
     built.voices(voices, player.place());
   };
+  /** The pick of a voice whose files are not loaded yet, while they download. */
+  let picking: AbortController | null = null;
+  /** The viewer chose a voice in the menu. A Phonon voice downloads first: the video pauses, the
+   * page shows the load with "Cancel", and the voice applies when its files are there. A failed
+   * download keeps the voice that played, and the page says what failed. */
+  const force = (forced: Voice | null): void => {
+    picking?.abort();
+    picking = null;
+    const voice = effectiveVoice(recommended, { ...voices, forced });
+    if (VOICES[voice].family === "aula-voice") {
+      apply(forced);
+      return;
+    }
+    const playing = page.wantsPlayback();
+    player.pause();
+    const pick = new AbortController();
+    picking = pick;
+    player.voice({ voice, received: 0, total: 1 });
+    const prepared = services.prepare(
+      voice,
+      (share) => {
+        if (picking === pick) player.voice({ voice, received: share, total: 1 });
+      },
+      pick.signal,
+    );
+    void attempt(prepared).then((result) => {
+      if (picking !== pick) return;
+      picking = null;
+      player.voice(null);
+      if (result._tag === "Left") {
+        page.voiceSetting(voices);
+        page.toast(`The voice ${voice} did not load: ${result.left.message}`);
+        return;
+      }
+      apply(forced);
+      if (playing) player.play();
+    });
+  };
   page.voiceSetting(voices);
   page.onVoice = force;
-  // "Cancel" of the load of a voice: the choice becomes "Force aula-voice".
+  // "Cancel": a pick stops and keeps the voice that played; the load of the voice of the video
+  // (its first cue) makes the choice aula-voice.
   page.onCancelLoad = () => {
+    if (picking) {
+      picking.abort();
+      picking = null;
+      player.voice(null);
+      page.voiceSetting(voices);
+      return;
+    }
     services.cancelLoad();
-    force("aula-voice");
+    apply("aula-voice");
   };
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
   page.onSettled = () => {
@@ -166,7 +217,8 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       watch: (name, watching) => {
         built.build.watch(name, {
           changed: (now) => {
-            playing = now.voice;
+            voiceInUse = now.voice;
+            recommended = now.recommended;
             page.playingVoice(now.voice, voices.recommended ?? now.recommended);
             watching.changed(now);
           },
@@ -208,7 +260,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
             tag,
             commit,
             url: document.URL,
-            voice: `${playing ?? "none yet"} (setting: ${voices.forced ?? "recommended"})`,
+            voice: `${voiceInUse ?? "none yet"} (setting: ${voices.forced ?? "recommended"})`,
             browser: services.browser,
             crash: first,
             later,

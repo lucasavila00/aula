@@ -56,6 +56,9 @@ export interface Asset {
 
 /** The Phonon voice of the tests. */
 export const PHONON_TEST_VOICE = "phonon/maeve";
+/** A second Phonon voice (its voice file alone: the model is the same), for a change of voice in
+ * the player's tests. */
+export const PHONON_SECOND_VOICE = "phonon/hugh";
 
 /** The files that the tests read, kept in the asset cache `cache`. */
 export function testAssets(cache: string): Asset[] {
@@ -71,7 +74,7 @@ export function testAssets(cache: string): Asset[] {
     ),
     asset(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS), AULA_VOICE_WEIGHTS),
     // The Phonon voice of the narration tests (#934): the model and one voice.
-    ...VOICES[PHONON_TEST_VOICE].files.map((file) => ({
+    ...[...VOICES[PHONON_TEST_VOICE].files, ...VOICES[PHONON_SECOND_VOICE].files.slice(3)].map((file) => ({
       url: file.url,
       file: path.join(cache, file.path),
       bytes: file.bytes,

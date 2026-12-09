@@ -9,8 +9,7 @@
 import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import { type Voice, voices } from "@beff/aula-core";
-import { VOICES, type VoiceFamily } from "@beff/aula-narration";
+import { type Voice, VOICE_INFO, type VoiceInfo, voices } from "@beff/aula-core";
 import type { TimelineChapter, Video, VoiceChoice } from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
@@ -42,11 +41,21 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   return found;
 };
 
-/** The models of the voices, in the order of the menu, with the name of each group. */
-const MODELS: readonly { family: VoiceFamily; name: string }[] = [
-  { family: "aula-voice", name: "aula-voice" },
-  { family: "phonon", name: "Phonon 31M" },
-];
+/** How long the toast shows. */
+const TOAST_MS = 8000;
+
+/** The groups of the voices in the dialog of the voices, in order. */
+const GROUPS: readonly VoiceInfo["accent"][] = ["British English", "American English"];
+
+/** The sizes of the captions, in the order of the menu; app.css gives each one its font size. */
+const SIZES = ["small", "medium", "large"] as const;
+type Size = (typeof SIZES)[number];
+
+/** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
+type Panel = "main" | "captions";
+
+/** The name of the menu with each panel. */
+const PANEL_NAMES: Record<Panel, string> = { main: "Settings", captions: "Captions" };
 
 /** `done/total`, after a space; nothing when the total is not known. */
 const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>
@@ -90,13 +99,23 @@ export class Page implements View {
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly nextButton: HTMLButtonElement;
-  /** The settings button (a cog) and its menu: the player's setting of the voice (#934), "Use
-   * recommended" and "Force <voice>". */
+  /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
+   * its value. The Narrator row opens the dialog of the voices: the player's setting of the voice
+   * (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
+   * and sets their size. */
   readonly settings: HTMLButtonElement;
   readonly menu: HTMLElement;
+  readonly voiceDialog: HTMLDialogElement;
+  /** The panel of the menu that shows. */
+  private panel: Panel = "main";
+  /** The size of the captions. */
+  private size: Size = "medium";
   /** The setting that the menu shows, and the voice that the video recommends. */
   private choice: VoiceChoice = { forced: null, runnable: [] };
   private recommended: Voice = "aula-voice";
+  /** The toast of a voice that did not load (a pick in the menu): empty when none shows. */
+  readonly voiceToast: HTMLElement;
+  private toastTimer: number | undefined;
   /** The voice that speaks the video, in the build tag. */
   private voiceTag: HTMLElement | null = null;
   /** Called with the viewer's choice of a voice: null is "Use recommended". */
@@ -159,90 +178,214 @@ export class Page implements View {
 
   readonly document: Document;
 
-  /** Shows the player's setting of the voice in the menu of the settings button. A page that runs
-   * one voice has no setting to show. */
+  /** Shows the player's setting of the voice in the dialog of the voices. A page that runs one
+   * voice has no setting to show: the main panel of the menu has no Narrator row. */
   voiceSetting(choice: VoiceChoice): void {
     this.choice = choice;
-    this.settings.hidden = choice.runnable.length < 2;
-    this.paintMenu();
+    this.find(this.panelOf("main"), "[data-open=narrator]").hidden = choice.runnable.length < 2;
+    this.paintVoices();
   }
 
-  /** The items of the menu: "Use recommended", then "Force <voice>" for each voice that the page
-   * can run, in a group for each model (aula-voice first). Each item is a radio item of the menu. */
-  private paintMenu(): void {
-    const item = (forced: Voice | null, label: string): HTMLButtonElement => {
+  /** The element `selector` in `root`. */
+  private find(root: ParentNode, selector: string): HTMLElement {
+    return find(root, selector, HTMLElement);
+  }
+
+  /** The element of the panel `panel` of the menu. */
+  private panelOf(panel: Panel): HTMLElement {
+    return this.find(this.menu, `[data-panel=${panel}]`);
+  }
+
+  /** The rows of the dialog of the voices: "Use recommended (<name>)", then a section for each
+   * group (British English with aula-voice first, then American English), with each voice that the
+   * page can run: its name, its gender and its description. The row of the setting has
+   * `aria-current`. The Narrator row of the menu shows the voice of the setting. */
+  private paintVoices(): void {
+    const row = (forced: Voice | null, label: string, description: string): HTMLButtonElement => {
       const button = this.document.createElement("button");
       button.type = "button";
-      button.role = "menuitemradio";
-      button.tabIndex = -1;
       button.dataset["voice"] = forced ?? "";
-      button.ariaChecked = this.choice.forced === forced ? "true" : "false";
-      button.textContent = label;
+      if (this.choice.forced === forced) button.ariaCurrent = "true";
+      const name = this.document.createElement("span");
+      name.className = "voice-name";
+      name.textContent = label;
+      button.append(name);
+      // The name of the row is the name of the voice; its description describes it.
+      button.ariaLabel = label;
+      if (description !== "") {
+        const text = this.document.createElement("span");
+        text.className = "voice-description";
+        text.id = `voice-description-${forced ?? ""}`.replace("/", "-");
+        text.textContent = description;
+        button.setAttribute("aria-describedby", text.id);
+        button.append(text);
+      }
       return button;
     };
-    const groups = MODELS.flatMap(({ family, name }) => {
-      const runnable = this.choice.runnable.filter((voice) => VOICES[voice].family === family);
+    const sections = GROUPS.flatMap((group, index) => {
+      const runnable = this.choice.runnable.filter((voice) => VOICE_INFO[voice].accent === group);
       if (runnable.length === 0) return [];
-      const group = this.document.createElement("span");
-      group.role = "group";
-      group.ariaLabel = name;
-      const label = this.document.createElement("span");
-      label.className = "settings-group";
-      label.ariaHidden = "true";
-      label.textContent = name;
-      group.append(label, ...runnable.map((voice) => item(voice, `Force ${voice}`)));
-      return [group];
+      // Female voices first, as the demo of Phonon lists them.
+      const sorted = [
+        ...runnable.filter((v) => VOICE_INFO[v].gender === "female"),
+        ...runnable.filter((v) => VOICE_INFO[v].gender !== "female"),
+      ];
+      const section = this.document.createElement("section");
+      const heading = this.document.createElement("h3");
+      heading.id = `voices-group-${String(index)}`;
+      heading.textContent = group;
+      section.setAttribute("aria-labelledby", heading.id);
+      section.append(
+        heading,
+        ...sorted.map((voice) => {
+          const { name, gender, description } = VOICE_INFO[voice];
+          return row(voice, `${name} (${gender})`, description);
+        }),
+      );
+      return [section];
     });
-    // The item with the focus keeps it in the new items.
-    const active = this.document.activeElement;
-    const focused = active instanceof HTMLElement && this.menu.contains(active) ? active.dataset["voice"] : undefined;
-    this.menu.replaceChildren(item(null, `Narrator: Use recommended (${this.recommended})`), ...groups);
-    if (focused !== undefined)
-      this.items()
-        .find((e) => e.dataset["voice"] === focused)
-        ?.focus();
+    const recommended = VOICE_INFO[this.recommended].name;
+    this.find(this.voiceDialog, ".voices-list").replaceChildren(
+      row(null, `Use recommended (${recommended})`, ""),
+      ...sections,
+    );
+    const value = this.choice.forced === null ? `${recommended} (recommended)` : VOICE_INFO[this.choice.forced].name;
+    this.writes.text(this.find(this.panelOf("main"), "[data-open=narrator] .value"), value);
   }
 
-  /** The items of the menu, in order. */
+  /** Opens the dialog of the voices, with the focus on the voice of the setting. It is modal: the
+   * rest of the page is inert while it shows. */
+  private openVoices(): void {
+    this.closeMenu(false);
+    this.voiceDialog.showModal();
+    this.voiceDialog.querySelector<HTMLElement>("[aria-current=true]")?.focus();
+  }
+
+  /** Closes the dialog of the voices, and gives the focus back to the settings button. */
+  private closeVoices(): void {
+    if (this.voiceDialog.open) this.voiceDialog.close();
+    this.settings.focus();
+  }
+
+  /** The dialog of the voices: a click on a voice picks it and closes the dialog; Escape, "Close"
+   * or a click on the backdrop closes it. The focus goes back to the settings button. */
+  private wireVoices(): void {
+    this.voiceDialog.addEventListener("click", (event) => {
+      // A click on the backdrop is a click on the dialog itself.
+      if (event.target === this.voiceDialog) {
+        this.closeVoices();
+        return;
+      }
+      const target = event.target instanceof Element ? event.target.closest("button") : null;
+      if (!target) return;
+      if (target.classList.contains("voices-close")) {
+        this.closeVoices();
+        return;
+      }
+      const value = target.dataset["voice"];
+      if (value === undefined) return;
+      this.closeVoices();
+      this.onVoice(voices.find((voice) => voice === value) ?? null);
+    });
+    // Escape: the browser closes the dialog.
+    this.voiceDialog.addEventListener("close", () => {
+      if (this.document.activeElement === this.document.body || this.voiceDialog.contains(this.document.activeElement))
+        this.settings.focus();
+    });
+  }
+
+  /** The Captions submenu and row from the captions button and the size: the checked items, and
+   * the value "On · Medium" or "Off". */
+  private paintCaptionMenu(): void {
+    const on = this.captions.ariaPressed !== "false";
+    const panel = this.panelOf("captions");
+    for (const item of panel.querySelectorAll<HTMLElement>("[data-show]"))
+      item.ariaChecked = String(item.dataset["show"] === String(on));
+    for (const item of panel.querySelectorAll<HTMLElement>("[data-size]"))
+      item.ariaChecked = String(item.dataset["size"] === this.size);
+    const size = this.size.charAt(0).toUpperCase() + this.size.slice(1);
+    this.writes.text(this.find(this.panelOf("main"), "[data-open=captions] .value"), on ? `On · ${size}` : "Off");
+    this.writes.attribute(this.captionLine, "data-size", this.size);
+  }
+
+  /** The items of the panel that shows, in order. */
   private items(): HTMLButtonElement[] {
-    return [...this.menu.querySelectorAll("[role=menuitemradio]")].filter((e) => e instanceof HTMLButtonElement);
+    return [...this.panelOf(this.panel).querySelectorAll("[role^=menuitem]")].filter(
+      (e): e is HTMLButtonElement => e instanceof HTMLButtonElement && !e.hidden,
+    );
   }
 
-  /** Opens the menu, with the focus on the checked item. */
-  private openMenu(): void {
-    this.menu.hidden = false;
-    this.settings.ariaExpanded = "true";
+  /** Shows the panel `panel` of the menu, with the focus on `focus`: the first or the last item, the
+   * checked item (else the first), an item, or null: no move of the focus. Only the menu's own
+   * subtree changes. */
+  private showPanel(panel: Panel, focus: "first" | "last" | "checked" | HTMLElement | null): void {
+    if (panel !== this.panel) {
+      this.panelOf(this.panel).hidden = true;
+      this.panelOf(panel).hidden = false;
+      this.menu.ariaLabel = PANEL_NAMES[panel];
+      this.panel = panel;
+    }
     const items = this.items();
-    (items.find((e) => e.ariaChecked === "true") ?? items[0])?.focus();
+    const target =
+      focus === "first"
+        ? items[0]
+        : focus === "last"
+          ? items.at(-1)
+          : focus === "checked"
+            ? (items.find((e) => e.ariaChecked === "true") ?? items[0])
+            : focus;
+    target?.focus();
   }
 
-  /** Closes the menu; `focus` gives the focus back to the settings button. */
+  /** Opens the menu on its main panel, with the focus on its first or last row. The menu is always
+   * laid out: it opens and closes with its visibility (app.css), so the stage needs no layout. */
+  private openMenu(focus: "first" | "last"): void {
+    this.settings.ariaExpanded = "true";
+    this.showPanel("main", focus);
+  }
+
+  /** Closes the menu; `focus` gives the focus back to the settings button. The next open shows
+   * the main panel. */
   private closeMenu(focus: boolean): void {
-    if (this.menu.hidden) return;
-    this.menu.hidden = true;
+    if (this.settings.ariaExpanded !== "true") return;
     this.settings.ariaExpanded = "false";
     if (focus) this.settings.focus();
+    if (this.panel !== "main") this.showPanel("main", null);
   }
 
-  /** The settings button opens and closes its menu. In the menu, the arrows, Home and End move the
-   * focus, Enter, Space or a click picks an item, and Escape or Tab closes it. A click out of it
-   * closes it. */
+  /** The menu button rules of WAI-ARIA (APG). The settings button opens and closes the menu: Enter,
+   * Space, Down or a click opens it on its first row, Up on its last row. In the menu, Up, Down, Home
+   * and End move the focus; Right, Enter or a click on the Captions row opens its submenu, with the
+   * focus on its checked item, and Enter or a click on the Narrator row opens the dialog of the
+   * voices; Left or "Back" goes back to the main panel. Escape closes the menu and gives the
+   * focus back to the settings button; Tab or a click out of the menu closes it. */
   private wireMenu(): void {
     this.settings.addEventListener("click", () => {
-      if (this.menu.hidden) this.openMenu();
-      else this.closeMenu(true);
+      if (this.settings.ariaExpanded === "true") this.closeMenu(true);
+      else this.openMenu("first");
     });
     this.settings.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      this.openMenu();
+      this.openMenu(event.key === "ArrowUp" ? "last" : "first");
     });
+    /** Back to the main panel, with the focus on the row of the submenu. */
+    const back = (): void => {
+      const from = this.panel;
+      this.showPanel("main", this.find(this.panelOf("main"), `[data-open=${from}]`));
+    };
     this.menu.addEventListener("click", (event) => {
-      const target = event.target instanceof Element ? event.target.closest("[role=menuitemradio]") : null;
+      const target = event.target instanceof Element ? event.target.closest("[role^=menuitem]") : null;
       if (!(target instanceof HTMLButtonElement)) return;
-      const value = target.dataset["voice"];
-      this.closeMenu(true);
-      this.onVoice(voices.find((voice) => voice === value) ?? null);
+      const { open, show, size } = target.dataset;
+      if (open === "narrator") this.openVoices();
+      else if (open === "captions") this.showPanel(open, "checked");
+      else if (target.classList.contains("back")) back();
+      else if (show !== undefined) this.showCaptions(show === "true");
+      else if (size !== undefined) {
+        this.size = SIZES.find((s) => s === size) ?? "medium";
+        this.showCaptions(true);
+      }
     });
     this.menu.addEventListener("keydown", (event) => {
       const items = this.items();
@@ -251,18 +394,49 @@ export class Page implements View {
         event.preventDefault();
         items[(to + items.length) % items.length]?.focus();
       };
+      const open = items[at]?.dataset["open"];
       if (event.key === "ArrowDown") move(at + 1);
       else if (event.key === "ArrowUp") move(at - 1);
       else if (event.key === "Home") move(0);
       else if (event.key === "End") move(items.length - 1);
-      else if (event.key === "Escape") {
+      else if (event.key === "ArrowRight" && open === "captions") {
+        event.preventDefault();
+        this.showPanel(open, "checked");
+      } else if (event.key === "ArrowLeft" && this.panel !== "main") {
+        event.preventDefault();
+        back();
+      } else if (event.key === "Escape") {
         event.preventDefault();
         this.closeMenu(true);
       } else if (event.key === "Tab") this.closeMenu(false);
     });
     this.document.addEventListener("click", (event) => {
-      if (event.target instanceof Node && !this.settings.parentElement?.contains(event.target)) this.closeMenu(false);
+      if (event.target instanceof Node && !this.menu.contains(event.target) && !this.settings.contains(event.target))
+        this.closeMenu(false);
     });
+  }
+
+  /** Shows or hides the captions: the captions button and "Show" of the menu are one setting. */
+  private showCaptions(on: boolean): void {
+    this.captions.ariaPressed = String(on);
+    this.paintCaption();
+    this.paintCaptionMenu();
+  }
+
+  /** Shows `text` in the toast for a few seconds. */
+  toast(text: string): void {
+    this.voiceToast.textContent = text;
+    const window = this.document.defaultView;
+    window?.clearTimeout(this.toastTimer);
+    this.toastTimer = window?.setTimeout(() => {
+      this.voiceToast.textContent = "";
+    }, TOAST_MS);
+  }
+
+  /** True when the viewer wants playback now. */
+  wantsPlayback(): boolean {
+    const { playback } = this.main.dataset;
+    return playback === "playing" || playback === "starting";
   }
 
   /** Names the voice that speaks the video in the build tag, and the recommended voice of the
@@ -270,7 +444,7 @@ export class Page implements View {
   playingVoice(voice: Voice, recommended: Voice): void {
     if (recommended !== this.recommended) {
       this.recommended = recommended;
-      this.paintMenu();
+      this.paintVoices();
     }
     if (!this.voiceTag) {
       const footer = this.main.querySelector(".build-tag");
@@ -307,7 +481,11 @@ export class Page implements View {
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.menu = find(this.box, ".settings-menu", HTMLElement);
+    this.voiceDialog = find(this.box, ".voices", HTMLDialogElement);
+    this.voiceToast = find(this.waits, ".voice-toast", HTMLElement);
     this.wireMenu();
+    this.wireVoices();
+    this.paintCaptionMenu();
     this.voiceCancel.addEventListener("click", () => {
       this.onCancelLoad();
     });
@@ -514,7 +692,8 @@ export class Page implements View {
     this.alert.hidden = true;
   }
 
-  /** The chapters below the player and their ticks on the seek bar. */
+  /** The chapters below the player, and their gaps on the seek bar: each chapter is a segment of
+   * the bar. */
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
     const items = chapters.map((chapter) => {
       const button = this.document.createElement("button");
@@ -766,8 +945,7 @@ export class Page implements View {
       loudness();
     });
     this.captions.addEventListener("click", () => {
-      this.captions.ariaPressed = this.captions.ariaPressed === "true" ? "false" : "true";
-      this.paintCaption();
+      this.showCaptions(this.captions.ariaPressed === "false");
     });
     this.volume.addEventListener("input", () => {
       this.mute.ariaPressed = "false";
