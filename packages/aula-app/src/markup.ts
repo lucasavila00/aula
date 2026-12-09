@@ -6,7 +6,8 @@
 //
 // The player is the picture with the controls over it: the stage (with the loading indicator,
 // which is empty when nothing loads, with the "Cancel" of the load of a voice and the toast), the
-// center buttons of touch, the control bar (the seek bar with its label, then a row of buttons)
+// center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
+// being made and the label of a place, then a row of buttons)
 // with the settings menu and its panels (#987), the dialog of the voices that the Narrator row
 // opens, and the "Next" button at the end of a video.
 
@@ -37,10 +38,10 @@ export const MARKUP = `
         </div>
         <div class="controls">
           <span class="track">
-            <span class="seek-label" aria-hidden="true" hidden></span>
             <input class="seek" type="range" aria-label="Seek" min="0" max="0" step="any" value="0" disabled />
-            <span class="bar" aria-hidden="true"><span class="played"></span><span class="ticks"></span></span>
+            <span class="bar" aria-hidden="true"><span class="ready"></span><span class="making"></span><span class="played"></span><span class="ticks"></span></span>
             <span class="head" aria-hidden="true"></span>
+            <span class="tip" aria-hidden="true" hidden></span>
           </span>
           <div class="buttons">
             <button class="play" aria-label="Play" disabled>

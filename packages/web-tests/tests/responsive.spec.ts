@@ -114,9 +114,9 @@ const touchSeek = (page: Page, kind: "pointerdown" | "pointermove" | "pointerup"
 /** Checks the label of the seek bar: it shows the time, the chapter and the state, inside the
  * player; its text. */
 async function seekLabel(page: Page): Promise<string> {
-  const label = page.locator(".seek-label");
+  const label = page.locator(".track .tip");
   await expect(label).toBeVisible();
-  await expect(label).toHaveText(/^\d+:\d\d · .+ · (Ready|Not made yet)$/);
+  await expect(label).toHaveText(/^\d+:\d\d · .+ · (Ready|Not made yet|.+….*)$/);
   expect(inside(await box(label), await box(player(page)))).toBe(true);
   return (await label.textContent()) ?? "";
 }
@@ -262,11 +262,11 @@ async function touchPage(page: Page, layout: "narrow" | "medium"): Promise<void>
     await touchSeek(page, "pointerdown", 0.5);
     const first = await seekLabel(page);
     await touchSeek(page, "pointermove", 0.75);
-    await expect(page.locator(".seek-label")).not.toHaveText(first);
+    await expect(page.locator(".track .tip")).not.toHaveText(first);
     await seekLabel(page);
     const max = Number(await seek(page).getAttribute("max"));
     await touchSeek(page, "pointerup", 0.75);
-    await expect(page.locator(".seek-label")).toBeHidden();
+    await expect(page.locator(".track .tip")).toBeHidden();
     // It plays on from there.
     await expect.poll(async () => Math.abs((await position(page)) - max * 0.75)).toBeLessThan(2);
   });
@@ -476,7 +476,7 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       await page.mouse.click(bar.x + bar.width * 0.6, bar.y + bar.height / 2);
       await expect.poll(async () => Math.abs((await position(page)) - max * 0.6)).toBeLessThan(1);
       await page.mouse.move(bar.x + bar.width * 0.6, bar.y - 200);
-      await expect(page.locator(".seek-label")).toBeHidden();
+      await expect(page.locator(".track .tip")).toBeHidden();
     });
 
     await test.step("both lists: one row look, the current rows in view, a click on a chapter", async () => {

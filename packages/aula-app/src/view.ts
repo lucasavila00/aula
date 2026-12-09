@@ -22,7 +22,7 @@ import type { ToRender } from "./render/protocol.ts";
 import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
-import { barStep, chapterAt, clock, type Span } from "./timeline.ts";
+import { barStep, chapterAt, clock, readyEnd, type Span } from "./timeline.ts";
 import { fillScreen, TURN_MS } from "./fill-screen.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
@@ -98,6 +98,25 @@ function waitText(wait: Wait): string {
   return `Making the narration…${count(wait, " sentences")}`;
 }
 
+/** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
+ * part, what the build makes in the part that it makes now, else "Not made yet". */
+export function placeState(moment: Pick<Moment, "ready" | "making">, at: number): string {
+  if (readyEnd(moment.ready, at) > at) return "Ready";
+  const { making } = moment;
+  if (making && making.start <= at && at < making.end) return waitText(making.wait);
+  return "Not made yet";
+}
+
+/** A part of the video as text, in seconds: "start-end". */
+const span = ({ start, end }: Span): string => `${start.toFixed(3)}-${end.toFixed(3)}`;
+
+/** The text of the seek slider for a screen reader: the position, the length, and how far the
+ * ready sound goes from the position. */
+export function seekText(now: number, duration: number, ready: number): string {
+  const state = ready > now ? `ready to ${clock(ready)}` : "not ready";
+  return `${clock(now)} of ${clock(duration)}, ${state}`;
+}
+
 export class Page implements View {
   readonly main: HTMLElement;
   readonly box: HTMLElement;
@@ -107,6 +126,11 @@ export class Page implements View {
   /** The played part of the seek bar, and its head: the position that shows. */
   readonly played: HTMLElement;
   readonly head: HTMLElement;
+  /** The ready parts on the seek bar, the part that the build makes now, and the tooltip of the
+   * place under the pointer (#1025). */
+  readonly ready: HTMLElement;
+  readonly making: HTMLElement;
+  readonly tip: HTMLElement;
   readonly ticks: HTMLElement;
   readonly time: HTMLElement;
   readonly mute: HTMLButtonElement;
@@ -133,18 +157,14 @@ export class Page implements View {
   readonly centerPlay: HTMLButtonElement;
   readonly jumpBack: HTMLButtonElement;
   readonly jumpForward: HTMLButtonElement;
-  /** The label of the seek bar: the time, the chapter and the state of a place. */
-  readonly seekLabel: HTMLElement;
   /** The title of the chosen video, and its sections and its place in the list. */
   readonly videoTitle: HTMLElement;
   readonly videoMeta: HTMLElement;
   /** The side column, with the panels of the chapters and of the videos. */
   readonly side: HTMLElement;
   readonly videoPanel: HTMLElement;
-  /** The chapters of the video, and its length, for the label of the seek bar. */
+  /** The chapters of the video, for the label of the seek bar. */
   private timeline: readonly TimelineChapter[] = [];
-  /** The ready parts of the last frame, for the label of the seek bar. */
-  private ready: readonly Span[] = [];
   /** The chapter at the position on the last frame. */
   private current = -1;
   /** True while the video plays: the controls can hide. */
@@ -184,6 +204,12 @@ export class Page implements View {
   private track = { width: 0, pixels: 0, head: 12 };
   /** The share of the seek bar that shows as played, from 0 to 1. */
   private share = 0;
+  /** The ready parts and the length that the seek bar shows. */
+  private readyShown: { parts: readonly Span[]; duration: number } | null = null;
+  /** The video second under the pointer on the seek bar, or null: the tooltip shows it. */
+  private hover: number | null = null;
+  /** The moment of the last frame: the tooltip reads it. */
+  private moment: Moment | null = null;
   /** The position and the playback state of the last frame, and the time text that shows. */
   private last = { now: 0, playback: "", time: "" };
   /** The canvas of the pictures, which the render worker paints. */
@@ -540,6 +566,9 @@ export class Page implements View {
     this.seekBar = find(this.box, ".seek", HTMLInputElement);
     this.played = find(this.box, ".played", HTMLElement);
     this.head = find(this.box, ".head", HTMLElement);
+    this.ready = find(this.box, ".bar .ready", HTMLElement);
+    this.making = find(this.box, ".bar .making", HTMLElement);
+    this.tip = find(this.box, ".track .tip", HTMLElement);
     this.ticks = find(this.box, ".ticks", HTMLElement);
     this.time = find(this.box, ".time", HTMLElement);
     this.mute = find(this.box, ".mute", HTMLButtonElement);
@@ -560,7 +589,6 @@ export class Page implements View {
     this.centerPlay = find(this.box, ".center-play", HTMLButtonElement);
     this.jumpBack = find(this.box, ".back10", HTMLButtonElement);
     this.jumpForward = find(this.box, ".forward10", HTMLButtonElement);
-    this.seekLabel = find(this.box, ".seek-label", HTMLElement);
     this.videoTitle = find(this.main, ".video-title", HTMLElement);
     this.videoMeta = find(this.main, ".video-meta", HTMLElement);
     this.side = find(this.main, ".side", HTMLElement);
@@ -783,6 +811,10 @@ export class Page implements View {
     this.current = -1;
     this.panelCount(this.chapterList, "Chapters", "");
     this.ticks.replaceChildren();
+    this.readyShown = null;
+    this.moment = null;
+    this.paintReady(null);
+    this.paintTip();
     this.alert.hidden = true;
   }
 
@@ -935,24 +967,10 @@ export class Page implements View {
     }
   }
 
-  /** Shows the label of the seek bar for the place at `x` (a client coordinate) above the bar,
-   * inside the player; its video second. */
-  private label(x: number): number {
-    const bar = this.seekBar.getBoundingClientRect();
-    const duration = Number(this.seekBar.max);
-    const at = bar.width > 0 ? Math.min(Math.max((x - bar.left) / bar.width, 0), 1) * duration : 0;
-    const chapter = this.timeline[chapterAt(this.timeline, at)]?.title;
-    const ready = this.ready.some((part) => part.start <= at && at < part.end);
-    this.seekLabel.textContent = [clock(at), chapter, ready ? "Ready" : "Not made yet"]
-      .filter((part) => part !== undefined)
-      .join(" · ");
-    this.seekLabel.hidden = false;
-    const box = this.box.getBoundingClientRect();
-    const width = this.seekLabel.offsetWidth;
-    const margin = 4;
-    const left = Math.min(Math.max(x - width / 2, box.left + margin), box.right - margin - width);
-    this.seekLabel.style.transform = `translateX(${String(left - bar.left)}px)`;
-    return at;
+  /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */
+  private shareAt(x: number): number | null {
+    const box = this.seekBar.getBoundingClientRect();
+    return box.width > 0 ? Math.min(Math.max((x - box.left) / box.width, 0), 1) : null;
   }
 
   /** Shows `message`, and the text of each diagnostic under it. */
@@ -1025,14 +1043,17 @@ export class Page implements View {
     )
       this.writes.value(this.seekBar, String(now));
     this.last = { now, playback, time };
+    this.writes.attribute(this.seekBar, "aria-valuetext", seekText(now, duration, moment.readyEnd));
     if (!this.dragging) this.paintBar(duration > 0 ? now / duration : 0);
+    this.moment = moment;
+    this.paintReady(moment);
+    this.paintTip();
     this.writes.text(this.time, time);
     this.writes.attribute(this.main, "data-playback", playback);
     // The name of the play button says what a press does, as its icon shows.
     const press = playback === "playing" || playback === "starting" ? "Pause" : "Play";
     this.writes.attribute(this.playButton, "aria-label", press);
     this.writes.attribute(this.centerPlay, "aria-label", press);
-    this.ready = moment.ready;
     this.playing = playback === "playing" && !moment.waiting && moment.error === null;
     this.paintControls();
     this.paintCurrent(moment.chapter);
@@ -1062,6 +1083,58 @@ export class Page implements View {
     // The head stays on the bar, as the thumb of a range input does: its left edge goes from 0 to
     // the width less its own width (app.css).
     this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - this.track.head))}px)`);
+  }
+
+  /** Shows the ready parts of `moment` on the seek bar (only when the list or the length changes),
+   * and the part that the build makes now; null: none. The ready parts are one gradient, and the
+   * part that is being made a clip of its stripes, so a change needs no layout: the bar changes
+   * while the video plays. Each one keeps its parts in seconds in `data-span` ("start-end", the
+   * parts apart with a space). */
+  private paintReady(moment: Moment | null): void {
+    const ready = moment?.ready ?? [];
+    const making = moment?.making ?? null;
+    const duration = moment?.duration ?? 0;
+    const share = (seconds: number): number => (duration > 0 ? (100 * seconds) / duration : 0);
+    if (this.readyShown?.parts !== ready || this.readyShown.duration !== duration) {
+      this.readyShown = { parts: ready, duration };
+      const stops = ready.map(
+        (part) =>
+          `transparent ${String(share(part.start))}%, var(--aula-ready) ${String(share(part.start))}% ${String(share(part.end))}%, transparent ${String(share(part.end))}%`,
+      );
+      this.writes.style(
+        this.ready,
+        "background-image",
+        stops.length > 0 ? `linear-gradient(to right, ${stops.join(", ")})` : "none",
+      );
+      this.writes.attribute(this.ready, "data-span", ready.map((part) => span(part)).join(" "));
+    }
+    this.writes.attribute(this.making, "data-span", making ? span(making) : null);
+    if (making)
+      this.writes.style(
+        this.making,
+        "clip-path",
+        `inset(0 ${String(100 - share(making.end))}% 0 ${String(share(making.start))}%)`,
+      );
+  }
+
+  /** Shows the label of the place under the pointer or the finger on the seek bar: its time, its
+   * chapter and its state in words ("2:14 · The bundle · Ready"), above the bar and inside it.
+   * Hidden when no pointer is on the bar, or before the video has a length. */
+  private paintTip(): void {
+    const moment = this.moment;
+    const at = this.hover;
+    if (at === null || !moment || moment.duration <= 0) {
+      this.writes.hidden(this.tip, true);
+      return;
+    }
+    const seconds = at * moment.duration;
+    const chapter = this.timeline[chapterAt(this.timeline, seconds)]?.title;
+    const words = [clock(seconds), chapter, placeState(moment, seconds)];
+    this.writes.text(this.tip, words.filter((word) => word !== undefined).join(" · "));
+    this.writes.hidden(this.tip, false);
+    const half = this.tip.offsetWidth / 2;
+    const x = Math.min(Math.max(at * this.track.width, half), Math.max(half, this.track.width - half));
+    this.writes.style(this.tip, "left", `${String(Math.round(x))}px`);
   }
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
@@ -1245,36 +1318,39 @@ export class Page implements View {
         this.document.activeElement.blur();
       this.paintControls();
     });
+    // The label follows a mouse over the seek bar, and a finger on it while it is down. The page
+    // seeks for a finger itself, when it goes up.
     this.seekBar.addEventListener("pointerdown", (event) => {
       this.dragging = true;
       if (inputOf(event) !== "touch") return;
-      // A finger on the seek bar: the label follows it, and the seek happens when it goes up.
       this.touching = true;
-      const max = Number(this.seekBar.max);
-      const at = this.label(event.clientX);
-      this.paintBar(max > 0 ? at / max : 0);
+      this.hover = this.shareAt(event.clientX);
+      this.paintBar(this.hover ?? 0);
+      this.paintTip();
     });
     this.seekBar.addEventListener("pointermove", (event) => {
-      if (inputOf(event) === "touch") {
-        if (!this.touching) return;
-        const max = Number(this.seekBar.max);
-        const at = this.label(event.clientX);
-        this.paintBar(max > 0 ? at / max : 0);
-      } else this.label(event.clientX);
+      if (inputOf(event) === "touch" && !this.touching) return;
+      this.hover = this.shareAt(event.clientX);
+      if (this.touching) this.paintBar(this.hover ?? 0);
+      this.paintTip();
     });
     this.seekBar.addEventListener("pointerleave", (event) => {
-      if (inputOf(event) !== "touch") this.seekLabel.hidden = true;
+      if (inputOf(event) === "touch") return;
+      this.hover = null;
+      this.paintTip();
     });
     this.seekBar.addEventListener("pointerup", (event) => {
       if (!this.touching) return;
       this.touching = false;
-      this.seekLabel.hidden = true;
-      player.seek(this.label(event.clientX));
-      this.seekLabel.hidden = true;
+      const at = this.shareAt(event.clientX) ?? 0;
+      this.hover = null;
+      this.paintTip();
+      player.seek(at * Number(this.seekBar.max));
     });
     this.seekBar.addEventListener("pointercancel", () => {
       this.touching = false;
-      this.seekLabel.hidden = true;
+      this.hover = null;
+      this.paintTip();
     });
     // The page seeks for a finger itself: the slider of the browser does not move under it.
     this.seekBar.addEventListener(
