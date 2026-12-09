@@ -7,8 +7,7 @@
 //   import { AulaVideo } from "@beff/aula";
 //
 // Checks and renders are the `aula` command (`aula check`, `aula preview`, …), not this package.
-// `phonemize` gives the phonemes of a text, to test a reading: `await phonemize("Kokoro")`. It
-// loads the engine and the G2P data on its first call (#894).
+// A test of a reading is the command too: `aula tokens <folder>` (#1131).
 // Kit Vitest uses `@beff/aula/vitest` as a setup file (it awaits `loadEngine`). `loadEngine`
 // stays exported for a custom setup. Other engine helpers (`checkChapter`, `Host`, `./text`,
 // `./errors`, `./run`) live in private `@beff/aula-core` only.
@@ -24,7 +23,6 @@ export {
   isAulaVideo,
   loadEngine,
   paragraph,
-  phonemize,
   pronounce,
   say,
   show,

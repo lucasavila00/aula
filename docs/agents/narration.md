@@ -165,7 +165,18 @@ export default AulaVideo({
 - **The same in each place.** The CLI and the browser (`aula web`, a site) read the lexicon from the video module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
 - **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.
 
-`aula check` gives an error at the `AulaVideo` call when a key of the lexicon is not `aula` or `phonon` (the flat lexicon of before #1071), when a key of a table is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when an `aula` reading is not `{ say }` or `{ phonemes }`, when a `phonon` reading is not `{ say }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error. Test a reading with `aula check --json` (its notes), or with `await phonemize("Felix", lexicon)` of `@beff/aula`: it gives the phonemes that the narrator reads.
+`aula check` gives an error at the `AulaVideo` call when a key of the lexicon is not `aula` or `phonon` (the flat lexicon of before #1071), when a key of a table is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when an `aula` reading is not `{ say }` or `{ phonemes }`, when a `phonon` reading is not `{ say }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error.
+
+### Test a reading
+
+`aula tokens <folder>` gives the phonemes that the narrator reads for a text, with the lexicon of the video of the folder (on a series, give `--video <id>`). Give it a word or a sentence as a JSON line on stdin:
+
+```sh
+echo '{"text": "I like aula."}' | pnpm aula tokens examples/video-lexicon
+# {"batches":[{"phonemes":"ˌI lˈIk ˈWlə.","ids":[...]}]}
+```
+
+The `phonemes` are the reading of the narrator, with the video lexicon, aula's lexicon and misaki: compare them with the reading that you want, and change the lexicon or `pronounce` until they are correct. With no folder, the command does not use a video lexicon (refer to [`aula tokens`](./cli.md#tokens)). A `pronounce` in a `say` is not in the text: test its reading as a lexicon entry, or as the text of its `say` reading. To find the words to test, read the notes of `aula check` ([Words whose reading is not clear](#words-whose-reading-is-not-clear)).
 
 ### Words whose reading is not clear
 

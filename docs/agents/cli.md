@@ -4,7 +4,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnp
 
 ## Arguments
 
-- `<folder>` is the root: the path you pass, such as `.` (the current folder), `first-video`, `examples/two-columns` or `projects`. A command reads only `<folder>/index.ts`: no config file, no search and no folder scan. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`; refer to [API](./api.md#a-series-aulaseries) and [Getting started](./getting-started.md#lay-out-the-videos)). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. `check`, `web` and `site` run on every video. `tokens` takes no folder.
+- `<folder>` is the root: the path you pass, such as `.` (the current folder), `first-video`, `examples/two-columns` or `projects`. A command reads only `<folder>/index.ts`: no config file, no search and no folder scan. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`; refer to [API](./api.md#a-series-aulaseries) and [Getting started](./getting-started.md#lay-out-the-videos)). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. `check`, `web` and `site` run on every video. `tokens` takes no folder, or one video to read the texts with its lexicon.
 - `--video <id>` picks one video of a series for `preview`, `export`, `script` and `timeline`: these commands need one video. On a series with no `--video`, the command stops and lists the ids. The id is the `id` of `AulaVideo({ id })`. Use `--video` for a video of a series: a command on the folder of the video itself uses only the fields of that video, so the video does not get the `theme`, `card`, `fonts`, `lexicon`, voice and pauses of its series ([API](./api.md#a-series-aulaseries)).
 - `<chapter>` is a chapter name: its `id` from `AulaChapter({ id })`, such as `double-the-side`. The name has no number, so it stays when the order of `chapters` changes. The title card is the first scene of the video, but it is not a chapter: `title` is not a chapter name. A `check` or `preview` of the whole video includes the title card.
 - `--include-drafts` keeps the videos with `draft: true`. With no flag, each command skips them.
@@ -25,7 +25,7 @@ Each command reads the video's modules. A result goes to the path that the comma
 | [`site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
 | [`script <folder> [<chapter> …] [--video <id>] [--include-drafts] [--voice <voice>]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
 | [`timeline <folder> [<chapter> …] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note, and the [pace](#the-pace-report) of each chapter and of the video. |
-| [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
+| [`tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
 `check`, `script`, `preview` and `timeline` do not narrate: they time the moves on the clock of the narrator (`time`). `export` narrates in its run, and `aula web` in the browser. aula keeps no narration on disk. A `check` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
 
@@ -196,6 +196,8 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 - An input line is `{"id"?: string, "text": string}`. The output line repeats the `id`, if there is one. Blank lines are skipped.
 - `batches` has one item for each model run of the text: its phonemes, and their token ids without the pad token 0 at the two ends. Most texts are one batch.
 - A line that is not valid stops the command with exit code 1.
+
+`aula tokens <folder> [--video <id>] [--include-drafts]` reads the texts with the lexicon of the video of the folder: it gives the phonemes that the narrator reads in that video. Use it to test a reading (refer to [Test a reading](./narration.md#test-a-reading)).
 
 ## Files
 

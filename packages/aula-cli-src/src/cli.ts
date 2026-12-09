@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// `aula`: storyboard-first narrated aula videos. Every command except `tokens` takes a folder
-// argument (the root), and reads its `index.ts`: a video or a series. Pass `.` for the current
-// folder. This entry point builds the capabilities once
+// `aula`: storyboard-first narrated aula videos. Every command takes a folder argument (the
+// root), and reads its `index.ts`: a video or a series (`tokens` takes it only to read the
+// texts with the lexicon of the video). Pass `.` for the current folder. This entry point builds the capabilities once
 // and runs one command.
 
 import { spawn } from "node:child_process";
@@ -9,10 +9,11 @@ import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import { relative } from "node:path";
+import { relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 import { Capabilities } from "@beff/diy";
+import type { AulaVideo } from "@beff/aula";
 import { assetCache } from "@beff/aula-narration/node";
 import { type PoolCapability, poolSize } from "@beff/aula-video/pool";
 
@@ -35,6 +36,7 @@ import type {
 import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
 import { createRender } from "./render.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
+import type { Args } from "./run.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -158,9 +160,12 @@ async function main(argv: readonly string[]): Promise<number> {
       : 1;
   }
   if (command === "tokens") {
-    const { tokens, tokensArgs } = await import("./commands.ts");
-    tokensArgs(args.positional);
-    const tokensOf = createTokens();
+    const { tokens, tokensFolder } = await import("./commands.ts");
+    // With a folder, the texts are read with the lexicon of its video: a test of a reading.
+    const folder = tokensFolder(args.positional);
+    const lexicon =
+      folder === undefined ? {} : ((await pickVideo(args, command, resolve(cwd, folder), [])).lexicon ?? {});
+    const tokensOf = createTokens(lexicon);
     return (await tokens(capabilities, tokensOf, createInterface({ input: process.stdin, crlfDelay: Infinity })))
       ? 0
       : 1;
@@ -168,11 +173,18 @@ async function main(argv: readonly string[]): Promise<number> {
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, command, args);
   const only = command === "preview" ? after.slice(1) : command === "timeline" ? after : [];
+  const picked = await pickVideo(args, command, root, only);
+  return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;
+}
+
+/** The one video of a command: the video of the folder `root`, or `--video <id>` of its series.
+ * `only` are the chapter ids whose code loads. */
+async function pickVideo(args: Args, command: string, root: string, only: readonly string[]): Promise<AulaVideo> {
   const { isAulaSeries, seriesVideos } = await import("@beff/aula-core");
   const { oneVideo } = await import("@beff/aula-video");
   const entry = await loadIndex(capabilities, cwd, root, only);
   const video = args.values.get("--video");
-  const { video: picked } = oneVideo(
+  return oneVideo(
     seriesVideos(entry).videos.map((each) => ({ ...each, id: each.video.id, draft: each.video.draft })),
     {
       command,
@@ -181,8 +193,7 @@ async function main(argv: readonly string[]): Promise<number> {
       video: video === undefined ? undefined : String(video),
       includeDrafts: args.flags.has("--include-drafts"),
     },
-  );
-  return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;
+  ).video;
 }
 
 try {

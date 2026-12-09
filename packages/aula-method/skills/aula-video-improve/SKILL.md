@@ -23,11 +23,10 @@ When the person asks for a change, make it first. The [Rewrites](../../METHOD.md
 
 Do these steps at the target level: on the whole video when there is no change, else only on the paragraphs and chapters that the Rewrites table names.
 
-1. Review the text (step 2) with the first-round brief, on the video as it is. Apply the findings (step 3), for the rounds of the level.
+1. Review the text (step 2) as a first round, on the full video as it is. Apply the findings (step 3), for the rounds of the level.
 2. The text gate (step 4), when the text changed.
 3. Animate each open move (step 5). A chapter with no open move goes to step 6 at once.
-4. Review the pictures of each chapter (step 6), and apply the findings (step 7), for the rounds of the level. Then the review of the whole video, when the level has one.
-5. Polish (step 8), when the level has it.
-6. Watch (step 9).
+4. Review the pictures of each chapter (step 6), and apply the blocking and polish findings (step 7), for the rounds of the level. Then the review of the whole video, when the level has one, and step 7 for its findings.
+5. Watch (step 9).
 
 At the end, give the person the video and the open findings (refer to [Loop limits](../../METHOD.md#loop-limits)).
