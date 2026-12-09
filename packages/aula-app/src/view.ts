@@ -938,6 +938,13 @@ export class Page implements View {
     this.writes.hidden(this.tip, false);
   }
 
+  /** The pointer is over the share `share` of the seek bar, from 0 to 1, or not on it (null): the
+   * tooltip shows that place. */
+  hoverAt(share: number | null): void {
+    this.hover = share;
+    this.paintTip();
+  }
+
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
   private nextVideo(): void {
     const at = this.listed.findIndex((video) => video.id === this.selected);
@@ -1076,12 +1083,10 @@ export class Page implements View {
     // The tooltip follows the pointer on the seek bar: the share of the bar under it.
     this.seekBar.addEventListener("pointermove", (event) => {
       const box = this.seekBar.getBoundingClientRect();
-      this.hover = box.width > 0 ? Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1) : null;
-      this.paintTip();
+      this.hoverAt(box.width > 0 ? Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1) : null);
     });
     this.seekBar.addEventListener("pointerleave", () => {
-      this.hover = null;
-      this.paintTip();
+      this.hoverAt(null);
     });
     this.mute.addEventListener("click", () => {
       this.mute.ariaPressed = this.mute.ariaPressed === "true" ? "false" : "true";
