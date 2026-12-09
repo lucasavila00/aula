@@ -127,7 +127,7 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
       made.get(voice) ??
       (entry.family === "aula-voice" || !voiceFile
         ? narratorOf(() => parts.aulaVoice())
-        : phononNarrator(voiceFile, modelOf(entry.files.slice(0, 3)), () => of("aula-voice")));
+        : phononNarrator(voice, voiceFile, modelOf(entry.files.slice(0, 3)), () => of("aula-voice")));
     made.set(voice, kept);
     return kept;
   };

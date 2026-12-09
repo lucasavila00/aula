@@ -27,7 +27,10 @@ declare global {
     poolHarness: {
       cue(url: string, weights: string, words: string[]): Promise<Hashed>;
       nested(url: string): Promise<string>;
-      dies(url: string): Promise<{ died: string; next: number; workers: number; crashes: string[] }>;
+      dies(
+        url: string,
+        task?: "die" | "dieWithCause",
+      ): Promise<{ died: string; next: number; workers: number; crashes: string[] }>;
       phonon(
         url: string,
         weights: string,
@@ -136,4 +139,12 @@ test("a worker that dies is replaced once, and its task fails with the reason", 
   expect(result.next).toBe(4);
   expect(result.workers).toBe(2);
   expect(result.crashes).toEqual(["the worker broke"]);
+});
+
+test("a worker that dies of an error with causes gives the page each cause, in order", async ({ page }) => {
+  await serveHarness(page);
+  await page.goto("/pool-harness/index.html");
+  await page.waitForFunction(() => "poolHarness" in window);
+  const result = await page.evaluate(async () => window.poolHarness.dies("/pool-harness/worker.js", "dieWithCause"));
+  expect(result.crashes).toEqual(["the worker broke\ncaused by: the file did not save\ncaused by: the disk is full"]);
 });

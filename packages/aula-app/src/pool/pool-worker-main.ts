@@ -18,7 +18,7 @@ import { narratorsOf } from "@beff/aula-narration/narrator";
 import type { PinnedFile } from "@beff/aula-narration";
 
 import { frames } from "../build/frames.ts";
-import { crashOf } from "../crash.ts";
+import { workerCrash } from "../crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { voiceFileName } from "./voice-files.ts";
@@ -97,10 +97,7 @@ export function start(early: readonly MessageEvent[]): void {
         };
         return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });
       },
-      describe: (error) => {
-        const crash = crashOf(error, frames);
-        return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
-      },
+      describe: (error) => workerCrash(error, frames),
     },
   );
 }

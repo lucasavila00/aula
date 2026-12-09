@@ -668,12 +668,38 @@
   .crash .stack {
     margin-top: var(--aula-space-4);
   }
-  .crash .reload {
+  .crash .report {
+    margin-top: var(--aula-space-4);
+    font-size: 0.9rem;
+  }
+  .crash .report summary {
+    cursor: pointer;
+  }
+  .crash .report pre {
+    white-space: pre-wrap;
+    font-size: 0.8rem;
+    background: var(--aula-page-hover);
+    padding: var(--aula-space-3);
+    border-radius: var(--aula-radius-m);
+    margin-top: var(--aula-space-2);
+  }
+  .crash .buttons {
+    display: flex;
+    gap: var(--aula-space-3);
     margin-top: calc(var(--aula-space-4) + var(--aula-space-2));
+  }
+  .crash .reload,
+  .crash .copy {
     padding: var(--aula-space-2) calc(var(--aula-space-4) + var(--aula-space-1));
     border-radius: var(--aula-radius-m);
+  }
+  .crash .reload {
     background: var(--aula-accent);
     color: var(--aula-page-bg);
+  }
+  .crash .copy {
+    border: 1px solid var(--aula-accent);
+    color: var(--aula-accent);
   }
 
   /* The list of the chapters, below the player. */

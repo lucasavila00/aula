@@ -24,7 +24,11 @@ async function hash(speech: { samples: Float32Array<ArrayBuffer>; sampleRate: nu
 }
 
 const NESTED: TaskRef<undefined, string> = { module: "tasks", name: "nested" };
-const DIE: TaskRef<undefined, never> = { module: "tasks", name: "die" };
+/** The tasks whose worker dies. */
+const DIE = {
+  die: { module: "tasks", name: "die" },
+  dieWithCause: { module: "tasks", name: "dieWithCause" },
+} satisfies Record<string, TaskRef<undefined, never>>;
 const SIGNAL: TaskRef<number, { samples: Float32Array }> = { module: "tasks", name: "signal" };
 
 /** A pool of `size` workers of `url`, and the workers that it started, and the crashes. */
@@ -96,12 +100,12 @@ const harness = {
     await using made = pool(url, 1).pool;
     return await made.run(NESTED, undefined);
   },
-  /** A task whose worker dies, then a task: the error of the first, the result of the second,
-   * the workers that started and the crashes. */
-  async dies(url: string) {
+  /** A task whose worker dies (`task`), then a task: the error of the first, the result of the
+   * second, the workers that started and the crashes. */
+  async dies(url: string, task: keyof typeof DIE = "die") {
     const { pool: workers, started, crashes } = pool(url, 1);
     await using made = workers;
-    const died = await made.run(DIE, undefined).then(
+    const died = await made.run(DIE[task], undefined).then(
       () => "no error",
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     );

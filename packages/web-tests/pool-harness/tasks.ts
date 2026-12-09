@@ -1,6 +1,6 @@
 // Test tasks of the browser transport of the worker pool (tests/pool.spec.ts), in the worker of
 // the harness (worker.ts): a result with a typed array, a task that puts a task on the pool, as a
-// task must not, and a task whose worker dies.
+// task must not, and tasks whose worker dies.
 
 import { AulaError } from "../../aula-core/src/errors.ts";
 import { browserPool } from "../../aula-app/src/pool/pool-browser.ts";
@@ -35,6 +35,15 @@ export async function nested(): Promise<string> {
 export function die(): Promise<never> {
   setTimeout(() => {
     throw new Error("the worker broke");
+  }, 0);
+  return new Promise(() => undefined);
+}
+
+/** Its worker dies of an error with a cause, which has a cause of its own. */
+export function dieWithCause(): Promise<never> {
+  setTimeout(() => {
+    const first = new Error("the disk is full");
+    throw new Error("the worker broke", { cause: new Error("the file did not save", { cause: first }) });
   }, 0);
   return new Promise(() => undefined);
 }

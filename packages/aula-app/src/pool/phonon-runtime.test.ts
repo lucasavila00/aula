@@ -1,0 +1,26 @@
+import { expect, test } from "vitest";
+
+import { narratorsOf } from "@beff/aula-narration/narrator";
+import { Model } from "phonon-tts/raw";
+
+import { type ThreadBuild, threadRuntime } from "./phonon-runtime.ts";
+
+test("a thread pool that does not start: the error of the cue names the voice and each step, and keeps each cause", async () => {
+  const first = new Error("called `Result::unwrap_throw()` on an `Err` value");
+  const build: ThreadBuild = {
+    default: () => Promise.resolve(),
+    initThreadPool: () => Promise.reject(first),
+    start_cpu_pool: () => 0,
+    Model,
+  };
+  const narrators = narratorsOf({
+    aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
+    file: () => Promise.resolve(new Uint8Array(1)),
+    phonon: () => threadRuntime(4, 3, () => Promise.resolve(build)),
+  });
+  const words = ["It", "runs."];
+  await expect(narrators.of("phonon/zoey").speak(words, { plain: words, sentences: [0] })).rejects.toMatchObject({
+    message: expect.stringMatching(/^phonon\/zoey: runtime load failed: thread pool start failed: called `Result/),
+    cause: { message: expect.stringMatching(/^thread pool start failed:/), cause: first },
+  });
+});
