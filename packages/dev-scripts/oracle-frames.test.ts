@@ -11,20 +11,20 @@
 //   oracle draws a line between two looks, and the scene computes the frame at its own time: there
 //   the frame can differ by the move of one tape frame (`agrees`).
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula-core";
+import { renderChapter, seriesVideos } from "@beff/aula-core";
 import { OP, type SceneInfo, type SceneSampler, loadSampler, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "../aula-narration/src/node.ts";
 import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
+import { host, loadIndex } from "../aula-project/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
@@ -292,23 +292,22 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
   return frames;
 }
 
-const folders = readdirSync(path.join(ROOT, "examples"), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "examples", entry.name, "index.ts")))
-  .map((entry) => path.join(ROOT, "examples", entry.name));
-
 test("each chapter of the examples draws the frames of the oracle", { timeout: 900_000 }, async () => {
-  expect(folders.length).toBeGreaterThan(0);
+  // The videos of examples/index.ts, drafts too.
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
+  const projects = seriesVideos(root).videos.map((video) => video.project);
+  expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();
   const problems: string[] = [];
-  for (const folder of folders) {
-    const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
+  for (const project of projects) {
     const h = host(capabilities, ROOT);
     const script = narrationScript(project, texts(project, h));
     for (const [index, cues] of script.entries()) {
       const narration = estimateNarration(cues);
       const drawn = renderChapter(project, index, { host: h, narration })?.value?.scene;
       const kept = renderChapter(project, index, { host: h, narration, oracle: true })?.value?.scene;
-      if (drawn === undefined || kept === undefined) throw new Error(`${folder} chapter ${String(index)} did not draw`);
+      if (drawn === undefined || kept === undefined)
+        throw new Error(`${project.id} chapter ${String(index)} did not draw`);
       using one = sampler.load(drawn);
       using other = sampler.load(kept);
       const [info, oracleInfo] = [sceneInfo(drawn), sceneInfo(kept)];
@@ -317,7 +316,7 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
       const between = betweenTapeFrames(kept);
       for (let k = 0; k < info.frames; k++) {
         if (!agrees(commands(one, info, k), oracle, k, between.has(k))) {
-          problems.push(`${path.basename(folder)} chapter ${String(index)} frame ${String(k)}`);
+          problems.push(`${project.id} chapter ${String(index)} frame ${String(k)}`);
         }
       }
     }
