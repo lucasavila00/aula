@@ -12,7 +12,9 @@ test.beforeEach(async ({ warmPage: page }) => {
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
 });
 
-test("the keyboard alone opens the settings menu, turns the captions off there and closes it", async ({ warmPage: page }) => {
+test("the keyboard alone opens the settings menu, turns the captions off there and closes it", async ({
+  warmPage: page,
+}) => {
   const settings = page.getByRole("button", { name: "Settings" });
   const menu = page.locator("#settings-menu");
   await settings.focus();
