@@ -1027,8 +1027,10 @@ export function localVideos(capabilities: BuildCapabilities): {
         current.seeked.resolve();
         current.seeked = Promise.withResolvers();
         const pruned = current.prune();
-        if (pruned) current.changed();
+        // The loop starts first: a state with the new place says that the build works on it. A
+        // stopped state at a place that is not ready is an error of the player (#1091).
         send(current, { type: "seek", facts: current.facts() });
+        if (pruned) current.changed();
       },
     },
   };
