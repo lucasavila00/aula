@@ -5,10 +5,12 @@
 // engine and narrates with aula-voice.
 //
 // Routes (every `GET` route answers `HEAD` too):
-// - `GET /` and `GET /assets/<file>`: the app.
+// - `GET /assets/<file>`: the app's files.
+// - Each other `GET` (`/`, `/<video>/`): the page, as a site has one for each video (#904). The
+//   page's router (aula-app's route.ts) opens the video of the path.
 // - `GET /bundle.json`: the canonical `Either<Diagnostic[], WorkspaceBundle>` JSON, cached until
 //   the watcher sees a change.
-// - `GET /files/<path>`: a media file (for `embed` clips, `m.Image` pictures and fonts), by its
+// - `GET /media/<path>`: a media file (for `embed` clips, `m.Image` pictures and fonts), by its
 //   path from the folder: a file of a package is `node_modules/<name>/<path>`, wherever pnpm or
 //   npm put it. Paths with a part that starts with `.` are refused.
 // - `GET /aula-assets/<sha256>/<file>` (`LOCAL_ASSETS`): aula-voice's weight file or a stem of the
@@ -278,7 +280,7 @@ export function pathParts(path: string): string[] | null {
   return parts.every((part) => part !== "" && !part.startsWith(".") && !part.includes("\\")) ? parts : null;
 }
 
-/** `GET /files/<path>`: serves a media file of the tree (a path from its root, as the bundle names
+/** `GET /media/<path>`: serves a media file of the tree (a path from its root, as the bundle names
  * the files: `node_modules/<name>/…` for a file of a package) and watches its folder. */
 async function mediaFile(
   capabilities: Capabilities<FsCapability>,
@@ -288,8 +290,8 @@ async function mediaFile(
   response: ServerResponse,
   served: (file: string) => void,
 ): Promise<boolean> {
-  if (!path.startsWith("/files/")) return false;
-  const parts = pathParts(path.slice("/files/".length));
+  if (!path.startsWith("/media/")) return false;
+  const parts = pathParts(path.slice("/media/".length));
   if (parts === null) {
     notFound(request, response);
     return true;
@@ -352,5 +354,6 @@ async function answer(
     watching.served(target);
   };
   if (await mediaFile(capabilities, tree, path, request, response, served)) return;
-  notFound(request, response);
+  const page = await asset(capabilities, "/");
+  if (page) send(request, response, page.body, page.kind, 200);
 }

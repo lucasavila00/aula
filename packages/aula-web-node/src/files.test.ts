@@ -21,7 +21,7 @@ const server = (bundle: BundleResult, files: Record<string, string>) => {
     asked.push(url);
     const path = decodeURIComponent(url);
     if (path === "/bundle.json") return Promise.resolve(Response.json(bundle));
-    if (path.startsWith("/files/") && path.slice(7) in files) {
+    if (path.startsWith("/media/") && path.slice(7) in files) {
       return Promise.resolve(new Response(files[path.slice(7)]));
     }
     return Promise.resolve(new Response("Not found", { status: 404 }));
@@ -40,7 +40,7 @@ describe("the Node build's files", () => {
     expect(await files?.bundle()).toEqual(BUNDLE);
     expect(await files?.bytes("a b/photo.png")).toEqual(new TextEncoder().encode("png"));
     expect(await files?.bytes("missing.mp4")).toBeNull();
-    expect(asked).toEqual(["/bundle.json", "/files/a%20b/photo.png", "/files/missing.mp4"]);
+    expect(asked).toEqual(["/bundle.json", "/media/a%20b/photo.png", "/media/missing.mp4"]);
     let changes = 0;
     files?.watch(() => {
       changes++;

@@ -1,5 +1,5 @@
 // The files module of the `aula web` build: fetches the Node-built `WorkspaceBundle` over
-// `GET /bundle.json`, media bytes over `GET /files/<path>`, and change events over
+// `GET /bundle.json`, media bytes over `GET /media/<path>`, and change events over
 // `GET /changes` (server-sent events). It has no controls: the server's workspace is the one.
 
 import type { BundleResult, FilesLike, FilesModule } from "aula-app";
@@ -22,9 +22,9 @@ export function httpFiles(fetch: Get, events: Events): FilesModule {
       return parsed;
     },
     bytes: async (path) => {
-      const response = await fetch(`/files/${encode(path)}`);
+      const response = await fetch(`/media/${encode(path)}`);
       if (response.status === 404) return null;
-      if (!response.ok) throw new Error(`/files/${path}: HTTP ${String(response.status)}`);
+      if (!response.ok) throw new Error(`/media/${path}: HTTP ${String(response.status)}`);
       return new Uint8Array(await response.arrayBuffer());
     },
     watch: (changed) => {

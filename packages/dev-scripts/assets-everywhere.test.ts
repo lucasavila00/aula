@@ -65,7 +65,7 @@ test(
     const bundled = await bundleWorkspace(bundler, tree, "talk");
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
 
-    // The web app loads the bundle, and reads the files that the server reads (`/files/…`).
+    // The web app loads the bundle, and reads the files that the server reads (`/media/…`).
     await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
     const modules = modulesFolder.path;
     let count = 0;

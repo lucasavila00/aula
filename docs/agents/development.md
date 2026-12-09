@@ -266,10 +266,10 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 
 | Route                 | Description                                                                                                           |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `GET /`               | The page: the web app.                                                                                                |
+| `GET /` and any other path | The page: the web app. A path that is no route below opens the page too, so `/<video>/` opens that video, as on a site. |
 | `GET /assets/<file>`  | The files of the page. The entry chunks are in `/assets/<id>/<file>`.                                                 |
 | `GET /bundle.json`           | The prebuilt `WorkspaceBundle` (or diagnostics), cached until watched files change.                                   |
-| `GET /files/<path>`          | A static media file of the folder of `aula web`, by its path from that folder. A path with a part that starts with `.` is refused. |
+| `GET /media/<path>`          | A static media file of the folder of `aula web`, by its path from that folder. A path with a part that starts with `.` is refused. |
 | `GET /changes`               | Server-sent events: one `changed` event each time watched workspace or kit files change.                              |
 | `GET /aula-assets/<sha256>/<file>` | aula-voice's weight file or a music stem (`LOCAL_ASSETS`), from the CLI's asset cache. Refer to [Web app](./web.md#the-model-file). |
 

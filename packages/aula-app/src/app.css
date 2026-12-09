@@ -238,7 +238,10 @@
     gap: var(--aula-space-2);
     pointer-events: none;
   }
-  .busy {
+  /* The toast of a voice that did not load has the look of the indicator, with no ring. It is not a
+   * ".busy": the page has one loading indicator. */
+  .busy,
+  .voice-toast {
     display: flex;
     align-items: center;
     gap: var(--aula-space-2);
@@ -250,7 +253,8 @@
     font-size: 0.9rem;
     pointer-events: none;
   }
-  .busy:empty {
+  .busy:empty,
+  .voice-toast:empty {
     display: none;
   }
   .busy[data-wait="failed"]::before {
