@@ -277,6 +277,8 @@ Each process has one top-level handler: the CLI entry, the render child, the `au
 
 ## Checks
 
+Each check runs at the lowest level that can see what it checks: state, render, HTTP, and end to end only for what needs a real browser. The levels, the shape of the UI code and the rules of every test are in [ADR 05](../adr/05-test-pyramid.md).
+
 ```bash
 pnpm test                  # release files, cargo test (incl. the five allocation checks), Vitest, narration tests
 pnpm check:static          # the static checks of CI's lint job (also the pre-push hook)
