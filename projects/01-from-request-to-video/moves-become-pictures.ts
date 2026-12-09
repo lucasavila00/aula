@@ -127,7 +127,7 @@ export default AulaChapter({
 
     return [
       paragraph`after the text passes, one animator for each chapter gives each open move a function, drawn with m.`({
-        sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
+        sources: ["packages/aula-method/METHOD.md", "README.md", "examples/first-video/double-the-side.ts"],
       }),
       say`Now the animators start. Each chapter gets one, and they all work in parallel.`,
       show`three row columns with empty sockets stand side by side, each with an animator figure under it``25%`((s) => {
@@ -147,7 +147,7 @@ export default AulaChapter({
       }),
 
       paragraph`a move function draws only what its note says, and changes no words.`({
-        sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
+        sources: ["packages/aula-method/METHOD.md", "README.md", "examples/first-video/double-the-side.ts"],
       }),
       say`This function makes three squares grow. It draws only what its note says, and changes no words.`,
       show`the columns move aside, and a code panel opens with one finished show row of the first example: its note and its function``25%`(
@@ -208,7 +208,7 @@ export default AulaChapter({
 
       paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound.`({
         sources: [
-          "packages/aula-method/SKILL.md",
+          "packages/aula-method/METHOD.md",
           "packages/aula-method/REVIEW.md",
           "packages/aula-cli-src/src/commands.ts",
         ],
@@ -240,7 +240,7 @@ export default AulaChapter({
       paragraph`a blocking finding goes back to the animator; then one polish round fixes small defects, and it does not block.`(
         {
           sources: [
-            "packages/aula-method/SKILL.md",
+            "packages/aula-method/METHOD.md",
             "packages/aula-method/REVIEW.md",
             "packages/aula-cli-src/src/commands.ts",
           ],

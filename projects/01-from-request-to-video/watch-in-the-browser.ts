@@ -283,7 +283,7 @@ export default AulaChapter({
       paragraph`the page of aula web builds the video on the same engine: it narrates a chapter one cue at a time and draws the chapter when all its cues are narrated.`(
         {
           sources: [
-            "packages/aula-method/SKILL.md",
+            "packages/aula-method/METHOD.md",
             "docs/agents/web.md",
             "packages/aula-video/src/videos.ts",
             "packages/aula-app/src/player.ts",
@@ -307,7 +307,7 @@ export default AulaChapter({
       paragraph`playback starts when the first chapter is ready; the narrator is much faster than playback, so playback does not wait.`(
         {
           sources: [
-            "packages/aula-method/SKILL.md",
+            "packages/aula-method/METHOD.md",
             "docs/agents/web.md",
             "packages/aula-video/src/videos.ts",
             "packages/aula-app/src/player.ts",
@@ -330,7 +330,7 @@ export default AulaChapter({
 
       paragraph`a jump ahead makes that chapter the next one to narrate.`({
         sources: [
-          "packages/aula-method/SKILL.md",
+          "packages/aula-method/METHOD.md",
           "docs/agents/web.md",
           "packages/aula-video/src/videos.ts",
           "packages/aula-app/src/player.ts",

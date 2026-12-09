@@ -1,12 +1,12 @@
 # Review
 
-The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)), before any animation code, and the picture review (step 6), on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
+The aula method has two reviews: the text review (step 2 of [METHOD.md](METHOD.md)), before any animation code, and the picture review (step 6), on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
 
 ## The reviewer
 
 - The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
 - The reviewer edits nothing. It reads, and it gives a verdict.
-- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. The coordinator does not tell the reviewer what to find. In a later round of the text review, it gives the changed paragraphs and the earlier findings. The briefs are in [SKILL.md](SKILL.md#briefs).
+- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. The coordinator does not tell the reviewer what to find. In a later round of the text review, it gives the changed paragraphs and the earlier findings. The briefs are in [METHOD.md](METHOD.md#briefs).
 - The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings, and the rules that it tags [preview] when `aula preview` has no warnings. The reviewer does not check them again.
 
 ## Blocking and polish
@@ -18,7 +18,7 @@ A **blocking** finding stops the video until it is fixed:
 - key content that a viewer cannot read;
 - an item that the project skill adds as blocking.
 
-A **polish** finding does not block: a long narration wait, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step, when the effort level has one (refer to [Effort](SKILL.md#effort)).
+A **polish** finding does not block: a long narration wait, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step, when the effort level has one (refer to [Effort](METHOD.md#effort)).
 
 A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking. The animator changes the note of the move with it.
 
@@ -75,6 +75,6 @@ Review one chapter as soon as its animator finishes. Read the folder of `aula pr
 
 In a later round, the coordinator gives the blocking findings of the earlier round. Review the full chapter again, because a fix can break another move, write the sound-off sentences again, and say for each earlier finding if it is fixed.
 
-**The whole video.** When each chapter ended its review, and the effort level has a review of the whole video (refer to [Effort](SKILL.md#effort)), one new reviewer reads the last preview folder of each chapter for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
+**The whole video.** When each chapter ended its review, and the effort level has a review of the whole video (refer to [Effort](METHOD.md#effort)), one new reviewer reads the last preview folder of each chapter for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
 
 Teaching value is first. Polish is second and never blocks a video.

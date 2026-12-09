@@ -206,7 +206,7 @@ export default AulaChapter({
       }),
 
       paragraph`the agent gets the method from the aula skill: ten steps, with their rules and reviews.`({
-        sources: ["docs/humans/set-up.md", "packages/aula-method/SKILL.md"],
+        sources: ["docs/humans/set-up.md", "packages/aula-method/METHOD.md"],
       }),
       say`The person tells the agent to install the aula skill.`,
       show`a small grey document marked skill slides in from the left edge, over the person``90%`((s) => {
@@ -271,7 +271,7 @@ export default AulaChapter({
       ),
 
       paragraph`dependencies go down only, so the core stays free of any subject.`({
-        sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/SKILL.md"],
+        sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/METHOD.md"],
       }),
       say`Each layer imports only from the layers below. The core never imports the framework, and such an import fails a lint rule.`,
       show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks``40%`(
@@ -289,7 +289,7 @@ export default AulaChapter({
       say`So the core stays free of any subject.`,
 
       paragraph`a project adds its own checks in its kit, without a change to aula.`({
-        sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/SKILL.md"],
+        sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/METHOD.md"],
       }),
       say`A project adds its own checks in its kit. aula does not change.`,
       show`an amber check block grows in the kit box of the project slab and plugs down into the framework slab, and the framework and core slabs stay as they are``25%`(

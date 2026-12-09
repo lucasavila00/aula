@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
@@ -22,18 +22,23 @@ function isPackJson(value: unknown): value is { files: { path: string }[] }[] {
   });
 }
 
-/** The files of the package that `npm pack` makes from packages/aula, after its build. */
-function packedFiles(): Set<string> {
-  execFileSync("pnpm", ["--filter", "@beff/aula", "build"], { cwd: ROOT, stdio: "pipe" });
+/** The files that `npm pack` puts in the package of the folder `cwd`. */
+function packList(cwd: string): Set<string> {
   // No scripts: prepack replaces package.json, and the files list of the two is the same.
   const out = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-    cwd: AULA,
+    cwd,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
   const parsed: unknown = JSON.parse(out);
   if (!isPackJson(parsed) || parsed.length !== 1) throw new Error("npm pack --json: unexpected JSON");
   return new Set(parsed[0]!.files.map((f) => f.path));
+}
+
+/** The files of the package that `npm pack` makes from packages/aula, after its build. */
+function packedFiles(): Set<string> {
+  execFileSync("pnpm", ["--filter", "@beff/aula", "build"], { cwd: ROOT, stdio: "pipe" });
+  return packList(AULA);
 }
 
 /** Each `node_modules/@beff/aula/<path>` that a Markdown file of aula-method names, with its file. */
@@ -59,3 +64,24 @@ test("each node_modules/@beff/aula path in the method is in the packed @beff/aul
   });
   expect(missing).toEqual([]);
 }, 300_000);
+
+test("each skill of the packed method is a folder with SKILL.md, and each local link of its Markdown files names a packed file", () => {
+  const files = packList(METHOD);
+  const skills = [...files].filter((f) => /^skills\/[^/]+\/SKILL\.md$/.test(f)).toSorted();
+  expect(skills).toEqual(["skills/aula-video-improve/SKILL.md", "skills/aula-video-new/SKILL.md"]);
+  for (const skill of skills) {
+    const name = /^---\nname: (\S+)\n/.exec(readFileSync(join(METHOD, skill), "utf8"))?.[1];
+    expect(name).toBe(skill.split("/")[1]);
+  }
+  const broken: string[] = [];
+  for (const file of [...files].filter((f) => f.endsWith(".md") && f !== "CHANGELOG.md")) {
+    const text = readFileSync(join(METHOD, file), "utf8");
+    for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const target = match[1]!.split("#")[0]!;
+      if (target === "" || /^[a-z]+:/.test(target)) continue;
+      const path = normalize(join(dirname(file), target));
+      if (!files.has(path)) broken.push(`${file}: ${match[1]}`);
+    }
+  }
+  expect(broken).toEqual([]);
+});

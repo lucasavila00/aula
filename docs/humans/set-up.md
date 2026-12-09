@@ -2,13 +2,13 @@
 
 You set up two things one time.
 
-## The skill
+## The skills
 
 Tell your coding agent:
 
-> Install the aula skill from https://github.com/lucasavila00/aula/tree/main/packages/aula-method
+> Install the aula skills from https://github.com/lucasavila00/aula/tree/main/packages/aula-method
 
-The skill tells the agent how to make a video. The agent installs the packages and the tools that aula needs. You do not install them.
+The skills tell the agent how to make a video. One skill makes a new video. The other continues, changes or polishes a video that exists. The agent installs the packages and the tools that aula needs. You do not install them.
 
 ## Your sources
 

@@ -198,9 +198,18 @@ export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 
 The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding has a stable `code` and a message that says the fix: assert on `code`, never on `message`.
 
+### The skills of the method
+
+The framework package `@beff/aula-method` has two skills. They share the steps of [METHOD.md](../../packages/aula-method/METHOD.md) and [its rules](../../packages/aula-method/RULES.md):
+
+- [`aula-video-new`](../../packages/aula-method/skills/aula-video-new/SKILL.md) makes a new video, from step 0 to step 9, at the effort level of the request.
+- [`aula-video-improve`](../../packages/aula-method/skills/aula-video-improve/SKILL.md) continues, changes or polishes a video that exists.
+
+A project skill names the skill that it wraps, by its name and its path, for example "follow the skill `aula-video-new` (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`)". A project skill for both jobs names both skills and says which request goes to which skill. It adds only the rules of the project: refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../examples/skills/example-video/SKILL.md) is a model.
+
 ### The paragraph of the method
 
-The framework package `@beff/aula-method` has one set of editorial rules, with the steps of [its skill](../../packages/aula-method/SKILL.md) and [its rules](../../packages/aula-method/RULES.md). Its `paragraph` is a tag: its text is the mechanism, and it takes the other notes of the paragraph:
+The framework package `@beff/aula-method` has one set of editorial rules, with the steps of [its skills](#the-skills-of-the-method) and [its rules](../../packages/aula-method/RULES.md). Its `paragraph` is a tag: its text is the mechanism, and it takes the other notes of the paragraph:
 
 ```ts
 /** The notes of one paragraph. */
