@@ -44,8 +44,11 @@ function slowModel(): void {
         for (const message of queue) real.postMessage(message);
       });
     });
-    real.addEventListener("message", ({ data }: MessageEvent<{ kind: string; samples?: Float32Array }>) => {
-      port.postMessage(data, data.kind === "speech" && data.samples ? [data.samples.buffer] : []);
+    // The answers go back as copies: the samples of a speech can be in shared memory, which a
+    // message cannot transfer (Firefox).
+    real.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a MessagePort
+      port.postMessage(data);
     });
     port.start();
     real.start();
@@ -127,7 +130,10 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   expect(end).toBeGreaterThan(start);
   const wait = frames.slice(start, end);
   const at = wait[0]?.at ?? 0;
-  expect(frames.slice(end).every((f) => f.busy === "")).toBe(true);
+  // No wait after it: each later frame has an empty indicator. The texts of a later wait, if any,
+  // with the position, say which step it was.
+  const later = frames.slice(end).filter((f) => f.busy !== "");
+  expect(later.map((f) => `${f.busy} at ${f.at.toFixed(2)}`).filter((t, i, all) => all[i - 1] !== t)).toEqual([]);
   // The steps, in order, each one its own text: the download, the start, then the drawing and the
   // speech. No text names the id of the voice, and none says 100%.
   const steps = wait.map((f) => f.busy).filter((text, i, all) => all[i - 1] !== text);
