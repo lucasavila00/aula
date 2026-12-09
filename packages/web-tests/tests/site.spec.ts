@@ -13,7 +13,7 @@ test.describe.configure({ mode: "serial" });
 
 test("one click plays a video to its end with the real narrator, and Next chooses the next video", async ({ page }) => {
   await page.goto("/");
-  const section = page.getByRole("list", { name: "Playlist" });
+  const section = page.getByRole("list", { name: "Series" });
   // The first video is chosen and paused; one click plays another to its end, and Next follows.
   await section.getByRole("button", { name: /Start Here/ }).click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
@@ -22,7 +22,7 @@ test("one click plays a video to its end with the real narrator, and Next choose
   const next = page.getByRole("button", { name: /^Next: \d+\. Next Steps$/ });
   await expect(next).toBeVisible();
   await next.click();
-  await expect(page.locator("nav ol button.on")).toHaveText(numbered("Next Steps"));
+  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(numbered("Next Steps"));
 });
 
 test("a video with m.MathTex loads MathJax and plays to its end", async ({ page }) => {
@@ -32,7 +32,7 @@ test("a video with m.MathTex loads MathJax and plays to its end", async ({ page 
     requests.push(new URL(request.url()).pathname);
   });
   await page.goto("/equity-formula/");
-  await expect(page.locator("nav ol button.on")).toHaveText(numbered("Equity Formula"));
+  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(numbered("Equity Formula"));
   await page.locator("main button.play").click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
   await expect(page.getByRole("alert")).toBeHidden();
