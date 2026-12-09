@@ -66,6 +66,12 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     Object.fromEntries(
       ((await cdp?.send("Performance.getMetrics"))?.metrics ?? []).map(({ name, value }) => [name, value]),
     );
+  // PROBE (temporary, #render-budget): a trace of the window, to find the style recalculations
+  // that come with no DOM change.
+  await cdp?.send("Tracing.start", {
+    categories: "devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.stack",
+    transferMode: "ReturnAsStream",
+  });
   const before = await metrics();
   const frames = await page.evaluate(async (ms): Promise<Frames> => {
     const root = document.querySelector("main");
@@ -98,6 +104,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
         const nowTexts = `${shown(".time")}\n${shown(".caption")}`;
         result.frames++;
         if (records.length > 0) result.changed++;
+        console.timeStamp(`F ${String(records.length)}`);
         if (records.length > 0 && now === markup)
           result.idleWrites.push(
             records
@@ -122,6 +129,54 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     return result;
   }, WINDOW_MS);
   const after = await metrics();
+  if (cdp) {
+    /* oxlint-disable typescript/no-explicit-any, typescript/no-unsafe-type-assertion -- a temporary probe */
+    const complete = new Promise<{ stream?: string }>((resolve) => {
+      cdp.once("Tracing.tracingComplete", resolve);
+    });
+    await cdp.send("Tracing.end");
+    const { stream } = await complete;
+    let data = "";
+    for (;;) {
+      const chunk = await cdp.send("IO.read", { handle: stream ?? "" });
+      data += chunk.data;
+      if (chunk.eof) break;
+    }
+    type Event = { name: string; ts: number; tid: number; ph: string; dur?: number; args?: Record<string, any> };
+    const parsed = JSON.parse(data) as { traceEvents: Event[] } | Event[];
+    const events = (Array.isArray(parsed) ? parsed : parsed.traceEvents).toSorted((a, b) => a.ts - b.ts);
+    const recalc = events.find((e) => e.name === "UpdateLayoutTree");
+    const thread = events.filter((e) => e.tid === recalc?.tid);
+    let frame = "none";
+    let frameTs = 0;
+    for (const e of thread) {
+      const at = ((e.ts - (thread[0]?.ts ?? 0)) / 1000).toFixed(1);
+      if (e.name === "TimeStamp") {
+        frame = String(e.args?.data?.message);
+        frameTs = e.ts;
+      } else if (e.name === "UpdateLayoutTree" || e.name === "ScheduleStyleRecalculation" || e.name === "Layout") {
+        const stack = (
+          (e.args?.data?.stackTrace ?? e.args?.beginData?.stackTrace ?? []) as {
+            functionName: string;
+            url: string;
+            lineNumber: number;
+          }[]
+        )
+          .slice(0, 4)
+          .map((f) => `${f.functionName}@${f.url.split("/").at(-1) ?? ""}:${String(f.lineNumber)}`)
+          .join(" < ");
+        const enclosing = thread
+          .filter((o) => o.ph === "X" && o !== e && o.ts <= e.ts && e.ts <= o.ts + (o.dur ?? 0))
+          .map((o) => o.name)
+          .slice(-3)
+          .join(">");
+        console.log(
+          `PROBE ${at} ms ${e.name} els=${String(e.args?.elementCount ?? "")} last frame "${frame}" ${((e.ts - frameTs) / 1000).toFixed(1)} ms ago; in ${enclosing}; ${stack}`,
+        );
+      }
+    }
+    /* oxlint-enable typescript/no-explicit-any, typescript/no-unsafe-type-assertion */
+  }
   await expect(main).toHaveAttribute("data-playback", "playing");
   const count = (name: string): number => (after[name] ?? 0) - (before[name] ?? 0);
   const layouts = count("LayoutCount");
