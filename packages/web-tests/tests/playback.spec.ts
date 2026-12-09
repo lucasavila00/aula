@@ -56,13 +56,18 @@ const answerHeld = (): void => {
   hold();
 };
 
+/** The count of the speeches that the page asked for since it loaded. */
+let asked = 0;
+
 /** While set, the narrator fails each speech with this error. */
 let failure: string | null = null;
 
 /** Sets up `target`: the fake narrator answers from the state of this module. */
 const open = async (target: Page): Promise<void> => {
   await target.exposeFunction("narrate", async (words: string[]) => {
-    const held = gate;
+    // The first speech of a page is never held: the splash ends when the first video is drawn,
+    // and the clock of a cue is its speech. It is the title of `VIDEO`, the first video of the list.
+    const held = asked++ === 0 ? null : gate;
     if (held) {
       held.waiting++;
       await held.released;
@@ -78,8 +83,8 @@ const open = async (target: Page): Promise<void> => {
 test.beforeAll(async ({ browser }) => {
   page = await newHostedPage(browser);
   await open(page);
-  // The narrator holds every speech from the start, so no chapter is ready before the first play,
-  // however long the page takes to load.
+  // The narrator holds every speech but the first (the title) from the start, so only the title
+  // card is ready before the first play, however long the page takes to load.
   hold();
   await page.goto("/");
 });
@@ -205,6 +210,17 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>, busy = 
   await expect(pauseIcon()).toBeVisible();
 };
 
+/** A click on `VIDEO` with the narrator held after its title: the title card plays at once, and
+ * 2 s before its end the player holds for chapter 1 (#1022), with the ring on chapter 1. Then the
+ * narrator answers. */
+const firstPlay = async (): Promise<void> => {
+  const before = await sounds();
+  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await soundPlays(before);
+  await expect(indicator()).toHaveText(WAITS, { timeout: 15_000 });
+  await waitsThenPlays(1, () => Promise.resolve());
+};
+
 /** Does `act` on a part that is ready: the sound starts, and the indicator never shows. */
 const playsAtOnce = async (act: () => Promise<void>): Promise<void> => {
   await watch();
@@ -216,16 +232,16 @@ const playsAtOnce = async (act: () => Promise<void>): Promise<void> => {
   expect(await sawLoading(), "the indicator showed with no wait").toBe(false);
 };
 
-test("the first play from the start: no indicator while paused; it shows while the build waits, and goes when the sound starts", async () => {
-  // The narrator holds every speech from the start (`beforeAll`): the first cue has no sound.
+test("the first play from the start: no indicator while paused; the title card plays at once; the indicator and the ring show chapter 1 while the build waits, and goes when the sound starts", async () => {
+  // The narrator holds every speech but the title from the start (`beforeAll`): only the title card
+  // is ready.
   await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO })).toBeVisible({
     timeout: 60_000,
   });
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(indicator()).toBeEmpty();
-  await waitsThenPlays(0, async () => {
-    await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
-  });
+  // Chapter 1 has no drawing: 2 s before the end of the title card, the player holds.
+  await firstPlay();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(0.3);
   await expect(page.getByRole("alert")).toBeHidden();
 });
@@ -265,23 +281,24 @@ test("a click on a new chapter: the indicator shows while it is made, a pause hi
   );
 });
 
-test("a click on a chapter seen before while the narrator is busy: it plays without the narrator, speaks nothing again, and the indicator goes when the sound starts", async () => {
-  // The narrator holds a speech of chapter 3 or 4.
-  await expect.poll(() => gate?.waiting, { timeout: 30_000 }).toBeGreaterThan(0);
+test("a click on a chapter seen before while the narrator is busy: the build makes its speech again, and the indicator goes when the sound starts", async () => {
+  // The narrator holds each speech (the test before leaves it busy).
+  if (!gate) hold();
   const before = spoken.length;
   const count = await sounds();
-  // Chapter 0 is outside the chapters that the build keeps: its drawing is made again, on its
-  // kept clocks and sounds. The wait can be short or not: the indicator may show, but it must go
-  // when the sound starts. The narrator still holds its speech.
+  // Chapter 0 is outside the part that the build keeps (30 s before the position to 60 s after
+  // it): it kept only the clocks of its cues. Its speech is made again, so the player waits, and
+  // the narrator holds that speech.
   await chapters().nth(0).click();
+  await expect(indicator()).toHaveText(WAITS);
+  await expect.poll(() => gate?.waiting ?? 0, { timeout: 10_000 }).toBeGreaterThan(0);
+  release();
   await soundPlays(count);
   await noLoading();
   await expect(main()).toHaveAttribute("data-playback", "playing");
-  release();
-  // The build may speak the cues of other chapters, but no cue a second time.
   await built();
-  const again = spoken.slice(before).filter((text) => spoken.slice(0, before).includes(text));
-  expect(again, "a chapter seen before is not spoken again").toEqual([]);
+  // The title of the video is spoken again.
+  expect(spoken.slice(before)).toContain(spoken[0]);
 });
 
 test("a seek inside a chapter plays at once; at the end of the chapter the next one starts, with no indicator", async () => {
@@ -337,16 +354,15 @@ test("the end of the video: playback ends, and no indicator shows", async () => 
 });
 
 test("a reload: the page opens paused with no indicator, and plays again", async () => {
-  // The narrator holds each speech of the new page.
+  // The narrator holds each speech of the new page but its first (the title).
   hold();
+  asked = 0;
   await page.reload();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(main()).not.toHaveAttribute("data-playback", /playing|starting/);
   await expect(indicator()).toBeEmpty();
   await expect(rings()).toHaveCount(0);
-  await waitsThenPlays(0, async () => {
-    await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
-  });
+  await firstPlay();
 });
 
 test("an error of the narrator during a wait: the error screen shows, with no indicator, Copy puts the bug report on the clipboard, and Reload opens the page again", async () => {
@@ -387,6 +403,7 @@ test("an error of the narrator during a wait: the error screen shows, with no in
   expect(copied).toContain("The narrator failed.");
   await expect(screen.locator("details.report pre")).toContainText("The narrator failed.");
   failure = null;
+  asked = 0;
   await screen.getByRole("button", { name: "Reload" }).click();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(main()).toBeVisible();

@@ -415,11 +415,31 @@ describe("the player", () => {
     expect(seeks).toEqual([]);
   });
 
+  test("the build gets the place one time for each second of play, and none while paused", () => {
+    const { player, publish, timeline, seeks, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), done(4)]));
+    for (let i = 0; i < 25; i++) {
+      audio.advance(0.1);
+      player.tick();
+    }
+    expect(seeks.map(({ chapter, seconds }) => [chapter, Math.round(seconds * 10) / 10])).toEqual([
+      [0, 1],
+      [0, 2],
+    ]);
+    player.pause();
+    for (let i = 0; i < 25; i++) {
+      audio.advance(0.1);
+      player.tick();
+    }
+    expect(seeks).toHaveLength(2);
+  });
+
   test("the seek bar is drawn again when only the length of the video changes: its ticks move", () => {
     const { player, publish, timeline, bars } = setup();
     player.choose("a", false);
     publish(timeline([4, 4], [done(4), null]));
-    // The last chapter is measured: the starts stay, and the video is longer.
+    // The last chapter is drawn: the starts stay, and the video is longer.
     publish(timeline([4, 6], [done(4), null]));
     expect(bars.slice(-2)).toEqual([
       { starts: [0, 4], duration: 8 },
@@ -1216,22 +1236,22 @@ describe("the sound has no clicks", () => {
 });
 
 describe("the chapter window", () => {
-  test("when playback enters the next chapter, the player notifies the build once and drops old drawings via view.remove", () => {
+  test("when playback enters the next chapter, the player notifies the build at once and drops old drawings via view.remove", () => {
     const { player, publish, timeline, seeks, loads, removed, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4, 4], [done(4), done(4), null]));
     expect(loads).toEqual([0, 1]);
-    audio.advance(2);
+    audio.advance(0.5);
     player.tick();
     expect(seeks).toEqual([]);
-    // Cross into chapter 1: notifies the build once.
-    audio.advance(2.05);
+    // Cross into chapter 1: notifies the build at once.
+    audio.advance(3.55);
     player.tick();
     expect(seeks).toHaveLength(1);
     expect(seeks[0]?.chapter).toBe(1);
     expect(seeks[0]?.seconds).toBeCloseTo(0.05);
-    // Subsequent ticks in chapter 1 do not notify again.
-    audio.advance(1);
+    // A tick less than 1 s later does not notify again.
+    audio.advance(0.5);
     player.tick();
     expect(seeks).toHaveLength(1);
     // Build drops chapter 0 and adds chapter 2: view.remove(0) runs, and the sound plays on.
@@ -1243,13 +1263,12 @@ describe("the chapter window", () => {
     audio.advance(2);
     const mid = player.tick();
     expect(mid?.playback).toBe("playing");
-    expect(mid?.now).toBeCloseTo(7.05);
-    audio.advance(1);
+    expect(mid?.now).toBeCloseTo(6.55);
+    audio.advance(1.5);
     const ch2 = player.tick();
     expect(ch2?.playback).toBe("playing");
     expect(ch2?.now).toBeCloseTo(8.05);
-    expect(seeks).toHaveLength(2);
-    expect(seeks[1]?.chapter).toBe(2);
+    expect(seeks.map((place) => place.chapter)).toEqual([1, 1, 2]);
   });
 
   test("dropping the previous chapter at the exact chapter boundary does not start a new generation", () => {
@@ -1274,8 +1293,9 @@ describe("the chapter window", () => {
     expect(seeks[0]?.chapter).toBe(1);
     audio.advance(4.5);
     expect(player.tick()?.playback).toBe("ended");
+    const before = seeks.length;
     player.play();
-    expect(seeks).toHaveLength(2);
-    expect(seeks[1]).toEqual({ chapter: 0, seconds: 0 });
+    expect(seeks).toHaveLength(before + 1);
+    expect(seeks.at(-1)).toEqual({ chapter: 0, seconds: 0 });
   });
 });

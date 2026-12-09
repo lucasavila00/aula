@@ -1,10 +1,9 @@
 // An init script (`fakeNarrator(page, controlledNarrator)`, narrator-swap.ts) for the playback tests. It puts two
 // things in the page:
 //
-// - A fake in place of the page's narrator (narrator-swap.ts). It answers
-//   each clock (`time`) at once, with the length and the word times of its speech. For each speech,
-//   it calls `window.narrate`, a function that the test exposes: the test can hold a speech (a
-//   slow or busy narrator) or fail it. The build worker is real. CI downloads no model.
+// - A fake in place of the page's narrator (narrator-swap.ts). For each speech, it calls
+//   `window.narrate`, a function that the test exposes: the test can hold a speech (a slow or busy
+//   narrator) or fail it. The build worker is real. CI downloads no model.
 // - A record of each sound of the video that the page starts (`window.sounds`): the time
 //   (`performance.now()`) when the sound starts to play. The player's audio worklet says it: a
 //   segment of its clock where the position moves.
@@ -28,14 +27,8 @@ export function controlledNarrator(): void {
       // The page's second message is the weight file: the fake needs no model.
       if (!port) return;
       this.port = port;
-      port.addEventListener("message", (event: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-        const { id, kind, words } = event.data;
-        if (kind === "time") {
-          const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
-          const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-          port.postMessage({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
-          return;
-        }
+      port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
+        const { id, words } = event.data;
         void window.narrate(words).then((answer) => {
           if ("error" in answer) {
             port.postMessage({ kind: "error", message: answer.error, stack: "" });

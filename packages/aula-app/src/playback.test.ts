@@ -245,9 +245,10 @@ describe("events in an unusual order", () => {
 
 describe("the hold (#1022)", () => {
   test("it holds at the position when fewer than 2 s after it are ready, with the indicator after the delay", () => {
-    // Chapter 0 (to 4 s) is ready. At 1.9 s, 2.1 s are ready: it plays on.
+    // Chapter 0 (to 4 s) is ready. At 1.9 s, 2.1 s are ready: it plays on (the build gets the
+    // new place: the position moved 1 s or more).
     const start = playing();
-    expect(next(start, { type: "frame", facts: f(1.9, 4) })).toBe(start);
+    expect(next(start, { type: "frame", facts: f(1.9, 4) })).toMatchObject({ kind: "playing" });
     // At 2.1 s, 1.9 s are ready: it holds there, before the sound comes to the end of the ready part.
     const held = next(start, { type: "frame", facts: f(2.1, 4) });
     expect(held).toMatchObject({
@@ -298,11 +299,28 @@ describe("the sound and the build", () => {
 
   test("the build hears of the place when playback enters the next chapter, once", () => {
     const start = playing();
-    const inside = next(start, { type: "frame", facts: facts({ now: 2, ready: () => 12 }) });
+    const inside = next(start, { type: "frame", facts: facts({ now: 0.5, ready: () => 12 }) });
     expect(inside).toBe(start);
     const crossed = next(inside, { type: "frame", facts: facts({ now: 4.15, ready: () => 12 }) });
-    expect(crossed.kind !== "idle" && crossed.asked.chapter).toBe(1);
+    expect(crossed.kind !== "idle" && crossed.asked).toEqual({ at: 4.15, chapter: 1 });
     expect(next(crossed, { type: "frame", facts: facts({ now: 5, ready: () => 12 }) })).toBe(crossed);
+  });
+
+  test("the build hears of the place one time for each second of play, and never while paused", () => {
+    let state = playing();
+    const places: number[] = [];
+    // A frame each 0.1 s for 3.5 s of play, in chapter 0 (it ends at 4 s).
+    for (let i = 1; i <= 35; i++) {
+      const after = next(state, { type: "frame", facts: facts({ now: i / 10, ready: () => 12 }) });
+      if (after.kind !== "idle" && state.kind !== "idle" && after.asked !== state.asked) places.push(after.asked.at);
+      state = after;
+    }
+    expect(places.map((at) => Math.round(at * 10) / 10)).toEqual([1, 2, 3]);
+    const paused = next(state, { type: "pause", facts: facts({ now: 3.5, ready: () => 12 }) });
+    let still = paused;
+    for (let i = 36; i <= 60; i++)
+      still = next(still, { type: "frame", facts: facts({ now: i / 10, ready: () => 12 }) });
+    expect(still.kind !== "idle" && still.asked).toBe(paused.kind !== "idle" && paused.asked);
   });
 });
 

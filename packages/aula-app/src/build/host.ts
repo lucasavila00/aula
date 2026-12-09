@@ -31,7 +31,7 @@ import {
   workspaceHost,
 } from "@beff/aula-project";
 
-import { portNarrator } from "../narrator/port.ts";
+import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
 import {
   type ChapterMessage,
@@ -56,6 +56,8 @@ export interface BuildHostEnv {
   narrator: MessagePort;
   /** The player's setting of the voice, and the voices that the page can run. */
   voices: VoiceChoice;
+  /** The workers of the page that speak the cues of each family of voices. */
+  workers: NarratorWorkers;
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -158,7 +160,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   const built = localVideos(
     Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
       music: env.music,
-      voice: portNarrator(env.narrator, () => voices),
+      voice: portNarrator(env.narrator, () => voices, env.workers),
       workspace: { projects },
     }),
   );
