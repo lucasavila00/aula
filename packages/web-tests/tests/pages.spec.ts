@@ -1,4 +1,3 @@
-/* oxlint-disable -- temporary debug of the WebKit interruption flake; removed before review */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request } from "@playwright/test";
@@ -36,12 +35,18 @@ declare global {
 }
 
 /** The controls of the page's audio contexts. The test hides and shows the page. While the page
- * is hidden, the system interrupts each context: its state is "interrupted" and its clock stops.
- * The interruption ends later, when the test calls `end`, and the context is then "suspended":
- * nothing starts it again. While a context is interrupted, `resume()` stays pending until the
- * context runs (WebKit, `mode` "pending") or rejects (Chromium, `mode` "reject"). In `mode`
- * "silent", `resume()` rejects while interrupted, and the end of the interruption sends no
- * `statechange` and starts nothing: the page must see the change itself (WebKit, #862). */
+ * is hidden, the system interrupts each context: its state is "interrupted". While a context is
+ * interrupted, `resume()` stays pending until the context runs (WebKit, `mode` "pending") or
+ * rejects (Chromium, `mode` "reject"). The interruption ends when the test calls `end`. Then the
+ * context runs again, and a pending `resume()` resolves. In `mode` "silent", `resume()` rejects
+ * while interrupted, and the end of the interruption sends no `statechange` and leaves the
+ * context "suspended": the page must see the change itself and start it (WebKit, #862).
+ *
+ * The fake changes only the state that the page reads. It does not stop the real context with
+ * `suspend()`: in the WebKit of CI (Linux, GStreamer), a real `resume()` after a real `suspend()`
+ * sometimes leaves the context "running" with a clock that does not move, or stops the page. The
+ * player pauses its sound while the state is not "running", so the position does not move while
+ * the real clock runs. */
 interface FakeAudio {
   mode: "pending" | "reject" | "silent";
   /** While set, `resume()` rejects with this message: the browser does not start the sound. */
@@ -50,8 +55,7 @@ interface FakeAudio {
   starts: number;
   /** The count of `resume()` calls made while a context was interrupted (Safari needs these). */
   resumesWhileInterrupted: number;
-  /** Resolves when the clock of each context has stopped. */
-  hide(): Promise<void>;
+  hide(): void;
   show(): void;
   /** Ends the interruption of each context. */
   end(): void;
@@ -60,7 +64,6 @@ interface FakeAudio {
 }
 
 test.describe.configure({ mode: "serial" });
-const t0 = Date.now();
 
 let page: Page;
 /** Request pathnames observed on the main `page`. */
@@ -99,9 +102,6 @@ const LATE_VIDEO = "Inside the Rust Engine";
 
 test.beforeAll(async ({ browser }) => {
   page = await newHostedPage(browser);
-  page.on("console", (message) => {
-    if (message.text().startsWith("AUD")) console.log("PAGE", Date.now() - t0, message.text());
-  });
   page.on("request", (request) => {
     siteRequests.push(new URL(request.url()).pathname);
   });
@@ -174,18 +174,6 @@ test.beforeAll(async ({ browser }) => {
       constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
         super(context, name, options);
         if (name !== "aula-player") return;
-        const L = (): unknown[] => ((window as any).__wlog ??= []);
-        const post = this.port.postMessage.bind(this.port);
-        (this.port as any).postMessage = (m: any, t?: any) => {
-          if (m.kind !== "audio")
-            L().push(["to", m.kind, m.id, m.at, m.limit, context.currentTime, performance.now() | 0]);
-          else L().push(["to", "audio", m.generation, m.limit, context.currentTime, performance.now() | 0]);
-          post(m, t);
-        };
-        this.port.addEventListener("message", (e: MessageEvent<any>) => {
-          const d = e.data;
-          L().push(["from", d.kind, d.id, d.time, d.at, d.moving, context.currentTime, performance.now() | 0]);
-        });
         this.port.addEventListener(
           "message",
           (event: MessageEvent<{ kind: string; moving?: boolean; time: number }>) => {
@@ -205,33 +193,14 @@ test.beforeAll(async ({ browser }) => {
   await page.addInitScript(() => {
     // Each audio context of the page, as a browser stops it in the background (FakeAudio).
     const contexts: Interruptible[] = [];
-    (window as any).__ctx = contexts;
-    (window as any).__log = [];
-    (window as any).__raf = 0;
-    (window as any).__tmr = 0;
-    const frame = (): void => {
-      (window as any).__raf++;
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-    setInterval(() => (window as any).__tmr++, 100);
     let hidden = false;
     class Interruptible extends AudioContext {
       interrupted = false;
+      /** True after a silent end of the interruption, until the page calls `resume()`. */
+      stopped = false;
       constructor(options?: AudioContextOptions) {
         super(options);
         contexts.push(this);
-        this.addEventListener("statechange", () =>
-          console.log("AUD statechange", Reflect.get(BaseAudioContext.prototype, "state", this), this.interrupted),
-        );
-        this.addEventListener("statechange", () =>
-          (window as any).__log.push([
-            "sc",
-            Reflect.get(BaseAudioContext.prototype, "state", this),
-            this.interrupted,
-            performance.now() | 0,
-          ]),
-        );
       }
       override createBufferSource(): AudioBufferSourceNode {
         const source = super.createBufferSource();
@@ -246,21 +215,12 @@ test.beforeAll(async ({ browser }) => {
         const { failure: refused, mode } = window.fakeAudio;
         if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
         if (this.interrupted) window.fakeAudio.resumesWhileInterrupted++;
-        if (!this.interrupted) {
-          const n = ((window as any).__resumes = ((window as any).__resumes ?? 0) + 1);
-          console.log(
-            "AUD resume",
-            n,
-            Reflect.get(BaseAudioContext.prototype, "state", this),
-            new Error().stack?.split("\n").slice(1, 4).join(" | "),
-          );
-          const p = super.resume();
-          p.then(
-            () => console.log("AUD resumed", n, Reflect.get(BaseAudioContext.prototype, "state", this)),
-            (e) => console.log("AUD resume failed", n, String(e)),
-          );
-          return p;
+        if (this.stopped) {
+          this.stopped = false;
+          this.dispatchEvent(new Event("statechange"));
+          return Promise.resolve();
         }
+        if (!this.interrupted) return super.resume();
         if (mode === "reject" || mode === "silent") {
           return Promise.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
         }
@@ -274,10 +234,13 @@ test.beforeAll(async ({ browser }) => {
         });
       }
     }
-    // The state is "interrupted" while the context is interrupted.
+    // The state is "interrupted" while the context is interrupted, and "suspended" after a silent
+    // end of the interruption.
     Object.defineProperty(Interruptible.prototype, "state", {
       get(this: Interruptible): unknown {
-        return this.interrupted ? "interrupted" : Reflect.get(BaseAudioContext.prototype, "state", this);
+        if (this.interrupted) return "interrupted";
+        if (this.stopped) return "suspended";
+        return Reflect.get(BaseAudioContext.prototype, "state", this);
       },
     });
     Object.defineProperty(document, "visibilityState", { get: () => (hidden ? "hidden" : "visible") });
@@ -288,26 +251,26 @@ test.beforeAll(async ({ browser }) => {
       failure: null,
       starts: 0,
       resumesWhileInterrupted: 0,
-      hide: async () => {
-        console.log("AUD hide");
+      hide: () => {
         hidden = true;
         document.dispatchEvent(new Event("visibilitychange"));
-        for (const context of contexts) context.interrupted = true;
-        await Promise.all(contexts.map((context) => context.suspend()));
+        for (const context of contexts) {
+          context.interrupted = true;
+          context.dispatchEvent(new Event("statechange"));
+        }
       },
       show: () => {
         hidden = false;
         document.dispatchEvent(new Event("visibilitychange"));
       },
       end: () => {
-        console.log("AUD end");
         for (const context of contexts) {
           if (!context.interrupted) continue;
-          // Match Safari: ending the interruption lets the click's pending resume finish and
-          // the real context run. Only clearing the flag left the context suspended, so a
-          // pending resume that waits for "running" never settled.
+          // Match Safari: ending the interruption lets the click's pending resume finish, and
+          // the context runs. In "silent" mode it stays suspended, with no event.
           context.interrupted = false;
-          if (window.fakeAudio.mode !== "silent") void context.resume();
+          if (window.fakeAudio.mode === "silent") context.stopped = true;
+          else context.dispatchEvent(new Event("statechange"));
         }
       },
       suspend: async () => {
@@ -535,38 +498,6 @@ test("one click plays a video while it narrates, stops where the narration is la
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
-const snap = () =>
-  page.evaluate(() => ({
-    ctx: (window as any).__ctx.map((c: any) => ({
-      real: Reflect.get(BaseAudioContext.prototype, "state", c),
-      i: c.interrupted,
-      t: c.currentTime,
-    })),
-    raf: (window as any).__raf,
-    tmr: (window as any).__tmr,
-    hidden: document.hidden,
-    log: (window as any).__log,
-    wlog: ((window as any).__wlog ?? []).slice(-40),
-    main: Object.assign({}, (document.querySelector("main") as HTMLElement).dataset),
-    slider: (document.querySelector(".seek") as HTMLInputElement | null)?.value,
-    now: performance.now() | 0,
-  }));
-const probes: [number, number | string][] = [];
-const probed = (read: () => Promise<number>) => async (): Promise<number> => {
-  probes.push([Date.now() - t0, "start"]);
-  const value = await read();
-  probes.push([Date.now() - t0, value]);
-  return value;
-};
-const timed = <T>(work: Promise<T>): Promise<T | string> =>
-  Promise.race([work, new Promise<string>((r) => setTimeout(() => r("SNAP-HUNG"), 3000))]);
-const dump = async (): Promise<void> => {
-  console.log("DEBUG0", Date.now() - t0, JSON.stringify(probes.slice(-30)));
-  console.log("DEBUG1", JSON.stringify(await timed(snap())));
-  await new Promise((r) => setTimeout(r, 1000));
-  console.log("DEBUG2", JSON.stringify(await timed(snap())));
-};
-
 /** Plays the first video of the list from 0:00. A click on the video that is chosen already
  * plays it on from its position. */
 const playFromTheStart = async (): Promise<void> => {
@@ -601,7 +532,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
     window.fakeAudio.show();
   });
   await press(play);
-  // The clock does not run during the interruption: the position stays until it ends.
+  // The player does not play during the interruption: the position stays until it ends.
   await expect(main).toHaveAttribute("data-playback", "playing");
   expect(await position()).toBe(paused);
   // Safari keeps resume() pending only when the click called it while interrupted.
@@ -609,13 +540,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   await page.evaluate(() => {
     window.fakeAudio.end();
   });
-  try {
-    await expect.poll(probed(position), { timeout: 10_000 }).toBeGreaterThan(paused + 1);
-  } catch (e) {
-    await dump();
-    throw e;
-  }
-
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
   await expect(page.getByRole("alert")).toBeHidden();
   await press(play);
   await expect(main).toHaveAttribute("data-playback", "paused");
@@ -645,8 +570,8 @@ test("while playing, after the background, playback continues when the interrupt
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
   // Tab away while it plays: the system interrupts the audio. No pause click.
   await page.evaluate(() => window.fakeAudio.hide());
-  // The clock stopped (a browser stops it at once; here `suspend()` takes a moment): the position
-  // of the next frame is the position until the interruption ends.
+  // The page sees the interruption at its next frame, and holds: the position of the frame after it
+  // is the position until the interruption ends.
   await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -664,12 +589,7 @@ test("while playing, after the background, playback continues when the interrupt
   await page.evaluate(() => {
     window.fakeAudio.end();
   });
-  try {
-    await expect.poll(probed(position), { timeout: 10_000 }).toBeGreaterThan(at + 1);
-  } catch (e) {
-    await dump();
-    throw e;
-  }
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
