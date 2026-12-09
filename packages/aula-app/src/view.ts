@@ -18,9 +18,9 @@ import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
-import type { UiEdge } from "./ui/edge.ts";
+import { browserEdge, type UiEdge } from "./ui/edge.ts";
 import { listen, rowValue, uiDom } from "./ui/render.ts";
-import { start as startState, type UiEvent } from "./ui/state.ts";
+import { level, start as startState, type UiEvent } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
@@ -53,12 +53,6 @@ const GROUPS: readonly { language: NarratorInfo["language"]; heading: string }[]
   { language: "en-gb", heading: "British English" },
   { language: "en-us", heading: "American English" },
 ];
-
-/** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
-type Panel = "main" | "captions";
-
-/** The name of the menu with each panel. */
-const PANEL_NAMES: Record<Panel, string> = { main: "Settings", captions: "Captions" };
 
 /** `done/total`, after a space; nothing when the total is not known. */
 const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>
@@ -135,9 +129,8 @@ export class Page implements View {
   readonly settings: HTMLButtonElement;
   readonly menu: HTMLElement;
   readonly voiceDialog: HTMLDialogElement;
-  /** The panel of the menu that shows. */
-  private panel: Panel = "main";
-  /** The UI state of the controls (src/ui/, #1049): the captions. */
+  /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions and the
+   * sound. */
   private readonly ui: Ui;
   /** The setting that the menu shows, and the voice that the video recommends. */
   private choice: VoiceChoice = { picked: null, runnable: [] };
@@ -206,6 +199,8 @@ export class Page implements View {
   private bytes: (path: string) => Promise<Uint8Array | null> = () => Promise.resolve(null);
   /** The output volume of the page, from 0 to 1. */
   private level = 1;
+  /** Sets the output volume of the sound (`wire` sets it). */
+  private output: (value: number) => void = () => undefined;
   /** True while the viewer drags the seek bar. */
   dragging = false;
   /** Called on a chapter click with its start. */
@@ -223,18 +218,13 @@ export class Page implements View {
    * voice has no setting to show: the main panel of the menu has no Narrator row. */
   voiceSetting(choice: VoiceChoice): void {
     this.choice = choice;
-    this.find(this.panelOf("main"), "[data-open=narrator]").hidden = choice.runnable.length < 2;
+    this.send({ type: "voice setting", choice });
     this.paintVoices();
   }
 
   /** The element `selector` in `root`. */
   private find(root: ParentNode, selector: string): HTMLElement {
     return find(root, selector, HTMLElement);
-  }
-
-  /** The element of the panel `panel` of the menu. */
-  private panelOf(panel: Panel): HTMLElement {
-    return this.find(this.menu, `[data-panel=${panel}]`);
   }
 
   /** The rows of the dialog of the voices: "Use recommended (<name>)", then a section for each
@@ -294,7 +284,7 @@ export class Page implements View {
     // name of the voice. The word "recommended" is in the dialog, where there is room for it.
     rowValue(
       this.writes,
-      this.find(this.panelOf("main"), "[data-open=narrator]"),
+      this.find(this.menu, "[data-item=narrator]"),
       this.choice.picked === null ? `Auto · ${recommended}` : NARRATORS[this.choice.picked].name,
     );
   }
@@ -302,7 +292,6 @@ export class Page implements View {
   /** Opens the dialog of the voices, with the focus on the voice of the setting. It is modal: the
    * rest of the page is inert while it shows. */
   private openVoices(): void {
-    this.closeMenu(false);
     this.voiceDialog.showModal();
     this.voiceDialog.querySelector<HTMLElement>("[aria-current=true]")?.focus();
   }
@@ -337,110 +326,6 @@ export class Page implements View {
     this.voiceDialog.addEventListener("close", () => {
       if (this.document.activeElement === this.document.body || this.voiceDialog.contains(this.document.activeElement))
         this.settings.focus();
-    });
-  }
-
-  /** The items of the panel that shows, in order. */
-  private items(): HTMLButtonElement[] {
-    return [...this.panelOf(this.panel).querySelectorAll("[role^=menuitem]")].filter(
-      (e): e is HTMLButtonElement => e instanceof HTMLButtonElement && !e.hidden,
-    );
-  }
-
-  /** Shows the panel `panel` of the menu, with the focus on `focus`: the first or the last item, the
-   * checked item (else the first), an item, or null: no move of the focus. Only the menu's own
-   * subtree changes. */
-  private showPanel(panel: Panel, focus: "first" | "last" | "checked" | HTMLElement | null): void {
-    if (panel !== this.panel) {
-      this.panelOf(this.panel).hidden = true;
-      this.panelOf(panel).hidden = false;
-      this.menu.ariaLabel = PANEL_NAMES[panel];
-      this.panel = panel;
-    }
-    const items = this.items();
-    const target =
-      focus === "first"
-        ? items[0]
-        : focus === "last"
-          ? items.at(-1)
-          : focus === "checked"
-            ? (items.find((e) => e.ariaChecked === "true") ?? items[0])
-            : focus;
-    target?.focus();
-  }
-
-  /** Opens the menu on its main panel, with the focus on its first or last row. The menu is always
-   * laid out: it opens and closes with its visibility (app.css), so the stage needs no layout. */
-  private openMenu(focus: "first" | "last"): void {
-    this.settings.ariaExpanded = "true";
-    this.showPanel("main", focus);
-  }
-
-  /** Closes the menu; `focus` gives the focus back to the settings button. The next open shows
-   * the main panel. */
-  private closeMenu(focus: boolean): void {
-    if (this.settings.ariaExpanded !== "true") return;
-    this.settings.ariaExpanded = "false";
-    if (focus) this.settings.focus();
-    if (this.panel !== "main") this.showPanel("main", null);
-  }
-
-  /** The menu button rules of WAI-ARIA (APG). The settings button opens and closes the menu: Enter,
-   * Space, Down or a click opens it on its first row, Up on its last row. In the menu, Up, Down, Home
-   * and End move the focus; Right, Enter or a click on the Captions row opens its submenu, with the
-   * focus on its checked item, and Enter or a click on the Narrator row opens the dialog of the
-   * voices; Left or "Back" goes back to the main panel. Escape closes the menu and gives the
-   * focus back to the settings button; Tab or a click out of the menu closes it. */
-  private wireMenu(): void {
-    this.settings.addEventListener("click", () => {
-      if (this.settings.ariaExpanded === "true") this.closeMenu(true);
-      else this.openMenu("first");
-    });
-    this.settings.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      event.preventDefault();
-      this.openMenu(event.key === "ArrowUp" ? "last" : "first");
-    });
-    /** Back to the main panel, with the focus on the row of the submenu. */
-    const back = (): void => {
-      const from = this.panel;
-      this.showPanel("main", this.find(this.panelOf("main"), `[data-open=${from}]`));
-    };
-    this.menu.addEventListener("click", (event) => {
-      const target = event.target instanceof Element ? event.target.closest("[role^=menuitem]") : null;
-      if (!(target instanceof HTMLButtonElement)) return;
-      // The UI takes a click on an item of the Captions submenu (`listen`).
-      const { open } = target.dataset;
-      if (open === "narrator") this.openVoices();
-      else if (open === "captions") this.showPanel(open, "checked");
-      else if (target.classList.contains("back")) back();
-    });
-    this.menu.addEventListener("keydown", (event) => {
-      const items = this.items();
-      const at = items.findIndex((e) => e === this.document.activeElement);
-      const move = (to: number): void => {
-        event.preventDefault();
-        items[(to + items.length) % items.length]?.focus();
-      };
-      const open = items[at]?.dataset["open"];
-      if (event.key === "ArrowDown") move(at + 1);
-      else if (event.key === "ArrowUp") move(at - 1);
-      else if (event.key === "Home") move(0);
-      else if (event.key === "End") move(items.length - 1);
-      else if (event.key === "ArrowRight" && open === "captions") {
-        event.preventDefault();
-        this.showPanel(open, "checked");
-      } else if (event.key === "ArrowLeft" && this.panel !== "main") {
-        event.preventDefault();
-        back();
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        this.closeMenu(true);
-      } else if (event.key === "Tab") this.closeMenu(false);
-    });
-    this.document.addEventListener("click", (event) => {
-      if (event.target instanceof Node && !this.menu.contains(event.target) && !this.settings.contains(event.target))
-        this.closeMenu(false);
     });
   }
 
@@ -512,7 +397,7 @@ export class Page implements View {
     if (this.voiceTag.textContent !== text) this.voiceTag.textContent = text;
   }
 
-  constructor(document: Document, edge: UiEdge, renderer?: () => RenderLike) {
+  constructor(document: Document, outside: Pick<UiEdge, "settings">, renderer?: () => RenderLike) {
     this.document = document;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
@@ -547,10 +432,19 @@ export class Page implements View {
     this.find(this.recommend, ".recommend-keep").addEventListener("click", () => {
       this.onKeepPicked();
     });
-    this.wireMenu();
     this.wireVoices();
     const dom = uiDom(this.box);
+    const edge = browserEdge(document, dom, outside.settings, {
+      volume: (value) => {
+        this.loudness(value);
+      },
+      voices: () => {
+        this.openVoices();
+      },
+    });
     this.ui = createUi(dom, edge, startState());
+    // A browser that does not allow full screen has no button.
+    this.fullscreen.hidden = !document.fullscreenEnabled;
     listen(dom, (event) => {
       this.send(event);
     });
@@ -1051,13 +945,16 @@ export class Page implements View {
     this.nextVideo();
   }
 
-  /** Connects the controls to `player`. `level` sets the output volume. */
-  wire(player: Player, level: (volume: number) => void): void {
-    const loudness = (): void => {
-      this.level = this.mute.ariaPressed === "true" ? 0 : Number(this.volume.value);
-      level(this.level);
-      if (this.clip) this.clip.media.volume = this.level;
-    };
+  /** Sets the output volume of the sound and of the clip that shows. */
+  private loudness(value: number): void {
+    this.level = value;
+    this.output(value);
+    if (this.clip) this.clip.media.volume = value;
+  }
+
+  /** Connects the controls to `player`. `output` sets the output volume of the sound. */
+  wire(player: Player, output: (level: number) => void): void {
+    this.output = output;
     this.onChapter = (start) => {
       player.chapter(start);
     };
@@ -1088,20 +985,6 @@ export class Page implements View {
     this.seekBar.addEventListener("pointerleave", () => {
       this.hoverAt(null);
     });
-    this.mute.addEventListener("click", () => {
-      this.mute.ariaPressed = this.mute.ariaPressed === "true" ? "false" : "true";
-      loudness();
-    });
-    this.volume.addEventListener("input", () => {
-      this.mute.ariaPressed = "false";
-      loudness();
-    });
-    // A browser that does not allow full screen has no button. In a click, a request that it
-    // allows does not fail.
-    this.fullscreen.hidden = !this.document.fullscreenEnabled;
-    this.fullscreen.addEventListener("click", () => {
-      void (this.document.fullscreenElement ? this.document.exitFullscreen() : this.box.requestFullscreen());
-    });
-    loudness();
+    this.loudness(level(this.ui.state));
   }
 }

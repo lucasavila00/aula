@@ -19,6 +19,21 @@ function run(edge: UiEdge, state: UiState, effect: Effect): void {
   switch (effect.kind) {
     case "keep":
       writeSetting(edge.settings, SETTINGS[effect.setting], state[effect.setting]);
+      return;
+    case "focus":
+      edge.focus(effect.target);
+      return;
+    case "volume":
+      edge.volume(effect.level);
+      return;
+    case "fullscreen":
+      edge.fullscreen();
+      return;
+    case "voices":
+      edge.voices();
+      return;
+    default:
+      effect satisfies never;
   }
 }
 
