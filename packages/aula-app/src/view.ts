@@ -791,6 +791,12 @@ export class Page implements View {
     if (!this.dragging) this.paintBar(duration > 0 ? now / duration : 0);
     this.writes.text(this.time, time);
     this.writes.attribute(this.main, "data-playback", playback);
+    // The name of the play button says what a press does, as its icon shows.
+    this.writes.attribute(
+      this.playButton,
+      "aria-label",
+      playback === "playing" || playback === "starting" ? "Pause" : "Play",
+    );
     this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["name"] === undefined);
     this.caption(moment.caption);
   }
