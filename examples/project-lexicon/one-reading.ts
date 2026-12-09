@@ -1,6 +1,7 @@
 import { m, defineChapter, paragraph, pronounce, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "how-a-mobject-is-read",
   heading: say`How a Mobject is ${pronounce("read", { say: "red" })}`,
   metaphor: "a label that keeps its name.",
   camera: "push-in",

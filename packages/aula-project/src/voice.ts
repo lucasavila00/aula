@@ -60,15 +60,12 @@ export interface VoiceChoice {
   /** The voices that this page can run: aula-voice always; another voice only on a page that is
    * cross-origin isolated and that has its files. */
   runnable: readonly Voice[];
-  /** The voice of "Use recommended" for each project, when the site gives one (`aula site
-   * --voice`); else the project's `recommendedNarrator`. */
-  recommended?: Voice | null;
 }
 
 /** The voice that speaks a video whose project recommends `recommended`, with the setting
  * `choice`: the forced voice, else the recommended one, and aula-voice when the page cannot run
  * that voice. */
 export function effectiveVoice(recommended: Voice, choice: VoiceChoice): Voice {
-  const wanted = choice.forced ?? choice.recommended ?? recommended;
+  const wanted = choice.forced ?? recommended;
   return choice.runnable.includes(wanted) ? wanted : DEFAULT_VOICE;
 }

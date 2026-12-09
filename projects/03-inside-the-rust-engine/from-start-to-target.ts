@@ -46,6 +46,7 @@ function fill(outline: m.Mobject, from: number, to: number): m.Mobject {
 }
 
 export default defineChapter({
+  id: "from-start-to-target",
   heading: "From start to target",
   metaphor:
     "a morph: a faint start copy and a solid target copy of the teal box, with an amber progress bar under them that fills from zero to one.",

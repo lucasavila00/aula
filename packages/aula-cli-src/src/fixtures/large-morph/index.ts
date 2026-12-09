@@ -4,4 +4,4 @@ import { defineProject } from "@beff/aula";
 import { theme } from "../errors/theme.ts";
 import lines from "./lines.ts";
 
-export default defineProject({ music: false, title: "Large morph", theme, chapters: [lines] });
+export default defineProject({ id: "large-morph", music: false, title: "Large morph", theme, chapters: [lines] });

@@ -24,7 +24,7 @@ const project = (
   music: false | { seed: string },
 ): { label: string; project: ReturnType<typeof defineProject> } => ({
   label,
-  project: defineProject({ title: label, music, chapters: [] }),
+  project: defineProject({ id: "video", title: label, music, chapters: [] }),
 });
 
 test("two seeds that pick the same bed give a warning that names both projects", () => {

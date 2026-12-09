@@ -35,7 +35,7 @@ function diagnostics(
   chapter: ReturnType<typeof defineChapter>,
   exists: (path: string) => boolean = () => true,
 ): string[] {
-  const project = defineProject({ music: false, title: "A project", theme, chapters: [chapter] });
+  const project = defineProject({ id: "a-project", music: false, title: "A project", theme, chapters: [chapter] });
   const host = { frames: v8Frames, name: (file: string) => file, exists };
   const checked = checkChapter(project, 1, { host });
   return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
@@ -45,6 +45,7 @@ function diagnostics(
  * function. */
 const chapter = (first: Row, line: Row, note: OpenMove) =>
   defineChapter({
+    id: "two-squares",
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     camera: "off",
@@ -96,6 +97,7 @@ test("a kit adds its own findings", () => {
 /** A one-paragraph chapter whose one move runs `move`. */
 const onScreen = (move: (s: m.Scene) => void) =>
   defineChapter({
+    id: "two-squares",
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     camera: "off",
@@ -138,11 +140,13 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
  * `first` starts the paragraph, then two says, each with a move. */
 function moveStarts(first: Row): number[] {
   const project = defineProject({
+    id: "a-project",
     music: false,
     title: "A project",
     theme,
     chapters: [
       defineChapter({
+        id: "two-squares",
         heading: "Two squares",
         metaphor: "a square tiled with unit squares",
         camera: "off",

@@ -45,7 +45,7 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { defineProject } from "@beff/aula";\nexport default defineProject({ music: false, title: "Demo", chapters: [] });\n',
+      'import { defineProject } from "@beff/aula";\nexport default defineProject({ id: "demo", music: false, title: "Demo", chapters: [] });\n',
     );
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
 
@@ -145,7 +145,7 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { defineProject } from "@beff/aula";\nexport default defineProject({ music: false, title: "Demo", chapters: [] });\n',
+      'import { defineProject } from "@beff/aula";\nexport default defineProject({ id: "demo", music: false, title: "Demo", chapters: [] });\n',
     );
 
     const lines: string[] = [];

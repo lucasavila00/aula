@@ -97,11 +97,14 @@ export const host: Host = {
 
 /** A project of the cases with `chapters`. */
 const project = (chapters: Project["chapters"]): Project =>
-  defineProject({ music: false, title: "Stress", theme, chapters });
+  defineProject({ id: "stress", music: false, title: "Stress", theme, chapters });
+
+/** The chapters made so far: each has its own id. */
+let chapters = 0;
 
 /** A chapter of the cases. */
 const chapter = (heading: string, rows: () => Rows): Project["chapters"][number] =>
-  defineChapter({ heading, metaphor: "a stress case", camera: "off", rows });
+  defineChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", rows });
 
 /** One chapter with `rows`, and its paragraphs `timed` that last `t`. */
 const one = (heading: string, timed: readonly number[], rows: () => Rows): Built => ({

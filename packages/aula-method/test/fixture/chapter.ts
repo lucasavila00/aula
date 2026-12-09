@@ -4,6 +4,7 @@ import { paragraph } from "../../src/index.ts";
 
 /** One paragraph with an empty mechanism: `aula check` warns. */
 export default defineChapter({
+  id: "a-square",
   heading: "A square",
   metaphor: "a yellow square",
   camera: "off",

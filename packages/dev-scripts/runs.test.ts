@@ -28,6 +28,7 @@ test("an object of a run that ended is an error", () => {
   let kept: m.Mobject | undefined;
   const chapter = (heading: string) =>
     defineChapter({
+      id: heading.toLowerCase(),
       heading,
       metaphor: "two runs",
       camera: "off",
@@ -38,7 +39,12 @@ test("an object of a run that ended is an error", () => {
         return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
-  const project = defineProject({ music: false, title: "Runs", chapters: [chapter("First"), chapter("Second")] });
+  const project = defineProject({
+    id: "runs",
+    music: false,
+    title: "Runs",
+    chapters: [chapter("First"), chapter("Second")],
+  });
   expect(readChapter(project, 1, { host }).ok).toBe(true);
   const second = readChapter(project, 2, { host });
   expect(second.ok).toBe(false);
@@ -55,6 +61,7 @@ test("a run that an error stops also frees its objects", () => {
   let kept: m.Mobject | undefined;
   const chapter = (heading: string, fail: boolean) =>
     defineChapter({
+      id: heading.toLowerCase(),
       heading,
       metaphor: "two runs",
       camera: "off",
@@ -66,6 +73,7 @@ test("a run that an error stops also frees its objects", () => {
       },
     });
   const project = defineProject({
+    id: "runs",
     music: false,
     title: "Runs",
     chapters: [chapter("First", true), chapter("Second", false)],

@@ -81,6 +81,7 @@ const LANE_Y = -0.2;
 const LANE_GAP = 1.75;
 
 export default defineChapter({
+  id: "drawing-on-the-clock",
   heading: "Drawing on the clock",
   metaphor:
     "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and the engine writes one scene file block from it.",

@@ -838,8 +838,8 @@ export class Page implements View {
 
   /** The list of videos, in order; a click on one calls `choose` with its name, to play. A click on
    * the chosen video plays it. Each video shows its number (its place in the list, across the
-   * sections) and its title; a list of one video shows no number. The videos of a section come
-   * under its heading. */
+   * sections), its title and, under it, its id; a list of one video shows no number. The videos of
+   * a section come under its heading, and a section in a section is indented a little more. */
   videos(videos: readonly Video[], choose: (name: string, play: boolean) => void): void {
     const nav = find(this.document, "nav", HTMLElement);
     find(nav, ":scope > .loading", HTMLElement).hidden = true;
@@ -878,31 +878,37 @@ export class Page implements View {
       });
     }
     // The items of the list: a video, or a section with its heading and its own list of videos.
-    const items: HTMLLIElement[] = [];
-    let section: { heading: string; list: HTMLOListElement } | null = null;
+    // A section in a section is a list in its list, so each level is indented a little more.
+    const top = element("ol");
+    /** The open sections, from the root down: the id of each series and its list. */
+    let open: { id: string; list: HTMLOListElement }[] = [];
     buttons.forEach((button, index) => {
       const item = element("li");
+      const id = element("span", "id");
+      id.textContent = button.dataset["name"] ?? "";
+      button.append(id);
       item.append(button);
-      const heading = videos[index]?.section;
-      if (heading === undefined) {
-        section = null;
-        items.push(item);
-        return;
-      }
-      if (section?.heading !== heading) {
-        const id = `section-${String(index)}`;
-        const title = element("h2");
-        title.id = id;
-        title.textContent = heading;
+      const sections = videos[index]?.sections ?? [];
+      // Keep the open sections that this video is in too.
+      let kept = 0;
+      while (kept < open.length && kept < sections.length && open[kept]?.id === sections[kept]?.id) kept += 1;
+      open = open.slice(0, kept);
+      for (const [depth, section] of sections.entries()) {
+        if (depth < kept) continue;
+        const headingId = `section-${String(index)}-${String(depth)}`;
+        const heading = element(depth === 0 ? "h2" : depth === 1 ? "h3" : "h4");
+        heading.id = headingId;
+        heading.textContent = section.title;
         const list = element("ol");
-        list.setAttribute("aria-labelledby", id);
+        list.setAttribute("aria-labelledby", headingId);
         const group = element("li", "section");
-        group.append(title, list);
-        items.push(group);
-        section = { heading, list };
+        group.append(heading, list);
+        (open.at(-1)?.list ?? top).append(group);
+        open.push({ id: section.id, list });
       }
-      section.list.append(item);
+      (open.at(-1)?.list ?? top).append(item);
     });
+    const items = [...top.children];
     find(nav, ":scope > ol", HTMLElement).replaceChildren(...items);
     this.nextVideo();
   }

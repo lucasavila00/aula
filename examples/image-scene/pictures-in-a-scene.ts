@@ -1,6 +1,7 @@
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "pictures-in-a-scene",
   heading: "Pictures in a scene",
   metaphor: "a photo that moves like a shape.",
   camera: "drift",

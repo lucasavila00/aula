@@ -28,10 +28,11 @@ function here(): number {
  * file. Undefined when the chapter draws. */
 function firstError(rows: () => Row[], seconds = 1) {
   const project = defineProject({
+    id: "limits",
     music: false,
     title: "Limits",
     theme,
-    chapters: [defineChapter({ heading: "Limits", metaphor: "a wall", camera: "off", rows })],
+    chapters: [defineChapter({ id: "limits", heading: "Limits", metaphor: "a wall", camera: "off", rows })],
   });
   const read = readChapter(project, 1);
   const errors = read.diagnostics.filter((d) => d.severity === "error");

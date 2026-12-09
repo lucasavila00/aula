@@ -67,6 +67,7 @@ const tones = (i: number): number =>
   Math.sin((Math.PI * i) / 1440) ** 2 * TONES.reduce((sum, f) => sum + 0.1 * Math.sin((2 * Math.PI * f * i) / RATE), 0);
 
 const chapter = defineChapter({
+  id: "one-square",
   heading: "One square",
   metaphor: "a tile",
   camera: "off",
@@ -78,7 +79,7 @@ const chapter = defineChapter({
     }),
   ],
 });
-const project = defineProject({ music: false, title: "Export", theme, chapters: [chapter] });
+const project = defineProject({ id: "export", music: false, title: "Export", theme, chapters: [chapter] });
 
 /** `spawn` with an empty PATH: no program is on it. */
 const noPath = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
@@ -454,6 +455,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
 
 test("export stops at check on an open move", async () => {
   const open = defineChapter({
+    id: "open",
     heading: "Open",
     metaphor: "a gap",
     camera: "off",
@@ -488,7 +490,7 @@ test("export stops at check on an open move", async () => {
   const ok = await exportVideo(
     capabilities,
     ROOT,
-    defineProject({ music: false, title: "Open", theme, chapters: [open] }),
+    defineProject({ id: "open", music: false, title: "Open", theme, chapters: [open] }),
     "x.mp4",
   );
   expect(ok).toBe(false);

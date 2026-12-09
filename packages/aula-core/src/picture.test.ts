@@ -223,8 +223,8 @@ function check(given: string): string[] {
       s.play(m.FadeIn(m.Image(given)));
     }),
   ];
-  const chapter = defineChapter({ heading: "Pictures", metaphor: "a frame", camera: "off", rows });
-  const project = defineProject({ music: false, title: "Pictures", theme, chapters: [chapter] });
+  const chapter = defineChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "off", rows });
+  const project = defineProject({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
   );
@@ -241,8 +241,8 @@ function sized(scale: number): string[] {
       s.play(logo.animate.scale(scale));
     }),
   ];
-  const chapter = defineChapter({ heading: "Pictures", metaphor: "a frame", camera: "push-in", rows });
-  const project = defineProject({ music: false, title: "Pictures", theme, chapters: [chapter] });
+  const chapter = defineChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "push-in", rows });
+  const project = defineProject({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host })
     .diagnostics.filter((d) => d.code === "picture-too-large")
     .map((d) => `${d.severity}: ${d.message}`);

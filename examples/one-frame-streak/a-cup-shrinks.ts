@@ -9,6 +9,7 @@ const cup = (w: number, h = 1.1): m.Mobject =>
 // keyframes. With no hold keyframe at that switch, lottie-web draws a larger, shifted cup between
 // the two frames.
 export default defineChapter({
+  id: "a-cup-shrinks",
   heading: "A cup shrinks",
   metaphor: "a cup",
   // Off: the spike detector finds a frame that differs from both neighbours while they agree. A

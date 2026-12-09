@@ -1,7 +1,7 @@
-// The parts of the project operations that need Node: the host of Node, the load of a project
-// folder and the source lines of diagnostics. A project is a folder with `index.ts`, whose default
-// export is made by `defineProject` (in @beff/aula): its title, its theme and its chapters in
-// order. The folder also has the chapter modules and the project's other files.
+// The parts of the project operations that need Node: the host of Node, the load of the `index.ts`
+// of a folder and the source lines of diagnostics. The default export of `index.ts` is a video
+// (`defineProject` in @beff/aula: its id, its title, its theme and its chapters in order) or a
+// series (`defineSeries`: its videos and nested series, in order).
 
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -9,19 +9,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { isProjectDefinition, type ProjectDefinition } from "@beff/aula-core";
 import {
-  definedAt,
-  type Host,
-  importUserModule,
-  initG2p,
-  loadEngine,
-  loadTex,
-  slugOf,
-  v8Frames,
-} from "@beff/aula-core/run";
+  isProjectDefinition,
+  isSeriesDefinition,
+  type ProjectDefinition,
+  type SeriesDefinition,
+} from "@beff/aula-core";
+import { type Host, importUserModule, initG2p, loadEngine, loadTex, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
-import { projectName } from "@beff/aula-bundle";
+import { INDEX, noIndexMessage } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
 import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
 
@@ -31,9 +27,6 @@ export type { FsCapability };
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
-
-/** The module of a project folder: its default export is the project. */
-const PROJECT_MODULE = "index.ts";
 
 /** Absolute paths that mark engine frames (never a chapter place). In the workspace these are
  * the `@beff/aula-core` / `@beff/aula` package folders; in the published CLI bundle the engine
@@ -140,7 +133,7 @@ function propertyOf(e: unknown, key: string): unknown {
 }
 
 /** The chapter files that `projectFile` (`index.ts`) lists in `chapters: [ … ]`, with each
- * chapter's `NN-<slug>` name from its `heading` (or its file name when its heading cannot be read). */
+ * chapter's `NN-<id>` name from the `id` of its module (none when it cannot be read). */
 function listedChapters(
   capabilities: Capabilities<FsCapability>,
   folder: string,
@@ -165,10 +158,10 @@ function listedChapters(
     if (chapterFile === undefined) return [];
     const number = index + 1;
     const body = capabilities.fs.existsSync(chapterFile) ? capabilities.fs.readFileSync(chapterFile, "utf8") : "";
-    const heading = /heading\s*:\s*(?:say\s*`([^`$]+)`|"([^"]+)"|'([^']+)')/.exec(body);
-    const raw = heading?.[1] ?? heading?.[2] ?? heading?.[3] ?? path.basename(chapterFile, path.extname(chapterFile));
-    const slug = slugOf(raw) || path.basename(chapterFile, path.extname(chapterFile));
-    return [{ number, file: chapterFile, name: `${String(number).padStart(2, "0")}-${slug}` }];
+    const found = /\bid\s*:\s*(?:"([^"]+)"|'([^']+)')/.exec(body);
+    const given = found?.[1] ?? found?.[2];
+    if (given === undefined) return [];
+    return [{ number, file: chapterFile, name: `${String(number).padStart(2, "0")}-${given}` }];
   });
 }
 
@@ -204,26 +197,21 @@ function stoppedByOtherChapter(
   );
 }
 
-/** Imports the project module of `folder` (an absolute path) with `load`, and with it every
- * chapter module. Its default export is the project. A folder with no project module or a wrong
- * export throws Problems; when `only` names chapters and another chapter module fails during
+/** Imports the `index.ts` of `folder` (an absolute path) with `load`, and with it every module
+ * that it imports. Its default export is a video or a series. A folder with no `index.ts` or a
+ * wrong export throws Problems; when `only` names chapters and another chapter module fails during
  * import, throws Problems naming that chapter; any other import error goes up as it is, and the
- * caller reports it at its line. It loads the engine first: the project's code calls it. */
-export async function loadProject(
+ * caller reports it at its line. It loads the engine first: the code calls it. */
+export async function loadIndex(
   capabilities: Capabilities<FsCapability>,
   load: LoadModule,
   root: string,
   folder: string,
   only: readonly string[] = [],
   glue: readonly string[] = [],
-): Promise<ProjectDefinition> {
-  const file = path.join(folder, PROJECT_MODULE);
-  if (!capabilities.fs.existsSync(file)) {
-    throw wrongArgument(
-      `${path.relative(root, folder) || "."} has no ${PROJECT_MODULE}`,
-      `give the project folder: the folder with ${PROJECT_MODULE}`,
-    );
-  }
+): Promise<ProjectDefinition | SeriesDefinition> {
+  const file = path.join(folder, INDEX);
+  if (!capabilities.fs.existsSync(file)) throw wrongArgument(noIndexMessage(path.relative(root, folder) || "."));
   await loadEngine();
   await initG2p();
   await loadTex();
@@ -233,24 +221,37 @@ export async function loadProject(
   }
   const module: unknown = loaded.right;
   const exported: unknown = propertyOf(module, "default");
-  if (!isProjectDefinition(exported)) {
+  if (!isProjectDefinition(exported) && !isSeriesDefinition(exported)) {
     const rel = path.relative(root, file);
     throw new Problems([
-      error(`the default export of ${rel} is not made by defineProject`, {
+      error(`the default export of ${rel} is not made by defineProject or defineSeries`, {
         location: { file: rel, line: 1, col: 0 },
-        hint: 'write `export default defineProject({ title, music: { seed: "my-video" }, chapters: [ … ] })`',
+        hint: 'write `export default defineProject({ id: "my-video", title, music: false, chapters: [ … ] })` or `export default defineSeries({ id, title, sections: [ … ] })`',
       }),
     ]);
   }
   return exported;
 }
 
-/** The folder of a project: the folder of its `index.ts`. */
-export const folderOf = (project: ProjectDefinition): string => path.dirname(definedAt(project).file);
+/** Imports the `index.ts` of `folder` (`loadIndex`), whose default export must be one video. */
+export async function loadProject(
+  capabilities: Capabilities<FsCapability>,
+  load: LoadModule,
+  root: string,
+  folder: string,
+  only: readonly string[] = [],
+  glue: readonly string[] = [],
+): Promise<ProjectDefinition> {
+  const exported = await loadIndex(capabilities, load, root, folder, only, glue);
+  if (isProjectDefinition(exported)) return exported;
+  throw wrongArgument(
+    `${path.relative(root, path.join(folder, INDEX))} is a series, not one video`,
+    "give the folder of one video",
+  );
+}
 
-/** The name of a project: the name of its folder without the order prefix (`01-`), in messages
- * and in the line of `check`. */
-export const nameOf = (project: ProjectDefinition): string => projectName(path.basename(folderOf(project)));
+/** The name of a project, in messages and in the line of `check`: its id. */
+export const nameOf = (project: ProjectDefinition): string => project.id;
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
  * location, no source yet, and the file has that line. */

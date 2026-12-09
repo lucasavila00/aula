@@ -9,6 +9,7 @@ const NARRATION = "crates/aula-engine/src/narration.rs";
 const RECORDER = "crates/aula-scene/src/record.rs";
 
 export default defineChapter({
+  id: "whole-frames",
   heading: "Whole frames",
   metaphor:
     "the frame grid: a ruler of grey ticks, one tick for each frame, under the green narration strip with its white word ticks.",

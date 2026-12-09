@@ -1,5 +1,5 @@
 // `@beff/aula`: a chapter module imports `m` (the Manim-style API, ./manim.ts), `defineChapter`
-// and the rows; a project module imports `defineProject`:
+// and the rows; a project module imports `defineProject`, and a series module `defineSeries`:
 //
 //   import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 //   import { defineProject } from "@beff/aula";
@@ -10,8 +10,11 @@ export * as m from "./manim.ts";
 export {
   defineChapter,
   defineProject,
+  defineSeries,
   embed,
   isProjectDefinition,
+  isSeriesDefinition,
+  seriesVideos,
   paragraph,
   pronounce,
   say,
@@ -48,6 +51,10 @@ export type {
   ProjectFields,
   ProjectFieldsOf,
   ProjectFont,
+  SeriesDefinition,
+  SeriesFields,
+  SeriesSection,
+  SeriesVideo,
   Music,
   Instant,
   EmbedOptions,

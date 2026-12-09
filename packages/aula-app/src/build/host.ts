@@ -115,10 +115,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       return prebuilt;
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
-    let loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
+    const loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
-    loaded = { _tag: "Right", right: listedProjects(loaded.right, { includeDrafts }) };
+    const listed = listedProjects(loaded.right.projects, { includeDrafts });
     // A project reads its clips when it is built, not when the workspace is listed. The script
     // comes first, so the first request to the narrator goes at once: `readScript` runs it, reads
     // the clips that the `embed` rows asked for, and runs it again only while a clip is missing.
@@ -135,7 +135,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
       }
     };
-    const right = loaded.right.map((project) => {
+    const right = listed.map((project) => {
       const walked = new Set<number>();
       return {
         ...project,

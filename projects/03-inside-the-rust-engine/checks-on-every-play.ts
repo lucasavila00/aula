@@ -73,6 +73,7 @@ function stack(x: number, top: number, view: boolean): { group: m.Mobject; dashe
 }
 
 export default defineChapter({
+  id: "checks-on-every-play",
   heading: "Checks on every play",
   metaphor:
     "a frame under inspection: each text on it gets a grey measuring box, and a box that breaks a rule turns red and points a red line at its chapter line; where a text would break a rule, a grey text bar of its size takes its place.",

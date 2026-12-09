@@ -4,6 +4,7 @@ import { defineProject } from "@beff/aula";
 import aDotAppears from "./a-dot-appears.ts";
 
 export default defineProject({
+  id: "offline-site",
   music: { seed: "offline" },
   title: "Offline",
   chapters: [aDotAppears],

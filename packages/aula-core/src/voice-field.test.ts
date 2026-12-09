@@ -10,18 +10,22 @@ import { diagnosticOf, v8Frames } from "./run.ts";
 import { runUserCode } from "./user-code.ts";
 
 test("the default voice is aula-voice", () => {
-  expect(defineProject({ title: "No voice", music: false, chapters: [] }).recommendedNarrator).toBe("aula-voice");
+  expect(defineProject({ id: "no-voice", title: "No voice", music: false, chapters: [] }).recommendedNarrator).toBe(
+    "aula-voice",
+  );
   expect(voices).toContain("aula-voice");
   for (const voice of voices) {
     expect(
-      defineProject({ title: "Voice", music: false, chapters: [], recommendedNarrator: voice }).recommendedNarrator,
+      defineProject({ id: "voice", title: "Voice", music: false, chapters: [], recommendedNarrator: voice })
+        .recommendedNarrator,
     ).toBe(voice);
   }
 });
 
 /** A project of this file whose voice is "nope", and the frame of the line of its call. */
-// @ts-expect-error "nope" is not a voice.
-const nope = (): unknown => defineProject({ title: "Nope", music: false, chapters: [], recommendedNarrator: "nope" });
+const nope = (): unknown =>
+  // @ts-expect-error "nope" is not a voice.
+  defineProject({ id: "nope", title: "Nope", music: false, chapters: [], recommendedNarrator: "nope" });
 const nopeLine = v8Frames(new Error("the line of nope"))[0]?.line ?? 0;
 
 test("a voice that is not in the list is voice-unknown at the defineProject call", () => {

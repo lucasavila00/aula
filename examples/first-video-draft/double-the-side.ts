@@ -1,6 +1,7 @@
 import { defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "double-the-side",
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",

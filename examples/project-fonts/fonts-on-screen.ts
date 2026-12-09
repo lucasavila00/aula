@@ -1,6 +1,7 @@
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "fonts-on-screen",
   heading: "Fonts on screen",
   metaphor: "a page set in two faces.",
   camera: "off",

@@ -4,4 +4,4 @@ import good from "./good.ts";
 import broken from "./broken.ts";
 import { theme } from "../errors/theme.ts";
 
-export default defineProject({ music: false, title: "Unloaded", theme, chapters: [good, broken] });
+export default defineProject({ id: "unloaded", music: false, title: "Unloaded", theme, chapters: [good, broken] });

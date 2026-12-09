@@ -71,12 +71,13 @@ function codesOfSay(count: number): (string | undefined)[] {
   const words = Array.from({ length: count }, () => "word").join(" ");
   const text = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
   const chapter = defineChapter({
+    id: "edge",
     heading: "Edge",
     metaphor: "a page",
     camera: "off",
     rows: () => [paragraph(), say(text)],
   });
-  const project = defineProject({ music: false, title: "Edge", theme, chapters: [chapter] });
+  const project = defineProject({ id: "edge", music: false, title: "Edge", theme, chapters: [chapter] });
   return readChapter(project, 1).diagnostics.map((d) => d.code);
 }
 

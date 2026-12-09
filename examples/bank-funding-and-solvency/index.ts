@@ -7,6 +7,7 @@ import whoAbsorbsTheLoss from "./who-absorbs-the-loss.ts";
 import theContractAndTheCourt from "./the-contract-and-the-court.ts";
 
 export default defineProject({
+  id: "bank-funding-and-solvency",
   music: false,
   title: "Bank Funding and Solvency",
   theme,

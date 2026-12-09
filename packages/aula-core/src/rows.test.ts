@@ -36,8 +36,8 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 /** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
  * this file. */
 const read = (rows: () => Row[]) => {
-  const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = defineChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", camera: "off", rows });
+  const project = defineProject({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
   const options = { host };
   // The chapter reads here.
   const result = readChapter(project, 1, options);
@@ -232,8 +232,8 @@ const oneMove = (): Row[] => [paragraph(), say`A square.`, show`a square``25%`];
 /** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
 const cameraCodes = (fields: Record<string, unknown>) => {
   // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
-  const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", rows: oneMove, ...fields });
-  const project = defineProject({ music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = defineChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", rows: oneMove, ...fields });
+  const project = defineProject({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
   return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
 };
 

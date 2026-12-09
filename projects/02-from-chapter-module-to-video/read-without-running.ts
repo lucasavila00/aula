@@ -70,6 +70,7 @@ function speaker(center: m.Point): m.Mobject {
 }
 
 export default defineChapter({
+  id: "read-without-running",
   heading: "Read without running",
   metaphor:
     "the row column slides into the violet engine box: the strings go in, the function plugs stay outside, and the chapter text comes out as a stack of teal blocks.",
