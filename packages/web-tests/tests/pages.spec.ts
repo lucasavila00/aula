@@ -523,10 +523,21 @@ const snap = () =>
     slider: (document.querySelector(".seek") as HTMLInputElement | null)?.value,
     now: performance.now() | 0,
   }));
+const probes: [number, number | string][] = [];
+const t0 = Date.now();
+const probed = (read: () => Promise<number>) => async (): Promise<number> => {
+  probes.push([Date.now() - t0, "start"]);
+  const value = await read();
+  probes.push([Date.now() - t0, value]);
+  return value;
+};
+const timed = <T>(work: Promise<T>): Promise<T | string> =>
+  Promise.race([work, new Promise<string>((r) => setTimeout(() => r("SNAP-HUNG"), 3000))]);
 const dump = async (): Promise<void> => {
-  console.log("DEBUG1", JSON.stringify(await snap()));
+  console.log("DEBUG0", Date.now() - t0, JSON.stringify(probes.slice(-30)));
+  console.log("DEBUG1", JSON.stringify(await timed(snap())));
   await new Promise((r) => setTimeout(r, 1000));
-  console.log("DEBUG2", JSON.stringify(await snap()));
+  console.log("DEBUG2", JSON.stringify(await timed(snap())));
 };
 
 /** Plays the first video of the list from 0:00. A click on the video that is chosen already
@@ -572,7 +583,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
     window.fakeAudio.end();
   });
   try {
-    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
+    await expect.poll(probed(position), { timeout: 10_000 }).toBeGreaterThan(paused + 1);
   } catch (e) {
     await dump();
     throw e;
@@ -627,7 +638,7 @@ test("while playing, after the background, playback continues when the interrupt
     window.fakeAudio.end();
   });
   try {
-    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
+    await expect.poll(probed(position), { timeout: 10_000 }).toBeGreaterThan(at + 1);
   } catch (e) {
     await dump();
     throw e;
