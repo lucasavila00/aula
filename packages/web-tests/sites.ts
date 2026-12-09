@@ -10,9 +10,6 @@ export const PROJECTS_SITE = here("site/projects");
 /** The example projects, with their section: `aula site examples/`. */
 export const EXAMPLES_SITE = here("site/examples");
 
-/** The title that `aula site` gives the site of the examples (`--title`). */
-export const EXAMPLES_TITLE = "Aula examples";
-
 /** The playlist of two videos, as a host serves it under a base path: `aula site examples/playlist
  * --base /videos/`. */
 export const BASE_SITE = here("site/base");

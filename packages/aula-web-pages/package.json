@@ -1,7 +1,7 @@
 {
   "name": "aula-web-pages",
   "private": true,
-  "description": "The web app's build for `aula site`: the prebuilt bundle and the media that the command writes beside the page, and aula-voice in the browser as its narrator. Vite builds it into packages/aula-cli-src/web/site/, and the command copies it into each site.",
+  "description": "The one build of the web app, for `aula site` and `aula web`: the page reads `bundle.json` and `media/` from the site root, and aula-voice in the browser is its narrator. Vite builds it into packages/aula-cli-src/web/site/.",
   "type": "module",
   "scripts": {
     "prepare": "vite build",

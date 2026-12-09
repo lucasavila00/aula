@@ -7,7 +7,10 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
-import { AULA_VOICE_WEIGHTS, assetUrl, LOCAL_ASSETS, MUSIC_LIBRARY, VOICES } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, assetUrl, MUSIC_LIBRARY, SITE_ASSETS, VOICES } from "@beff/aula-narration";
+
+/** The path of the hosted files on the server. */
+const LOCAL_ASSETS = `/${SITE_ASSETS}`;
 import type {
   ClockCapability,
   FsCapability,
@@ -17,16 +20,14 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
-import { openHost, pathParts, serve } from "./server.ts";
+import { openHost, serve, sitePath } from "./server.ts";
 
 describe("aula web", () => {
-  test("workspace paths stay inside the workspace and skip hidden files", () => {
-    expect(pathParts("packages/kit/index.ts")).toEqual(["packages", "kit", "index.ts"]);
-    expect(pathParts("a%20b/c.ts")).toEqual(["a b", "c.ts"]);
-    expect(pathParts("../secret")).toBeNull();
-    expect(pathParts("a/../../b")).toBeNull();
-    expect(pathParts(".git/config")).toBeNull();
-    expect(pathParts("a//b")).toBeNull();
+  test("a URL path is the path of a file of the site: a folder is its index.html", () => {
+    expect(sitePath("/")).toBe("index.html");
+    expect(sitePath("/demo/")).toBe("demo/index.html");
+    expect(sitePath("/media/a%20b/c.png")).toBe("media/a b/c.png");
+    expect(sitePath("/media/%E0%A4%A")).toBeNull();
   });
 
   test("openHost maps all-interfaces binds to a loopback URL host", () => {
@@ -38,7 +39,7 @@ describe("aula web", () => {
     expect(openHost("192.168.1.5")).toBe("192.168.1.5");
   });
 
-  test("serves Node-built /bundle.json, blocks raw folder routes, and serves safe /files media", async () => {
+  test("serves the files of the site: the pages, bundle.json and the media files, and 404 for each other path", async () => {
     await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
     const root = rootFolder.path;
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
@@ -80,22 +81,40 @@ describe("aula web", () => {
     try {
       const bundleRes = await fetch(`${url}/bundle.json`);
       expect(bundleRes.status).toBe(200);
+      expect(bundleRes.headers.get("content-type")).toBe("application/json");
       const bundled = await bundleRes.json();
       expect(bundled).toMatchObject({
         _tag: "Right",
         right: {
+          title: path.basename(root),
           projects: [{ name: "demo", module: "01-demo/index.ts" }],
           code: expect.stringContaining(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])),
+          videos: [{ name: "demo", title: "Demo" }],
+          media: ["01-demo/pictures/a.png"],
         },
       });
       expect(watched).toContain(path.join(root, "01-demo"));
 
-      // Media route works for files inside root, rejects hidden / traversal.
+      // The pages: the list and the video, each with its title.
+      const index = await fetch(`${url}/`);
+      expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
+      expect(await index.text()).toContain(`<title>${path.basename(root)}</title>`);
+      expect(await (await fetch(`${url}/demo/`)).text()).toContain("<title>Demo</title>");
+
+      // The media files of the list, and no other file of the folder.
       const mediaRes = await fetch(`${url}/media/01-demo/pictures/a.png`);
       expect(mediaRes.status).toBe(200);
+      expect(mediaRes.headers.get("content-type")).toBe("image/png");
       expect(await mediaRes.text()).toBe("png-bytes");
-      expect((await fetch(`${url}/media/.git/config`)).status).toBe(404);
-      expect((await fetch(`${url}/media/..%2Fsecret`)).status).toBe(404);
+      for (const other of [
+        "/media/01-demo/index.ts",
+        "/media/.git/config",
+        "/media/..%2Fsecret",
+        "/nothing/",
+        "/x.png",
+      ]) {
+        expect((await fetch(`${url}${other}`)).status).toBe(404);
+      }
 
       // The weight file and a stem of the pinned music library, from the asset cache, at
       // `/aula-assets/<sha256>/<file>`; no other path there.

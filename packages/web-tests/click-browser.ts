@@ -1,5 +1,5 @@
 // An init script (`fakeNarrator(page, clickBrowser)`, narrator-swap.ts) for the tests that play a
-// video in a new page, in both builds. It puts two fakes in the page:
+// video in a new page, in `aula web` and on a site. It puts two fakes in the page:
 //
 // - The narrator (narrator-swap.ts): a fake that answers each speech
 //   at once with silence and even word times, and each clock (`time`) with the length and the

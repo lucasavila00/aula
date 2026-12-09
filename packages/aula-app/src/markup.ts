@@ -1,4 +1,4 @@
-// The page's markup, the same in both builds. The sidebar has the videos (an ordered list, each
+// The page's markup, the same in `aula web` and on a site. The sidebar has the videos (an ordered list, each
 // one time). Then the player: the stage (with the loading indicator, which is empty when nothing
 // loads, with the "Cancel" of the load of a voice and the toast of a voice that did not load), the
 // control bar (the seek bar, then a row of buttons) with the settings menu and its panels (#987),

@@ -4,18 +4,19 @@ import { readFile, writeFile } from "node:fs/promises";
 import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
-import { assetUrl, LOCAL_ASSETS } from "../../aula-narration/src/assets.ts";
+import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
-// The Node build, served by `aula web`: one build of the first example project, from scratch, in
-// the page. The page narrates in the browser, as the Pages build does: the aula-voice worker, with
-// its weight file from the server (`GET /aula-assets/<sha256>/aula-voice.avw`, from the CLI's asset
-// cache, which CI keeps). The server does no narration.
+// What only `aula web` does (ADR 04): its live edits and its offline assets. One build of the first
+// example project, from scratch, in the page, which narrates with the aula-voice worker, with its
+// weight file from the server (`GET /aula-assets/<sha256>/aula-voice.avw`, from the CLI's asset
+// cache, which CI keeps). The server does no narration. shared.spec.ts tests what `aula web` and
+// `aula site` share.
 /** The path of the weight file on the server of `aula web`. */
-const SERVER_WEIGHTS_PATH = assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS);
+const SERVER_WEIGHTS_PATH = assetUrl(`/${SITE_ASSETS}`, AULA_VOICE_WEIGHTS);
 
 declare global {
   interface Window {
@@ -101,19 +102,6 @@ const scenes = () =>
     .then((s) => (s ?? "").split(" ").filter(Boolean));
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
 
-/** The name of a video's button: its number, then its title. */
-const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
-
-test("lists the projects of the folder, numbered", async () => {
-  for (const example of EXAMPLES) {
-    await expect(
-      page.getByRole("list", { name: "Videos" }).getByRole("button", { name: numbered(example.title) }),
-    ).toHaveCount(1);
-  }
-  const all = page.getByRole("list", { name: "Videos" }).getByRole("button");
-  await expect(all.first()).toHaveText(/^1\. /);
-});
-
 test("the page narrates with the aula-voice worker, and gets its weight file from the server", async ({ browser }) => {
   // A page of its own: its weight file waits until the test releases it.
   await using other = await browser.newPage();
@@ -140,8 +128,8 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
 });
 
 test("the server serves the weight file of the asset cache, and has no narration routes", async ({ request }) => {
-  // The CLI's npm package carries the build of the app (aula-cli-src/web/app/): no model file.
-  const assets = readdirSync(new URL("../../aula-cli-src/web/app/assets/", import.meta.url));
+  // The CLI's npm package carries the build of the app (aula-cli-src/web/site/): no model file.
+  const assets = readdirSync(new URL("../../aula-cli-src/web/site/assets/", import.meta.url));
   expect(assets.filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
   const response = await request.get(SERVER_WEIGHTS_PATH);
   expect(response.status()).toBe(200);
@@ -151,45 +139,6 @@ test("the server serves the weight file of the asset cache, and has no narration
   for (const route of ["/speak", "/time"]) {
     expect((await request.post(route, { data: { text: "A bank." } })).status()).toBe(404);
   }
-});
-
-test("the server sends a prebuilt /bundle.json and safe /media files, and the page for each other path", async ({
-  request,
-}) => {
-  const bundle: { _tag: string; right?: { projects: { name: string }[]; code: string } } = await (
-    await request.get("/bundle.json")
-  ).json();
-  expect(bundle._tag).toBe("Right");
-  expect(bundle.right?.projects.map((p) => p.name)).toContain("two-columns");
-  expect((await request.get("/media/embed-clip/clips/demo.mp4")).status()).toBe(200);
-  expect((await request.get("/media/.git/config")).status()).toBe(404);
-  expect((await request.get("/media/..%2Fsecret")).status()).toBe(404);
-  // Each path that is no route is the page, as on a site: its router opens the video of the path.
-  const root = await (await request.get("/")).text();
-  for (const path of ["/folders", "/two-columns/", "/a/b"]) {
-    const response = await request.get(path);
-    expect(response.status()).toBe(200);
-    expect(response.headers()["content-type"]).toBe("text/html; charset=utf-8");
-    expect(await response.text()).toBe(root);
-  }
-  // A missing file is a 404, not the page.
-  for (const path of ["/assets/x.js", "/aula-assets/x", "/x.js"]) {
-    expect((await request.get(path)).status()).toBe(404);
-  }
-});
-
-test("the URL of a video opens it, and a click puts the URL of the video in the history", async ({ browser }) => {
-  await using other = await browser.newPage();
-  await fakeNarrator(other, idleNarrators);
-  const chosen = other.locator("nav ol button.on");
-  await other.goto("/embed-clip/");
-  await expect(chosen).toHaveText(/Embed Clip$/);
-  await other.getByRole("button", { name: new RegExp(`^\\d+\\. ${title}$`) }).click();
-  await expect(other).toHaveURL((url) => url.pathname === `/${first.name}/`);
-  await expect(chosen).toHaveText(new RegExp(`${title}$`));
-  await other.goBack();
-  await expect(other).toHaveURL((url) => url.pathname === "/embed-clip/");
-  await expect(chosen).toHaveText(/Embed Clip$/);
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
@@ -365,40 +314,6 @@ test("an error thrown in a build step stops the app with the error screen and it
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
-});
-
-test("a section: its heading above its videos, and Next chooses the next video", async () => {
-  // examples/playlist/ has no index.ts: its subfolders are the videos of the section "Playlist".
-  const section = page.getByRole("list", { name: "Playlist" });
-  await expect(page.getByRole("heading", { name: "Playlist" })).toBeVisible();
-  await expect(section.getByRole("button")).toHaveText([numbered("Start Here"), numbered("Next Steps")]);
-  await section.getByRole("button", { name: /Start Here/ }).click();
-  await expect(page.locator("main")).not.toHaveAttribute("data-playback", "ended");
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
-  const next = page.getByRole("button", { name: /^Next: \d+\. Next Steps$/ });
-  await expect(next).toBeVisible();
-  await next.click();
-  await expect(page.locator("nav ol button.on")).toHaveText(numbered("Next Steps"));
-  await expect(next).toBeHidden();
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-});
-
-test("a project in a subfolder plays the clips of its embed rows, from its own folder (#593)", async () => {
-  // `aula web examples` serves the parent of the project folders: the files of the project are in
-  // `examples/embed-clip/`, and the paths of its `embed` rows start there.
-  await page.locator("nav ol button", { hasText: "Embed Clip" }).click();
-  const clip = page.locator("div.embed video");
-  await expect(clip).toBeVisible({ timeout: 3 * 60_000 });
-  await expect(clip).toHaveAttribute("src", /^blob:/);
-  await expect(page.getByRole("alert")).toBeHidden();
-});
-
-test("index.html has the loading splash: it paints before the page's script", async ({ request }) => {
-  const html = await (await request.get("/")).text();
-  expect(html).toContain('id="splash"');
-  // The splash is in the HTML and its style is inline: neither waits for a file.
-  expect(html).toMatch(/<style>[^<]*#splash\{/);
 });
 
 test("cold load, playback, and live edits never fetch esbuild or raw .ts sources", () => {

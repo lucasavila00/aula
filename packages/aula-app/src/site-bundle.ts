@@ -1,50 +1,34 @@
-// The prebuilt bundle that `aula site` wrote beside the page: `bundle.json` carries the canonical
-// `WorkspaceBundle`, the precomputed `videos` list (for immediate sidebar rendering), and the list
-// of static `media` asset paths served from `media/<path>`. The page reads it as its type:
-// `aula site` wrote it.
+// The files of the page: `bundle.json` and `media/` at the site root, as `aula site` writes them
+// and `aula web` serves them (ADR 04). `bundle.json` is a `SiteBundleJson` of @beff/aula-project:
+// the canonical `WorkspaceBundle`, the site's title, the list of its videos (so the list shows
+// before the engine loads) and the paths of its static media files; or the diagnostics of the
+// code, which only `aula web` serves. `aula web` sends an event on `changes` after each change of
+// the files; a static host has no `changes`, so the page gets no event there.
 
-import type { WorkspaceBundle } from "@beff/aula-bundle";
-import type { Video } from "@beff/aula-project";
+import type { SiteBundleJson } from "@beff/aula-project";
 
 import type { FilesLike } from "./capabilities.ts";
 
-/** `bundle.json` written by `aula site`. */
-interface SiteBundleJson extends WorkspaceBundle {
-  videos?: Video[];
-  media?: string[];
-}
-
 const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
-/** The prebuilt site workspace. `download` fetches bytes at a URL relative to the page; an HTTP
- * error throws. The site never changes, so `bundle.json` and each media file are fetched at most
- * once and there are no changes to watch. */
-export function siteBundle(download: (url: string) => Promise<Uint8Array>): FilesLike {
+/** The files of the site. `download` gets the bytes at a URL from the site root (an HTTP error
+ * throws); `events` calls `message` at each server-sent event of a URL from the site root. Each
+ * file is downloaded at most one time until the next change. */
+export function siteFiles(
+  download: (url: string) => Promise<Uint8Array>,
+  events: (url: string, message: () => void) => void,
+): FilesLike {
   const text = new TextDecoder();
-  interface Loaded {
-    bundle: WorkspaceBundle;
-    videos: Video[] | null;
-    media: Set<string>;
-  }
-  let loaded: Promise<Loaded> | undefined;
-  const load = (): Promise<Loaded> => {
+  let loaded: Promise<{ json: SiteBundleJson; media: Set<string> }> | undefined;
+  const load = (): Promise<{ json: SiteBundleJson; media: Set<string> }> => {
     loaded ??= download("bundle.json").then((bytes) => {
-      const parsed: SiteBundleJson = JSON.parse(text.decode(bytes));
-      return {
-        bundle: {
-          name: parsed.name,
-          projects: parsed.projects,
-          code: parsed.code,
-          map: parsed.map,
-        },
-        videos: parsed.videos ?? null,
-        media: new Set(parsed.media ?? []),
-      };
+      const json: SiteBundleJson = JSON.parse(text.decode(bytes));
+      return { json, media: new Set(json._tag === "Right" ? json.right.media : []) };
     });
     return loaded;
   };
   const cache = new Map<string, Promise<Uint8Array>>();
-  const fetchMedia = (path: string): Promise<Uint8Array> => {
+  const media = (path: string): Promise<Uint8Array> => {
     let found = cache.get(path);
     if (!found) {
       found = download(`media/${encode(path)}`);
@@ -53,9 +37,23 @@ export function siteBundle(download: (url: string) => Promise<Uint8Array>): File
     return found;
   };
   return {
-    bundle: async () => ({ _tag: "Right", right: (await load()).bundle }),
-    bytes: async (path) => ((await load()).media.has(path) ? fetchMedia(path) : null),
-    videos: async () => (await load()).videos,
-    watch: () => undefined,
+    bundle: async () => {
+      const { json } = await load();
+      if (json._tag === "Left") return json;
+      const { title: _title, videos: _videos, media: _media, ...bundle } = json.right;
+      return { _tag: "Right", right: bundle };
+    },
+    bytes: async (path) => ((await load()).media.has(path) ? media(path) : null),
+    listing: async () => {
+      const { json } = await load();
+      return json._tag === "Right" ? { title: json.right.title, videos: json.right.videos } : null;
+    },
+    watch: (changed) => {
+      events("changes", () => {
+        loaded = undefined;
+        cache.clear();
+        changed();
+      });
+    },
   };
 }

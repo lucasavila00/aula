@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { NO_PROJECT_MESSAGE, projectModules, PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
+import { NO_PROJECT_MESSAGE, projectModules, PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import {
   AULA_VOICE_HOST,
   AULA_VOICE_WEIGHTS,
@@ -19,7 +19,7 @@ import {
   SITE_ASSETS,
   VOICES,
 } from "@beff/aula-narration";
-import { draftSkipMessage, type Video } from "@beff/aula-project";
+import { draftSkipMessage, type SiteBundle, type SiteBundleJson } from "@beff/aula-project";
 import { loadEngine } from "@beff/aula-core/run";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
@@ -59,13 +59,11 @@ async function write(root: string, files: Record<string, string>): Promise<void>
   }
 }
 
-interface SiteBundleJson extends WorkspaceBundle {
-  videos: Video[];
-  media: string[];
-}
-
-async function bundleJson(out: string): Promise<SiteBundleJson> {
-  return JSON.parse(await fs.readFile(path.join(out, "bundle.json"), "utf8"));
+/** The workspace of the site in `out`: the `Right` of its `bundle.json`, which a site always has. */
+async function bundleJson(out: string): Promise<SiteBundle> {
+  const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out, "bundle.json"), "utf8"));
+  if (json._tag === "Left") throw new Error("the site's bundle.json has diagnostics");
+  return json.right;
 }
 
 /** A project module that imports `lib` and puts `twice(1)` in its title. */
@@ -357,7 +355,7 @@ test("the title and the base path go into the page, escaped", () => {
     '<html><head>\n    <base href="/a/" />\n<title>A &amp; &quot;B&quot; &lt;c&gt;</title></head></html>',
   );
   expect(pageHtml(html, "T", null)).toBe("<html><head>\n<title>T</title></head></html>");
-  expect(videoHtml(html, { title: "A & B", description: 'Say "hi" <now>.' }, null)).toBe(
+  expect(videoHtml(html, "Site", { title: "A & B", description: 'Say "hi" <now>.' }, null)).toBe(
     '<html><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
   );
 });

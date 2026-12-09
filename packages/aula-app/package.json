@@ -1,7 +1,7 @@
 {
   "name": "aula-app",
   "private": true,
-  "description": "The aula web app, shared by its two builds (aula-web-node for `aula web`, aula-web-pages for the sites of `aula site`): the player, the in-browser build and the narrator.",
+  "description": "The aula web app of `aula web` and of the sites of `aula site`, built by aula-web-pages: the player, the in-browser build and the narrator.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
