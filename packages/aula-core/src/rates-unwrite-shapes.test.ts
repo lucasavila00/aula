@@ -227,7 +227,7 @@ test("TransformMatchingShapes: parts with the same shape morph, at any place and
   const [square, rectangle, circle] = source.submobjects;
   const match = m.TransformMatchingShapes(source, target);
   match.begin();
-  match.finish();
+  match.interpolate(1);
   expect(
     [square, rectangle, circle].map((p) =>
       p === undefined
@@ -241,4 +241,5 @@ test("TransformMatchingShapes: parts with the same shape morph, at any place and
       "2.00 x 2.00, opacity 0.00",
     ]
   `);
+  match.finish();
 });
