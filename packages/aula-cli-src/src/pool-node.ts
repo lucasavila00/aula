@@ -33,10 +33,10 @@ const POOL_WORKER_MARK = "aulaPoolWorker";
 const MEMORY_CAP = 1024 * 1024 * 1024;
 
 /** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`) and before
- * each worker starts (`memoryHolds`): in
- * `aula export` of examples/bank-funding-and-solvency, 8 worker threads that narrate and render
- * added about 3.0 GB to the process, about 380 MB each. */
-export const WORKER_MEMORY = 384 * 1024 * 1024;
+ * each worker starts (`memoryHolds`): in `aula export` of examples/bank-funding-and-solvency, 8
+ * worker threads that narrate and render added about 3.0 GB to the process, about 380 MB each.
+ * The estimate is 512 MB, above that, so that a burst of starts stays in the memory (#1221). */
+export const WORKER_MEMORY = 512 * 1024 * 1024;
 
 /** The priority of aula's threads (#1221): nice 10, below the desktop and the other programs. */
 export const LOW_PRIORITY = 10;

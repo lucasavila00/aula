@@ -227,7 +227,7 @@ describe("the pool with fake worker threads", () => {
       soon,
     );
     const pool = nodePool(capabilities, 4);
-    const memory = "0.9 GB free, a worker needs 0.4 GB and the system keeps 1 GB";
+    const memory = "0.9 GB free, a worker needs 0.5 GB and the system keeps 1 GB";
     await expect(pool.run(ANY, 1)).rejects.toThrow(
       new PoolFailure(
         `no memory for a worker after 60 s: ${memory}. Other programs use the memory, often other aula commands of other agents on this machine. Run this command again later.`,
