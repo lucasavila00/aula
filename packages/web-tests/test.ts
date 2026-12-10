@@ -14,13 +14,14 @@ export const test = base.extend({
   },
 });
 
-/** Selects the tab `tab` of `page` (#1202), so that its panel shows. A click event, found with a
- * CSS selector: it reaches the tab under the splash too, and reads no tree of roles. */
-const selectTab = (page: Page, tab: "chapters" | "videos"): Promise<void> =>
-  page.locator(`[role=tab][data-tab=${tab}]`).dispatchEvent("click");
+/** Opens the list of videos of `page` with the series button over the title (#1260), when it is
+ * not open. A click event, found with a CSS selector: it reaches the button under the splash too,
+ * and reads no tree of roles. */
+export async function videosTab(page: Page): Promise<void> {
+  const series = page.locator(".series[data-tab=videos]");
+  if ((await series.getAttribute("aria-expanded")) !== "true") await series.dispatchEvent("click");
+}
 
-/** Selects the Videos tab: its list of videos shows. */
-export const videosTab = (page: Page): Promise<void> => selectTab(page, "videos");
-
-/** Selects the Chapters tab: its list of chapters shows. */
-export const chaptersTab = (page: Page): Promise<void> => selectTab(page, "chapters");
+/** Selects the Chapters tab of the video (#1202): its list of chapters shows. */
+export const chaptersTab = (page: Page): Promise<void> =>
+  page.locator("[role=tab][data-tab=chapters]").dispatchEvent("click");

@@ -82,14 +82,15 @@ const LIST_SCRIPT = `(() => {
   wide.addEventListener("change", fit);
 })();`;
 
-/** The title block of a static view: the title of the video (not a heading: the view has the
- * `h1`), its sections and its place, then the view switch. */
+/** The title block of a static view, as in the player: its sections and its place in the series
+ * (text: the page has no list of videos), the title of the video (not a heading: the view has the
+ * `h1`), then the view switch. */
 function titleBlock(page: StaticView, video: Video): string {
   const { title, meta } = titleOf(page.videos, page.index);
   return [
     `<div class="title-block">`,
-    `<p class="video-title">${escapeHtml(title)}</p>`,
     meta === "" ? "" : `<p class="video-meta">${escapeHtml(meta)}</p>`,
+    `<p class="video-title">${escapeHtml(title)}</p>`,
     viewSwitch(video.id, video.views, page.view),
     `</div>`,
   ].join("");

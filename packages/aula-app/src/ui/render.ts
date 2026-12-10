@@ -31,6 +31,7 @@ import {
   setting,
   TAB_KEYS,
   type TabKey,
+  LISTS,
   TABS,
   type UiEvent,
   type UiState,
@@ -50,7 +51,8 @@ export interface UiDom {
   centerPlay: HTMLButtonElement;
   back: HTMLButtonElement;
   forward: HTMLButtonElement;
-  /** The tab list, and the tab and the panel of each list. */
+  /** The tab list, and the button (a tab, or the series button for Videos) and the panel of each
+   * list. */
   tabList: HTMLElement;
   tabs: ReadonlyMap<ListPanel, { tab: HTMLButtonElement; panel: HTMLElement }>;
   /** The captions button. */
@@ -111,7 +113,7 @@ export function uiDom(root: ParentNode): UiDom {
   const center = find(player, ".center", HTMLElement);
   const tabList = find(root, "[role=tablist]", HTMLElement);
   const list = (id: ListPanel) => {
-    const tab = find(tabList, `[role=tab][data-tab=${id}]`, HTMLButtonElement);
+    const tab = find(root, `[data-tab=${id}]`, HTMLButtonElement);
     const panel = find(root, `#${tab.getAttribute("aria-controls") ?? ""}`, HTMLElement);
     return [id, { tab, panel }] as const;
   };
@@ -140,7 +142,7 @@ export function uiDom(root: ParentNode): UiDom {
     back: find(center, ".back10", HTMLButtonElement),
     forward: find(center, ".forward10", HTMLButtonElement),
     tabList,
-    tabs: new Map(TABS.map(list)),
+    tabs: new Map(LISTS.map(list)),
     captions: find(player, ".controls .captions", HTMLButtonElement),
     mute: find(player, ".controls .mute", HTMLButtonElement),
     volume: find(player, ".controls .volume", HTMLInputElement),
@@ -420,8 +422,9 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
 
 /** The controls over the picture: shown or hidden (one attribute, written only when it changes, so
  * a move of the mouse writes nothing), the kind of the input, the center buttons, the full screen
- * button, and the tabs of the lists: the selected tab (the only one in the order of Tab) and its
- * panel show; a list of one video has no Videos tab. */
+ * button, and the lists: the selected tab (the only one in the order of Tab) and its panel show;
+ * the open list of videos hides the tab row and expands the series button, which a list of one
+ * video does not have. */
 function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.player, "data-controls", controlsShown(state) ? "shown" : "hidden");
   writes.attribute(dom.player, "data-input", state.controls.input);
@@ -431,11 +434,16 @@ function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
   writes.hidden(dom.fullscreen, !state.canFullscreen);
   for (const [id, { tab, panel }] of dom.tabs) {
     const selected = id === state.tab;
-    writes.attribute(tab, "aria-selected", String(selected));
-    writes.attribute(tab, "tabindex", selected ? "0" : "-1");
-    writes.hidden(tab, id === "videos" && !state.manyVideos);
+    if (id === "videos") {
+      writes.attribute(tab, "aria-expanded", String(selected));
+      writes.hidden(tab, !state.manyVideos);
+    } else {
+      writes.attribute(tab, "aria-selected", String(selected));
+      writes.attribute(tab, "tabindex", selected ? "0" : "-1");
+    }
     writes.hidden(panel, !selected);
   }
+  writes.hidden(dom.tabList, state.tab === "videos");
 }
 
 /** The voice of the row `id` of the dialog: "" is "Use recommended". */
@@ -644,7 +652,7 @@ function listenControls(dom: UiDom, send: (event: UiEvent) => void, now: () => n
     });
     tab.addEventListener("keydown", (event) => {
       const { key } = event;
-      if (!isTabKey(key)) return;
+      if (!TABS.includes(id) || !isTabKey(key)) return;
       // A tab is a button: the shortcut keys of the player (`ownsKeys`) do not see the key.
       event.preventDefault();
       send({ type: "tab key", key, at: id });

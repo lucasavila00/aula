@@ -116,8 +116,12 @@ test("the page of a static view: the title block with the switch, the list of th
     ["Video", "start-here/", null],
     ["Article", "start-here/article/", "page"],
   ]);
-  // The switch is in the title block, under the title and the place.
-  expect(page.querySelector(".title-block > nav")?.previousElementSibling?.className).toBe("video-meta");
+  // The title block goes from the series down: the place, the title, then the switch.
+  expect([...(page.querySelector(".title-block")?.children ?? [])].map((child) => child.className)).toEqual([
+    "video-meta",
+    "video-title",
+    "views",
+  ]);
   const rows = [...page.querySelectorAll('details ol[aria-label="Chapters"] a')];
   expect(rows.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
     ["1.A dot appears", "start-here/article/#c1"],

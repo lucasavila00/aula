@@ -253,20 +253,22 @@ export const MARKUP = `
       </div>
       <aside class="side">
         <div class="title-block">
+          <button type="button" class="series" data-tab="videos" aria-expanded="false" aria-controls="panel-videos" hidden>
+            <span class="video-meta"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+          </button>
           <h1 class="video-title"></h1>
-          <p class="video-meta"></p>
         </div>
         <div class="error" role="alert" hidden></div>
         <div class="tabs" role="tablist" aria-label="Lists">
           <button type="button" role="tab" id="tab-chapters" data-tab="chapters" aria-controls="panel-chapters" aria-selected="true" tabindex="0">Chapters</button>
           <button type="button" role="tab" id="tab-transcript" data-tab="transcript" aria-controls="panel-transcript" aria-selected="false" tabindex="-1">Transcript</button>
-          <button type="button" role="tab" id="tab-videos" data-tab="videos" aria-controls="panel-videos" aria-selected="false" tabindex="-1">Videos</button>
         </div>
         <div class="panel" role="tabpanel" id="panel-chapters" aria-labelledby="tab-chapters" tabindex="0">
           <ol class="chapters" aria-label="Chapters"></ol>
         </div>
         <div class="panel transcript" role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" tabindex="0" hidden></div>
-        <div class="panel" role="tabpanel" id="panel-videos" aria-labelledby="tab-videos" tabindex="0" hidden>
+        <div class="panel" role="region" id="panel-videos" aria-label="Videos" tabindex="0" hidden>
           <nav aria-labelledby="site-title">
             <h2 class="site-title" id="site-title"></h2>
             <p class="loading muted" role="status" aria-live="polite" hidden>Loading videos…</p>

@@ -1016,19 +1016,22 @@ const tabStep = (at: ListPanel, pressed: TabKey): [ListPanel, readonly Effect[]]
   return [state.tab, effects];
 };
 
-test("the keys of the tab list select at once and move the focus: Left and Right wrap, Home and End go to the ends", () => {
+test("the keys of the tab list select at once and move the focus between the two tabs of the video: Left and Right wrap, Home and End go to the ends", () => {
   expect(tabStep("chapters", "ArrowRight")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
-  expect(tabStep("videos", "ArrowRight")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
-  expect(tabStep("chapters", "ArrowLeft")).toEqual(["videos", [{ kind: "focus", target: "tab:videos" }]]);
+  expect(tabStep("transcript", "ArrowRight")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
+  expect(tabStep("chapters", "ArrowLeft")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
   expect(tabStep("transcript", "Home")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
-  expect(tabStep("transcript", "End")).toEqual(["videos", [{ kind: "focus", target: "tab:videos" }]]);
-  // A list of one video has no Videos tab: the keys move between two tabs.
-  const one = reduce(start(), { type: "videos", many: false }).state;
-  expect(tabKey("transcript", "ArrowRight", one).state.tab).toBe("chapters");
-  expect(tabKey("chapters", "End", one).state.tab).toBe("transcript");
+  expect(tabStep("chapters", "End")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
 });
 
-test("a list of one video has no Videos tab: when the Videos tab was selected, Chapters is", () => {
+test("the series button opens the list of videos, and a second click closes it to Chapters (#1260)", () => {
+  const open = reduce(start(), { type: "tab click", tab: "videos" }).state;
+  expect(open.tab).toBe("videos");
+  expect(reduce(open, { type: "tab click", tab: "videos" }).state.tab).toBe("chapters");
+  expect(reduce(open, { type: "tab click", tab: "transcript" }).state.tab).toBe("transcript");
+});
+
+test("a list of one video has no series button: when the list of videos was open, Chapters is", () => {
   const onVideos = reduce(start(), { type: "tab click", tab: "videos" }).state;
   const one = reduce(onVideos, { type: "videos", many: false }).state;
   expect(one.manyVideos).toBe(false);

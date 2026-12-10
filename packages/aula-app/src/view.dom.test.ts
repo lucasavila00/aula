@@ -499,6 +499,13 @@ const pressKey = (key: string): void => {
   document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 };
 
+/** The series button over the title: it opens the list of videos. */
+const series = (): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(".title-block > .series");
+  if (!found) throw new Error("the page has no series button");
+  return found;
+};
+
 /** The Videos panel. */
 const nav = () => {
   const root = document.querySelector<HTMLElement>("#panel-videos nav");
@@ -575,11 +582,11 @@ test("the list: each video once, numbered across the sections, under the heading
     buttons[2]?.closest("li.section")?.parentElement?.closest("li.section")?.querySelector("h3")?.textContent,
   ).toBe("Money");
   expect(buttons[3]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
-  // A list of one video shows no number, and has no Videos tab: two tabs.
-  expect(tabs().shown).toEqual(["Chapters", "Transcript", "Videos"]);
+  // A list of one video shows no number, and has no series button.
+  expect(series().hidden).toBe(false);
   page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
   expect(nav().buttons[0]?.querySelector(".number")).toBeNull();
-  expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
+  expect(series().hidden).toBe(true);
 });
 
 test("a click on a video gives its id; the chosen video is the one marked, and Next names the video after it", () => {
@@ -612,12 +619,14 @@ test("a click on a video gives its id; the chosen video is the one marked, and N
   expect(page.nextButton.hidden).toBe(true);
 });
 
-test("the title block names the chosen video, with its number, its sections and its place; the tabs have no counts", () => {
+test("the title block names the chosen video, with its number, and over it the series button names its sections and its place; the tabs have no counts", () => {
   page.videos(VIDEOS);
   page.pick("banks");
   expect(page.videoTitle.textContent).toBe("3. Banks");
   expect(page.videoMeta.textContent).toBe("Money · Credit · Video 3 of 4");
-  expect(tabs().shown).toEqual(["Chapters", "Transcript", "Videos"]);
+  expect(series().textContent.trim()).toBe("Money · Credit · Video 3 of 4");
+  expect(series().nextElementSibling).toBe(page.videoTitle);
+  expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
   // A list of one video: no number and no place.
   page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
   page.pick("only");
@@ -633,7 +642,7 @@ const views = (): { name: string; href: string | null; current: string | null }[
     current: a.getAttribute("aria-current"),
   }));
 
-test("the view switch: under the title and the place, above the tabs, a link for each view of the chosen video; none for a video with one view", () => {
+test("the view switch: under the title, above the tabs, a link for each view of the chosen video; none for a video with one view", () => {
   page.videos([
     { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
     { id: "rates", title: "Rates", sections: [], views: ["video"] },
@@ -645,7 +654,7 @@ test("the view switch: under the title and the place, above the tabs, a link for
     "Views",
     "Lists",
   ]);
-  expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(page.videoMeta);
+  expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(page.videoTitle);
   expect(views()).toEqual([
     { name: "Video", href: "intro/", current: "page" },
     { name: "Article", href: "intro/article/", current: null },
@@ -685,12 +694,11 @@ test("the controls hide while the video plays, and show when it does not; the ce
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Play");
 });
 
-test("the title of the site is the heading of the Videos panel; the tab stays Videos", () => {
+test("the title of the site is the heading of the list of videos", () => {
   page.siteTitle("Examples");
   const title = nav().root.querySelector("h2");
   expect(title?.textContent).toBe("Examples");
   expect(nav().root.getAttribute("aria-labelledby")).toBe(title?.id);
-  expect(tab("Videos").textContent).toBe("Videos");
 });
 
 test("the tabs: Chapters at the start; a click selects a tab and shows only its panel; Left, Right, Home and End select and move the focus, and do not seek; the tab stays after a change of video", () => {
@@ -698,26 +706,34 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
   page.pick("intro");
   expect(tabs().selected).toBe("Chapters");
   expect(panels()).toEqual([false, true, true]);
-  tab("Videos").click();
-  expect(tabs().selected).toBe("Videos");
-  expect(panels()).toEqual([true, true, false]);
-  tab("Videos").focus();
+  tab("Transcript").click();
+  expect(tabs().selected).toBe("Transcript");
+  expect(panels()).toEqual([true, false, true]);
+  tab("Transcript").focus();
   pressKey("ArrowRight");
   expect(tabs().selected).toBe("Chapters");
   expect(document.activeElement).toBe(tab("Chapters"));
   pressKey("ArrowLeft");
-  expect(tabs().selected).toBe("Videos");
+  expect(tabs().selected).toBe("Transcript");
   pressKey("Home");
   expect(tabs().selected).toBe("Chapters");
   pressKey("End");
-  expect(tabs().selected).toBe("Videos");
-  expect(document.activeElement).toBe(tab("Videos"));
+  expect(tabs().selected).toBe("Transcript");
+  expect(document.activeElement).toBe(tab("Transcript"));
+  // The series button opens the list of videos in the place of the tabs, and closes it.
+  series().click();
+  expect(series().getAttribute("aria-expanded")).toBe("true");
+  expect(panels()).toEqual([true, true, false]);
+  expect(document.querySelector<HTMLElement>("[role=tablist]")?.hidden).toBe(true);
+  series().click();
+  expect(panels()).toEqual([false, true, true]);
+  series().click();
   // No key reached the shortcuts of the player: a shortcut (Left, Right: a jump) shows the
   // controls for their time.
   expect(page.uiState.controls.awake).toBe(false);
-  // Another video: the tab stays.
+  // Another video: the open list stays.
   page.pick("rates");
   page.clear();
   page.videos(VIDEOS);
-  expect(tabs().selected).toBe("Videos");
+  expect(series().getAttribute("aria-expanded")).toBe("true");
 });

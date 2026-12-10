@@ -824,15 +824,15 @@ export class Page implements View {
     this.switch?.nav.remove();
     this.switch = null;
     if (html === "") return;
-    this.videoMeta.insertAdjacentHTML("afterend", html);
-    const nav = this.videoMeta.nextElementSibling;
+    this.videoTitle.insertAdjacentHTML("afterend", html);
+    const nav = this.videoTitle.nextElementSibling;
     if (nav instanceof HTMLElement) this.switch = { html, nav };
   }
 
   /** Scrolls the tab panel of `row`, the one box with its own scroll, to show `row`. The page
    * never scrolls for it. A panel that does not show does not scroll. */
   private reveal(row: HTMLElement): void {
-    const side = row.closest<HTMLElement>("[role=tabpanel]");
+    const side = row.closest<HTMLElement>(".side .panel");
     if (!side || side.scrollHeight <= side.clientHeight) return;
     const shown = side.getBoundingClientRect();
     const at = row.getBoundingClientRect();

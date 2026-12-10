@@ -185,7 +185,13 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     },
     { name: "title block: sections and place", fg: [".video-meta", "color"], bg: "main", least: text },
     { name: "view switch: view", fg: [".views a:not([aria-current])", "color"], bg: ".views", least: text },
-    { name: "view switch: open view", fg: ['.views a[aria-current="page"]', "color"], bg: ".views", least: text },
+    {
+      name: "view switch: open view",
+      fg: ['.views a[aria-current="page"]', "color"],
+      bg: '.views a[aria-current="page"]',
+      least: text,
+    },
+    { name: "series button", fg: [".series", "color"], bg: "main", least: text },
     { name: "build tag", fg: [".build-tag", "color"], bg: ".build-tag", least: text },
   ];
   const found = await contrasts(page, pairs);

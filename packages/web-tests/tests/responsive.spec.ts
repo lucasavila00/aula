@@ -105,7 +105,7 @@ async function article(page: Page, check: () => Promise<void> = () => Promise.re
 }
 
 /** The panel of the selected tab: the one that shows. */
-const shownPanel = (page: Page): Locator => page.locator(".side [role=tabpanel]:not([hidden])");
+const shownPanel = (page: Page): Locator => page.locator(".side .panel:not([hidden])");
 
 /** The boxes of the four parts of each layout (#1202): the player, the title block, the tab bar and
  * the panel of the selected tab. */
@@ -116,14 +116,19 @@ const parts = async (page: Page) => ({
   panel: await box(shownPanel(page)),
 });
 
-/** Checks the tab bar and the panel: exactly one panel shows, 240 px high or more; the three tabs
- * fit in the bar, each `control` px high or more (to half a pixel), with its name whole. */
+/** Checks the levels of the side column (#1260) and the panel: the series button (the place in the
+ * series) over the title, `control` px high or more; exactly one panel shows, 240 px high or more;
+ * the two tabs of the video fit in the bar, each `control` px high or more (to half a pixel), with
+ * its name whole. */
 async function tabsAndPanel(page: Page, control: number): Promise<void> {
-  await expect(page.locator(".side [role=tabpanel]")).toHaveCount(3);
+  const series = await box(page.locator(".series"));
+  expect(series.height).toBeGreaterThanOrEqual(control - 0.5);
+  expect(series.y + series.height).toBeLessThanOrEqual((await box(page.locator(".video-title"))).y + 0.5);
+  await expect(page.locator(".side .panel")).toHaveCount(3);
   await expect(shownPanel(page)).toHaveCount(1);
   const bar = await box(page.getByRole("tablist", { name: "Lists" }));
   const tabs = page.getByRole("tab");
-  await expect(tabs).toHaveText(["Chapters", "Transcript", "Videos"]);
+  await expect(tabs).toHaveText(["Chapters", "Transcript"]);
   for (const tab of await tabs.all()) {
     const found = await box(tab);
     // To half a pixel: Firefox lays the bar out at 43.99997 px.
@@ -490,16 +495,21 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       });
     });
 
-    await test.step("the panel scrolls; the title block and the tab bar stay", async () => {
-      await page.getByRole("tab", { name: "Videos" }).click();
-      const before = await parts(page);
-      await shownPanel(page).evaluate((panel) => panel.scrollBy(0, 300));
-      await expect.poll(() => shownPanel(page).evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0);
-      const after = await parts(page);
-      expect(after.title).toEqual(before.title);
-      expect(after.tabs).toEqual(before.tabs);
+    await test.step("the series button opens the list of videos in the place of the tab bar; the list scrolls and the title block stays; the button closes it", async () => {
+      const series = page.locator(".series");
+      await series.click();
+      await expect(series).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByRole("tablist", { name: "Lists" })).toBeHidden();
+      const list = page.getByRole("region", { name: "Videos" });
+      await expect(list).toBeVisible();
+      const title = await box(page.locator(".title-block"));
+      await list.evaluate((panel) => panel.scrollBy(0, 300));
+      await expect.poll(() => list.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0);
+      expect(await box(page.locator(".title-block"))).toEqual(title);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      await page.getByRole("tab", { name: "Chapters" }).click();
+      await series.click();
+      await expect(series).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByRole("tab", { name: "Chapters" })).toHaveAttribute("aria-selected", "true");
     });
 
     await test.step("the controls are over the picture; no center buttons", async () => {

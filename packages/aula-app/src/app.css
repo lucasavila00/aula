@@ -178,51 +178,95 @@
       padding: 0 var(--aula-space-3);
     }
   }
-  /* The title block: the title of the chosen video, then its sections and its place in the list. */
+  /* The title block (#1260), from the series down: the place of the video in the series, the
+   * title of the video, then how to watch it (the view switch). The tab row under it has the parts
+   * of the video. */
   .title-block .video-title {
-    margin: var(--aula-space-3) 0 0;
+    margin: var(--aula-space-1) 0 0;
     font-size: 1.25rem;
     font-weight: 600;
     line-height: 1.3;
   }
   .video-meta {
-    margin: var(--aula-space-1) 0 0;
+    margin: var(--aula-space-3) 0 0;
     color: var(--aula-page-fg-2);
     font-size: 0.9rem;
   }
   .video-meta:empty {
     display: none;
   }
-  /* The view switch (#1260): a row of links under the title and the place, one for each view of
-   * the video, with the look of the tabs; the link of the open view has the look of the selected
-   * tab. The same row is in the player page and in each static view. */
+  /* The series button: the place in the series, which opens the list of videos in the place of
+   * the tab row. Its chevron turns while the list is open. */
+  .series {
+    display: inline-flex;
+    gap: var(--aula-space-1);
+    align-items: center;
+    max-width: 100%;
+    min-height: var(--aula-control);
+    margin: var(--aula-space-1) 0 0 calc(-1 * var(--aula-space-2));
+    padding: 0 var(--aula-space-2);
+    border: 0;
+    border-radius: var(--aula-radius-m);
+    background: none;
+    color: var(--aula-page-fg-2);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .series .video-meta {
+    margin: 0;
+  }
+  .series svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .series[aria-expanded="true"] {
+    color: var(--aula-accent);
+  }
+  .series[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .series:focus-visible {
+    outline-offset: -2px;
+  }
+  /* The view switch (#1260): a segmented control under the title, one segment for each view of the
+   * video; the open view is filled. It is a choice of how to read the video, so it has its own
+   * look, not the look of the tabs. The same control is in the player page and in each static
+   * view. */
   .views {
-    display: flex;
-    flex-wrap: wrap;
+    display: inline-flex;
     margin-top: var(--aula-space-2);
+    border: 1px solid var(--aula-page-line);
+    border-radius: var(--aula-radius-round);
+    overflow: hidden;
   }
   .views a {
     display: flex;
     align-items: center;
     min-height: var(--aula-control);
-    padding: 0 var(--aula-space-3);
-    border-radius: var(--aula-radius-m) var(--aula-radius-m) 0 0;
-    color: var(--aula-page-fg-2);
-    font-size: 0.8rem;
+    padding: 0 var(--aula-space-4);
+    color: var(--aula-page-fg);
+    font-size: 0.9rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
     text-decoration: none;
-    text-transform: uppercase;
+  }
+  .views a + a {
+    border-left: 1px solid var(--aula-page-line);
   }
   .views a[aria-current="page"] {
-    color: var(--aula-accent);
-    box-shadow: inset 0 -2px 0 var(--aula-accent);
+    background: var(--aula-accent);
+    color: var(--aula-page-bg);
   }
   .views a:focus-visible {
     outline-offset: -2px;
   }
   @media (hover: hover) {
-    .views a:hover {
+    .views a:not([aria-current]):hover,
+    .series:hover {
       background: var(--aula-page-hover);
     }
   }
@@ -348,7 +392,7 @@
     flex-direction: column;
     margin-top: var(--aula-space-2);
   }
-  /* The tab bar (the WAI-ARIA tabs pattern): three tabs of equal width, a line in the accent color
+  /* The tab bar (the WAI-ARIA tabs pattern): the two tabs of the video, of equal width, a line in the accent color
    * under the selected tab. */
   .tabs {
     display: flex;
@@ -379,14 +423,14 @@
     outline-offset: -2px;
   }
   /* The panel: the one box with its own scroll. */
-  .side [role="tabpanel"] {
+  .side .panel {
     flex: 1 1 0;
     min-height: 240px;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-bottom: calc(var(--aula-space-2) + var(--aula-inset-bottom));
   }
-  .side [role="tabpanel"]:focus-visible {
+  .side .panel:focus-visible {
     outline-offset: -2px;
   }
   /* The title of the site: the heading of the Videos panel, the name of the list. */

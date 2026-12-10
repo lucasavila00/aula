@@ -33,10 +33,12 @@ export type Panel = "main" | Row;
 /** The kind of the last pointer on the player (#1039): a pen is a mouse. */
 export type Input = "touch" | "mouse";
 
-/** The tabs of the lists under the player (at its side in the wide layout), in order: one panel
- * shows at a time (#1202). */
+/** The lists under the player (at its side in the wide layout): one panel shows at a time (#1202).
+ * Chapters and Transcript are the tabs of the video (#1260); Videos is the list of the series, which
+ * the series button over the title opens in the place of the tabs. */
 export type ListPanel = "chapters" | "transcript" | "videos";
-export const TABS: readonly ListPanel[] = ["chapters", "transcript", "videos"];
+export const TABS: readonly ListPanel[] = ["chapters", "transcript"];
+export const LISTS: readonly ListPanel[] = [...TABS, "videos"];
 
 /** The keys of the tab list that move the selection (the WAI-ARIA tabs pattern). */
 export const TAB_KEYS = ["ArrowLeft", "ArrowRight", "Home", "End"] as const;
@@ -132,7 +134,7 @@ export interface UiState {
   /** The selected tab: its panel is the one that shows. It is not kept: a page starts on
    * Chapters. */
   tab: ListPanel;
-  /** The list has more than one video: the Videos tab shows. */
+  /** The list has more than one video: the series button shows. */
   manyVideos: boolean;
   /** The browser has the full screen API: the full screen button shows, and F works. */
   canFullscreen: boolean;
@@ -859,13 +861,10 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
   return { state: woken.state, effects: [...acted.effects, ...woken.effects] };
 }
 
-/** The tabs that show: no Videos tab for a list of one video. */
-const shownTabs = (state: UiState): readonly ListPanel[] => TABS.filter((tab) => tab !== "videos" || state.manyVideos);
-
 /** A key on the tab `at`, with automatic activation: Left and Right select the tab before and
  * after it, and wrap; Home and End the first and the last tab. The focus goes to the selected tab. */
 function tabKey(state: UiState, key: TabKey, at: ListPanel): Step {
-  const shown = shownTabs(state);
+  const shown = TABS;
   const index = shown.indexOf(at);
   const to = ((): number => {
     switch (key) {
@@ -923,7 +922,8 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
     case "shortcut":
       return shortcut(state, event.key, event.at);
     case "tab click":
-      return same({ ...state, tab: event.tab });
+      // The series button opens the list of videos, and a second click closes it.
+      return same({ ...state, tab: event.tab === "videos" && state.tab === "videos" ? "chapters" : event.tab });
     case "tab key":
       return tabKey(state, event.key, event.at);
     case "videos":
