@@ -53,7 +53,7 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
 const twoVoices = (): UiState =>
   reduce(start(), {
     type: "kept",
-    settings: { narrator: VIDEO, captions: VIDEO, speed: VIDEO },
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
     runnable: ["aula/aula", "phonon/hugh"],
   }).state;
 
@@ -61,7 +61,7 @@ const twoVoices = (): UiState =>
  * narrator `narrator` and the speed `speed`. */
 const kept = (narrator: Choice<Voice> = VIDEO, speed: Choice<Speed> = VIDEO): UiEvent => ({
   type: "kept",
-  settings: { narrator, captions: VIDEO, speed },
+  settings: { narrator, captions: VIDEO, captionWords: VIDEO, speed },
   runnable: allVoices,
 });
 
@@ -90,8 +90,8 @@ const fail = (state: UiState): UiState => {
 test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1, aula-voice), the sound on at full volume, no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
   expect(start()).toEqual({
     menu: { open: false },
-    settings: { narrator: VIDEO, captions: VIDEO, speed: VIDEO },
-    videoValues: { narrator: "aula/aula", captions: { on: true, size: "medium" }, speed: 1 },
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
+    videoValues: { narrator: "aula/aula", captions: { on: true, size: "medium" }, captionWords: false, speed: 1 },
     muted: false,
     volume: 1,
     runnable: [],
@@ -143,6 +143,20 @@ test("the button and 'Show' of the menu are one setting: each changes what the o
   expect(on.effects).toEqual([KEEP, KEEP]);
 });
 
+test("the Spoken word submenu: On and Off are the viewer's value, and 'Use the video's value' the video's; each is kept", () => {
+  const keep = [{ kind: "keep", setting: "captionWords" }];
+  const on = after(start(), { type: "menu click", item: "words" }, { type: "menu click", item: "words:on" });
+  expect(on.state.settings.captionWords).toEqual(viewer(true));
+  expect(setting(on.state, "captionWords")).toBe(true);
+  expect(on.effects.at(-1)).toEqual(keep);
+  const off = reduce(on.state, { type: "menu click", item: "words:off" });
+  expect(off.state.settings.captionWords).toEqual(viewer(false));
+  const reset = reduce(on.state, { type: "menu click", item: "reset:words" });
+  expect(reset.state.settings.captionWords).toEqual(VIDEO);
+  expect(setting(reset.state, "captionWords")).toBe(false);
+  expect(reset.effects).toEqual(keep);
+});
+
 test("a pick of a size sets the size, and shows the captions", () => {
   const { state, effects } = after(start(), { type: "captions click" }, { type: "menu click", item: "size:large" });
   expect(setting(state, "captions")).toEqual({ on: true, size: "large" });
@@ -188,9 +202,15 @@ test("the keyboard alone opens the menu, turns the captions off there and closes
 
 test("items: none while the menu is closed; the rows of the main panel, with Narrator only for 2 voices or more; the submenu", () => {
   expect(items(start())).toEqual([]);
-  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual(["captions", "speed"]);
+  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual(["captions", "words", "speed"]);
   const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual(["narrator", "captions", "speed"]);
+  expect(items(open)).toEqual(["narrator", "captions", "words", "speed"]);
+  expect(items(reduce(open, { type: "menu click", item: "words" }).state)).toEqual([
+    "back:words",
+    "reset:words",
+    "words:off",
+    "words:on",
+  ]);
   expect(items(reduce(open, { type: "menu click", item: "captions" }).state)).toEqual([
     "back:captions",
     "reset:captions",
@@ -226,7 +246,8 @@ test("the settings button: a click opens the menu on its first row, Down on its 
 test("Up, Down, Home and End move the focus in the panel that shows; Up and Down wrap", () => {
   const main = reduce(twoVoices(), { type: "settings click" }).state;
   expect(reduce(main, key("ArrowDown", "narrator")).effects).toEqual(focus("captions"));
-  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("speed"));
+  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("words"));
+  expect(reduce(main, key("ArrowDown", "words")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("narrator"));
   expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("narrator"));
@@ -361,11 +382,17 @@ test("the full screen button is an effect, with no change of the state", () => {
 test("the kept settings are the state, with no effect: the app read them from the store", () => {
   const { state, effects } = after(start(), {
     type: "kept",
-    settings: { narrator: viewer("phonon/hugh"), captions: viewer({ on: false, size: "small" }), speed: VIDEO },
+    settings: {
+      narrator: viewer("phonon/hugh"),
+      captions: viewer({ on: false, size: "small" }),
+      captionWords: viewer(true),
+      speed: VIDEO,
+    },
     runnable: allVoices,
   });
   expect(effects).toEqual([[]]);
   expect(setting(state, "captions")).toEqual({ on: false, size: "small" });
+  expect(setting(state, "captionWords")).toBe(true);
   // The first build of the page uses this setting: it asks for no other voice.
   expect(voiceChoice(state)).toEqual({ picked: "phonon/hugh", runnable: allVoices });
   expect(state.settings.narrator).toEqual(viewer("phonon/hugh"));
@@ -375,7 +402,7 @@ test("the kept settings are the state, with no effect: the app read them from th
 test("a kept voice that the page cannot run: the setting is 'Use recommended', its key goes, and a toast says so", () => {
   const { state, effects } = after(start(), {
     type: "kept",
-    settings: { narrator: viewer("phonon/hugh"), captions: VIDEO, speed: VIDEO },
+    settings: { narrator: viewer("phonon/hugh"), captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
     runnable: ["aula/aula"],
   });
   expect(voiceChoice(state)).toEqual({ picked: null, runnable: ["aula/aula"] });
@@ -549,7 +576,7 @@ test("no banner for the recommended voice, for a project with none, or for a rec
     start(),
     {
       type: "kept",
-      settings: { narrator: viewer("aula/aula"), captions: VIDEO, speed: VIDEO },
+      settings: { narrator: viewer("aula/aula"), captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
       runnable: ["aula/aula"],
     },
     { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },

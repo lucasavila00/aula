@@ -94,7 +94,7 @@ test("the speed parser takes each speed of the menu, and nothing else; a value t
 
 test("a setting with no key is the video's value; a pick keeps the viewer's value, even the video's own; the reset removes the key", () => {
   const store = memory();
-  expect(readSettings(store)).toEqual({ narrator: VIDEO, captions: VIDEO, speed: VIDEO });
+  expect(readSettings(store)).toEqual({ narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO });
   writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "medium" }));
   expect(store.getItem(SETTINGS.captions.key)).toBe('{"on":false,"size":"medium"}');
   expect(readSetting(store, SETTINGS.captions)).toEqual(viewer({ on: false, size: "medium" }));
@@ -108,16 +108,34 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.getItem(SETTINGS.speed.key)).toBe('{"speed":1}');
   writeSetting(store, SETTINGS.narrator, viewer("phonon/hugh"));
   expect(store.getItem(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
-  expect(readSettings(store)).toEqual({ narrator: viewer("phonon/hugh"), captions: VIDEO, speed: viewer(1) });
+  writeSetting(store, SETTINGS.captionWords, viewer(true));
+  expect(store.getItem(SETTINGS.captionWords.key)).toBe('{"on":true}');
+  expect(readSettings(store)).toEqual({
+    narrator: viewer("phonon/hugh"),
+    captions: VIDEO,
+    captionWords: viewer(true),
+    speed: viewer(1),
+  });
   writeSetting(store, SETTINGS.narrator, VIDEO);
+  writeSetting(store, SETTINGS.captionWords, VIDEO);
   writeSetting(store, SETTINGS.speed, VIDEO);
   expect(store.entries.size).toBe(0);
 });
 
-test("the video's value comes from the theme of the video: its narrator and its captions; the speed, with no field in the theme, is its default", () => {
-  expect(videoValues(null)).toEqual({ narrator: "aula/aula", captions: { on: true, size: "medium" }, speed: 1 });
+test("the video's value comes from the theme of the video: its narrator and its captions; the speed and the mark of the spoken word, with no field in the theme, are their defaults", () => {
+  expect(videoValues(null)).toEqual({
+    narrator: "aula/aula",
+    captions: { on: true, size: "medium" },
+    captionWords: false,
+    speed: 1,
+  });
   const theme = { narrator: "phonon/maeve", captions: { on: false, size: "large" } } as const;
-  expect(videoValues(theme)).toEqual({ narrator: "phonon/maeve", captions: { on: false, size: "large" }, speed: 1 });
+  expect(videoValues(theme)).toEqual({
+    narrator: "phonon/maeve",
+    captions: { on: false, size: "large" },
+    captionWords: false,
+    speed: 1,
+  });
   // The value of a setting: the viewer's value, else the video's value.
   expect(valueOf(VIDEO, videoValues(theme).captions)).toEqual({ on: false, size: "large" });
   expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme).captions)).toEqual({

@@ -71,7 +71,7 @@ const current = (): (string | null)[] =>
 test("the captions off, small: the button is not pressed, 'Off' and 'Small' are checked, and the row says 'Off'", () => {
   render(dom, captioned({ on: false, size: "small" }), new Writes());
   expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
-  expect(checked()).toEqual(["show:off", "size:small", "speed:1"]);
+  expect(checked()).toEqual(["show:off", "size:small", "words:off", "speed:1"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("Off");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: Off");
   expect(item("captions").getAttribute("title")).toBe("Captions: Off");
@@ -83,7 +83,7 @@ test("the captions on, large: the button is pressed, 'On' and 'Large' are checke
   render(dom, captioned({ on: false, size: "small" }), writes);
   render(dom, captioned({ on: true, size: "large" }), writes);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("true");
-  expect(checked()).toEqual(["show:on", "size:large", "speed:1"]);
+  expect(checked()).toEqual(["show:on", "size:large", "words:off", "speed:1"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("On · Large");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: On · Large");
   expect(dom.captionLine.getAttribute("data-size")).toBe("large");
@@ -91,7 +91,7 @@ test("the captions on, large: the button is pressed, 'On' and 'Large' are checke
 
 test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", () => {
   render(dom, sped(1.5), new Writes());
-  expect(checked()).toEqual(["show:on", "size:medium", "speed:1.5"]);
+  expect(checked()).toEqual(["show:on", "size:medium", "words:off", "speed:1.5"]);
   expect(item("speed").querySelector(".value")?.textContent).toBe("1.5×");
   expect(item("speed").getAttribute("aria-label")).toBe("Speed: 1.5×");
 });
@@ -101,7 +101,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
   const theme = { narrator: "phonon/maeve", captions: { on: false, size: "large" } } as const;
   const video = {
     runnable: allVoices,
-    videoValues: { narrator: theme.narrator, captions: theme.captions, speed: 1 as const },
+    videoValues: { narrator: theme.narrator, captions: theme.captions, captionWords: false, speed: 1 as const },
   };
   render(dom, choosing({}, video), writes);
   const shown = (id: "narrator" | "captions" | "speed") => ({
@@ -113,7 +113,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
   expect(shown("captions")).toEqual({ value: "Auto · Off", label: "Captions: Auto · Off", choice: "video" });
   expect(shown("speed")).toEqual({ value: "Auto · 1×", label: "Speed: Auto · 1×", choice: "video" });
   // The video's value of the captions shows in their submenu, and on the caption line.
-  expect(checked()).toEqual(["show:off", "size:large", "speed:1"]);
+  expect(checked()).toEqual(["show:off", "size:large", "words:off", "speed:1"]);
   expect(dom.captionLine.getAttribute("data-size")).toBe("large");
   expect(item("reset:captions").textContent).toBe("Use the video's value (Off)");
   expect(item("reset:speed").textContent).toBe("Use the video's value (1×)");

@@ -21,7 +21,7 @@ import {
 } from "../settings.ts";
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
-export type Panel = "main" | "captions" | "speed";
+export type Panel = "main" | "captions" | "words" | "speed";
 
 /** The kind of the last pointer on the player (#1039): a pen is a mouse. */
 export type Input = "touch" | "mouse";
@@ -118,19 +118,34 @@ export interface UiState {
 /** An item of the Captions submenu that sets the captions. */
 type PickId = "show:on" | "show:off" | `size:${CaptionSize}`;
 
+/** An item of the Spoken word submenu that sets the mark of the spoken word in the captions. */
+type WordsId = "words:off" | "words:on";
+
 /** An item of the Speed submenu that sets the speed. */
 type SpeedId = `speed:${Speed}`;
 
 /** The item of a submenu that sets its setting to the video's value: "Use the video's value". */
-export type ResetId = "reset:captions" | "reset:speed";
+export type ResetId = "reset:captions" | "reset:words" | "reset:speed";
 
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId = "narrator" | "captions" | "speed" | "back:captions" | "back:speed" | ResetId | PickId | SpeedId;
+export type ItemId =
+  | "narrator"
+  | "captions"
+  | "words"
+  | "speed"
+  | "back:captions"
+  | "back:words"
+  | "back:speed"
+  | ResetId
+  | PickId
+  | WordsId
+  | SpeedId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions", "speed"],
+  main: ["narrator", "captions", "words", "speed"],
   captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
+  words: ["back:words", "reset:words", "words:off", "words:on"],
   speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
 };
 
@@ -153,7 +168,7 @@ const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
 };
 
 /** The ids of the items, in the order of the menu. */
-export const ITEMS: readonly ItemId[] = [...PANELS.main, ...PANELS.captions, ...PANELS.speed];
+export const ITEMS: readonly ItemId[] = [...PANELS.main, ...PANELS.captions, ...PANELS.words, ...PANELS.speed];
 
 /** True when `id` is the id of an item. */
 export const isItem = (id: string): id is ItemId => ITEMS.some((item) => item === id);
@@ -272,7 +287,7 @@ export interface Step {
 export function start(): UiState {
   return {
     menu: { open: false },
-    settings: { narrator: VIDEO, captions: VIDEO, speed: VIDEO },
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
     videoValues: videoValues(null),
     muted: false,
     volume: 1,
@@ -358,9 +373,14 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
   settings: { ...state.settings, [name]: choice },
 });
 
-/** The captions or the speed after the viewer changes them (a pick: the viewer's value; the reset:
- * the video's value): the new state, and keep it. The player plays at a new speed. */
-const change = <K extends "captions" | "speed">(state: UiState, name: K, choice: Choices[K]): Step => ({
+/** The captions, the mark of the spoken word or the speed after the viewer changes them (a pick:
+ * the viewer's value; the reset: the video's value): the new state, and keep it. The player plays
+ * at a new speed. */
+const change = <K extends "captions" | "captionWords" | "speed">(
+  state: UiState,
+  name: K,
+  choice: Choices[K],
+): Step => ({
   state: withChoice(state, name, choice),
   effects: name === "speed" ? [{ kind: "keep", setting: name }, { kind: "speed" }] : [{ kind: "keep", setting: name }],
 });
@@ -390,13 +410,15 @@ const first = (shown: readonly ItemId[]): ItemId | undefined => shown[0];
 const last = (shown: readonly ItemId[]): ItemId | undefined => shown.at(-1);
 
 /** The submenu of the row `row`, with the focus on its checked item: of "Show" for the captions. */
-const submenu = (state: UiState, row: "captions" | "speed"): Step =>
-  row === "captions"
-    ? show(state, "captions", () => (setting(state, "captions").on ? "show:on" : "show:off"))
-    : show(state, "speed", () => `speed:${setting(state, "speed")}`);
+const submenu = (state: UiState, row: "captions" | "words" | "speed"): Step => {
+  if (row === "captions")
+    return show(state, "captions", () => (setting(state, "captions").on ? "show:on" : "show:off"));
+  if (row === "words") return show(state, "words", () => (setting(state, "captionWords") ? "words:on" : "words:off"));
+  return show(state, "speed", () => `speed:${setting(state, "speed")}`);
+};
 
 /** The main panel, with the focus on the row of the submenu `row`. */
-const back = (state: UiState, row: "captions" | "speed"): Step => show(state, "main", () => row);
+const back = (state: UiState, row: "captions" | "words" | "speed"): Step => show(state, "main", () => row);
 
 /** The menu button rules of WAI-ARIA (APG) for a key in the open menu: Up, Down, Home and End move
  * the focus, and Up and Down wrap; Right on the Captions or Speed row opens its submenu; Left goes back to
@@ -418,7 +440,7 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
     case "End":
       return move(-1);
     case "ArrowRight":
-      return at === "captions" || at === "speed" ? submenu(state, at) : same(state);
+      return at === "captions" || at === "words" || at === "speed" ? submenu(state, at) : same(state);
     case "ArrowLeft":
       return panel === "main" ? same(state) : back(state, panel);
     case "Escape":
@@ -442,14 +464,22 @@ function menuClick(state: UiState, item: ItemId): Step {
         effects: [{ kind: "focus", target: "current voice" }],
       };
     case "captions":
+    case "words":
     case "speed":
       return submenu(state, item);
     case "back:captions":
       return back(state, "captions");
+    case "back:words":
+      return back(state, "words");
     case "back:speed":
       return back(state, "speed");
     case "reset:captions":
       return change(state, "captions", VIDEO);
+    case "reset:words":
+      return change(state, "captionWords", VIDEO);
+    case "words:off":
+    case "words:on":
+      return change(state, "captionWords", viewer(item === "words:on"));
     case "reset:speed":
       return change(state, "speed", VIDEO);
     case "speed:1":

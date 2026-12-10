@@ -68,7 +68,12 @@ export interface UiDom {
 }
 
 /** The name of the menu with each panel. */
-const PANEL_NAMES: Record<Panel, string> = { main: "Settings", captions: "Captions", speed: "Speed" };
+const PANEL_NAMES: Record<Panel, string> = {
+  main: "Settings",
+  captions: "Captions",
+  words: "Spoken word",
+  speed: "Speed",
+};
 
 /** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
@@ -86,7 +91,7 @@ export function uiDom(root: ParentNode): UiDom {
     const box = find(root, `.panel[data-list=${panel}]`, HTMLElement);
     return [panel, { panel: box, toggle: find(box, ".panel-toggle", HTMLButtonElement) }] as const;
   };
-  const panels: Panel[] = ["main", "captions", "speed"];
+  const panels: Panel[] = ["main", "captions", "words", "speed"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   return {
@@ -121,8 +126,8 @@ export function uiDom(root: ParentNode): UiDom {
   };
 }
 
-/** True or false when the item `item` is a radio item of the Captions or the Speed submenu and is
- * checked in `state`; null for the other items. */
+/** True or false when the item `item` is a radio item of the Captions, the Spoken word or the Speed
+ * submenu and is checked in `state`; null for the other items. */
 const checked = (state: UiState, item: ItemId): boolean | null => {
   const captions = setting(state, "captions");
   const speed = setting(state, "speed");
@@ -130,6 +135,8 @@ const checked = (state: UiState, item: ItemId): boolean | null => {
   if (item === "show:off") return !captions.on;
   if (item.startsWith("size:")) return item === `size:${captions.size}`;
   if (item.startsWith("speed:")) return item === `speed:${speed}`;
+  if (item === "words:on") return setting(state, "captionWords");
+  if (item === "words:off") return !setting(state, "captionWords");
   return null;
 };
 
@@ -144,6 +151,7 @@ const captionsText = ({ on, size }: KeptCaptions): string =>
 const TEXTS: { [K in SettingName]: (value: SettingValues[K]) => string } = {
   narrator: (voice) => NARRATORS[voice].name,
   captions: captionsText,
+  captionWords: (on) => (on ? "On" : "Off"),
   speed: speedText,
 };
 
@@ -154,8 +162,9 @@ const valueText = <K extends SettingName>(name: K, value: SettingValues[K]): str
 const videoText = (state: UiState, name: SettingName): string => valueText(name, state.videoValues[name]);
 
 /** The reset item of the submenu of each row that has one. */
-const RESETS: readonly (readonly [ResetId, "captions" | "speed"])[] = [
+const RESETS: readonly (readonly [ResetId, "captions" | "captionWords" | "speed"])[] = [
   ["reset:captions", "captions"],
+  ["reset:words", "captionWords"],
   ["reset:speed", "speed"],
 ];
 
@@ -288,6 +297,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.hidden(item(dom, "narrator"), runnable.length < 2);
   rowValue(writes, item(dom, "narrator"), state, "narrator");
   rowValue(writes, item(dom, "captions"), state, "captions");
+  rowValue(writes, item(dom, "words"), state, "captionWords");
   rowValue(writes, item(dom, "speed"), state, "speed");
   // "Use the video's value (<value>)" of the Captions and the Speed submenus.
   for (const [id, name] of RESETS) writes.text(item(dom, id), `Use the video's value (${videoText(state, name)})`);

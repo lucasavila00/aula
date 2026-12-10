@@ -239,7 +239,12 @@ const captionAt = (chapter: Loaded, seconds: number): string | null => {
 const transcriptOf = (current: Video): Subtitle[] =>
   current.loaded.flatMap((chapter, index) => {
     const start = current.chapters[index]?.start ?? 0;
-    return (chapter?.source.captions ?? []).map((c) => ({ ...c, start: c.start + start, end: c.end + start }));
+    return (chapter?.source.captions ?? []).map((c) => ({
+      ...c,
+      start: c.start + start,
+      end: c.end + start,
+      words: c.words.map((w) => ({ ...w, start: w.start + start })),
+    }));
   });
 
 /** The video being watched: its name, the build's timeline and, per drawn chapter (by index), its
