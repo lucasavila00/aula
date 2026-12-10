@@ -567,7 +567,8 @@ const indexing: ProxyHandler<Mobject> = {
         "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.",
       );
     }
-    if (typeof key === "string" && INDEX.test(key)) return target.submobjects.at(Number(key));
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject
+    if (typeof key === "string" && INDEX.test(key)) return (receiver as Mobject).split().at(Number(key));
     const value: unknown = Reflect.get(target, key, receiver);
     if (typeof value !== "function" || typeof key !== "string" || !isMethod(target, key)) return value;
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject, and a method takes any arguments
@@ -617,16 +618,16 @@ function bound(self: Mobject, key: string, f: (...args: never[]) => unknown): Bo
 }
 
 /** One node of the picture tree. Each node has one Mobject: `group[0] === circle` when `circle`
- * is the first child of `group`. `group[i]` is child `i` (negative from the end), `length` is
- * the number of children, and `for (const m of group)` goes through the children. Methods
- * that change it return it, so they chain. */
+ * is the first child of `group`. As in Manim, `mob[i]`, `length` and `for (const m of mob)` use
+ * `split()`: the node itself when it has points of its own, then its children. Methods that
+ * change it return it, so they chain. */
 class MobjectClass {
   readonly [RAW]: RawMobject;
   /** The id of the node. */
   readonly [ID]: number;
   /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it). */
   [RUN]: number;
-  /** Child `i` (Manim `group[i]`); negative counts from the end. */
+  /** Item `i` of `split()` (Manim `mob[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
   /** Manim's `name`: "Mobject" unless the options give one. */
   name = "Mobject";
@@ -657,13 +658,13 @@ class MobjectClass {
   get submobjects(): Mobject[] {
     return raw(this).children().map(wrapListed);
   }
-  /** The number of children (Manim `len(group)`). */
+  /** The number of items of `split()` (Manim `len(mob)`). */
   get length(): number {
-    return this.submobjects.length;
+    return this.split().length;
   }
-  /** The children, in order (Manim `for m in group`). */
+  /** The items of `split()`, in order (Manim `for m in mob`). */
   *[Symbol.iterator](): Iterator<Mobject> {
-    yield* this.submobjects;
+    yield* this.split();
   }
   add(...items: Mobjects[]): this {
     for (const m of mobjects(items)) raw(this).add(m);
@@ -1620,7 +1621,7 @@ class MobjectClass {
   /** Gives both mobjects the same number of children, with faded copies (Manim
    * `align_submobjects`). */
   alignSubmobjects(mobject: Mobject): this {
-    const [n1, n2] = [this.length, mobject.length];
+    const [n1, n2] = [this.submobjects.length, mobject.submobjects.length];
     this.addNMoreSubmobjects(Math.max(0, n2 - n1));
     mobject.addNMoreSubmobjects(Math.max(0, n1 - n2));
     return this;

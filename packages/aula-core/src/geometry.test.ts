@@ -40,7 +40,7 @@ test("ArcBetweenPoints and CurvedArrow bend counter-clockwise by TAU / 4", () =>
   );
   const curved = m.CurvedArrow([-2, 0], [2, 0], { angle: -m.TAU / 4 });
   expect(curved.hasTip()).toBe(true);
-  expect(curved.length).toBe(1);
+  expect(curved.length).toBe(2);
   expect(r(curved.getEnd())).toMatchInlineSnapshot(`
     [
       2,
@@ -102,7 +102,7 @@ test("Arrow takes pathArc and tipShape; scale keeps the tip size", () => {
   expect(r(plain.getDefaultTipLength())).toMatchInlineSnapshot(`0.35`);
   const copy = plain.copy();
   expect(copy.hasTip()).toBe(true);
-  expect(copy.getTip() === copy[0]).toBe(true);
+  expect(copy.getTip() === copy[1]).toBe(true);
   const double = m.DoubleArrow([-2, 0], [2, 0], { tipShapeEnd: m.ArrowCircleFilledTip });
   expect([double.hasTip(), double.hasStartTip(), double.getTips().length]).toEqual([true, true, 2]);
 });
@@ -192,7 +192,7 @@ test("Arc, Circle and the other arcs", () => {
   const dot = m.LabeledDot("42");
   expect([dot.length, r(dot.getFillColor())]).toMatchInlineSnapshot(`
     [
-      1,
+      2,
       "#FFFFFF",
     ]
   `);
@@ -317,7 +317,7 @@ test("Angle and RightAngle", () => {
   expect(r([angle.getValue({ degrees: true }), angle.length, angle.getLines().length])).toMatchInlineSnapshot(`
     [
       45,
-      1,
+      2,
       2,
     ]
   `);
@@ -358,7 +358,10 @@ test("polygrams: groups, stars, grids, round corners, cutouts and hulls", () => 
     `[AulaError: Star: density 2 does not fit 4 points]`,
   );
   const grid = m.Rectangle({ width: 4, height: 2, gridXstep: 1, gridYstep: 1 });
-  expect(grid[0]?.submobjects.map((g) => g.length)).toEqual([3, 1]);
+  expect(grid.submobjects[0]?.submobjects.map((g) => g.length)).toEqual([3, 1]);
+  // Manim's first positional argument is the colour.
+  const blue = m.Rectangle(m.BLUE, { width: 3 });
+  expect([blue.getColor(), blue.width, m.Rectangle({ color: m.BLUE }).getColor()]).toEqual([m.BLUE, 3, m.BLUE]);
   const square = m.Square({ sideLength: 2 });
   square.sideLength = 3;
   expect(r(square.width)).toBe(3);
@@ -701,7 +704,8 @@ test("function graphs", () => {
 test("Vector.coordinateLabel and TipableVMobject", () => {
   const v = m.Vector([2, 1]);
   const label = v.coordinateLabel();
-  expect(label.texString).toMatchInlineSnapshot(`"\\begin{bmatrix} 2 \\\\ 1 \\end{bmatrix}"`);
+  expect(label).toBeInstanceOf(m.MatrixMobject);
+  expect([label.getRows().submobjects.length, label.getColumns().submobjects.length]).toEqual([2, 1]);
   expect(label.left()).toBeGreaterThan(2);
   const empty = m.TipableVMobject({ tipLength: 0.2 });
   expect([empty.hasPoints(), empty.getDefaultTipLength()]).toEqual([false, 0.2]);

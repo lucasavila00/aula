@@ -38,7 +38,8 @@ import {
   wrap,
   wrong,
 } from "./engine.ts";
-import type { Color, MathTexMobject, Point, Points, StyleOptions } from "./engine.ts";
+import type { Color, Point, Points, StyleOptions } from "./engine.ts";
+import { Matrix, type MatrixMobject } from "./tables.ts";
 
 // --- point helpers ---------------------------------------------------------------------
 
@@ -1028,13 +1029,13 @@ export function DoubleArrow(
 
 /** An arrow from the origin: Manim's `Vector`. */
 export class VectorMobject extends ArrowMobject {
-  /** The coordinates of the end as a column (Manim `coordinate_label`), next to the end. A
-   * `MathTex` matrix, not Manim's `Matrix`. */
-  coordinateLabel(opts: { integerLabels?: boolean; nDim?: number; color?: Color } = {}): MathTexMobject {
+  /** The coordinates of the end as a column `Matrix` (Manim `coordinate_label`), next to the
+   * end. */
+  coordinateLabel(opts: { integerLabels?: boolean; nDim?: number; color?: Color } = {}): MatrixMobject {
     const { integerLabels = true, nDim = 2, color } = opts;
     const end = this.getEnd();
     const values = end.slice(0, nDim).map((v) => (integerLabels ? Math.round(v) : v));
-    const label = MathTex(`\\begin{bmatrix} ${values.map((v) => String(v)).join(" \\\\ ")} \\end{bmatrix}`);
+    const label = Matrix(values.map((v) => [v]));
     label.scale(1 - 0.2);
     const shift =
       end[0] >= 0
@@ -1337,8 +1338,11 @@ function addGrid(m: Mobject, width: number, height: number, o: RectangleOptions)
   }
   if (lines.length > 0) m.add(lines);
 }
-export function Rectangle(opts: RectangleOptions = {}): PolygramMobject {
-  const { width = 4, height = 2, gridXstep, gridYstep, ...style } = opts;
+/** A rectangle (Manim `Rectangle`). `color` is the first positional argument, as in Manim:
+ * `Rectangle(m.BLUE, { width: 2 })`, or the `color` option. */
+export function Rectangle(color?: Color | RectangleOptions, opts: RectangleOptions = {}): PolygramMobject {
+  const o = typeof color === "string" ? { ...opts, color } : { ...color, ...opts };
+  const { width = 4, height = 2, gridXstep, gridYstep, ...style } = o;
   const m = styled(new PolygramMobject(engine.rectangle(width, height)), style);
   addGrid(m, width, height, {
     ...(gridXstep === undefined ? {} : { gridXstep }),

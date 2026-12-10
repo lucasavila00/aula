@@ -19,11 +19,6 @@ The API of `m`, the mobjects, the animations and `s` is Manim CE's API, and only
 | Each isolated substring of `MathTex` (`substringsToIsolate`, the keys of `texToColorMap`) is a top-level part. `m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] })` has 3 parts. Manim keeps one part for each tex string (here 1), with the substrings as groups inside it. | Not decided yet. | #1161 |
 | The tex string of a `BulletedList` item is the item text, so `fadeAllBut("Item 1")` finds the item. Manim adds `\\` to each item, so the same call finds nothing in Manim. | Not decided yet. | #1161 |
 | `TransformMatchingShapes` and `TransformMatchingTex` match parts one to one, and the parts with no match fade in place. Manim morphs all the parts of one key as a group, and the parts with no match move toward the other group while they fade. | Not fixed yet. | #1168 |
-| `m.Rectangle` takes `color` only as an option. In Manim, `color` is also the first positional argument. | Not fixed yet. | #1169 |
-| `Unwrite(mob, { reverse: false })` removes the mobject at the end. In Manim, it stays on the scene with no points. | Not fixed yet. | #1169 |
-| `DrawBorderThenFill` without `strokeWidth` draws each outline in the stroke width of its part. In Manim, the outline is 2 wide. | Not fixed yet. | #1169 |
-| `mob[i]`, `mob.length` and iteration use only the submobjects. In Manim, a mobject with points of its own is item 0 of itself, so `arrow[0]` is the arrow in Manim and the tip in aula. | Not fixed yet. | #1169 |
-| `Vector.coordinateLabel` gives a `MathTex` matrix. Manim gives a `Matrix`. | Not fixed yet. | #1169 |
 | `BraceLabel.shiftBrace` puts the new brace in the group in place of the old one. In Manim, the old brace stays in the group, and the new brace is not in it. | Manim's group then does not draw the new brace. | |
 | In a move, `runTime` and `s.wait(seconds)` are relative lengths: the parts split the length of the move in proportion ([How long a move takes](chapters.md#how-long-a-move-takes)). In Manim, they are seconds. | The narration gives the length of each move. | #398 |
 | Points have two numbers. A complex number is `[re, im]`, a colour is a `"#RRGGBB"` string, and `m.Group` is a `VGroup`. `applyMatrix` and `rotationAboutZ` use 2 × 2 matrices. | aula draws in 2D, and every mobject is vectors. JavaScript has no complex numbers. | |

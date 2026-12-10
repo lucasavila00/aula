@@ -265,7 +265,7 @@ test("style: setStyle, getStyle, matchStyle, rgbas, family flags and scaleStroke
     matched: b.submobjects.map((c) => [c.getFillColor(), c.getStrokeWidth()]),
     rgbas: a.getFillRgbas(),
     stroke: a.getStrokeRgbas(),
-    parent: [parent.getFillColor(), parent.getFillOpacity(), parent[0]?.getFillOpacity()],
+    parent: [parent.getFillColor(), parent.getFillOpacity(), parent[1]?.getFillOpacity()],
     scaled: scaled.getStrokeWidth(),
     lists: [a.getFillColors(), a.getStrokeOpacities()],
     type: a.getMobjectTypeClass() === m.VMobject,

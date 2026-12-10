@@ -36,7 +36,7 @@ const length = m.norm(m.sub(b, a)); // 3
 
 `mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `removeUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim. The objects that the function of `alwaysRedraw` makes are for one frame: the engine frees them after it takes the result, and a later use of one of them is an error. `become` with an object of the same shape keeps the members of the object and takes their points and styles, as in Manim. `removeUpdater(f)` removes the updater `f` from this node only. In a move, an updater with `dt` runs on the real clock, unless `addUpdater(f, { clock: "move" })` puts it on the clock of the move: refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
 
-Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.submobjects[0] === circle` is true when `circle` is the first submobject of `group`. A copy is a new node. As in Manim, `group[i]` is submobject `i` (a negative `i` counts from the end; out of range, it is undefined), `group.length` is the number of submobjects, and `for (const mob of group)` goes through the submobjects.
+Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.submobjects[0] === circle` is true when `circle` is the first submobject of `group`. A copy is a new node. As in Manim, `mob[i]`, `mob.length` and `for (const x of mob)` use `mob.split()`: the mobject itself when it has points of its own, then its submobjects. So `group[i]` is submobject `i` of a group, and `arrow[0]` is the arrow and `arrow[1]` its tip. A negative `i` counts from the end; out of range, it is undefined.
 
 `mob.animate` chains the methods of a mobject that return the mobject. They change a copy, and the animation morphs `mob` into the copy:
 
@@ -301,7 +301,7 @@ Every animation takes Manim's options: `rateFunc`, `lagRatio`, `runTime`, `rever
 | `m.LaggedStart(...animations, opts)` | `lagRatio`: each animation starts when the one before it is this fraction done. The default is 0.05, as in Manim. `rateFunc`: the rate of the whole group. The default is `linear`. |
 | `m.AnimationGroup(...animations, opts)` | As `LaggedStart`, with `lagRatio` 0 by default: all together. |
 
-`m.Unwrite(mob, { reverse })` is `m.Write` backwards: the rate function runs from 1 to 0, and at the end the mobject is off the stage. With `reverse: true` (the default) the last part goes first. `reverse: false` starts at the first part.
+`m.Unwrite(mob, { reverse })` is `m.Write` backwards: the rate function runs from 1 to 0. With `reverse: true` (the default) the last part goes first, and at the end the mobject is off the stage. `reverse: false` starts at the first part, and at the end the mobject stays on the stage with no points, as in Manim.
 
 ### Rate functions
 
@@ -660,16 +660,13 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **`ComplexValueTracker`** holds `[re, im]`: JavaScript has no complex numbers.
 - **`BraceLabel.shiftBrace`** replaces the brace in the group. In Manim, the old brace stays in the group.
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
-- **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans, unless it gives a `font` or the theme gives a font for its role ([Fonts](#fonts)). A character that the house font lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji, or a character that a video font lacks), which would be a box. `Code` uses JetBrains Mono, or the theme's `monoFont`. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font for the math; their text parts (`\text`, the text of `Tex`) are text of the body role. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the video. A theme can give its own card (`theme.picture.card`). Refer to [Kits](./kits.md#replace-the-card).
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
-- **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.
 - **`Arc.getArcCenter`** prints no warning when it gives the origin.
 - **`tip.length`** of a tip is the length of its vector, as in Manim. It is not the number of submobjects.
 - **`BackgroundRectangle.setStyle(fillOpacity)`** takes only the fill opacity, as Manim uses it.
 - **Names that are not in Manim** are in [their own table](#names-that-are-not-in-manim).
-- **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
 - **`m.Mobject`** is the class of every node and also a function: `m.Mobject()` is an empty Mobject. Every Mobject is also a Manim `VMobject`, with its methods. `m.VMobject()` is an empty Mobject with the `VMobject` options.
 - **Points that are not a whole curve** (after `startNewPath`) are not drawn, and a copy does not keep them.
@@ -688,10 +685,8 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **`Homotopy`** takes `(x, y, z, t) => [x, y]`, and `z` is 0. `applyFunctionKwargs` has `aboutPoint` and `aboutEdge`.
 - **`ApplyMethod(mob.method, ...args)`** gives all the arguments to the method. Give the animation options with `setRunTime` and `setRateFunc`, or with `s.play`.
 - **The engine runs most animations.** Their `createTarget`, `createStartingMobject`, `getOutline` and the other members give what Manim's give, but the engine does not call them. A subclass of `m.Animation` or `m.TransformAnimation` runs in JavaScript, and its members do the work, as in Manim.
-- **`DrawBorderThenFill`** without `strokeWidth` draws each outline in the stroke width of its part. In Manim, the outline is 2 wide.
 - **`Add(a, b)`** adds the mobjects as one group. `AddTextWordByWord` shows the parts of the text (the submobjects) one after another.
 - **The parameter `function`** of `ApplyFunction`, `ApplyPointwiseFunction`, `ApplyPointwiseFunctionToCenter`, `ApplyComplexFunction` and `PhaseFlow` is `func`: JavaScript reserves the word. It is the same positional argument.
-- **`Unwrite(mob, { reverse: false })`** removes the mobject at the end, as with `reverse: true`. In Manim, it stays on the scene with no points.
 
 ## Names that are not in Manim
 

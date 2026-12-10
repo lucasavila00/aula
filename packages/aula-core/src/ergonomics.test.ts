@@ -93,14 +93,21 @@ test("a group indexes, counts and iterates its submobjects", () => {
   let n = 0;
   for (const dot of group) n += dot === dots[n] ? 1 : 0;
   expect(n).toBe(3);
-  // A shape with points indexes its children too: an arrow's [0] is its tip.
+});
+
+test("a mobject with points of its own is item 0 of itself, as Manim's split()", () => {
   const arrow = m.Arrow([0, 0], [2, 0], { buff: 0 });
-  expect([arrow.length, arrow[0]?.getX().toFixed(2)]).toMatchInlineSnapshot(`
-    [
-      1,
-      "1.82",
-    ]
-  `);
+  const tip = arrow.getTip();
+  expect([arrow.length, arrow[0] === arrow, arrow[1] === tip, arrow[-1] === tip, arrow[2]]).toEqual([
+    2,
+    true,
+    true,
+    true,
+    undefined,
+  ]);
+  expect([...arrow].map((x) => (x === arrow ? "arrow" : x === tip ? "tip" : "other"))).toEqual(["arrow", "tip"]);
+  const dot = m.Dot();
+  expect([dot.length, dot[0] === dot, [...dot].length]).toEqual([1, true, 1]);
 });
 
 test("tracker.animate takes the animation options, as mob.animate does", () => {
