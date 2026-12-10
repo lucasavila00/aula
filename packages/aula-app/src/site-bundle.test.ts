@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import type { SiteBundleJson, Video } from "@beff/aula-project";
+import type { SiteBundleJson, Video } from "@beff/aula-video";
 
 import { siteFiles } from "./site-bundle.ts";
 
@@ -12,8 +12,8 @@ const BUNDLE: WorkspaceBundle = {
 };
 
 const VIDEOS: Video[] = [
-  { id: "a", title: "A", sections: [] },
-  { id: "b", title: "B", sections: [{ id: "s", title: "S" }] },
+  { id: "a", title: "A", sections: [], views: ["video"] },
+  { id: "b", title: "B", sections: [{ id: "s", title: "S" }], views: ["video"] },
 ];
 
 const RIGHT: SiteBundleJson = {

@@ -2,7 +2,7 @@
 
 ## Context
 
-aula runs two neural models many times for each project: the duration model (`crates/aula-tts`) and the part-of-speech tagger (`crates/aula-g2p`). `aula check` calls them once for each narration text and once for each short cue word. The scene sampler and the draw run once for each frame. These paths are hot. Their shapes are known before the call.
+aula runs two neural models many times for each video: the duration model (`crates/aula-tts`) and the part-of-speech tagger (`crates/aula-g2p`). `aula check` calls them once for each narration text and once for each short cue word. The scene sampler and the draw run once for each frame. These paths are hot. Their shapes are known before the call.
 
 Other paths build many short strings: the tokenizer, the lexicon, the phoneme builder. They are not hot in wall time.
 
@@ -15,7 +15,7 @@ This file gives the rules. Each rule says what it protects, what it costs and wh
 ## Decision
 
 1. **A model sizes its memory once, at load, and one warm inference allocates nothing.** This applies to the duration model (`Engine::durations`) and to the tagger (`Tagger::tag`, `Tagger::tag_documents`). Each model has one work space in one `Arena` block (`crates/aula-kernels/src/arena.rs`), sized from the fixed shapes of the model. The matrix product reads its scratch from that block (`GemmScratch`). There is no heap fallback.
-   - Why: these calls run thousands of times for each project. Most calls are short, so a buffer per call costs more than the math. The graph is fixed, so the sizes are known. A zero count is a hard rule that a test can hold, so a regression shows at once. See [#711](https://github.com/lucasavila00/aula/issues/711), [#713](https://github.com/lucasavila00/aula/pull/713).
+   - Why: these calls run thousands of times for each video. Most calls are short, so a buffer per call costs more than the math. The graph is fixed, so the sizes are known. A zero count is a hard rule that a test can hold, so a regression shows at once. See [#711](https://github.com/lucasavila00/aula/issues/711), [#713](https://github.com/lucasavila00/aula/pull/713).
    - Cost: one `unsafe` bump allocator, and a fixed size limit for each model.
 
 2. **An input limit is an error at the API edge. A full arena is a bug.** Check the size of an input against the limit of the work space before the call, and return an error with the size and the limit. The arena panics only when the code sized a buffer wrong.

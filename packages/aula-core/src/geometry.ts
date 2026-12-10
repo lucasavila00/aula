@@ -22,7 +22,7 @@ import {
   TAU,
   UP,
   VGroup,
-  WHITE,
+  ink,
   PURE_YELLOW,
   add,
   circleFrames,
@@ -38,7 +38,8 @@ import {
   wrap,
   wrong,
 } from "./engine.ts";
-import type { Color, MathTexMobject, Point, Points, StyleOptions } from "./engine.ts";
+import type { Color, Point, Points, StyleOptions } from "./engine.ts";
+import { Matrix, type MatrixMobject } from "./tables.ts";
 
 // --- point helpers ---------------------------------------------------------------------
 
@@ -350,26 +351,24 @@ export class TipableVMobjectMobject extends Mobject {
   }
 
   /** Adds a tip (Manim `add_tip`): `tip` as it is, or a new tip of `tipShape`. The path is
-   * shortened to end at the base of the tip. A tip at the end makes the Mobject an arrow
-   * for the arrow checks. */
+   * shortened to end at the base of the tip. A tip at the end of a path of its own makes the
+   * Mobject an arrow for the arrow checks. */
   override addTip(opts: AddTipOptions = {}): this {
     const { tip: given, atStart = false, ...make } = opts;
     const t = given === undefined ? this.createTip({ ...make, atStart }) : this.positionTip(given, atStart);
-    if (atStart) {
-      this.resetEndpointsBasedOnTip(t, true);
-      this.add(t);
-    } else {
-      // The engine's tip marks the node as an arrow; the new tip takes its place, first.
-      const others = this.submobjects;
-      this.remove(others);
-      const ps = this.getPoints();
-      raw(this).addTip(t.length, t.length, false);
-      this.remove(this.submobjects);
-      this.setPoints(ps);
-      this.resetEndpointsBasedOnTip(t, false);
-      this.add(t, ...others);
-    }
-    return this.assignTipAttr(t, atStart);
+    this.resetEndpointsBasedOnTip(t, atStart);
+    this.assignTipAttr(t, atStart);
+    const ps = this.getPoints();
+    // A DashedLine has no path of its own (its dashes are its submobjects): the tip goes last,
+    // as in Manim.
+    if (atStart || ps.length === 0) return this.add(t);
+    // The engine's tip marks the node as an arrow; the new tip takes its place, first.
+    const others = this.submobjects;
+    this.remove(others);
+    raw(this).addTip(t.length, t.length, false);
+    this.remove(this.submobjects);
+    this.setPoints(ps);
+    return this.add(t, ...others);
   }
   /** A new tip, placed at the start or the end (Manim `create_tip`). */
   createTip(opts: Omit<AddTipOptions, "tip"> = {}): ArrowTipMobject {
@@ -393,11 +392,7 @@ export class TipableVMobjectMobject extends Mobject {
   /** Turns and moves `tip` so that its tip point is at the end (or the start) and it points
    * along the path (Manim `position_tip`). */
   positionTip(tip: ArrowTipMobject, atStart = false): ArrowTipMobject {
-    const ps = this.getPoints();
-    const anchor = atStart ? ps[0] : ps.at(-1);
-    if (anchor === undefined) return wrong("addTip", "the Mobject has no path of its own to put a tip on");
-    const inward = (atStart ? ps.slice(1) : ps.slice(0, -1).toReversed()).find((p) => !same(p, anchor));
-    const handle = inward ?? anchor;
+    const [anchor, handle] = atStart ? [this.getStart(), this.getFirstHandle()] : [this.getEnd(), this.getLastHandle()];
     tip.rotate(angleOf(sub(handle, anchor)) - PI - tip.tipAngle);
     tip.shift(sub(anchor, tip.tipPoint));
     return tip;
@@ -405,26 +400,8 @@ export class TipableVMobjectMobject extends Mobject {
   /** Moves the end of the path (or its start) to the base of `tip` (Manim
    * `reset_endpoints_based_on_tip`). */
   resetEndpointsBasedOnTip(tip: ArrowTipMobject, atStart: boolean): this {
-    if (!(this instanceof ArrowMobject)) {
-      // Manim's put_start_and_end_on: the whole family scales and turns about the start, so a
-      // tip that is already on keeps its tip point and turns with the path.
-      const [start, end] = [this.getStart(), this.getEnd()];
-      if (same(start, end, 0)) return this;
-      const [s1, e1] = atStart ? [tip.base, end] : [start, tip.base];
-      const [v0, v1] = [sub(end, start), sub(e1, s1)];
-      return this.scale(norm(v1) / norm(v0), { aboutPoint: start })
-        .rotate(angleOf(v1) - angleOf(v0), { aboutPoint: start })
-        .shift(sub(s1, start));
-    }
-    // An arrow's scale keeps its tips (Manim `Arrow.scale`): only the own path moves.
-    const ps = this.getPoints();
-    const [start, end] = [ps[0], ps.at(-1)];
-    if (start === undefined || end === undefined || same(start, end, 0)) return this;
-    const [s1, e1] = atStart ? [tip.base, end] : [start, tip.base];
-    const [v0, v1] = [sub(end, start), sub(e1, s1)];
-    const k = norm(v1) / norm(v0);
-    const turn = angleOf(v1) - angleOf(v0);
-    return this.setPoints(ps.map((p) => add(s1, rotated(mul(sub(p, start), k), turn))));
+    if (this.getLength() === 0) return this;
+    return atStart ? this.putStartAndEndOn(tip.base, this.getEnd()) : this.putStartAndEndOn(this.getStart(), tip.base);
   }
   /** Keeps `tip` as the tip at the end, or at the start (Manim `assign_tip_attr`). */
   assignTipAttr(tip: ArrowTipMobject, atStart: boolean): this {
@@ -433,10 +410,10 @@ export class TipableVMobjectMobject extends Mobject {
     return this;
   }
   hasTip(): boolean {
-    return this.#tip !== undefined && this.contains(this.#tip);
+    return this.#tip !== undefined && this.submobjects.includes(this.#tip);
   }
   hasStartTip(): boolean {
-    return this.#startTip !== undefined && this.contains(this.#startTip);
+    return this.#startTip !== undefined && this.submobjects.includes(this.#startTip);
   }
   /** Removes the tips and gives them as a group; the path keeps its ends (Manim `pop_tips`). */
   popTips(): Mobject {
@@ -502,6 +479,17 @@ function tipable<T extends TipableVMobjectMobject>(m: T, opts: TipableOptions): 
 
 /** An arc: Manim's `Arc`, with its centre methods. */
 export class ArcMobject extends TipableVMobjectMobject {
+  /** The angle that the arc turns by, as it was made (Manim `angle`); TAU for a circle. */
+  angle = TAU;
+
+  protected override takeSettings(from: this): void {
+    super.takeSettings(from);
+    this.angle = from.angle;
+  }
+  /** The angle that the arc turns by (Manim `Arc.get_angle`, the `angle` it was made with). */
+  override getAngle(): number {
+    return this.angle;
+  }
   /** The centre of the circle of the first curve (Manim `get_arc_center`), or the origin when
    * the first curve is straight. aula prints no warning. */
   getArcCenter(_opts: { warning?: boolean } = {}): Point {
@@ -537,6 +525,7 @@ export type ArcOptions = TipableOptions & {
 export function Arc(opts: ArcOptions = {}): ArcMobject {
   const { radius = 1, startAngle = 0, angle = TAU / 4, numComponents = 9, arcCenter = ORIGIN, ...rest } = opts;
   const m = new ArcMobject(engine.arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents))));
+  m.angle = angle;
   return tipable(m.shift(arcCenter), rest);
 }
 
@@ -633,11 +622,11 @@ circleFrames.add(Circle);
 /** A filled dot: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
 export function Dot(point: Point = ORIGIN, opts: StyleOptions & { radius?: number } = {}): CircleMobject {
   const { radius = 0.08, ...style } = opts;
-  return styled(new CircleMobject(engine.dot(point, radius, WHITE)), style);
+  return styled(new CircleMobject(engine.dot(point, radius, ink())), style);
 }
 /** A dot with a white ring (Manim `AnnotationDot`). */
 export function AnnotationDot(opts: StyleOptions & { radius?: number; point?: Point } = {}): CircleMobject {
-  const { radius = 0.08 * 1.3, strokeWidth = 5, strokeColor = WHITE, fillColor = BLUE, point, ...rest } = opts;
+  const { radius = 0.08 * 1.3, strokeWidth = 5, strokeColor = ink(), fillColor = BLUE, point, ...rest } = opts;
   return Dot(point ?? ORIGIN, { radius, strokeWidth, strokeColor, fillColor, ...rest });
 }
 /** A dot with a label in it (Manim `LabeledDot`). A string becomes a black `MathTex`. */
@@ -668,6 +657,7 @@ export type AnnularSectorOptions = StyleOptions & {
 export function AnnularSector(opts: AnnularSectorOptions = {}): ArcMobject {
   const { innerRadius = 1, outerRadius = 2, angle = TAU / 4, startAngle = 0, arcCenter = ORIGIN, ...style } = opts;
   const m = new ArcMobject(engine.annularSector(innerRadius, outerRadius, angle, startAngle));
+  m.angle = angle;
   return styled(m, style).shift(arcCenter);
 }
 /** A filled circle piece (Manim `Sector`): an AnnularSector with inner radius 0. */
@@ -685,7 +675,7 @@ export function Annulus(
   const m = new CircleMobject(engine.circle(outerRadius));
   const inner = new CircleMobject(engine.circle(innerRadius)).getPoints().toReversed();
   m.setPoints([...m.getPoints(), ...inner]);
-  styled(m, { fillOpacity: 1, strokeWidth: 0, color: WHITE });
+  styled(m, { fillOpacity: 1, strokeWidth: 0, color: ink() });
   return styled(m, style).shift(arcCenter);
 }
 
@@ -851,8 +841,6 @@ export type DashedLineOptions = LineOptions & {
   dashLength?: number;
   /** The share of each dash period that is drawn. */
   dashedRatio?: number;
-  /** The number of dashes, in place of `dashLength` (not in Manim). */
-  numDashes?: number;
 };
 
 /** A dashed line (Manim `DashedLine`): `max(2, ceil(length / dashLength * dashedRatio))` dashes. */
@@ -861,11 +849,11 @@ export function DashedLine(
   end: Point | Mobject = RIGHT,
   opts: DashedLineOptions = {},
 ): DashedLineMobject {
-  const { dashLength = 0.05, dashedRatio = 0.5, numDashes, buff = 0, pathArc = 0, ...rest } = opts;
+  const { dashLength = 0.05, dashedRatio = 0.5, buff = 0, pathArc = 0, ...rest } = opts;
   const [s, e] = ends(start, end);
   const line = engine.line(s, e, buff, pathArc);
   const length = norm(sub(e, s));
-  const n = numDashes ?? Math.max(2, Math.ceil((length / dashLength) * dashedRatio));
+  const n = Math.max(2, Math.ceil((length / dashLength) * dashedRatio));
   const m = new DashedLineMobject(engine.dashed(line, n, 0.5, 0, true));
   if (dashedRatio !== 0.5) {
     const whole = line.getPoints();
@@ -965,7 +953,7 @@ function makeArrow<T extends ArrowMobject>(
   double: boolean,
 ): T {
   const {
-    color = WHITE,
+    color = ink(),
     strokeWidth = 6,
     buff = MED_SMALL_BUFF,
     tipLength = 0.35,
@@ -1030,13 +1018,13 @@ export function DoubleArrow(
 
 /** An arrow from the origin: Manim's `Vector`. */
 export class VectorMobject extends ArrowMobject {
-  /** The coordinates of the end as a column (Manim `coordinate_label`), next to the end. A
-   * `MathTex` matrix, not Manim's `Matrix`. */
-  coordinateLabel(opts: { integerLabels?: boolean; nDim?: number; color?: Color } = {}): MathTexMobject {
+  /** The coordinates of the end as a column `Matrix` (Manim `coordinate_label`), next to the
+   * end. */
+  coordinateLabel(opts: { integerLabels?: boolean; nDim?: number; color?: Color } = {}): MatrixMobject {
     const { integerLabels = true, nDim = 2, color } = opts;
     const end = this.getEnd();
     const values = end.slice(0, nDim).map((v) => (integerLabels ? Math.round(v) : v));
-    const label = MathTex(`\\begin{bmatrix} ${values.map((v) => String(v)).join(" \\\\ ")} \\end{bmatrix}`);
+    const label = Matrix(values.map((v) => [v]));
     label.scale(1 - 0.2);
     const shift =
       end[0] >= 0
@@ -1100,7 +1088,7 @@ export function Angle(line1: Mobject, line2: Mobject, opts: AngleOptions = {}): 
     dot: withDot = false,
     dotRadius,
     dotDistance = 0.55,
-    dotColor = WHITE,
+    dotColor = ink(),
     elbow = false,
     ...style
   } = opts;
@@ -1339,8 +1327,11 @@ function addGrid(m: Mobject, width: number, height: number, o: RectangleOptions)
   }
   if (lines.length > 0) m.add(lines);
 }
-export function Rectangle(opts: RectangleOptions = {}): PolygramMobject {
-  const { width = 4, height = 2, gridXstep, gridYstep, ...style } = opts;
+/** A rectangle (Manim `Rectangle`). `color` is the first positional argument, as in Manim:
+ * `Rectangle(m.BLUE, { width: 2 })`, or the `color` option. */
+export function Rectangle(color?: Color | RectangleOptions, opts: RectangleOptions = {}): PolygramMobject {
+  const o = typeof color === "string" ? { ...opts, color } : { ...color, ...opts };
+  const { width = 4, height = 2, gridXstep, gridYstep, ...style } = o;
   const m = styled(new PolygramMobject(engine.rectangle(width, height)), style);
   addGrid(m, width, height, {
     ...(gridXstep === undefined ? {} : { gridXstep }),
@@ -1530,12 +1521,12 @@ export interface LabelOptions {
 /** A label on a box with a frame (Manim `Label`): a string becomes a `MathTex`. Its
  * submobjects are the box, the label and the frame. */
 export function Label(label: string | Mobject, opts: LabelOptions = {}): Mobject {
-  const { color = WHITE, fontSize = 48 } = opts.labelConfig ?? {};
+  const { color = ink(), fontSize = 48 } = opts.labelConfig ?? {};
   const text = typeof label === "string" ? MathTex(label, { color, fontSize }) : label;
   const { buff: boxBuff = 0.05, fillOpacity = 1, strokeWidth = 0.5, ...box } = opts.boxConfig ?? {};
   const {
     buff: frameBuff = 0.05,
-    color: frameColor = WHITE,
+    color: frameColor = ink(),
     strokeWidth: frameWidth = 0.5,
     ...frame
   } = opts.frameConfig ?? {};

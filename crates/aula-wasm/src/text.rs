@@ -2,12 +2,12 @@
 
 use std::cell::RefCell;
 
-use aula_project::narration;
-use aula_project::storyboard;
+use aula_video::narration;
+use aula_video::storyboard;
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
+use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, LexiconEntry, Narration, SayPart, ScriptBeat, ScriptBeatKind, ScriptCue, SpokenCue,
+    CueKind, LexiconEntry, Narration, RowClip, RowKind, SayPart, ScriptCue, SpokenCue, TimelineRow,
     UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
@@ -218,7 +218,7 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
         out.push(d);
     } else if out.is_empty() && texts.text.trim().is_empty() {
         out.push(
-            aula_diagnostic::Diagnostic::error("defineProject: empty title")
+            aula_diagnostic::Diagnostic::error("AulaVideo: empty title")
                 .code("empty-title")
                 .at(place.clone())
                 .hint("the title card is spoken first: give it a few words"),
@@ -226,7 +226,7 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
     } else if out.is_empty() && !has_spoken_sound(&texts.spoken) {
         out.push(
             aula_diagnostic::Diagnostic::error(format!(
-                "defineProject: title {:?} has no spoken words",
+                "AulaVideo: title {:?} has no spoken words",
                 texts.text
             ))
             .code("title-no-spoken")
@@ -251,10 +251,11 @@ pub(crate) fn narration_script(
     let t = texts(t);
     // The text for a voice that reads text, in the order of the cues: the title, then the
     // heading and the paragraphs of each chapter.
-    let mut plain = vec![vec![title.plain.clone()]];
+    // The providers with a reading for each word, in the same order.
+    let mut plain = vec![vec![(title.plain.clone(), title.readers.clone())]];
     for c in &t {
-        let mut cues = vec![c.heading_plain.clone()];
-        cues.extend(c.paragraphs.iter().map(aula_engine::ParagraphText::plain_words));
+        let mut cues = vec![(c.heading_plain.clone(), c.heading_readers.clone())];
+        cues.extend(c.paragraphs.iter().map(|p| (p.plain_words(), p.readers())));
         plain.push(cues);
     }
     narration::script(&title.text, &title.spoken, &t, pauses)
@@ -264,7 +265,7 @@ pub(crate) fn narration_script(
             chapter
                 .into_iter()
                 .zip(plain)
-                .map(|(line, plain)| {
+                .map(|(line, (plain, readers))| {
                     let mut plain = crate::lexicon::plain(&plain);
                     // A title or a heading gets a period when it has no final mark.
                     let stop = plain.last().is_some_and(|w| !w.ends_with(['.', '!', '?']));
@@ -272,9 +273,9 @@ pub(crate) fn narration_script(
                     {
                         last.push('.');
                     }
-                    (line, plain)
+                    (line, plain, readers)
                 })
-                .map(|(line, plain)| ScriptCue {
+                .map(|(line, plain, readers)| ScriptCue {
                     text: line.text,
                     words: line.words,
                     kind: match line.kind {
@@ -285,6 +286,7 @@ pub(crate) fn narration_script(
                     place: line.place,
                     pause: line.pause,
                     plain,
+                    readers: readers.iter().map(crate::convert::providers).collect(),
                     sentences: line.sentences.iter().map(|&i| i as u32).collect(),
                     sentence_pause: line.sentence_pause,
                 })
@@ -313,6 +315,7 @@ pub(crate) fn chapter_narration(
             samples: s.samples.into(),
             starts: s.starts,
             words: s.words.map(|n| n as usize),
+            sentences: s.sentences,
         })
         .collect();
     narration::narration(&lines, &spoken, sample_rate)
@@ -325,7 +328,7 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
     let mut out = storyboard::check(&t);
     if !t.heading.trim().is_empty() && !has_spoken_sound(&t.heading_spoken) {
         let mut d = aula_diagnostic::Diagnostic::error(format!(
-            "defineChapter: heading {:?} has no spoken words",
+            "AulaChapter: heading {:?} has no spoken words",
             t.heading
         ))
         .code("heading-no-spoken")
@@ -353,22 +356,25 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
     out.iter().map(diagnostic).collect()
 }
 
-pub(crate) fn timeline(n: Narration, t: ChapterText, starts: Vec<u32>) -> Vec<String> {
+pub(crate) fn timeline(n: Option<Narration>, t: ChapterText, starts: Vec<u32>) -> Vec<TimelineRow> {
     let starts: Vec<i64> = starts.into_iter().map(i64::from).collect();
-    storyboard::timeline(&crate::convert::narration(n), &chapter_text(t), &starts)
-}
-
-pub(crate) fn script_beats(n: Narration, t: ChapterText) -> Vec<ScriptBeat> {
-    storyboard::script_beats(&crate::convert::narration(n), &chapter_text(t))
+    let n = n.map(crate::convert::narration);
+    storyboard::timeline(n.as_ref(), &chapter_text(t), &starts)
         .into_iter()
-        .map(|b| ScriptBeat {
-            seconds: b.seconds,
-            kind: match b.kind {
-                storyboard::ScriptBeatKind::Say => ScriptBeatKind::Say,
-                storyboard::ScriptBeatKind::Embed => ScriptBeatKind::Embed,
+        .map(|r| TimelineRow {
+            kind: match r.kind {
+                storyboard::RowKind::Paragraph => RowKind::Paragraph,
+                storyboard::RowKind::Say => RowKind::Say,
+                storyboard::RowKind::Show => RowKind::Show,
+                storyboard::RowKind::Open => RowKind::Open,
+                storyboard::RowKind::Embed => RowKind::Embed,
             },
-            text: b.text,
-            on_screen: b.on_screen,
+            place: r.place.as_ref().map(crate::convert::location),
+            seconds: r.seconds,
+            text: r.text,
+            timing: r.timing,
+            notes: r.notes.into_iter().map(|(key, values)| Note { key, values }).collect(),
+            clip: r.clip.map(|c| RowClip { path: c.path, length: c.length }),
         })
         .collect()
 }

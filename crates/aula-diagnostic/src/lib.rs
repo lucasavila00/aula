@@ -1,5 +1,5 @@
-//! The one format in which the aula tools report a problem: the severity, what is wrong, the place,
-//! the source line and a hint for the fix.
+//! The one format in which the aula tools report a problem: the severity and the code, what is
+//! wrong, the place, the source line and a hint for the fix.
 //!
 //! It is a separate crate so that every part of aula reports a problem in the same shape. Agents
 //! read these reports and act on them, so the format has one home.
@@ -70,7 +70,8 @@ pub struct Frame {
 
 /// One problem: JS errors in chapters and kit files, engine rule violations, `check`, and render
 /// and web failures. It prints as plain text: the severity, what is wrong, the place, the source
-/// line with a caret, and the fix:
+/// line with a caret, and the fix. A diagnostic with a code shows it after the severity, as
+/// `error[<code>]:`, so that a reader can search the docs for it:
 ///
 /// ```text
 /// error: shape.part: no part "lbel"; parts are: label, outline
@@ -157,7 +158,10 @@ impl Diagnostic {
 
     /// The plain-text form (see the crate documentation). No colours, stable wording.
     pub fn render(&self) -> String {
-        let mut out = format!("{}: {}\n", self.severity.name(), self.message);
+        let mut out = match &self.code {
+            Some(code) => format!("{}[{code}]: {}\n", self.severity.name(), self.message),
+            None => format!("{}: {}\n", self.severity.name(), self.message),
+        };
         let gutter = self.location.as_ref().map_or(1, |l| l.line.to_string().len());
         let pad = " ".repeat(gutter);
         if let Some(at) = &self.location {
@@ -255,6 +259,22 @@ mod tests {
             "error: shape.part: no part \"lbel\"\n  \
              --> chapter.js:58:9\n   |\n58 |   c.play(shape.part(\"lbel\"));\n   |         ^\n   \
              = in part (kit/b.js:3:5)\n   = hint: the parts are label and outline\n"
+        );
+    }
+
+    #[test]
+    fn shows_the_code_after_the_severity() {
+        let d =
+            Diagnostic::warning("the narration waits 2.1 s for this move").code("narration-waits");
+        assert_eq!(
+            d.render(),
+            "warning[narration-waits]: the narration waits 2.1 s for this move\n"
+        );
+        let e = Diagnostic::error("show: called before the first say of its paragraph")
+            .code("show-before-say");
+        assert_eq!(
+            e.render(),
+            "error[show-before-say]: show: called before the first say of its paragraph\n"
         );
     }
 }

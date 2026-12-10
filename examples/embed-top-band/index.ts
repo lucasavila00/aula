@@ -1,11 +1,11 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import aHighTone from "./a-high-tone.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "embed-top-band",
   music: false,
-  title: "Embed Top Band",
+  title: say`Embed Top Band`,
   theme,
   storyboard: `A test of the sound of \`embed\` in \`aula export\`: a WAV sound at 48 kHz with a tone at 16 kHz. The exported video must keep this tone.`,
   chapters: [aHighTone],

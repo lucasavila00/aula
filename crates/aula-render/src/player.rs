@@ -254,12 +254,12 @@ impl Player {
     /// Renders frame `frame` as a PNG file.
     pub fn png(&mut self, frame: u32) -> Vec<u8> {
         self.frame(frame);
-        self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
+        crate::encode::png(self.pixmap.clone())
     }
 
-    /// Renders frame `frame` as a review still: the PNG file of [`Player::png`], with the safe
+    /// Renders frame `frame` as a review still: the picture of [`Player::png`], with the safe
     /// area ([`aula_engine::camera::safe_area`]) drawn over it as a thin dashed line.
-    pub fn still(&mut self, frame: u32) -> Vec<u8> {
+    pub fn still(&mut self, frame: u32) -> Pixmap {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
         let Player { sampler, pictures, paths, resources, context, pixmap, .. } = self;
         draw(
@@ -272,7 +272,7 @@ impl Player {
             (context, pixmap),
             |c| guide(c, w, h),
         );
-        self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
+        self.pixmap.clone()
     }
 }
 
@@ -339,7 +339,7 @@ fn draw<'a>(
     over: impl FnOnce(&mut RenderContext),
 ) -> &'a [u8] {
     pictures.prepare(&sampler.scene(), scale(transform));
-    sampler.frame(frame);
+    sampler.frame(frame, f64::from(frame));
     let scene: SceneView = sampler.scene();
     let commands = sampler.last();
     let (c, geometry) = (commands.commands, commands.geometry);
@@ -518,7 +518,7 @@ mod tests {
         let png =
             |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
         let frame = png(player.png(10));
-        let still = png(player.still(10));
+        let still = player.still(10);
         let (w, h) = (frame.width() as usize, frame.height() as usize);
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
             p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()

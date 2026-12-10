@@ -84,10 +84,12 @@ pub fn part_range(total: usize, a: f64, b: f64) -> Option<(f64, f64)> {
 }
 
 /// The part of curve `index` (counted over the whole path) of the curves `(lo, hi)`
-/// ([`part_range`]), if it shows.
+/// ([`part_range`]), if it shows. As in Manim's `pointwise_become_partial`, the part keeps the
+/// curves from `floor(lo)` to `floor(hi)`: when `hi` is the start of a curve, that curve is in the
+/// part as a curve of no length (a square half drawn has three curves, not two).
 pub fn part_piece(index: usize, curve: &[P; 4], (lo, hi): (f64, f64)) -> Option<[P; 4]> {
     let (c0, c1) = (index as f64, index as f64 + 1.0);
-    (c1 > lo && c0 < hi).then(|| cubic_partial(curve, (lo - c0).max(0.0), (hi - c0).min(1.0)))
+    (c1 > lo && c0 <= hi).then(|| cubic_partial(curve, (lo - c0).max(0.0), (hi - c0).min(1.0)))
 }
 
 /// The point at proportion `alpha` of the arc length of `curves` (Manim
@@ -488,5 +490,18 @@ mod tests {
         assert_eq!(half.last_point(), Some([1.0, 0.0]));
         let q = p.subcurve(0.25, 0.75);
         assert!((q.first_point().unwrap()[0] - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn partial_ends_with_a_curve_of_no_length_at_a_curve_start() {
+        // Manim: a square from 0 to 0.5 has three curves, the third one a point at (-1, -1).
+        let p = Path::polyline(&[[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]], true);
+        let half = p.partial(0.0, 0.5);
+        assert_eq!(half.subpaths[0].curves.len(), 3);
+        assert_eq!(half.subpaths[0].curves[2], [[-1.0, -1.0]; 3]);
+        // At 0.75 the fourth curve is a point at (1, -1).
+        let most = p.partial(0.0, 0.75);
+        assert_eq!(most.subpaths[0].curves.len(), 4);
+        assert_eq!(most.subpaths[0].curves[3], [[1.0, -1.0]; 3]);
     }
 }

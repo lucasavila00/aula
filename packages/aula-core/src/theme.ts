@@ -1,57 +1,477 @@
-// The default theme (`m.theme`): the colours, the fonts and the text sizes of the card and the
-// docked heading, and the colour of the frame. The default theme of a project.
-import type { Color, Weight } from "./engine.ts";
+// The theme (#1157): the house style of a video, all that a kit exports and a series shares. The
+// complete default theme (`m.theme`), the part that a kit, a series and a video give
+// (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
+// check of a part.
+import { isAsset, notAsset } from "./asset.ts";
+import { card } from "./card.ts";
+import { type Card, type Color, type Weight, weightNumber } from "./engine.ts";
+import { AulaError, fault } from "./errors.ts";
+import type { Lexicon } from "./lexicon.ts";
+import type { FontFile } from "./video.ts";
+import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
 
-/** The colours, the fonts and the text sizes of the chrome (the title card, the chapter cards and
- * the docked heading), and the colour of the frame. A project gives it to
- * `defineProject({ theme })`; the default is `m.theme`. The card reads it (`Heading.theme`). */
-export interface Theme {
-  /** The colour of the frame. */
-  background: Color;
-  /** The big heading of the card. */
-  heading: Color;
-  /** The kicker and the rule of the card, and the docked chapter number. */
-  accent: Color;
-  /** The docked heading. */
-  docked: Color;
-  /** The font size of the big heading. */
-  headingSize: number;
-  /** The font size of the kicker above it. */
-  kickerSize: number;
-  /** The font size of the docked heading. */
-  dockedSize: number;
-  /** The font size of the docked chapter number. */
-  numberSize: number;
-  /** The font family of the heading role: the big heading of the cards, the docked heading, and
-   * each text with `role: "heading"`. A family of the project's fonts
-   * (`defineProject({ fonts })`) or a built-in family. The default is the house font. */
-  headingFont?: string;
-  /** The weight of the heading role (a Pango name or 1 to 1000): the weight of a heading text that
-   * gives none. The family needs a face of it. The default is 700 (`m.BOLD`). */
-  headingWeight?: Weight;
-  /** The font family of the body role: the family of every text that gives no `font` and no other
-   * role (each `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber`, the text parts of
-   * `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). The default is the house
-   * font. */
-  bodyFont?: string;
-  /** The weight of the body role. The default is 400 (`m.NORMAL`). */
-  bodyWeight?: Weight;
-  /** The font family of the mono role: the family of `m.Code`, of `\texttt` in `m.Tex`, and of
-   * `font: "Monospace"`. The default is JetBrains Mono. */
-  monoFont?: string;
-  /** The weight of the mono role. The default is 400. */
-  monoWeight?: Weight;
+/** A mode of the page (#1214): light or dark. */
+export type Mode = "light" | "dark";
+
+/** A colour of the page in both modes (#1214): the colour in the light mode and in the dark mode. */
+export interface ColorPair {
+  light: Color;
+  dark: Color;
 }
 
-/** The default theme: light text on a dark frame, with an amber accent. A kit can spread it and
- * give its own colours: `{ ...m.theme, background: BG }`. */
-export const theme: Theme = {
-  background: "#0F1318",
-  heading: "#ECE7DC",
-  accent: "#E9B04A",
-  docked: "#7E8A96",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+/** A colour of a part of a theme: a pair, or the colour of one mode (`{ dark: "#8AB4F8" }`, merged
+ * over the other mode of the parts before it). In a part that forces a mode (`mode: "light"`), a
+ * plain colour is the colour of that mode. */
+export type ColorPart = Color | { readonly light?: Color; readonly dark?: Color };
+
+/** The house style of a video: what the engine draws (`picture`), what the narrator speaks
+ * (`narration`), and the captions (`captions`) and the page (`page`) of the player. `m.theme` is
+ * the complete default; a kit, a series and a video each give a part (`ThemePart`). The card reads
+ * the complete theme of the video (`Heading.theme`). The page shows in the viewer's mode, so each
+ * colour of `page` is a pair (#1214); the picture keeps its colours in both modes. */
+export interface Theme {
+  /** The mode of the page: `"viewer"` (the viewer's choice: the player's Appearance setting, which
+   * follows the browser by default), or a mode that the video forces (`"light"` or `"dark"`): it
+   * wins over the viewer's, and the player has no Appearance setting. The picture does not change
+   * with the mode. */
+  mode: "viewer" | Mode;
+  /** What the engine draws: the frame, the chrome (the title card, the chapter cards and the
+   * docked heading) and the fonts of the texts. The same in the player and in the export. */
+  picture: {
+    /** The colour of the frame. */
+    background: Color;
+    /** The colour of a text and a shape that gives none (`m.Text`, `m.MathTex`, `m.Line`,
+     * `m.Square`, `m.Arrow`, …): white by default. A colour given on the call wins. A light
+     * `background` needs a dark ink. */
+    ink: Color;
+    /** The big heading of the card. */
+    heading: Color;
+    /** The kicker and the rule of the card, and the docked chapter number. */
+    accent: Color;
+    /** The docked heading. */
+    docked: Color;
+    /** The font size of the big heading. */
+    headingSize: number;
+    /** The font size of the kicker above it. */
+    kickerSize: number;
+    /** The font size of the docked heading. */
+    dockedSize: number;
+    /** The font size of the docked chapter number. */
+    numberSize: number;
+    /** The font family of the heading role: the big heading of the cards, the docked heading, and
+     * each text with `role: "heading"`. A family of `fonts` or a built-in family: `"Nunito Sans"`
+     * (the house font) or `"JetBrains Mono"`. */
+    headingFont: string;
+    /** The weight of the heading role (a Pango name or 1 to 1000): the weight of a heading text
+     * that gives none. The family needs a face of it. */
+    headingWeight: Weight;
+    /** The font family of the body role: the family of every text that gives no `font` and no
+     * other role (each `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber`, the text parts
+     * of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). */
+    bodyFont: string;
+    /** The weight of the body role. */
+    bodyWeight: Weight;
+    /** The font family of the mono role: the family of `m.Code`, of `\texttt` in `m.Tex`, and of
+     * `font: "Monospace"`. */
+    monoFont: string;
+    /** The weight of the mono role. */
+    monoWeight: Weight;
+    /** The font files: one file for each face of a family. A text uses a family by its name
+     * (`m.Text("…", { font: "Poppins", weight: m.BOLD })`), and the role fonts name families
+     * too. Each file is an imported file: `import bold from "./fonts/Poppins-Bold.ttf"`. */
+    fonts: readonly FontFile[];
+    /** The chapter card and the docked heading of each chapter and of the title card: the one
+     * component that aula calls. */
+    card: Card;
+  };
+  /** What the narrator speaks. The same in the player and in the export. */
+  narration: {
+    /** The voice that narrates the video when the run gives none: one of `voices`. The voice is
+     * a setting of each run (`aula check --voice`, `aula export --voice`, the player's
+     * settings); this field is only its default. */
+    narrator: Voice;
+    /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
+     * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
+    paragraphPauseSeconds: number;
+    /** Seconds from the last sound of a sentence to the first sound of the next sentence of the
+     * paragraph: 0 or more. */
+    sentencePauseSeconds: number;
+    /** The words that have one reading in all of the video:
+     * `{ GB: { say: "Great Britain" }, Felix: { say: "Feelix", phonemes: { aula: "fˈilɪks" } } }`.
+     * Each key is a written word, and each value is the reading (as for `pronounce`) that the
+     * voices speak at each use of the word in a `say`, in the title and in a heading. A provider
+     * says its phonemes, else the `say`, else the word as written. The match is the whole word,
+     * with marks around it and a possessive `'s`, in the same case; a key that starts with a
+     * lowercase letter also matches the word with a capital first letter. `pronounce` comes
+     * first, and aula's own lexicon and misaki come after it. */
+    lexicon: Lexicon;
+  };
+  /** The captions of the player: the default of each caption setting of a viewer. */
+  captions: {
+    /** Whether the player shows the captions. */
+    on: boolean;
+    /** The size of the captions. */
+    size: "small" | "medium" | "large";
+    /** The place of the captions on the picture: near the bottom edge (a margin of 8 % of the
+     * height), or near the top edge, for a video with content at the bottom. While the controls
+     * of the player show, the captions at the bottom move above its bar. */
+    position: "bottom" | "top";
+    /** The colours of the text of the captions and of the box behind it: a preset, each with good
+     * contrast. White text or yellow text, on a dark box. */
+    colors: "white-on-dark" | "yellow-on-dark";
+  };
+  /** The page of the player. */
+  page: {
+    /** The brand colour of the site, "#RRGGBB" in each mode: the selected tab, the chosen row, the
+     * times of the transcript and the focus ring. It needs 4.5:1 on the page of its mode
+     * (`accent-contrast`). */
+    accent: ColorPair;
+    /** Whether the video has an article (#1260, #1261): a page with all its text, beside the
+     * player. `aula site` writes it, and the view switch of the player links to it. */
+    article: boolean;
+  };
+}
+
+/** The groups of a theme. */
+type Group = Exclude<keyof Theme, "mode">;
+
+/** A part of a theme: each group and each field is optional, and each colour is a `ColorPart`. A
+ * kit exports one, and a series and a video give one (`AulaSeries({ theme })`,
+ * `AulaVideo({ theme })`). */
+export type ThemePart = { readonly mode?: Theme["mode"] } & {
+  readonly [G in Group]?: { readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : Theme[G][F] };
 };
+
+/** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
+ * the house font, the default card, the voice `"aula/aula"`, and the captions on, at the bottom,
+ * white on dark. */
+export const theme: Theme = {
+  mode: "viewer",
+  picture: {
+    background: "#0F1318",
+    ink: "#FFFFFF",
+    heading: "#ECE7DC",
+    accent: "#E9B04A",
+    docked: "#7E8A96",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+    headingFont: "Nunito Sans",
+    headingWeight: 700,
+    bodyFont: "Nunito Sans",
+    bodyWeight: 400,
+    monoFont: "JetBrains Mono",
+    monoWeight: 400,
+    fonts: [],
+    card,
+  },
+  narration: {
+    narrator: DEFAULT_VOICE,
+    paragraphPauseSeconds: 2.0,
+    sentencePauseSeconds: 1.0,
+    lexicon: {},
+  },
+  captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+};
+
+/** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
+ * not a value of the field. `at` names the field (`AulaVideo: theme.picture.fonts`). */
+type FieldCheck = (at: string, value: unknown, call: Error) => void;
+
+/** True for an object that is not an array. */
+const isObject = (v: unknown): v is object => typeof v === "object" && v !== null && !Array.isArray(v);
+
+const color: FieldCheck = (at, value) => {
+  if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
+};
+
+/** The background of the page in each mode: `--aula-page-bg` of the player's `app.css`. */
+const PAGE_BACKGROUND: ColorPair = { light: "#FFFFFF", dark: "#121417" };
+
+/** The share of the accent in the soft accent of the page (the chosen row): `--aula-accent-soft` of
+ * `app.css` mixes the accent with the page background in sRGB. */
+const SOFT_SHARE = 0.12;
+
+/** The contrast that the accent needs on the page: it is the colour of text (WCAG 2.2 AA). */
+const ACCENT_CONTRAST = 4.5;
+
+/** The channels of a colour "#RRGGBB", from 0 to 255. */
+const channels = (hex: Color): number[] => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+
+/** The relative luminance of the channels `rgb` (WCAG 2.2). */
+const luminance = (rgb: readonly number[]): number => {
+  const [r = 0, g = 0, b = 0] = rgb.map((c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** The contrast ratio of two luminances (WCAG 2.2). */
+const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/** The least contrast of the accent `accent` on the page of the mode `mode`: on the page background
+ * and on the soft accent (the chosen row), where the accent is the colour of text. */
+function accentContrast(accent: Color, mode: Mode): number {
+  const rgb = channels(accent);
+  const page = channels(PAGE_BACKGROUND[mode]);
+  const soft = page.map((c, i) => (rgb[i] ?? 0) * SOFT_SHARE + c * (1 - SOFT_SHARE));
+  const own = luminance(rgb);
+  return Math.min(ratio(own, luminance(page)), ratio(own, luminance(soft)));
+}
+
+const hexColor: FieldCheck = (at, value) => {
+  if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
+    fault(`${at} must be a colour "#RRGGBB"; it is ${JSON.stringify(value)}`, 'a colour such as "#1E2630"');
+  }
+};
+
+/** The check of the accent `value` ("#RRGGBB") of the page in the mode `mode`: an error when its
+ * contrast on the page is under 4.5:1 (`accent-contrast`). */
+const accentOn = (mode: Mode, at: string, value: unknown, call: Error): void => {
+  hexColor(at, value, call);
+  const found = accentContrast(String(value), mode);
+  if (found >= ACCENT_CONTRAST) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "accent-contrast",
+      message: `${at}: ${String(value)} is ${found.toFixed(2)}:1 on the ${mode} page; the text of the page needs ${String(ACCENT_CONTRAST)}:1`,
+      hint: mode === "light" ? "give a darker colour for the light page" : "give a lighter colour for the dark page",
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+};
+
+/** The check of a colour of the page in a part: a pair of one or both modes, or a plain colour in
+ * a part that forces a mode. `mode` is the mode of the part. Each colour has the contrast that
+ * the page needs in its mode. */
+const pageColor =
+  (mode: unknown): FieldCheck =>
+  (at, value, call) => {
+    const pair = '{ light: "#0B57D0", dark: "#8AB4F8" }';
+    if (typeof value === "string") {
+      if (mode === "light" || mode === "dark") {
+        accentOn(mode, at, value, call);
+        return;
+      }
+      fault(
+        `${at}: a plain colour needs a forced mode; give the colour of each mode`,
+        `${pair}, or mode: "light" or "dark" in the same part`,
+      );
+    }
+    if (!isObject(value)) fault(`${at} must be a colour string or a pair of colours`, pair);
+    for (const [key, one] of Object.entries(value)) {
+      if (key !== "light" && key !== "dark") fault(`${at}: a colour has no mode ${key}`, pair);
+      accentOn(key, `${at}.${key}`, one, call);
+    }
+  };
+
+const fontSize: FieldCheck = (at, value) => {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    fault(`${at} must be a font size, a number above 0`, "a size such as 24");
+  }
+};
+
+const family: FieldCheck = (at, value) => {
+  if (typeof value !== "string" || value.trim() === "") {
+    fault(`${at} must be the name of a font family`, '"Nunito Sans", "JetBrains Mono" or a family of the fonts');
+  }
+};
+
+const weight: FieldCheck = (at, value) => {
+  if (typeof value !== "string" && typeof value !== "number") fault(`${at} must be a Pango name or a number`);
+  weightNumber(at, value);
+};
+
+const fonts: FieldCheck = (at, value, call) => {
+  const usage = 'import bold from "./fonts/Poppins-Bold.ttf"; fonts: [{ family: "Poppins", weight: 700, file: bold }]';
+  if (!Array.isArray(value)) fault(`${at} must be a list`, usage);
+  for (const [i, font] of (value as readonly unknown[]).entries()) {
+    const here = `${at}[${String(i)}]`;
+    const field = (key: string): unknown => (isObject(font) ? Reflect.get(font, key) : undefined);
+    const name = field("family");
+    const file = field("file");
+    const w = field("weight");
+    const style = field("style");
+    if (typeof name !== "string" || name.trim() === "") fault(`${here}: family must be a name`, usage);
+    if (!isAsset(file)) {
+      const { message, hint } = notAsset(`${here}.file`, file);
+      fault(message, hint);
+    }
+    if (w !== undefined) weight(`${here}.weight`, w, call);
+    if (style !== undefined && style !== "normal" && style !== "italic") {
+      fault(`${here}: style must be "normal" or "italic"`, usage);
+    }
+  }
+};
+
+const component: FieldCheck = (at, value) => {
+  if (typeof value !== "function") fault(`${at} must be a function (s, heading) => void`, "card: m.card");
+};
+
+const narrator: FieldCheck = (at, value, call) => {
+  if (isVoice(value)) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "voice-unknown",
+      message: `${at}: ${JSON.stringify(value)} is not a voice of aula`,
+      hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v)).join(", ")}; or leave it out for "${DEFAULT_VOICE}"`,
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+};
+
+const pause: FieldCheck = (at, value, call) => {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "pause-invalid",
+      message: `${at} must be a number of seconds, 0 or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
+      hint: "give a number such as 1.5, or leave it out for the value of the series or the default",
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+};
+
+const lexicon: FieldCheck = (at, value) => {
+  if (!isObject(value)) fault(`${at} must be an object of words`, 'lexicon: { GB: { say: "Great Britain" } }');
+};
+
+/** The check of a field whose value is one of `options`. */
+const oneOf =
+  (options: readonly unknown[]): FieldCheck =>
+  (at, value) => {
+    if (!options.includes(value)) {
+      fault(`${at} must be ${options.map((o) => JSON.stringify(o)).join(" or ")}; it is ${JSON.stringify(value)}`);
+    }
+  };
+
+/** The check of each field of each group, in a part of the mode `mode`: the groups and the fields
+ * of a theme are the keys of this table. */
+const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } => ({
+  picture: {
+    background: color,
+    ink: hexColor,
+    heading: color,
+    accent: color,
+    docked: color,
+    headingSize: fontSize,
+    kickerSize: fontSize,
+    dockedSize: fontSize,
+    numberSize: fontSize,
+    headingFont: family,
+    headingWeight: weight,
+    bodyFont: family,
+    bodyWeight: weight,
+    monoFont: family,
+    monoWeight: weight,
+    fonts,
+    card: component,
+  },
+  narration: { narrator, paragraphPauseSeconds: pause, sentencePauseSeconds: pause, lexicon },
+  captions: {
+    on: oneOf([true, false]),
+    size: oneOf(["small", "medium", "large"]),
+    position: oneOf(["bottom", "top"]),
+    colors: oneOf(["white-on-dark", "yellow-on-dark"]),
+  },
+  page: { accent: pageColor(mode), article: oneOf([true, false]) },
+});
+
+/** The modes of a theme. */
+const MODES = ["viewer", "light", "dark"] as const;
+
+/** Throws at the call `call` of `name` when `part` (from JavaScript with no types) is not a part
+ * of a theme: a group or a field that a theme does not have, or a value that is not a value of
+ * its field (`undefined` too: a part leaves out a field that it does not give). */
+export function checkThemePart(name: string, part: unknown, call: Error): void {
+  if (part === undefined) return;
+  const usage = 'theme: { picture: { background: "#0F1318" }, narration: { narrator: "aula/aula" } }';
+  if (!isObject(part)) fault(`${name}: the theme must be an object of groups`, usage);
+  const mode: unknown = Reflect.get(part, "mode");
+  const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks(mode);
+  for (const [group, fields] of Object.entries(part)) {
+    if (group === "mode") {
+      oneOf(MODES)(`${name}: theme.mode`, fields, call);
+      continue;
+    }
+    const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
+    if (fieldChecks === undefined) {
+      fault(`${name}: a theme has no group ${group}`, `give only mode and the groups ${Object.keys(table).join(", ")}`);
+    }
+    if (!isObject(fields)) fault(`${name}: theme.${group} must be an object of fields`, usage);
+    for (const [field, value] of Object.entries(fields)) {
+      const check = Object.hasOwn(fieldChecks, field) ? fieldChecks[field] : undefined;
+      if (check === undefined) {
+        fault(
+          `${name}: theme.${group} has no field ${field}`,
+          `give only the fields ${Object.keys(fieldChecks).join(", ")}`,
+        );
+      }
+      check(`${name}: theme.${group}.${field}`, value, call);
+    }
+  }
+}
+
+/** The face of a font file: family, weight and style. */
+const faceOf = (font: FontFile): string =>
+  JSON.stringify([
+    font.family.toLowerCase(),
+    font.weight === undefined ? null : weightNumber("fonts", font.weight),
+    font.style ?? "normal",
+  ]);
+
+/** The font files of `later` added to `earlier`: for one face, the file of `later` wins. */
+function addFonts(earlier: readonly FontFile[] | undefined, later: readonly FontFile[]): readonly FontFile[] {
+  const faces = new Set(later.map(faceOf));
+  return [...(earlier ?? []).filter((font) => !faces.has(faceOf(font))), ...later];
+}
+
+/** The page colour `value` of a part that forces the mode `mode`, as the modes that it gives: a
+ * plain colour is the colour of the forced mode (the check allows it only with one). */
+const modesOf = (value: ColorPart, mode: Theme["mode"] | undefined): Partial<ColorPair> =>
+  typeof value === "string" ? { [mode === "light" ? "light" : "dark"]: value } : value;
+
+/** The parts laid over each other, in order: for each field, the last part that gives it wins.
+ * Each mode of a page colour is a field of its own: `{ dark: "#8AB4F8" }` keeps the light colour
+ * of the parts before it, and in a part that forces a mode a plain colour is the colour of that
+ * mode. The font files (`picture.fonts`) and the words (`narration.lexicon`) add up: for
+ * one family, weight and style the last file wins, and for one word the last reading. With
+ * `m.theme` first, the result is a complete theme. A video with a kit and no series:
+ * `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
+export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
+export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
+export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
+  const call = new Error("m.mergeTheme");
+  const merged: Record<string, Record<string, unknown>> = {};
+  let mode: Theme["mode"] | undefined;
+  let files: readonly FontFile[] | undefined;
+  let words: Lexicon | undefined;
+  let accent: Partial<ColorPair> | undefined;
+  for (const part of parts) {
+    checkThemePart("m.mergeTheme", part, call);
+    const { mode: forced, ...groups } = part;
+    if (forced !== undefined) mode = forced;
+    for (const [group, fields] of Object.entries(groups)) {
+      Object.assign((merged[group] ??= {}), fields);
+    }
+    if (part.page?.accent !== undefined) accent = { ...accent, ...modesOf(part.page.accent, forced) };
+    if (part.picture?.fonts !== undefined) files = addFonts(files, part.picture.fonts);
+    if (part.narration?.lexicon !== undefined) words = { ...words, ...part.narration.lexicon };
+  }
+  if (files !== undefined) Object.assign((merged["picture"] ??= {}), { fonts: files });
+  if (words !== undefined) Object.assign((merged["narration"] ??= {}), { lexicon: words });
+  if (accent !== undefined) Object.assign((merged["page"] ??= {}), { accent });
+  return mode === undefined ? merged : { mode, ...merged };
+}

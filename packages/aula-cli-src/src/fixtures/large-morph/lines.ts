@@ -1,4 +1,4 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 /** A column of `n` short white lines at `x`. */
 const column = (n: number, x: number) =>
@@ -12,17 +12,18 @@ const column = (n: number, x: number) =>
 /** One polyline of 600 points: a wave across the frame. */
 const wave = () =>
   m
-    .Polyline(
-      ...Array.from({ length: 600 }, (_, k): [number, number] => {
+    .VMobject()
+    .setPointsAsCorners(
+      Array.from({ length: 600 }, (_, k): [number, number] => {
         const x = -6 + (12 * k) / 599;
         return [x, 1.5 * Math.sin(x * 1.7)];
       }),
     )
     .setStroke("#EBB24C", { width: 3 });
 
-export default defineChapter({
+export default AulaChapter({
   id: "lines-into-a-wave",
-  heading: "Lines into a wave",
+  heading: say`Lines into a wave`,
   metaphor: "a column of lines",
   camera: "off",
   rows: () => {

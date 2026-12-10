@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import {
   checkChapter,
-  defineChapter,
-  defineProject,
+  AulaChapter,
+  AulaVideo,
   m,
   paragraph as row,
   readChapter,
@@ -17,25 +17,27 @@ import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
 import { paragraph, type ParagraphNotes } from "./index.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** The diagnostics of `check` on a one-chapter project: it runs its moves in order, and the
  * paragraph checks run then. Each is `<severity> line <n>: <message>`. `exists` says which paths
  * are files. */
 function diagnostics(
-  chapter: ReturnType<typeof defineChapter>,
+  chapter: ReturnType<typeof AulaChapter>,
   exists: (path: string) => boolean = () => true,
 ): string[] {
-  const project = defineProject({ id: "a-project", music: false, title: "A project", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] });
   const host = { frames: v8Frames, name: (file: string) => file, exists };
   const checked = checkChapter(project, 1, { host });
   return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
@@ -44,9 +46,9 @@ function diagnostics(
 /** A one-paragraph chapter: `first` starts it, then one say and the open move `note` with a
  * function. */
 const chapter = (first: Row, line: Row, note: OpenMove) =>
-  defineChapter({
+  AulaChapter({
     id: "two-squares",
-    heading: "Two squares",
+    heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
     camera: "off",
     rows: () => [
@@ -66,7 +68,7 @@ test("a paragraph with no mechanism is a warning", () => {
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
-      "warning line 63: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 65: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
@@ -89,16 +91,16 @@ test("a kit adds its own findings", () => {
   );
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [
-      "warning line 90: name the unit",
+      "warning line 92: name the unit",
     ]
   `);
 });
 
 /** A one-paragraph chapter whose one move runs `move`. */
 const onScreen = (move: (s: m.Scene) => void) =>
-  defineChapter({
+  AulaChapter({
     id: "two-squares",
-    heading: "Two squares",
+    heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
     camera: "off",
     rows: () => [
@@ -131,7 +133,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 126: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 128: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
@@ -139,15 +141,15 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
 /** The frame where each move of a one-paragraph chapter starts, drawn on a fixed clock:
  * `first` starts the paragraph, then two says, each with a move. */
 function moveStarts(first: Row): number[] {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "a-project",
     music: false,
-    title: "A project",
+    title: say`A project`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "two-squares",
-        heading: "Two squares",
+        heading: say`Two squares`,
         metaphor: "a square tiled with unit squares",
         camera: "off",
         rows: () => [
@@ -183,14 +185,14 @@ test("the method starts each move 0.1 s before its words", () => {
 
 /** The first diagnostic of reading a chapter with `rows` (no errors: undefined). */
 const firstDiagnostic = (rows: () => Row[]) => {
-  const bad = defineChapter({
+  const bad = AulaChapter({
     id: "two-squares",
-    heading: "Two squares",
+    heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
     camera: "off",
     rows,
   });
-  const project = defineProject({ id: "a-project", music: false, title: "A project", theme, chapters: [bad] });
+  const project = AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [bad] });
   const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
   return readChapter(project, 1, { host }).diagnostics[0];
 };
@@ -206,8 +208,8 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   ]);
   expect(escape?.message).toBe("paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
-  expect(escape?.location?.line).toBe(204);
+  expect(escape?.location?.line).toBe(206);
   const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(210);
+  expect(broken?.location?.line).toBe(212);
 });

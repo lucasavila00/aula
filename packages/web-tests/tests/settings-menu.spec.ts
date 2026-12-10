@@ -3,41 +3,44 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The settings menu of the player keeps each row on one line (#1026), on the isolated page of
 // `aula web examples`, which runs every voice. The narrator is a fake that answers at once, so CI
-// downloads no model. The page opens on its first video, whose project recommends aula-voice.
+// downloads no model. The page opens on its first video, whose project recommends aula-voice. The
+// values of the rows come from a kept setting: the values, their names and their tooltips are
+// tested with no browser (src/ui/ of aula-app, #1049). Only the layout needs a browser.
 
-/** The narrowest width of the page where the control bar of the player fits next to the list of
- * videos (its buttons need about 370 px, and the list is 21rem wide), and a desktop width. */
+/** The narrowest width of the page (a phone, #1039: there the menu is a bottom sheet), and a
+ * desktop width. */
 const WIDTHS = [
-  { name: "the narrowest width", viewport: { width: 800, height: 600 } },
+  { name: "the narrowest width", viewport: { width: 360, height: 740 } },
   { name: "a desktop width", viewport: { width: 1280, height: 800 } },
 ];
 
 /** The Narrator row of the open settings menu `menu`. */
 const narrator = (menu: Locator): Locator => menu.getByRole("menuitem", { name: /^Narrator/ });
 
-/** Opens the page, and waits for the splash to go: the player is ready. */
-const open = async (page: Page): Promise<void> => {
-  await fakeNarrator(page, clickBrowser);
-  await page.goto("/");
+/** Waits for the splash to go: the player is ready. */
+const ready = async (page: Page): Promise<void> => {
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
 };
 
 /** Opens the settings menu with a click. */
 const openMenu = async (page: Page): Promise<Locator> => {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   const menu = page.getByRole("menu", { name: "Settings" });
   await expect(menu).toBeVisible();
   return menu;
 };
 
-/** Picks the voice `name` (its row in the dialog of the voices), from the Narrator row. */
-const pick = async (page: Page, name: string): Promise<void> => {
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: /^Narrator/ }).click();
-  await page.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name, exact: true }).click();
+/** Opens the settings menu with a click, then its Advanced submenu (#1245): the Appearance row is
+ * there. */
+const openAdvanced = async (page: Page): Promise<Locator> => {
+  await (await openMenu(page)).getByRole("menuitem", { name: "Advanced" }).click();
+  const menu = page.getByRole("menu", { name: "Advanced" });
+  await expect(menu).toBeVisible();
+  return menu;
 };
 
 /** For each element of `selector` that shows on the page: its text, and true when it is one line
@@ -53,12 +56,12 @@ const lines = (page: Page, selector: string): Promise<[string, boolean][]> =>
       }),
   );
 
-/** Checks that each row of the open settings menu is one line: its name and its value, with the
- * same height for each row. */
-const oneLine = async (page: Page, menu: Locator): Promise<void> => {
+/** Checks that each row of the panel `panel` of the open settings menu is one line: its name and
+ * its value, with the same height for each row. */
+const oneLine = async (page: Page, menu: Locator, panel: "main" | "advanced"): Promise<void> => {
   for (const [text, single] of await lines(
     page,
-    "#settings-menu [data-panel=main] .name, #settings-menu [data-panel=main] .value",
+    `#settings-menu [data-panel=${panel}] .name, #settings-menu [data-panel=${panel}] .value`,
   ))
     expect(single, `"${text}" is one line`).toBe(true);
   const heights = await menu
@@ -69,62 +72,50 @@ const oneLine = async (page: Page, menu: Locator): Promise<void> => {
   expect(new Set(heights).size).toBe(1);
 };
 
-/** Puts the voice setting back to "Use recommended", from the Narrator row. */
-const recommended = async (page: Page): Promise<void> => {
-  await pick(page, "Use recommended (aula-voice)");
-  const menu = await openMenu(page);
-  await expect(narrator(menu)).toHaveAccessibleName("Narrator: Auto · aula-voice", { timeout: 60_000 });
-  await page.keyboard.press("Escape");
+/** At each width, each row of the settings menu and of its Advanced submenu is one line, with the
+ * value `value` in the Narrator row. */
+const eachWidth = async (page: Page, value: string): Promise<void> => {
+  for (const { name, viewport } of WIDTHS) {
+    await test.step(`at ${name}, each row of the settings menu is one line, with "${value}" in the Narrator row`, async () => {
+      await page.setViewportSize(viewport);
+      const menu = await openMenu(page);
+      await expect(narrator(menu).locator(".value")).toHaveText(value);
+      await oneLine(page, menu, "main");
+      await page.keyboard.press("Escape");
+      await oneLine(page, await openAdvanced(page), "advanced");
+      await page.keyboard.press("Escape");
+    });
+  }
 };
 
-// One page for each width and for the ellipsis (#1035): `setViewportSize` between the widths, and
-// the style of a narrow menu last, as it stays on the page.
+// One page for each value of the Narrator row: "Use recommended", then a kept voice with the
+// longest name, Elodie-Rose. The style of a narrow menu stays on the page: the ellipsis is last on
+// the first page, and the reload takes the style away.
 test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async ({
   page,
 }) => {
   const [narrowest] = WIDTHS;
   if (!narrowest) throw new Error("no width");
   await page.setViewportSize(narrowest.viewport);
-  await open(page);
-  for (const [index, { name, viewport }] of WIDTHS.entries()) {
-    await test.step(`at ${name}, each row of the settings menu is one line, with each value of the Narrator row`, async () => {
-      await page.setViewportSize(viewport);
-      // The step before forced a voice: back to "Use recommended".
-      if (index > 0) await recommended(page);
-      // "Use recommended": "Auto · <name>".
-      let menu = await openMenu(page);
-      await expect(narrator(menu)).toHaveAccessibleName("Narrator: Auto · aula-voice");
-      await expect(narrator(menu).locator(".value")).toHaveText("Auto · aula-voice");
-      await oneLine(page, menu);
-      await page.keyboard.press("Escape");
-      // A picked voice: its name. Then the voice with the longest name.
-      for (const [row, value] of [
-        ["Hugh (male)", "Hugh"],
-        ["Elodie-Rose (female)", "Elodie-Rose"],
-      ] as const) {
-        await pick(page, row);
-        menu = await openMenu(page);
-        await expect(narrator(menu)).toHaveAccessibleName(`Narrator: ${value}`, { timeout: 60_000 });
-        await expect(narrator(menu).locator(".value")).toHaveText(value);
-        await oneLine(page, menu);
-        await page.keyboard.press("Escape");
-      }
-      // The dialog of the voices: the name of each voice is one line; its description can wrap.
-      menu = await openMenu(page);
-      await narrator(menu).click();
-      await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
-      for (const [text, single] of await lines(page, ".voices .voice-name"))
-        expect(single, `"${text}" is one line`).toBe(true);
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
-    });
-  }
+  await fakeNarrator(page, clickBrowser);
+  await page.goto("/");
+  await ready(page);
+  // "Use recommended": "Auto · <name>".
+  await eachWidth(page, "Auto · aula-voice");
+  await test.step("the name of each voice in the dialog of the voices is one line; its description can wrap", async () => {
+    const menu = await openMenu(page);
+    await narrator(menu).click();
+    await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
+    for (const [text, single] of await lines(page, ".voices .voice-name"))
+      expect(single, `"${text}" is one line`).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
+  });
   await test.step("a value too long for its row ends with an ellipsis, and the name of the row has its full text", async () => {
-    await recommended(page);
     // A menu narrower than its rows: the value of the Narrator row does not fit.
     await page.addStyleTag({ content: ".settings-menu { max-width: 150px !important; min-width: 0 !important; }" });
     const menu = await openMenu(page);
-    const row = menu.getByRole("menuitem", { name: /^Narrator/ });
+    const row = narrator(menu);
     const value = row.locator(".value");
     await expect(value).toHaveText("Auto · aula-voice");
     expect(
@@ -134,7 +125,87 @@ test("each row of the settings menu is one line at each width, and a value too l
       })),
     ).toEqual({ cut: true, overflow: "ellipsis" });
     await expect(row).toHaveAccessibleName("Narrator: Auto · aula-voice");
-    await expect(row).toHaveAttribute("title", "Narrator: Auto · aula-voice");
-    await oneLine(page, menu);
+    await oneLine(page, menu, "main");
   });
+  // A kept voice: its name.
+  await page.evaluate(() => localStorage.setItem("aula.narrator", '{"_tag":"picked","narrator":"phonon/elodie-rose"}'));
+  await page.reload();
+  await ready(page);
+  await eachWidth(page, "Elodie-Rose");
+});
+
+/** The mode of the page and its background colour. */
+const pageMode = (page: Page): Promise<{ mode: string | null; background: string; scheme: string }> =>
+  page.evaluate(() => {
+    const root = document.documentElement;
+    const style = getComputedStyle(root);
+    return { mode: root.getAttribute("data-mode"), background: style.backgroundColor, scheme: style.colorScheme };
+  });
+
+/** The colour of the selected tab (the accent of the page) and of the player box. */
+const themeColors = async (page: Page): Promise<{ accent: string; stage: string }> => ({
+  accent: await page.getByRole("tab", { selected: true }).evaluate((tab) => getComputedStyle(tab).color),
+  stage: await page.locator(".player").evaluate((player) => getComputedStyle(player).backgroundColor),
+});
+
+const LIGHT = { mode: "light", background: "rgb(255, 255, 255)", scheme: "light" };
+const DARK = { mode: "dark", background: "rgb(18, 20, 23)", scheme: "dark" };
+
+// The Appearance row (#1214): Auto follows the browser's `prefers-color-scheme`, a pick keeps the
+// viewer's mode across pages, and the reset is Auto again. The page in dark has the dark tokens.
+test("the page shows in the browser's mode, and the Appearance row picks Light or Dark", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await fakeNarrator(page, clickBrowser);
+  await page.goto("/");
+  await ready(page);
+  expect(await pageMode(page)).toEqual(DARK);
+  // Auto follows a change of the browser's mode, with no reload.
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(() => pageMode(page)).toEqual(LIGHT);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(() => pageMode(page)).toEqual(DARK);
+  const menu = await openAdvanced(page);
+  const row = menu.getByRole("menuitem", { name: /^Appearance/ });
+  await expect(row).toHaveAccessibleName("Appearance: Auto · Dark");
+  await row.click();
+  await expect(page.getByRole("menuitem", { name: "Use the browser's mode (Dark)" })).toBeVisible();
+  await page.getByRole("menuitemradio", { name: "Light" }).click();
+  expect(await pageMode(page)).toEqual(LIGHT);
+  expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBe('{"mode":"light"}');
+  // The viewer's mode holds on a new page in a dark browser.
+  await page.reload();
+  await ready(page);
+  expect(await pageMode(page)).toEqual(LIGHT);
+  await openAdvanced(page);
+  await page.getByRole("menuitem", { name: "Appearance: Light" }).click();
+  await page.getByRole("menuitem", { name: "Use the browser's mode (Dark)" }).click();
+  expect(await pageMode(page)).toEqual(DARK);
+  expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBeNull();
+  // The page takes the colours of the theme of the video (#1157): the accent of the page in its
+  // mode, and the player box in the background of the picture, which does not change with the
+  // mode. The first video has the default accent, and the background of the kit (#11151B).
+  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(138, 180, 248)", stage: "rgb(17, 21, 27)" });
+  await page.goto("/light-theme/");
+  await ready(page);
+  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(240, 160, 128)", stage: "rgb(246, 241, 231)" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(180, 67, 44)", stage: "rgb(246, 241, 231)" });
+});
+
+// The splash paints in the mode of the page before the app's script runs (#1214): the browser's
+// mode, else the viewer's kept mode. The scripts of the app do not load here, so only the inline
+// script of the HTML sets the mode.
+test("the splash shows in the viewer's mode before the app's script runs", async ({ page }) => {
+  await page.route("**/*.js", (route) => route.abort());
+  await page.emulateMedia({ colorScheme: "dark" });
+  const splash = (): Promise<{ mode: string | null; background: string }> =>
+    page.evaluate(() => ({
+      mode: document.documentElement.getAttribute("data-mode"),
+      background: getComputedStyle(document.getElementById("splash") ?? document.body).backgroundColor,
+    }));
+  await page.goto("/");
+  expect(await splash()).toEqual({ mode: "dark", background: "rgb(18, 20, 23)" });
+  await page.evaluate(() => localStorage.setItem("aula.mode", '{"mode":"light"}'));
+  await page.reload();
+  expect(await splash()).toEqual({ mode: "light", background: "rgb(255, 255, 255)" });
 });

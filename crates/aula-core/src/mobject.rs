@@ -20,7 +20,7 @@
 use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::{Rc, Weak};
 
-use crate::color::{Color, WHITE};
+use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::path::Path;
 use crate::{FRAME_HEIGHT, FRAME_WIDTH};
@@ -73,12 +73,14 @@ pub enum JointType {
 }
 
 impl Default for Style {
-    /// Manim's VMobject default: a white stroke of width 4 and no fill.
+    /// Manim's VMobject default: a stroke of width 4 in the ink ([`crate::color::ink`], white
+    /// by default) and no fill.
     fn default() -> Self {
+        let ink = crate::color::ink();
         Style {
-            fill: WHITE,
+            fill: ink,
             fill_opacity: 0.0,
-            stroke: WHITE,
+            stroke: ink,
             stroke_opacity: 1.0,
             stroke_width: 4.0,
             cap: CapStyle::Auto,
@@ -536,11 +538,6 @@ impl Mob {
         self.family().into_iter().filter(|m| m.has_points()).collect()
     }
 
-    /// True when `m` is this node or one of its descendants.
-    pub fn contains(&self, m: &Mob) -> bool {
-        self.family().iter().any(|f| f == m)
-    }
-
     /// True when the node itself has points.
     pub fn has_points(&self) -> bool {
         !self.node().path.is_empty()
@@ -733,11 +730,6 @@ impl Mob {
     pub fn scale_to_fit_width(&self, width: f64) -> Mob {
         let w = self.width();
         if w > 0.0 { self.scale(width / w) } else { self.clone() }
-    }
-
-    /// Shrinks uniformly to at most `width`; never grows.
-    pub fn fit_width(&self, width: f64) -> Mob {
-        if self.width() > width { self.scale_to_fit_width(width) } else { self.clone() }
     }
 
     /// Scales uniformly to `height`.
@@ -1153,11 +1145,6 @@ impl Mob {
             m.node_mut().updaters.clear();
         }
         self.clone()
-    }
-
-    /// True when the node or a member has an updater.
-    pub fn has_updaters(&self) -> bool {
-        self.family().iter().any(|m| !m.node().updaters.is_empty())
     }
 
     /// Runs the updaters of the node, then of its children (Manim `update(dt)`); a

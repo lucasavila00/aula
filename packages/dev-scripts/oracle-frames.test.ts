@@ -23,8 +23,8 @@ import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "../aula-narration/src/node.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadIndex } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadIndex } from "../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
@@ -43,7 +43,7 @@ interface Command {
 
 /** The commands of frame `k` of `sampler`, whose scene is `info`. */
 function commands(sampler: SceneSampler, info: SceneInfo, k: number): Command[] {
-  const f = sampler.frame(k);
+  const f = sampler.frame(k, k);
   const [w, fl] = [f.words, f.floats];
   const out: Command[] = [];
   let i = f.commands;
@@ -85,6 +85,129 @@ function commands(sampler: SceneSampler, info: SceneInfo, k: number): Command[] 
     i += stroke ? 15 : 13;
   }
   return out;
+}
+
+/** The parts of a number of a frame, in `Flat.parts`. */
+const POINT = 0;
+const PAINT = 1;
+const OPACITY = 2;
+const WIDTH = 3;
+const FLAT_ERROR = [ERROR.point, ERROR.paint, ERROR.paint, ERROR.width];
+
+/** One frame as plain arrays, with the numbers of `commands` in the order of `numbers`: `form` is
+ * the op, the number of paths and the length of each path of each command; `values` are the
+ * numbers and `parts` what each one is. The arrays grow and are used again from frame to frame. */
+class Flat {
+  form = new Int32Array(1024);
+  formLength = 0;
+  values = new Float64Array(4096);
+  parts = new Uint8Array(4096);
+  length = 0;
+
+  clear(): void {
+    this.formLength = 0;
+    this.length = 0;
+  }
+
+  addForm(n: number): void {
+    if (this.formLength === this.form.length) {
+      const form = new Int32Array(this.form.length * 2);
+      form.set(this.form);
+      this.form = form;
+    }
+    this.form[this.formLength++] = n;
+  }
+
+  add(v: number, part: number): void {
+    if (this.length === this.values.length) {
+      const values = new Float64Array(this.values.length * 2);
+      values.set(this.values);
+      this.values = values;
+      const parts = new Uint8Array(this.parts.length * 2);
+      parts.set(this.parts);
+      this.parts = parts;
+    }
+    this.values[this.length] = v;
+    this.parts[this.length++] = part;
+  }
+
+  /** A copy with arrays of its own size. */
+  copy(): Flat {
+    const out = new Flat();
+    out.form = this.form.slice(0, this.formLength);
+    out.formLength = this.formLength;
+    out.values = this.values.slice(0, this.length);
+    out.parts = this.parts.slice(0, this.length);
+    out.length = this.length;
+    return out;
+  }
+}
+
+/** Frame `k` of `sampler`, whose scene is `info`, in `out`: the same numbers as `commands`, with
+ * no object for each command. */
+function flatten(sampler: SceneSampler, info: SceneInfo, k: number, out: Flat): Flat {
+  out.clear();
+  const f = sampler.frame(k, k);
+  const [w, fl] = [f.words, f.floats];
+  let i = f.commands;
+  while (i < f.commands + f.length) {
+    const op = w[i] ?? OP.CLEAR;
+    if (op === OP.CLEAR) {
+      i += 4;
+      continue;
+    }
+    if (op === OP.PICTURE) {
+      out.addForm(op);
+      out.addForm(1);
+      out.addForm(6);
+      out.add(fl[i + 8] ?? 0, PAINT);
+      out.add(0, WIDTH);
+      for (let q = i + 2; q < i + 8; q++) out.add(fl[q] ?? 0, POINT);
+      i += 9;
+      continue;
+    }
+    const [id, word] = [w[i + 1] ?? 0, w[i + 2] ?? 0];
+    const [a, b, c, d, e, g] = [
+      fl[i + 3] ?? 0,
+      fl[i + 4] ?? 0,
+      fl[i + 5] ?? 0,
+      fl[i + 6] ?? 0,
+      fl[i + 7] ?? 0,
+      fl[i + 8] ?? 0,
+    ];
+    const [words, floats, at] = id === 0 ? [w, fl, f.geometry + word] : [info.words, info.floats, word];
+    const stroke = op === OP.STROKE;
+    const count = words[at] ?? 0;
+    out.addForm(op);
+    out.addForm(count);
+    for (let q = 0; q < 4; q++) out.add(fl[i + 9 + q] ?? 0, q === 3 ? OPACITY : PAINT);
+    out.add(stroke ? (fl[i + 13] ?? 0) * Math.sqrt(Math.abs(a * d - b * c)) : 0, WIDTH);
+    let j = at + 1;
+    for (let p = 0; p < count; p++) {
+      const n = words[j] ?? 0;
+      out.addForm(2 * n);
+      j += 2;
+      for (let q = 0; q < n; q++) {
+        const [x, y] = [floats[j + 2 * q] ?? 0, floats[j + 2 * q + 1] ?? 0];
+        out.add(a * x + c * y + e, POINT);
+        out.add(b * x + d * y + g, POINT);
+      }
+      j += 2 * n;
+    }
+    i += stroke ? 15 : 13;
+  }
+  return out;
+}
+
+/** Whether two flat frames are `equal`: the same commands, paths and points, each number within
+ * its error. */
+function sameFlat(x: Flat, y: Flat): boolean {
+  if (x.formLength !== y.formLength || x.length !== y.length) return false;
+  for (let i = 0; i < x.formLength; i++) if (x.form[i] !== y.form[i]) return false;
+  for (let i = 0; i < x.length; i++) {
+    if (!(Math.abs((x.values[i] ?? 0) - (y.values[i] ?? 0)) <= (FLAT_ERROR[x.parts[i] ?? 0] ?? 0))) return false;
+  }
+  return true;
 }
 
 /** Whether two frames have the same commands, paths and points. */
@@ -246,13 +369,13 @@ function partBetween(c: Command, drawn: Command[]): boolean {
  *
  * And each command of the oracle at `k` that the scene does not draw is not drawn at `k - 1` or
  * `k + 1` either. */
-function agrees(scene: Command[], oracle: Command[][], k: number, between: boolean): boolean {
-  const at = oracle[k] ?? [];
+function agrees(scene: Command[], oracle: (k: number) => Command[] | undefined, k: number, between: boolean): boolean {
+  const at = oracle(k) ?? [];
   if (equal(scene, at)) return true;
   if (!between) return false;
-  const near = [oracle[k - 1], at, oracle[k + 1]].filter((n): n is Command[] => n !== undefined);
+  const near = [oracle(k - 1), at, oracle(k + 1)].filter((n): n is Command[] => n !== undefined);
   const paired = near.map((n) => pairs(scene, n));
-  const outer = [oracle[k - 2], oracle[k + 2]].flatMap((n) => (n === undefined ? [] : [pairs(scene, n)]));
+  const outer = [oracle(k - 2), oracle(k + 2)].flatMap((n) => (n === undefined ? [] : [pairs(scene, n)]));
   const mine = scene.every((c, i) => {
     const drawn = paired.flatMap((p) => (p[i] === undefined ? [] : [p[i]]));
     if (drawn.length === 0) return false;
@@ -274,7 +397,7 @@ function agrees(scene: Command[], oracle: Command[][], k: number, between: boole
   });
   if (!mine) return false;
   const missing = pairs(at, scene).flatMap((d, i) => (d === undefined ? [i] : []));
-  const sides = [oracle[k - 1], oracle[k + 1]].flatMap((n) => (n === undefined ? [] : [pairs(at, n)]));
+  const sides = [oracle(k - 1), oracle(k + 1)].flatMap((n) => (n === undefined ? [] : [pairs(at, n)]));
   return missing.every((i) => sides.some((p) => p[i] === undefined));
 }
 
@@ -295,7 +418,7 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 test("each chapter of the examples draws the frames of the oracle", { timeout: 900_000 }, async () => {
   // The videos of examples/index.ts, drafts too.
   const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
-  const projects = seriesVideos(root).videos.map((video) => video.project);
+  const projects = seriesVideos(root).videos.map((video) => video.video);
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();
   const problems: string[] = [];
@@ -312,9 +435,26 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
       using other = sampler.load(kept);
       const [info, oracleInfo] = [sceneInfo(drawn), sceneInfo(kept)];
       expect(info.frames).toBe(oracleInfo.frames);
-      const oracle = Array.from({ length: oracleInfo.frames }, (_, k) => commands(other, oracleInfo, k));
+      // Most frames are equal: the test compares them as flat arrays, and makes the commands
+      // (`agrees`) only for a frame that is not equal and for the oracle frames around it.
+      const flat = new Flat();
+      const oracleFlat = Array.from({ length: oracleInfo.frames }, (_, k) =>
+        flatten(other, oracleInfo, k, flat).copy(),
+      );
+      const oracleCommands = new Map<number, Command[]>();
+      const oracle = (k: number): Command[] | undefined => {
+        if (k < 0 || k >= oracleInfo.frames) return undefined;
+        let found = oracleCommands.get(k);
+        if (found === undefined) {
+          found = commands(other, oracleInfo, k);
+          oracleCommands.set(k, found);
+        }
+        return found;
+      };
       const between = betweenTapeFrames(kept);
       for (let k = 0; k < info.frames; k++) {
+        const at = oracleFlat[k];
+        if (at !== undefined && sameFlat(flatten(one, info, k, flat), at)) continue;
         if (!agrees(commands(one, info, k), oracle, k, between.has(k))) {
           problems.push(`${project.id} chapter ${String(index)} frame ${String(k)}`);
         }

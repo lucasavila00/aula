@@ -1,24 +1,28 @@
 #!/usr/bin/env node
-// `aula`: storyboard-first narrated aula videos. Every command except `tokens` takes a folder
-// argument (the root), and reads its `index.ts`: a video or a series. Pass `.` for the current
-// folder. This entry point builds the capabilities once
+// `aula`: storyboard-first narrated aula videos. Every command takes a folder argument (the
+// root), and reads its `index.ts`: a video or a series (`tokens` takes it only to read the
+// texts with the lexicon of the video). Pass `.` for the current folder. This entry point builds the capabilities once
 // and runs one command.
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
+import module from "node:module";
 import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import { relative } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-import { Capabilities } from "@beff/diy";
-import { assetCache } from "@beff/aula-narration/node";
-import { type PoolCapability, poolSize } from "@beff/aula-project/pool";
+import type { AulaVideo } from "@beff/aula";
+import type { PoolCapability } from "@beff/aula-video/pool";
 
 import type {
   ClockCapability,
+  CueGroupCapability,
+  CueTimesCapability,
   EnvCapability,
+  FreeMemoryCapability,
   FsCapability,
   HostedFilesCapability,
   LogCapability,
@@ -28,13 +32,33 @@ import type {
   RenderCapability,
   SpawnCapability,
   ThreadCapability,
+  TimerCapability,
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
-import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
-import { createRender } from "./render.ts";
-import { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
-import { createTokens } from "./tokens.ts";
+import type { Args } from "./args.ts";
+
+// Node's compile cache (its code cache, and the code of the TypeScript files without their
+// types), kept between runs in NODE_COMPILE_CACHE, or in node-compile-cache in the temp folder.
+// Node compiles the modules of the static imports before any line of this file runs, so the
+// other modules are imported below, after the call. A worker thread starts with a copy of
+// process.env: the variable turns the cache on in the workers of the pool too.
+process.env.NODE_COMPILE_CACHE ??= join(os.tmpdir(), "node-compile-cache");
+module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
+
+const { Capabilities } = await import("@beff/diy");
+const { assetCache, keptCueTimes, timeEachCue } = await import("@beff/aula-narration/node");
+const { poolSize } = await import("@beff/aula-video/pool");
+const { LOW_PRIORITY, nodePool, physicalCores, WORKER_MEMORY } = await import("./pool-node.ts");
+
+// aula runs at a low priority (nice 10, #1221), so the desktop and the other programs stay
+// responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
+// process that already runs at a lower priority keeps it.
+if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
+const { createRender } = await import("./render.ts");
+const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } =
+  await import("./aula-voice.ts");
+const { createTokens } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
 // finishes and writes its files. Its later output goes nowhere.
@@ -42,8 +66,7 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
 
-/** The size of the worker pool, and the jobs at once of a series check: one for each core that
- * this process may use, and not more than the free memory holds (`poolSize`). */
+/** The size of the worker pool: one for each core that this process may use, and not more than the free memory holds (`poolSize`). */
 function workers(): number {
   const available = os.availableParallelism();
   const cpuinfo = existsSync("/proc/cpuinfo") ? readFileSync("/proc/cpuinfo", "utf8") : "";
@@ -52,7 +75,11 @@ function workers(): number {
 }
 
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
-  clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
+  clock: {
+    now: () => performance.now(),
+    timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+    pause: () => new Promise((done) => setImmediate(done)),
+  },
   env: { variables: process.env, temp: os.tmpdir(), parallelism: workers() },
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
@@ -64,17 +91,24 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 });
 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
-const { host, loadIndex } = await import("./project.ts");
-const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } =
-  await import("./run.ts");
+const { host, loadIndex } = await import("./video.ts");
+const { commandLine } = await import("./args.ts");
+const { checkOptions, folderArgs, run, siteOptions, webOptions } = await import("./run.ts");
 
-// The worker pool of this process: up to one worker thread for each core, started by need.
-// The cues of the narration and the chapters of a render are its tasks, and so are the projects of
-// a series check. It closes when the command ends, also after an error (`await using`).
+// The worker pool of this process: up to one worker thread for each core, started by need, each
+// one only when the free memory holds it now.
+// The cues of the narration and the chapters of a render are its tasks. It closes when the command ends, also after an error (`await using`).
 await using workerPool = nodePool(
   Capabilities.extend(
     base,
-    Capabilities.create<ThreadCapability>({ thread: (entry, options) => new Worker(entry, options) }),
+    Capabilities.create<FreeMemoryCapability | ThreadCapability | TimerCapability>({
+      thread: (entry, options) => new Worker(entry, options),
+      freeMemory: () => os.freemem(),
+      timer: (seconds, then) => {
+        const timeout = setTimeout(then, seconds * 1000);
+        return { [Symbol.dispose]: () => clearTimeout(timeout) };
+      },
+    }),
   ),
   base.env.parallelism,
 );
@@ -84,13 +118,31 @@ const render = createRender(pool);
 // cache (`AULA_CACHE`, or ~/.cache/aula/assets), and each worker loads a voice on its first cue of
 // that voice.
 const cache = assetCache(process.env, os.homedir());
-const narrator = pooledNarrators(Capabilities.extend(base, pool), fetch, cache);
+// The result of timing each cue, kept between runs of one aula install: in
+// node_modules/.cache/aula/cues of the install (this file is under its node_modules folder). A
+// source checkout of aula (this file is not under node_modules) keeps nothing: its code changes
+// under the same install.
+const here = fileURLToPath(import.meta.url);
+const install = here.indexOf(`${sep}node_modules${sep}`);
+const { cliVersion } = await import("./package.ts");
+const cueTimes = Capabilities.create<CueTimesCapability>({
+  cueTimes:
+    install < 0
+      ? timeEachCue
+      : keptCueTimes(
+          base,
+          join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
+          await cliVersion(base),
+        ),
+});
+const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(
     pool,
-    Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+    Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability | RenderCapability>({
       narrator,
+      cueGroup: () => narrator.group(),
       render,
       music: musicStemSamples(base, fetch, cache),
     }),
@@ -98,18 +150,24 @@ const capabilities = Capabilities.extend(
 );
 
 /** The commands that narrate (or time the narration): their first tasks are cues. */
-const NARRATES = new Set(["check", "site", "preview", "export", "script", "timeline"]);
+const NARRATES = new Set(["check", "site", "preview", "export", "timeline"]);
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
 
 async function main(argv: readonly string[]): Promise<number> {
-  const [command, ...rest] = argv;
-  if (command === undefined || isHelp(command)) {
-    capabilities.log.out(USAGE);
+  const line = commandLine(argv);
+  if (line.kind === "print") {
+    // With no command, the list of the commands is an error: a call with nothing to do.
+    if (line.error) capabilities.log.err(line.text);
+    else capabilities.log.out(line.text);
+    return line.error ? 1 : 0;
+  }
+  if (line.kind === "version") {
+    capabilities.log.out(await cliVersion(capabilities));
     return 0;
   }
-  const args = parse(rest, optionsOf(command));
+  const { command, args } = line;
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
   if (NARRATES.has(command)) narrator.warm();
   if (command === "web") {
@@ -127,9 +185,9 @@ async function main(argv: readonly string[]): Promise<number> {
         watch: (folder, changed) => {
           // A folder that is not there is not watched.
           if (!existsSync(folder)) return { close: () => undefined };
-          const watcher = watch(folder, () => changed());
+          const watcher = watch(folder, (_event, file) => changed(file === null ? folder : join(folder, file)));
           // The folder went away: any of its modules may have changed.
-          watcher.on("error", () => changed());
+          watcher.on("error", () => changed(folder));
           return watcher;
         },
       },
@@ -152,38 +210,46 @@ async function main(argv: readonly string[]): Promise<number> {
       options.only,
       options.json,
       options.includeDrafts,
-      capabilities.pool,
       options.voice,
     ))
       ? 0
       : 1;
   }
   if (command === "tokens") {
-    const { tokens, tokensArgs } = await import("./commands.ts");
-    tokensArgs(args.positional);
-    const tokensOf = createTokens();
+    const { tokens } = await import("./commands.ts");
+    // With a folder, the texts are read with the lexicon of its video: a test of a reading.
+    const [folder] = args.positional;
+    const lexicon =
+      folder === undefined ? {} : (await pickVideo(args, command, resolve(cwd, folder), [])).theme.narration.lexicon;
+    const tokensOf = createTokens(lexicon);
     return (await tokens(capabilities, tokensOf, createInterface({ input: process.stdin, crlfDelay: Infinity })))
       ? 0
       : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
-  const { folder: root, rest: after } = folderArgs(cwd, command, args);
-  const only = command === "preview" ? after.slice(1) : command === "timeline" || command === "script" ? after : [];
-  const { isSeriesDefinition, seriesVideos } = await import("@beff/aula-core");
-  const { oneVideo } = await import("@beff/aula-project");
+  const { folder: root, rest: after } = folderArgs(cwd, args);
+  const only = command === "preview" ? after.slice(1) : command === "timeline" ? after : [];
+  const picked = await pickVideo(args, command, root, only);
+  return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;
+}
+
+/** The one video of a command: the video of the folder `root`, or `--video <id>` of its series.
+ * `only` are the chapter ids whose code loads. */
+async function pickVideo(args: Args, command: string, root: string, only: readonly string[]): Promise<AulaVideo> {
+  const { isAulaSeries, seriesVideos } = await import("@beff/aula-core");
+  const { oneVideo } = await import("@beff/aula-video");
   const entry = await loadIndex(capabilities, cwd, root, only);
   const video = args.values.get("--video");
-  const { project } = oneVideo(
-    seriesVideos(entry).videos.map((each) => ({ ...each, id: each.project.id, draft: each.project.draft })),
+  return oneVideo(
+    seriesVideos(entry).videos.map((each) => ({ ...each, id: each.video.id, draft: each.video.draft })),
     {
       command,
       folder: relative(cwd, root) || ".",
-      series: isSeriesDefinition(entry),
+      series: isAulaSeries(entry),
       video: video === undefined ? undefined : String(video),
       includeDrafts: args.flags.has("--include-drafts"),
     },
-  );
-  return (await run(capabilities, cwd, command, project, after, args.flags, args.values)) ? 0 : 1;
+  ).video;
 }
 
 try {

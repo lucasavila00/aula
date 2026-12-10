@@ -20,14 +20,14 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { loadEngine } from "@beff/aula-core/run";
-import { narrationScript } from "@beff/aula-core/text";
+import { LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { joinChapter, loadMusicBed, musicSpans, pickBed, type Speech } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../aula-video/src/node.ts";
 import { bandLevels, loudness, truePeak } from "./loudness.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -59,7 +59,7 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await loadEngine();
-    const project = await loadProject(capabilities, (url) => import(url), ROOT, PROJECT);
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT);
     if (project.music === false) throw new Error("project 01 has no music");
     const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
@@ -79,7 +79,14 @@ test(
     const up = full.subarray(2 * rate);
 
     const spans = musicSpans(timeline).toSorted((a, b) => a.start - b.start);
-    const speech = spans.filter((span) => span.kind === "speech");
+    // The sound of each speech: its span without its two margins (`LEAD_MARGIN` before its first
+    // sound and `TRAIL_MARGIN` after its last sound). The bed ducks under the margins too, but they
+    // are not voice.
+    const lead = Math.round(LEAD_MARGIN * rate);
+    const trail = Math.round(TRAIL_MARGIN * rate);
+    const speech = spans
+      .filter((span) => span.kind === "speech")
+      .map((span) => ({ start: span.start + lead, end: span.end - trail }));
     const voice = loudness(inside(samples, speech), rate);
     const under = voice - loudness(inside(music, speech), rate);
     const pause = voice - loudness(up, rate);
@@ -109,8 +116,8 @@ test(
       `music-level: duck after the heading ${afterHeading.toFixed(1)} dB, in the pauses (median of ${String(between.length)}) ${median.toFixed(1)} dB`,
     );
 
-    using mixer = bed.mixer(timeline, 1, 3);
-    const mixed = mixer.mix([{ at: 0, samples }]);
+    using mixer = bed.mixer(timeline, 1, 3, 24_000);
+    const mixed = mixer.mix([{ at: 0, samples }], 1);
     const peak = truePeak(mixed);
     console.log(`music-level: true peak ${peak.toFixed(2)} dBTP`);
 

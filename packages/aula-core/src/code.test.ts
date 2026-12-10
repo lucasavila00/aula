@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "./index.ts";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "./index.ts";
 import { v8Frames } from "./run.ts";
 
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
@@ -44,7 +44,9 @@ test("a line is a part that moves and fades alone", () => {
   const line = code.codeLines.submobjects[3];
   if (line === undefined) throw new Error("no line 4");
   const before = code.codeLines.submobjects[2]?.getCenter();
-  m.settle(line.animate.setOpacity(0.2).shift(m.RIGHT));
+  const dim = line.animate.setOpacity(0.2).shift(m.RIGHT);
+  dim.begin();
+  dim.finish();
   expect(line.getFillOpacity()).toBeCloseTo(0.2, 9);
   expect(code.codeLines.submobjects[2]?.getCenter()).toEqual(before);
 });
@@ -66,9 +68,9 @@ test("the light style, the window and the options of the panel and the text", ()
 
 test("a language with no grammar is an error at the Code call", () => {
   let call: Error | undefined;
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "code",
-    heading: "Code",
+    heading: say`Code`,
     metaphor: "a listing",
     camera: "off",
     rows: () => {
@@ -79,11 +81,11 @@ test("a language with no grammar is an error at the Code call", () => {
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
-  const project = defineProject({
+  const project = AulaVideo({
     id: "code",
     music: false,
-    title: "Code",
-    theme: { ...theme, ...sizes },
+    title: say`Code`,
+    theme: { picture: { ...theme, ...sizes } },
     chapters: [chapter],
   });
   const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };

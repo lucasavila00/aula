@@ -31,7 +31,7 @@ import {
   TAU,
   UP,
   VGroup,
-  WHITE,
+  ink,
   animationList,
   circleFrames,
   animations,
@@ -774,7 +774,7 @@ export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animati
 
 /** The options of DrawBorderThenFill (Manim's keyword arguments). */
 export type DrawBorderThenFillOptions = AnimationOptions & {
-  /** The width of every outline. Without it, an outline has the stroke width of its part. */
+  /** The width of every outline: 2 by default, as in Manim. */
   strokeWidth?: number;
   /** The colour of every outline. Without it, the stroke colour of the part (or its colour). */
   strokeColor?: Color;
@@ -862,8 +862,9 @@ export function Write(
   a.reverse = reverse;
   return a;
 }
-/** `Write` backwards, then removed (Manim `Unwrite`). With `reverse` (the default) the last
- * part is erased first. */
+/** `Write` backwards (Manim `Unwrite`). With `reverse` (the default) the last part is erased
+ * first and the mobject is removed at the end. With `reverse: false`, the mobject stays on the
+ * scene with no points, as in Manim. */
 export function Unwrite(
   vmobject: Mobject,
   opts: AnimationOptions & { reverse?: boolean } = {},
@@ -873,7 +874,7 @@ export function Unwrite(
   const a = engineAnimation(DrawBorderThenFillAnimation, engine.unwrite(raw(vmobject), reverse), vmobject, rest, {
     rate: linear,
     lagRatio: Math.min(4 / Math.max(1, parts), 0.2),
-    remover: true,
+    remover: reverse,
   });
   a.strokeWidth = 1;
   a.reverse = reverse;
@@ -1725,7 +1726,7 @@ class RotatingAnimation extends Animation {
     const m = this.mobject;
     const start = this.startingMobject;
     if (m === undefined || start === undefined) return;
-    m.becomePointsOf(start);
+    m.become(start);
     m.rotate(this.rateFunc(alpha) * this.angle, { aboutPoint: aboutOf(m, this.about) });
   }
 }
@@ -2001,20 +2002,15 @@ export function Add(...args: (Mobject | AnimationOptions)[]): Animation {
   return new Animation(mob, { runTime: 0, introducer: true, ...o });
 }
 
-/** Plays animations to their end at once, off stage (not in Manim). */
-export function settle(...items: Animations[]): void {
-  engine.settle(animations("settle", items));
-}
-
 // --- matching parts -------------------------------------------------------------------
 
 /** The options of TransformMatchingTex and TransformMatchingShapes (Manim's keyword arguments). */
 export type TransformMatchingOptions = TransformOptions & {
   /** The parts with no match morph into each other, as one group, instead of fading. */
   transformMismatches?: boolean;
-  /** The parts with no match `FadeTransform` into each other, as one group. */
+  /** The parts with no match `FadeTransformPieces` into each other. */
   fadeTransformMismatches?: boolean;
-  /** A source key and the target key that it matches. */
+  /** A source key and a target key whose parts `FadeTransformPieces` into each other. */
   keyMap?: Readonly<Record<string, string>>;
 };
 
@@ -2063,20 +2059,21 @@ function mismatchMode(o: TransformMatchingOptions): "fade" | "transform" | "fade
   return o.fadeTransformMismatches === true ? "fade-transform" : "fade";
 }
 
-/** Parts with the same LaTeX morph into each other, the others fade; at the end
- * `targetMobject` takes the place of `mobject` (Manim `TransformMatchingTex`). */
+/** All the parts with one LaTeX morph, as one group, into the parts with that LaTeX; the
+ * others fade, and the source ones move toward the target ones; at the end `targetMobject`
+ * takes the place of `mobject` (Manim `TransformMatchingTex`). */
 export function TransformMatchingTex(
   mobject: MathTexMobject,
   targetMobject: MathTexMobject,
   opts: TransformMatchingOptions = {},
 ): TransformMatchingAnimation {
   const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap = {}, ...rest } = opts;
-  const keys = mobject.texStrings.map((k) => keyMap[k] ?? k);
   const handle = engine.transformMatching(
     raw(mobject),
     raw(targetMobject),
-    keys,
+    [...mobject.texStrings],
     [...targetMobject.texStrings],
+    Object.entries(keyMap),
     mismatchMode(opts),
   );
   const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest);
@@ -2086,8 +2083,8 @@ export function TransformMatchingTex(
   a.pathArc = rest.pathArc ?? 0;
   return a;
 }
-/** Parts with the same shape (the same points after each is centred and scaled to height 1)
- * morph into each other, the others fade; at the end `targetMobject` takes the place of
+/** All the parts with one shape (the same points after each is centred and scaled to height
+ * 1) morph, as one group, into the parts with that shape; the others fade; at the end `targetMobject` takes the place of
  * `mobject` (Manim `TransformMatchingShapes`). */
 export function TransformMatchingShapes(
   mobject: Mobject,
@@ -2356,7 +2353,7 @@ export function TracedPath(
   tracedPointFunc: () => Point,
   opts: { strokeWidth?: number; strokeColor?: Color; dissipatingTime?: number } = {},
 ): TracedPathMobject {
-  const { strokeWidth = 2, strokeColor = WHITE, dissipatingTime } = opts;
+  const { strokeWidth = 2, strokeColor = ink(), dissipatingTime } = opts;
   const start = Line(tracedPointFunc(), tracedPointFunc()).setStroke(strokeColor, { width: strokeWidth });
   const path = new TracedPathMobject(raw(start).copy());
   path.setPoints([]);

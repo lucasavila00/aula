@@ -1,9 +1,9 @@
 // The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG files,
-// contact sheets, and the chapter videos of `aula export`. Each chapter is one task on the worker
-// pool (render-task.ts), so that chapters render in parallel.
+// contact sheets, and the chapter videos of `aula export`. Each contact sheet and each chapter video
+// is one task on the worker pool (render-task.ts), so that they render in parallel.
 
 import type { Capabilities } from "@beff/diy";
-import type { PoolCapability } from "@beff/aula-project/pool";
+import type { PoolCapability } from "@beff/aula-video/pool";
 
 import type { RenderLike } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";

@@ -178,7 +178,9 @@ impl Keying {
 }
 
 /// The error that [`prune`] allows, in the unit of each property. A path point, a position and a
-/// stroke width are in pixels.
+/// stroke width are in pixels. A key keeps a number in pixels to 0.001 px ([`r3`]), as the
+/// outlines: the error of a pruned key is measured from the rounded numbers, so a coarser
+/// rounding would add to it (#1148).
 pub(crate) const POINT_ERROR: f64 = 0.01;
 /// A scale is in percent: 0.001 % of a 1280 px frame is 0.013 px.
 pub(crate) const SCALE_ERROR: f64 = 0.001;

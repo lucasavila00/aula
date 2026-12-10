@@ -3,25 +3,33 @@
 // the scene's foreground, replace, clear and updaters.
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { KIND, LAYER, SLOT, sceneInfo, sceneLayers } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Draws a chapter with `move` as its one move, and gives its scene. */
 function runMove(move: (s: m.Scene) => void): Uint8Array {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = defineProject({ id: "methods", music: false, title: "Methods", theme, chapters: [], card: move });
+  const project = AulaVideo({
+    id: "methods",
+    music: false,
+    title: say`Methods`,
+    theme: m.mergeTheme(theme, { picture: { card: move } }),
+    chapters: [],
+  });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
@@ -303,7 +311,7 @@ test("colours: setColor of the node only, gradients, fadeTo, getColor, interpola
   const gradient = g.submobjects.map((x) => x.getColor());
   const parent = m.Square().add(m.Circle());
   parent.setColor("#00FF00", { family: false });
-  const own = [parent.getColor(), parent[0]?.getColor()];
+  const own = [parent.getColor(), parent[1]?.getColor()];
   const faded = m.Square({ color: "#000000" }).fadeTo("#FFFFFF", 0.5).getColor();
   const mixed = m.Square().interpolateColor(m.Square({ color: "#FF0000" }), m.Square({ color: "#0000FF" }), 0.5);
   const radial = m.VGroup(m.Dot([0, 0]), m.Dot([2, 0])).setColorsByRadialGradient({ center: [0, 0], radius: 2 });

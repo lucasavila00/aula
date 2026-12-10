@@ -16,8 +16,9 @@
 //    word, read alone, is aligned to these phonemes (`timesOfWords`), so each word gets a start and
 //    an end. These times are for the captions only.
 // 5. The audio of each sentence goes to the one path of every voice (`pacedSpeech` of pace.ts): it
-//    is cut to its sound (the -40 dBFS level scan), and the sentences go one after the other with
-//    the set pause between them. Phonon does the same, so the pauses are the same for each voice.
+//    is cut to its sound (the -40 dBFS level scan) with a fixed margin on each side, and the
+//    sentences go one after the other with the set pause between them. Phonon does the same, so
+//    the pauses are the same for each voice.
 //
 // The narrator takes the words of a cue as the engine splits them (`ScriptCue.words`), joins the
 // words of each sentence with one space, and phonemizes each sentence in context. It gives the
@@ -75,6 +76,8 @@ export interface Timing {
   spoken?: number;
   /** The G2P of this cue when `tryTime` built it: the notes of `aula check` take this value. */
   cue?: CuePhonemes;
+  /** The start of the samples of each sentence (`Speech.sentences`). Null for an estimate. */
+  sentences: number[] | null;
 }
 
 /** Why `layout` / `tryTimeAulaVoice` refused a cue: no phonemes, or phonemes with no sound. */
@@ -171,6 +174,8 @@ interface LaidOut {
   words: WordTime[];
   /** The number of words of the phonemes that the model speaks (`spokenWords`). */
   spoken: number;
+  /** The start of the samples of each sentence in seconds (`Speech.sentences`). */
+  sentences: number[];
   cue?: CuePhonemes;
 }
 
@@ -255,6 +260,7 @@ async function layout(
     right: {
       samples: paced.samples,
       words: paced.words ?? [],
+      sentences: paced.begins.map((begin) => begin / SAMPLE_RATE),
       spoken: sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0),
       ...(cue === undefined ? {} : { cue }),
     },
@@ -269,8 +275,8 @@ export async function speakAulaVoice(
 ): Promise<Speech> {
   const laid = await layout(unusedRunStorage(), parts, given, pace, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, given.join(" "));
-  const { samples, words, spoken } = laid.right;
-  return { samples, sampleRate: SAMPLE_RATE, words, spoken };
+  const { samples, words, spoken, sentences } = laid.right;
+  return { samples, sampleRate: SAMPLE_RATE, words, spoken, sentences };
 }
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound. It
@@ -285,9 +291,16 @@ export async function tryTimeAulaVoice(
 ): Promise<Either<NoSpokenKind, Timing>> {
   const laid = await layout(capabilities, parts, given, pace, true);
   if (laid._tag === "Left") return laid;
-  const { samples, words, spoken, cue } = laid.right;
+  const { samples, words, spoken, cue, sentences } = laid.right;
   return {
     _tag: "Right",
-    right: { samples: samples.length, sampleRate: SAMPLE_RATE, words, spoken, ...(cue === undefined ? {} : { cue }) },
+    right: {
+      samples: samples.length,
+      sampleRate: SAMPLE_RATE,
+      words,
+      spoken,
+      sentences,
+      ...(cue === undefined ? {} : { cue }),
+    },
   };
 }

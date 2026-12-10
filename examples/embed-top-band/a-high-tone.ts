@@ -1,8 +1,9 @@
-import { m, defineChapter, embed, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, embed, paragraph, say, show } from "@beff/aula";
+import tone from "./samples/tone-16k.wav";
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-high-tone",
-  heading: "A high tone",
+  heading: say`A high tone`,
   metaphor: "a square that waits while a high tone plays.",
   camera: "off",
   rows: () => {
@@ -15,7 +16,7 @@ export default defineChapter({
         s.play(m.FadeIn(square));
       }),
       say`A high tone plays now.`,
-      embed`the square stays while a high tone plays`("samples/tone-16k.wav"),
+      embed`the square stays while a high tone plays`(tone),
       say`The tone is over.`,
     ];
   },

@@ -6,8 +6,8 @@
 
 /* The page's own rules, under Tailwind's utilities. */
 @layer components {
-  /* The one token set (#987): every color, radius and spacing below comes from here. The page is
-   * light and the player is dark. The contrast of each pair is on WCAG 2.2 AA: text 4.5:1 or more;
+  /* The token set (#987): every color, radius and spacing below comes from here. The page is
+   * light here, and dark under `data-mode="dark"` (below); the player is dark in both. The contrast of each pair is on WCAG 2.2 AA: text 4.5:1 or more;
    * icons, the seek track, the chapter gaps and the focus ring 3:1 or more. */
   :root {
     /* page */
@@ -16,15 +16,24 @@
     --aula-page-fg-2: #5f6368; /* 6.05:1: labels, numbers, build tag */
     --aula-page-line: #e5e5ea;
     --aula-page-hover: #f2f2f7;
-    --aula-accent: #0b57d0; /* 6.39:1 */
-    --aula-accent-soft: #e8f0fe;
+    /* The accent: the default of `theme.page.accent`; the UI sets the accent of the theme of the
+     * video in the mode of the page (#1157). The soft accent (the chosen row) is 12% of the accent
+     * on the page: `aula check` (`accent-contrast`) asks 4.5:1 for the accent on both. */
+    --aula-accent: #0b57d0; /* 6.39:1; 5.3:1 on accent-soft */
+    --aula-accent-soft: color-mix(in srgb, var(--aula-accent) 12%, var(--aula-page-bg));
     /* player */
+    /* The player box: the default `theme.picture.background`; the UI sets the one of the theme of
+     * the video (#1157), so the bars around the picture have its colour. */
     --aula-stage: #0f1318;
     --aula-bar: #000;
     --aula-fg: #fff; /* 21:1 on the bar */
     --aula-fg-2: #b8bcc4; /* 11:1 on the bar: time, values in the menu */
-    --aula-track: #5b6170; /* 3.39:1 on the bar */
-    --aula-ready: #9aa0ab; /* 7.6:1 on the bar: the ready parts of the seek bar */
+    /* The backdrop of the control bar, over the picture: the colours of the bar keep their
+     * contrast on it whatever the background of the picture of the theme is (#1157). The ratios of
+     * the bar are on it, over a white picture (its lightest) and over a black one. */
+    --aula-scrim: #000000e6;
+    --aula-track: #636978; /* 3.18:1 on the scrim over white, 3.82:1 over black */
+    --aula-ready: #9aa0ab; /* 6.66:1 on the scrim over white: the ready parts of the seek bar */
     --aula-menu: #1f232a;
     --aula-menu-hover: #2e333c;
     --aula-caption-bg: #000000c7;
@@ -39,16 +48,43 @@
     --aula-space-2: 8px;
     --aula-space-3: 12px;
     --aula-space-4: 16px;
-    --aula-control: 40px;
+    --aula-space-6: 24px;
+    /* The size of each button of the player, and the least height of each row of the menu, of the
+     * voice dialog and of the lists: 44 px for touch, 40 px in the wide layout (#1039). */
+    --aula-control: 44px;
+    /* The height of the row that takes the pointers of the seek bar, and of its head. */
+    --aula-seek-row: 32px;
+    --aula-seek-head: 16px;
+    /* The height of the control bar over the picture. */
+    --aula-bar-height: calc(var(--aula-seek-row) + var(--aula-control) + var(--aula-space-2));
+    /* The space at the sides of the text of the page, with the safe areas of a phone. */
+    --aula-inset-left: env(safe-area-inset-left, 0px);
+    --aula-inset-right: env(safe-area-inset-right, 0px);
+    --aula-inset-bottom: env(safe-area-inset-bottom, 0px);
+    --aula-gutter-left: calc(var(--aula-space-4) + var(--aula-inset-left));
+    --aula-gutter-right: calc(var(--aula-space-4) + var(--aula-inset-right));
 
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: var(--aula-page-fg);
     background: var(--aula-page-bg);
+    color-scheme: light;
+  }
+  /* The page in the dark mode (#1214): the UI sets `data-mode` from the Appearance setting, or
+   * from the mode that the video forces. The player keeps its tokens. The same pairs as the light
+   * set are on WCAG 2.2 AA. */
+  :root[data-mode="dark"] {
+    --aula-page-bg: #121417;
+    --aula-page-fg: #e8eaed; /* 15.3:1 */
+    --aula-page-fg-2: #9aa0a6; /* 6.99:1: labels, numbers, build tag */
+    --aula-page-line: #2a2e35;
+    --aula-page-hover: #1e2228;
+    --aula-accent: #8ab4f8; /* 8.76:1; 7.1:1 on accent-soft */
+    --aula-error: #f2b8b5; /* 10.8:1: #b3261e is 2.8:1 here */
+    color-scheme: dark;
   }
   body {
     margin: 0;
-    display: flex;
-    height: 100vh;
+    min-height: 100dvh;
   }
   [hidden] {
     display: none !important;
@@ -62,37 +98,342 @@
   .player :focus-visible {
     outline-color: var(--aula-focus);
   }
-  nav {
+
+  /* The page (#1039, #1202, #1204): no header; each layout has four parts in this order: the
+   * player, the title block (and the error), the tab bar, and the panel of the selected tab. Only
+   * the layout changes with the width:
+   * - narrow (< 600 px): one column, edge to edge; the player sticks to the top in portrait;
+   * - medium (600 px to 1099 px): one column, centered, as wide as the player;
+   * - wide (1100 px or more): the player alone in its column, as high as the viewport, and a side
+   *   column of 360 px, as high as the viewport, with the other parts;
+   * - short (landscape, 500 px high or less): the player fills the viewport, on top of the layout
+   *   of the width.
+   * The panel is the one box with its own scroll: it fills the height that is left, 240 px or
+   * more, so the page scrolls only when the viewport is too short for that. The player takes all
+   * the height that it can: `--aula-ratio` (view.ts: the size of the scene) gives its width. */
+  main {
+    --aula-ratio: 16 / 9;
+    --aula-column: min(100% - 48px, (100dvh - var(--aula-space-4)) * var(--aula-ratio));
     display: flex;
     flex-direction: column;
-    width: 21rem;
-    flex: none;
-    overflow-y: auto;
-    border-right: 1px solid var(--aula-page-line);
+    box-sizing: border-box;
+    min-height: 100dvh;
   }
-  nav > * {
-    flex: none;
+  main > :not(.player) {
+    box-sizing: border-box;
+    padding-left: var(--aula-gutter-left);
+    padding-right: var(--aula-gutter-right);
   }
-  nav h1 {
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+  @media (width >= 600px) {
+    main {
+      padding-top: var(--aula-space-4);
+    }
+    main > * {
+      width: var(--aula-column);
+      margin-left: auto;
+      margin-right: auto;
+    }
+    main > :not(.player) {
+      padding-left: 0;
+      padding-right: 0;
+    }
+  }
+  @media (width >= 1100px) {
+    :root {
+      --aula-control: 40px;
+      --aula-seek-row: 16px;
+      --aula-seek-head: 12px;
+    }
+    main {
+      --aula-column: min(100% - 24px, 100dvh * var(--aula-ratio));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      min-height: 100dvh;
+      padding-top: 0;
+    }
+    /* The player alone in its column, centred, with the page around it. The page does not
+     * scroll: only the panel does. */
+    main > .player {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: center;
+    }
+    main > .side {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: 0;
+      width: auto;
+      height: 100dvh;
+      box-sizing: border-box;
+      overflow: hidden;
+      padding: var(--aula-space-2) calc(var(--aula-space-2) + var(--aula-inset-right)) var(--aula-space-4)
+        var(--aula-space-2);
+      margin: 0;
+      border-left: 1px solid var(--aula-page-line);
+    }
+  }
+  @media (width >= 1100px) {
+    .side .title-block {
+      padding: 0 var(--aula-space-3);
+    }
+  }
+  /* The title block (#1260): the title of the video, then how to watch it (the view switch). The
+   * playlist box under it has the level of the series, and the tab row under that the parts of
+   * the video. */
+  .title-block .video-title {
+    margin: var(--aula-space-3) 0 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .video-meta {
     color: var(--aula-page-fg-2);
-    margin: var(--aula-space-4);
   }
-  /* The videos: an ordered list. The page writes the numbers, so the list has no markers. */
-  nav ol {
+  .video-meta:empty {
+    display: none;
+  }
+  /* The playlist box (#1260): the level of the series in a box of its own, under the title block.
+   * Its header is the button that opens it: the name of the series in bold, the sections and the
+   * place muted, and a chevron that turns while it is open. Open, the list of videos is in the
+   * box under the header, with its own scroll. */
+  /* It keeps its height in the side column, a flex column: the list scrolls in it, and the panel
+   * of the tabs takes the height that is left. */
+  .playlist {
+    flex: none;
+    margin-top: var(--aula-space-3);
+    overflow: hidden;
+    border: 1px solid var(--aula-page-line);
+    border-radius: var(--aula-radius-l);
+    background: var(--aula-page-bg);
+  }
+  .series {
+    display: flex;
+    gap: var(--aula-space-2);
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--aula-control);
+    padding: var(--aula-space-2) var(--aula-space-3);
+    border: 0;
+    background: none;
+    color: var(--aula-page-fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .series-name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .series-name:empty {
+    display: none;
+  }
+  .series .video-meta {
+    flex: none;
+    margin: 0;
+    font-size: 0.85rem;
+  }
+  .series svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .series[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .series:focus-visible {
+    outline-offset: -2px;
+  }
+  .playlist-list {
+    max-height: min(40dvh, 420px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--aula-space-1) 0;
+    border-top: 1px solid var(--aula-page-line);
+  }
+  .playlist-list:focus-visible {
+    outline-offset: -2px;
+  }
+  /* The list of the chapters of a static view: a space under the playlist box or the switch. */
+  .side > :is(.title-block, .playlist) + .panel {
+    margin-top: var(--aula-space-3);
+  }
+  /* The view switch (#1260): a segmented control under the title, one segment for each view of the
+   * video; the open view is filled. It is a choice of how to read the video, so it has its own
+   * look, not the look of the tabs. The same control is in the player page and in each static
+   * view. */
+  .views {
+    display: flex;
+    margin-top: var(--aula-space-2);
+    border: 1px solid var(--aula-page-line);
+    border-radius: var(--aula-radius-round);
+    overflow: hidden;
+  }
+  .views a {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--aula-control);
+    padding: 0 var(--aula-space-4);
+    color: var(--aula-page-fg);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .views a + a {
+    border-left: 1px solid var(--aula-page-line);
+  }
+  .views a[aria-current="page"] {
+    background: var(--aula-accent);
+    color: var(--aula-page-bg);
+  }
+  .views a:focus-visible {
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .views a:not([aria-current]):hover,
+    .series:hover {
+      background: var(--aula-page-hover);
+    }
+  }
+  /* A static view (#1260): the player page with the view in the place of the player. The same
+   * side column (the same parts and rules) is in the column of the player page: the view is in the
+   * column of the player in the wide layout, and under the side column in the other layouts, where
+   * the side column does not grow. The page scrolls as a normal page. */
+  .static-view {
+    box-sizing: border-box;
+    padding-bottom: calc(var(--aula-space-6) + var(--aula-inset-bottom));
+  }
+  .static-view > * {
+    max-width: 70ch;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  @media (width < 1100px) {
+    .static-page > .side {
+      flex: none;
+      order: -1;
+    }
+  }
+  @media (width >= 1100px) {
+    main > .static-view {
+      grid-column: 1;
+      grid-row: 1;
+      width: 100%;
+      padding: var(--aula-space-6) var(--aula-space-6) calc(var(--aula-space-6) + var(--aula-inset-bottom))
+        calc(var(--aula-space-6) + var(--aula-inset-left));
+      background: var(--aula-page-bg);
+    }
+  }
+  /* The article (#1261): a column of text of about 70 characters a line. */
+  .article {
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  .article h1 {
+    margin: var(--aula-space-6) 0 0;
+    font-size: 1.75rem;
+    line-height: 1.25;
+  }
+  .article h2 {
+    margin: var(--aula-space-6) 0 var(--aula-space-2);
+    font-size: 1.375rem;
+    line-height: 1.3;
+  }
+  .article p {
+    margin: 0 0 var(--aula-space-4);
+  }
+  /* A print of a static view has its text only. */
+  @media print {
+    .static-page > .side {
+      display: none !important;
+    }
+    .static-page {
+      display: block;
+    }
+  }
+
+  /* The side column: the title block, the tab bar and the panel of the selected tab, which fills
+   * the height that is left. */
+  .side {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    margin-top: var(--aula-space-2);
+  }
+  /* The tab bar (the WAI-ARIA tabs pattern): the two tabs of the video, of equal width, a line in the accent color
+   * under the selected tab. */
+  .tabs {
+    display: flex;
+    margin-top: var(--aula-space-2);
+    border-bottom: 1px solid var(--aula-page-line);
+  }
+  .tabs [role="tab"] {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--aula-control);
+    padding: 0 var(--aula-space-2);
+    border: 0;
+    border-radius: var(--aula-radius-m) var(--aula-radius-m) 0 0;
+    background: none;
+    color: var(--aula-page-fg-2);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .tabs [role="tab"][aria-selected="true"] {
+    color: var(--aula-accent);
+    box-shadow: inset 0 -2px 0 var(--aula-accent);
+  }
+  .tabs [role="tab"]:focus-visible {
+    outline-offset: -2px;
+  }
+  /* The panel: the one box with its own scroll. */
+  .side .panel {
+    flex: 1 1 0;
+    min-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: calc(var(--aula-space-2) + var(--aula-inset-bottom));
+  }
+  .side .panel:focus-visible {
+    outline-offset: -2px;
+  }
+  /* The title of the site: the heading of the Videos panel, the name of the list. */
+  .site-title {
+    margin: var(--aula-space-3) var(--aula-space-3) var(--aula-space-1);
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .site-title:empty {
+    display: none;
+  }
+  /* The lists: an ordered list each, with no markers: the rows write their own numbers. */
+  .side ol {
     list-style: none;
     margin: 0;
-    padding: 0 var(--aula-space-2) var(--aula-space-4);
+    padding: 0;
   }
-  /* A section: its heading, then its videos, a little indented. */
-  nav ol ol {
-    padding: 0 0 0 var(--aula-space-3);
-  }
-  nav h2,
-  nav h3,
-  nav h4 {
+  /* A section of the videos: its heading, then its videos. Every row has the same columns for the
+   * number and the title, at any depth. */
+  .side h3,
+  .side h4,
+  .side h5 {
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
@@ -100,80 +441,199 @@
     color: var(--aula-page-fg-2);
     margin: var(--aula-space-3) var(--aula-space-3) var(--aula-space-1);
   }
-  nav .number {
-    color: var(--aula-page-fg-2);
-    font-variant-numeric: tabular-nums;
-  }
-  nav button.on .number {
-    color: inherit;
-  }
-  /* The id of a video, under its title: two videos can have one title. */
-  nav .id {
-    display: block;
-    font-size: 0.75rem;
-    font-weight: 400;
-    color: var(--aula-page-fg-2);
-  }
-  nav button.on .id {
-    color: inherit;
-  }
-  nav button {
-    display: block;
+  /* One row for a video and for a chapter: a lead (a number or a start), a title on one line, a
+   * second line, and a trail (the length of a chapter). */
+  .row {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--aula-space-3);
+    box-sizing: border-box;
     width: 100%;
-    padding: var(--aula-space-2) var(--aula-space-3);
+    /* Two lines: more than --aula-control, and the same for a video and a chapter. */
+    min-height: 48px;
+    padding: var(--aula-space-1) var(--aula-space-3);
     border: 0;
     border-radius: var(--aula-radius-m);
     background: none;
-    text-align: left;
+    color: inherit;
     font: inherit;
     font-size: 0.95rem;
+    /* After the font, which sets it too. */
+    line-height: 1.25;
+    text-align: left;
+    text-decoration: none;
     cursor: pointer;
-    color: inherit;
   }
-  nav button:hover {
-    background: var(--aula-page-hover);
+  .row .lead {
+    color: var(--aula-page-fg-2);
+    font-variant-numeric: tabular-nums;
   }
-  nav button.on {
+  .row .text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .row .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row .sub {
+    overflow: hidden;
+    color: var(--aula-page-fg-2);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row .trail {
+    color: var(--aula-page-fg-2);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .row[aria-current="true"] {
     background: var(--aula-accent-soft);
     color: var(--aula-accent);
     font-weight: 600;
   }
-  main {
-    flex: 1;
-    min-width: 0;
-    padding: calc(var(--aula-space-4) + var(--aula-space-1)) calc(var(--aula-space-4) + var(--aula-space-2));
-    overflow-y: auto;
+  .row[aria-current="true"] :is(.lead, .sub, .trail) {
+    color: inherit;
+  }
+  @media (hover: hover) {
+    .row:hover,
+    .tabs [role="tab"]:hover {
+      background: var(--aula-page-hover);
+    }
+    .row[aria-current="true"]:hover {
+      background: var(--aula-accent-soft);
+    }
   }
   .muted {
     color: var(--aula-page-fg-2);
     margin: var(--aula-space-4);
   }
 
-  /* The player: the picture, then the control bar. Full screen shows both. */
+  /* The player: the banner of #1038 in the flow above the picture, then the picture, with the
+   * controls over its bottom. The picture has the aspect ratio of the scene; in a box of another
+   * shape (full screen, the short layout) the render worker fits the picture inside it, with bars
+   * of the stage color. The picture, the center buttons, the control bar and "Next" are in one
+   * cell of the grid: the cell is the box of the ones that are absolute. */
   .player {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    max-width: calc(72vh * 16 / 9);
+    z-index: 5;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     background: var(--aula-stage);
     border-radius: var(--aula-radius-l);
     overflow: hidden;
     color: var(--aula-fg);
   }
+  @media (width < 600px) {
+    .player {
+      border-radius: 0;
+    }
+  }
+  @media (width < 600px) and (orientation: portrait) {
+    .player {
+      position: sticky;
+      top: 0;
+    }
+  }
+  @media (orientation: landscape) and (height <= 500px) {
+    main {
+      display: block;
+      padding-top: 0;
+    }
+    main > .player {
+      width: 100vw;
+      height: 100dvh;
+      margin: 0;
+      border-radius: 0;
+    }
+    main > .player .stage {
+      aspect-ratio: auto;
+    }
+    main > .side {
+      position: static;
+      width: var(--aula-column);
+      max-height: none;
+      margin: var(--aula-space-2) auto 0;
+      padding: 0;
+      border: 0;
+    }
+  }
   .player:fullscreen {
-    max-width: none;
     width: 100vw;
     height: 100vh;
+    margin: 0;
     border-radius: 0;
+  }
+  .player:fullscreen .stage {
+    aspect-ratio: auto;
+  }
+  .recommend {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .stage,
+  .center,
+  .controls,
+  .next {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  /* The banner of a picked voice that is not the voice that the video recommends (#1038): a row
+   * above the stage, on the bar color, with its two buttons. It never covers the picture. */
+  .recommend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--aula-space-2);
+    padding: var(--aula-space-2) var(--aula-space-3);
+    background: var(--aula-bar);
+    font-size: 0.9rem;
+  }
+  .recommend-text {
+    flex: 1;
+    margin: 0;
+  }
+  .recommend button {
+    padding: var(--aula-space-1) var(--aula-space-3);
+    border: 0;
+    border-radius: var(--aula-radius-m);
+    background: var(--aula-menu);
+    color: var(--aula-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .recommend .recommend-use {
+    background: var(--aula-page-bg);
+    color: var(--aula-page-fg);
+    font-weight: 600;
+  }
+  @media (hover: hover) {
+    .recommend button:hover {
+      background: var(--aula-menu-hover);
+    }
+    .recommend .recommend-use:hover {
+      background: var(--aula-accent-soft);
+    }
+  }
+  /* On a phone the text wraps, and the two buttons are on their own row, each half of the width. */
+  @media (width < 600px) {
+    .recommend-text {
+      flex-basis: 100%;
+    }
+    .recommend button {
+      flex: 1;
+      min-height: var(--aula-control);
+    }
   }
   .stage {
     position: relative;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: var(--aula-ratio);
     cursor: pointer;
-  }
-  .player:fullscreen .stage {
-    flex: 1;
-    aspect-ratio: auto;
   }
   .stage > div,
   .stage > .frame {
@@ -187,8 +647,9 @@
   /* At the end of a video: the button that chooses the next video of the list. */
   .next {
     position: absolute;
+    z-index: 6;
     right: var(--aula-space-4);
-    bottom: calc(var(--aula-control) * 2 + var(--aula-space-4));
+    bottom: calc(var(--aula-bar-height) + var(--aula-space-4));
     padding: var(--aula-space-2) var(--aula-space-4);
     border: 0;
     border-radius: var(--aula-radius-m);
@@ -198,8 +659,10 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .next:hover {
-    background: var(--aula-accent-soft);
+  @media (hover: hover) {
+    .next:hover {
+      background: var(--aula-accent-soft);
+    }
   }
   .hint {
     position: absolute;
@@ -209,31 +672,75 @@
     margin: 0;
     color: var(--aula-fg-2);
   }
-  /* Accessibility captions under the picture; not storyboard text on the frame. The Captions
-   * submenu sets their size. */
+  /* Accessibility captions near the bottom of the picture (8 % of its height above its edge, as
+   * the common players), or near its top; not storyboard text on the frame. The settings menu sets
+   * their size, their place and their colours (#1159). While the controls show, the caption at
+   * the bottom is above the bar: a transform, so no layout. */
   .caption {
+    --aula-caption-fg: var(--aula-fg);
+    --aula-caption-dim: var(--aula-fg-2);
     position: absolute;
     left: 50%;
-    bottom: var(--aula-space-4);
+    bottom: max(var(--aula-space-4), 8%);
     transform: translateX(-50%);
     z-index: 2;
+    box-sizing: border-box;
     max-width: min(92%, 36rem);
     margin: 0;
     padding: var(--aula-space-1) var(--aula-space-3);
     border-radius: var(--aula-radius-s);
     background: var(--aula-caption-bg);
-    color: var(--aula-fg);
+    color: var(--aula-caption-fg);
     font-size: 18px;
     line-height: 1.35;
     text-align: center;
     white-space: pre-line;
     pointer-events: none;
   }
+  .caption[data-position="top"] {
+    top: max(var(--aula-space-4), 8%);
+    bottom: auto;
+  }
+  /* Yellow text on the dark box: 9:1 on the box over a white picture, the dim words 4.8:1. */
+  .caption[data-colors="yellow-on-dark"] {
+    --aula-caption-fg: #ffe14d;
+    --aula-caption-dim: #b8a64a;
+  }
   .caption[data-size="small"] {
     font-size: 15px;
   }
+  /* The mark of the spoken word (#1198): the other words of the line are dimmer. */
+  .caption .word {
+    color: var(--aula-caption-dim);
+  }
+  .caption .word[aria-current="true"] {
+    color: var(--aula-caption-fg);
+  }
   .caption[data-size="large"] {
     font-size: 24px;
+  }
+  @media (width < 600px) {
+    .caption {
+      font-size: 15px;
+    }
+    .caption[data-size="small"] {
+      font-size: 13px;
+    }
+    .caption[data-size="large"] {
+      font-size: 18px;
+    }
+  }
+  .player[data-controls="shown"] .caption:not([data-position="top"]) {
+    transform: translate(-50%, calc(var(--aula-space-4) - var(--aula-bar-height)));
+  }
+  /* On a phone the picture is low: between the bar and the buttons in the middle there is no room
+   * for a caption. While those buttons show, the caption goes to the top of the picture. */
+  @media (width < 600px) {
+    .player[data-input="touch"][data-controls="shown"] .caption {
+      top: var(--aula-space-2);
+      bottom: auto;
+      transform: translateX(-50%);
+    }
   }
   /* The loading indicator (view.ts): a ring and the step that the player waits for, in the middle
    * of the picture, with the "Cancel" of the load of a voice under it. It is empty, and hidden,
@@ -250,6 +757,8 @@
     flex-direction: column;
     align-items: center;
     gap: var(--aula-space-2);
+    width: max-content;
+    max-width: 92%;
     pointer-events: none;
   }
   /* The toast of a voice that did not load has the look of the indicator, with no ring. It is not a
@@ -265,6 +774,7 @@
     background: var(--aula-caption-bg);
     color: var(--aula-fg);
     font-size: 0.9rem;
+    text-align: center;
     pointer-events: none;
   }
   .busy:empty,
@@ -286,19 +796,65 @@
     animation: spin 0.9s linear infinite;
   }
 
-  /* The control bar: two rows on the bar color. First the seek bar, full width; then the buttons:
-   * play, mute, volume and the time on the left, captions, settings and full screen on the right. */
+  /* The control bar, over the bottom of the picture on its scrim (a short fade, then the scrim
+   * under the seek bar and the buttons): the seek bar, then the
+   * buttons: play, mute, volume and the time on the left, captions, settings, the aula link and
+   * full screen on the right. In the narrow layout the buttons come first, mute and volume hide, and the seek bar
+   * is along the bottom edge. */
   .controls {
-    position: relative;
-    padding: var(--aula-space-2) var(--aula-space-3) var(--aula-space-1);
-    background: var(--aula-bar);
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    padding: var(--aula-space-6) calc(var(--aula-space-3) + var(--aula-inset-right)) var(--aula-space-1)
+      calc(var(--aula-space-3) + var(--aula-inset-left));
+    background: linear-gradient(transparent, var(--aula-scrim) var(--aula-space-6));
+  }
+  .controls,
+  .center {
+    transition: opacity 150ms;
+  }
+  /* The controls hide during play: the UI state (src/ui/) sets data-controls, and keeps them while
+   * the keyboard focus is in them. A hidden control takes no click and no tap. The page writes
+   * data-controls only when it changes: a move of the mouse writes nothing. */
+  .player[data-controls="hidden"] :is(.controls, .center) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .player:fullscreen[data-controls="hidden"],
+  .player:fullscreen[data-controls="hidden"] .stage {
+    cursor: none;
+  }
+  .player:fullscreen .controls {
+    padding-bottom: calc(var(--aula-space-1) + var(--aula-inset-bottom));
+  }
+  @media (orientation: landscape) and (height <= 500px) {
+    .controls {
+      padding-bottom: calc(var(--aula-space-1) + var(--aula-inset-bottom));
+    }
   }
   .buttons {
     display: flex;
     align-items: center;
     gap: var(--aula-space-1);
   }
-  .controls button {
+  @media (width < 600px) {
+    .controls .track {
+      order: 1;
+    }
+    .controls {
+      padding-bottom: 0;
+    }
+    .controls .mute,
+    .controls .volume {
+      display: none;
+    }
+  }
+  .controls button,
+  .center button {
     flex: none;
     display: grid;
     place-items: center;
@@ -311,29 +867,107 @@
     color: inherit;
     cursor: pointer;
   }
-  .controls button:hover {
-    background: var(--aula-menu-hover);
-  }
-  .controls button:disabled {
+  .controls button:disabled,
+  .center button:disabled {
     opacity: 0.4;
     cursor: default;
   }
-  .controls button:disabled:hover {
-    background: none;
+  @media (hover: hover) {
+    .controls button:hover,
+    .center button:hover {
+      background: var(--aula-menu-hover);
+    }
+    .controls button:disabled:hover,
+    .center button:disabled:hover {
+      background: none;
+    }
   }
   .controls svg {
     width: 24px;
     height: 24px;
     fill: currentColor;
   }
-  .play .icon-pause,
-  main[data-playback="playing"] .play .icon-play,
-  main[data-playback="starting"] .play .icon-play {
+  /* The aula link (#1253): the word and a "?" icon, as high as a button. Below 420 px with a
+   * mouse, the play button shows and the row has no room for it: it hides. */
+  .controls .aula-link {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--aula-space-1);
+    box-sizing: border-box;
+    height: var(--aula-control);
+    padding: 0 var(--aula-space-2);
+    border-radius: var(--aula-radius-m);
+    color: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .controls .aula-link svg {
+    width: 16px;
+    height: 16px;
+  }
+  @media (hover: hover) {
+    .controls .aula-link:hover {
+      background: var(--aula-menu-hover);
+    }
+  }
+  @media (width < 420px) {
+    .player[data-input="mouse"] .controls .aula-link {
+      display: none;
+    }
+  }
+  :is(.play, .center-play) .icon-pause,
+  main[data-playback="playing"] :is(.play, .center-play) .icon-play,
+  main[data-playback="starting"] :is(.play, .center-play) .icon-play {
     display: none;
   }
-  main[data-playback="playing"] .play .icon-pause,
-  main[data-playback="starting"] .play .icon-pause {
+  main[data-playback="playing"] :is(.play, .center-play) .icon-pause,
+  main[data-playback="starting"] :is(.play, .center-play) .icon-pause {
     display: block;
+  }
+  /* With touch, the center buttons in the middle of the picture: back 10 s, play or pause, and
+   * forward 10 s. The play button of the bar hides. They hide while the loading indicator shows. */
+  .center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 4;
+    display: none;
+    align-items: center;
+    gap: var(--aula-space-6);
+    transform: translate(-50%, -50%);
+  }
+  .player[data-input="touch"] .center {
+    display: flex;
+  }
+  .player[data-input="touch"] .controls .play {
+    display: none;
+  }
+  .player[data-loading] .center {
+    visibility: hidden;
+  }
+  .center button {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--aula-caption-bg);
+  }
+  .center .center-play {
+    width: 64px;
+    height: 64px;
+  }
+  .center svg {
+    width: 28px;
+    height: 28px;
+    fill: currentColor;
+  }
+  .center .center-play svg {
+    width: 36px;
+    height: 36px;
+  }
+  .center text {
+    font: 600 7px sans-serif;
   }
   .mute .cross,
   .mute[aria-pressed="true"] .waves {
@@ -377,29 +1011,31 @@
      The page moves them with a transform only, so a move needs no layout (view.ts). Each chapter
      is a segment of the bar: a 3 px gap of the bar color between two chapters. Under the played
      part, a lighter fill shows each ready part, and moving stripes show the part that the build
-     makes now (#1025). The tooltip over the bar says the time and the state of a place in words,
-     so the color is not the only sign. */
+     makes now (#1025). The label over the bar says the time, the chapter and the state of a place
+     in words, so the color is not the only sign. The row that takes the pointers is 32 px high
+     for touch, and the drawn bar stays 4 px. */
   .track {
     position: relative;
     display: flex;
     align-items: center;
-    height: var(--aula-space-4);
+    height: var(--aula-seek-row);
   }
   .seek {
     width: 100%;
     height: 100%;
     appearance: none;
     background: transparent;
+    touch-action: none;
   }
   .seek::-webkit-slider-thumb {
     appearance: none;
-    width: 12px;
-    height: 12px;
+    width: var(--aula-seek-head);
+    height: var(--aula-seek-head);
     background: transparent;
   }
   .seek::-moz-range-thumb {
-    width: 12px;
-    height: 12px;
+    width: var(--aula-seek-head);
+    height: var(--aula-seek-head);
     border: 0;
     background: transparent;
   }
@@ -476,30 +1112,30 @@
     position: absolute;
     left: 0;
     top: 50%;
-    width: 12px;
-    height: 12px;
-    margin-top: -6px;
+    width: var(--aula-seek-head);
+    height: var(--aula-seek-head);
+    margin-top: calc(var(--aula-seek-head) / -2);
     pointer-events: none;
     border-radius: 50%;
     background: var(--aula-fg);
     contain: strict;
     will-change: transform;
   }
-
   /* The settings menu (#987): one menu with a panel for its main rows and one for each submenu.
    * It is always laid out, and opens and closes with its visibility, so an open or a close needs
    * no layout. A swap of its panels changes only its own subtree. */
   .settings-menu {
     position: absolute;
     right: var(--aula-space-3);
-    bottom: calc(100% + var(--aula-space-2));
+    bottom: calc(var(--aula-bar-height) + var(--aula-space-1));
     z-index: 10;
     /* As wide as its longest row, between a minimum and a maximum: a short value leaves no wide
      * gap, and a long one ends with "…" in its row. */
     width: max-content;
     min-width: 220px;
     max-width: min(360px, calc(100vw - var(--aula-space-3) * 2));
-    max-height: min(380px, 60vh);
+    /* Not higher than the picture less the bar (view.ts sets --aula-player-height). */
+    max-height: min(380px, var(--aula-player-height, 60vh) - var(--aula-bar-height) - var(--aula-space-4));
     overflow-y: auto;
     padding: var(--aula-space-2) 0;
     border-radius: var(--aula-radius-l);
@@ -511,6 +1147,22 @@
   }
   .settings-button[aria-expanded="true"] + .settings-menu {
     visibility: visible;
+  }
+  /* In the narrow and short layouts the menu is a bottom sheet, over the whole width. */
+  @media (width < 600px), (orientation: landscape) and (height <= 500px) {
+    .settings-menu {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      max-height: 70dvh;
+      padding: var(--aula-space-2) var(--aula-inset-right) calc(var(--aula-space-2) + var(--aula-inset-bottom))
+        var(--aula-inset-left);
+      border-radius: var(--aula-radius-l) var(--aula-radius-l) 0 0;
+    }
   }
   .settings-menu [role="group"] {
     display: flex;
@@ -538,9 +1190,13 @@
     text-align: left;
     white-space: nowrap;
   }
-  .controls .settings-menu button:hover,
   .controls .settings-menu button:focus-visible {
     background: var(--aula-menu-hover);
+  }
+  @media (hover: hover) {
+    .controls .settings-menu button:hover {
+      background: var(--aula-menu-hover);
+    }
   }
   /* The menu clips its content: the ring of a row is inside the row. */
   .settings-menu button:focus-visible {
@@ -561,6 +1217,15 @@
     text-align: right;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* The viewer's value of a setting (#1158): a mark before the value. The video's value says
+   * "Auto · " instead. The mark is not a part of the name of the row. */
+  .settings-menu [data-choice="viewer"] .value::before {
+    content: "●" / "";
+    margin-right: var(--aula-space-1);
+    color: var(--aula-focus);
+    font-size: 0.6em;
+    vertical-align: middle;
   }
   .controls .settings-menu svg {
     flex: none;
@@ -585,10 +1250,34 @@
     left: var(--aula-space-4);
     color: var(--aula-focus);
   }
+  /* A number field of the Pauses and the Music submenus (#1115): its name, then its input. */
+  .settings-menu .field {
+    display: flex;
+    align-items: center;
+    gap: var(--aula-space-3);
+    min-height: var(--aula-control);
+    padding: 0 var(--aula-space-4);
+  }
+  .settings-menu .field input {
+    flex: none;
+    width: 6em;
+    margin-left: auto;
+    padding: var(--aula-space-1) var(--aula-space-2);
+    border: 1px solid var(--aula-menu-hover);
+    border-radius: var(--aula-radius-s);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: right;
+  }
+  .settings-menu .field input:focus-visible {
+    outline-offset: 0;
+  }
 
   /* The dialog of the voices (#987): modal, in the colors of the menu. A section for each group,
    * and a row for each voice with its name, its gender and its description. */
-  .voices {
+  .voices,
+  .info {
     margin: auto;
     width: min(480px, calc(100vw - var(--aula-space-4) * 2));
     max-height: min(640px, calc(100vh - var(--aula-space-4) * 2));
@@ -599,20 +1288,37 @@
     color: var(--aula-fg);
     font-size: 14px;
   }
-  .voices[open] {
+  .voices[open],
+  .info[open] {
     display: flex;
     flex-direction: column;
   }
-  .voices::backdrop {
+  /* In the narrow and short layouts the dialog covers the viewport. */
+  @media (width < 600px), (orientation: landscape) and (height <= 500px) {
+    .voices,
+    .info {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top, 0px) var(--aula-inset-right) var(--aula-inset-bottom) var(--aula-inset-left);
+      border-radius: 0;
+    }
+  }
+  .voices::backdrop,
+  .info::backdrop {
     background: var(--aula-caption-bg);
   }
-  .voices-head {
+  .voices-head,
+  .info-head {
     display: flex;
     align-items: center;
     padding: var(--aula-space-2) var(--aula-space-2) var(--aula-space-2) var(--aula-space-4);
     border-bottom: 1px solid var(--aula-menu-hover);
   }
-  .voices h2 {
+  .voices h2,
+  .info h2 {
     flex: 1;
     margin: 0;
     font-size: 16px;
@@ -648,9 +1354,13 @@
     text-align: left;
     cursor: pointer;
   }
-  .voices button:hover,
   .voices button:focus-visible {
     background: var(--aula-menu-hover);
+  }
+  @media (hover: hover) {
+    .voices button:hover {
+      background: var(--aula-menu-hover);
+    }
   }
   .voices button:focus-visible {
     outline-offset: -2px;
@@ -672,14 +1382,31 @@
     color: var(--aula-fg-2);
     font-size: 12px;
   }
-  .voices .voices-close {
+  .info-close {
+    min-height: var(--aula-control);
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .info-close:focus-visible {
+    background: var(--aula-menu-hover);
+  }
+  @media (hover: hover) {
+    .info-close:hover {
+      background: var(--aula-menu-hover);
+    }
+  }
+  .voices .voices-close,
+  .info-close {
     display: grid;
     place-items: center;
     width: var(--aula-control);
     padding: 0;
     border-radius: var(--aula-radius-m);
   }
-  .voices-close svg {
+  .voices-close svg,
+  .info-close svg {
     width: 20px;
     height: 20px;
     fill: none;
@@ -773,39 +1500,15 @@
     color: var(--aula-accent);
   }
 
-  /* The list of the chapters, below the player. */
-  .chapters {
-    list-style: none;
-    padding: 0;
-    margin: var(--aula-space-4) 0 0;
-    max-width: calc(72vh * 16 / 9);
+  /* The chapter that loads: a small ring in place of its length. */
+  .chapters button[aria-busy="true"] .trail {
+    display: none;
   }
-  .chapters button {
-    display: flex;
-    gap: var(--aula-space-3);
-    width: 100%;
-    padding: var(--aula-space-1) var(--aula-space-2);
-    border: 0;
-    border-radius: var(--aula-radius-s);
-    background: none;
-    font: inherit;
-    font-size: 0.9rem;
-    text-align: left;
-    color: inherit;
-    cursor: pointer;
-  }
-  .chapters button:hover {
-    background: var(--aula-page-hover);
-  }
-  /* The chapter that loads: a small ring at the end of its line. */
   .chapters button[aria-busy="true"]::after {
     content: "";
-    flex: none;
-    align-self: center;
     box-sizing: border-box;
     width: 0.8rem;
     height: 0.8rem;
-    margin-left: auto;
     border: 2px solid;
     border-color: var(--aula-accent) var(--aula-accent) var(--aula-page-line) var(--aula-page-line);
     border-radius: 50%;
@@ -813,20 +1516,126 @@
   }
   .chapters .at {
     color: var(--aula-accent);
-    font-variant-numeric: tabular-nums;
-    min-width: 3rem;
   }
-  /* Build tag: aula and aula-voice versions, and an optional Pages commit link. Outside
-   * `.player`, so fullscreen hides it. */
-  .build-tag {
-    margin: calc(var(--aula-space-4) + var(--aula-space-1)) 0 0;
-    max-width: calc(72vh * 16 / 9);
-    font-size: 0.75rem;
-    line-height: 1.2;
+  /* The transcript (#1202): for each chapter its heading, then its caption blocks as running
+   * text: each block starts with its time, a small button in the accent color. */
+  .side .transcript {
+    padding: 0 var(--aula-space-2) calc(var(--aula-space-6) * 2 + var(--aula-inset-bottom));
+  }
+  .side .transcript h3 {
+    margin: var(--aula-space-4) 0 6px;
+    color: var(--aula-page-fg);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    line-height: 1.35;
+    text-transform: none;
+  }
+  .transcript .cue {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    column-gap: 6px;
+    margin: 0 0 10px;
+    border-radius: var(--aula-radius-s);
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+  /* The text stays in its column when the time button hides. */
+  .transcript .cue > .text {
+    grid-column: 2;
+  }
+  /* A block of a chapter that is not narrated yet: grey, with no time (#1252). */
+  .transcript .cue.untimed {
     color: var(--aula-page-fg-2);
+    cursor: pointer;
+  }
+  /* The block at the position. */
+  .transcript .cue[aria-current="true"] {
+    background: var(--aula-accent-soft);
+  }
+  .transcript .at {
+    align-self: start;
+    min-height: 28px;
+    margin-top: -1px;
+    padding: 0 var(--aula-space-1);
+    border: 0;
+    border-radius: var(--aula-radius-s);
+    background: none;
+    color: var(--aula-accent);
+    font: inherit;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    cursor: pointer;
+  }
+  /* Each word is a box of its own: the mark of the spoken word then changes only its paint, with
+   * no layout of the text (an inline span gets a box only when it gets a background). */
+  .transcript .word {
+    display: inline-block;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .transcript .at:hover {
+      background: var(--aula-accent-soft);
+    }
+    .transcript .word:hover {
+      text-decoration: underline;
+    }
+  }
+  /* The word that is spoken (#1198). */
+  .transcript .word[aria-current="true"] {
+    background: var(--aula-accent);
+    color: var(--aula-page-bg);
+  }
+  /* The player's own context menu (#1203), at the point of the right-click, in the player. */
+  .context-menu {
+    position: absolute;
+    z-index: 10;
+    left: clamp(var(--aula-space-2), var(--aula-context-x, 0px), 100% - 168px);
+    top: clamp(var(--aula-space-2), var(--aula-context-y, 0px), 100% - 60px);
+    width: 160px;
+    padding: var(--aula-space-2) 0;
+    border-radius: var(--aula-radius-l);
+    background: var(--aula-menu);
+    color: var(--aula-fg);
+    font-size: 14px;
+  }
+  .context-menu button {
+    display: block;
+    width: 100%;
+    min-height: var(--aula-control);
+    padding: 0 var(--aula-space-4);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .context-menu button:focus-visible {
+    background: var(--aula-menu-hover);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .context-menu button:hover {
+      background: var(--aula-menu-hover);
+    }
+  }
+  /* The Info dialog: the "Made with aula" line with the link to aula (#1253), then the build tag,
+   * the aula and aula-voice versions and the commit link of a Pages build. */
+  .info .made-with {
+    margin: 0;
+    padding: var(--aula-space-4) var(--aula-space-4) 0;
+    line-height: 1.5;
+  }
+  .info .build-tag {
+    margin: 0;
+    padding: var(--aula-space-4);
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
-  .build-tag a {
+  .info :is(.made-with, .build-tag) a {
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 0.12em;
@@ -852,5 +1661,9 @@
   .busy::before,
   .chapters button[aria-busy="true"]::after {
     animation: none;
+  }
+  .controls,
+  .center {
+    transition: none;
   }
 }

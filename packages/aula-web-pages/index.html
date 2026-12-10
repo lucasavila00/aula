@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="data:," />
     <title>Aula videos</title>
   </head>
@@ -26,6 +26,9 @@
               sessionStorage.removeItem(FLAG);
             } else if (sessionStorage.getItem(FLAG) === null) {
               sessionStorage.setItem(FLAG, "1");
+              // RELOAD_MARK of aula-app: the errors of the work that the reload stops are not
+              // crashes, so they show no error screen (#1149).
+              document.documentElement.setAttribute("data-aula-reload", "");
               location.reload();
             }
           })

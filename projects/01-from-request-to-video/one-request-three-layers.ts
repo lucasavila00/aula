@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -83,9 +83,9 @@ function arrowTip(tip: m.Point, direction: m.Point, color: m.Color): m.Mobject {
   return t.moveTo([tip[0] - (direction[0] / len) * 0.1, tip[1] - (direction[1] / len) * 0.1]);
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "one-request-three-layers",
-  heading: "One request, three layers",
+  heading: say`One request, three layers`,
   metaphor:
     "the layer stack: three grey slabs, core at the bottom, framework in the middle, project on top, with the person on the left and the browser window on the right.",
   camera: "push-in",
@@ -206,7 +206,7 @@ export default defineChapter({
       }),
 
       paragraph`the agent gets the method from the aula skill: ten steps, with their rules and reviews.`({
-        sources: ["docs/humans/set-up.md", "packages/aula-method/SKILL.md"],
+        sources: ["docs/humans/set-up.md", "packages/aula-method/METHOD.md"],
       }),
       say`The person tells the agent to install the aula skill.`,
       show`a small grey document marked skill slides in from the left edge, over the person``90%`((s) => {
@@ -271,7 +271,7 @@ export default defineChapter({
       ),
 
       paragraph`dependencies go down only, so the core stays free of any subject.`({
-        sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/SKILL.md"],
+        sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/METHOD.md"],
       }),
       say`Each layer imports only from the layers below. The core never imports the framework, and such an import fails a lint rule.`,
       show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks``40%`(
@@ -289,7 +289,7 @@ export default defineChapter({
       say`So the core stays free of any subject.`,
 
       paragraph`a project adds its own checks in its kit, without a change to aula.`({
-        sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/SKILL.md"],
+        sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/METHOD.md"],
       }),
       say`A project adds its own checks in its kit. aula does not change.`,
       show`an amber check block grows in the kit box of the project slab and plugs down into the framework slab, and the framework and core slabs stay as they are``25%`(

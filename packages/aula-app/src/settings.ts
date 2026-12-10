@@ -1,28 +1,102 @@
-// The player's settings that the browser keeps (#1024): one key for each setting in the origin's
-// `localStorage`, so a setting holds for each video of the site. The app reads each one once, before
-// the first build, and writes it when the viewer changes it. A setting at its default has no key. A
-// kept value that is not valid here (bad JSON, a shape that its Beff parser rejects, for example
-// from a newer version, or a voice id that is not in `NARRATORS`) is ignored: the setting is its
-// default, and the key stays, so a newer player still finds its value. An error of the storage goes
-// up: nothing here catches it.
+// The player's settings that the browser keeps (#1024, #1158): one key for each setting in the
+// origin's `localStorage`, so a setting holds for each video of the site. Each setting is one of two
+// choices (`Choice`): the video's value, with no key, or the viewer's value, with a key. The video's
+// value comes from the theme of the video (`VideoTheme`); a setting with no field in the theme (the
+// speed, the mark of the spoken word, the mix of the music) has its hard-wired default as the video's value. The app reads each key once, before the
+// first build, and writes it when the viewer changes the setting: a pick keeps a key, and "Use the
+// video's value" (the reset) removes it. A kept value that is not valid here (bad JSON, a shape
+// that its Beff parser rejects, for example from a newer version, or a voice id that is not in
+// `NARRATORS`) is ignored: the setting is the video's value, and the key stays, so a newer player
+// still finds its value. An error of the storage goes up: nothing here catches it.
 
-import { isVoice, type Voice } from "@beff/aula-core";
+import { isVoice, type Mode, type Theme, type Voice } from "@beff/aula-core";
+import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
+import { MODE_KEY, type Pauses } from "@beff/aula-video";
 
-import { type KeptCaptions, Parsers } from "./parsers.ts";
+import { type CaptionColors, type CaptionPosition, type KeptCaptions, Parsers, type Speed } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-/** A setting: its key, its default, and the parser of its kept value. */
+/** The choice of a setting: the video's value (no key), or the viewer's value (a key). */
+export type Choice<T> = { _tag: "video" } | { _tag: "viewer"; value: T };
+
+/** The video's value of a setting. */
+export const VIDEO: Choice<never> = { _tag: "video" };
+
+/** The viewer's value `value` of a setting. */
+export const viewer = <T>(value: T): Choice<T> => ({ _tag: "viewer", value });
+
+/** A setting: its key, its value where the video gives none, and the kept shape of its choice. */
 export interface Setting<T> {
   key: string;
+  /** The video's value when the theme of the video has no field for the setting, and before the
+   * build loads the video. */
   default: T;
-  parse(value: unknown): { success: true; data: T } | { success: false };
+  /** The kept shape of the viewer's value `value`. */
+  keep(value: T): unknown;
+  /** The choice of a kept value: the viewer's value, the video's value (a kept shape that says so,
+   * as `{ _tag: "recommended" }` of the narrator), or not valid here. */
+  parse(value: unknown): { success: true; data: Choice<T> } | { success: false };
 }
 
-/** The narrator setting with an id of `NARRATORS`: a kept id that is not in the table is not valid
- * here (#1040). */
-export type KeptNarrator = { _tag: "recommended" } | { _tag: "picked"; narrator: Voice };
+/** The value of each setting. */
+export interface SettingValues {
+  narrator: Voice;
+  captions: KeptCaptions;
+  /** The place of the captions on the picture (#1159). */
+  captionPosition: CaptionPosition;
+  /** The colours of the captions (#1159). */
+  captionColors: CaptionColors;
+  /** The captions on the video mark the word that is spoken (#1198). */
+  captionWords: boolean;
+  speed: Speed;
+  pauses: Pauses;
+  mix: MusicMix;
+  /** The mode of the page (#1214). Its "video's value" is the browser's (`prefers-color-scheme`):
+   * Auto. */
+  mode: Mode;
+}
+
+/** The name of a setting. */
+export type SettingName = keyof SettingValues;
+
+/** The choice of each setting. */
+export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
+
+/** The fields of the theme of a video that give the video's value of a setting
+ * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`), its
+ * mode (`theme.mode`): a forced mode wins over the mode setting, and the colours of the page
+ * (#1157): its accent (`theme.page`) and the colour of the player box (`theme.picture.background`). */
+export interface VideoTheme {
+  narrator: Voice;
+  captions: Theme["captions"];
+  pauses: Pauses;
+  mode: Theme["mode"];
+  page: Theme["page"];
+  background: Theme["picture"]["background"];
+}
+
+/** The kept shape of a viewer's value that is the value itself (the captions, the speed). */
+const plain =
+  <T>(parser: { safeParse(value: unknown): { success: true; data: T } | { success: false } }) =>
+  (value: unknown): ReturnType<Setting<T>["parse"]> => {
+    const parsed = parser.safeParse(value);
+    return parsed.success ? { success: true, data: viewer(parsed.data) } : { success: false };
+  };
+
+/** The kept shape of a viewer's value that is the value itself, where each number of the value is
+ * finite and 0 or more except the fields in decibels (`...Db`): a pause or a time. */
+const times =
+  <T extends object>(parser: { safeParse(value: unknown): { success: true; data: T } | { success: false } }) =>
+  (value: unknown): ReturnType<Setting<T>["parse"]> => {
+    const parsed = plain(parser)(value);
+    if (!parsed.success || parsed.data._tag === "video") return parsed;
+    const valid = Object.entries(parsed.data.value).every(
+      ([field, number]) => field.endsWith("Db") || (typeof number === "number" && number >= 0),
+    );
+    return valid ? parsed : { success: false };
+  };
 
 /** The settings of the player.
  *
@@ -30,26 +104,121 @@ export type KeptNarrator = { _tag: "recommended" } | { _tag: "picked"; narrator:
  * change never gives an old key a new meaning. A new field is optional, and its absence means the
  * old behaviour; a new shape gets a new key (for example `aula.captions.v2`), and the old key is
  * then not read. A value that this player cannot parse (a newer `_tag`, a newer shape) is ignored and
- * kept: its key changes only when the viewer changes that setting. */
-export const SETTINGS = {
+ * kept: its key changes only when the viewer changes that setting.
+ *
+ * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
+ *   that is not in `NARRATORS` is not valid here. `{ "_tag": "recommended" }` is the video's value.
+ * - `aula.captions`: `{ "on": false, "size": "large" }`.
+ * - `aula.captions.position`: `{ "position": "top" }` (#1159).
+ * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
+ * - `aula.captionWords`: `{ "on": true }` (#1198).
+ * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
+ * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
+ *   under 0 is not valid here.
+ * - `aula.mix`: `MusicMix` of `@beff/aula-narration`, as `MUSIC_MIX`: `{ "levelDb": -12.6,
+ *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
+ *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
+ *   (#1115). A time under 0 is not valid here.
+ * - `aula.mode`: `{ "mode": "dark" }` (#1214). No key is Auto: the browser's mode. */
+export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   narrator: {
     key: "aula.narrator",
-    default: { _tag: "recommended" },
-    parse: (value): ReturnType<Setting<KeptNarrator>["parse"]> => {
+    default: "aula/aula",
+    keep: (narrator) => ({ _tag: "picked", narrator }),
+    parse: (value) => {
       const parsed = Parsers.NarratorSetting.safeParse(value);
       if (!parsed.success) return { success: false };
       const kept = parsed.data;
-      if (kept._tag === "recommended") return { success: true, data: kept };
+      if (kept._tag === "recommended") return { success: true, data: VIDEO };
       const { narrator } = kept;
-      return isVoice(narrator) ? { success: true, data: { _tag: "picked", narrator } } : { success: false };
+      return isVoice(narrator) ? { success: true, data: viewer(narrator) } : { success: false };
     },
-  } satisfies Setting<KeptNarrator>,
+  },
   captions: {
     key: "aula.captions",
     default: { on: true, size: "medium" },
-    parse: (value) => Parsers.KeptCaptions.safeParse(value),
-  } satisfies Setting<KeptCaptions>,
+    keep: (captions) => captions,
+    parse: plain(Parsers.KeptCaptions),
+  },
+  captionPosition: {
+    key: "aula.captions.position",
+    default: "bottom",
+    keep: (position) => ({ position }),
+    parse: (value) => {
+      const parsed = Parsers.KeptCaptionPosition.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.position) } : { success: false };
+    },
+  },
+  captionColors: {
+    key: "aula.captions.colors",
+    default: "white-on-dark",
+    keep: (colors) => ({ colors }),
+    parse: (value) => {
+      const parsed = Parsers.KeptCaptionColors.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.colors) } : { success: false };
+    },
+  },
+  captionWords: {
+    key: "aula.captionWords",
+    default: false,
+    keep: (on) => ({ on }),
+    parse: (value) => {
+      const parsed = Parsers.KeptCaptionWords.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.on) } : { success: false };
+    },
+  },
+  speed: {
+    key: "aula.speed",
+    default: 1,
+    keep: (speed) => ({ speed }),
+    parse: (value) => {
+      const parsed = Parsers.KeptSpeed.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.speed) } : { success: false };
+    },
+  },
+  pauses: {
+    key: "aula.pauses",
+    default: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    keep: (pauses) => pauses,
+    parse: times(Parsers.KeptPauses),
+  },
+  mix: {
+    key: "aula.mix",
+    default: MUSIC_MIX,
+    keep: (mix) => mix,
+    parse: times(Parsers.KeptMix),
+  },
+  mode: {
+    key: MODE_KEY,
+    default: "light",
+    keep: (mode) => ({ mode }),
+    parse: (value) => {
+      const parsed = Parsers.KeptMode.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.mode) } : { success: false };
+    },
+  },
 };
+
+/** The speeds of the player, in the order of the menu (#1151). */
+export const SPEEDS: readonly Speed[] = [1, 1.25, 1.5, 1.75, 2];
+
+/** The video's value of each setting: the field of `theme`, else the default of the setting (the
+ * speed and the mix, and each setting before the build loads the video). The mode's is `scheme`,
+ * the browser's mode (Auto). */
+export const videoValues = (theme: VideoTheme | null, scheme: Mode): SettingValues => ({
+  narrator: theme?.narrator ?? SETTINGS.narrator.default,
+  captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS.captions.default,
+  captionPosition: theme?.captions.position ?? SETTINGS.captionPosition.default,
+  captionColors: theme?.captions.colors ?? SETTINGS.captionColors.default,
+  captionWords: SETTINGS.captionWords.default,
+  speed: SETTINGS.speed.default,
+  pauses: theme?.pauses ?? SETTINGS.pauses.default,
+  mix: SETTINGS.mix.default,
+  mode: scheme,
+});
+
+/** The value of a setting with the choice `choice`, where the video's value is `video`. */
+export const valueOf = <T>(choice: Choice<T>, video: T): T => (choice._tag === "video" ? video : choice.value);
 
 /** The value of `text` as JSON, or undefined when it is not JSON (#1024: a kept value that is not
  * valid). `JSON.parse` reports bad JSON only by a throw: this is its one adapter. */
@@ -63,18 +232,36 @@ function json(text: string): unknown {
   }
 }
 
-/** The kept value of `setting`: its default when there is none, or when it is not valid here (and
- * then its key stays). */
-export function readSetting<T>(store: SettingStore, setting: Setting<T>): T {
+/** The kept choice of `setting`: the video's value when it has no key, or when its kept value is
+ * not valid here (and then its key stays). */
+export function readSetting<T>(store: SettingStore, setting: Setting<T>): Choice<T> {
   const text = store.getItem(setting.key);
-  if (text === null) return setting.default;
+  if (text === null) return VIDEO;
   const parsed = setting.parse(json(text));
-  return parsed.success ? parsed.data : setting.default;
+  return parsed.success ? parsed.data : VIDEO;
 }
 
-/** Keeps `value` for `setting`: at its default, the key goes. */
-export function writeSetting<T>(store: SettingStore, setting: Setting<T>, value: T): void {
-  const text = JSON.stringify(value);
-  if (text === JSON.stringify(setting.default)) store.removeItem(setting.key);
-  else store.setItem(setting.key, text);
+/** The kept choice of each setting. */
+export const readSettings = (store: SettingStore): Choices => ({
+  narrator: readSetting(store, SETTINGS.narrator),
+  captions: readSetting(store, SETTINGS.captions),
+  captionPosition: readSetting(store, SETTINGS.captionPosition),
+  captionColors: readSetting(store, SETTINGS.captionColors),
+  captionWords: readSetting(store, SETTINGS.captionWords),
+  speed: readSetting(store, SETTINGS.speed),
+  pauses: readSetting(store, SETTINGS.pauses),
+  mix: readSetting(store, SETTINGS.mix),
+  mode: readSetting(store, SETTINGS.mode),
+});
+
+/** Keeps `choice` for `setting`: the video's value removes the key, and the viewer's value writes
+ * it. */
+export function writeSetting<T>(store: SettingStore, setting: Setting<T>, choice: Choice<T>): void {
+  if (choice._tag === "video") store.removeItem(setting.key);
+  else store.setItem(setting.key, JSON.stringify(setting.keep(choice.value)));
 }
+
+/** Keeps `choice` for the setting `name`. */
+export const keepChoice = <K extends SettingName>(store: SettingStore, name: K, choice: Choices[K]): void => {
+  writeSetting(store, SETTINGS[name], choice);
+};

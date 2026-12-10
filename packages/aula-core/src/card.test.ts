@@ -5,8 +5,8 @@
 import { expect, test } from "vitest";
 
 import {
-  defineChapter,
-  defineProject,
+  AulaChapter,
+  AulaVideo,
   m,
   paragraph,
   readChapter,
@@ -22,7 +22,7 @@ import { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
 import { theme } from "./theme.ts";
 
 /** The heading of #333: 28 characters. */
-const LONG = "A buffer for each column set";
+const LONG = say`A buffer for each column set`;
 
 test("the card and the docked heading are where the engine put them", () => {
   const big = chapterCard("A bank in two columns", "01 / 01", theme);
@@ -61,17 +61,23 @@ function frames(played: Card): Seen[] {
     };
     played(s, { ...heading, chrome: chromeOf });
   };
-  const chapters = [1, 2, 3, 4].map((i) =>
-    defineChapter({
-      id: `chapter-${String(i)}`,
-      heading: i === 3 ? LONG : `Chapter ${i}`,
+  const chapters = [say`Chapter 1`, say`Chapter 2`, LONG, say`Chapter 4`].map((heading, i) =>
+    AulaChapter({
+      id: `chapter-${String(i + 1)}`,
+      heading,
       metaphor: "a sheet",
       camera: "off",
       rows: () => [paragraph(), say`A line ends there, and it then restarts.`, show`nothing moves``25%`(() => {})],
     }),
   );
   // The default theme: the project gives none.
-  const project = defineProject({ id: "gaps", music: false, title: "Gaps", card: watched, chapters });
+  const project = AulaVideo({
+    id: "gaps",
+    music: false,
+    title: say`Gaps`,
+    theme: { picture: { card: watched } },
+    chapters,
+  });
   const texts = [1, 2, 3, 4].map((i) => {
     const read = readChapter(project, i);
     if (read.value === undefined) throw new Error(`chapter ${i} did not read`);

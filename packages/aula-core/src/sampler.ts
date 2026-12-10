@@ -97,7 +97,7 @@ interface SamplerExports {
   error_ptr(): number;
   error_len(): number;
   release(handle: number): void;
-  frame(handle: number, k: number): number;
+  frame(handle: number, k: number, camera: number): number;
   commands_ptr(handle: number): number;
   geometry_ptr(handle: number): number;
   geometry_len(handle: number): number;
@@ -224,11 +224,12 @@ export class SceneSampler implements Disposable {
     this.#handle = handle;
   }
 
-  /** The commands of output frame `k` (60 a second). */
-  frame(k: number): FrameCommands {
+  /** The commands of output frame `k` (60 a second), with the camera at output frame `camera`:
+   * `k` at 1×, `k / speed` in the player at a speed (#1247), so the camera keeps its 1× pace. */
+  frame(k: number, camera: number): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
-    f.length = e.frame(this.#handle, k);
+    f.length = e.frame(this.#handle, k, camera);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);

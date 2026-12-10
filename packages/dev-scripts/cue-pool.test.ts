@@ -3,7 +3,9 @@
 // engine. The tests narrate the script of examples/bank-funding-and-solvency:
 // - with 1 worker and with 4 workers, and in this process (the engine of the browser too): the
 //   same bytes;
-// - 4 workers take less time than 1 (a loose bound: CI has 4 CPUs);
+// - with 4 workers, 4 threads have a cue at the same time (with 1 worker, 1 thread). The test
+//   does not compare the wall clock of the two runs: in `pnpm test vitest` other test files share
+//   the cores, and the workers run at nice 10 (#1221), so their time depends on the other files;
 // - a cue that fails stops the narration with its error, and no worker is left after close.
 // It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
 // release files there). It runs the model. `pnpm test` runs it with the narration tests.
@@ -19,12 +21,18 @@ import { narrationScript, type ScriptCue } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
-import type { Pool, PoolCapability } from "../aula-project/src/pool.ts";
+import { aulaVoice, type FsCapability, timeEachCue } from "../aula-narration/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../aula-video/src/node.ts";
+import type { Pool, PoolCapability } from "../aula-video/src/pool.ts";
 import { pooledNarrators } from "../aula-cli-src/src/aula-voice.ts";
-import type { LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
+import type {
+  CueTimesCapability,
+  FreeMemoryCapability,
+  LogCapability,
+  ThreadCapability,
+  TimerCapability,
+} from "../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../aula-cli-src/src/pool-node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
 
@@ -36,51 +44,83 @@ const files = Capabilities.create<FsCapability | LogCapability>({
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
 
-/** A pool of `size` worker threads, and whether each thread that it started ended. */
-function poolOf(size: number): { pool: Pool; ended: () => boolean[] } {
+/** A pool of `size` worker threads; whether each thread that it started ended; and the most
+ * threads that had a task at the same time (a task is sent, and its result or error not yet back). */
+function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: () => number } {
   const threads: { done: boolean }[] = [];
+  let busy = 0;
+  let mostBusy = 0;
+  /** A worker thread that counts its tasks: the pool sends a thread one task at a time. */
+  class CountedWorker extends Worker {
+    override postMessage(...args: Parameters<Worker["postMessage"]>): void {
+      if (isTask(args[0])) mostBusy = Math.max(mostBusy, ++busy);
+      super.postMessage(...args);
+    }
+  }
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<ThreadCapability>({
+    Capabilities.create<FreeMemoryCapability | ThreadCapability | TimerCapability>({
+      freeMemory: () => Number.POSITIVE_INFINITY,
+      timer: () => ({ [Symbol.dispose]: () => undefined }),
       thread: (entry, options) => {
-        const worker = new Worker(entry, options);
+        const worker = new CountedWorker(entry, options);
         const thread = { done: false };
         threads.push(thread);
+        worker.on("message", (message: unknown) => {
+          if (isAnswer(message)) busy--;
+        });
         worker.once("exit", () => (thread.done = true));
         return worker;
       },
     }),
   );
-  return { pool: nodePool(capabilities, size), ended: () => threads.map((t) => t.done) };
+  return {
+    pool: nodePool(capabilities, size),
+    ended: () => threads.map((t) => t.done),
+    mostBusy: () => mostBusy,
+  };
 }
+
+/** The `kind` of a message of the pool, or undefined. */
+const kindOf = (message: unknown): unknown =>
+  typeof message === "object" && message !== null ? Reflect.get(message, "kind") : undefined;
+/** True when `message` is a task from the pool to a worker. */
+const isTask = (message: unknown): boolean => kindOf(message) === "task";
+/** True when `message` is the result or the error of a task, from a worker. */
+const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
 /** The narrator of the CLI on `pool`. */
 const voiceOn = (pool: Pool) =>
-  pooledNarrators(Capabilities.extend(files, Capabilities.create<PoolCapability>({ pool })), noDownload, ASSETS).of(
-    "aula-voice",
-  );
+  pooledNarrators(
+    Capabilities.extend(
+      files,
+      Capabilities.create<CueTimesCapability | PoolCapability>({ pool, cueTimes: timeEachCue }),
+    ),
+    noDownload,
+    ASSETS,
+  ).of("aula/aula");
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
-  const project = await loadProject(files, (url) => import(url), ROOT, EXAMPLE);
+  const project = await loadVideo(files, (url) => import(url), ROOT, EXAMPLE);
   return narrationScript(project, texts(project, host(files, ROOT)));
 }
 
-/** The narration of `chapters` on a pool of `size` workers, and its seconds (with the start of
- * the workers). */
+/** The narration of `chapters` on a pool of `size` workers, and the most threads that had a cue
+ * at the same time. */
 async function narrated(
   chapters: ScriptCue[][],
   size: number,
-): Promise<{ chapters: NarratedChapter[]; seconds: number }> {
-  await using pool = poolOf(size).pool;
+): Promise<{ chapters: NarratedChapter[]; mostBusy: number }> {
+  const { pool: workers, mostBusy } = poolOf(size);
+  await using pool = workers;
   const voice = voiceOn(pool);
-  const start = performance.now();
   const result = await narrateScript(
     (words, text) => voice.speak(words, text),
     chapters,
     () => undefined,
   );
-  return { chapters: result, seconds: (performance.now() - start) / 1000 };
+  return { chapters: result, mostBusy: mostBusy() };
 }
 
 /** The bytes of the samples of each chapter. */
@@ -88,13 +128,13 @@ const bytesOf = (chapters: readonly NarratedChapter[]): Buffer[] =>
   chapters.map((c) => Buffer.from(c.samples.buffer, c.samples.byteOffset, c.samples.byteLength));
 
 test(
-  "the cues of a video give the same bytes with 1 and 4 workers, and 4 take less time",
+  "the cues of a video give the same bytes with 1 and 4 workers, and 4 workers run cues at the same time",
   { timeout: 900_000 },
   async () => {
     const chapters = await script();
     const count = chapters.flat().length;
     expect(count).toBeGreaterThan(20);
-    // The model files are in the models folder before the timing (the main process makes the
+    // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
     const here = aulaVoice(files, { fetch: noDownload, cache: ASSETS, downloading: () => undefined });
     const one = await narrated(chapters, 1);
@@ -104,13 +144,11 @@ test(
       chapters,
       () => undefined,
     );
-    console.log(
-      `cue pool: ${String(count)} cues: 1 worker ${one.seconds.toFixed(1)} s, 4 workers ${four.seconds.toFixed(1)} s`,
-    );
     expect(bytesOf(four.chapters)).toEqual(bytesOf(one.chapters));
     expect(bytesOf(one.chapters)).toEqual(bytesOf(inProcess));
     expect(four.chapters.map((c) => c.narration)).toEqual(one.chapters.map((c) => c.narration));
-    expect(four.seconds).toBeLessThan(one.seconds * 0.8);
+    expect(one.mostBusy).toBe(1);
+    expect(four.mostBusy).toBe(4);
   },
 );
 

@@ -18,14 +18,14 @@ import { expect, test } from "vitest";
 import { m, renderChapter, seriesVideos } from "../aula-core/src/index.ts";
 import { sceneInfo } from "../aula-core/src/sampler.ts";
 import { estimateNarration, narrationScript } from "../aula-core/src/text.ts";
-import { bundleWorkspace, SOURCE_PREFIX } from "../aula-bundle/src/index.ts";
-import { frames as bundleFrames, registerSourceMap } from "../aula-app/src/build/frames.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { loadBuiltProjects, workspaceHost } from "../aula-project/src/workspace.ts";
+import { bundleWorkspace } from "../aula-bundle/src/index.ts";
+import { plainFrames } from "../aula-app/src/crash.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { loadBuiltVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import { createNodeBundler, nodeTree } from "../aula-cli-src/src/bundler.ts";
 import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
 import { render } from "../aula-cli-src/src/generated/aula-render.js";
-import { host, loadIndex } from "../aula-cli-src/src/project.ts";
+import { host, loadIndex } from "../aula-cli-src/src/video.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const EXAMPLES = "examples/kit-logo";
@@ -41,7 +41,7 @@ test(
   async () => {
     // The host of Node.
     const series = await loadIndex(capabilities, ROOT, path.join(ROOT, EXAMPLES));
-    const project = seriesVideos(series).videos.find((video) => video.project.id === VIDEO)?.project;
+    const project = seriesVideos(series).videos.find((video) => video.video.id === VIDEO)?.video;
     if (project === undefined) throw new Error(`${EXAMPLES}/index.ts has no video ${VIDEO}`);
     const disk = host(capabilities, ROOT);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
@@ -57,10 +57,15 @@ test(
     // it gives another still.
     const [title] = narrations;
     if (title === undefined) throw new Error("no title card");
-    const plain = renderChapter({ ...project, card: m.card }, 0, { host: disk, narration: title });
+    const plain = renderChapter(
+      { ...project, theme: { ...project.theme, picture: { ...project.theme.picture, card: m.card } } },
+      0,
+      { host: disk, narration: title },
+    );
     const end = sceneInfo(scenes[0] ?? new Uint8Array()).frames - 1;
-    const still = render.Player.load(scenes[0] ?? new Uint8Array()).still(end);
-    expect(still).not.toEqual(render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end));
+    using withLogo = render.Player.load(scenes[0] ?? new Uint8Array()).still(end);
+    using without = render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end);
+    expect(withLogo.png()).not.toEqual(without.png());
 
     // `aula web`: the bundle of the series folder, made on the disk.
     const tree = nodeTree(capabilities, path.join(ROOT, EXAMPLES));
@@ -73,16 +78,12 @@ test(
     const modules = modulesFolder.path;
     let count = 0;
     const loader = {
-      load: async (bundle: { code: string; map: string }) => {
+      load: async (bundle: { code: string }) => {
         count += 1;
         const file = path.join(modules, `bundle-${String(count)}.mjs`);
-        // Without its inline source map: Node would map the frames itself, to paths in this folder.
+        // Without its inline source map: Node would map the frames itself. The web app maps none.
         await fs.writeFile(file, bundle.code.replace(/\n\/\/# sourceMappingURL=[^\n]*\s*$/, "\n"));
         const url = pathToFileURL(file).href;
-        // The page maps the frames of each bundle to the files of the project, as the web app does.
-        // Node names the frames of a file: URL by its path.
-        registerSourceMap(url, bundle.map, SOURCE_PREFIX);
-        registerSourceMap(file, bundle.map, SOURCE_PREFIX);
         return { url, exports: (await import(url)) as unknown };
       },
     };
@@ -97,7 +98,7 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
-    const loaded = await loadBuiltProjects(bundled.right.bundle, workspaceHost(bundleFrames, media), loader, player);
+    const loaded = await loadBuiltVideos(bundled.right.bundle, workspaceHost(plainFrames, media), loader, player);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const opened = loaded.right.projects.find((video) => video.id === VIDEO);
     if (opened === undefined) throw new Error("the bundle has no project");

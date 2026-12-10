@@ -1,8 +1,8 @@
-import { defineChapter, say } from "@beff/aula";
+import { AulaChapter, say } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "say-first",
-  heading: "Say first",
+  heading: say`Say first`,
   metaphor: "a sheet",
   camera: "off",
   rows: () => [say`Words before the paragraph.`],

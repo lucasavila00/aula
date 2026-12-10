@@ -1,20 +1,19 @@
-import { createHash } from "node:crypto";
-import { readdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import type { Page, Route } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // What only `aula web` does (ADR 04): its live edits and its offline assets. One build of the first
 // example project, from scratch, in the page, which narrates with the aula-voice worker, with its
 // weight file from the server (`GET /aula-assets/<sha256>/aula-voice.avw`, from the CLI's asset
-// cache, which CI keeps). The server does no narration. shared.spec.ts tests what `aula web` and
-// `aula site` share.
+// cache, which CI keeps). web.test.ts of aula-cli-src checks the routes and the files of the server
+// over HTTP. shared.spec.ts tests what `aula web` and `aula site` share in a browser.
 /** The path of the weight file on the server of `aula web`. */
 const SERVER_WEIGHTS_PATH = assetUrl(`/${SITE_ASSETS}`, AULA_VOICE_WEIGHTS);
 
@@ -102,24 +101,6 @@ const scenes = () =>
     .then((s) => (s ?? "").split(" ").filter(Boolean));
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
 
-test("the server serves the weight file of the asset cache, and has no narration routes", async ({
-  request,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "HTTP requests and files only: the browser does not change the result");
-  // The CLI's npm package carries the build of the app (aula-cli-src/web/site/): no model file.
-  const assets = readdirSync(new URL("../../aula-cli-src/web/site/assets/", import.meta.url));
-  expect(assets.filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
-  const response = await request.get(SERVER_WEIGHTS_PATH);
-  expect(response.status()).toBe(200);
-  const body = await response.body();
-  expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);
-  expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
-  for (const route of ["/speak", "/time"]) {
-    expect((await request.post(route, { data: { text: "A bank." } })).status()).toBe(404);
-  }
-});
-
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
   await test.step("the page narrates with the aula-voice worker, and gets its weight file from the server", async () => {
     // The build waits for the narrator, which waits for its download (33.5 MB). The weight file is
@@ -131,8 +112,10 @@ test("one click plays; a seek into an unbuilt chapter builds and plays it", asyn
   weightsHeld.resolve();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
   // The first picture shows; the rest of the video is not narrated yet, and the seek comes first.
+  await videosTab(page);
   await page.locator("nav ol button", { hasText: title }).first().click();
   // The chapters show at once, with estimated times; seek into the last one.
+  await chaptersTab(page);
   await expect(chapters()).not.toHaveCount(0);
   const target = (await chapters().count()) - 1;
   expect(target).toBeGreaterThan(0);
@@ -156,7 +139,12 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
+  // The player, the title of the video, the chapters and the build tag. ("Video 3 of 5" under the
+  // title is the place of the video in the list, not the build.)
+  for (const part of await page
+    .locator("main .player, main .video-title, main .error, main .chapters, main .build-tag")
+    .all())
+    await expect(part).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
   // The next video of the list: a button names it, and it does not start alone.
   await expect(page.locator("main button.next")).toHaveText(/^Next: \d+\. Two Columns \(draft\)$/);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended");
@@ -180,12 +168,16 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   // The build makes only the chapters near the position: chapter 1 comes into the window, and the
   // narrator speaks it again (the video ended, so its speech was dropped).
   await chapters().nth(1).click();
-  await page.locator("main .play").click();
+  await press(page.locator("main .play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   const pictures = (await scenes()).length;
   expect(await spoken()).not.toEqual([]);
-  const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
+  const source = await edit(
+    CHAPTER,
+    "heading: say`A bank in two columns`",
+    "heading: say`A bank in two columns, edited`",
+  );
   try {
     await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
@@ -224,11 +216,11 @@ test("an edit of the kit: the chapter gets the new picture, and the narrator spe
 });
 
 test("an error in a chapter shows its place, and hides once the chapter is fixed", async () => {
-  const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns",,');
+  const source = await edit(CHAPTER, "heading: say`A bank in two columns`", "heading: say`A bank in two columns`,,");
   try {
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("could not be built", { timeout: 60_000 });
-    await expect(alert).toContainText(/error: [\s\S]*--> \S*a-bank-in-two-columns\.ts:\d+:\d+/);
+    await expect(alert).toContainText(/error\[[a-z0-9-]+\]: [\s\S]*--> \S*a-bank-in-two-columns\.ts:\d+:\d+/);
     await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
   } finally {
     await writeFile(CHAPTER, source);
@@ -246,9 +238,9 @@ test("a paragraph too long to narrate shows its place and its longest say, and h
     await expect(alert).toContainText("could not be built", { timeout: 60_000 });
     await expect(alert).toContainText("this paragraph is too long to narrate");
     await expect(alert).toContainText("split this paragraph into shorter ones");
-    // The paragraph row, and its long say.
-    await expect(alert).toContainText(/--> \S*a-bank-in-two-columns\.ts:22:\d+/);
-    await expect(alert).toContainText(/its longest say: \S*a-bank-in-two-columns\.ts:28:\d+/);
+    // The paragraph row, and its long say: places in the bundle (the player maps no source map).
+    await expect(alert).toContainText(/--> \S+:\d+:\d+/);
+    await expect(alert).toContainText(/its longest say: \S+:\d+:\d+/);
     await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
   } finally {
     await writeFile(CHAPTER, source);

@@ -3,7 +3,8 @@
 // of a run that ended is an error, not a picture of freed memory.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula-core";
+import type { SayRow } from "@beff/aula-core";
 import { engineMemoryBytes } from "@beff/aula-core/run";
 
 import { caseNamed, draw, host } from "./stress-cases.ts";
@@ -26,9 +27,9 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
 
 test("an object of a run that ended is an error", () => {
   let kept: m.Mobject | undefined;
-  const chapter = (heading: string) =>
-    defineChapter({
-      id: heading.toLowerCase(),
+  const chapter = (id: string, heading: SayRow) =>
+    AulaChapter({
+      id,
       heading,
       metaphor: "two runs",
       camera: "off",
@@ -39,11 +40,11 @@ test("an object of a run that ended is an error", () => {
         return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
-  const project = defineProject({
+  const project = AulaVideo({
     id: "runs",
     music: false,
-    title: "Runs",
-    chapters: [chapter("First"), chapter("Second")],
+    title: say`Runs`,
+    chapters: [chapter("first", say`First`), chapter("second", say`Second`)],
   });
   expect(readChapter(project, 1, { host }).ok).toBe(true);
   const second = readChapter(project, 2, { host });
@@ -59,9 +60,9 @@ test("an object of a run that ended is an error", () => {
 
 test("a run that an error stops also frees its objects", () => {
   let kept: m.Mobject | undefined;
-  const chapter = (heading: string, fail: boolean) =>
-    defineChapter({
-      id: heading.toLowerCase(),
+  const chapter = (id: string, heading: SayRow, fail: boolean) =>
+    AulaChapter({
+      id,
       heading,
       metaphor: "two runs",
       camera: "off",
@@ -72,11 +73,11 @@ test("a run that an error stops also frees its objects", () => {
         return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
-  const project = defineProject({
+  const project = AulaVideo({
     id: "runs",
     music: false,
-    title: "Runs",
-    chapters: [chapter("First", true), chapter("Second", false)],
+    title: say`Runs`,
+    chapters: [chapter("first", say`First`, true), chapter("second", say`Second`, false)],
   });
   const first = readChapter(project, 1, { host });
   expect(first.ok).toBe(false);

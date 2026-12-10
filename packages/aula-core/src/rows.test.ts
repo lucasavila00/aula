@@ -4,8 +4,8 @@ import path from "node:path";
 import { expect, expectTypeOf, test } from "vitest";
 
 import {
-  defineChapter,
-  defineProject,
+  AulaChapter,
+  AulaVideo,
   paragraph,
   pronounce,
   readChapter,
@@ -17,17 +17,20 @@ import {
   type Row,
 } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { estimateNarration, narrationScript, phonemize, timeline, type Theme } from "./text.ts";
+import { theme as defaultTheme } from "./theme.ts";
+import { estimateNarration, narrationScript, phonemize, timeline, type ThemePart } from "./text.ts";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Diagnostics name this file by its base name. */
@@ -36,8 +39,8 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 /** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
  * this file. */
 const read = (rows: () => Row[]) => {
-  const chapter = defineChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
   const options = { host };
   // The chapter reads here.
   const result = readChapter(project, 1, options);
@@ -72,10 +75,10 @@ test("the tags take only a template", () => {
 
 test("a line break in the text is an error at the row", () => {
   expect(failure(() => [paragraph(), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"rows.test.ts:74: say: write the text on one line"`,
+    `"rows.test.ts:77: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph(), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"rows.test.ts:77: show: write the text on one line"`,
+    `"rows.test.ts:80: show: write the text on one line"`,
   );
 });
 
@@ -113,7 +116,7 @@ test("a say has one move at most", () => {
   );
 });
 
-test("timeline prints the chapter file and the notes under each paragraph", () => {
+test("timeline gives each row with its line, its second and the notes of each paragraph", () => {
   const text = read(() => [
     paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }),
     say`A square with sides of one unit has an area of one.`,
@@ -123,29 +126,33 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
     show`it holds``25%`,
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
+  const rows = timeline(
+    estimateNarration(narrationScript({ titleParts: [{ text: "Rows" }], theme: defaultTheme }, [text])[1] ?? []),
+    text,
+  );
   expect(
-    timeline(
-      estimateNarration(
-        narrationScript({ title: "Rows", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-          text,
-        ])[1] ?? [],
-      ),
-      text,
-      [],
+    rows.map((r) =>
+      [
+        `${r.place?.file ?? ""}:${String(r.place?.line ?? 0)}`,
+        r.seconds?.toFixed(1),
+        r.kind,
+        r.text,
+        r.timing,
+        ...r.notes.map((n) => `${n.key}: ${n.values.join(", ")}`),
+      ].join(" | "),
     ),
   ).toMatchInlineSnapshot(`
     [
-      "Rows (6.5 s)  rows.test.ts",
-      "  118    1.8s paragraph",
-      "        mechanism: a square tiles the plane.",
-      "        sources: notes/a.md, notes/b.md",
-      "  119    1.8s   say  A square with sides of one unit has an area of one.",
-      "  120    1.8s   show a unit square fades in (25%)",
-      "  121    6.4s paragraph",
-      "  122    6.4s   say  So.",
-      "  123    6.4s   open it holds (25%)",
+      "rows.test.ts:121 | 1.8 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "rows.test.ts:122 | 1.8 | say | A square with sides of one unit has an area of one. | ",
+      "rows.test.ts:123 | 1.8 | show | a unit square fades in | 25%",
+      "rows.test.ts:124 | 6.4 | paragraph |  | ",
+      "rows.test.ts:125 | 6.4 | say | So. | ",
+      "rows.test.ts:126 | 6.4 | open | it holds | 25%",
     ]
   `);
+  // With no narration, every row is there with no second.
+  expect(timeline(undefined, text).map((r) => r.seconds)).toEqual(rows.map(() => undefined));
 });
 
 /** A row tag of a kit: the written text of its template. */
@@ -162,7 +169,7 @@ const errors = (rows: () => Row[]) => read(rows).diagnostics.map((d) => [d.sever
 test("tagText takes only the value of pronounce, and gives the written text", () => {
   const gb = pronounce("GB", { say: "gigabytes" });
   expect(tag`The file is 4 ${gb}.`).toBe("The file is 4 GB.");
-  expect(tag`${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })} and ${gb}`).toBe("Mobject and GB");
+  expect(tag`${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })} and ${gb}`).toBe("Mobject and GB");
   expect(tag`plain`).toBe("plain");
   for (const value of [4, "GB", { written: "GB", reading: { say: "gigabytes" } }, null, undefined]) {
     expect(() => tag`a ${value} b`).toThrow(
@@ -175,12 +182,22 @@ test("tagText takes only the value of pronounce, and gives the written text", ()
   );
 });
 
-test("pronounce takes one written word and one reading", () => {
-  expect(pronounce("sin", { say: "sine" })).toMatchObject({ written: "sin", reading: { say: "sine" } });
-  for (const reading of [{}, { say: "sine", phonemes: "sˈIn" }, { words: "sine" }, { say: 4 }, "sine", null]) {
-    expect(() => loose("sin", reading)).toThrow(
-      "pronounce: give the reading as { say: string } or { phonemes: string }",
-    );
+test("pronounce takes one written word and its reading: a say, phonemes or both", () => {
+  expect(pronounce("sin", { say: "sine", phonemes: { aula: "sˈIn" } })).toMatchObject({
+    written: "sin",
+    reading: { say: "sine", phonemes: { aula: "sˈIn" } },
+  });
+  const problems = [
+    [{ say: "sine", phonemes: "sˈIn" }, "its phonemes are not an object of providers, { aula: string }"],
+    [{ words: "sine" }, '"words" is not a key of a reading (say or phonemes)'],
+    [{ say: 4 }, "its say is not a string"],
+    [{ phonemes: { phonon: "sˈIn" } }, "phonon reads text, not phonemes: its voices say the say of the reading"],
+    [{}, "it has no say and no phonemes"],
+    ["sine", "it is not an object"],
+    [null, "it is not an object"],
+  ] as const;
+  for (const [reading, problem] of problems) {
+    expect(() => loose("sin", reading)).toThrow(`pronounce: the reading of "sin": ${problem}`);
   }
   expect(() => loose(4, { say: "four" })).toThrow("pronounce: the written word must be a string");
 });
@@ -188,8 +205,8 @@ test("pronounce takes one written word and one reading", () => {
 test("a say keeps the written text and the spoken text", () => {
   const text = read(() => [
     paragraph(),
-    say`The file is 4 ${pronounce("GB", { phonemes: "ɡˈɪɡəbˌIts" })}.`,
-    say`The base class is ${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })}.`,
+    say`The file is 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbˌIts" } })}.`,
+    say`The base class is ${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })}.`,
     say`No change.`,
   ]).value;
   expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.spoken])).toEqual([
@@ -198,7 +215,7 @@ test("a say keeps the written text and the spoken text", () => {
     ["No change.", "No change."],
   ]);
   const cue = narrationScript(
-    { title: "Rows", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 },
+    { titleParts: [{ text: "Rows" }], theme: defaultTheme },
     text === undefined ? [] : [text],
   )[1]?.[1];
   expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
@@ -226,7 +243,7 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
   expect(errors(() => [paragraph(), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "GB"'],
   ]);
-  expect(errors(() => [paragraph(), say`It is ${pronounce("GB", { phonemes: "gigabytes/" })}.`])).toEqual([
+  expect(errors(() => [paragraph(), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`])).toEqual([
     ["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`],
   ]);
 });
@@ -244,8 +261,8 @@ const oneMove = (): Row[] => [paragraph(), say`A square.`, show`a square``25%`];
 /** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
 const cameraCodes = (fields: Record<string, unknown>) => {
   // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
-  const chapter = defineChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", rows: oneMove, ...fields });
-  const project = defineProject({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", rows: oneMove, ...fields });
+  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
   return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
 };
 

@@ -12,8 +12,11 @@
 //! the music of a chapter that is not the last is [`TAIL`] seconds longer than the chapter, and
 //! fades out while the music of the next chapter fades in (equal power).
 //!
-//! The level of each stem is its gain from the library ([`Stem::gain_db`]), plus [`LEVEL`], plus
-//! a duck that the timeline gives:
+//! The level of each stem is its gain from the library ([`Stem::gain_db`]), plus the level of the
+//! bed, plus a duck that the timeline gives. The level, the card duck and the times of the duck
+//! are the [`Mix`] of the bed, which the caller gives (the player's settings can change them,
+//! #1115); [`Mix::DEFAULT`] has the values below ([`LEVEL`], [`HOLD`], [`DUCK_LEAD`],
+//! [`RELEASE_DELAY`], [`DUCK_RELEASE`] and [`CARD_DUCK`]):
 //! - under the speech of a paragraph or of a heading, and while a clip plays, the duck of the
 //!   stem's instrument ([`Stem::duck_db`]): the instruments in the voice band go down more than
 //!   the bass;
@@ -44,6 +47,8 @@
 //! bits on every machine. It calls no `exp`, `sin` or `pow` of the platform: [`decibels`] has its
 //! own polynomial, and the filter has literal coefficients.
 
+use std::sync::Arc;
+
 /// Samples per second of the bed: the rate of the stems and of the narration. The coefficients
 /// of [`DIP`] are for this rate.
 pub const RATE: f64 = 24_000.0;
@@ -62,6 +67,38 @@ pub const DUCK_RELEASE: f64 = 5.0;
 /// The duck of every stem under the speech of a card with no speech near it (the title), in
 /// decibels.
 pub const CARD_DUCK: f64 = -6.0;
+
+/// The values of the mix of a bed: its level, its card duck and the times of its duck. The duck of
+/// each instrument is [`Stem::duck_db`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mix {
+    /// The level of every stem, in decibels, added to the stem's gain.
+    pub level: f64,
+    /// Seconds of the shortest pause between two spans in which the duck ends.
+    pub hold: f64,
+    /// Seconds that the duck starts before the speech.
+    pub duck_lead: f64,
+    /// Seconds that the duck stays full after the speech.
+    pub release_delay: f64,
+    /// Seconds that the duck takes to end, after the release delay.
+    pub duck_release: f64,
+    /// The duck of every stem under a card with no speech near it, in decibels.
+    pub card_duck: f64,
+}
+
+impl Mix {
+    /// The mix of aula: [`LEVEL`], [`HOLD`], [`DUCK_LEAD`], [`RELEASE_DELAY`], [`DUCK_RELEASE`] and
+    /// [`CARD_DUCK`].
+    pub const DEFAULT: Mix = Mix {
+        level: LEVEL,
+        hold: HOLD,
+        duck_lead: DUCK_LEAD,
+        release_delay: RELEASE_DELAY,
+        duck_release: DUCK_RELEASE,
+        card_duck: CARD_DUCK,
+    };
+}
+
 /// Seconds of the crossfade between the music of two chapters.
 pub const TAIL: f64 = 2.0;
 /// Seconds of the fade in at the start of the first chapter.
@@ -133,6 +170,27 @@ pub struct Chapter {
     pub spans: Vec<Span>,
 }
 
+impl Chapter {
+    /// The timeline of this chapter when it plays at `speed` (issue #1247): the length and each
+    /// span divided by `speed`, to the nearest sample. The music of the player at a speed is the
+    /// music of this timeline: the loop plays at its own tempo, and the ducks stay under the
+    /// speech, which is `1 / speed` as long.
+    pub fn at_speed(&self, speed: f64) -> Chapter {
+        let scale = |n: u32| (f64::from(n) / speed).round() as u32;
+        Chapter {
+            sample_rate: self.sample_rate,
+            length: scale(self.length),
+            first: self.first,
+            last: self.last,
+            spans: self
+                .spans
+                .iter()
+                .map(|s| Span { start: scale(s.start), end: scale(s.end), kind: s.kind })
+                .collect(),
+        }
+    }
+}
+
 /// One stem of a loaded bed: its loop through [`DIP`], and its levels.
 #[derive(Clone, Debug)]
 struct Loop {
@@ -141,16 +199,19 @@ struct Loop {
     duck_db: f64,
 }
 
-/// The stems of one bed, checked (all have the same loop length) and filtered.
+/// The stems of one bed, checked (all have the same loop length) and filtered, and its mix. A
+/// clone shares the loops.
 #[derive(Clone, Debug)]
 pub struct Bed {
-    loops: Vec<Loop>,
+    loops: Arc<[Loop]>,
+    mix: Mix,
 }
 
 impl Bed {
-    /// A bed of `stems` at `sample_rate`. An error when there is no stem, when a stem is empty,
-    /// when two stems have loops of different lengths, or when the rate is not [`RATE`].
-    pub fn new(stems: Vec<Stem>, sample_rate: f64) -> Result<Bed, String> {
+    /// A bed of `stems` at `sample_rate`, with the mix `mix`. An error when there is no stem, when
+    /// a stem is empty, when two stems have loops of different lengths, or when the rate is not
+    /// [`RATE`].
+    pub fn new(stems: Vec<Stem>, sample_rate: f64, mix: Mix) -> Result<Bed, String> {
         let first = stems.first().ok_or("a music bed needs one stem or more")?;
         let len = first.samples.len();
         if len == 0 {
@@ -165,8 +226,9 @@ impl Bed {
         let loops = stems
             .iter()
             .map(|s| Loop { samples: dip(&s.samples), gain_db: s.gain_db, duck_db: s.duck_db })
-            .collect();
-        Ok(Bed { loops })
+            .collect::<Vec<_>>()
+            .into();
+        Ok(Bed { loops, mix })
     }
 
     /// The music of `chapter`: `chapter.length` samples, and [`TAIL`] seconds more when it is
@@ -182,17 +244,18 @@ impl Bed {
         let length = chapter.length as usize;
         let tail = if chapter.last { 0 } else { samples(TAIL, rate) };
         let total = length + tail;
-        let (speech, card) = fractions(&chapter.spans, total, rate);
+        let mix = self.mix;
+        let (speech, card) = fractions(&chapter.spans, total, rate, &mix);
         let mut out = vec![0.0f32; total];
-        for stem in &self.loops {
+        for stem in self.loops.iter() {
             let len = stem.samples.len();
             let mut last = (f64::NAN, f64::NAN);
             let mut gain = 0.0;
             for (n, value) in out.iter_mut().enumerate() {
                 let key = (speech[n], card[n]);
                 if key != last {
-                    let duck = (key.0 * stem.duck_db).min(key.1 * CARD_DUCK);
-                    gain = decibels(stem.gain_db + LEVEL + duck);
+                    let duck = (key.0 * stem.duck_db).min(key.1 * mix.card_duck);
+                    gain = decibels(stem.gain_db + mix.level + duck);
                     last = key;
                 }
                 *value += (f64::from(stem.samples[n % len]) * gain) as f32;
@@ -263,16 +326,16 @@ pub fn smooth(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// The spans, in order, with each pause shorter than [`HOLD`] seconds between two spans filled:
+/// The spans, in order, with each pause shorter than `hold` seconds between two spans filled:
 /// one span from the start of the first to the end of the last. A joined span with speech in it
 /// is speech; a card with no speech near it stays a card.
-fn joined(spans: &[Span], rate: f64) -> Vec<(usize, usize, SpanKind)> {
+fn joined(spans: &[Span], rate: f64, hold: f64) -> Vec<(usize, usize, SpanKind)> {
     let mut parts: Vec<(usize, usize, SpanKind)> = spans
         .iter()
         .map(|s| (s.start as usize, (s.end as usize).max(s.start as usize), s.kind))
         .collect();
     parts.sort_unstable_by_key(|&(start, end, _)| (start, end));
-    let hold = samples(HOLD, rate);
+    let hold = samples(hold, rate);
     let mut out: Vec<(usize, usize, SpanKind)> = Vec::with_capacity(parts.len());
     for (start, end, kind) in parts {
         match out.last_mut() {
@@ -289,16 +352,16 @@ fn joined(spans: &[Span], rate: f64) -> Vec<(usize, usize, SpanKind)> {
 }
 
 /// For each of `total` samples, how much of the speech duck and of the card duck applies: 1 in a
-/// joined span ([`joined`]) and for [`RELEASE_DELAY`] after it, 0 far from every span, and the
-/// curve [`smooth`] over [`DUCK_LEAD`] before a span and over [`DUCK_RELEASE`] after the delay.
-/// Where spans are near, the largest value.
-fn fractions(spans: &[Span], total: usize, rate: f64) -> (Vec<f64>, Vec<f64>) {
+/// joined span ([`joined`]) and for the release delay of `mix` after it, 0 far from every span,
+/// and the curve [`smooth`] over its duck lead before a span and over its duck release after the
+/// delay. Where spans are near, the largest value.
+fn fractions(spans: &[Span], total: usize, rate: f64, mix: &Mix) -> (Vec<f64>, Vec<f64>) {
     let mut speech = vec![0.0f64; total];
     let mut card = vec![0.0f64; total];
-    let lead = samples(DUCK_LEAD, rate);
-    let delay = samples(RELEASE_DELAY, rate);
-    let release = samples(DUCK_RELEASE, rate);
-    for (start, end, kind) in joined(spans, rate) {
+    let lead = samples(mix.duck_lead, rate);
+    let delay = samples(mix.release_delay, rate);
+    let release = samples(mix.duck_release, rate);
+    for (start, end, kind) in joined(spans, rate, mix.hold) {
         let out = if kind == SpanKind::Speech { &mut speech } else { &mut card };
         let start = start.min(total);
         let end = end.clamp(start, total);
@@ -390,7 +453,7 @@ mod tests {
     /// A bed of one constant stem of 0.5 with the duck `duck_db`: the dip does not change a
     /// constant.
     fn flat(duck_db: f64) -> Bed {
-        Bed::new(vec![stem(&[16384], 0.0, duck_db)], RATE).unwrap()
+        Bed::new(vec![stem(&[16384], 0.0, duck_db)], RATE, Mix::DEFAULT).unwrap()
     }
 
     /// The level of a constant stem of 0.5 at sample `n` of `out`, in decibels over its level in
@@ -475,7 +538,7 @@ mod tests {
                     (phase.sin() * 16384.0).round() as i16
                 })
                 .collect();
-            let bed = Bed::new(vec![stem(&values, -LEVEL, 0.0)], RATE).unwrap();
+            let bed = Bed::new(vec![stem(&values, -LEVEL, 0.0)], RATE, Mix::DEFAULT).unwrap();
             let out = bed.chapter(&chapter(at(4.0), false, false, vec![])).unwrap();
             let rms = |x: &[f64]| (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt();
             let input: Vec<f64> = values.iter().map(|&v| f64::from(v) / 32768.0).collect();
@@ -494,7 +557,7 @@ mod tests {
     #[test]
     fn the_loop_repeats_with_no_seam() {
         let values = [1000, 2000, 3000, 4000, -3000, 500, 0];
-        let bed = Bed::new(vec![stem(&values, -LEVEL, 0.0)], RATE).unwrap();
+        let bed = Bed::new(vec![stem(&values, -LEVEL, 0.0)], RATE, Mix::DEFAULT).unwrap();
         let out = bed.chapter(&chapter(at(5.0), false, false, vec![])).unwrap();
         assert_eq!(out.len() as u32, at(5.0) + at(TAIL));
         // After the crossfade in, the filtered loop repeats: sample n is sample n + 7, the seam
@@ -609,7 +672,7 @@ mod tests {
         }
         // In one bed, each stem goes down by its own duck: the sum is the sum of the ducked stems.
         let stems = ducks.iter().map(|&d| stem(&[8192], 0.0, d)).collect();
-        let bed = Bed::new(stems, RATE).unwrap();
+        let bed = Bed::new(stems, RATE, Mix::DEFAULT).unwrap();
         let out = bed.chapter(&chapter(at(8.0), false, false, vec![speech(3.0, 5.0)])).unwrap();
         let want: f64 = ducks.iter().map(|&d| 0.25 * decibels(LEVEL + d)).sum();
         assert!((f64::from(out[at(4.0) as usize]) - want).abs() < 1e-7);
@@ -617,7 +680,7 @@ mod tests {
 
     #[test]
     fn chapters_crossfade_and_the_video_fades() {
-        let bed = Bed::new(vec![stem(&[16384], -LEVEL, -10.0)], RATE).unwrap();
+        let bed = Bed::new(vec![stem(&[16384], -LEVEL, -10.0)], RATE, Mix::DEFAULT).unwrap();
         let length = at(10.0);
         let first = bed.chapter(&chapter(length, true, false, vec![])).unwrap();
         assert_eq!(first[0], 0.0);
@@ -637,7 +700,7 @@ mod tests {
 
     #[test]
     fn the_fade_out_starts_after_the_last_word() {
-        let bed = Bed::new(vec![stem(&[16384], -LEVEL, -10.0)], RATE).unwrap();
+        let bed = Bed::new(vec![stem(&[16384], -LEVEL, -10.0)], RATE, Mix::DEFAULT).unwrap();
         let length = at(10.0);
         let spans = vec![speech(3.0, 8.0)];
         let last = bed.chapter(&chapter(length, false, true, spans.clone())).unwrap();
@@ -651,8 +714,12 @@ mod tests {
     #[test]
     fn same_input_same_bits() {
         let values: Vec<i16> = (0..997).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
-        let bed =
-            Bed::new(vec![stem(&values, -6.0, -14.0), stem(&values, -9.0, -6.0)], RATE).unwrap();
+        let bed = Bed::new(
+            vec![stem(&values, -6.0, -14.0), stem(&values, -9.0, -6.0)],
+            RATE,
+            Mix::DEFAULT,
+        )
+        .unwrap();
         let spans = vec![card(0.1, 0.5), speech(1.0, 3.0), speech(9.0, 9.5)];
         let a = bed.chapter(&chapter(at(12.0), true, false, spans.clone())).unwrap();
         let b = bed.chapter(&chapter(at(12.0), true, false, spans)).unwrap();
@@ -666,11 +733,56 @@ mod tests {
     }
 
     #[test]
+    fn another_mix_gives_another_music() {
+        let spans = vec![card(0.1, 0.5), speech(8.0, 9.0), speech(16.0, 17.0)];
+        let length = at(20.0);
+        let music = |mix: Mix, duck: f64, spans: Vec<Span>| {
+            let bed = Bed::new(vec![stem(&[16384], 0.0, duck)], RATE, mix).unwrap();
+            bed.chapter(&chapter(length, false, false, spans)).unwrap()
+        };
+        // The duck at `seconds` with the mix `mix` and the instrument's duck `duck`, in decibels: the
+        // music over the same music with no span (so the fades cancel).
+        let duck = |mix: Mix, duck: f64, seconds: f64| {
+            let n = at(seconds) as usize;
+            let out = music(mix, duck, spans.clone());
+            let base = music(mix, duck, vec![]);
+            20.0 * (f64::from(out[n]) / f64::from(base[n])).log10()
+        };
+        let default = |seconds: f64| duck(Mix::DEFAULT, -10.0, seconds);
+        // The level of the bed moves every sample by the same decibels.
+        let n = at(6.5) as usize;
+        let louder = music(Mix { level: LEVEL + 6.0, ..Mix::DEFAULT }, -10.0, spans.clone());
+        let base = music(Mix::DEFAULT, -10.0, spans.clone());
+        assert!(close(f64::from(louder[n]) / f64::from(base[n]), decibels(6.0)));
+        // The duck of the instrument under the speech; no duck in the long pause.
+        assert!(close(duck(Mix::DEFAULT, -20.0, 8.5), -20.0));
+        assert!(close(default(8.5), -10.0));
+        assert!(close(duck(Mix::DEFAULT, -20.0, 6.5), 0.0));
+        // The card duck, under the title card.
+        assert!(close(duck(Mix { card_duck: -2.0, ..Mix::DEFAULT }, -10.0, 0.3), -2.0));
+        assert!(close(default(0.3), CARD_DUCK));
+        // A hold longer than the pause of 7 s joins the two spans: the bed stays down in it.
+        assert!(close(duck(Mix { hold: 8.0, ..Mix::DEFAULT }, -10.0, 12.5), -10.0));
+        assert!(default(12.5) > -10.0 + 1e-3);
+        // A longer release delay keeps the full duck longer after the speech.
+        assert!(close(duck(Mix { release_delay: 2.0, ..Mix::DEFAULT }, -10.0, 10.5), -10.0));
+        assert!(default(10.5) > -10.0 + 1e-3);
+        // A shorter lead starts the duck later; a shorter release ends it sooner.
+        assert!(close(duck(Mix { duck_lead: 0.2, ..Mix::DEFAULT }, -10.0, 7.5), 0.0));
+        assert!(default(7.5) < -1e-3);
+        assert!(close(duck(Mix { duck_release: 1.0, ..Mix::DEFAULT }, -10.0, 11.0), 0.0));
+        assert!(default(11.0) < -1e-3);
+    }
+
+    #[test]
     fn bad_beds_are_errors() {
-        assert!(Bed::new(vec![], RATE).is_err());
-        assert!(Bed::new(vec![stem(&[1, 2], 0.0, 0.0), stem(&[1], 0.0, 0.0)], RATE).is_err());
-        assert!(Bed::new(vec![stem(&[1], 0.0, 0.0)], 48_000.0).is_err());
-        let bed = Bed::new(vec![stem(&[1], 0.0, 0.0)], RATE).unwrap();
+        assert!(Bed::new(vec![], RATE, Mix::DEFAULT).is_err());
+        assert!(
+            Bed::new(vec![stem(&[1, 2], 0.0, 0.0), stem(&[1], 0.0, 0.0)], RATE, Mix::DEFAULT)
+                .is_err()
+        );
+        assert!(Bed::new(vec![stem(&[1], 0.0, 0.0)], 48_000.0, Mix::DEFAULT).is_err());
+        let bed = Bed::new(vec![stem(&[1], 0.0, 0.0)], RATE, Mix::DEFAULT).unwrap();
         assert!(
             bed.chapter(&Chapter { sample_rate: 48_000.0, ..chapter(10, true, true, vec![]) })
                 .is_err()

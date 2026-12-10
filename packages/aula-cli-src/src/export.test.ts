@@ -7,15 +7,17 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { AulaError } from "@beff/aula-core/errors";
-import { attempt } from "@beff/aula-project/pool";
+import { attempt } from "@beff/aula-video/pool";
 import { iso639Code, NARRATION_LANGUAGE, type Speech } from "@beff/aula-narration";
+import { music } from "@beff/aula-core/run";
 import type { Narrator } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type {
+  ClockCapability,
   EnvCapability,
   FsCapability,
   MusicCapability,
@@ -24,10 +26,11 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { ffmpeg, ffmpegFed } from "./media.ts";
-import { loadProject } from "./project.ts";
+import { loadVideo } from "./video.ts";
 import { run } from "./process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
 import { run as runCommand } from "./run.ts";
@@ -43,17 +46,17 @@ function narratorOf(signal: (i: number) => number): { speak: Narrator["speak"]; 
   const speak = (words: readonly string[]): Promise<Speech> => {
     const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => signal(i));
     const times = words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 }));
-    return Promise.resolve({ samples, sampleRate: RATE, words: times });
+    return Promise.resolve({ samples, sampleRate: RATE, sentences: null, words: times });
   };
   const narrator: Narrator = {
     speak,
     time: async (given) => {
       const { samples, sampleRate, words } = await speak(given);
-      return { samples: samples.length, sampleRate, words };
+      return { samples: samples.length, sampleRate, words, sentences: null };
     },
     tryTime: async (_capabilities, given) => {
       const { samples, sampleRate, words } = await speak(given);
-      return { _tag: "Right", right: { samples: samples.length, sampleRate, words } };
+      return { _tag: "Right", right: { samples: samples.length, sampleRate, words, sentences: null } };
     },
   };
   return { speak, narrator };
@@ -69,9 +72,9 @@ const TONES = [220, 1500, 5000, 9000, 11_000];
 const tones = (i: number): number =>
   Math.sin((Math.PI * i) / 1440) ** 2 * TONES.reduce((sum, f) => sum + 0.1 * Math.sin((2 * Math.PI * f * i) / RATE), 0);
 
-const chapter = defineChapter({
+const chapter = AulaChapter({
   id: "one-square",
-  heading: "One square",
+  heading: say`One square`,
   metaphor: "a tile",
   camera: "off",
   rows: () => [
@@ -82,7 +85,7 @@ const chapter = defineChapter({
     }),
   ],
 });
-const project = defineProject({ id: "export", music: false, title: "Export", theme, chapters: [chapter] });
+const project = AulaVideo({ id: "export", music: false, title: say`Export`, theme, chapters: [chapter] });
 
 /** `spawn` with an empty PATH: no program is on it. */
 const noPath = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
@@ -221,6 +224,78 @@ const failingFrames = async (): Promise<void> => {
   throw new Error("the frame cannot be drawn");
 };
 
+/** A sound at 24 kHz for the resamplers, made as the narrator makes the sound of a cue: silent
+ * margins of 150 ms and 200 ms around white noise (the whole band, the hardest input for a
+ * resampler) from a fixed generator, at a level of speech, faded in and out over 10 ms. */
+function cueSound(seconds: number): Float32Array {
+  let state = 12_345;
+  const lead = 0.15 * RATE;
+  const length = Math.round(seconds * RATE);
+  const fade = 240;
+  const sound = new Float32Array(lead + length + 0.2 * RATE);
+  for (let i = 0; i < length; i++) {
+    state = (state * 1_103_515_245 + 12_345) % 2 ** 31;
+    sound[lead + i] = 0.3 * (state / 2 ** 30 - 1) * Math.min(1, i / fade, (length - 1 - i) / fade);
+  }
+  return sound;
+}
+
+test.skipIf(!media && process.env["CI"] === undefined)(
+  "the mixer resamples as the export does: at 48 kHz and 44.1 kHz, the mix is the export's resample of the 24 kHz mix",
+  { timeout: 60_000 },
+  async () => {
+    const capabilities = Capabilities.create<SpawnCapability>({ spawn });
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aula-resample-"));
+    const sound = cueSound(2);
+    const length = sound.length + RATE;
+    const at = RATE / 2;
+    const mixOf = (rate: number): Float32Array => {
+      using mixer = music.ChapterMix.silent(length, rate);
+      return mixer.mix([{ at, samples: sound }], 1);
+    };
+    const base = mixOf(RATE);
+    const input = path.join(dir, "mix.f32");
+    await fs.writeFile(input, new Uint8Array(base.buffer, base.byteOffset, base.byteLength));
+    for (const rate of [48_000, 44_100]) {
+      const output = path.join(dir, `${String(rate)}.f32`);
+      await ffmpeg(capabilities, [
+        "-f",
+        "f32le",
+        "-ar",
+        String(RATE),
+        "-ac",
+        "1",
+        "-i",
+        input,
+        "-af",
+        resample(rate),
+        "-f",
+        "f32le",
+        output,
+      ]);
+      const bytes = await fs.readFile(output);
+      const reference = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      const ours = mixOf(rate);
+      // The same samples, to the rounding of a sum of floats in another order: measured 138 dB
+      // (48 kHz) and 136 dB (44.1 kHz) under the signal, and a largest difference of 1.2e-7
+      // and 1.5e-7.
+      expect(ours.length).toBe(reference.length);
+      let signal = 0;
+      let error = 0;
+      let peak = 0;
+      for (const [i, value] of ours.entries()) {
+        const want = reference[i] ?? 0;
+        signal += want * want;
+        error += (value - want) ** 2;
+        peak = Math.max(peak, Math.abs(value - want));
+      }
+      expect(decibels(Math.sqrt(signal / error))).toBeGreaterThan(125);
+      expect(peak).toBeLessThan(1e-6);
+    }
+    await fs.rm(dir, { recursive: true });
+  },
+);
+
 /** A spawn that cannot start: it asks for a folder that is not there, so every child fails to start. */
 const missingFfmpeg = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
   spawn(command, args, { ...options, cwd: "/aula-no-such-folder-1269" });
@@ -278,7 +353,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       }
       await fs.writeFile(...args);
     };
-    const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...fs, writeFile, existsSync, statSync, readFileSync },
       log: {
@@ -361,6 +437,9 @@ test.skipIf(!media && process.env["CI"] === undefined)(
 
 const near = (a: number | undefined, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
 
+/** A video with the embed rows of examples/embed-clip and a short say between two clips. */
+const EMBED_ROWS = fileURLToPath(new URL("./fixtures/embed-rows", import.meta.url));
+
 /** The seconds (every quarter) where the centre pixel of the frame of `file` is the green of the
  * pictures of `examples/embed-clip` (RGB 45, 106, 79, within the rounding of the encoder). */
 async function greenSeconds(
@@ -396,7 +475,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-embed-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
-    const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
@@ -414,7 +494,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
         render: testRender(),
       }),
     );
-    const example = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/embed-clip"));
+    // The embed rows of examples/embed-clip, with short says and no animation.
+    const example = await loadVideo(capabilities, ROOT, EMBED_ROWS);
     const file = path.join(temp, "out", "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
     // Without --srt, export writes the MP4 and nothing else.
@@ -442,7 +523,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-top-band-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
-    const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
@@ -461,7 +543,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/embed-top-band"));
+    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "examples/embed-top-band"));
     const file = path.join(temp, "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
     const rate = 48_000;
@@ -477,9 +559,9 @@ test.skipIf(!media && process.env["CI"] === undefined)(
 );
 
 test("export stops at check on an open move", async () => {
-  const open = defineChapter({
+  const open = AulaChapter({
     id: "open",
-    heading: "Open",
+    heading: say`Open`,
     metaphor: "a gap",
     camera: "off",
     rows: () => [
@@ -490,6 +572,7 @@ test("export stops at check on an open move", async () => {
   });
   const out: string[] = [];
   const capabilities = Capabilities.create<
+    | ClockCapability
     | EnvCapability
     | FsCapability
     | MusicCapability
@@ -498,6 +581,7 @@ test("export stops at check on an open move", async () => {
     | RenderCapability
     | SpawnCapability
   >({
+    clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
@@ -513,7 +597,7 @@ test("export stops at check on an open move", async () => {
   const ok = await exportVideo(
     capabilities,
     ROOT,
-    defineProject({ id: "open", music: false, title: "Open", theme, chapters: [open] }),
+    AulaVideo({ id: "open", music: false, title: say`Open`, theme, chapters: [open] }),
     "x.mp4",
   );
   expect(ok).toBe(false);
@@ -531,6 +615,7 @@ test("an --srt path that does not end in .srt is an error before the narration",
   };
   const out: string[] = [];
   const capabilities = Capabilities.create<
+    | ClockCapability
     | EnvCapability
     | FsCapability
     | MusicCapability
@@ -539,6 +624,7 @@ test("an --srt path that does not end in .srt is an error before the narration",
     | RenderCapability
     | SpawnCapability
   >({
+    clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
@@ -555,7 +641,7 @@ test("an --srt path that does not end in .srt is an error before the narration",
   const cwd = cwdFolder.path;
   await expect(
     runCommand(capabilities, cwd, "export", project, ["export.mp4"], new Set(), new Map([["--srt", "captions.txt"]])),
-  ).rejects.toThrow("The SRT path must end with .srt.");
+  ).rejects.toThrow("the SRT path must end with .srt");
   expect(spoken).toBe(0);
   expect(await fs.readdir(cwd)).toEqual([]);
 });

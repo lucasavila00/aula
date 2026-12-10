@@ -16,7 +16,8 @@ import {
 } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { timeline } from "./commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -36,8 +37,11 @@ beforeAll(async () => {
 });
 
 /** The capabilities of the CLI with the narrator of the real G2P and the fake model. */
-function capabilities(out: string[]): Capabilities<FsCapability | LogCapability | NarratorCapability> {
-  return Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+function capabilities(
+  out: string[],
+): Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability> {
+  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
     narrator: oneNarrator({
@@ -72,8 +76,10 @@ test("timeline --json gives the camera mode of each chapter", async () => {
   expect(json).toMatchObject({ chapters: MODES.map((camera, i) => ({ name: CHAPTERS[i], camera })) });
 });
 
-test("timeline stops at a chapter with no camera mode", async () => {
-  await expect(timeline(capabilities([]), ROOT, project, ["no-camera"], false)).rejects.toMatchObject({
-    diagnostics: expect.arrayContaining([expect.objectContaining({ code: "chapter-no-camera" })]),
-  });
+test("timeline gives the error of a chapter with no camera mode, and exits with an error", async () => {
+  const out: string[] = [];
+  expect(await timeline(capabilities(out), ROOT, project, ["no-camera"], true)).toBe(false);
+  const json: unknown = JSON.parse(out.join(""));
+  expect(json).toMatchObject({ errors: expect.any(Number), chapters: [{ name: "no-camera" }] });
+  expect(out.join("")).toContain('"code": "chapter-no-camera"');
 });

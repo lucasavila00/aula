@@ -1,7 +1,7 @@
 // The clock of a cue is the clock of its speech: for the same words, aula-voice's `time`
 // and `speak` give the same number of samples and the same start for each word, exactly. The web
 // app draws each chapter on the clocks of its cues before their speech, and plays each cue sound
-// at the place that the drawing gives it (packages/aula-project/src/videos.ts). So the web app
+// at the place that the drawing gives it (packages/aula-video/src/videos.ts). So the web app
 // shows the pictures and plays the samples of `aula export` only while this is true.
 //
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
@@ -24,8 +24,8 @@ import { expect, test } from "vitest";
 import { joinChapter, type Speech, timeChapter, type Timing } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadIndex } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadIndex } from "../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -33,10 +33,12 @@ const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync
 /** The download and the files of the model, as the CLI gives them. */
 const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
 
-/** The clock of a speech: its length, its rate, its word times and its spoken words. */
+/** The clock of a speech: its length, its rate, its word times, the starts of its sentences and its
+ * spoken words. */
 const clockOf = (speech: Speech): Timing => ({
   samples: speech.samples.length,
   sampleRate: speech.sampleRate,
+  sentences: speech.sentences,
   words: speech.words,
   ...(speech.spoken === undefined ? {} : { spoken: speech.spoken }),
 });
@@ -45,7 +47,7 @@ test("the clock of each cue of examples/ is the clock of its speech", { timeout:
   const narrator = aulaVoice(capabilities, options);
   // The videos of examples/index.ts, drafts too.
   const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
-  const found = seriesVideos(root).videos.map((video) => video.project);
+  const found = seriesVideos(root).videos.map((video) => video.video);
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;
   for (const project of found) {

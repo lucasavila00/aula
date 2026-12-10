@@ -2,31 +2,23 @@
 // length, and the longer one wins: the picture holds, or the narration waits.
 import { expect, test } from "vitest";
 
-import {
-  checkChapter,
-  defineChapter,
-  defineProject,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-} from "./index.ts";
+import { checkChapter, AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
 import type { Row } from "./index.ts";
 import { FPS } from "./run.ts";
 import { KIND, LAYER, SLOT, type SceneLayer, sceneLayers } from "./sampler.ts";
 import { chapterNarration, narrationScript, type ScriptCue } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */
@@ -40,12 +32,12 @@ function narrate(cues: readonly ScriptCue[]) {
 
 /** A one-chapter project with these rows, drawn on a fake narration. */
 function draw(rows: () => Row[]) {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
-    chapters: [defineChapter({ id: "sync", heading: "Sync", metaphor: "a clock", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", rows })],
   });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
@@ -120,12 +112,12 @@ test("the parts of a move split it by their Manim lengths (#398)", () => {
 
 /** The diagnostics of reading a chapter with `rows`. */
 function readRows(rows: () => Row[]) {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
-    chapters: [defineChapter({ id: "sync", heading: "Sync", metaphor: "a clock", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", rows })],
   });
   return readChapter(project, 1).diagnostics;
 }
@@ -194,15 +186,15 @@ test("a move much slower than its Manim length is a warning", () => {
 
 /** The first finding of `check` on a chapter with `move` as its one move. */
 function first(move: (s: m.Scene) => void): string | undefined {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
         rows: () => [paragraph(), say`A square.`, show`a square``25%`(move)],
@@ -225,15 +217,15 @@ test("a move does not read an object on the real clock after its first part", ()
       s.play(m.FadeIn(m.Square()));
     }),
   ).toBeUndefined();
-  const project = defineProject({
+  const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
         rows: () => {
@@ -270,15 +262,15 @@ test("a move does not read an object on the real clock after its first part", ()
     }),
   ).toBeUndefined();
   // An animation of it in a move is an error of the engine, with the same fix.
-  const fadeProject = defineProject({
+  const fadeProject = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
         rows: () => {
@@ -311,15 +303,15 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   );
   expect(first((s) => s.wait(0))).toBe("s.wait: duration must be a number above 0");
   // The error is at the line of the call.
-  const project = defineProject({
+  const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
         rows: () => [

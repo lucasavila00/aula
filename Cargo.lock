@@ -107,13 +107,6 @@ name = "aula-kernels"
 version = "0.1.0"
 
 [[package]]
-name = "aula-project"
-version = "0.1.0"
-dependencies = [
- "aula-engine",
-]
-
-[[package]]
 name = "aula-render"
 version = "0.1.0"
 dependencies = [
@@ -123,6 +116,7 @@ dependencies = [
  "aula-texture",
  "i_overlay",
  "jpeg-decoder",
+ "png",
  "vello_cpu",
  "wit-bindgen",
 ]
@@ -167,6 +161,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-video"
+version = "0.1.0"
+dependencies = [
+ "aula-engine",
+]
+
+[[package]]
 name = "aula-wasm"
 version = "0.1.0"
 dependencies = [
@@ -175,9 +176,9 @@ dependencies = [
  "aula-engine",
  "aula-g2p",
  "aula-highlight",
- "aula-project",
  "aula-scene",
  "aula-tts",
+ "aula-video",
  "serde_json",
  "wit-bindgen",
 ]

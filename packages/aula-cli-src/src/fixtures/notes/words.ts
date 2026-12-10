@@ -1,14 +1,14 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "words-of-lottie",
   // The project lexicon decides the word of the heading.
-  heading: "Words of Lottie",
+  heading: say`Words of Lottie`,
   metaphor: "a square",
   camera: "off",
   rows: () => [
     paragraph(),
-    // An unknown word (two uses), an ambiguous word, and a word of the project lexicon.
+    // An unknown word (two uses), an ambiguous word, and a word of the video lexicon.
     say`Manim draws the sin of x, and Lottie keeps it.`,
     show`a square fades in``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 1 })));

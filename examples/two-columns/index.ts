@@ -1,11 +1,11 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "two-columns",
   music: false,
-  title: "Two Columns",
+  title: say`Two Columns`,
   theme,
   storyboard: `A tiny example project for tests: one balance sheet, a few seconds of video. Units are schematic. Colours: assets teal, liabilities blue, equity gold.`,
   chapters: [aBankInTwoColumns],

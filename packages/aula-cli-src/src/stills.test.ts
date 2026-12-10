@@ -4,31 +4,33 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import { estimateNarration, type Narration, narrationScript, type Theme } from "@beff/aula-core/text";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
+import { estimateNarration, type Narration, narrationScript, type ThemePart } from "@beff/aula-core/text";
 
 import { render } from "./generated/aula-render.js";
 import { testRender } from "./fixtures/test-pool.ts";
-import { paragraphWindow, pictureGroups, stillsOf } from "@beff/aula-project";
+import { paragraphWindow, pictureGroups, picturePages, stillsOf } from "@beff/aula-video";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 // The still of a move is its end state: the last frame before the next move of the chapter
 // starts (also in the next paragraph), or the end of the chapter. The tiles take 8 seconds, and
 // their still is after them, not 1.5 seconds in.
 test("the still of a move is just before the next move", () => {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "tiles",
-    heading: "Tiles",
+    heading: say`Tiles`,
     metaphor: "the floor",
     camera: "off",
     rows: () => [
@@ -45,22 +47,20 @@ test("the still of a move is just before the next move", () => {
       show`the floor dims``25%`,
     ],
   });
-  const project = defineProject({ id: "floors", music: false, title: "Floors", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "floors", music: false, title: say`Floors`, theme, chapters: [chapter] });
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const estimate = estimateNarration(
-    narrationScript({ title: "Floors", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-      text,
-    ])[1] ?? [],
+    narrationScript({ titleParts: project.titleParts, theme: m.theme }, [text])[1] ?? [],
   );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn === undefined) throw new Error("the chapter did not draw");
   const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0037 frame 588: the tiles arrive one by one",
-      "L0042 frame 802: the floor flashes",
-      "L0045 frame 830: the floor dims",
+      "L0039 frame 588: the tiles arrive one by one",
+      "L0044 frame 802: the floor flashes",
+      "L0047 frame 830: the floor dims",
     ]
   `);
 });
@@ -69,15 +69,15 @@ test("the still of a move is just before the next move", () => {
 // engine puts it on the frame grid, and a lead puts it before the word. Here the second move
 // starts at frame 120. The still of the first move is frame 119, the last frame before it.
 test("the still of a move is the frame before the next move starts in the drawing", () => {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "grid",
-    heading: "Grid",
+    heading: say`Grid`,
     metaphor: "the floor",
     camera: "off",
     rows: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(
-    defineProject({ id: "grid", music: false, title: "Grid", theme, chapters: [chapter] }),
+    AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] }),
     1,
   );
   if (text === undefined) throw new Error("the chapter did not read");
@@ -85,12 +85,13 @@ test("the still of a move is the frame before the next move starts in the drawin
     sampleRate: 1000,
     endFrame: 5000,
     cues: [
-      { text: "Grid.", startFrame: 0, speechStartFrame: 0, endFrame: 1000, words: [] },
+      { text: "Grid.", startFrame: 0, speechStartFrame: 0, endFrame: 1000, sentences: [], words: [] },
       {
         text: "First. Then.",
         startFrame: 1000,
         speechStartFrame: 1000,
         endFrame: 5000,
+        sentences: [],
         words: [
           { text: "First.", startFrame: 1000 },
           { text: "Then.", startFrame: 2006 },
@@ -114,15 +115,15 @@ test("the still of a move is the frame before the next move starts in the drawin
 // The preview writes each still from the scene at the frame of its move: the same PNG file
 // as the renderer's review still there (the frame with the guide of the safe area).
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "pixels",
     music: false,
-    title: "Pixels",
+    title: say`Pixels`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "pixels",
-        heading: "Pixels",
+        heading: say`Pixels`,
         metaphor: "a square",
         camera: "off",
         rows: () => [
@@ -145,15 +146,15 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
   const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves);
-  await testRender().pictures({
-    scene,
-    out,
-    groups: pictureGroups([0, drawn.value.frames], stills),
-  });
-  const player = render.Player.load(await fs.readFile(scene));
+  const renderer = testRender();
+  for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
+    await renderer.pictures({ scene, out, page });
+  }
+  using player = render.Player.load(await fs.readFile(scene));
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);
   for (const still of stills) {
     const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));
-    expect(png).toEqual(player.still(still.frame));
+    using picture = player.still(still.frame);
+    expect(png).toEqual(picture.png());
   }
 });

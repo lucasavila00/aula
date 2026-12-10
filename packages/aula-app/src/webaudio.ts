@@ -26,19 +26,14 @@ const SMOOTH = 0.01;
 
 type Attempt = { failed: false } | { failed: true; error: unknown };
 
-/** The sample rate of the mixed audio of a chapter (crates/aula-engine/src/mix.rs). */
-const MIX_RATE = 24_000;
-
-/** The audio context of the page, from `create`. It plays at the rate of the mix, so the worklet
- * writes the samples of the mix as they are. It has the "playback" latency: a larger buffer of the
- * device, so a late thread of the browser does not make a gap. A browser that does not take the
- * rate gets a context at its own rate: then the worklet resamples its output. */
+/** The audio context of the page, from `create`, at the rate of the device (the browser's
+ * default): the build mixes the sound at this rate (`rate`), so the worklet writes the samples of
+ * the mix as they are, and neither the browser nor the system resamples them (#1110). A context at
+ * the 24 kHz of the narration made the system resample it, with a steep cut near 10 kHz that
+ * rang. It has the "playback" latency: a larger buffer of the device, so a late thread of the
+ * browser does not make a gap. */
 function contextOf(create: (options: AudioContextOptions) => AudioContext): AudioContext {
-  try {
-    return create({ latencyHint: "playback", sampleRate: MIX_RATE });
-  } catch {
-    return create({ latencyHint: "playback" });
-  }
+  return create({ latencyHint: "playback" });
 }
 
 /** How to make the worklet node of the player: the URL of the worklet's module (player-worklet.ts)
@@ -61,6 +56,8 @@ export function webAudio(
   let made: { context: AudioContext; gain: GainNode } | null = null;
   const listeners: (() => void)[] = [];
   const hearers: ((message: FromProcessor) => void)[] = [];
+  /** The listeners of `made`, until the context exists. */
+  const makers: ((rate: number) => void)[] = [];
   /** The node of the player, when its module loaded. Until then, the messages wait in `queue`. */
   let node: AudioWorkletNode | null = null;
   const queue: { message: ToProcessor; transfer: ArrayBuffer[] }[] = [];
@@ -116,6 +113,7 @@ export function webAudio(
     made = { context, gain };
     // A failure goes up to the page's error handler.
     void load(context, audioWorklet, gain);
+    for (const listener of makers.splice(0)) listener(context.sampleRate);
     return made;
   };
   const run = async (): Promise<void> => {
@@ -229,6 +227,11 @@ export function webAudio(
     },
     listen: (listener) => {
       hearers.push(listener);
+    },
+    rate: () => get().context.sampleRate,
+    made: (listener) => {
+      if (made) listener(made.context.sampleRate);
+      else makers.push(listener);
     },
     volume: (value) => {
       level = value;

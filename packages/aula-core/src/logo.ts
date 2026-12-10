@@ -10,7 +10,7 @@ import {
   TAU,
   UP,
   Mobject,
-  Polyline,
+  polyline,
   VGroup,
   add,
   easeInOutCubic,
@@ -37,7 +37,7 @@ const PATHS: readonly string[] = [
 /** A filled letter from SVG path data, upright (Manim `VMobjectFromSVGPath(...).flip(RIGHT)`). */
 function letter(d: string): Mobject {
   const points = svgPathPoints(d).map(([x, y]): Point => [x, -y]);
-  return Polyline(ORIGIN, ORIGIN).setPoints(points).setStroke({ width: 0 }).center();
+  return polyline(ORIGIN, ORIGIN).setPoints(points).setStroke({ width: 0 }).center();
 }
 
 /** Moves the children of `parent` so that `first` is the first one (Manim `add_to_back`). */

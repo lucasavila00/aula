@@ -5,15 +5,16 @@
 // `stop()` is called (`await using` calls it at the end of the scope, also after an error).
 // `nodeTree` reads workspace files relative to `folder` (so source maps stay
 // workspace-relative and never leak local disk paths); its `diskPath` is the `diskPath` of
-// @beff/aula-project/node, the one `aula export` uses, so a package in `node_modules` is the
-// copy the host really loaded in every command.
+// @beff/aula-video/node, the one `aula export` uses, so a package in `node_modules` is the
+// copy the host really loaded in every command. A package that is a link to a folder in
+// `folder` has the real path of that folder (`real`, #1072).
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
 import type { Bundler, Tree } from "@beff/aula-bundle";
-import { diskPath } from "@beff/aula-project/node";
+import { diskPath } from "@beff/aula-video/node";
 import type { FsCapability } from "./capabilities.ts";
 
 /** A Node-side `Bundler` that starts lazily on the first `build` and can be stopped cleanly.
@@ -47,12 +48,13 @@ export function createNodeBundler(load: () => Promise<Esbuild> = () => import("e
 }
 
 /** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (the
- * `diskPath` of @beff/aula-project/node) to their absolute paths. */
+ * `diskPath` of @beff/aula-video/node) to their absolute paths. */
 export interface NodeTree extends Tree {
   diskPath(virtualPath: string): string;
 }
 
-/** Reads workspace files relative to `folder`. */
+/** Reads workspace files relative to `folder`. `real` gives the real path of a linked package
+ * folder that is in `folder` (#1072). */
 export function nodeTree(capabilities: Capabilities<FsCapability>, folder: string): NodeTree {
   const root = path.resolve(folder);
   const resolve = (virtualPath: string): string => diskPath(capabilities, root, virtualPath);
@@ -63,24 +65,38 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
     return stat.isFile() ? "file" : stat.isDirectory() ? "folder" : null;
   };
 
-  /** The names of the subfolders or of the files of `sub`. */
-  const names = async (sub: string, of: "file" | "folder"): Promise<string[]> => {
+  /** The names of the subfolders of `sub`. */
+  const folders = async (sub: string): Promise<string[]> => {
     const full = sub === "" ? root : resolve(sub);
     if ((await kind(full)) !== "folder") return [];
     const found: string[] = [];
     for (const name of await capabilities.fs.readdir(full)) {
-      if ((await kind(path.join(full, name))) === of) found.push(name);
+      if ((await kind(path.join(full, name))) === "folder") found.push(name);
     }
     return found.toSorted();
   };
 
+  /** The real folder of the root, after links: `real` names the real folders from it. */
+  let realRoot: Promise<string> | undefined;
+  const real = async (sub: string): Promise<string | null> => {
+    const full = resolve(sub);
+    if ((await kind(full)) !== "folder") return null;
+    const relative = path.relative(
+      await (realRoot ??= capabilities.fs.realpath(root)),
+      await capabilities.fs.realpath(full),
+    );
+    const parts = relative.split(path.sep);
+    if (path.isAbsolute(relative) || parts[0] === ".." || parts.includes("node_modules")) return null;
+    return parts.join("/");
+  };
+
   return {
     diskPath: resolve,
+    real,
     read: async (file) => {
       const full = resolve(file);
       return (await kind(full)) === "file" ? capabilities.fs.readFile(full, "utf8") : null;
     },
-    list: (sub) => names(sub, "folder"),
-    files: (sub) => names(sub, "file"),
+    list: folders,
   };
 }

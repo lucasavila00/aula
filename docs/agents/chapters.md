@@ -1,20 +1,20 @@
 # Chapters
 
-This page is for the agent that writes chapters. The production steps are in the [skill of `@beff/aula-method`](../../packages/aula-method/SKILL.md).
+This page is for the agent that writes chapters. The production steps are in the [skills of `@beff/aula-method`](./kits.md#the-skills-of-the-method).
 
-A chapter is one part of a project, in one module. It holds the spoken script, the storyboard notes and the animations, in rows in time order.
+A chapter is one part of a video, in one module. It holds the spoken script, the storyboard notes and the animations, in rows in time order.
 
 ## The chapter module
 
 ```ts
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 /** A unit square at `center`. */
 const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
 
-export default defineChapter({
+export default AulaChapter({
   id: "double-the-side",
-  heading: "Double the side",
+  heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",
   rows: () => {
@@ -43,18 +43,18 @@ export default defineChapter({
 });
 ```
 
-The module has imports, plain constants (source paths, numbers) and one `export default defineChapter({ id, heading, metaphor, camera, rows })`.
+The module has imports, plain constants (source paths, numbers) and one `export default AulaChapter({ id, heading, metaphor, camera, rows })`.
 
-- A chapter imports `m`, `defineChapter` and the rows (`paragraph`, `say`, `show`) from `@beff/aula`. It also imports its kit and its own components as ordinary modules.
+- A chapter imports `m`, `AulaChapter` and the rows (`paragraph`, `say`, `show`) from `@beff/aula`. It also imports its kit and its own components as ordinary modules.
 - `camera` is the camera mode of the chapter: how the camera moves the picture while the chapter plays. Each chapter chooses one. Refer to [Camera modes](#camera-modes).
 - `rows` makes the objects of the chapter and returns the rows in time order.
 - `rows` uses no host API: no `Date`, no `Math.random`, no `console`. Each call must return the same rows.
-- One file is one chapter. The heading of the chapter is the `heading` of `defineChapter`. The project module imports the default export and lists it in the `chapters` of `defineProject`, in order. Refer to [Getting started](./getting-started.md#write-a-first-project).
+- One file is one chapter. The heading of the chapter is the `heading` of `AulaChapter`. The video module imports the default export and lists it in the `chapters` of `AulaVideo`, in order. Refer to [Getting started](./getting-started.md#make-a-first-video).
 
 ## How aula runs a chapter
 
 1. aula calls `rows` to read the chapter. Each call makes new objects and must return the same rows.
-2. To read the text (`script`, `timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
+2. To read the text (`timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
 3. To check the picture (`check`), aula calls the moves in list order, with no clock: the order pass. Each animation jumps to its end, and the checks look at the picture after each play.
 4. To draw (`preview`, `export`, the web app), aula calls `rows` again and each move one time, as Manim's `construct()`, from the first word of its `say` (or a lead before it), on the narration clock. aula knows the parts of a move only when it ends, so it records each part at the longest length that the part can get, and then compresses it to its final length. Refer to [How long a move takes](#how-long-a-move-takes).
 
@@ -62,26 +62,26 @@ Each command calls `rows` and the moves again: `check`, `preview`, `export` and 
 
 ## The title card, the chapter cards and the docked heading
 
-aula draws these for every video. A chapter does not draw them. The default card, `m.card`, draws them, and a project can replace it (refer to [Kits](./kits.md#replace-the-card)).
+aula draws these for every video. A chapter does not draw them. The default card, `m.card`, draws them, and a video can replace it (refer to [Kits](./kits.md#replace-the-card)).
 
-- The title card is chapter 0. It shows the title of the project while the narration speaks it. The cards show the written text of a title or a heading that is a `say`, and the narrator speaks the reading of each `pronounce`.
-- Each chapter starts with its chapter card: the `heading` of `defineChapter` and the chapter number, such as `01 / 05`.
+- The title card is chapter 0. It shows the title of the video while the narration speaks it.
+- Each chapter starts with its chapter card: the `heading` of `AulaChapter` and the chapter number, such as `01 / 05`.
 - After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
 
-The `theme` of the project gives their colours and text sizes. The card gives their layout and their motion. Refer to [Kits](./kits.md#themes).
+The `picture` of the theme of the video gives their colours, sizes and fonts, and its `card` gives their layout and their motion. Refer to [Kits](./kits.md#themes).
 
 ## The calls
 
 | Call | Description |
 | --- | --- |
-| `defineChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
+| `AulaChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a ``say`…` ``, as each text that the narrator speaks ([ADR 07](../adr/07-spoken-text-is-say.md)). A plain string is a type error, and an error at the line of the call with the fix: ``AulaChapter: write heading: say`…`, not a string``. A word that needs a reading gets `pronounce` in it ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
 | `paragraph(notes?, check?, { lead }?)` | Starts a paragraph: one narration cue and one visual idea. `notes`, `check` and `lead` are for kits and frameworks. Refer to [Paragraphs](#paragraphs). |
-| ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, reading)`: one word that the narrator reads differently. The narrator speaks it; accessibility subtitles (the captions of the exported MP4 and the web captions) show the written words. A `say` can also be the `heading` of `defineChapter` or the `title` of `defineProject`, and then the cards show its written text. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
-| ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
+| ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, reading)`: one word that the narrator reads differently. The captions show the written word. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
+| ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. It is synchronous, as Manim's `construct`: `s.play(…)` with no `await` ([ADR 08](../adr/08-sync-moves.md)). The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
 | ``` show`note``3s`((s) => { … }) ``` | A move of 3 seconds. Use seconds only when a share of the `say` does not fit. |
 | ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
 | ``` show`note``25%`(() => {}) ``` | A hold: the picture does not change. |
-| ``` embed`note`("clips/demo.mp4") ``` | A prepared clip that plays between two `say` rows, while the narration is silent. The note says what the viewer sees and hears. Refer to [Clips between says](#clips-between-says). |
+| ``` embed`note`(demo) ``` | A prepared clip, an [imported file](./api.md#files), that plays between two `say` rows, while the narration is silent. The note says what the viewer sees and hears. Refer to [Clips between says](#clips-between-says). |
 
 Each `show` has its timing, also an open move and a hold. ``show`note` `` with no timing is a type error, and aula stops at its line: `show: the move has no timing`.
 
@@ -94,44 +94,49 @@ Each `show` has its timing, also an open move and a hold. ``show`note` `` with n
 | `s.bringToFront(...mobjects)`, `s.bringToBack(...mobjects)` | Draws the objects over, or under, all the others, in their order. An object that is not on screen is added. `bringToFront` is the same as `add`, as in Manim. |
 | `s.wait(seconds)` | Holds the picture for one part of the move. Its Manim length is `seconds`, or 1 with no seconds. |
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. It is one part of the move, with a Manim length of 1. |
-| `s.canvas()` | Everything on screen except the docked heading, as one group. |
+| `s.getTopLevelMobjects()` | The objects on screen, except the docked heading, that no other object on screen holds. `m.VGroup(...s.getTopLevelMobjects())` is everything on screen as one group. |
 | `s.time` | The seconds since the chapter start. In a move, the clock of the move: the start of the move plus the Manim lengths of its parts so far. |
 | `s.warn(code, message, at)` | A kit finding on the picture: a warning with a stable `code` and a message that says the fix. `aula check` prints it. Assert on `code` in tests, never on `message`. Refer to [Kits](./kits.md#editorial-rules). |
 
 ## Clips between says
 
-An `embed` plays a file that you prepared (a screen recording, a sound) in the middle of a paragraph. The narration is silent while it plays. Write it below the `say` that comes before it:
+An `embed` plays a file that you prepared (a screen recording, a sound) in the middle of a paragraph. The narration is silent while it plays. Import the file at the top of the chapter module, and write the `embed` below the `say` that comes before it:
 
 ```ts
+import page from "./clips/page.mp4";
+import bell from "./samples/bell.wav";
+import bellPicture from "./samples/bell.png";
+
+// In the rows:
 say`Here is the page that the viewer sees.`,
-embed`a recording of the page`("clips/page.mp4"),
+embed`a recording of the page`(page),
 say`Now the second page.`,
-embed`a bell rings over a picture of the bell`("samples/bell.wav", { image: "samples/bell.png" }),
+embed`a bell rings over a picture of the bell`(bell, { image: bellPicture }),
 ```
 
 | Call | Description |
 | --- | --- |
-| ``` embed`note`("clips/demo.mp4") ``` | A video (MP4 with H.264 and AAC, or WebM with VP8 or VP9 and Opus or Vorbis). It fits the 16:9 picture, centred, on the background of the theme. Its own sound plays. |
-| ``` embed`note`("samples/a.wav", { image: "samples/a.png" }) ``` | A sound (WAV with PCM, or MP3) over a picture (PNG or JPEG). The picture is the only option, and it is only for a sound. |
-| ``` embed`note`("samples/a.wav") ``` | A sound with no picture. The picture that is on the screen stays. |
+| ``` embed`note`(demo) ``` | A video (MP4 with H.264 and AAC, or WebM with VP8 or VP9 and Opus or Vorbis). It fits the 16:9 picture, centred, on the background of the theme. Its own sound plays. |
+| ``` embed`note`(sound, { image: picture }) ``` | A sound (WAV with PCM, or MP3) over a picture (PNG or JPEG). The picture is the only option, and it is only for a sound. |
+| ``` embed`note`(sound) ``` | A sound with no picture. The picture that is on the screen stays. |
 
 Rules:
 
-- The path of the file and of `image` follows the rule of [Files](./api.md#files): it starts at the folder of the chapter file, or of the file of the `asset` call. The file is in the site of the project, so the clip travels with the video.
+- The file and `image` are imports ([Files](./api.md#files)): the path starts at the folder of the module that imports the file. The file is in the site of the video, so the clip travels with the video.
 - An `embed` is below a `say` of its paragraph, and a `say` has a maximum of one `embed`. A `say` that has an `embed` has no `show`: its move would run while the clip plays. A clip does not play inside a move.
 - The clip starts where the next `say` would start, or when the move above it ends, if that is later. The narration is silent for the length of the clip and 0.25 second, and then the next `say` starts. So nothing overlaps, and nothing moves while a clip plays. The `say` above it should end a sentence: `check` warns when it does not.
 - The length of the clip is the length in the file header, rounded up to a frame (60 frames a second). Each command uses this number, so the video and the narration have the same length. A file with no length in its header is an error.
 - A file has a maximum of 50 MB.
-- `aula check` stops at the line that gave the path when the file is not there, leaves its owner root, has a format or codec that aula does not play, is too big, and at the line of the `embed` when it is not below a `say`.
+- `aula check` stops at the line of the import when the file is not there, at the line of the `embed` when it has a format or codec that aula does not play or is too big, and when it is not below a `say`.
 - No settings: no gain, no offset, no sound under the narration, no sync to the words of a `say`.
 
-`script` and `timeline` print each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
+`timeline` prints each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
 
 ## Camera modes
 
 A picture that does not move for more than about 3 seconds looks dead. With a `25%` move, most of the time of a video is a hold, after the move. So the picture of each chapter moves a little, with a camera.
 
-Each chapter chooses its **camera mode**, in the `camera` of `defineChapter`. There is no default: `"off"` is a choice too, so no chapter gets a still picture by accident.
+Each chapter chooses its **camera mode**, in the `camera` of `AulaChapter`. There is no default: `"off"` is a choice too, so no chapter gets a still picture by accident.
 
 Each mode is a **slow pulse with a fixed period**. It starts at rest on the first frame of the chapter, and it repeats until the chapter ends. Each half of a period is one slow move of 16 seconds or more, at the speed of a documentary push-in: the viewer feels the picture live, but does not watch the camera.
 
@@ -147,12 +152,12 @@ Each mode moves the content, on average, at most 0.0115 units a second (1.5 px a
 The rules of every mode:
 
 - **A camera on the content.** The mode moves the content of the chapter: everything except the chrome. The chrome (the chapter card and the docked heading) does not move.
-- **A function of the time.** The camera depends only on the time since the start of the chapter. The length of the chapter, the moves, the holds and the clips do not change it. A short chapter and a long chapter move at the same speed.
+- **A function of the time.** The camera depends only on the time since the start of the chapter. The length of the chapter, the moves, the holds and the clips do not change it. A short chapter and a long chapter move at the same speed. The period is in real time at every speed of the player: at 2×, the content moves 2 times faster, and the camera keeps its pace ([The speed](./web.md#the-speed)).
 - **No jumps.** A pulse is a raised cosine (rest, most, rest). `drift` goes from rest to its right side on a half cosine (22.6 seconds), and then sways from side to side on a cosine. Each mode starts with no speed, the speed changes smoothly, and the motion never stops suddenly. The next chapter starts at rest again: its card covers the cut.
 - **Slow and calm.** The camera turns back at most once in 16 seconds, with no speed at the turn. The periods are 32 seconds or more: far from the 0.2 to 0.4 Hz where an oscillating zoom makes viewers sick. The camera does not stop for a move: it is about 100 times slower than a move, so the eye follows the move.
 - **The mode does not change the checks.** The content stays in the [safe area](#safe-area), so no mode can move it out of the frame or onto the docked heading. `aula check` does not look at the camera.
 
-A chapter with no `camera`, or a `camera` that is not a mode, is an error of `aula check` at the `defineChapter` line: `defineChapter: the chapter has no camera mode`. The message lists the modes.
+A chapter with no `camera`, or a `camera` that is not a mode, is an error of `aula check` at the `AulaChapter` line: `AulaChapter: the chapter has no camera mode`. The message lists the modes.
 
 To choose a mode:
 
@@ -168,7 +173,7 @@ The camera is a part of the engine, not of a move: a move cannot read or change 
 
 **Keep the content in the safe area.** This is the one rule of the layout for the camera.
 
-The safe area is the frame less a margin on each side, and less the docked heading with the same margin around it:
+The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` units (about 14.2 by 8), with the origin at the centre. The safe area is the frame less a margin on each side, and less the docked heading with the same margin around it:
 
 | | Margin on each side | Safe area |
 | --- | --- | --- |
@@ -196,19 +201,19 @@ A paragraph is one narration cue: its `say` texts joined with one space. The nar
 
 `paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints) and a check. The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check one time, when it checks the chapter (the order pass), and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
 
-A kit or a framework can also give the paragraph a lead: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts `lead` seconds before the first word of its `say`. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words). The default is 0. The `paragraph` of `@beff/aula-method` gives 0.1 seconds.
+A kit or a framework can also give the paragraph a lead: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts `lead` seconds before the first word of its `say`. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
 
 ## Timing on spoken words
 
 The narration is the clock. You do not write times.
 
-- A move starts on the first word of the `say` above it, or a lead before it when its paragraph has one (the `paragraph` of `@beff/aula-method` gives 0.1 seconds). Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
+- A move starts on the first word of the `say` above it, or a lead before it when its paragraph has one. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
 - Each `show` is below a `say` of its paragraph. A chapter has no move before its first `say`. The opening picture is the `show` below the first `say`.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
 - A move takes the share of its `say`, or the seconds, that its timing gives. Refer to [How long a move takes](#how-long-a-move-takes).
 - Each paragraph changes the picture: it has a minimum of one `show`.
-- A chapter starts at once: the heading is spoken from the first frame, and the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.0 second after the heading ends, so the first move starts when the card is docked. If the first word comes before the card is docked (a project's own `card` that docks later), the narration waits until the card is docked.
-- After its order pass, `aula check` times the moves on the narrator's clock (`time`, no audio), as `aula preview` and `aula timeline` do. The clock adds the same pauses as the narration: 1.0 second after a heading and 1.0 second after a paragraph. The last cue of a chapter has a pause of at least 1.5 seconds (the pause between chapters), and the last cue of the video has none. The title card is a chapter, so the pause after the title is 1.5 seconds. No cue has a pause before it. `aula web` narrates and draws on the real word times. The narrator's clock (aula-voice) is the clock of its audio. Refer to [Narration](./narration.md#word-timings).
+- A chapter starts at once: the heading is spoken from the first frame, and the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.5 seconds after the heading ends, 0.5 second after the card is docked ([Pauses](./narration.md#pauses)). If the first word comes before the card is docked (a video's own `card` that docks later), the narration waits until the card is docked.
+- `aula check` times the moves on the narrator's clock (`time`, no audio), as `aula preview` and `aula timeline` do. The cues go to the narrator while the order pass runs, and the moves run on the clock after it. The clock adds the same pauses as the narration (refer to [Pauses](./narration.md#pauses)). No cue has a pause before it. `aula web` narrates and draws on the real word times. The narrator's clock (aula-voice) is the clock of its audio. Refer to [Narration](./narration.md#word-timings).
 
 ## How long a move takes
 
@@ -235,9 +240,9 @@ Write the function of a move as Manim code. The engine multiplies all its times 
 - **Errors.** A `runTime` of a play, or the seconds of a wait, that is not a number above 0 is an error at the line of the call: `s.play: runTime must be a number above 0`.
 - **The longer one wins.** When the `say` is longer than the move, the picture holds until the `say` ends. When the move is longer (its seconds, or its parts at 0.5 seconds each), the narration waits: the audio gets silence before the next `say`, and the next `say` starts when the move ends. A wait at the end of the chapter makes the chapter longer.
 
-A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A move with plays that runs 3 times its Manim length, or more, is a warning at the move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, write its run times as in Manim, as `s.play(m.Rotate(square, m.TAU), { runTime: 4 })`. `aula check` and `aula preview` print these warnings. The player does not show them.
+A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A move with plays that runs 3 times its Manim length, or more, is a warning at the move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, write its run times as in Manim, as `s.play(m.Rotate(square, m.TAU), { runTime: 4 })`. `aula check` prints these warnings, and `aula timeline` prints each one under its move. The player does not show them.
 
-The same clock also gives three warnings on the density of the narration. They count the words that the narrator speaks: the words of the phonemes that the narrator gives to its model, after its text normalization. A number is its words (`1,024` is four words: "one thousand twenty-four"), a reading of `pronounce` or of the project lexicon is the words of its phonemes, and a mark alone (`—`) is no word. The seconds and the rate come from the narrator's word times. An estimate of the narration (no narrator) gives none of them.
+The same clock also gives three warnings on the density of the narration. They count the words that the narrator speaks: the words of the phonemes that the narrator gives to its model, after its text normalization. A number is its words (`1,024` is four words: "one thousand twenty-four"), a reading of `pronounce` or of the video lexicon is the words of its phonemes, and a mark alone (`—`) is no word. The seconds and the rate come from the narrator's word times. An estimate of the narration (no narrator) gives none of them.
 
 - A paragraph of more than 45 spoken words (about 13 seconds) is a warning at the paragraph: `this paragraph speaks 66 words (19 s) with no pause`, with the hint `split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most 45 words`. The narrator speaks a paragraph as one cue: the only pause in it is the pause after it.
 - A chapter that speaks more than 185 words a minute is a warning at the chapter: `this chapter speaks 196 words a minute (204 words in 62 s)`, with the hint `cut words, not pauses: remove words, or split a long paragraph; at most 185 words a minute`. The rate is the words of the heading and of the paragraphs over the length of the chapter on the clock: the speech, the pauses after the cues (the pause between chapters too) and the narration waits. So it changes with the pauses of the engine.
@@ -255,7 +260,7 @@ Film editors cut the picture a little before the sound (a J-cut): the change the
 
 To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
 
-Write about one spoken line for each picture change. `aula check` warns when a chapter has more than two spoken lines for each `show` or `embed`, when two or more spoken lines in a row have no new picture, or when one picture covers two or more spoken lines for more than about 14 seconds of speech. A short quiet hold with no speech does not warn. Refer to [CLI](./cli.md#check).
+Write about one spoken line for each picture change: `aula check` warns on sparse and held pictures ([CLI](./cli.md#check)).
 
 ```ts
 say`Now double the length of each side, and look at what happens to the area of the square.`,
@@ -271,13 +276,13 @@ show`the big square turns once, slowly``3s`((s) => {
 }),
 ```
 
-When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 60 frames a second, the three parts take 46, 30 and 92 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
+When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 60 frames a second, the three parts take 46, 30 and 92 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `check` warns at the move.
 
 Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
 
 ## Upgrading
 
-An old project may have `show` rows with no timing. Each `show` needs one. Add `` `25%` `` after every note that has none: replace ``` show`note` ``` with ``` show`note``25%` ``` and ``` show`note`((s) => { … }) ``` with ``` show`note``25%`((s) => { … }) ```. One search-and-replace on the project folder does it: find `show\`([^\`]+)\`(?!\`)` and replace with `show\`$1\`\`25%\``. The result is only a start: review each move with `aula preview` and change the share where it is wrong. Refer to [How long a move takes](#how-long-a-move-takes).
+An old video may have `show` rows with no timing. Each `show` needs one. Add `` `25%` `` after every note that has none: replace ``` show`note` ``` with ``` show`note``25%` ``` and ``` show`note`((s) => { … }) ``` with ``` show`note``25%`((s) => { … }) ```. One search-and-replace on the video folder does it: find `show\`([^\`]+)\`(?!\`)` and replace with `show\`$1\`\`25%\``. The result is only a start: review each move with `aula preview` and change the share where it is wrong. Refer to [How long a move takes](#how-long-a-move-takes).
 
 ## Updaters in a move
 
@@ -294,7 +299,7 @@ The object of an updater on the real clock, and its members, are closed in a mov
 - An animation of it (`m.FadeOut(stream)`, or of a group that holds it) and an `s.fadeAll` that fades it are errors at the play: `s.play: this changes an object on the real clock in a move`. Keep it with `s.fadeAll({ keep })` when a fade of the canvas must leave it.
 - Both errors share the same fix: animate a `ValueTracker` that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.
 - `s.add` and `s.remove` of it work at each place in a move: it starts or stops on the next whole frame.
-- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another mobject gets the state of that mobject at the end of the move. A `ValueTracker` (or `ComplexValueTracker`) that the move changes is replayed frame by frame while real-clock updaters run, in every part of the move, also when the move animates other objects. A real-clock updater reads the value of the tracker at each output frame, and keeps its own trackers (such as a phase that only the real-clock updater changes).
+- A read of it from a group, from `s.getTopLevelMobjects()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another mobject gets the state of that mobject at the end of the move. A `ValueTracker` (or `ComplexValueTracker`) that the move changes is replayed frame by frame while real-clock updaters run, in every part of the move, also when the move animates other objects. A real-clock updater reads the value of the tracker at each output frame, and keeps its own trackers (such as a phase that only the real-clock updater changes).
 
 For continuous ambient motion (for example a flowing stream of dots), drive the phase from a real-clock `dt` updater on a `VGroup` of pooled dots, and animate `ValueTracker`s in moves for rate, density, or opacity:
 
@@ -340,6 +345,6 @@ A kit helper for ambient motion gives its `rate` and `opacity` trackers to the c
 ## Rules
 
 - The text of a row is a tagged template on one line: ``say`…` ``, ``` show`…``25%` ```, ``` show`…``25%`((s) => { … }) ```. Write no `${…}` and no line break in it. The one exception is `pronounce` in a `say`: ``say`It is 4 ${pronounce("GB", { say: "gigabytes" })}.` `` (refer to [Narration](./narration.md#a-reading-that-depends-on-the-context)). Escape only a backtick, a backslash and `${`. A formatter does not move or change a template, and it does not break between the note and the timing. So ``grep -n 'say`'`` prints the script, ``grep -n 'show`'`` prints the storyboard with the timing of each move, ``grep -n 'show`.*`,$'`` prints the open moves, and ``` grep -n 'show`.*``[0-9.]*s`' ``` prints the moves that use seconds.
-- The texts (`say` texts and notes) come first, and the functions after. The [production skill](../../packages/aula-method/SKILL.md) gives the steps and who edits what.
+- The texts (`say` texts and notes) come first, and the functions after. The [production steps](../../packages/aula-method/METHOD.md) give the steps and who edits what.
 
-The types give the shapes: `rows` returns `Row[]`, `s` exists only in a move, and a row tag takes only a template: `say("…")` and ``say`…${x}…` `` do not compile. The only value that a `say` takes in a `${…}` is the value of `pronounce`. `say` returns a `SayRow`, which is a `Row`: so a `say` is also a valid `heading` of `defineChapter` and `title` of `defineProject`, and a `show` or a `paragraph` there does not compile (and is an error when aula reads the project). A kit's own row tag calls `tagText(name, strings, ...values)`: it gives the written text, accepts the value of `pronounce`, and refuses every other `${…}`. ``show`note` `` with no timing is not a row, and ``show`note`((s) => { … })`` does not compile. A `${…}` that is not `pronounce`, or a line break in the text, is also an error when aula reads the chapter. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula preview` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).
+The types give the shapes: `rows` returns `Row[]`, `s` exists only in a move, and a row tag takes only a template: `say("…")` and ``say`…${x}…` `` do not compile. The only value that a `say` takes in a `${…}` is the value of `pronounce`. `say` returns a `SayRow`, which is a `Row`: so a `say` is also a valid `heading` of `AulaChapter` and `title` of `AulaVideo`, and a `show` or a `paragraph` there does not compile (and is an error when aula reads the video). A kit's own row tag calls `tagText(name, strings, ...values)`: it gives the written text, accepts the value of `pronounce`, and refuses every other `${…}`. ``show`note` `` with no timing is not a row, and ``show`note`((s) => { … })`` does not compile. A `${…}` that is not `pronounce`, or a line break in the text, is also an error when aula reads the chapter. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula preview` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).

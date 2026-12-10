@@ -10,14 +10,24 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript } from "@beff/aula-core/text";
-import { defineChapter, defineProject, paragraph, readChapter, say, show } from "@beff/aula-core";
+import {
+  AulaChapter,
+  AulaVideo,
+  type Lexicon,
+  paragraph,
+  pronounce,
+  readChapter,
+  type Row,
+  say,
+  show,
+} from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { CHUNK_WORDS, VOICES } from "../aula-narration/src/index.ts";
-import { type FsCapability, narrators } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
+import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "../aula-narration/src/index.ts";
+import { type FsCapability, narratorParts, narrators } from "../aula-narration/src/node.ts";
+import { ASSETS, noDownload, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "./assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the models, as the CLI gives them. */
@@ -33,11 +43,13 @@ const LONG =
  * "FDIC's" as its letters said): the speech is the same on each run, so the times hold. Each
  * sentence of the speech is the same sound since #1009, only at a new place (cut to its sound,
  * with 1 s between sentences): MMS_FA on the new speech moves the words of each sentence by one
- * amount (-0.144 s, +0.193 s and +0.472 s), so each time is its first time, moved by that. */
+ * amount (-0.144 s, +0.193 s and +0.472 s), so each time is its first time, moved by that. Since
+ * #1075 each sentence keeps 150 ms of the voice's audio before its first sound, with the same time
+ * from one sound to the next: each time is 0.15 s later. */
 const ALIGNED = [
-  0.016, 0.156, 0.437, 0.797, 1.758, 1.919, 2.82, 3.22, 3.781, 4.081, 4.482, 5.002, 5.143, 5.283, 5.523, 5.844, 5.944,
-  6.244, 6.605, 8.143, 8.263, 8.524, 8.944, 9.064, 10.065, 10.306, 10.726, 11.287, 11.507, 11.888, 13.428, 13.749,
-  13.989, 14.69, 14.95, 15.11,
+  0.166, 0.306, 0.587, 0.947, 1.908, 2.069, 2.97, 3.37, 3.931, 4.231, 4.632, 5.152, 5.293, 5.433, 5.673, 5.994, 6.094,
+  6.394, 6.755, 8.293, 8.413, 8.674, 9.094, 9.214, 10.215, 10.456, 10.876, 11.437, 11.657, 12.038, 13.578, 13.899,
+  14.139, 14.84, 15.1, 15.26,
 ];
 
 beforeAll(async () => {
@@ -93,7 +105,12 @@ test(
     const speech = await first.speak(words, text);
     const again = await narrators(capabilities, options).of(PHONON_TEST_VOICE).speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
-    expect(timing).toEqual({ samples: speech.samples.length, sampleRate: 24_000, words: speech.words });
+    expect(timing).toEqual({
+      samples: speech.samples.length,
+      sampleRate: 24_000,
+      words: speech.words,
+      sentences: speech.sentences,
+    });
     // Each word has a start, in order, inside the speech.
     const starts = speech.words.map((word) => word.start);
     expect(starts).toEqual(starts.toSorted((a, b) => a - b));
@@ -106,19 +123,94 @@ test(
   { timeout: 600_000 },
   async () => {
     const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
-    const chapter = defineChapter({
+    const chapter = AulaChapter({
       id: "units",
-      heading: "Units",
+      heading: say`Units`,
       metaphor: "a pipe",
       camera: "off",
       rows: () => [paragraph(), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
-    const project = defineProject({ id: "pipes", music: false, title: "Pipes", chapters: [chapter] });
+    const project = AulaVideo({ id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] });
     const read = readChapter(project, 1, { host });
     if (read.value === undefined) throw new Error("the chapter did not read");
     const cue = narrationScript(project, [read.value])[1]?.[1];
     if (cue === undefined) throw new Error("the script has no paragraph");
     const speech = await narrators(capabilities, options).of(PHONON_TEST_VOICE).speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
+  },
+);
+
+/** The paragraph cue of a project with the say `row` and the lexicon `lexicon`. */
+const cueOf = (row: Row, lexicon: Lexicon = {}) => {
+  const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
+  const rows = () => [paragraph(), row, show`a hold``25%`];
+  const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", rows });
+  const project = AulaVideo({
+    id: "names",
+    music: false,
+    title: say`Names`,
+    theme: { narration: { lexicon } },
+    chapters: [chapter],
+  });
+  const read = readChapter(project, 1, { host });
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const cue = narrationScript(project, [read.value])[1]?.[1];
+  if (cue === undefined) throw new Error("the script has no paragraph");
+  return cue;
+};
+
+// A reading has a say for every provider and phonemes for aula (#1132): the voices of aula speak
+// the phonemes, and the voices of Phonon the say.
+test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
+  const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
+  const both = cueOf(say`Felix runs.`, lexicon);
+  const written = cueOf(say`Felix runs.`);
+  const aulaOnly = cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`);
+  const phononOnly = cueOf(say`Fee-lix runs.`);
+  const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
+    hash((await narrators(capabilities, options).of(voice).speak(cue.words, cue)).samples);
+  const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));
+  expect(aula[0]).toBe(aula[1]);
+  expect(aula[0]).not.toBe(aula[2]);
+  const phonon = await Promise.all([both, phononOnly, written].map((cue) => speak(PHONON_TEST_VOICE, cue)));
+  expect(phonon[0]).toBe(phonon[1]);
+  expect(phonon[0]).not.toBe(phonon[2]);
+});
+
+// A worker of the page's pool runs each cue of the Phonon voices with `narratorsOf` (#1049): a pick
+// of a second Phonon voice uses the runtime and the model that the first voice loaded, and reads
+// only its own voice file.
+test(
+  "the narrators of one worker speak Maeve, then Hugh, with one runtime and one model",
+  { timeout: 600_000 },
+  async () => {
+    const files = narratorParts(capabilities, options);
+    let runtimes = 0;
+    /** The reads of each file, by its path. */
+    const reads = new Map<string, number>();
+    const parts: NarratorParts = {
+      aulaVoice: () => files.aulaVoice(),
+      file: (pinned) => {
+        reads.set(pinned.path, (reads.get(pinned.path) ?? 0) + 1);
+        return files.file(pinned);
+      },
+      phonon: () => {
+        runtimes += 1;
+        return files.phonon();
+      },
+    };
+    const worker = narratorsOf(parts);
+    const words = ["It", "runs."];
+    const text = { plain: words, sentences: [0], sentencePause: 1 };
+    const maeve = await worker.of(PHONON_TEST_VOICE).speak(words, text);
+    const hugh = await worker.of(PHONON_SECOND_VOICE).speak(words, text);
+    expect(hash(hugh.samples)).not.toBe(hash(maeve.samples));
+    expect(runtimes).toBe(1);
+    const model = VOICES[PHONON_TEST_VOICE].files.slice(0, 3);
+    const voiceFiles = [VOICES[PHONON_TEST_VOICE].files[3], VOICES[PHONON_SECOND_VOICE].files[3]];
+    expect(VOICES[PHONON_SECOND_VOICE].files.slice(0, 3)).toEqual(model);
+    expect(Object.fromEntries(reads)).toEqual(
+      Object.fromEntries([...model, ...voiceFiles].map((pinned) => [pinned?.path ?? "", 1])),
+    );
   },
 );

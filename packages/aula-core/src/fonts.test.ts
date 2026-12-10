@@ -1,44 +1,47 @@
-// Fonts: the font files of a project (`defineProject({ fonts })`), the `font` option of `m.Text`
-// and the theme's `headingFont` and `bodyFont`. The font files are the subsets of Noto Serif in
-// `examples/project-fonts/fonts/` (SIL OFL, `OFL.txt` beside them).
+// Fonts: the font files of a theme (`theme.picture.fonts`), the `font` option of `m.Text` and
+// the theme's `headingFont`, `bodyFont` and `monoFont`. The font files are the subsets of Noto Serif in
+// `examples/video-fonts/fonts/` (SIL OFL, `OFL.txt` beside them).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
+import { fileAsset } from "./asset.ts";
 import {
   checkChapter,
   checkFonts,
-  defineChapter,
-  defineProject,
+  AulaChapter,
+  AulaVideo,
   m,
   paragraph,
   readChapter,
   renderChapter,
   say,
   show,
-  type ProjectFont,
+  type FontFile,
   type Row,
 } from "./index.ts";
 import type { Mobject } from "./engine.ts";
 import { type Host, v8Frames, withProjectFonts } from "./run.ts";
-import { estimateNarration, narrationScript, type Theme } from "./text.ts";
+import { estimateNarration, narrationScript, type ThemePart } from "./text.ts";
 
-const FONTS = new URL("../../../examples/project-fonts/fonts/", import.meta.url);
+const FONTS = new URL("../../../examples/video-fonts/fonts/", import.meta.url);
 const fontFile = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FONTS)));
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
-/** The files of the project folder, by their paths from it. */
+/** The files of the host, by their names. */
 const files = new Map<string, Uint8Array>([
   ["fonts/serif.ttf", fontFile("NotoSerif-Regular.ttf")],
   ["fonts/serif-bold.ttf", fontFile("NotoSerif-Bold.ttf")],
@@ -49,7 +52,8 @@ const files = new Map<string, Uint8Array>([
 
 const host: Host = {
   frames: v8Frames,
-  name: (file) => path.basename(file),
+  // A frame's file is an absolute path; a file of `files` keeps its name.
+  name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
   media: (file) => {
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
@@ -57,15 +61,15 @@ const host: Host = {
   },
 };
 
-const SERIF: ProjectFont[] = [
-  { family: "Serif", path: "fonts/serif.ttf" },
-  { family: "Serif", weight: m.BOLD, path: "fonts/serif-bold.ttf" },
-  { family: "Serif", style: "italic", path: "fonts/serif-italic.ttf" },
+const SERIF: FontFile[] = [
+  { family: "Serif", file: fileAsset("fonts/serif.ttf") },
+  { family: "Serif", weight: m.BOLD, file: fileAsset("fonts/serif-bold.ttf") },
+  { family: "Serif", style: "italic", file: fileAsset("fonts/serif-italic.ttf") },
 ];
 
 /** A one-chapter project whose rows run `make` (with the project fonts set) and show what it
  * returns. */
-function project(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF, projectTheme: Theme = theme) {
+function project(make: () => Mobject, fonts: readonly FontFile[] = SERIF, projectTheme: ThemePart = theme) {
   const rows = (): Row[] => {
     const shown = make();
     return [
@@ -76,8 +80,14 @@ function project(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF, pro
       }),
     ];
   };
-  const chapter = defineChapter({ id: "fonts", heading: "Fonts", metaphor: "a page", camera: "off", rows });
-  return defineProject({ id: "fonts", music: false, title: "Fonts", theme: projectTheme, fonts, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", rows });
+  return AulaVideo({
+    id: "fonts",
+    music: false,
+    title: say`Fonts`,
+    theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },
+    chapters: [chapter],
+  });
 }
 
 /** What `aula check` says of chapter 1 of `p`, as `severity code: message`. */
@@ -99,7 +109,7 @@ interface Measured {
 const measure = (t: Mobject): Measured => ({ width: t.width, glyphs: t.submobjects.length, widths: widths(t) });
 
 /** The measures of the text that `make` gives while the chapter runs, read in the run. */
-function made(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF): Measured {
+function made(make: () => Mobject, fonts: readonly FontFile[] = SERIF): Measured {
   let measured: Measured | undefined;
   const found = check(
     project(() => {
@@ -122,7 +132,7 @@ const spans = (family?: string): number[] =>
   ["i", "W", "m", "."].map((c) => span(m.Text(`i${c.repeat(3)}i`, { font: family, fontSize: 48 })));
 
 /** The bytes of the scene of chapter 1 of a project with the theme `t`. */
-function scene(t: Theme): Uint8Array {
+function scene(t: ThemePart): Uint8Array {
   const p = project(() => m.Text("Hamburg"), SERIF, t);
   const read = readChapter(p, 1, { host });
   if (read.value === undefined) throw new Error("the chapter did not read");
@@ -133,7 +143,7 @@ function scene(t: Theme): Uint8Array {
 }
 
 /** The messages of `checkFonts` for a project with `fonts` and the theme `t`. */
-const problems = (fonts: readonly ProjectFont[], t: Theme = theme): string[] =>
+const problems = (fonts: readonly FontFile[], t: ThemePart = theme): string[] =>
   checkFonts(
     project(() => m.Text("x"), fonts, t),
     { host },
@@ -205,7 +215,7 @@ describe("the font of a text", () => {
 });
 
 describe("the theme fonts", () => {
-  const branded = { ...theme, headingFont: "Serif", bodyFont: "Serif" };
+  const branded = { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "Serif" } };
 
   test("the body font is the font of a text that gives none", () => {
     const body = made(() => m.Text("Hamburg"));
@@ -226,8 +236,8 @@ describe("the theme fonts", () => {
   });
 
   test("the mono font draws m.Code and the name Monospace", () => {
-    const fonts = [...SERIF, { family: "Mono", path: "fonts/mono.ttf" }];
-    const shapes = (t: Theme): number[][] => {
+    const fonts = [...SERIF, { family: "Mono", file: fileAsset("fonts/mono.ttf") }];
+    const shapes = (t: ThemePart): number[][] => {
       let sizes: number[][] = [];
       const p = project(
         () => {
@@ -242,50 +252,52 @@ describe("the theme fonts", () => {
       return sizes;
     };
     const builtIn = shapes(theme);
-    const own = shapes({ ...theme, monoFont: "Mono" });
+    const own = shapes({ picture: { ...theme.picture, monoFont: "Mono" } });
     expect(own[0]).not.toEqual(builtIn[0]);
     expect(own[1]).not.toEqual(builtIn[1]);
   });
 
   test("the heading font draws the cards", () => {
     const plain = scene(theme);
-    expect(scene({ ...theme, headingFont: "Serif" })).not.toEqual(plain);
+    expect(scene({ picture: { ...theme.picture, headingFont: "Serif" } })).not.toEqual(plain);
     // The same fonts give the same bytes on each run.
-    expect(scene({ ...theme, headingFont: "Serif" })).toEqual(scene({ ...theme, headingFont: "Serif" }));
+    expect(scene({ picture: { ...theme.picture, headingFont: "Serif" } })).toEqual(
+      scene({ picture: { ...theme.picture, headingFont: "Serif" } }),
+    );
   });
 });
 
 describe("aula check of the font files", () => {
   test("good files and theme fonts give no problem", () => {
-    expect(problems(SERIF, { ...theme, headingFont: "Serif", bodyFont: "serif" })).toEqual([]);
-    expect(problems([], { ...theme, bodyFont: "Monospace" })).toEqual([]);
+    expect(problems(SERIF, { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "serif" } })).toEqual([]);
+    expect(problems([], { picture: { ...theme.picture, bodyFont: "Monospace" } })).toEqual([]);
   });
 
   test("a missing file, a file that is not a font, two files for one face and a theme font with no file", () => {
     expect(
       problems(
         [
-          { family: "Serif", path: "fonts/missing.ttf" },
-          { family: "Serif", path: "fonts/notes.txt" },
-          { family: "Serif", path: "fonts/serif.ttf" },
-          { family: "Serif", weight: 400, path: "fonts/serif.ttf" },
-          { family: "Serif", path: "../outside.ttf" },
+          { family: "Serif", file: fileAsset("fonts/missing.ttf") },
+          { family: "Serif", file: fileAsset("fonts/notes.txt") },
+          { family: "Serif", file: fileAsset("fonts/serif.ttf") },
+          { family: "Serif", weight: 400, file: fileAsset("fonts/serif.ttf") },
         ],
-        { ...theme, headingFont: "Serif", bodyFont: "Poppins" },
+        { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "Poppins" } },
       ),
     ).toEqual([
-      'fonts: no file "fonts/missing.ttf" (looked for fonts/missing.ttf: a path starts at the folder of the file that has the call)',
-      'fonts: "fonts/notes.txt" is not a file that aula loads (fonts/notes.txt)',
-      'fonts: "../outside.ttf" leaves its owner root, the root folder',
+      'fonts: no file "fonts/missing.ttf"',
+      'fonts: "fonts/notes.txt" is not a font: TTF or OTF',
       'fonts: "fonts/serif.ttf": "Serif" has two files for the weight 400: keep one',
       'fonts: bodyFont: no font family "Poppins"',
-      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file (looked for fonts/missing.ttf: a path starts at the folder of the file that has the call); "fonts/notes.txt" is not a file that aula loads (fonts/notes.txt); "../outside.ttf" leaves its owner root, the root folder',
+      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file; "fonts/notes.txt" is not a font: TTF or OTF',
     ]);
   });
 
-  test("a list that is not one of fonts is an error of defineProject", () => {
-    expect(() => project(() => m.Text("x"), [{ family: "", path: "a.ttf" }])).toThrow("family must be a name");
-    expect(() => project(() => m.Text("x"), [{ family: "A", path: "a.ttf", weight: 0 }])).toThrow(
+  test("a list that is not one of fonts is an error of AulaVideo", () => {
+    expect(() => project(() => m.Text("x"), [{ family: "", file: fileAsset("a.ttf") }])).toThrow(
+      "family must be a name",
+    );
+    expect(() => project(() => m.Text("x"), [{ family: "A", file: fileAsset("a.ttf"), weight: 0 }])).toThrow(
       "is not a Pango weight name or a whole number from 1 to 1000",
     );
   });

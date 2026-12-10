@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -10,7 +10,7 @@ const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const COMMANDS = "packages/aula-cli-src/src/commands.ts";
-const TEXTS = "packages/aula-project/src/chapters.ts";
+const TEXTS = "packages/aula-video/src/chapters.ts";
 
 /** Where the engine box stands. */
 const CORE: m.Point = [-1.2, 1.0];
@@ -69,9 +69,9 @@ function speaker(center: m.Point): m.Mobject {
   return m.VGroup(body, ...waves).moveTo(center);
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "read-without-running",
-  heading: "Read without running",
+  heading: say`Read without running`,
   metaphor:
     "the row column slides into the violet engine box: the strings go in, the function plugs stay outside, and the chapter text comes out as a stack of teal blocks.",
   camera: "push-in",

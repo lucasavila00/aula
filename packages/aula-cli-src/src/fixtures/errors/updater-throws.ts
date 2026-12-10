@@ -1,8 +1,8 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "updater-throws",
-  heading: "Updater throws",
+  heading: say`Updater throws`,
   metaphor: "a sheet",
   camera: "off",
   rows: () => [

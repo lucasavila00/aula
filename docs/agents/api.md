@@ -23,12 +23,12 @@ const animations = [m.FadeIn(group, { shift: m.UP }), m.GrowArrow(arrow)];
 
 ## Points
 
-A point has two numbers: `[x, y]`. JavaScript has no operators for arrays, so `m.add`, `m.sub`, `m.mul`, `m.norm` and `m.lerp` are functions.
+A point has two numbers: `[x, y]`. JavaScript has no operators for arrays, so `m.add`, `m.sub`, `m.mul` and `m.norm` are functions. `m.interpolate(a, b, t)` gives the point between two points.
 
 ```ts
 const a: m.Point = [1, 2];
 const b = m.add(a, m.mul(m.RIGHT, 3)); // [4, 2]
-const middle = m.lerp(a, b, 0.5); // [2.5, 2]
+const middle = m.interpolate(a, b, 0.5); // [2.5, 2]
 const length = m.norm(m.sub(b, a)); // 3
 ```
 
@@ -36,14 +36,14 @@ const length = m.norm(m.sub(b, a)); // 3
 
 `mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `removeUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim. The objects that the function of `alwaysRedraw` makes are for one frame: the engine frees them after it takes the result, and a later use of one of them is an error. `become` with an object of the same shape keeps the members of the object and takes their points and styles, as in Manim. `removeUpdater(f)` removes the updater `f` from this node only. In a move, an updater with `dt` runs on the real clock, unless `addUpdater(f, { clock: "move" })` puts it on the clock of the move: refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
 
-Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.submobjects[0] === circle` is true when `circle` is the first submobject of `group`. A copy is a new node. As in Manim, `group[i]` is submobject `i` (a negative `i` counts from the end; out of range, it is undefined), `group.length` is the number of submobjects, and `for (const mob of group)` goes through the submobjects.
+Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.submobjects[0] === circle` is true when `circle` is the first submobject of `group`. A copy is a new node. As in Manim, `mob[i]`, `mob.length` and `for (const x of mob)` use `mob.split()`: the mobject itself when it has points of its own, then its submobjects. So `group[i]` is submobject `i` of a group, and `arrow[0]` is the arrow and `arrow[1]` its tip. A negative `i` counts from the end; out of range, it is undefined.
 
 `mob.animate` chains the methods of a mobject that return the mobject. They change a copy, and the animation morphs `mob` into the copy:
 
 - Position: `shift`, `moveTo`, `nextTo`, `toEdge`, `toCorner`, `alignTo`, `alignOnBorder`, `shiftOntoScreen`, `center`, `setX`, `setY`, `setCoord`, `matchX`, `matchY`, `matchCoord`, `rotate`, `rotateAboutOrigin`, `flip`, `putStartAndEndOn`, `arrange`, `arrangeInGrid`, `spaceOutSubmobjects`, `applyFunctionToPosition`, `applyFunctionToSubmobjectPositions`.
-- Size: `scale`, `stretch`, `stretchAboutPoint`, `rescaleToFit`, `scaleToFitWidth`, `scaleToFitHeight`, `stretchToFitWidth`, `stretchToFitHeight`, `fitWidth`, `matchWidth`, `matchHeight`, `matchDimSize`, `replace`, `surround`.
+- Size: `scale`, `stretch`, `stretchAboutPoint`, `rescaleToFit`, `scaleToFitWidth`, `scaleToFitHeight`, `stretchToFitWidth`, `stretchToFitHeight`, `matchWidth`, `matchHeight`, `matchDimSize`, `replace`, `surround`.
 - Style: `setColor`, `setFill`, `setStroke`, `setOpacity`, `fade`, `fadeTo`, `matchColor`, `toOriginalColor`, `setColorByGradient`, `setSubmobjectColorsByGradient`, `setColorsByRadialGradient`, `setSubmobjectColorsByRadialGradient`, `interpolateColor`, `setZIndex`.
-- Shape: `become`, `becomePointsOf`, `matchPoints`, `applyFunction`, `applyMatrix`, `applyComplexFunction`, `applyPointsFunctionAboutPoint`, `reversePoints`, `repeat`, `pointwiseBecomePartial`, `interpolate`.
+- Shape: `become`, `matchPoints`, `applyFunction`, `applyMatrix`, `applyComplexFunction`, `applyPointsFunctionAboutPoint`, `reversePoints`, `repeat`, `pointwiseBecomePartial`, `interpolate`.
 - Children: `insert`, `addToBack`, `sort`, `shuffle`, `invert`, `addBackgroundRectangle`.
 
 There is no `setWidth` or `setHeight`: set `mob.width = 3` (Manim's setter, `scaleToFitWidth`), or use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
@@ -62,11 +62,13 @@ const steady = level.animate({ rateFunc: m.linear }).incrementValue(1);
 
 As in Manim, the animations of one `s.play` change their objects in order on each frame. When two of them change the same object, such as `group.animate` and `label.animate` of a member of `group`, the later one wins for it, and `aula check` gives a warning at the line of the play. Chain the methods on one `.animate`, play the animations in two plays, or animate the parts separately.
 
-`m.settle(...animations)` plays animations to their end at once, off stage. Use it to set up a state with the same code as a move. It is not in Manim.
+To set up a state with the same code as a move, call `begin()` and `finish()` of the animation, as in Manim: it goes to its end at once, off stage.
 
 ```ts
 const box = m.Square({ sideLength: 1 });
-m.settle(box.animate.moveTo([2, 0]));
+const move = box.animate.moveTo([2, 0]);
+move.begin();
+move.finish();
 ```
 
 ## Mobject methods
@@ -150,7 +152,7 @@ const copy = m.Line().setPoints(curve.getPoints());
 - `m.Brace(mob, direction, { buff, sharpness, ...style })` (`buff` 0.2, `sharpness` 2) has Manim's outline, in any direction. It has `getTip()`, `getDirection()`, `putAtTip(mob, { useNextTo, buff, alignedEdge })`, `getText(...strings)` (a `Tex`) and `getTex(...strings)` (a `MathTex`), as in Manim.
 - `m.BraceBetweenPoints(point1, point2, direction)`, `m.ArcBrace(arc, direction)` (`m.RIGHT` outside, `m.LEFT` inside), `m.BraceLabel(obj, text, { braceDirection, labelConstructor, fontSize, buff, braceConfig })` and `m.BraceText(obj, text, opts)` work as in Manim. A BraceLabel has `brace`, `label`, `creationAnim(labelAnim, braceAnim)`, `shiftBrace(obj)`, `changeLabel(...text)` and `changeBraceLabel(obj, ...text)`.
 - `m.DecimalNumber(number, opts)` and `m.Integer(number, opts)` take `numDecimalPlaces`, `includeSign`, `groupWithCommas`, `unit`, `edgeToFix`, `fontSize` and `color`. `setValue`, `getValue` and `incrementValue` work as in Manim, also in an updater and in `.animate`. The submobjects are the glyphs.
-- `m.NumberLine(opts)` takes Manim's options, also `scaling` (`m.LinearBase(scaleFactor)` or `m.LogBase(base, customLabels)`), `labelConstructor` and `tipShape` (a tip of [Arrows, arcs and curves](#arrows-arcs-and-curves)). It has `n2p`, `p2n`, `numberToPoint`, `pointToNumber`, `getUnitSize`, `getTickRange`, `getTick`, `addTicks`, `getTickMarks`, `getNumberMobject`, `getNumberMobjects`, `getLabels`, `addNumbers`, `addLabels`, `rotateAboutZero`, `rotateAboutNumber`, `ticks`, `numbers`, `labels` and `tip`. `m.UnitInterval(opts)` is the line from 0 to 1.
+- `m.NumberLine(opts)` takes Manim's options, also `scaling` (`m.LinearBase(scaleFactor)` or `m.LogBase(base, customLabels)`), `labelConstructor` and `tipShape` (a tip of [Arrows, arcs and curves](#arrows-arcs-and-curves)). It has `n2p`, `p2n`, `numberToPoint`, `pointToNumber`, `getUnitSize`, `getTickRange`, `getTick`, `addTicks`, `getTickMarks`, `getNumberMobject`, `getNumberMobjects`, `getLabels`, `addNumbers`, `addLabels`, `rotateAboutZero`, `rotateAboutNumber`, `ticks`, `numbers`, `labels` and `tip`. As in Manim, it is a `Line`: it has the line and tip methods. `m.UnitInterval(opts)` is the line from 0 to 1.
 - `m.Axes(opts)` takes `xRange`, `yRange`, `xLength`, `yLength`, `axisConfig`, `xAxisConfig`, `yAxisConfig` and `tips`. It has the methods of Manim's `CoordinateSystem`: `c2p`, `p2c`, `pr2pt`, `pt2pr`, `getAxes`, `getAxis`, `getOrigin`, `plot(f, { xRange, colorscale, colorscaleAxis, ...style })`, `plotImplicitCurve`, `plotParametricCurve`, `plotPolarGraph`, `plotDerivativeGraph`, `plotAntiderivativeGraph`, `plotLineGraph`, `inputToGraphPoint` (`i2gp`), `getGraphLabel`, `getArea`, `getRiemannRectangles`, `getSecantSlopeGroup`, `getVerticalLine`, `getHorizontalLine`, `getLinesToPoint`, `getVerticalLinesToGraph`, `getTLabel`, `slopeOfTangent`, `angleOfTangent`, `addCoordinates`, the axis labels, `xAxis` and `yAxis`.
 - `m.NumberPlane(opts)`, `m.ComplexPlane(opts)` and `m.PolarPlane(opts)` are axes with a grid. They take `backgroundLineStyle`, `fadedLineStyle`, `fadedLineRatio` and `makeSmoothAfterApplyingFunctions` (true: after `applyFunction`, the lines are smooth curves). They have `getVector(coords)`, `prepareForNonlinearTransform`, `backgroundLines` and `fadedLines`. A complex number is `[re, im]`. `PolarPlane` takes `radiusMax`, `size`, `radiusStep`, `azimuthStep`, `azimuthUnits`, `azimuthCompactFraction`, `azimuthOffset`, `azimuthDirection`, `azimuthLabelBuff`, `azimuthLabelFontSize` and `radiusConfig`.
 - `m.BarChart(values, opts)` (`barNames`, `barColors`, `barWidth`, `barFillOpacity`, `barStrokeWidth`, and the options of Axes) has `bars`, `getBarLabels` and `changeBarValues`. `m.SampleSpace(opts)` has `divideHorizontally`, `divideVertically`, the brace labels and `addTitle`.
@@ -182,7 +184,7 @@ const width = m.Brace(axes.xAxis, m.DOWN).getText("time");
 
 ## Shapes and layout
 
-Every shape takes Manim's style options with its geometry options: `color` (the fill and stroke colour), then `fillColor`, `fillOpacity`, `strokeColor`, `strokeWidth` and `strokeOpacity`. A shape with no style options has Manim's default style: a stroke of width 4 and no fill, white for most shapes, red for `Circle` and `Ellipse`, and blue for `Polygon`, `Polygram`, `RegularPolygon`, `RegularPolygram`, `Triangle`, `Star` and `ConvexHull`. `Dot` and `AnnularSector` have a white fill and no stroke.
+Every shape takes Manim's style options with its geometry options: `color` (the fill and stroke colour), then `fillColor`, `fillOpacity`, `strokeColor`, `strokeWidth` and `strokeOpacity`. A shape with no style options has Manim's default style: a stroke of width 4 and no fill, in the ink of the theme (`theme.picture.ink`, white by default) for most shapes, red for `Circle` and `Ellipse`, and blue for `Polygon`, `Polygram`, `RegularPolygon`, `RegularPolygram`, `Triangle`, `Star` and `ConvexHull`. `Dot` and `AnnularSector` have a fill of the ink and no stroke. A text with no `color` is in the ink too.
 
 - `m.Line(start, end, { buff, pathArc })`: `buff` cuts a gap from both ends. `pathArc` bends the line into an arc of that angle, counter-clockwise for a positive angle.
 - `m.Arc({ radius, startAngle, angle, arcCenter })`.
@@ -202,45 +204,42 @@ card.width = 4;
 
 ## Files
 
-A project and a kit name files: a picture of `m.Image`, a clip or a picture of an [`embed`](./chapters.md#clips-between-says), and a font file of `fonts`. One rule gives each file: **a path starts at the folder of the source file that gives the path.** That file has the call: `asset("…")`, `m.Image("…")`, ``embed`…`("…")`` or `defineProject`. The chapter that runs, the working directory and the project that uses a kit do not change the file.
+A video and a kit use files: a picture of `m.Image`, a clip or a picture of an [`embed`](./chapters.md#clips-between-says), and a font file of `fonts`. **A file is an import**, as in Vite: the module imports the file, and gives its default export, an `Asset`, to the call.
 
 ```ts
-import { asset, m } from "@beff/aula";
+import { m } from "@beff/aula";
+import photo from "./pictures/photo.png";
 
-// brand/logo.svg next to this file, in a project or in a kit package.
-export const LOGO = asset("./brand/logo.svg");
-
-// In a chapter file: the same as m.Image(asset("pictures/photo.png")).
-const photo = m.Image("pictures/photo.png", { height: 3 });
+const picture = m.Image(photo, { height: 3 });
 ```
 
-- `asset(path)` makes an asset: the path and the place of the call. It reads no file, so it can be at the top of a module. Pass the asset to other files as a value: a helper, a card or a kit takes the asset, and the file stays the file of the line that made it.
-- A string in `m.Image`, `embed` (the file and `image`) and `fonts` is the same as `asset(string)` at that call.
-- Each file has an **owner root**: the project folder for a file of the project, and the package folder (the folder of its `package.json`) for a file of a package. A path can use `..`, but it cannot leave its owner root. A path uses `/`. It is not a URL or an absolute path.
-- aula loads only these extensions: `mp4`, `webm`, `wav`, `mp3`, `png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf` and `otf`. A file in a `node_modules` folder or in a hidden folder (its name starts with `.`) of its owner root is refused.
-- The file has one name in each command: its path from the root of the run. A file of a package is `node_modules/<name>/<path>`, for example `node_modules/logo-kit/brand/logo.svg`. `aula check`, `preview`, `export` and `web` read the file from the disk. `aula site` carries the files of the project folder and the asset files of each package that the project imports, at the same names.
-- A kit ships its files in its package. A project replaces a kit file with a value: the kit takes an optional asset, and the project gives its own. Refer to [Files of a kit](./kits.md#files-of-a-kit).
+- The path of the import starts at the folder of the module, like the import of a module. `aula check` stops at the line of the import when no file is there (`import-missing`), and when the extension is not one of a module or of a file that aula loads (`import-kind`). The error names the file that it looked for, and the fix.
+- aula loads these extensions: `mp4`, `webm`, `wav`, `mp3`, `png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf` and `otf`. `@beff/aula` declares their modules for TypeScript, so `import logo from "./logo.svg"` has the type `Asset`.
+- An asset is a value: a helper, a card or a kit takes it, and the file stays the file of the import. `m.Image`, `embed` and `fonts` take only an asset. A string is an error with the fix (`asset-path`).
+- The file has one name: its real path from the root of the run, after the links are resolved. A kit that is a link to a folder in the root (a `file:` or workspace package: `node_modules/logo-kit` is a link to `logo-kit/`) has the path of that folder, for example `logo-kit/brand/logo.svg`. A package whose real folder is outside the root has the name `node_modules/<name>/<path>`. `aula check`, `preview`, `export` and `web` read the file from the disk. `aula site` carries each imported file, one time, at the same name, and no other file.
+- A kit ships its files in its package and imports them. A video replaces a kit file with its own import: the kit takes an optional asset. Refer to [Files of a kit](./kits.md#files-of-a-kit).
 - The `sources` of a [`paragraph`](./chapters.md) are not files of the video: they start at the working directory, and no command loads them.
 
-`aula check` reports each problem of a file at the line that gave the path: the `asset` call, or the call that took the string. When the asset comes from another line, the error adds `used at` with the line of the `m.Image` or `embed`. A problem on the title card adds `title card of` with the line of `defineProject`. A frame in a package has its name `node_modules/<name>/<path>`.
+`aula check` reports a problem of the content of a file at the line of the call that uses it (`m.Image`, `embed`, or `AulaVideo` for a font). A problem on the title card adds `title card of` with the line of `AulaVideo`. A frame in a package has the name of its file: `logo-kit/card.ts` for a kit in the root, `node_modules/<name>/<path>` for a package outside it.
 
 | Code | When |
 | --- | --- |
-| `asset-missing` | No file at the path. |
-| `asset-outside` | The path leaves its owner root. The message names the root. |
-| `asset-path` | A URL, an absolute path, `\`, an empty path, a file in `node_modules` or in a hidden folder, or a value that is not a string or an asset. |
-| `asset-kind` | Not an extension of the list, or the wrong kind for the call: a video in `m.Image`, a picture as a clip, a picture as a font. |
+| `import-missing` | No file at the path of an import. |
+| `import-kind` | An import of a file that is not a module and not a file that aula loads. |
+| `asset-path` | A value that is not an imported file, for example a string. |
+| `asset-kind` | The wrong kind for the call: a video in `m.Image`, a picture as a clip, a picture as a font. |
+| `asset-missing` | The file is gone since the import. |
 | `asset-file` | The file is too large, or aula refuses its content. |
 | `font-file` | A font file that is not a TTF or OTF font, or that is too large. |
 
-Before 0.18, `m.Image` started at the chapter file that ran, and `embed` at the project folder. When a path has no file under the rule but has one under the old rule, the error has a note with that file: `Note: X is a file. Before 0.18 this path started at the chapter file.`
-
 ## Images
 
-`m.Image(path, { height, width })` is a picture from a file of the project, an object of the scene like a shape. It moves, scales, rotates and fades with the same calls (`shift`, `scale`, `rotate`, `m.FadeIn`, `setOpacity`, `animate`), and it is cropped like the other objects: the frame cuts what is outside it. It is 2 units high and as wide as the file's ratio gives; `height` or `width` fits it to that size. Its opacity is its fill opacity. It has no stroke.
+`m.Image(file, { height, width })` is a picture from an [imported file](#files), an object of the scene like a shape. It moves, scales, rotates and fades with the same calls (`shift`, `scale`, `rotate`, `m.FadeIn`, `setOpacity`, `animate`), and it is cropped like the other objects: the frame cuts what is outside it. It is 2 units high and as wide as the file's ratio gives; `height` or `width` fits it to that size. Its opacity is its fill opacity. It has no stroke.
 
 ```ts
-const photo = m.Image("pictures/photo.png", { height: 3 }).shift(m.mul(m.LEFT, 3));
+import shot from "./pictures/photo.png";
+
+const photo = m.Image(shot, { height: 3 }).shift(m.mul(m.LEFT, 3));
 s.play(m.FadeIn(photo));
 s.play(photo.animate.shift(m.UP).rotate(m.PI / 12));
 ```
@@ -253,15 +252,15 @@ s.play(photo.animate.shift(m.UP).rotate(m.PI / 12));
 
 Rules:
 
-- The path follows the rule of [Files](#files). Make `m.Image` in a move, in the rows or in a card (the title card too). `asset` can be anywhere.
-- `aula check` stops at the line that gave the path when the file is missing, has an unknown format, or is too large: a file has a maximum of 10 MB and 36 million pixels.
+- The file is an import ([Files](#files)). Make `m.Image` in a move, in the rows or in a card (the title card too). The import is at the top of the module.
+- `aula check` stops at the line of the import when the file is missing, and at the line of `m.Image` when the file has an unknown format or is too large: a file has a maximum of 10 MB and 36 million pixels.
 - An SVG file is one picture, like a PNG: it moves, scales, rotates and fades as one object. It is not a group of shapes, so `m.Create` and `m.Write` do not draw its paths one by one. Use it for a logo or a diagram that the person gave you.
 - `aula check` parses an SVG file with resvg, the renderer of the export. A file that does not parse, or in which resvg finds nothing to draw, is an error at the line of the call.
 - Each viewer shows one still, so aula refuses a file whose picture depends on the viewer, with the fix in the message: an animated WebP, a JPEG with an EXIF orientation (turn it upright and save it again), a CMYK or 12-bit JPEG, and an SVG with a script, an animation, a `<foreignObject>`, text, an `<image>`, or a reference to another file (turn the text into paths). An animated PNG loses its animation chunks and shows its first image.
 - The picture is embedded in the scene of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula site` carries the file: refer to [Files](#files).
 - Each picture is a texture (#896). Before the chapter plays, aula finds the largest size of the picture on screen in the chapter, and makes the texture at that size, with smaller copies at 1/2, 1/4 and so on (a mip chain, made in linear light). A frame draws the picture from the two copies nearest to its size and blends them, so a move, a turn, a fade, a zoom or a scale makes no new pixels, and a slow zoom does not jump. The preview, the export and the web player make the same textures with the same code; the browser and the export scale them a little differently at the edges. A raster file gives at most its own pixels, so a PNG, JPEG, WebP or GIF that shows larger than the file is softer. An SVG file is drawn at the size of its texture, with resvg.
 - A texture side is at most 8192 pixels. When a picture shows larger than that in the 1280×720 export (with the most zoom of the camera mode), `aula check` warns at the move (`picture-too-large`), and aula draws the picture at 8192 pixels. Show it smaller.
-- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalProject.walk`), just before it draws the chapter.
+
 
 ## Arrows, arcs and curves
 
@@ -271,7 +270,7 @@ The shapes of Manim's `geometry` modules and `FunctionGraph` take Manim's argume
 - `m.ArcBetweenPoints(start, end, { angle, radius })`: give `angle`, or `radius` (the arc on a circle of that radius). A radius smaller than half the distance between the points is an error.
 - `m.Arrow(start, end, { pathArc, tipShape, tipLength })` and `m.DoubleArrow`: `pathArc` bends the arrow into an arc. `start` and `end` of `Line` and `Arrow` can be mobjects: the line goes between their edges.
 - Tips: `m.ArrowTriangleFilledTip` (the default), `m.ArrowTriangleTip`, `m.ArrowCircleTip`, `m.ArrowCircleFilledTip`, `m.ArrowSquareTip`, `m.ArrowSquareFilledTip` and `m.StealthTip`. Give one as `tipShape`. A tip has `base`, `tipPoint`, `vector`, `tipAngle` and `length`.
-- Every line, arc and arrow has Manim's tip methods: `addTip({ tip, tipShape, tipLength, tipWidth, atStart })`, `createTip`, `getUnpositionedTip`, `positionTip`, `resetEndpointsBasedOnTip`, `assignTipAttr`, `hasTip`, `hasStartTip`, `popTips`, `getTips`, `getTip`, `getDefaultTipLength`, `getFirstHandle` and `getLastHandle`.
+- Every line, arc and arrow has Manim's tip methods: `addTip({ tip, tipShape, tipLength, tipWidth, atStart })`, `createTip`, `getUnpositionedTip`, `positionTip`, `resetEndpointsBasedOnTip`, `assignTipAttr`, `hasTip`, `hasStartTip`, `popTips`, `getTips`, `getTip`, `getDefaultTipLength`, `getFirstHandle` and `getLastHandle`. They use `getStart`, `getEnd` and the handles, as in Manim: `m.DashedLine(a, b).addTip()` reads them from its dashes and puts the tip at the end of the line. `getStart`, `getEnd` and `pointFromProportion` on an object with no points of its own (a group) are an error, as in Manim. `arc.getAngle()` is the angle that the arc turns by (`arc.angle`), as in Manim.
 - Lines: `setPointsByEnds`, `setPathArc`, `getProjection`, `getSlope`, `setAngle` and `setLength`. Arrows: `scale(factor, { scaleTips })` keeps the tip size by default. Arcs: `getArcCenter`, `moveArcCenterTo` and `stopAngle`. Circles: `surround`, `pointAtAngle` and `m.Circle.fromThreePoints(p1, p2, p3)`.
 - Angles: `m.Angle(line1, line2, { radius, quadrant, otherAngle, dot, elbow })` and `m.RightAngle(line1, line2, { length })`. `getValue({ degrees })`, `getLines()` and `m.Angle.fromThreePoints(A, B, C)`.
 - Polygrams: `m.Polygram(group1, group2, …)`, `m.RegularPolygram(n, { density })`, `m.Star(n, { innerRadius, density, startAngle })`, `m.ConvexHull(...points)` and `m.Cutout(shape, ...holes)`. They have `getVertices`, `getVertexGroups` and `roundCorners({ radius })`. `m.Rectangle({ gridXstep, gridYstep })` draws grid lines. `square.sideLength` can be read and set.
@@ -299,7 +298,7 @@ Every animation takes Manim's options: `rateFunc`, `lagRatio`, `runTime`, `rever
 | `m.LaggedStart(...animations, opts)` | `lagRatio`: each animation starts when the one before it is this fraction done. The default is 0.05, as in Manim. `rateFunc`: the rate of the whole group. The default is `linear`. |
 | `m.AnimationGroup(...animations, opts)` | As `LaggedStart`, with `lagRatio` 0 by default: all together. |
 
-`m.Unwrite(mob, { reverse })` is `m.Write` backwards: the rate function runs from 1 to 0, and at the end the mobject is off the stage. With `reverse: true` (the default) the last part goes first. `reverse: false` starts at the first part.
+`m.Unwrite(mob, { reverse })` is `m.Write` backwards: the rate function runs from 1 to 0. With `reverse: true` (the default) the last part goes first, and at the end the mobject is off the stage. `reverse: false` starts at the first part, and at the end the mobject stays on the stage with no points, as in Manim.
 
 ### Rate functions
 
@@ -367,7 +366,7 @@ Write your own animation as in Manim: extend `m.Animation` and override `interpo
 ```ts
 class Spin extends m.Animation {
   override interpolateMobject(alpha: number) {
-    this.mobject?.becomePointsOf(this.startingMobject!).rotate(this.rateFunc(alpha) * m.PI);
+    this.mobject?.become(this.startingMobject!).rotate(this.rateFunc(alpha) * m.PI);
   }
 }
 const spin = new Spin(square, { runTime: 2 });
@@ -378,9 +377,7 @@ const typing = m.TypeWithCursor(m.Text("hello"), m.Rectangle({ width: 0.05, heig
 
 ## Run times
 
-In a chapter move, each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
-
-Write the function of the move as Manim code: the run times below are Manim seconds, and the engine multiplies all of them by one factor, so that the move has the length of its timing. Each `s.play`, `s.wait` and `s.fadeAll` is one part of the move, and the parts split its length in proportion to their Manim lengths (the run time of a play, the seconds of a wait, 1 for a fade), each at least 0.5 seconds. A `runTime` or the seconds of a wait make a part longer or shorter than the other parts, and do not change the length of the move. As Manim's `construct()`, the function of a move runs one time. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move). `preview` warns at a move that runs 3 times its Manim length, or more: give the move a smaller share, or, for a slow motion on purpose, write its run times as in Manim.
+In a chapter move, the run times below are Manim lengths: the engine scales them to the timing of the `show`. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes). As Manim's `construct()`, the function of a move runs one time. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
 
 Outside a move (the card of a kit), run times are seconds, as in Manim CE. The Manim parity tests run there.
 
@@ -406,7 +403,7 @@ s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { ru
 ## Text layouts
 
 - `m.Text(text, opts)` takes Manim's options: `font`, `fontSize`, `color`, `fillOpacity`, `strokeWidth`, `lineSpacing`, `slant` (`"ITALIC"` or `"OBLIQUE"`), `weight` (`m.BOLD`, another Pango name such as `m.MEDIUM`, or a number from 1 to 1000), `t2c`, `t2s`, `t2w`, `t2g` (a list of colours for each key), `gradient`, `tabWidth`, `height` and `width`. Each `t2*` key is a substring or a slice `"[start:end]"`.
-- `font` is a family name, as Manim's `font`: `"Monospace"` (the family of the mono role: the theme's `monoFont`, else JetBrains Mono, where every glyph has the same advance), `"Nunito Sans"` (the house font), `"JetBrains Mono"`, or a family of the project's fonts (refer to [Fonts](#fonts)). With no `font`, a text gets the font of its `role`: `"body"` (the default), `"heading"` or `"mono"`; with no `weight`, it gets the weight of its role. A family that does not exist, or a weight or an italic that the family has no face for, is an error at the call.
+- `font` is a family name, as Manim's `font`: `"Monospace"` (the family of the mono role: the theme's `monoFont`, JetBrains Mono by default, where every glyph has the same advance), `"Nunito Sans"` (the house font), `"JetBrains Mono"`, or a family of the video's fonts (refer to [Fonts](#fonts)). With no `font`, a text gets the font of its `role`: `"body"` (the default), `"heading"` or `"mono"`; with no `weight`, it gets the weight of its role. A family that does not exist, or a weight or an italic that the family has no face for, is an error at the call.
 
 ```ts
 // A monospaced setting: the glyphs of the name are the first 24 submobjects.
@@ -457,19 +454,20 @@ const det = m.getDetText(matrix, { determinant: 1 });
 
 ## Formulas
 
-`m.MathTex` (math mode) and `m.Tex` (text mode, math between `$` signs) take Manim's arguments and options: the LaTeX strings, `fontSize`, `color`, `argSeparator`, `substringsToIsolate` and `texToColorMap`. Each argument, each `{{ … }}` group and each isolated substring is a part: `formula.submobjects` are the parts, and the submobjects of a part are its glyphs. `texStrings` has the LaTeX of each part.
+`m.MathTex` (math mode) and `m.Tex` (text mode, math between `$` signs) take Manim's arguments and options: the LaTeX strings, `fontSize`, `color`, `argSeparator`, `substringsToIsolate` and `texToColorMap`. Each argument and each `{{ … }}` group is a part: `formula.submobjects` are the parts, and the submobjects of a part are its glyphs. `texStrings` has the LaTeX of each part. An isolated substring (`substringsToIsolate`, the keys of `texToColorMap`) does not make a part, as in Manim: its glyphs stay in their part, and a group that is not in the tree holds the same glyphs (Manim's `id_to_vgroup_dict`). `m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] })` has 1 part, its `[0][0]` is the glyph `x`, and `getPartByTex("x")` gives the group that holds that glyph.
 
-- `getPartByTex`, `getPartsByTex`, `indexOfPart`, `indexOfPartByTex`, `setColorByTex` and `setColorByTexToColorMap` work as in Manim. A part matches when its LaTeX contains the text. Give `{ substring: false }` or `{ caseSensitive: false }` to change this.
-- `m.TransformMatchingTex(a, b)` morphs each part of `a` into the part of `b` that has the same LaTeX. The other parts fade out or fade in. At the end, `b` takes the place of `a`.
+- `getPartByTex`, `setColorByTex`, `setOpacityByTex`, `setColorByTexToColorMap` and `indexOfPart` work as in Manim. They find the parts and the isolated substrings: one matches when its LaTeX is the text, so `"c"` does not match the part `"c^2"`. `getPartByTex` gives the first that matches (each part, then the isolated substrings in it), or `undefined`. The others change every one that matches.
+- `m.TransformMatchingTex(a, b)` matches the parts by their LaTeX, as Manim does. All the parts of `a` with one LaTeX make one group, and it morphs into the group of the parts of `b` with that LaTeX: two `x` parts can become three. The parts of `a` with no match move to the centre of the parts of `b` with no match (to the origin when there are none) while they fade out, and the parts of `b` with no match fade in where they are. `transformMismatches: true` morphs the parts with no match into each other instead, and `fadeTransformMismatches: true` fades them into each other piece by piece (`FadeTransformPieces`). `keyMap: { "+": "-" }` pairs the parts of `a` with one key and the parts of `b` with another key, and they also `FadeTransformPieces`. At the end, the parts of `a` are as they were before the animation, and `b` takes the place of `a`.
 - `m.TransformMatchingShapes(a, b)` does the same for any two mobjects, with the shape as the key: two members with points match when their points are the same after each is centred, scaled to height 1 and rounded to 3 decimals. The glyphs of `Text` are such members, so `TransformMatchingShapes(m.Text("listen"), m.Text("silent"))` moves the letters.
 
 ```ts
 const pythagoras = m.MathTex("a^2", "+", "b^2", "=", "c^2", { fontSize: 60 });
-pythagoras.setColorByTex("c", m.YELLOW);
+pythagoras.setColorByTex("c^2", m.YELLOW);
 const solved = m.MathTex("c^2", "=", "a^2", "+", "b^2", { fontSize: 60 });
 const swap = m.TransformMatchingTex(pythagoras, solved, { pathArc: m.PI / 2 });
 const words = m.Tex("the area is $\\pi r^2$");
 const named = m.MathTex("{{E}} = {{m}}{{c^2}}").getPartByTex("c^2");
+const x = m.MathTex("x + y = z", { texToColorMap: { x: m.YELLOW } }).getPartByTex("x");
 ```
 
 You do not install TeX. The glyphs are ordinary shapes, so every animation works on them. aula knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is an error at the chapter line.
@@ -495,68 +493,43 @@ const focus = m.SurroundingRectangle(body ?? listing);
 const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((line) => line.animate.setOpacity(0.3));
 ```
 
-## The project: `defineProject`
+## The video: `AulaVideo`
 
-The `index.ts` of a project folder has `export default defineProject({ … })` (refer to [Getting started](./getting-started.md#make-a-first-project)). Its fields:
+The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer to [Getting started](./getting-started.md#make-a-first-video)). Its fields:
 
 | Field | What it gives |
 | --- | --- |
-| `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. Lowercase letters and digits, in words joined by one `-`, such as `"first-video"`. A missing or bad id is an error at the `defineProject` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
+| `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. Lowercase letters and digits, in words joined by one `-`, such as `"first-video"`. A missing or bad id is an error at the `AulaVideo` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
 | `music` | Required. The music bed under the narration: `{ seed: "…" }` for aula's music, or `false` for no music. Refer to [Narration](./narration.md#the-music-bed). |
-| `title` | A display string only: aula derives no name from it, and titles can repeat. The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
+| `title` | The title card (chapter 0), spoken first: a ``say`…` ``, as each text that the narrator speaks ([ADR 07](../adr/07-spoken-text-is-say.md)). A plain string is a type error, and an error at the line of the call with the fix: ``AulaVideo: write title: say`…`, not a string``. aula derives no name from it, and titles can repeat. The title card shows the written text, and the narrator speaks the reading of each `pronounce`. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
-| `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
-| `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
-| `lexicon` | The words that have one reading in all of the video: a plain object (`Lexicon`) from a written word to a reading, `{ say: "…" }` or `{ phonemes: "…" }`, the same object that `pronounce` takes. The narrator speaks the reading at each use of the word in a `say`, in the title and in a heading. The default is no word. Refer to [Narration](./narration.md#the-project-lexicon). |
-| `fonts` | The font files of the project: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
-| `draft` | A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-projects). |
-| `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is aula-voice. A project has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
-| `pauseBetweenParagraphsSeconds` | The seconds from the last sound of a paragraph to the first sound of the next paragraph: 0 or more. The default is 2.0. A pause is longer only when the narration waits for a move. Refer to [Narration](./narration.md#pauses). |
-| `pauseBetweenSentencesSeconds` | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. The default is 1.0. |
-| `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`defineChapter({ id, … })`): the chapter name of the commands, with the rule of the video id, and not `title`. Two chapters of one video with one id are an error that names both. |
+| `theme` | The house style of the video: its part of a theme (`m.ThemePart`), over the parts of its series and `m.theme`. `picture` has the colour of the frame, the ink (the colour of a text and a shape that gives none), the colours, the sizes and the fonts of the chrome, the font files ([Fonts](#fonts)) and the card ([Kits](./kits.md#replace-the-card)); `narration` has the narrator ([Narration](./narration.md#voices)), the two pauses ([Narration](./narration.md#pauses)) and the lexicon ([Narration](./narration.md#the-video-lexicon)); `captions` and `page` are the defaults of the player. Refer to [Kits](./kits.md#themes) for each field and its default. |
+| `draft` | A video that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-videos). |
+| `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`AulaChapter({ id, … })`): the chapter name of the commands, with the rule of the video id, and not `title`. Two chapters of one video with one id are an error that names both. |
 
 ```ts
-export default defineProject({
+export default AulaVideo({
   id: "inside-the-rust-engine",
-  title: "Inside the Rust Engine",
+  title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
-  theme,
-  lexicon: { ...lexicon, aula: { phonemes: "ˈWlə" }, Mobject: { say: "M object" } },
+  theme: m.mergeTheme(theme, {
+    narration: { lexicon: { aula: { say: "ow la", phonemes: { aula: "ˈWlə" } } } },
+  }),
   chapters,
 });
 ```
 
-`music` has two forms, and no other:
-
-```ts
-// aula's music bed: the seed picks one bed of the library.
-export default defineProject({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
-
-// No music: the audio is the narration only.
-export default defineProject({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: false, chapters });
-```
-
-A project with no `music`, with `music: {}` or with an empty seed does not compile, and `defineProject` gives the same error at run time.
-
-A word of the title whose reading changes with the context takes `pronounce` in a `say`. The title card shows "The GB story", and the narrator says "The Great Britain story":
-
-```ts
-export default defineProject({
-  title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
-  music: { seed: "the-gb-story" },
-  chapters,
-});
-```
+A video with no `music`, with `music: {}` or with an empty seed does not compile, and `AulaVideo` gives the same error at run time.
 
 ### Fonts
 
-A project gives its own font files in `fonts`. Each file is a TTF or OTF file, and is one face of a family: a `family` name, a `path` (a string from `index.ts`, or an [`asset`](#files): a kit can ship its fonts), a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
+The font files are in `theme.picture.fonts`: a kit, a series and a video each give their files, and the files add up (for one family, weight and style, the nearest file wins). Each file is a TTF or OTF file, and is one face of a family: a `family` name, a `file` (an [imported file](#files): a kit imports and ships its fonts), a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
 
-A text names a family in `font`, and `weight` picks the face of that exact weight. An italic text (`slant: m.ITALIC`, `t2s`, `<i>`, `\textit`) needs the italic face of its weight: a project family with no italic face is an error at the text. `slant: m.OBLIQUE` asks for a faux italic, a slanted copy of the upright face. The built-in families have no italic face, so their italic is the faux italic.
+A text names a family in `font`, and `weight` picks the face of that exact weight. An italic text (`slant: m.ITALIC`, `t2s`, `<i>`, `\textit`) needs the italic face of its weight: a family of the video with no italic face is an error at the text. `slant: m.OBLIQUE` asks for a faux italic, a slanted copy of the upright face. The built-in families have no italic face, so their italic is the faux italic.
 
-The theme sets the font and the weight of each role. A text that gives no `font` gets the font of its role, and a text that gives no `weight` gets the weight of its role. A project that gives a font to all three roles never draws a built-in face:
+`theme.picture` sets the font and the weight of each role. A text that gives no `font` gets the font of its role, and a text that gives no `weight` gets the weight of its role. A video that gives a font of its files to all three roles never draws a built-in face:
 
-| Role | Theme fields | The texts of the role | Default weight | Built-in face |
+| Role | Theme fields | The texts of the role | Default weight | Default font |
 | --- | --- | --- | --- | --- |
 | body | `bodyFont`, `bodyWeight` | Every text that gives no other role: `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.Table` entries, `m.DecimalNumber`, `m.Integer`, the numbers of number lines and axes, the text parts of `m.Tex` and `m.MathTex` (`\text`, `\textbf`, `\textit`, and so `m.Title`, `m.BulletedList`, the names of `m.BarChart`, and labels such as `getXAxisLabel("\\text{time}")`), the kicker and the docked chapter number. | 400 | Nunito Sans |
 | heading | `headingFont`, `headingWeight` | The big heading of the title card and the chapter cards, and the docked heading. A text joins it with `role: "heading"`. | 700 | Nunito Sans |
@@ -565,42 +538,52 @@ The theme sets the font and the weight of each role. A text that gives no `font`
 `m.DecimalNumber`, `m.Integer`, `decimalNumberConfig` of a number line, and `paragraphConfig` of `m.Code` take `font`, `role`, `weight` and `slant` too. `"Monospace"` is the name of the mono role; `"JetBrains Mono"` and `"Nunito Sans"` are the built-in families, and a text that names one of them gets it.
 
 ```ts
-export default defineProject({
+import poppins from "./fonts/Poppins-SemiBold.ttf";
+import inter from "./fonts/Inter[wght].ttf";
+import interItalic from "./fonts/Inter-Italic[wght].ttf";
+import jetbrains from "./fonts/JetBrainsMonoNL-Regular.ttf";
+
+export default AulaVideo({
   id: "brand-video",
-  title: "Brand Video",
+  title: say`Brand Video`,
   music: false,
-  theme: { ...theme, headingFont: "Poppins", headingWeight: 600, bodyFont: "Inter", monoFont: "JetBrains Mono NL" },
-  fonts: [
-    { family: "Poppins", weight: 600, path: "fonts/Poppins-SemiBold.ttf" },
-    { family: "Inter", path: "fonts/Inter[wght].ttf" },
-    { family: "Inter", style: "italic", path: "fonts/Inter-Italic[wght].ttf" },
-    { family: "JetBrains Mono NL", path: "fonts/JetBrainsMonoNL-Regular.ttf" },
-  ],
+  theme: m.mergeTheme(theme, {
+    picture: {
+      headingFont: "Poppins",
+      headingWeight: 600,
+      bodyFont: "Inter",
+      monoFont: "JetBrains Mono NL",
+      fonts: [
+        { family: "Poppins", weight: 600, file: poppins },
+        { family: "Inter", file: inter },
+        { family: "Inter", style: "italic", file: interItalic },
+        { family: "JetBrains Mono NL", file: jetbrains },
+      ],
+    },
+  }),
   chapters,
 });
 ```
 
-One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role, else the built-in face of the role. No other code reads a built-in face. In `m.Tex` and `m.MathTex`, MathJax lays out the formula and draws the math with its TeX font (a text font has no math glyphs); the engine draws the text parts.
+One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role. No other code reads a built-in face. In `m.Tex` and `m.MathTex`, MathJax lays out the formula and draws the math with its TeX font (a text font has no math glyphs); the engine draws the text parts.
 
-A text keeps the fonts that were set when it was made. The fonts of the project are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a project with fonts refuses a text made outside it (`text-outside-chapter`).
+A text keeps the fonts that were set when it was made. The fonts of the video are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a video with fonts refuses a text made outside it (`text-outside-chapter`).
 
-`aula web`, `aula site` and `aula export` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a project. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face at the line of the entry when its `path` is an asset, else at the `defineProject` call. It reports a role whose font has no face of the role's weight at the `defineProject` call. It measures each text in the face that the resolver gives it. A face of the project has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
+`aula web`, `aula site` and `aula export` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a video. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face, at the `AulaVideo` call. It reports a role whose font has no face of the role's weight at the `AulaVideo` call. It measures each text in the face that the resolver gives it. A face of the video has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
 
-`aula check` reports lexicon problems at the `defineProject` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, not a library call.
+## A series: `AulaSeries`
 
-## A series: `defineSeries`
-
-A group of videos is a series, with one voice and one look. Its `index.ts` has `export default defineSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
+A group of videos is a series, with one house style. Its `index.ts` has `export default AulaSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
 
 ```ts
-import { defineSeries } from "@beff/aula";
+import { AulaSeries } from "@beff/aula";
 import startHere from "./start-here/index.ts";
 import nextSteps from "./next-steps/index.ts";
 
-export default defineSeries({
+export default AulaSeries({
   id: "course",
   title: "A Course",
-  recommendedNarrator: "phonon/maeve",
+  theme: { narration: { narrator: "phonon/maeve" } },
   videos: [startHere, nextSteps],
 });
 ```
@@ -609,10 +592,16 @@ export default defineSeries({
 | --- | --- |
 | `id` | Required. The same rule as the `id` of a video. Two series of one `videos` list with one id are an error that names both. |
 | `title` | Required. The title of the site, or the heading of the section. A display string only. |
-| `videos` | Required. Videos and nested series, in order: default exports of `defineProject` and `defineSeries`. |
-| `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon`, `pauseBetweenParagraphsSeconds`, `pauseBetweenSentencesSeconds` | Optional. The same fields as `defineProject`. A string `path` of `fonts` starts at the folder of the series file. |
+| `videos` | Required. Videos and nested series, in order: default exports of `AulaVideo` and `AulaSeries`. |
+| `theme` | Optional. The part of a theme of its videos (`m.ThemePart`). A string `path` of `theme.picture.fonts` starts at the folder of the series file. |
 
-A video uses each of these seven fields that it gives itself. For each other one, it uses the value of the nearest series above it that gives it, as a whole value: there is no merge (a video with its own `lexicon` gets no word of the series lexicon). A video that a command runs from its own folder uses only its own fields. Two videos of one series with one id, or one video two times, are an error.
+A series has no other field. The theme of a video is `m.theme`, then the part of each series from the root down, then the part of the video: for each field, the nearest part that gives it wins, and the font files and the words of the lexicon add up ([Kits](./kits.md#themes)). A video that a command runs from its own folder uses only its own part. Two videos of one series with one id, or one video two times, are an error.
+
+## The three values
+
+`AulaVideo`, `AulaSeries` and `AulaChapter` are plain functions. Call them with no `new`. Each checks its fields and returns a plain object with a tag: `_tag` is `"AulaVideo"`, `"AulaSeries"` or `"AulaChapter"`. The object has no class, no method and no symbol key. The same name is the type of that object.
+
+aula recognizes a value only by its tag. `isAulaVideo`, `isAulaSeries` and `isAulaChapter` of `@beff/aula` check the tag and nothing else. So a copy of a value (a spread) is still the same kind of value. An entry of `videos` that is not a video or a series is an error at its index: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`. An entry of `chapters` that is not a chapter is an error at its index: `AulaVideo: chapters[1] is not an AulaChapter`. An `index.ts` whose default export is neither is an error: `the default export of index.ts is not an AulaVideo or an AulaSeries`.
 
 ## What `m` has
 
@@ -631,13 +620,12 @@ A video uses each of these seven fields that it gives itself. For each other one
 | Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `X_AXIS`, `Y_AXIS`, `START_X`, `START_Y`, the `DEFAULT_*` constants of Manim (`DEFAULT_STROKE_WIDTH`, `DEFAULT_FONT_SIZE`, `DEFAULT_DOT_RADIUS`, …), `SCALE_FACTOR_PER_FONT_POINT`, `LineJointType`, `CapStyleType`, and the weights and slants `NORMAL`, `BOLD`, `ITALIC`, `OBLIQUE`, `THIN`, `ULTRALIGHT`, `LIGHT`, `SEMILIGHT`, `BOOK`, `MEDIUM`, `SEMIBOLD`, `ULTRABOLD`, `HEAVY`, `ULTRAHEAVY` |
 | Colours | Manim's palette (`WHITE`, `BLACK`, `YELLOW`, `PURE_YELLOW`, `BLUE`, `BLUE_A` … `BLUE_E`, `GREY`, `LOGO_BLUE`, …), the colour modules `AS2700`, `BS381`, `DVIPSNAMES`, `SVGNAMES`, `X11` and `XKCD` (`m.XKCD.AVOCADO`), `ManimColor`, `HSV`, `RGBA`, `RandomColorGenerator`, `colorToRgb`, `colorToRgba`, `colorToIntRgb`, `colorToIntRgba`, `rgbToColor`, `rgbaToColor`, `rgbToHex`, `hexToRgb`, `invertColor`, `colorGradient`, `interpolateColor`, `averageColor`, `randomColor`, `randomBrightColor` |
 | Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, `smoothstep`, `smootherstep`, `smoothererstep`, `runningStart`, `notQuiteThere`, `wiggle`, `squishRateFunc`, `lingering`, `exponentialDecay`, and `easeInSine` … `easeInOutBounce` (30 functions). Any `(t: number) => number` is a rate function too. |
-| Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
+| Vector helpers | `add`, `sub`, `mul`, `norm` |
 | Bézier helpers | `bezier`, `partialBezierPoints`, `splitBezier`, `subdivideBezier`, `bezierRemap`, `interpolate`, `integerInterpolate`, `mid`, `inverseInterpolate`, `matchInterpolate`, `getSmoothCubicBezierHandlePoints`, `isClosed`, `proportionsAlongBezierCurveForPoint`, `pointLiesOnBezier` |
 | Paths | `straightPath`, `pathAlongArc`, `clockwisePath`, `counterclockwisePath`: functions `(startPoints, endPoints, alpha) => points` |
 | Number helpers | `binarySearch`, `choose`, `clip`, `sigmoid` |
 | Space helpers | `rotateVector`, `rotationAboutZ`, `thickDiagonal`, `angleOfVector`, `angleBetweenVectors`, `normalize`, `compassDirections`, `regularVertices`, `complexToR3`, `R3ToComplex`, `complexFuncToR3Func`, `centerOfMass`, `midpoint`, `findIntersection`, `lineIntersection`, `getWindingNumber`, `shoelace`, `shoelaceDirection`, `cross2d`, `perpendicularBisector` |
 | Debug helpers | `indexLabels`, `printFamily` |
-| Not in Manim | `Polyline`, `settle` |
 
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
 
@@ -649,8 +637,8 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 | --- | --- | --- | --- | --- |
 | Depth of nested groups | 500 | `m.VGroup(...)` and `add` | `this VGroup is nested 501 levels deep; the limit is 500` | Add the objects to one group as a flat list; do not put the group in a new group at each step of a loop. |
 | Depth of nested animations | 100 | `m.AnimationGroup`, `m.Succession`, `m.LaggedStart` | `these animations are nested 101 levels deep; the limit is 100` | Give the animations to one `Succession` or one `AnimationGroup` as a flat list. |
-| Curves of one object | 100 000 | `m.Polyline`, `m.Polygon`, `setPoints`, `setPointsSmoothly` | `this Polyline has 100 001 curves; the limit is 100 000` | Draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show. |
-| Shapes in one frame | 20 000 (the chapter card and the docked heading do not count) | the `s.play`, `s.wait` or `s.fadeAll` that shows them | `this move shows 20 001 shapes at one time; the limit is 20 000` | Draw many small marks as one object: one `Polyline`, or one path with many parts. |
+| Curves of one object | 100 000 | `m.Polygon`, `setPoints`, `setPointsAsCorners`, `setPointsSmoothly` | `this VMobject has 100 001 curves; the limit is 100 000` | Draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show. |
+| Shapes in one frame | 20 000 (the chapter card and the docked heading do not count) | the `s.play`, `s.wait` or `s.fadeAll` that shows them | `this move shows 20 001 shapes at one time; the limit is 20 000` | Draw many small marks as one object: one path (`m.VMobject().setPointsAsCorners(points)`), or one path with many parts. |
 | Tokens of one narration text | 4 096 (words and marks, as the tagger splits them) | the `paragraph` (its longest `say` is named too), the `heading` or the title | `this paragraph is too long to narrate: "It starts here, word word word word word…" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time` | Split the paragraph into shorter ones: each paragraph is one narration cue. Make a heading or a title shorter. |
 | Recording of one chapter | 1 GiB of outlines | the `s.play`, `s.wait` or `s.fadeAll` that goes over | `the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of 1 200 frames` | Use fewer objects or fewer points in this move, or make the move shorter. A move that only shifts, scales or fades an object stores no outline for each frame. |
 
@@ -658,7 +646,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 
 ## Differences from Manim CE
 
-- **Narration:** `defineChapter`, `paragraph`, `say`, `pronounce` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. In a `say`, ``${pronounce(written, reading)}`` is one written word that the narrator reads as `reading`: `{ say: "words" }` or `{ phonemes: "…" }`. Use it only for a word whose reading changes with the context. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
+- **Narration:** `AulaChapter`, `paragraph`, `say`, `pronounce`, `show` and `embed` are new (refer to [Chapters](./chapters.md#the-calls)). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim.
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds outside a move. In a move, its Manim length is 1, as Manim's `self.play(*[FadeOut(mob) for mob in self.mobjects])`. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.
@@ -670,21 +658,18 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **Vector fields:** a function that gives a vector that is not finite gives a zero vector, with no warning. Each stream line has one colour, the colour of the field at its middle anchor; Manim colours the lines by the field at each pixel. The noise of the start points and the order of `create` come from a seeded generator, not NumPy's, so they differ from Manim but are the same in each build.
 - **Point clouds:** each point is a filled square, as Manim's Cairo camera draws it. The points of one colour, in a row, are one path, so `submobjects` of a cloud are these runs of points, then its sub-clouds.
 - **`ManimBanner`:** `create` spirals the shapes in as Manim's `SpiralIn` does, inside the animation. The letters are Manim's SVG paths.
-- **Text:** `slant: "ITALIC"` slants the glyphs of the house font: it has no italic face. In the house font, a weight from `m.SEMIBOLD` (600) up uses the semibold face; a lighter weight uses the regular face. A project font needs a face of the exact weight, and an italic text an italic face (`"OBLIQUE"` slants the upright face). `font` takes the built-in families and the project's fonts, not the fonts of the system. `lineSpacing` (not -1) puts the baselines `(1 + lineSpacing) / 1.3` times the font's spacing apart. `MarkupText` takes only `<b>`, `<i>`, `<span>` (`foreground`, `fgcolor`, `color`, `weight`, `style`) and `<gradient>`, and its colours are `#RRGGBB`. Another tag is an error.
+- **Text:** `slant: "ITALIC"` slants the glyphs of the house font: it has no italic face. In the house font, a weight from `m.SEMIBOLD` (600) up uses the semibold face; a lighter weight uses the regular face. A video font needs a face of the exact weight, and an italic text an italic face (`"OBLIQUE"` slants the upright face). `font` takes the built-in families and the video's fonts, not the fonts of the system. `lineSpacing` (not -1) puts the baselines `(1 + lineSpacing) / 1.3` times the font's spacing apart. `MarkupText` takes only `<b>`, `<i>`, `<span>` (`foreground`, `fgcolor`, `color`, `weight`, `style`) and `<gradient>`, and its colours are `#RRGGBB`. Another tag is an error.
 - **`printFamily`** returns the text. Print it with `console.log`. Each `indexLabels` label is a VGroup of an outline and the `Integer`, because aula has no background stroke.
 - **`ComplexValueTracker`** holds `[re, im]`: JavaScript has no complex numbers.
 - **`BraceLabel.shiftBrace`** replaces the brace in the group. In Manim, the old brace stays in the group.
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
-- **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
-- **Text** uses the house font, Nunito Sans, unless it gives a `font` or the theme gives a font for its role ([Fonts](#fonts)). A character that the house font lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji, or a character that a project font lacks), which would be a box. `Code` uses JetBrains Mono, or the theme's `monoFont`. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font for the math; their text parts (`\text`, the text of `Tex`) are text of the body role. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
-- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the project. A project can give its own card. Refer to [Kits](./kits.md#replace-the-card).
+- **Text** uses the house font, Nunito Sans, unless it gives a `font` or the theme gives a font for its role ([Fonts](#fonts)). A character that the house font lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji, or a character that a video font lacks), which would be a box. `Code` uses JetBrains Mono, or the theme's `monoFont`. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font for the math; their text parts (`\text`, the text of `Tex`) are text of the body role. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
+- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the video. A theme can give its own card (`theme.picture.card`). Refer to [Kits](./kits.md#replace-the-card).
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
-- **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.
 - **`Arc.getArcCenter`** prints no warning when it gives the origin.
 - **`tip.length`** of a tip is the length of its vector, as in Manim. It is not the number of submobjects.
 - **`BackgroundRectangle.setStyle(fillOpacity)`** takes only the fill opacity, as Manim uses it.
-- **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
-- **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
+- **Names that are not in Manim** are in [their own table](#names-that-are-not-in-manim).
 - **An animation plays one time.** Make a new animation for each `s.play`.
 - **`m.Mobject`** is the class of every node and also a function: `m.Mobject()` is an empty Mobject. Every Mobject is also a Manim `VMobject`, with its methods. `m.VMobject()` is an empty Mobject with the `VMobject` options.
 - **Points that are not a whole curve** (after `startNewPath`) are not drawn, and a copy does not keep them.
@@ -694,19 +679,34 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **`flip(axis)`** mirrors across the line in direction `axis`. In Manim, it is a half turn about `axis` in 3D; the picture is the same.
 - **`shuffle`** uses a fixed seed: the same chapter gives the same order each time.
 - **`wait({ frozenFrame })`** has no effect: the updaters run on every frame. `generateTarget(useDeepcopy)`, `getFamily(recurse)` and `matchPoints(mob, { copySubmobjects })` also take an argument that has no effect, as in Manim.
-- **`getColor()`** of a Mobject with no stroke is its fill colour, as for Manim's `VMobject`.
+
 - **Updaters:** `getUpdaters` gives only the updaters that `addUpdater` added. A copy has no updaters.
-- **`s.getTopLevelMobjects()`** does not give the docked heading.
+
 - **Rate functions:** an animation calls a rate function with `t` only, as in Manim. `notQuiteThere` and `squishRateFunc` give a function of `t` only.
-- **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. `transformMismatches`, `fadeTransformMismatches` and `keyMap` work as in Manim.
 - **Complex numbers** are `[re, im]`, as points are: `ApplyComplexFunction((z) => …, mob)` and `ComplexHomotopy((z, t) => …, mob)` take and give `[re, im]`.
 - **`Homotopy`** takes `(x, y, z, t) => [x, y]`, and `z` is 0. `applyFunctionKwargs` has `aboutPoint` and `aboutEdge`.
 - **`ApplyMethod(mob.method, ...args)`** gives all the arguments to the method. Give the animation options with `setRunTime` and `setRateFunc`, or with `s.play`.
 - **The engine runs most animations.** Their `createTarget`, `createStartingMobject`, `getOutline` and the other members give what Manim's give, but the engine does not call them. A subclass of `m.Animation` or `m.TransformAnimation` runs in JavaScript, and its members do the work, as in Manim.
-- **`DrawBorderThenFill`** without `strokeWidth` draws each outline in the stroke width of its part. In Manim, the outline is 2 wide.
 - **`Add(a, b)`** adds the mobjects as one group. `AddTextWordByWord` shows the parts of the text (the submobjects) one after another.
 - **The parameter `function`** of `ApplyFunction`, `ApplyPointwiseFunction`, `ApplyPointwiseFunctionToCenter`, `ApplyComplexFunction` and `PhaseFlow` is `func`: JavaScript reserves the word. It is the same positional argument.
-- **`Unwrite(mob, { reverse: false })`** removes the mobject at the end, as with `reverse: true`. In Manim, it stays on the scene with no points.
+
+## Names that are not in Manim
+
+The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapter also uses the chapter format (`AulaChapter`, `paragraph`, `say`, `show`, `embed`, `pronounce`), which is not on `m` ([Chapters](./chapters.md#the-calls)). The names of this table are on `m`, on a mobject or on `s`, and are not in Manim CE on purpose. A test (`packages/aula-core/src/manim-ce.test.ts`) reads the names from the types of `m` and fails when a name is neither in Manim CE (`manim-ce.json`) nor in this table. A key is a name of `m` (`theme`), a member of every mobject (`Mobject.left`), a member of one class (`VDict.get`) or a member of the scene (`Scene.fadeAll`). A class that a Manim name makes (`CircleMobject`, which `m.Circle` returns) counts as that Manim name.
+
+| aula names | Reason |
+| --- | --- |
+| `card`, `chapterCard`, `dockedHeading`, `NUMBER_GAP`, `theme`, `mergeTheme` | The presentation of every video: the chapter card, the docked heading, the default theme (of type `m.Theme`) and the rule that lays the parts of a theme (`m.ThemePart`) over each other ([Kits](./kits.md#themes)). |
+| `Scene.fadeAll` | The usual end of a section: fades everything except the docked heading ([Differences from Manim CE](#differences-from-manim-ce)). |
+| `Scene.warn`, `Scene.warnings` | The findings of a kit on the picture ([Kits](./kits.md#editorial-rules)). |
+| `Mobject.left`, `Mobject.right`, `Mobject.top`, `Mobject.bottom`, `Mobject.bounds` | The edges as numbers. They give what `getLeft()[0]`, `getTop()[1]` and `getCorner` give, and stay ([Known issues](./known-issues.md), #1129). |
+| `FRAME_WIDTH`, `FRAME_HEIGHT` | Manim's `config.frame_width` and `config.frame_height`. aula has no `config`. |
+| `easeInSine`, `easeOutSine`, `easeInOutSine`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`, `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeInQuart`, `easeOutQuart`, `easeInOutQuart`, `easeInQuint`, `easeOutQuint`, `easeInOutQuint`, `easeInExpo`, `easeOutExpo`, `easeInOutExpo`, `easeInCirc`, `easeOutCirc`, `easeInOutCirc`, `easeInBack`, `easeOutBack`, `easeInOutBack`, `easeInElastic`, `easeOutElastic`, `easeInOutElastic`, `easeInBounce`, `easeOutBounce`, `easeInOutBounce` | Manim's `rate_functions.ease_in_sine` and the other ease functions, which `from manim import *` does not import. |
+| `add`, `sub`, `mul`, `norm` | NumPy's `+`, `-`, `*` and `np.linalg.norm` on points: JavaScript has no operators on arrays. |
+| `Image` | The picture of an image file or an SVG file ([Images](#images)). Manim's `ImageMobject` is out of scope. |
+| `PlotMobject` | The class of what `plot` makes (Manim's `ParametricFunction` with `underlying_function`). |
+| `Mobject.getPoints` | Manim's `points` attribute: the points are in the engine, so a method reads them. |
+| `VDict.get`, `VDict.has` | Python's `vdict[key]` and `key in vdict`. `Graph` and `DiGraph` have `get` for `graph[vertex]`. |
 
 ## Out of scope
 
@@ -739,7 +739,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 | `VMobject.initColors`, `VMobject.applyFunction(function)` | As `Mobject.initColors` and `Mobject.applyFunction(function)` above. |
 | `VMobject.alignPoints(vmobject)`, `VMobject.pointwiseBecomePartial(vmobject)` | `Mobject` and `VMobject` are one class in aula: the parameter has the name of Manim's `Mobject` method, `mobject`. |
 | `Scene.addMobjectsFromAnimations`, `Scene.compileAnimations`, `Scene.compileAnimationData`, `Scene.beginAnimations`, `Scene.isCurrentAnimationFrozenFrame`, `Scene.getMovingMobjects`, `Scene.getMovingAndStaticMobjects`, `Scene.updateToTime`, `Scene.validateRunTime`, `Scene.getRunTime`, `Scene.restructureMobjects`, `Scene.getRestructuredMobjectList` | The steps inside `s.play`, `s.add` and `s.remove`. The engine does them on the narration clock: call `s.play`, `s.add` or `s.remove`. |
-| `Text(font)`, `Text(t2f)`, `Text(warnMissingFont)`, `Text.fontList`, `MarkupText(font)`, `MarkupText(warnMissingFont)`, `MarkupText.fontList`, `registerFont` | Fonts. Text uses the house font, Nunito Sans, or the project's fonts ([Fonts](#fonts)), not the fonts of the system. |
+| `Text(font)`, `Text(t2f)`, `Text(warnMissingFont)`, `Text.fontList`, `MarkupText(font)`, `MarkupText(warnMissingFont)`, `MarkupText.fontList`, `registerFont` | Fonts. Text uses the house font, Nunito Sans, or the video's fonts ([Fonts](#fonts)), not the fonts of the system. |
 | `Text(disableLigatures)`, `MarkupText(disableLigatures)` | aula shapes text with no ligatures. |
 | `Text(shouldCenter)`, `MarkupText(shouldCenter)`, `SingleStringMathTex(shouldCenter)`, `Text(useSvgCache)` | The SVG file that Pango or LaTeX makes. aula has no SVG step: the text is centred. |
 | `Text.initColors`, `SingleStringMathTex.initColors` | A step of Manim's constructor. The colours are set when the mobject is made. |
@@ -754,7 +754,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 | `Rotating(axis)`, `Transform(pathArcAxis)` | 3D: a rotation in 2D has no axis. |
 | `Wait(stopCondition)` | The narration clock sets the end of a wait, not a condition. |
 | `Animation.copy` | An animation plays one time: make a new one for each play. |
-| `Animation.setDefault` | Global defaults. One engine runs all the chapters of a project (in the web app, all the projects), so a default that one chapter changes would change the others. Give the options in each call. |
+| `Animation.setDefault` | Global defaults. One engine runs all the chapters of a video (in the web app, all the videos), so a default that one chapter changes would change the others. Give the options in each call. |
 | `overrideAnimation`, `Animation(useOverride)` | A decorator on a Mobject class. Node runs chapters with type stripping, which has no decorators. Call the animation that you want. |
 | `Succession.updateActiveAnimation`, `Succession.nextAnimation` | Steps of the loop of a Succession, which the engine plays. `buildAnimationsWithTimings` gives the timings. |
 | `ChangeSpeed.addUpdater(index)` | Updaters run in the order that they were added: `addUpdater` has no index. |

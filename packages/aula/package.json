@@ -1,8 +1,8 @@
 {
   "name": "@beff/aula",
-  "version": "0.17.0",
+  "version": "0.23.0",
   "type": "module",
-  "description": "The aula engine for narrated explainer videos: the Manim CE API, defineChapter, its rows over a Rust WebAssembly component. Chapters and kits import it; the aula command is @beff/aula-cli.",
+  "description": "The aula engine for narrated explainer videos: the Manim CE API, AulaChapter, its rows over a Rust WebAssembly component. Chapters and kits import it; the aula command is @beff/aula-cli.",
   "license": "MIT AND GPL-3.0-or-later",
   "repository": {
     "type": "git",
@@ -11,7 +11,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./vitest": "./src/vitest.ts"
+    "./vitest": "./src/vitest.ts",
+    "./vite": "./src/vite.ts"
   },
   "files": [
     "dist",
@@ -27,6 +28,10 @@
       "./vitest": {
         "types": "./dist/vitest.d.ts",
         "default": "./dist/vitest.js"
+      },
+      "./vite": {
+        "types": "./dist/vite.d.ts",
+        "default": "./dist/vite.js"
       }
     }
   },

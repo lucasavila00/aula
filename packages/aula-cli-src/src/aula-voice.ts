@@ -4,8 +4,14 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
-import { fault } from "@beff/aula-core/errors";
-import { AULA_VOICE_WEIGHTS, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
+import { type Either, fault } from "@beff/aula-core/errors";
+import {
+  AULA_VOICE_WEIGHTS,
+  type PinnedFile,
+  type StemFile,
+  type TextCue,
+  type VoiceDownload,
+} from "@beff/aula-narration";
 import {
   type Narrator,
   type Narrators,
@@ -16,14 +22,15 @@ import {
   cachedAsset,
   type Fetch,
   type AulaVoiceOptions,
+  keepingCueTimes,
   musicStemFiles,
   musicStems,
   pinnedFiles,
 } from "@beff/aula-narration/node";
 import type * as cue from "@beff/aula-narration/cue-task";
-import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-project/pool";
+import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-video/pool";
 
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import type { CueTimesCapability, FsCapability, LogCapability } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";
 
 /** The options of the CLI: the files in the asset cache `cache`, and a line for each download of
@@ -58,7 +65,7 @@ export function createAulaVoice(
   fetch: Fetch,
   cache: string,
 ): Narrator {
-  return createNarrators(capabilities, fetch, cache).of("aula-voice");
+  return createNarrators(capabilities, fetch, cache).of("aula/aula");
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -66,63 +73,83 @@ const TIME = nodeTask<typeof cue.time>(CUE_TASK, "time");
 const TRY_TIME = nodeTask<typeof cue.tryTime>(CUE_TASK, "tryTime");
 const PREPARE = nodeTask<typeof cue.prepare>(CUE_TASK, "prepare");
 
-/** The narrators on the worker pool, and `warm`: a command that narrates calls it first. */
+/** The narrators on the worker pool, `warm` (a command that narrates calls it first) and `group`. */
 export interface PooledNarrators extends Narrators {
   /** Starts one worker of the pool now, and loads aula-voice there, so that its load overlaps the
    * start of the command (the bundle of the project). Not before aula-voice's weight file is
    * there: the first cue gets it. */
   warm(): void;
+  /** The narrators of a new cue group, on the same pool and files: a cue that fails stops only
+   * the cues of its group. The series check gives one group to each video. */
+  group(): Narrators;
 }
 
 /** The narrators on the worker pool: the narrators of the CLI. Each cue is a task (cue-task.ts of
  * @beff/aula-narration) on the next free worker, with the narrator of its voice in that worker,
  * so a caller that gives many cues at once gets them made in parallel, with the same bytes as one
  * process. This process gets the files of the voice before the first cue (it downloads them
- * once), so the workers only read them. A cue that fails stops the other cues that are not done:
- * they fail with its error. `tryTime` keeps the G2P of the cue in the run storage of the worker. */
+ * once), so the workers only read them. A cue that fails stops the other cues of its group that
+ * are not done: they fail with its error. `tryTime` keeps the G2P of the cue in the run storage of
+ * the worker, and its result in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
-  capabilities: Capabilities<FsCapability | LogCapability | PoolCapability>,
+  capabilities: Capabilities<CueTimesCapability | FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
   cache: string,
 ): PooledNarrators {
   const given = options(capabilities, fetch, cache);
-  const got = new Map<Voice, Promise<void>>();
-  const files = (voice: Voice): Promise<void> => {
-    const kept =
-      got.get(voice) ??
-      voiceFiles(capabilities, given, voice).then((result) => {
-        if (result._tag === "Left") {
-          const { url, reason } = result.left;
-          fault(`cannot download ${url}: ${reason}`, "run the command again; if it fails again, report it");
-        }
-      });
+  // The files of each voice, checked once: `files` (`projectNarrator`) and each cue wait for the
+  // same check, which reads and hashes the weight file.
+  const got = new Map<Voice, Promise<Either<VoiceDownload, void>>>();
+  const checked = (voice: Voice): Promise<Either<VoiceDownload, void>> => {
+    const kept = got.get(voice) ?? voiceFiles(capabilities, given, voice);
     got.set(voice, kept);
     return kept;
   };
-  const cues = taskGroup(capabilities.pool);
-  const run = async <R>(
-    task: TaskRef<cue.Cue, R>,
-    voice: Voice,
-    words: readonly string[],
-    text: TextCue,
-  ): Promise<R> => {
-    await files(voice);
-    // Only the fields of the text: a script cue has more, and the task sends its argument.
-    const { plain, sentences, sentencePause } = text;
-    return cues(task, { words, voice, text: { plain: [...plain], sentences: Array.from(sentences), sentencePause } });
+  const files = async (voice: Voice): Promise<void> => {
+    const result = await checked(voice);
+    if (result._tag === "Left") {
+      const { url, reason } = result.left;
+      fault(`cannot download ${url}: ${reason}`, "run the command again; if it fails again, report it");
+    }
+  };
+  /** The narrators whose cues are one new group. */
+  const grouped = (): Narrators => {
+    const cues = taskGroup(capabilities.pool);
+    const run = async <R>(
+      task: TaskRef<cue.Cue, R>,
+      voice: Voice,
+      words: readonly string[],
+      text: TextCue,
+    ): Promise<R> => {
+      await files(voice);
+      // Only the fields of the text: a script cue has more, and the task sends its argument.
+      const { plain, sentences, sentencePause } = text;
+      return cues(task, {
+        words,
+        voice,
+        text: { plain: [...plain], sentences: Array.from(sentences), sentencePause },
+      });
+    };
+    return keepingCueTimes(
+      {
+        of: (voice) => ({
+          speak: (words, text) => run(SPEAK, voice, words, text),
+          time: (words, text) => run(TIME, voice, words, text),
+          tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
+        }),
+        files: checked,
+      },
+      capabilities.cueTimes,
+    );
   };
   return {
+    ...grouped(),
     warm: () => {
       if (capabilities.fs.existsSync(cachedAsset(cache, AULA_VOICE_WEIGHTS))) {
         capabilities.pool.warm(1, PREPARE);
       }
     },
-    of: (voice) => ({
-      speak: (words, text) => run(SPEAK, voice, words, text),
-      time: (words, text) => run(TIME, voice, words, text),
-      tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
-    }),
-    files: (voice) => voiceFiles(capabilities, given, voice),
+    group: grouped,
   };
 }
 

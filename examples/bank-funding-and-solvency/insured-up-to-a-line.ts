@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
@@ -19,9 +19,9 @@ const slot = (x: number, width: number) => kit.Slot(x, FLOOR, CAP, U, { width })
 
 const faded = (mo: m.Mobject, v: m.Point) => mo.animate.shift(v).setOpacity(0);
 
-export default defineChapter({
+export default AulaChapter({
   id: "insured-up-to-a-line",
-  heading: "Insured up to a line",
+  heading: say`Insured up to a line`,
   metaphor:
     "insurance as capped slots — each depositor, at each bank, in each ownership category, gets one slot with the same gold cap line; money below the line is insured (teal), money above it is uninsured (red).",
   camera: "breathe",

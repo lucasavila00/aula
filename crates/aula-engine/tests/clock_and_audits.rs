@@ -34,6 +34,7 @@ fn meta() -> Narration {
 /// [`meta`] with the paragraph cue `text`: its 7 words start at the same samples.
 fn meta_of(text: &str) -> Narration {
     let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
+        sentences: vec![],
         text: text.into(),
         spoken: None,
         start_frame,
@@ -198,7 +199,7 @@ fn a_say_with_misakis_inline_form_is_an_error() {
         "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes"
             .to_string(),
         Some(
-            r#"to give a word a reading, use pronounce: ${pronounce("word", { phonemes: "…" })} or ${pronounce("word", { say: "…" })}"#
+            r#"to give a word a reading, use pronounce: ${pronounce("word", { say: "…" })} or ${pronounce("word", { say: "…", phonemes: { aula: "…" } })}"#
                 .to_string(),
         ),
     );
@@ -385,8 +386,11 @@ fn a_move_with_no_timing_or_a_wrong_one_is_an_error_at_its_line() {
 fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     use aula_engine::SayPart;
     let text = |t: &str| SayPart::Text(t.into());
-    let word =
-        |w: &str, p: &str| SayPart::Pronounce { written: w.into(), phonemes: p.into(), said: None };
+    let word = |w: &str, p: &str| SayPart::Pronounce {
+        written: w.into(),
+        phonemes: Some(p.into()),
+        said: None,
+    };
     let s = &mut Chapter::text_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
@@ -411,8 +415,11 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
 fn a_pronounce_word_that_is_not_one_word_or_has_unknown_phonemes_is_an_error() {
     use aula_engine::SayPart;
     let text = |t: &str| SayPart::Text(t.into());
-    let word =
-        |w: &str, p: &str| SayPart::Pronounce { written: w.into(), phonemes: p.into(), said: None };
+    let word = |w: &str, p: &str| SayPart::Pronounce {
+        written: w.into(),
+        phonemes: Some(p.into()),
+        said: None,
+    };
     let problems = |parts: &[SayPart]| -> Vec<(String, Option<String>)> {
         let s = &mut Chapter::text_pass(1, 2);
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
@@ -848,7 +855,7 @@ fn code_block() -> Mob {
         background: Background::Rectangle,
         panel,
     };
-    code(&[line("export default defineChapter({"), line("f(x)")], &options)
+    code(&[line("export default AulaChapter({"), line("f(x)")], &options)
         .expect("the built-in mono face")
 }
 

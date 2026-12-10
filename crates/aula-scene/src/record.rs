@@ -997,7 +997,7 @@ impl Recording {
                     grouped(shapes),
                     grouped(SHAPES)
                 ),
-                hint: "draw many small marks as one object: one Polyline, or one path with many parts",
+                hint: "draw many small marks as one object: one path (m.VMobject().setPointsAsCorners(points)), or one path with many parts",
                 code: "limit-shapes",
             });
             for (_, l, _, _) in drawn.drain(..) {

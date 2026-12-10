@@ -96,7 +96,7 @@ use aula_core::{Anim, Clock, Color, Mob, Stage};
 
 use crate::audit::Layout;
 use crate::camera::CameraMode;
-use crate::narration::{Cue, Narration, frame_at, sample_at};
+use crate::narration::{Cue, Narration, frame_at, sample_at, wait_sample};
 use crate::pace::Pace;
 use crate::screen::Screen;
 use crate::text::{
@@ -760,19 +760,19 @@ impl Chapter {
     ) {
         let place = self.here(place);
         let hint = format!(
-            "give the chapter a camera mode, one of {}: defineChapter({{ heading, metaphor, camera: \"push-in\", rows }}); see Camera modes in the Chapters page",
+            "give the chapter a camera mode, one of {}: AulaChapter({{ heading, metaphor, camera: \"push-in\", rows }}); see Camera modes in the Chapters page",
             CameraMode::names()
         );
         match camera.map(|name| (name, CameraMode::named(name))) {
             None => self.problem(
                 "chapter-no-camera",
-                "defineChapter: the chapter has no camera mode".into(),
+                "AulaChapter: the chapter has no camera mode".into(),
                 &place,
                 &hint,
             ),
             Some((name, None)) => self.problem(
                 "chapter-bad-camera",
-                format!("defineChapter: {name:?} is not a camera mode"),
+                format!("AulaChapter: {name:?} is not a camera mode"),
                 &place,
                 &hint,
             ),
@@ -785,7 +785,7 @@ impl Chapter {
         if texts.text.trim().is_empty() {
             self.problem(
                 "empty-heading",
-                "defineChapter: empty heading".into(),
+                "AulaChapter: empty heading".into(),
                 &place,
                 "the heading is spoken first: give it a few words",
             );
@@ -794,6 +794,7 @@ impl Chapter {
         self.written.heading = texts.text;
         self.written.heading_spoken = texts.spoken;
         self.written.heading_plain = texts.plain;
+        self.written.heading_readers = texts.readers;
         self.written.metaphor = metaphor.to_string();
     }
 
@@ -874,7 +875,7 @@ impl Chapter {
         for (code, message, hint) in texts.problems {
             self.problem(code, message, &place, hint);
         }
-        let (text, spoken, plain) = (texts.text, texts.spoken, texts.plain);
+        let (text, spoken, plain, readers) = (texts.text, texts.spoken, texts.plain, texts.readers);
         let text = text.as_str();
         if text.trim().is_empty() {
             self.problem(
@@ -903,13 +904,13 @@ impl Chapter {
         // it: in the written text it is a mistake, also when it starts in the say before.
         let before = p.text();
         let inline = !has_inline_form(&before) && has_inline_form(&format!("{before} {text}"));
-        p.says.push(Say { place: place.clone(), text: text.to_string(), spoken, plain });
+        p.says.push(Say { place: place.clone(), text: text.to_string(), spoken, plain, readers });
         if inline {
             self.problem(
                 "say-inline-form",
                 "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes".into(),
                 &place,
-                "to give a word a reading, use pronounce: ${pronounce(\"word\", { phonemes: \"…\" })} or ${pronounce(\"word\", { say: \"…\" })}",
+                "to give a word a reading, use pronounce: ${pronounce(\"word\", { say: \"…\" })} or ${pronounce(\"word\", { say: \"…\", phonemes: { aula: \"…\" } })}",
             );
         }
         if self.pass != Pass::Render {
@@ -922,12 +923,16 @@ impl Chapter {
         let end = p.first_word(p.says.len());
         let cue = &self.cues[self.written.paragraphs.len()];
         let (first, next) = (sample_at(cue, start), sample_at(cue, end));
+        // A wait for the first word of a sentence is at the start of the samples of the
+        // sentence: they keep some of the voice's audio before its first sound (a soft onset),
+        // and a wait must not come between that audio and its sound.
+        let wait_at = wait_sample(cue, start);
         self.say_frames = self.frame_of(next) - self.frame_of(first);
         let at = self.frame_of(first) + self.delay;
         // The narration waits only for a move that ends after the first word. A move that ends
         // in the lead only makes the next move start later.
         if self.frame > at {
-            self.narration_waits(first, self.frame - at);
+            self.narration_waits(wait_at, self.frame - at);
         }
         self.wait_frames(at - self.lead - self.frame);
         Ok(())
@@ -1067,7 +1072,10 @@ impl Chapter {
             return Ok(());
         }
         let p = self.written.paragraphs.last().unwrap();
-        let next = sample_at(&self.cues[self.written.paragraphs.len()], p.first_word(p.says.len()));
+        // The clip plays before the next sentence, also before the audio that its samples keep
+        // before its first sound.
+        let next =
+            wait_sample(&self.cues[self.written.paragraphs.len()], p.first_word(p.says.len()));
         let at = self.frame_of(next) + self.delay;
         if self.frame > at {
             self.narration_waits(next, self.frame - at);

@@ -14,7 +14,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript } from "@beff/aula-core/text";
-import { defineChapter, defineProject, paragraph, readChapter, say } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, paragraph, readChapter, say } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -57,9 +57,9 @@ function silences(samples: Float32Array, rate: number, shortest: number): number
 /** The two paragraphs of the test, two sentences each, with the default pauses. */
 async function paragraphs() {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "banks",
-    heading: "Banks",
+    heading: say`Banks`,
     metaphor: "a vault",
     camera: "off",
     rows: () => [
@@ -69,7 +69,7 @@ async function paragraphs() {
       say`A loan becomes a new deposit. So the money supply grows.`,
     ],
   });
-  const project = defineProject({ id: "banks", music: false, title: "Banks", chapters: [chapter] });
+  const project = AulaVideo({ id: "banks", music: false, title: say`Banks`, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   if (read.value === undefined) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between
@@ -77,7 +77,7 @@ async function paragraphs() {
   return (narrationScript(project, [read.value])[1] ?? []).slice(1);
 }
 
-test.each(["aula-voice", PHONON_TEST_VOICE] as const)(
+test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: the pauses that the viewer hears are the set pauses",
   { timeout: 600_000 },
   async (voice) => {

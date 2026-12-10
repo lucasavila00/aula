@@ -3,9 +3,15 @@
 //
 // The audio of a chapter is the engine's mix (crates/aula-engine/src/mix.rs). When a cue is
 // spoken, the build gives a new mix of its chapter: the same samples up to the place of the new
-// sound. The page sends only the samples from that place on. The processor never plays a sample
-// at or after the limit, and a new spoken cue is at or after the limit: so these samples change
-// nothing that the processor can play.
+// sound. The page sends only the samples from the first one that differs on. The processor never
+// plays a sample at or after the limit, and a new spoken cue is at or after the limit: so these
+// samples change nothing that the processor can play.
+//
+// The mix is at the speed of the build's state (#1151): at speed `k` it is `1 / k` as long, and a
+// sample of the timeline is `k / rate` video seconds. The stretch of a new cue can change the
+// samples a little before the cue (the frame before it searches into it) and after it (the frames
+// after it follow its new places), so the page finds the changed samples by a comparison. A new
+// speed starts a new generation.
 //
 // A change that can touch a sample that the processor can play (between the position and the
 // limit) starts a new generation of the timeline: an edit, a chapter before the position that
@@ -13,13 +19,10 @@
 // sends all the chapters of the new generation, and the processor cross-fades to it at its
 // position. A new generation is always safe; it costs a copy of the samples.
 
-import type { BuiltChapter, TimelineChapter } from "@beff/aula-project";
+import type { BuiltChapter, TimelineChapter } from "@beff/aula-video";
 
 import type { AudioLike } from "./capabilities.ts";
 import type { Patch } from "./worklet.ts";
-
-/** The rate of the mix when no chapter gives one (crates/aula-engine/src/mix.rs). */
-const MIX_RATE = 24_000;
 
 /** A chapter that the processor has: the build's chapter, and its first sample on the video. */
 interface Sent {
@@ -32,35 +35,29 @@ interface Wanted extends Sent {
   samples: Float32Array<ArrayBuffer>;
 }
 
-/** The samples of chapter `now` that can differ from the samples of `old`, in samples of the
- * chapter: from the first new spoken cue to the end of the last one. The mix does not change the
- * samples outside the new sounds. All of the chapter when the cues are not the same cues (an
- * edit), or when no cue is new. */
-function changed(old: BuiltChapter | undefined, now: BuiltChapter, length: number): { from: number; to: number } {
-  const all = { from: 0, to: length };
-  if (!old) return all;
-  if (old.cues.length !== now.cues.length) return all;
-  let from = Infinity;
-  let to = -Infinity;
-  for (const [i, cue] of now.cues.entries()) {
-    const before = old.cues[i];
-    if (!before || before.at !== cue.at || before.length !== cue.length || (before.spoken && !cue.spoken)) return all;
-    if (cue.spoken && !before.spoken) {
-      from = Math.min(from, cue.at);
-      to = Math.max(to, cue.at + cue.length);
-    }
-  }
-  return from === Infinity ? all : { from, to };
+/** The samples of `now` (the sound of a chapter) that differ from the samples of `old` (the sound
+ * of the same chapter that the processor has): from the first one that differs to the last one.
+ * All of the chapter when the sounds do not have the same length. Empty (`from` = `to`) when
+ * every sample is the same. */
+function changed(old: Float32Array, now: Float32Array): { from: number; to: number } {
+  if (old.length !== now.length) return { from: 0, to: now.length };
+  let from = 0;
+  while (from < now.length && old[from] === now[from]) from++;
+  let to = now.length;
+  while (to > from && old[to - 1] === now[to - 1]) to--;
+  return { from, to };
 }
 
 /** The feed of the processor. */
 export interface Feed {
-  /** Sends what changed: the audio of `loaded` (the build's chapters, by index) on `timeline`,
-   * and the limit `limit` (video seconds). `from` is the position: a change between it and the
-   * limit that the processor has starts a new generation. */
+  /** Sends what changed: the audio of `loaded` (the build's chapters, by index) on `timeline`, at
+   * speed `speed` (the speed of the build's state), and the limit `limit` (video seconds). `from`
+   * is the position: a change between it and the limit that the processor has starts a new
+   * generation. */
   sync(
     timeline: readonly TimelineChapter[],
     loaded: readonly (BuiltChapter | undefined)[],
+    speed: number,
     from: number,
     limit: number,
   ): void;
@@ -79,6 +76,8 @@ export function feed(audio: AudioLike): Feed {
   /** The sum of the shifts up to each generation. */
   const shifts = new Map<number, number>([[0, 0]]);
   let sent = new Map<number, Sent>();
+  /** The speed of the generation that the processor has. */
+  let pace = 1;
   /** The shift of the next generation, and whether the next sync must start one. */
   let shift = 0;
   let fresh = true;
@@ -86,24 +85,32 @@ export function feed(audio: AudioLike): Feed {
   let limit = 0;
   const total = (at: number): number => shifts.get(at) ?? 0;
   return {
-    sync: (timeline, loaded, from, next) => {
+    sync: (timeline, loaded, speed, from, next) => {
       const wanted = new Map<number, Wanted>();
-      let rate = MIX_RATE;
+      // The processor plays the samples as they are: the build mixed them at the rate of the sound.
+      const rate = audio.rate();
       for (const [index, source] of loaded.entries()) {
         const samples = source?.sound;
         if (!source || !samples) continue;
-        rate = source.rate;
-        wanted.set(index, { source, samples, start: Math.round((timeline[index]?.start ?? 0) * source.rate) });
+        if (source.soundRate !== rate) {
+          throw new Error(
+            `The sound of chapter ${String(index + 1)} has ${String(source.soundRate)} samples a second, and the player plays ${String(rate)}.`,
+          );
+        }
+        wanted.set(index, { source, samples, start: Math.round(((timeline[index]?.start ?? 0) * rate) / speed) });
       }
-      let renew = fresh || shift !== 0;
+      let renew = fresh || shift !== 0 || speed !== pace;
       const patches: { index: number; from: number }[] = [];
       for (const [index, want] of wanted) {
         const old = sent.get(index);
         if (old && old.start !== want.start) renew = true;
         if (old?.source.sound === want.samples) continue;
-        const region = changed(old?.source, want.source, want.samples.length);
-        const start = (want.start + region.from) / rate;
-        const end = (want.start + region.to) / rate;
+        const region = old?.source.sound
+          ? changed(old.source.sound, want.samples)
+          : { from: 0, to: want.samples.length };
+        if (region.from === region.to) continue;
+        const start = ((want.start + region.from) * speed) / rate;
+        const end = ((want.start + region.to) * speed) / rate;
         // A sample that the processor can play changes.
         if (end > from && start < limit) renew = true;
         patches.push({ index, from: old ? region.from : 0 });
@@ -119,11 +126,12 @@ export function feed(audio: AudioLike): Feed {
         shifts.set(generation + 1, total(generation) + shift);
         generation++;
         audio.send(
-          { kind: "audio", generation, rate, shift, chapters, drop: [], limit: next },
+          { kind: "audio", generation, rate, speed, shift, chapters, drop: [], limit: next },
           chapters.map((c) => c.samples.buffer),
         );
         shift = 0;
         fresh = false;
+        pace = speed;
       } else if (patches.length > 0 || drop.length > 0 || next !== limit) {
         const chapters: Patch[] = patches.map(({ index, from: at }) => {
           const want = wanted.get(index);
@@ -131,7 +139,7 @@ export function feed(audio: AudioLike): Feed {
           return { index, start: want.start, from: at, samples: want.samples.slice(at) };
         });
         audio.send(
-          { kind: "audio", generation, rate, shift: 0, chapters, drop, limit: next },
+          { kind: "audio", generation, rate, speed, shift: 0, chapters, drop, limit: next },
           chapters.map((c) => c.samples.buffer),
         );
       }

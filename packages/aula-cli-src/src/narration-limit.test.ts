@@ -5,12 +5,13 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { defineChapter, defineProject, paragraph, readChapter, say } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, paragraph, readChapter, say } from "@beff/aula-core";
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check, timeline } from "./commands.ts";
 import long from "./fixtures/long-paragraph/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
@@ -31,7 +32,8 @@ const never = () => Promise.reject(new Error("the narrator got a text"));
 
 /** Capabilities whose narrator fails, with the output in `out`. */
 function capabilities(out: string[]) {
-  return Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),
@@ -62,22 +64,29 @@ test("check: the long paragraph is an error at its line", async () => {
   expect(text.join("\n")).toContain(`${FILE}:16`);
 });
 
-test("timeline: the long paragraph stops it with the error at its line", async () => {
-  await expect(timeline(capabilities([]), ROOT, long, [])).rejects.toMatchObject({ diagnostics: [LIMIT] });
+test("timeline: the long paragraph is its one error", async () => {
+  const out: string[] = [];
+  expect(await timeline(capabilities(out), ROOT, long, [], true)).toBe(false);
+  const model: unknown = JSON.parse(out.join(""));
+  expect(model).toMatchObject({ errors: 1 });
+  expect(out.join("")).toContain('"code": "limit-narration-text"');
+  const text: string[] = [];
+  expect(await timeline(capabilities(text), ROOT, long, [])).toBe(false);
+  expect(text.join("")).toContain(`error[limit-narration-text]: ${MESSAGE}`);
 });
 
 /** The codes of the read of a one-paragraph chapter whose say has `count` words. */
 function codesOfSay(count: number): (string | undefined)[] {
   const words = Array.from({ length: count }, () => "word").join(" ");
   const text = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "edge",
-    heading: "Edge",
+    heading: say`Edge`,
     metaphor: "a page",
     camera: "off",
     rows: () => [paragraph(), say(text)],
   });
-  const project = defineProject({ id: "edge", music: false, title: "Edge", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "edge", music: false, title: say`Edge`, theme, chapters: [chapter] });
   return readChapter(project, 1).diagnostics.map((d) => d.code);
 }
 

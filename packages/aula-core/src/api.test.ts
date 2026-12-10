@@ -1,4 +1,4 @@
-// The calls of docs/agents/api.md on the engine component: options objects, points, animate, updaters, settle, fades and groups.
+// The calls of docs/agents/api.md on the engine component: options objects, points, animate, updaters, begin and finish, fades and groups.
 import { expect, test } from "vitest";
 
 import { m } from "./index.ts";
@@ -17,7 +17,7 @@ test("calls: no new, positional arguments, then one options object", () => {
 test("points are pairs, and vector helpers replace operators", () => {
   const a: m.Point = [1, 2];
   const b = m.add(a, m.mul(m.RIGHT, 3)); // [4, 2]
-  const middle = m.lerp(a, b, 0.5); // [2.5, 2]
+  const middle = m.interpolate(a, b, 0.5); // [2.5, 2]
   const length = m.norm(m.sub(b, a)); // 3
   expect(b).toEqual([4, 2]);
   expect(middle).toEqual([2.5, 2]);
@@ -39,9 +39,11 @@ test("animate, updaters and trackers", () => {
   expect(bar.height).toBeCloseTo(1.1, 6);
 });
 
-test("settle plays animations to their end off stage", () => {
+test("begin and finish play an animation to its end off stage, as in Manim", () => {
   const box = m.Square({ sideLength: 1 });
-  m.settle(box.animate.moveTo([2, 0]));
+  const move = box.animate.moveTo([2, 0]);
+  move.begin();
+  move.finish();
   expect(box.getX()).toBeCloseTo(2, 9);
 });
 
@@ -64,7 +66,6 @@ test("the animate builder has the methods that api.md lists, and no setWidth", (
     "scaleToFitHeight",
     "stretchToFitWidth",
     "stretchToFitHeight",
-    "fitWidth",
     "replace",
     "setColor",
     "setFill",
@@ -72,7 +73,6 @@ test("the animate builder has the methods that api.md lists, and no setWidth", (
     "setOpacity",
     "fade",
     "become",
-    "becomePointsOf",
     "applyFunction",
   ];
   const kinds = (names: string[]) => names.map((name) => `${name}: ${typeof Reflect.get(box.animate, name)}`);
@@ -83,7 +83,9 @@ test("the animate builder has the methods that api.md lists, and no setWidth", (
       "setHeight: undefined",
     ]
   `);
-  m.settle(box.animate.scaleToFitWidth(3));
+  const fit = box.animate.scaleToFitWidth(3);
+  fit.begin();
+  fit.finish();
   expect(box.width).toBeCloseTo(3, 9);
 });
 
@@ -91,8 +93,13 @@ test("fades and groups take the options that api.md lists", () => {
   const label = m.Text("cash");
   const coin = m.Dot([0, 0]);
   const bars = [m.Rectangle({ width: 0.4, height: 1 }), m.Rectangle({ width: 0.4, height: 2 })];
-  m.settle(m.FadeIn(label, { shift: m.UP, scale: 0.5 }), m.FadeOut(coin, { targetPosition: [3, -2] }));
-  m.settle(m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.2 }));
+  for (const fade of [m.FadeIn(label, { shift: m.UP, scale: 0.5 }), m.FadeOut(coin, { targetPosition: [3, -2] })]) {
+    fade.begin();
+    fade.finish();
+  }
+  const grow = m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.2 });
+  grow.begin();
+  grow.finish();
   expect(bars.map((b) => b.height.toFixed(3))).toMatchInlineSnapshot(`
     [
       "1.000",

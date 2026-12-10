@@ -11,17 +11,18 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { noIndexMessage } from "@beff/aula-bundle";
-import { draftSkipMessage } from "@beff/aula-project";
+import { draftSkipMessage } from "@beff/aula-video";
 import type {
   ClockCapability,
+  CueGroupCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
-  NarratorCapability,
   SpawnCapability,
 } from "./capabilities.ts";
 import { checkRoot } from "./commands.ts";
-import { checkOptions, optionsOf, parse } from "./run.ts";
+import { parseArgs } from "./args.ts";
+import { checkOptions } from "./run.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
@@ -31,7 +32,7 @@ const DRAFT = path.join(SERIES, "03-wip");
 const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-series");
 
 type Caps = Capabilities<
-  ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | SpawnCapability
+  ClockCapability | CueGroupCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
 >;
 
 async function withCaps<T>(
@@ -44,7 +45,7 @@ async function withCaps<T>(
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
   const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
-    clock: { now, timeout: () => new AbortController().signal },
+    clock: { now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: work, parallelism },
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
@@ -52,22 +53,23 @@ async function withCaps<T>(
       write: (text) => void out.push(text),
       err: (line) => void err.push(line),
     },
-    // Unit tests omit `node`, so checkRoot stays in-process and does not call spawn.
     spawn: () => {
       throw new Error("check-series tests do not spawn");
     },
   });
   const capabilities = Capabilities.extend(
     base,
-    Capabilities.create<NarratorCapability>({
-      narrator: oneNarrator({
-        speak: () => Promise.reject(new Error("check does not speak")),
-        time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
-        tryTime: async (_capabilities, words) => ({
-          _tag: "Right" as const,
-          right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+    Capabilities.create<CueGroupCapability>({
+      cueGroup: () =>
+        oneNarrator({
+          speak: () => Promise.reject(new Error("check does not speak")),
+          time: (words) =>
+            Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
+          tryTime: async (_capabilities, words) => ({
+            _tag: "Right" as const,
+            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+          }),
         }),
-      }),
     }),
   );
   return { ok: await run(capabilities, out, err), out, err };
@@ -88,10 +90,10 @@ function jsonResults(out: string[]): { name: string; errors: number }[] {
     });
 }
 
-const checkArgs = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
+const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
 test("check options: required folder, chapters, --json, --include-drafts; . is the current folder", () => {
-  expect(() => checkArgs([])).toThrow("missing <folder>: the folder of an index.ts (a video or a series)");
+  expect(() => checkArgs([])).toThrow("missing <folder>");
   expect(checkArgs(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
   expect(checkArgs(["examples", "--json", "--include-drafts"])).toEqual({
     root: "/work/examples",
@@ -203,6 +205,6 @@ test("an index.ts that exports something else is an error that names the file", 
   const root = rootFolder.path;
   await fs.writeFile(path.join(root, "index.ts"), "export default 1;\n");
   await expect(withCaps((capabilities) => checkRoot(capabilities, ROOT, root, [], true))).rejects.toThrow(
-    `the default export of ${path.relative(ROOT, path.join(root, "index.ts"))} is not made by defineProject or defineSeries`,
+    `the default export of ${path.relative(ROOT, path.join(root, "index.ts"))} is not an AulaVideo or an AulaSeries`,
   );
 });

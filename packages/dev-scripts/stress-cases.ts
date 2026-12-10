@@ -7,30 +7,21 @@ import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  defineChapter,
-  defineProject,
-  embed,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-} from "@beff/aula-core";
-import type { Host } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, embed, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
+import type { Asset, Host, SayRow } from "@beff/aula-core";
+import { fileAsset } from "@beff/aula-core/asset";
 import { v8Frames } from "@beff/aula-core/run";
 import {
   type ChapterText,
   type Diagnostic,
   type Narration,
-  type Theme,
+  type ThemePart,
   chapterNarration,
   narrationScript,
 } from "@beff/aula-core/text";
 
-type Project = ReturnType<typeof defineProject>;
-type Rows = ReturnType<Parameters<typeof defineChapter>[0]["rows"]>;
+type Project = ReturnType<typeof AulaVideo>;
+type Rows = ReturnType<Parameters<typeof AulaChapter>[0]["rows"]>;
 type Row = Rows[number];
 
 /** A project of a case: `timed` has the paragraphs (from 1, in each chapter) whose cue lasts
@@ -67,22 +58,24 @@ export interface StressCase {
 
 const MIB = 1024 * 1024;
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** The files of `examples/embed-clip`, that the `embed`s of the cases play. */
 const CLIPS = fileURLToPath(new URL("../../examples/embed-clip/", import.meta.url));
 
 /** The host of the cases: V8 frames, and the files of an `embed` from `examples/embed-clip`
- * (the project folder of a case is this folder, which has no clips). */
+ * (the video folder of a case is this folder, which has no clips). */
 export const host: Host = {
   frames: v8Frames,
   name: (file) => file,
@@ -95,19 +88,22 @@ export const host: Host = {
   },
 };
 
+/** The file `name` of `examples/embed-clip`, as an import of it gives it. */
+const clip = (name: string): Asset => fileAsset(path.join(CLIPS, name));
+
 /** A project of the cases with `chapters`. */
 const project = (chapters: Project["chapters"]): Project =>
-  defineProject({ id: "stress", music: false, title: "Stress", theme, chapters });
+  AulaVideo({ id: "stress", music: false, title: say`Stress`, theme, chapters });
 
 /** The chapters made so far: each has its own id. */
 let chapters = 0;
 
 /** A chapter of the cases. */
-const chapter = (heading: string, rows: () => Rows): Project["chapters"][number] =>
-  defineChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", rows });
+const chapter = (heading: SayRow, rows: () => Rows): Project["chapters"][number] =>
+  AulaChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", rows });
 
 /** One chapter with `rows`, and its paragraphs `timed` that last `t`. */
-const one = (heading: string, timed: readonly number[], rows: () => Rows): Built => ({
+const one = (heading: SayRow, timed: readonly number[], rows: () => Rows): Built => ({
   project: project([chapter(heading, rows)]),
   timed,
 });
@@ -125,7 +121,7 @@ const wave = (count: number, phase: number): m.Mobject => {
     const x = -6 + (12 * i) / Math.max(count - 1, 1);
     return [x, Math.sin(x * 3 + phase) * Math.cos(x * 0.7 + phase) * 1.5];
   });
-  return m.Polyline(points).setStroke(m.BLUE, { width: 2 });
+  return m.VMobject().setPointsAsCorners(points).setStroke(m.BLUE, { width: 2 });
 };
 
 /** A text of `count` glyphs: lines of 40 letters. */
@@ -188,7 +184,7 @@ const dots = (count: number): m.Mobject[] => {
  * from 0 to 5 in `t` seconds (the chapter of #885). The recording keeps one outline for each
  * frame: the point above the recording limit of `redraw`. `made` sees the phase of each redraw. */
 export const redrawnWave = (count: number, made: (phase: number) => void = () => undefined): Built =>
-  one("A wave that is drawn again on each frame", [1], () => {
+  one(say`A wave that is drawn again on each frame`, [1], () => {
     const phase = m.ValueTracker(0);
     const curve = m.alwaysRedraw(() => {
       made(phase.getValue());
@@ -208,13 +204,13 @@ export const CASES: readonly StressCase[] = [
   {
     name: "lines-to-path",
     builds:
-      "A `VGroup` of n `Line`s. `ReplacementTransform` into one `Polyline` of 600 points during `t`. Then a second `Transform` of the same group into a column of n ticks. (#861, chapter 02)",
+      "A `VGroup` of n `Line`s. `ReplacementTransform` into one path of 600 points (`setPointsAsCorners`) during `t`. Then a second `Transform` of the same group into a column of n ticks. (#861, chapter 02)",
     sizes: [300, 600, 1200],
     lengths: [5.5, 11, 22],
     order: { n: 1, t: 0 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("Lines to a path", [2, 3], () => {
+      one(say`Lines to a path`, [2, 3], () => {
         const lines = m.VGroup(...column(n, -5, 1));
         const target = wave(600, 0);
         const ticks = m.VGroup(...column(n, 4, 0.2));
@@ -236,13 +232,13 @@ export const CASES: readonly StressCase[] = [
   },
   {
     name: "lines-to-long-path",
-    builds: "300 `Line`s. `ReplacementTransform` into one `Polyline` of n points.",
+    builds: "300 `Line`s. `ReplacementTransform` into one path of n points (`setPointsAsCorners`).",
     sizes: [600, 1200, 2400],
     lengths: [5.5, 11, 22],
     order: { n: 1, t: 0 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("Lines to a long path", [2], () => {
+      one(say`Lines to a long path`, [2], () => {
         const lines = m.VGroup(...column(300, -5, 1));
         const target = wave(n, 0);
         return [
@@ -263,7 +259,7 @@ export const CASES: readonly StressCase[] = [
     order: { n: 1, t: 0 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("A group to a group", [2], () => {
+      one(say`A group to a group`, [2], () => {
         const many = m.VGroup(...column(2 * n, -5, 0.5));
         const few = m.VGroup(...column(n, 3, 1));
         const label = m.Text("half as many", { fontSize: 24 }).toEdge(m.DOWN);
@@ -288,7 +284,7 @@ export const CASES: readonly StressCase[] = [
     order: { n: 1, t: 0 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("Bins as lines", [2], () => {
+      one(say`Bins as lines`, [2], () => {
         const bins = Array.from({ length: n }, (_, i) => {
           const x = -6 + (12 * i) / Math.max(n - 1, 1);
           return m.Line([x, -2], [x, -2 + 1 + Math.sin(i * 0.1)]).setStroke(m.GREEN, { width: 1 });
@@ -322,7 +318,7 @@ export const CASES: readonly StressCase[] = [
       message: "this move shows 20 001 shapes at one time; the limit is 20 000",
     },
     build: (n) =>
-      one("A grid of dots", [2], () => {
+      one(say`A grid of dots`, [2], () => {
         const grid = dots(n);
         const group = m.VGroup(...grid);
         return [
@@ -348,7 +344,7 @@ export const CASES: readonly StressCase[] = [
     order: { n: 1, t: 0 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("Axes and bars", [2], () => {
+      one(say`Axes and bars`, [2], () => {
         const values = (k: number): number[] =>
           Array.from({ length: n }, (_, i) => 1 + Math.abs(Math.sin(i * 0.3 + k)) * 8);
         const axes = m
@@ -378,7 +374,7 @@ export const CASES: readonly StressCase[] = [
   {
     name: "waveform",
     builds:
-      "One `Polyline` of n points. `Create` during `t`. `Transform` into a second waveform of n points. A `Dot` does `MoveAlongPath`.",
+      "One path of n points (`setPointsAsCorners`). `Create` during `t`. `Transform` into a second waveform of n points. A `Dot` does `MoveAlongPath`.",
     sizes: [25000, 50000, 100000],
     lengths: [5, 10, 20],
     order: { n: 1, t: 0 },
@@ -387,10 +383,10 @@ export const CASES: readonly StressCase[] = [
       name: "curves of an object",
       n: 100002,
       t: 5,
-      message: "this Polyline has 100 001 curves; the limit is 100 000",
+      message: "this VMobject has 100 001 curves; the limit is 100 000",
     },
     build: (n) =>
-      one("A waveform", [1], () => {
+      one(say`A waveform`, [1], () => {
         const first = wave(n, 0);
         const second = wave(n, 1.5);
         const dot = m.Dot([-6, 0], { color: m.YELLOW });
@@ -416,7 +412,7 @@ export const CASES: readonly StressCase[] = [
     order: { n: 1, t: 0 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("A text to a text", [1, 2, 3], () => {
+      one(say`A text to a text`, [1, 2, 3], () => {
         const first = glyphs(n, "thequickbrownfoxjumpsoverthelazydog");
         const second = glyphs(n, "packmyboxwithfivedozenliquorjugs");
         const back = glyphs(n, "thequickbrownfoxjumpsoverthelazydog");
@@ -441,7 +437,7 @@ export const CASES: readonly StressCase[] = [
     order: { n: 1 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("A long text", [], () => {
+      one(say`A long text`, [], () => {
         const words = Array.from({ length: n }, (_, i) =>
           m.Text(["one", "two", "three", "four"][i % 4] ?? "one", { fontSize: 14 }),
         );
@@ -472,7 +468,7 @@ export const CASES: readonly StressCase[] = [
     order: { n: 1 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("A big table", [], () => {
+      one(say`A big table`, [], () => {
         const cells = Array.from({ length: n }, (_row, r) =>
           Array.from({ length: 8 }, (_cell, c) =>
             c === 7 ? m.MathTex(`x_{${String(r)}}^2`) : m.Text(`r${String(r)} c${String(c)}`, { fontSize: 20 }),
@@ -516,7 +512,7 @@ export const CASES: readonly StressCase[] = [
       build: (n) => redrawnWave(n),
     },
     build: (n) =>
-      one("Lines that follow dots", [2], () => {
+      one(say`Lines that follow dots`, [2], () => {
         const x = m.ValueTracker(-5);
         const chainOfDots = Array.from({ length: n + 1 }, () => m.Dot([0, 0], { radius: 0.03 }));
         chainOfDots.forEach((dot, i) => {
@@ -557,7 +553,7 @@ export const CASES: readonly StressCase[] = [
       message: "this VGroup is nested 501 levels deep; the limit is 500",
     },
     build: (n) =>
-      one("Nested groups", [], () => {
+      one(say`Nested groups`, [], () => {
         const first = chain(n, -4);
         const second = chain(n, 3);
         return [
@@ -592,7 +588,7 @@ export const CASES: readonly StressCase[] = [
       message: "these animations are nested 101 levels deep; the limit is 100",
     },
     build: (n) =>
-      one("Nested animations", [], () => {
+      one(say`Nested animations`, [], () => {
         const all = dots(n);
         return [
           paragraph(),
@@ -615,7 +611,7 @@ export const CASES: readonly StressCase[] = [
     sizes: [25, 50, 100],
     order: { n: 1 },
     sceneBudget: 32 * MIB,
-    build: (n) => one("A long chapter", [], () => Array.from({ length: n }, (_, i) => workParagraph(i)).flat()),
+    build: (n) => one(say`A long chapter`, [], () => Array.from({ length: n }, (_, i) => workParagraph(i)).flat()),
   },
   {
     name: "many-cues",
@@ -624,7 +620,7 @@ export const CASES: readonly StressCase[] = [
     order: { n: 1 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("Many cues", [], () => {
+      one(say`Many cues`, [], () => {
         const square = m.Square({ sideLength: 1 });
         return Array.from({ length: n }, (_, i): Row[] => [
           paragraph(),
@@ -644,8 +640,8 @@ export const CASES: readonly StressCase[] = [
     sceneBudget: 32 * MIB,
     build: (n) => ({
       project: project(
-        Array.from({ length: n }, (_chapter, c) =>
-          chapter(`Chapter ${String(c + 1)}`, () => Array.from({ length: 4 }, (_row, i) => workParagraph(i)).flat()),
+        Array.from({ length: n }, () =>
+          chapter(say`A chapter`, () => Array.from({ length: 4 }, (_row, i) => workParagraph(i)).flat()),
         ),
       ),
       timed: [],
@@ -658,7 +654,7 @@ export const CASES: readonly StressCase[] = [
     order: { n: 1 },
     sceneBudget: 32 * MIB,
     build: (n) =>
-      one("Clips", [], () => {
+      one(say`Clips`, [], () => {
         const shapes = Array.from({ length: 20 }, (_, i) =>
           m.Square({ sideLength: 0.5 }).shift([-5 + (i % 10), i < 10 ? 1 : -1]),
         );
@@ -673,8 +669,8 @@ export const CASES: readonly StressCase[] = [
             paragraph(),
             say`Here is a clip.`,
             i % 2 === 0
-              ? embed`a test pattern with a tone`("clips/demo.mp4")
-              : embed`a tone over a picture`("samples/tone.wav", { image: "samples/tone.png" }),
+              ? embed`a test pattern with a tone`(clip("clips/demo.mp4"))
+              : embed`a tone over a picture`(clip("samples/tone.wav"), { image: clip("samples/tone.png") }),
             say`Then one square turns.`,
             show`one square turns``25%`((s) => s.play(m.Rotate(shape, Math.PI / 4))),
           );
@@ -687,7 +683,7 @@ export const CASES: readonly StressCase[] = [
 /** The point `baseline`: one chapter with one `say` and no object. Its engine memory is
  * subtracted from the engine memory of each point. */
 export const baseline = (): Built =>
-  one("Baseline", [], () => [paragraph(), say`Nothing moves.`, show`nothing changes``25%`(() => undefined)]);
+  one(say`Baseline`, [], () => [paragraph(), say`Nothing moves.`, show`nothing changes``25%`(() => undefined)]);
 
 /** The case named `name`. */
 export const caseNamed = (name: string): StressCase | undefined => CASES.find((c) => c.name === name);

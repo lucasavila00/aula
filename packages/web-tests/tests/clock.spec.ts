@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { serveHosts } from "../hosts.ts";
 import { narratorSwap } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The sound is the clock of the video (#838). The audio never stops and never starves: the audio
 // thread plays the sound from the samples that it has (an audio worklet, #851), and the picture
@@ -87,7 +88,9 @@ async function recorded(page: Page): Promise<void> {
           ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
             setTimeout(() => {
               const { words, samples, rate } = speech(given);
-              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
+              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: null }, [
+                samples.buffer,
+              ]);
             }, 300);
           },
         );
@@ -166,6 +169,7 @@ async function recorded(page: Page): Promise<void> {
 
 /** Plays the video until its sound plays. */
 async function play(page: Page): Promise<void> {
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
 }
@@ -265,16 +269,17 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 60_000 }).toBeGreaterThan(into);
   // A pause in the middle of a word, and play again.
   await mark("pause");
-  await button.click();
+  await press(button);
   await expect(main).toHaveAttribute("data-playback", "paused");
   // The fall of the sound, in the recording.
   await hear(page, 0.1);
   await mark("play again");
-  await button.click();
+  await press(button);
   await expect(main).toHaveAttribute("data-playback", "playing");
   await hear(page, 0.5);
   // Jumps to other chapters while words play: a few cues of the chapter arrive one at a time and
-  // join.
+  // join. The rows are in the Chapters tab.
+  await chaptersTab(page);
   for (const index of [3, 2]) {
     await mark(`jump to chapter ${String(index)}`);
     await main.locator(".chapters button").nth(index).click();
@@ -283,7 +288,7 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
     await page.waitForTimeout(3_000);
   }
   await mark("final pause");
-  await button.click();
+  await press(button);
   await expect(main).toHaveAttribute("data-playback", "paused");
   const to = await hear(page, 0.1);
   const found = await faults(page, 0, to);
@@ -305,7 +310,7 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   // The test looks at the sound from the start of the busy time on. Before it, a gap can be a
   // late cue: the player stops where the narration is late (#859).
   const main = page.locator("main");
-  await main.locator("button.play").click();
+  await press(main.locator("button.play"));
   await expect(main).toHaveAttribute("data-playback", "playing");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   await page.waitForTimeout(1_000);

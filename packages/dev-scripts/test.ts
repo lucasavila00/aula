@@ -1,27 +1,19 @@
 // `pnpm test`: the release files that the tests read (fetch-assets.ts: it downloads only the
-// missing ones), the Rust tests, Vitest, then the narration tests (reproducibility, the same word
-// times of aula-voice in the CLI and in the browser, and the clock of each cue is the clock of
-// its speech, and the rate of the estimate), with one summary. The tests never download:
-// fetch-assets.ts runs before any Vitest suite.
+// missing ones), the Rust tests, then Vitest, with one summary. Vitest runs its three projects in
+// one run: "node", "dom" and "narration" (reproducibility, the series check on the pool, the same
+// word times of aula-voice in the CLI and in the browser, the clock of each cue is the clock of
+// its speech, and the rate of the estimate). The tests never download: fetch-assets.ts runs
+// before Vitest.
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust, vitest or narration), with the args added to
-// its command: CI runs each suite in its own job.
+// `pnpm test <suite> [args]` runs one suite (rust or vitest), with the args added to its command:
+// CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
+// narration tests.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { cargoEnv } from "../aula-core/scripts/cargo-env.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const NARRATION = [
-  "packages/aula-cli-src/src/reproducibility.test.ts",
-  "packages/dev-scripts/same-times.test.ts",
-  "packages/dev-scripts/clock-is-speech.test.ts",
-  "packages/dev-scripts/estimate-rate.test.ts",
-  "packages/dev-scripts/music-level.test.ts",
-  "packages/dev-scripts/true-peak.test.ts",
-  "packages/dev-scripts/cue-pool.test.ts",
-  "packages/dev-scripts/phonon.test.ts",
-];
 // `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
@@ -31,14 +23,7 @@ const all: { id: string; name: string; command: string; args: string[]; cwd: str
     id: "vitest",
     name: "Vitest",
     command: "pnpm",
-    args: ["exec", "vitest", "run", ...NARRATION.flatMap((file) => ["--exclude", file])],
-    cwd: root,
-  },
-  {
-    id: "narration",
-    name: "Vitest (narration)",
-    command: "pnpm",
-    args: ["exec", "vitest", "run", ...NARRATION],
+    args: ["exec", "vitest", "run"],
     cwd: root,
   },
 ];

@@ -1,0 +1,203 @@
+// The theme (#1157): `m.theme` is complete, `m.mergeTheme` lays parts over each other (the
+// nearest value wins; the font files and the words add up), and a part with a group, a field or
+// a value that a theme does not have is an error at the call that takes it.
+import { expect, test } from "vitest";
+
+import { fileAsset } from "./asset.ts";
+import { AulaError } from "./errors.ts";
+import { runUserCode } from "./user-code.ts";
+import { AulaVideo, m, say } from "./index.ts";
+
+test("m.theme gives every field of every group", () => {
+  expect(Object.keys(m.theme)).toEqual(["mode", "picture", "narration", "captions", "page"]);
+  expect(m.theme.mode).toBe("viewer");
+  expect(m.theme.narration).toEqual({
+    narrator: "aula/aula",
+    paragraphPauseSeconds: 2,
+    sentencePauseSeconds: 1,
+    lexicon: {},
+  });
+  expect(m.theme.captions).toEqual({ on: true, size: "medium", position: "bottom", colors: "white-on-dark" });
+  expect(m.theme.page).toEqual({ accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true });
+  expect(m.theme.picture).toMatchObject({
+    ink: "#FFFFFF",
+    headingFont: "Nunito Sans",
+    headingWeight: 700,
+    bodyFont: "Nunito Sans",
+    bodyWeight: 400,
+    monoFont: "JetBrains Mono",
+    monoWeight: 400,
+    fonts: [],
+    card: m.card,
+  });
+});
+
+test("the last part that gives a field wins; a part leaves the other fields", () => {
+  const kit: m.ThemePart = { picture: { background: "#101010", accent: "#FF0000" }, captions: { size: "large" } };
+  const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" }, page: { accent: { light: "#123456" } } });
+  expect(merged).toEqual({
+    picture: { background: "#101010", accent: "#00FF00" },
+    captions: { size: "large" },
+    page: { accent: { light: "#123456" } },
+  });
+  const full = m.mergeTheme(m.theme, merged);
+  expect(full.picture).toEqual({ ...m.theme.picture, background: "#101010", accent: "#00FF00" });
+  expect(full.captions).toEqual({ on: true, size: "large", position: "bottom", colors: "white-on-dark" });
+  expect(full.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: true });
+  expect(full.mode).toBe("viewer");
+});
+
+test("the captions of a series give their position and colours, and a video's part wins over each field", () => {
+  const series: m.ThemePart = { captions: { position: "top", colors: "yellow-on-dark" } };
+  const video: m.ThemePart = { captions: { position: "bottom" } };
+  expect(m.mergeTheme(m.theme, series).captions).toEqual({
+    on: true,
+    size: "medium",
+    position: "top",
+    colors: "yellow-on-dark",
+  });
+  expect(m.mergeTheme(m.theme, series, video).captions).toMatchObject({ position: "bottom", colors: "yellow-on-dark" });
+});
+
+test("each mode of a page colour merges on its own; a plain colour is the colour of the mode that its part forces", () => {
+  const brand = m.mergeTheme(m.theme, { page: { accent: { light: "#0000AA", dark: "#AAAAFF" } } });
+  expect(m.mergeTheme(brand, { page: { accent: { dark: "#FFAA00" } } }).page.accent).toEqual({
+    light: "#0000AA",
+    dark: "#FFAA00",
+  });
+  const paper = m.mergeTheme(brand, { mode: "light", page: { accent: "#550000" } });
+  expect(paper.mode).toBe("light");
+  expect(paper.page.accent).toEqual({ light: "#550000", dark: "#AAAAFF" });
+  const night = m.mergeTheme(m.theme, { mode: "dark", page: { accent: "#FF8080" } });
+  expect(night.page.accent).toEqual({ light: "#0B57D0", dark: "#FF8080" });
+  // A later part keeps the forced mode of an earlier one, and can give the viewer the choice again.
+  expect(m.mergeTheme(paper, { captions: { on: false } }).mode).toBe("light");
+  expect(m.mergeTheme(paper, { mode: "viewer" }).mode).toBe("viewer");
+  // The picture keeps one colour in both modes.
+  expect(paper.picture.background).toBe("#0F1318");
+});
+
+test("a series turns the article off, a video of it turns it on again, and the accent of the series stays", () => {
+  const series = m.mergeTheme(m.theme, { page: { article: false, accent: { light: "#123456" } } });
+  expect(series.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: false });
+  expect(m.mergeTheme(series, { page: { article: true } }).page).toEqual({
+    accent: { light: "#123456", dark: "#8AB4F8" },
+    article: true,
+  });
+});
+
+test("the ink of the video wins over the ink of the series, and the series over the kit", () => {
+  const kit: m.ThemePart = { picture: { ink: "#111111", background: "#FAFAFA" } };
+  const series: m.ThemePart = { picture: { ink: "#222222" } };
+  expect(m.mergeTheme(m.theme, kit, series).picture.ink).toBe("#222222");
+  expect(m.mergeTheme(m.theme, kit, series, { picture: { ink: "#333333" } }).picture).toMatchObject({
+    ink: "#333333",
+    background: "#FAFAFA",
+  });
+  expect(m.mergeTheme(m.theme, { picture: { background: "#FAFAFA" } }).picture.ink).toBe("#FFFFFF");
+});
+
+test("the font files add up, and for one family, weight and style the last file wins", () => {
+  const regular = { family: "Brand", file: fileAsset("brand.ttf") };
+  const bold = { family: "Brand", weight: 700, file: fileAsset("brand-bold.ttf") };
+  const italic = { family: "Brand", style: "italic" as const, file: fileAsset("brand-italic.ttf") };
+  const boldAgain = { family: "brand", weight: "BOLD", file: fileAsset("other-bold.ttf") };
+  const merged = m.mergeTheme({ picture: { fonts: [regular, bold] } }, { picture: { fonts: [italic, boldAgain] } });
+  expect(merged.picture?.fonts).toEqual([regular, italic, boldAgain]);
+});
+
+test("the words add up, and for one word the last reading wins", () => {
+  const merged = m.mergeTheme(
+    { narration: { lexicon: { GB: { say: "Great Britain" }, aula: { say: "aw la" } } } },
+    { narration: { lexicon: { aula: { say: "ow la" } } } },
+  );
+  expect(merged.narration?.lexicon).toEqual({ GB: { say: "Great Britain" }, aula: { say: "ow la" } });
+});
+
+/** A video with the theme part `theme`, from JavaScript with no types. */
+const videoWith = (theme: unknown): unknown =>
+  Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], theme }]);
+
+test("a group, a field or a value that a theme does not have is an error at the call", () => {
+  expect(() => videoWith({ colours: {} })).toThrow("AulaVideo: a theme has no group colours");
+  expect(() => videoWith({ picture: { glow: "#FFFFFF" } })).toThrow("AulaVideo: theme.picture has no field glow");
+  expect(() => videoWith({ picture: { ink: "black" } })).toThrow(
+    'AulaVideo: theme.picture.ink must be a colour "#RRGGBB"; it is "black"',
+  );
+  expect(() => Reflect.apply(m.mergeTheme, undefined, [{ picture: { ink: 0 } }])).toThrow(
+    "m.mergeTheme: theme.picture.ink must be a colour",
+  );
+  expect(() => videoWith({ picture: "dark" })).toThrow("AulaVideo: theme.picture must be an object of fields");
+  expect(() => videoWith({ picture: { background: 1 } })).toThrow("theme.picture.background must be a colour string");
+  expect(() => videoWith({ picture: { headingSize: 0 } })).toThrow("theme.picture.headingSize must be a font size");
+  expect(() => videoWith({ picture: { bodyFont: "" } })).toThrow("theme.picture.bodyFont must be the name of a font");
+  expect(() => videoWith({ picture: { bodyWeight: "HEAVIEST" } })).toThrow("is not a Pango weight name");
+  expect(() => videoWith({ picture: { card: "m.card" } })).toThrow("theme.picture.card must be a function");
+  expect(() => videoWith({ picture: { fonts: [{ family: "", file: fileAsset("a.ttf") }] } })).toThrow(
+    "theme.picture.fonts[0]: family must be a name",
+  );
+  expect(() => videoWith({ picture: { fonts: [{ family: "A", path: "a.ttf" }] } })).toThrow(
+    "theme.picture.fonts[0].file: give an imported file, not undefined",
+  );
+  expect(() => videoWith({ narration: { lexicon: [] } })).toThrow("theme.narration.lexicon must be an object");
+  expect(() => videoWith({ captions: { size: "huge" } })).toThrow(
+    'theme.captions.size must be "small" or "medium" or "large"; it is "huge"',
+  );
+  expect(() => videoWith({ captions: { on: "yes" } })).toThrow("theme.captions.on must be true or false");
+  expect(() => videoWith({ captions: { position: "middle" } })).toThrow(
+    'theme.captions.position must be "bottom" or "top"; it is "middle"',
+  );
+  expect(() => videoWith({ captions: { colors: "#FFFF00" } })).toThrow(
+    'theme.captions.colors must be "white-on-dark" or "yellow-on-dark"; it is "#FFFF00"',
+  );
+  expect(() => videoWith({ page: { article: "no" } })).toThrow('theme.page.article must be true or false; it is "no"');
+  expect(() => videoWith({ page: { accent: null } })).toThrow(
+    "theme.page.accent must be a colour string or a pair of colours",
+  );
+  expect(() => videoWith({ page: { accent: "#123456" } })).toThrow(
+    "theme.page.accent: a plain colour needs a forced mode; give the colour of each mode",
+  );
+  expect(() => videoWith({ mode: "viewer", page: { accent: "#123456" } })).toThrow(
+    "a plain colour needs a forced mode",
+  );
+  expect(() => videoWith({ page: { accent: { sepia: "#123456" } } })).toThrow(
+    "theme.page.accent: a colour has no mode sepia",
+  );
+  expect(() => videoWith({ page: { accent: { dark: 1 } } })).toThrow(
+    'theme.page.accent.dark must be a colour "#RRGGBB"; it is 1',
+  );
+  expect(() => videoWith({ page: { accent: { light: "blue" } } })).toThrow(
+    'theme.page.accent.light must be a colour "#RRGGBB"; it is "blue"',
+  );
+  expect(() => videoWith({ mode: "auto" })).toThrow('theme.mode must be "viewer" or "light" or "dark"; it is "auto"');
+  expect(() => videoWith({ picture: { background: { dark: "#000000" } } })).toThrow(
+    "theme.picture.background must be a colour string",
+  );
+  // A part leaves out a field that it does not give: undefined is not a value.
+  expect(() => videoWith({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
+  // @ts-expect-error A page has no logo.
+  expect(() => m.mergeTheme({ page: { logo: "x" } })).toThrow("m.mergeTheme: theme.page has no field logo");
+});
+
+/** The code of the error of `run`, or undefined when it does not throw. */
+const codeOf = (run: () => unknown): string | undefined => {
+  const ran = runUserCode(run);
+  if (ran._tag === "Right") return undefined;
+  return ran.left instanceof AulaError ? ran.left.diagnostic.code : "not an AulaError";
+};
+
+test("the accent of the page needs 4.5:1 on the page of its mode, and on its chosen row", () => {
+  expect(codeOf(() => videoWith({ page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } } }))).toBeUndefined();
+  expect(codeOf(() => videoWith({ page: { accent: { light: "#B4432C", dark: "#F0A080" } } }))).toBeUndefined();
+  // A light yellow is good on the dark page only; a dark blue on the light page only.
+  expect(codeOf(() => videoWith({ page: { accent: { light: "#E9B04A" } } }))).toBe("accent-contrast");
+  expect(codeOf(() => videoWith({ page: { accent: { dark: "#E9B04A" } } }))).toBeUndefined();
+  expect(codeOf(() => videoWith({ page: { accent: { dark: "#0B57D0" } } }))).toBe("accent-contrast");
+  // Pure red is 4.6:1 on the dark page, but under 4.5:1 on its chosen row.
+  expect(codeOf(() => videoWith({ mode: "dark", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
+  expect(codeOf(() => videoWith({ mode: "light", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
+  expect(() => videoWith({ mode: "light", page: { accent: "#E9B04A" } })).toThrow(
+    "AulaVideo: theme.page.accent: #E9B04A is 1.81:1 on the light page; the text of the page needs 4.5:1",
+  );
+  expect(codeOf(() => m.mergeTheme({ page: { accent: { light: "#FFFF00" } } }))).toBe("accent-contrast");
+});

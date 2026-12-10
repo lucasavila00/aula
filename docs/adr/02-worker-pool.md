@@ -2,19 +2,19 @@
 
 ## Context
 
-aula does slow work in parallel: it narrates cues, renders chapters, checks the projects of a series, and in the web player it builds the video and draws its frames. A worker that narrates holds the engine, the G2P data and the model. WebAssembly memory does not get smaller while its worker lives. The CLI runs in Node. The player runs in a browser page.
+aula does slow work in parallel: it narrates cues, renders chapters, and in the web player it builds the video and draws its frames. A worker that narrates holds the engine, the G2P data and the model. WebAssembly memory does not get smaller while its worker lives. The CLI runs in Node. The player runs in a browser page.
 
 ## Decision
 
 1. **One pool for each process, for any task.** A task names a module and an exported function, and gives one argument. All tasks share one queue, first in, first out. The caller keeps the order of its results.
 
-2. **One core, and a transport for each platform.** The core (`@beff/aula-project/pool`) has the queue, the state of each worker, the growth rule, the protocol and the rules on errors. It imports no platform. A transport only starts a worker and carries its messages. Node uses worker threads. The browser uses Web Workers. So the two platforms have the same behavior, and the tests of the core cover both.
+2. **One core, and a transport for each platform.** The core (`@beff/aula-video/pool`) has the queue, the state of each worker, the growth rule, the protocol and the rules on errors. It imports no platform. A transport only starts a worker and carries its messages. Node uses worker threads. The browser uses Web Workers. So the two platforms have the same behavior, and the tests of the core cover both.
 
-3. **A task never waits for a task.** A worker that waits holds its CPU, and when all workers wait, the pool stops. So only the main thread has a pool (`PoolCapability`, a branded type). A task function gets a capability set with no pool, and the types refuse a task that asks for more. At run time, `run` in a worker throws `task-in-task`. When work needs many tasks, the main thread splits it and joins the results.
+3. **A task never waits for a task.** A worker that waits holds its CPU, and when all workers wait, the pool stops. So only the main thread has a pool (`PoolCapability`, a branded type). A task function gets a capability set with no pool, and the types refuse a task that asks for more. At run time, `run` in a worker throws `task-in-task`. When work needs many tasks, the main thread splits it and joins the results. One coordinator dispatches every task: the main process of the CLI, or the page of the player, owns the one queue, and only it calls `run`. A task is one small unit: one cue, or one chapter render. A worker never runs a queue of work: no loop over cues, chapters or videos. A big task holds its worker until its last part, and it does not let the pool grow (rule 4). So a series check runs the check of each video in the main process, and each cue of each video is a task.
 
-4. **Grow on counts only, never shrink.** The first task starts one worker. A new worker starts only when more than a few tasks wait for each ready worker. Few workers load at the same time, so a long queue grows the pool step by step. Counts are the same on every machine. Estimates of time are not. The pool never stops a worker to get smaller. A command that will narrate starts one worker at once (`warm`), so that the load of the narrator overlaps the other work of the command.
+4. **Grow on counts only, never shrink.** A task that waits is needed now, so the pool starts a worker for each task that waits, up to its size ([#1171](https://github.com/lucasavila00/aula/issues/1171)). It is the rule of the player's build (`workersNeeded`, [ADR 06](06-player-buffer.md)) with one due that is needed now. A caller that does not need all its work now puts in the pool only the tasks that it needs now: the player's build does. Counts are the same on every machine. Estimates of time are not. The pool never stops a worker to get smaller. A command that will narrate starts one worker at once (`warm`), so that the load of the narrator overlaps the other work of the command.
 
-5. **Size by physical cores and memory.** The pool has at most one worker for each physical core, because the second thread of a core adds little to this work. It also has no more workers than the free memory holds. There is always at least one worker.
+5. **Size by physical cores and memory.** The pool has at most one worker for each physical core, because the second thread of a core adds little to this work. It also has no more workers than the free memory holds. There is always at least one worker. In the CLI, the pool reads the free memory again before it starts workers, and starts a worker only when 1 GB stays free after it ([#1221](https://github.com/lucasavila00/aula/issues/1221)). It reads it again when a task or a worker ends, so it grows when other programs end. With no worker and no room, the command waits up to 60 s for memory, with a line every 5 s, and then stops with an error: a longer wait could last forever. Other programs, and other `aula` commands, take memory while a command runs: a reading at the start only would let each command plan the whole machine. The CLI also runs at nice 10, so the desktop stays responsive. The browser has no free-memory reading, and it gives the page a fair share of the CPU.
 
 6. **Load each part lazily, by task kind.** A worker loads the parts of a kind of task (the engine and the model, or the renderer) on its first task of that kind, and keeps them. The pool gives a task to an idle worker that already ran its kind. So a part loads on few workers.
 
@@ -31,7 +31,7 @@ aula does slow work in parallel: it narrates cues, renders chapters, checks the 
 ## Rejected options
 
 - **Child processes:** each process compiles and holds its own copy of the engine. A thread shares the compiled code, and `terminate()` frees its memory too.
-- **A worker for each waiting task:** a short burst then pays the load of many workers for little work.
+- **A new worker only when more than 4 tasks wait for each ready worker, with a slow start (1, 2, 4, 8):** a one-chapter command then ran on one or two workers while all its cues were needed now. A worker for each waiting task costs memory (about 340 MB a narrator), and `poolSize` limits it by the free memory.
 - **Long-lived workers outside the pool in the player:** each loads its own engine, and the cues run one after the other.
 
 ## Consequences

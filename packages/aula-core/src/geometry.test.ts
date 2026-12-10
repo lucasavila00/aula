@@ -3,6 +3,7 @@
 import { expect, test } from "vitest";
 
 import { m } from "./index.ts";
+import { renderScene } from "./run.ts";
 
 /** Numbers rounded to 3 decimals, for snapshots. */
 function r<T>(v: T): T {
@@ -40,7 +41,7 @@ test("ArcBetweenPoints and CurvedArrow bend counter-clockwise by TAU / 4", () =>
   );
   const curved = m.CurvedArrow([-2, 0], [2, 0], { angle: -m.TAU / 4 });
   expect(curved.hasTip()).toBe(true);
-  expect(curved.length).toBe(1);
+  expect(curved.length).toBe(2);
   expect(r(curved.getEnd())).toMatchInlineSnapshot(`
     [
       2,
@@ -102,7 +103,7 @@ test("Arrow takes pathArc and tipShape; scale keeps the tip size", () => {
   expect(r(plain.getDefaultTipLength())).toMatchInlineSnapshot(`0.35`);
   const copy = plain.copy();
   expect(copy.hasTip()).toBe(true);
-  expect(copy.getTip() === copy[0]).toBe(true);
+  expect(copy.getTip() === copy[1]).toBe(true);
   const double = m.DoubleArrow([-2, 0], [2, 0], { tipShapeEnd: m.ArrowCircleFilledTip });
   expect([double.hasTip(), double.hasStartTip(), double.getTips().length]).toEqual([true, true, 2]);
 });
@@ -192,7 +193,7 @@ test("Arc, Circle and the other arcs", () => {
   const dot = m.LabeledDot("42");
   expect([dot.length, r(dot.getFillColor())]).toMatchInlineSnapshot(`
     [
-      1,
+      2,
       "#FFFFFF",
     ]
   `);
@@ -317,7 +318,7 @@ test("Angle and RightAngle", () => {
   expect(r([angle.getValue({ degrees: true }), angle.length, angle.getLines().length])).toMatchInlineSnapshot(`
     [
       45,
-      1,
+      2,
       2,
     ]
   `);
@@ -358,7 +359,10 @@ test("polygrams: groups, stars, grids, round corners, cutouts and hulls", () => 
     `[AulaError: Star: density 2 does not fit 4 points]`,
   );
   const grid = m.Rectangle({ width: 4, height: 2, gridXstep: 1, gridYstep: 1 });
-  expect(grid[0]?.submobjects.map((g) => g.length)).toEqual([3, 1]);
+  expect(grid.submobjects[0]?.submobjects.map((g) => g.length)).toEqual([3, 1]);
+  // Manim's first positional argument is the colour.
+  const blue = m.Rectangle(m.BLUE, { width: 3 });
+  expect([blue.getColor(), blue.width, m.Rectangle({ color: m.BLUE }).getColor()]).toEqual([m.BLUE, 3, m.BLUE]);
   const square = m.Square({ sideLength: 2 });
   square.sideLength = 3;
   expect(r(square.width)).toBe(3);
@@ -701,7 +705,8 @@ test("function graphs", () => {
 test("Vector.coordinateLabel and TipableVMobject", () => {
   const v = m.Vector([2, 1]);
   const label = v.coordinateLabel();
-  expect(label.texString).toMatchInlineSnapshot(`"\\begin{bmatrix} 2 \\\\ 1 \\end{bmatrix}"`);
+  expect(label).toBeInstanceOf(m.MatrixMobject);
+  expect([label.getRows().submobjects.length, label.getColumns().submobjects.length]).toEqual([2, 1]);
   expect(label.left()).toBeGreaterThan(2);
   const empty = m.TipableVMobject({ tipLength: 0.2 });
   expect([empty.hasPoints(), empty.getDefaultTipLength()]).toEqual([false, 0.2]);
@@ -846,4 +851,77 @@ test("CurvedDoubleArrow turns and scales its end tip with the path, as Manim CE"
       true,
     ]
   `);
+});
+
+test("DashedLine.addTip puts a tip on the end and keeps the dashes, as Manim CE", () => {
+  // A DashedLine has no points of its own: getEnd and getLastHandle read its dashes (#1241).
+  const arrow = m.DashedLine([-2, 0], [2, 0]).addTip();
+  const tip = arrow.getTip();
+  expect(r([arrow.submobjects.length, arrow.submobjects.at(-1) === tip, tip.tipPoint, tip.base])).toEqual([
+    41,
+    true,
+    [2, 0],
+    [1.65, 0],
+  ]);
+  // The dashes now end at the base of the tip, and popTips gives back the whole line.
+  expect(r(arrow.submobjects.at(-2)?.getEnd())).toEqual([1.65, 0]);
+  expect(r([arrow.popTips().submobjects.length, arrow.getStart(), arrow.getEnd()])).toEqual([1, [-2, 0], [2, 0]]);
+  // A dashed arrow draws with Create: its last frame has the dashes and the tip.
+  const drawn = m.DashedLine([-2, 0], [2, 0]).addTip();
+  const trace = renderScene((s) => s.play(m.Create(drawn), { runTime: 1 })).trace;
+  expect(trace.at(-1)?.length).toBe(41);
+});
+
+test("putStartAndEndOn moves a DashedLine by its dashes, as Manim CE", () => {
+  const line = m.DashedLine([0, 0], [2, 0]).putStartAndEndOn([0, 0], [0, 3]);
+  expect(r([line.getStart(), line.getEnd()])).toEqual([
+    [0, 0],
+    [0, 3],
+  ]);
+});
+
+/** The engine error of a method that needs points, on a Mobject with none. */
+const noPoints = expect.objectContaining({
+  payload: expect.objectContaining({ message: expect.stringContaining("has no points of its own") }),
+});
+
+test("getStart, getEnd and pointFromProportion need points of its own, as in Manim CE", () => {
+  const group = m.VGroup(m.Square());
+  expect(() => group.getStart()).toThrow(noPoints);
+  expect(() => group.getEnd()).toThrow(noPoints);
+  expect(() => group.pointFromProportion(0.5)).toThrow(noPoints);
+  expect(() => m.DashedLine().pointFromProportion(0.5)).toThrow(noPoints);
+  expect(() => m.TipableVMobject().addTip()).toThrow(noPoints);
+  // A DashedLine reads its ends from its dashes.
+  expect(r(m.DashedLine().getEnd())).toEqual([1, 0]);
+});
+
+test("NumberLine is a Line: its ends, handles and tips are Manim CE's", () => {
+  const line = m.NumberLine({ xRange: [-2, 2, 1] });
+  expect(r([line.getStart(), line.getEnd(), line.getFirstHandle(), line.getLastHandle()])).toEqual([
+    [-2, 0],
+    [2, 0],
+    [-0.667, 0],
+    [0.667, 0],
+  ]);
+  // addTip goes through the same path as a Line: the line stops at the base of the tip.
+  line.addTip();
+  expect(r([line.getEnd(), line.getTip().base, line.getLastHandle(), line.tip === line.getTip()])).toEqual([
+    [2, 0],
+    [1.65, 0],
+    [0.433, 0],
+    true,
+  ]);
+  expect(line.ticks.submobjects.length).toBe(5);
+  // includeTip makes the same end tip.
+  const withTip = m.NumberLine({ xRange: [-2, 2, 1], includeTip: true });
+  expect(r([withTip.hasTip(), withTip.getEnd(), withTip.getLastHandle()])).toEqual([true, [2, 0], [0.433, 0]]);
+  expect(r(withTip.copy().getTip().tipPoint)).toEqual([2, 0]);
+});
+
+test("Arc.getAngle is the angle the arc turns by, as Manim CE", () => {
+  expect(r([m.Arc({ angle: 1 }).getAngle(), m.Circle().getAngle(), m.Sector({ angle: 2 }).copy().getAngle()])).toEqual([
+    1, 6.283, 2,
+  ]);
+  expect(r(m.CurvedArrow([-1, 0], [1, 0]).getAngle())).toBe(1.571);
 });

@@ -14,10 +14,10 @@ test("an error in the scope of a sampler frees the sampler", async () => {
   const sample = (): void => {
     using sampler = module.load(run.scene);
     kept = sampler;
-    expect(sampler.frame(0).length).toBeGreaterThan(0);
+    expect(sampler.frame(0, 0).length).toBeGreaterThan(0);
     throw new Error("the paint stopped");
   };
   expect(sample).toThrow("the paint stopped");
   // The module has no sampler for the handle now: a use of it stops the module (a Rust panic).
-  expect(() => kept?.frame(0)).toThrow("unreachable");
+  expect(() => kept?.frame(0, 0)).toThrow("unreachable");
 });

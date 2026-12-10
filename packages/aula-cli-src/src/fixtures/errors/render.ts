@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { checkTitle, defineProject, readChapter, renderChapter } from "@beff/aula-core";
+import { AulaVideo, checkTitle, m, readChapter, renderChapter, say } from "@beff/aula-core";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula-core/text";
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
-import { host, loadProject } from "../../project.ts";
+import { host, loadVideo } from "../../video.ts";
 import { diagnosticsOf, printDiagnostics } from "../../problems.ts";
 import { importUserModule, initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
 import badTitle from "./bad-title.ts";
@@ -36,7 +36,7 @@ async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
 }
 const out: string[] = [];
 for (const chapter of errors.chapters) {
-  const alone = defineProject({ id: "errors", music: false, title: "Errors", theme, chapters: [chapter] });
+  const alone = AulaVideo({ id: "errors", music: false, title: say`Errors`, theme, chapters: [chapter] });
   const read = readChapter(alone, 1, { host: h });
   const result =
     read.value === undefined
@@ -44,9 +44,7 @@ for (const chapter of errors.chapters) {
       : renderChapter(alone, 1, {
           host: h,
           narration: estimateNarration(
-            narrationScript({ title: "Errors", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-              read.value,
-            ])[1] ?? [],
+            narrationScript({ titleParts: alone.titleParts, theme: m.theme }, [read.value])[1] ?? [],
           ),
           lint: true,
         });
@@ -55,7 +53,7 @@ for (const chapter of errors.chapters) {
 // A project module with a wrong default export names the module.
 const broken = fileURLToPath(new URL("../broken", import.meta.url));
 // The CLI entry reports it as this does.
-const loaded = await importUserModule(() => loadProject(capabilities, ROOT, broken));
+const loaded = await importUserModule(() => loadVideo(capabilities, ROOT, broken));
 out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, h).map(renderDiagnostic).join("\n"));
 // The title's pronounce problems, as `aula check` gives them for the project.
 out.push(await text(checkTitle(badTitle, { host: h })));

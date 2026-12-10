@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -17,7 +18,8 @@ const FIXTURE = "packages/aula-cli-src/src/fixtures/notes";
 /** `aula check` on the fixture project: its result and its output. */
 async function checkNotes(only: readonly string[], json = false): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),
@@ -27,10 +29,11 @@ async function checkNotes(only: readonly string[], json = false): Promise<{ ok: 
     // A clock of 17 characters a second, with no word times: enough for timing warnings.
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
-      time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+      time: (words) =>
+        Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
       tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
     }),
   });
@@ -48,7 +51,7 @@ test("check prints one note for each unclear word, after the findings, and it st
       `note: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/ (2 uses, the first at ${FIXTURE}/words.ts:10)`,
       `note: "sin": the context decides its reading, and the lexicon says "sine" (1 use, at ${FIXTURE}/words.ts:10)`,
       `note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at ${FIXTURE}/words.ts:16)`,
-      "4 notes: a note is not an error. Give each word its reading with pronounce or in the project lexicon",
+      "4 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
       "notes: 0 errors, 0 warnings, 0 open moves",
     ],
   });
@@ -59,7 +62,7 @@ test("check of a chapter by name prints only the notes of that chapter", async (
     ok: true,
     out: [
       `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (1 use, at ${FIXTURE}/decided.ts:9)`,
-      "1 note: a note is not an error. Give each word its reading with pronounce or in the project lexicon",
+      "1 note: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
       "notes: 0 errors, 0 warnings, 0 open moves",
     ],
   });

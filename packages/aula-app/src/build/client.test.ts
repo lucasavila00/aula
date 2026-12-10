@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { BuildState } from "@beff/aula-project";
+import type { BuildState } from "@beff/aula-video";
 
 import { type BuildPort, buildClient } from "./client.ts";
 import type { ChapterMessage, FromBuild } from "./protocol.ts";
@@ -31,13 +31,16 @@ function setup() {
   const send = async (chapters: [number, ChapterMessage | undefined][]): Promise<BuildState | undefined> => {
     const state = {
       building: true,
+      place: { chapter: 0, seconds: 0 },
       timeline: [],
       duration: 0,
       errors: [],
       stems: null,
-      voice: "aula-voice" as const,
-      recommended: "aula-voice" as const,
+      voice: "aula/aula" as const,
+      speed: 1,
+      theme: null,
       speeches: [],
+      texts: [],
     };
     const data: FromBuild = { kind: "state", watch: 1, state, count: 1, chapters };
     for (const listener of listeners) listener({ data });
@@ -52,6 +55,7 @@ const message = (scene: Uint8Array<ArrayBuffer> | null, sound: ChapterMessage["s
   scene,
   sound,
   rate: 10,
+  soundRate: 10,
   length: 2,
   cues: [{ at: 0, length: 2, spoken: sound !== undefined, sentences: 1 }],
   embeds: [],

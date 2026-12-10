@@ -5,25 +5,26 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
-import type { Theme } from "@beff/aula-core/text";
 import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
-import { diagnosticsOf } from "@beff/aula-project";
+import { diagnosticsOf } from "@beff/aula-video";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type {
+  ClockCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
 } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check, preview, timeline } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
-import { host, loadProject } from "./project.ts";
+import { host, loadVideo } from "./video.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -31,7 +32,8 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** `aula check` on the fixture project, whose chapter 2 does not load: its result and output. */
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),
@@ -41,10 +43,11 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
     // A clock of 17 characters a second, with no word times.
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
-      time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+      time: (words) =>
+        Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
       tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
     }),
   });
@@ -56,19 +59,21 @@ test("check of a chapter by name: it prints the findings of that chapter, and on
   expect(await checkUnloaded(["good"])).toMatchSnapshot();
 });
 
-test("check of the whole project: it reports the chapter that does not load, and checks the others", async () => {
+test("check of the whole video: it reports the chapter that does not load, and checks the others", async () => {
   expect(await checkUnloaded([])).toMatchSnapshot();
 });
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
@@ -103,8 +108,9 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const out: string[] = [];
   const timed: string[] = [];
   const capabilities = Capabilities.create<
-    EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
   >({
+    clock: stillClock,
     env: { variables: {}, temp: work, parallelism: 2 },
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
@@ -114,8 +120,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     },
     narrator: oneNarrator(realPipelineNarrator(timed)),
     render: {
-      pictures: ({ out: folder, groups }) =>
-        Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
+      pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
       clip: () => Promise.resolve(),
     },
   });
@@ -123,12 +128,17 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const outDir = path.join(work, "out");
   expect(await preview(capabilities, ROOT, unloaded, outDir, ["good"])).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
-  expect(out).toContain("other chapters: 1 errors, 0 warnings");
-  expect(out).toContain(path.join(outDir, "good", "moves.md"));
+  // It writes only pictures, and ends with the count line of `check`.
+  expect(out.slice(-3)).toEqual([
+    path.join(outDir, "good", "motion", "sheet-00.png"),
+    "other chapters: 1 errors, 0 warnings",
+    "unloaded: 0 errors, 1 warnings, 0 open moves",
+  ]);
 
   const timelineOut: string[] = [];
   const timelineTimed: string[] = [];
-  const timelineCaps = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const timelineCaps = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: oneNarrator(realPipelineNarrator(timelineTimed)),
     log: {
@@ -140,38 +150,63 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   expect(await timeline(timelineCaps, ROOT, unloaded, ["good"])).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
+  expect(timelineOut.join("")).toMatch(
+    /other chapters: 1 errors, 0 warnings\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/,
+  );
+});
+
+test("timeline of the whole video prints the chapter that does not load with its error, and no rows", async () => {
+  const out: string[] = [];
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
+    fs: { ...fs, existsSync, statSync, readFileSync },
+    narrator: oneNarrator(realPipelineNarrator([])),
+    log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
+  });
+  expect(await timeline(capabilities, ROOT, unloaded, [])).toBe(false);
+  const text = out.join("");
+  const broken = text.slice(text.indexOf("## broken"));
+  expect(broken.split("\n").slice(0, 3)).toEqual([
+    "## broken",
+    "              error[type-error]: m.Nothing is not a function",
+    "                --> packages/aula-cli-src/src/fixtures/unloaded/broken.ts:10:11",
+  ]);
+  // With an error, nothing is timed: the rows of the good chapter have no second, and there is no pace.
+  expect(text).toMatch(/^ +\d+ +- paragraph$/m);
+  expect(text).not.toContain("Pace:");
+  expect(text.endsWith("unloaded: 1 errors, 1 warnings, 0 open moves\n")).toBe(true);
 });
 
 test("parallel previews of separate chapters on one project succeed while a third chapter is broken", async () => {
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parallel-preview-"));
   const work = workFolder.path;
-  const alpha = defineChapter({
+  const alpha = AulaChapter({
     id: "alpha",
-    heading: "Alpha",
+    heading: say`Alpha`,
     metaphor: "a square",
     camera: "off",
     rows: () => [paragraph(), say`Alpha draws a square.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
-  const beta = defineChapter({
+  const beta = AulaChapter({
     id: "beta",
-    heading: "Beta",
+    heading: say`Beta`,
     metaphor: "a circle",
     camera: "off",
     rows: () => [paragraph(), say`Beta draws a circle.`, show`circle``25%`((s) => s.play(m.FadeIn(m.Circle())))],
   });
-  const broken = defineChapter({
+  const broken = AulaChapter({
     id: "editing",
-    heading: "Editing",
+    heading: say`Editing`,
     metaphor: "a draft",
     camera: "off",
     rows: () => {
       throw new ReferenceError("halfEditedSymbol is not defined");
     },
   });
-  const project = defineProject({
+  const project = AulaVideo({
     id: "parallel",
     music: false,
-    title: "Parallel",
+    title: say`Parallel`,
     theme,
     chapters: [alpha, beta, broken],
   });
@@ -181,8 +216,9 @@ test("parallel previews of separate chapters on one project succeed while a thir
     const out: string[] = [];
     const timed: string[] = [];
     const capabilities = Capabilities.create<
-      EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+      ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
     >({
+      clock: stillClock,
       env: { variables: {}, temp: work, parallelism: 2 },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
@@ -192,8 +228,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       },
       narrator: oneNarrator(realPipelineNarrator(timed)),
       render: {
-        pictures: ({ out: folder, groups }) =>
-          Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
+        pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
         clip: () => Promise.resolve(),
       },
     });
@@ -206,8 +241,9 @@ test("parallel previews of separate chapters on one project succeed while a thir
   expect(second.ok).toBe(true);
   expect(first.timed).toEqual(["Alpha.", "Alpha draws a square."]);
   expect(second.timed).toEqual(["Beta.", "Beta draws a circle."]);
-  expect(existsSync(path.join(outDir, "alpha", "moves.md"))).toBe(true);
-  expect(existsSync(path.join(outDir, "beta", "moves.md"))).toBe(true);
+  expect(first.out).toContain(path.join(outDir, "alpha", "stills", "sheet-00.png"));
+  expect(second.out).toContain(path.join(outDir, "beta", "stills", "sheet-00.png"));
+  expect(existsSync(path.join(outDir, "alpha", "moves.md"))).toBe(false);
 });
 
 test("when a module-level error in another chapter stops loading the project, the diagnostic names that chapter", async () => {
@@ -229,12 +265,12 @@ test("when a module-level error in another chapter stops loading the project, th
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const h = host(capabilities, work);
 
-  const other = await importUserModule(() => loadProject(capabilities, work, work, ["good-chapter"]));
+  const other = await importUserModule(() => loadVideo(capabilities, work, work, ["good-chapter"]));
   const otherDiag = other._tag === "Left" ? diagnosticsOf(other.left, h)[0] : undefined;
   expect(otherDiag?.message).toBe("stopped by an error in cafe-resume: wipSymbol is not defined");
   expect(otherDiag?.location?.file).toBe("editing.ts");
 
-  const own = await importUserModule(() => loadProject(capabilities, work, work, ["cafe-resume"]));
+  const own = await importUserModule(() => loadVideo(capabilities, work, work, ["cafe-resume"]));
   const ownDiag = own._tag === "Left" ? diagnosticsOf(own.left, h)[0] : undefined;
   expect(ownDiag?.message).toBe("wipSymbol is not defined");
 
@@ -246,26 +282,32 @@ test("when a module-level error in another chapter stops loading the project, th
   const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
   const ran = spawnSync("node", [cli, "check", work, "good-chapter"], { cwd: work, encoding: "utf8" });
   expect(ran.status).toBe(1);
-  expect(ran.stderr).toContain("error: stopped by an error in cafe-resume: syntax error:");
+  expect(ran.stderr).toContain("error[syntax-error]: stopped by an error in cafe-resume: syntax error:");
   expect(ran.stderr).toContain("--> editing.ts:1");
 });
 
-test("timeline on a chapter with an unpronounceable paragraph reports the chapter, the text and the line", async () => {
-  const silent = defineChapter({
+test("timeline on a chapter with an unpronounceable paragraph prints the error under its row, with no seconds", async () => {
+  const silent = AulaChapter({
     id: "silent",
-    heading: "Silent",
+    heading: say`Silent`,
     metaphor: "a box",
     camera: "off",
     rows: () => [paragraph(), say`...`, show`box``25%`],
   });
-  const project = defineProject({ id: "silent", music: false, title: "Silent", theme, chapters: [silent] });
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const project = AulaVideo({ id: "silent", music: false, title: say`Silent`, theme, chapters: [silent] });
+  const out: string[] = [];
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: oneNarrator(realPipelineNarrator([])),
-    log: { out: () => undefined, write: () => undefined, err: () => undefined },
+    log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
   });
-  const result = await importUserModule(() => timeline(capabilities, ROOT, project, ["silent"]));
-  const diag = result._tag === "Left" ? diagnosticsOf(result.left, host(capabilities, ROOT))[0] : undefined;
-  expect(diag?.message).toBe('cannot narrate paragraph in silent: "..." has no spoken words');
-  expect(diag?.location?.file).toBe("packages/aula-cli-src/src/unloaded.test.ts");
+  expect(await timeline(capabilities, ROOT, project, ["silent"])).toBe(false);
+  const lines = out.join("").split("\n");
+  // The three rows are on one line of this file: the error goes to the last of them.
+  const rows = lines.filter((line) => /^ +\d+ +- /.test(line));
+  expect(rows.map((line) => line.replace(/^ +\d+ +- +/, ""))).toEqual(["paragraph", "say  ...", "open box (25%)"]);
+  const open = lines.indexOf(rows[2] ?? "");
+  expect(lines[open + 1]).toBe('              error[paragraph-no-spoken]: paragraph "..." has no spoken words');
+  expect(lines.at(-2)).toMatch(/^silent: 1 errors, \d+ warnings, 1 open moves$/);
 });

@@ -1,16 +1,21 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
+import badgeGif from "./pictures/badge.gif";
+import diagramSvg from "./pictures/diagram.svg";
+import photoJpg from "./pictures/photo.jpg";
+import photoPng from "./pictures/photo.png";
+import photoWebp from "./pictures/photo.webp";
 
-export default defineChapter({
+export default AulaChapter({
   id: "pictures-in-a-scene",
-  heading: "Pictures in a scene",
+  heading: say`Pictures in a scene`,
   metaphor: "a photo that moves like a shape.",
   camera: "drift",
   rows: () => {
-    const photo = m.Image("pictures/photo.png", { height: 2.4 }).shift(m.mul(m.LEFT, 3.2));
-    const jpeg = m.Image("pictures/photo.jpg", { height: 1.8 }).shift(m.mul(m.UP, 1.2));
-    const webp = m.Image("pictures/photo.webp", { height: 1.8 }).shift(m.mul(m.DOWN, 1.6));
-    const badge = m.Image("pictures/badge.gif", { height: 1.6 }).shift(m.add(m.mul(m.RIGHT, 4.6), m.mul(m.UP, 2)));
-    const diagram = m.Image("pictures/diagram.svg", { height: 2.2 }).shift(m.add(m.mul(m.RIGHT, 3.2), m.DOWN));
+    const photo = m.Image(photoPng, { height: 2.4 }).shift(m.mul(m.LEFT, 3.2));
+    const jpeg = m.Image(photoJpg, { height: 1.8 }).shift(m.mul(m.UP, 1.2));
+    const webp = m.Image(photoWebp, { height: 1.8 }).shift(m.mul(m.DOWN, 1.6));
+    const badge = m.Image(badgeGif, { height: 1.6 }).shift(m.add(m.mul(m.RIGHT, 4.6), m.mul(m.UP, 2)));
+    const diagram = m.Image(diagramSvg, { height: 2.2 }).shift(m.add(m.mul(m.RIGHT, 3.2), m.DOWN));
 
     return [
       paragraph(),

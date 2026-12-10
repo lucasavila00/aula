@@ -13,28 +13,32 @@
 
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import { type Voice, voices as allVoices } from "@beff/aula-core";
-import { AULA_VOICE_WEIGHTS, assetUrl, type PinnedFile, VOICES } from "@beff/aula-narration";
-import { bundleFrames } from "@beff/aula-project";
-import { attempt, type RunOptions } from "@beff/aula-project/pool";
+import { AULA_VOICE_WEIGHTS, assetUrl, VOICES } from "@beff/aula-narration";
+import type { RunOptions } from "@beff/aula-video/pool";
 
 import { runApp, type Services } from "./app.ts";
-import { assetResponse, keepAsset } from "./asset-cache.ts";
-import { crashOf, ForeignError, placeStack } from "./crash.ts";
+import { keepAsset } from "./asset-cache.ts";
+import { crashOf, ForeignError, placeStack, plainFrames } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
+import { RELOAD_MARK } from "./isolation/register.ts";
 import type { Router } from "./route.ts";
-import { readWithProgress } from "./narrator/download.ts";
+import { phononFiles, readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
 import { voiceFileName } from "./pool/voice-files.ts";
+import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
 import { renderClient } from "./render/client.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
 import playerWorklet from "./player-worklet.ts?worker&url";
+// The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
+import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
+import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
 
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
@@ -84,10 +88,6 @@ declare global {
     aulaVoice?: Promise<Response>;
   }
 }
-
-/** The frames of an error of the page. The page runs no bundle of the workspace: the build
- * worker maps the frames of its own errors. */
-const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 const SPEAK = browserTask("cue", "speak");
 const SPEAK_THREADS = browserTask("cue-threads", "speak");
@@ -142,41 +142,21 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       loads.ended(spoken);
     }
   };
-  /** A file of a Phonon voice, from the host of the Phonon files (src/hosts.ts): the copy in the
-   * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
-  const download = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
-    const url = `${hosts.phonon}${file.path}`;
-    const response = await assetResponse(store, url, (at) => platform.fetch(at));
-    if (!response.ok) throw new Error(`${file.path}: HTTP ${String(response.status)}`);
-    const bytes = await readWithProgress(
-      response,
-      file.bytes,
-      (received) => {
-        loads.progress(file, received);
-      },
-      () => platform.performance.now(),
-    );
-    const checked = await keepAsset(store, url, bytes, file.sha256);
-    if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);
-    return share(bytes);
-  };
-  /** The downloads of the files, by path: one each. A failed one goes, so a later pick tries again. */
-  const downloads = new Map<string, Promise<ArrayBuffer | SharedArrayBuffer>>();
-  const voiceFile = (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
-    let found = downloads.get(file.path);
-    if (!found) {
-      found = download(file);
-      downloads.set(file.path, found);
-      void attempt(found).then((result) => {
-        if (result._tag === "Left") downloads.delete(file.path);
-      });
-    }
-    return found;
-  };
+  /** The files of the Phonon voices, from the host of the Phonon files (src/hosts.ts). */
+  const voiceFile = phononFiles({
+    host: hosts.phonon,
+    store,
+    fetch: (url) => platform.fetch(url),
+    now: () => platform.performance.now(),
+    progress: (file, received) => {
+      loads.progress(file, received);
+    },
+    share,
+  });
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>
-      entry.family === "aula-voice" ? [] : entry.files.map((file) => [voiceFileName(file), () => voiceFile(file)]),
+      entry.provider === "aula" ? [] : entry.files.map((file) => [voiceFileName(file), () => voiceFile(file)]),
     ),
   );
   /** The workers of the pool, and the Phonon workers: the build has at most this many cues of a
@@ -195,6 +175,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       engine: compileEngineModules,
       g2p: () => g2pData(isolated),
       weights: async () => share(await voice.promise),
+      // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
+      [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
+      [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
       ...voiceFiles,
     },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
@@ -209,7 +192,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     document: platform.document,
     isolated: platform.crossOriginIsolated,
     // Phonon runs only on an isolated page (#934, ADR 03): aula-voice is the fallback.
-    voices: isolated ? allVoices : ["aula-voice"],
+    voices: isolated ? allVoices : ["aula/aula"],
     settings: platform.localStorage,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(
@@ -267,7 +250,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
         task: (options: RunOptions, threads: boolean) => Promise<R>,
         signal: AbortSignal,
       ) => {
-        if (VOICES[spoken].family === "aula-voice") return task({ signal }, false);
+        if (VOICES[spoken].provider === "aula") return task({ signal }, false);
         const fewest = Math.min(...phononJobs);
         const index = phononJobs.indexOf(fewest);
         phononJobs[index] = fewest + 1;
@@ -309,16 +292,21 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       void pool.close();
     },
     onError: (crash) => {
+      // A page that aula loads again (RELOAD_MARK) stops its work, and that work fails: those
+      // errors are not crashes (#1149). Each other error is.
+      const reloading = (): boolean => platform.document.documentElement.hasAttribute(RELOAD_MARK);
       platform.addEventListener("error", (event) => {
+        if (reloading()) return;
         // An error event with no Error: a script of another origin, or one that did not load.
         const error: unknown =
           event.error instanceof Error
             ? event.error
             : new ForeignError(event.message, placeStack(event.filename, event.lineno, event.colno));
-        crash(crashOf(error, frames));
+        crash(crashOf(error, plainFrames));
       });
       platform.addEventListener("unhandledrejection", (event) => {
-        crash(crashOf(event.reason, frames));
+        if (reloading()) return;
+        crash(crashOf(event.reason, plainFrames));
       });
     },
     reload: () => {

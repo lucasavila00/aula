@@ -8,7 +8,7 @@
 
 import type { Voice } from "@beff/aula-core";
 import { type TextCue, VOICES } from "@beff/aula-narration";
-import { DroppedCue, effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-project";
+import { DroppedCue, effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-video";
 
 import type { Speech } from "../capabilities.ts";
 import { ForeignError } from "../crash.ts";
@@ -54,12 +54,17 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice, worke
     });
   return {
     effective: (recommended) => effectiveVoice(recommended, voices()),
-    workers: (voice) => (VOICES[voice].family === "aula-voice" ? workers.aulaVoice : workers.phonon),
+    workers: (voice) => (VOICES[voice].provider === "aula" ? workers.aulaVoice : workers.phonon),
     speak: async (cue, voice): Promise<Speech> => {
       const answer = await ask(cue, voice);
       if (answer.kind === "dropped") throw new DroppedCue(voice);
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);
-      return { samples: answer.samples, sampleRate: answer.sampleRate, words: answer.words };
+      return {
+        samples: answer.samples,
+        sampleRate: answer.sampleRate,
+        words: answer.words,
+        sentences: answer.sentences,
+      };
     },
   };
 }

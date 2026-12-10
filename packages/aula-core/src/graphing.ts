@@ -21,7 +21,7 @@ import {
   Mobject,
   ORIGIN,
   PI,
-  Polyline,
+  polyline,
   RIGHT,
   SMALL_BUFF,
   TAU,
@@ -30,6 +30,7 @@ import {
   UR,
   VGroup,
   WHITE,
+  ink,
   add,
   faceStyle,
   gradientColors,
@@ -46,7 +47,19 @@ import {
 } from "./engine.ts";
 import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
-import { Arrow, Circle, DashedLine, Dot, Line, Polygon, Rectangle, Triangle, type TipShape } from "./geometry.ts";
+import {
+  Arrow,
+  ArrowTipMobject,
+  Circle,
+  DashedLine,
+  Dot,
+  Line,
+  LineMobject,
+  Polygon,
+  Rectangle,
+  Triangle,
+  type TipShape,
+} from "./geometry.ts";
 import { type ParsableManimColor, invertColor, interpolateColor } from "./colors.ts";
 import { insertCurves } from "./curves.ts";
 import { engine } from "./load.ts";
@@ -201,10 +214,10 @@ interface LineSettings {
 
 const defaultLabel: LabelConstructor = (t) => MathTex(t);
 
-/** A number line: Manim's `NumberLine`. Its own path is the line; its submobjects are the
- * tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in Manim,
- * the line stops at the base of the tip, and `getEnd()` is the tip point. */
-export class NumberLineMobject extends Mobject {
+/** A number line: Manim's `NumberLine`, a `Line`. Its own path is the line; its submobjects
+ * are the tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in
+ * Manim, the line stops at the base of the tip, and `getEnd()` is the tip point. */
+export class NumberLineMobject extends LineMobject {
   readonly #s: LineSettings;
   #labels: Mobject | undefined;
 
@@ -212,8 +225,10 @@ export class NumberLineMobject extends Mobject {
     super(handle);
     this.#s = settings;
   }
-  override copy(): NumberLineMobject {
-    const c = new NumberLineMobject(raw(this).copy(), this.#s);
+  override copy(): this {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a copy of this NumberLine
+    const c = new NumberLineMobject(raw(this).copy(), this.#s) as this;
+    c.takeSettings(this);
     if (this.#labels !== undefined) c.#labels = c.submobjects.at(-1);
     return c;
   }
@@ -270,22 +285,25 @@ export class NumberLineMobject extends Mobject {
   }
   /** The ticks (Manim `ticks`). */
   get ticks(): Mobject {
-    return this.#child(this.#s.includeTip ? 1 : 0);
+    return this.#child(0);
   }
   /** The numbers (Manim `numbers`); empty without numbers. */
   get numbers(): Mobject {
-    return this.#child(this.#s.includeTip ? 2 : 1);
+    return this.#child(1);
   }
-  /** The tip, or undefined without `includeTip`. */
+  /** The tip at the end, or undefined (Manim `tip`). */
   get tip(): Mobject | undefined {
-    return this.#s.includeTip ? this.submobjects[0] : undefined;
+    return this.hasTip() ? this.getTip() : undefined;
   }
   /** The labels of `addLabels`, or undefined. */
   get labels(): Mobject | undefined {
     return this.#labels;
   }
+  /** Part `i` of the submobjects that are not tips. */
   #child(i: number): Mobject {
-    return this.submobjects[i] ?? wrong("NumberLine", "the number line has lost its parts");
+    const tips = this.getTips().submobjects;
+    const parts = this.submobjects.filter((p) => !tips.includes(p));
+    return parts[i] ?? wrong("NumberLine", "the number line has lost its parts");
   }
   /** The values of the ticks (Manim `get_tick_range`), through the scale. */
   getTickRange(): number[] {
@@ -394,10 +412,12 @@ export class NumberLineMobject extends Mobject {
     this.add(labels);
     return this;
   }
-  /** A label of text, a number or a mobject, made with the label constructor. */
-  createLabelTex(label: string | number | Mobject): Mobject {
-    return label instanceof Mobject ? label : this.#s.labelConstructor(String(label), {});
-  }
+}
+
+/** A label of text, a number or a mobject, made with the label constructor of `axis` (Manim's
+ * private `_create_label_tex`). */
+function createLabelTex(axis: NumberLineMobject, label: string | number | Mobject): Mobject {
+  return label instanceof Mobject ? label : axis.labelConstructor(String(label), {});
 }
 
 /** A number line as a type: what NumberLine returns. */
@@ -444,7 +464,7 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     excludeOriginTick: settings.excludeOriginTick,
     rotation: opts.rotation ?? 0,
     strokeWidth: opts.strokeWidth ?? 2,
-    color: opts.color ?? WHITE,
+    color: opts.color ?? ink(),
     includeTip: settings.includeTip,
     tipWidth: opts.tipWidth ?? 0.35,
     tipHeight: opts.tipHeight ?? 0.35,
@@ -458,18 +478,22 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     ...(opts.numbersToInclude === undefined ? {} : { numbersToInclude: Float64Array.from(opts.numbersToInclude) }),
   });
   const line = new NumberLineMobject(handle, settings);
+  // The engine's tip is the first child: the end tip, as Manim's `add_tip` makes it.
+  const engineTip = settings.includeTip ? raw(line).children()[0] : undefined;
+  if (engineTip !== undefined) line.assignTipAttr(new ArrowTipMobject(engineTip), false);
   if (opts.tipShape !== undefined && settings.includeTip) {
     const [start, end, angle] = [line.getStart(), line.getEnd(), line.getAngle()];
     const old = line.tip;
     if (old !== undefined) line.remove(old);
     const tip = opts.tipShape({ length: opts.tipHeight ?? 0.35, width: opts.tipWidth ?? 0.35 });
-    tip.setColor(opts.color ?? WHITE).setStroke(opts.color ?? WHITE, { width: opts.strokeWidth ?? 2 });
+    tip.setColor(opts.color ?? ink()).setStroke(opts.color ?? ink(), { width: opts.strokeWidth ?? 2 });
     tip.rotate(angle - tip.tipAngle).shift(sub(end, tip.tipPoint));
     // As Manim's add_tip: the line stops at the base of the tip, which is the first child.
     const ps = line.getPoints();
     const k = norm(sub(tip.base, start)) / norm(sub(ps.at(-1) ?? end, start));
     line.setPoints(ps.map((p) => add(start, mul(sub(p, start), k))));
     line.insert(0, tip);
+    line.assignTipAttr(tip, false);
   }
   if (includeNumbers && !plain) {
     if (scaling.customLabels && scaling.getCustomLabels !== undefined) {
@@ -539,7 +563,7 @@ function curveThrough(point: (t: number) => Point, range: readonly [number, numb
   const ts = [...arange(range[0], range[1], range[2]), range[1]];
   const samples = ts.map(point).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
   if (samples.length < 2) return wrong("plot", "the function has fewer than two finite points in the range");
-  return Polyline(samples).setPointsSmoothly(samples);
+  return polyline(samples).setPointsSmoothly(samples);
 }
 
 /** The options of CoordinateSystem (Manim's keyword arguments). */
@@ -619,7 +643,7 @@ export abstract class CoordinateSystem extends Mobject {
     direction: Point,
     buff: number,
   ): Mobject {
-    const mobject = this.getXAxis().createLabelTex(label);
+    const mobject = createLabelTex(this.getXAxis(), label);
     mobject.nextTo(axis.getEdgeCenter(edge), direction, { buff });
     shiftOntoScreen(mobject, MED_SMALL_BUFF);
     return mobject;
@@ -688,7 +712,7 @@ export abstract class CoordinateSystem extends Mobject {
     const {
       lineFunc = (a, b, style) => DashedLine(a, b, style),
       lineConfig = {},
-      color = WHITE,
+      color = ink(),
       strokeWidth = 2,
     } = opts;
     const axis = this.getAxis(index);
@@ -768,7 +792,7 @@ export abstract class CoordinateSystem extends Mobject {
     for (let i = 0; i + 3 < points.length; i += 4) {
       const x = xs[i / 4] ?? t[1];
       const value = axis === 0 ? x : graph.underlyingFunction(x);
-      const piece = Polyline(ORIGIN, ORIGIN).setPoints(points.slice(i, i + 4));
+      const piece = polyline(ORIGIN, ORIGIN).setPoints(points.slice(i, i + 4));
       graph.add(piece.setStroke(colorAt(value), { width }));
     }
     graph.setStroke({ opacity: 0 }).submobjects.forEach((p) => p.setStroke({ opacity: 1 }));
@@ -786,7 +810,7 @@ export abstract class CoordinateSystem extends Mobject {
     const segments = marchingSquares(func, [x0, x1], [y0, y1], side);
     const parts = joinSegments(segments).map((path) => {
       const pts = path.map(([x, y]) => this.c2p(x, y));
-      return Polyline(pts);
+      return polyline(pts);
     });
     return styled(VGroup(parts), style);
   }
@@ -861,7 +885,7 @@ export abstract class CoordinateSystem extends Mobject {
       dot = false,
       dotConfig = {},
     } = opts;
-    const labelMob = this.getXAxis().createLabelTex(label).setColor(color);
+    const labelMob = createLabelTex(this.getXAxis(), label).setColor(color);
     let point: Point;
     if (xVal === undefined) {
       point = this.inputToGraphPoint(this.xRange[0], graph);
@@ -1034,8 +1058,8 @@ export abstract class CoordinateSystem extends Mobject {
     const dfLine = Line(corner, p2, { color: dyLineColor });
     const group = VGroup(dxLine, dfLine);
     const labels: Mobject[] = [];
-    const dxMob = dxLabel === undefined ? undefined : this.getXAxis().createLabelTex(dxLabel);
-    const dyMob = dyLabel === undefined ? undefined : this.getXAxis().createLabelTex(dyLabel);
+    const dxMob = dxLabel === undefined ? undefined : createLabelTex(this.getXAxis(), dxLabel);
+    const dyMob = dyLabel === undefined ? undefined : createLabelTex(this.getXAxis(), dyLabel);
     for (const l of [dxMob, dyMob]) if (l !== undefined) labels.push(l);
     if (labels.length > 0) {
       const all = VGroup(labels);
@@ -1086,7 +1110,7 @@ export abstract class CoordinateSystem extends Mobject {
       label,
       labelColor,
       triangleSize = MED_SMALL_BUFF,
-      triangleColor = WHITE,
+      triangleColor = ink(),
       lineFunc = (a, b, s) => Line(a, b, s),
       lineColor = PURE_YELLOW,
     } = opts;
@@ -1095,7 +1119,7 @@ export abstract class CoordinateSystem extends Mobject {
     triangle.moveTo(this.coordsToPoint(xVal, 0), { alignedEdge: UP });
     const group = VGroup();
     if (label !== undefined) {
-      const t = this.getXAxis().createLabelTex(label);
+      const t = createLabelTex(this.getXAxis(), label);
       if (labelColor !== undefined) t.setColor(labelColor);
       group.add(t.nextTo(triangle, DOWN));
     }
@@ -1283,7 +1307,7 @@ export class AxesMobject extends CoordinateSystem {
     } = opts;
     if (xValues.length !== yValues.length) wrong("plotLineGraph", "xValues and yValues must have the same length");
     const vertices = xValues.map((x, i) => this.c2p(x, yValues[i] ?? 0));
-    const graph = styled(Polyline(vertices).setColor(lineColor), style);
+    const graph = styled(polyline(vertices).setColor(lineColor), style);
     const result = VDict([["line_graph", graph]]);
     if (addVertexDots)
       result.set("vertex_dots", VGroup(vertices.map((p) => Dot(p, { radius: vertexDotRadius, ...vertexDotStyle }))));
@@ -1833,35 +1857,39 @@ export class BarChartMobject extends AxesMobject {
         bar.stretchToFitHeight(Math.max(Math.abs(quotient) * bar.height, 1e-9));
         bar.moveTo(limit, { alignedEdge: edge });
       } else {
-        const fresh = this.createBar(i, value);
+        const fresh = createBar(this, i, value);
         bar.become(fresh);
       }
       this.values[i] = value;
     });
-    if (updateColors) this.#updateColors();
+    if (updateColors) updateBarColors(this);
     return this;
   }
-  /** The bar of `value` at position `barNumber` (Manim `_create_bar`). */
-  createBar(barNumber: number, value: number): Mobject {
-    const h = Math.abs(this.c2p(0, value)[1] - this.c2p(0, 0)[1]);
-    const w = this.c2p(this.barWidth, 0)[0] - this.c2p(0, 0)[0];
-    const bar = Rectangle({
-      height: Math.max(h, 1e-9),
-      width: w,
-      strokeWidth: this.barStrokeWidth,
-      fillOpacity: this.barFillOpacity,
-    });
-    return bar.nextTo(this.c2p(barNumber + 0.5, 0), value >= 0 ? UP : DOWN, { buff: 0 });
-  }
-  #updateColors(): void {
-    const colors = gradientColors(this.barColors, this.bars.length);
-    this.bars.submobjects.forEach((bar, i) => bar.setColor(colors[i] ?? WHITE));
-  }
-  /** Makes and colours the bars. */
-  addBars(): void {
-    this.values.forEach((v, i) => this.bars.add(this.createBar(i, v)));
-    this.#updateColors();
-  }
+}
+
+/** The bar of `value` at position `barNumber` (Manim's private `_create_bar`). */
+function createBar(chart: BarChartMobject, barNumber: number, value: number): Mobject {
+  const h = Math.abs(chart.c2p(0, value)[1] - chart.c2p(0, 0)[1]);
+  const w = chart.c2p(chart.barWidth, 0)[0] - chart.c2p(0, 0)[0];
+  const bar = Rectangle({
+    height: Math.max(h, 1e-9),
+    width: w,
+    strokeWidth: chart.barStrokeWidth,
+    fillOpacity: chart.barFillOpacity,
+  });
+  return bar.nextTo(chart.c2p(barNumber + 0.5, 0), value >= 0 ? UP : DOWN, { buff: 0 });
+}
+
+/** Colours the bars with a gradient of `barColors` (Manim's private `_update_colors`). */
+function updateBarColors(chart: BarChartMobject): void {
+  const colors = gradientColors(chart.barColors, chart.bars.length);
+  chart.bars.submobjects.forEach((bar, i) => bar.setColor(colors[i] ?? WHITE));
+}
+
+/** Makes and colours the bars (Manim's private `_add_bars`). */
+function addBars(chart: BarChartMobject): void {
+  chart.values.forEach((v, i) => chart.bars.add(createBar(chart, i, v)));
+  updateBarColors(chart);
 }
 
 /** Manim's `BarChart(values, opts)`: a bar for each value, with the names under the x axis. */
@@ -1902,7 +1930,7 @@ export function BarChart(values: readonly number[], opts: BarChartOptions = {}):
   chart.barWidth = barWidth;
   chart.barFillOpacity = barFillOpacity;
   chart.barStrokeWidth = barStrokeWidth;
-  chart.addBars();
+  addBars(chart);
   const children = chart.submobjects;
   chart.remove(...children);
   chart.add(chart.bars, ...children);

@@ -1,5 +1,5 @@
-import { defineProject } from "@beff/aula";
-import { lexicon, theme } from "example-kit";
+import { AulaVideo, say } from "@beff/aula";
+import { theme } from "example-kit";
 import rowsAreData from "./rows-are-data.ts";
 import readWithoutRunning from "./read-without-running.ts";
 import wordsBecomeTimes from "./words-become-times.ts";
@@ -7,12 +7,11 @@ import drawingOnTheClock from "./drawing-on-the-clock.ts";
 import typescriptOverWebassembly from "./typescript-over-webassembly.ts";
 import theSameEngineInABrowser from "./the-same-engine-in-a-browser.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "from-chapter-module-to-video",
   music: { seed: "from-chapter-module-to-video" },
-  title: "From Chapter Module to Video",
+  title: say`From Chapter Module to Video`,
   theme,
-  lexicon,
   storyboard: `How aula's Node.js side turns a chapter module into a narrated video. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`.
 
 Recurring objects:

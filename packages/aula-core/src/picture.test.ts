@@ -5,7 +5,8 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { checkChapter, defineChapter, defineProject, m, paragraph, say, show, type Row } from "./index.ts";
+import { fileAsset } from "./asset.ts";
+import { checkChapter, AulaChapter, AulaVideo, m, paragraph, say, show, type Row } from "./index.ts";
 import { MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, probePicture, type Picture } from "./picture.ts";
 import { type Host, v8Frames } from "./run.ts";
 
@@ -181,18 +182,20 @@ describe("the files that aula refuses", () => {
   });
 });
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
-/** The files of the project folder, by their paths from it. */
+/** The files of the host, by their names. */
 const files = new Map<string, Uint8Array>([
   ["pictures/photo.png", example("photo.png")],
   ["pictures/diagram.svg", example("diagram.svg")],
@@ -205,7 +208,8 @@ const files = new Map<string, Uint8Array>([
 
 const host: Host = {
   frames: v8Frames,
-  name: (file) => path.basename(file),
+  // A frame's file is an absolute path; a file of `files` keeps its name.
+  name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
   media: (file) => {
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
@@ -220,11 +224,11 @@ function check(given: string): string[] {
     paragraph(),
     say`A picture shows.`,
     show`the picture fades in``25%`((s) => {
-      s.play(m.FadeIn(m.Image(given)));
+      s.play(m.FadeIn(m.Image(fileAsset(given))));
     }),
   ];
-  const chapter = defineChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "off", rows });
-  const project = defineProject({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "off", rows });
+  const project = AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
   );
@@ -236,22 +240,22 @@ function sized(scale: number): string[] {
     paragraph(),
     say`A picture grows.`,
     show`the picture grows``25%`((s) => {
-      const logo = m.Image("pictures/logo.svg");
+      const logo = m.Image(fileAsset("pictures/logo.svg"));
       s.add(logo);
       s.play(logo.animate.scale(scale));
     }),
   ];
-  const chapter = defineChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "push-in", rows });
-  const project = defineProject({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "push-in", rows });
+  const project = AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] });
   return checkChapter(project, 1, { host })
     .diagnostics.filter((d) => d.code === "picture-too-large")
     .map((d) => `${d.severity}: ${d.message}`);
 }
 
 describe("aula check", () => {
-  test("a picture of the project folder is checked with no problem", () => {
+  test("a picture of the video folder is checked with no problem", () => {
     expect(check("pictures/photo.png")).toEqual([]);
-    expect(check("./pictures/../pictures/diagram.svg")).toEqual([]);
+    expect(check("pictures/diagram.svg")).toEqual([]);
   });
 
   test("an SVG with a linear gradient is a picture", () => {
@@ -260,35 +264,25 @@ describe("aula check", () => {
 
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", () => {
     const [broken] = check("broken.svg");
-    expect(broken).toMatch(/^error 223: Image: "broken\.svg" does not parse as SVG: /);
+    expect(broken).toMatch(/^error 227: Image: "broken\.svg" does not parse as SVG: /);
     const [empty] = check("empty.svg");
-    expect(empty).toMatch(/^error 223: Image: "empty\.svg" draws nothing: /);
+    expect(empty).toMatch(/^error 227: Image: "empty\.svg" draws nothing: /);
   });
 
-  test("a missing file, an unknown format, a file that is too large, and a bad path are errors at the call", () => {
+  test("a missing file, a file that is not a picture and a file that is too large are errors at the call", () => {
     expect(check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: no file "pictures/missing.png" (looked for pictures/missing.png: a path starts at the folder of the file that has the call)",
+        "error 227: m.Image: no file "pictures/missing.png"",
       ]
     `);
     expect(check("notes.txt")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "notes.txt" is not a file that aula loads (notes.txt)",
+        "error 227: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
       ]
     `);
     expect(check("huge.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
-      ]
-    `);
-    expect(check("https://example.com/a.png")).toMatchInlineSnapshot(`
-      [
-        "error 223: m.Image: "https://example.com/a.png" is a URL: aula plays files of the project and of its packages",
-      ]
-    `);
-    expect(check("../outside.png")).toMatchInlineSnapshot(`
-      [
-        "error 223: m.Image: "../outside.png" leaves its owner root, the root folder",
+        "error 227: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
       ]
     `);
   });
@@ -303,6 +297,6 @@ describe("aula check", () => {
   });
 
   test("a picture made where no chapter runs is an error", () => {
-    expect(() => m.Image("pictures/photo.png")).toThrow("called outside a chapter");
+    expect(() => m.Image(fileAsset("pictures/photo.png"))).toThrow("called outside a chapter");
   });
 });

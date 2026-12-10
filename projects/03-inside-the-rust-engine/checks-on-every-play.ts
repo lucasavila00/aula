@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -72,9 +72,9 @@ function stack(x: number, top: number, view: boolean): { group: m.Mobject; dashe
   return { group: m.VGroup(...texts, dashed, tag), dashed, tag };
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "checks-on-every-play",
-  heading: "Checks on every play",
+  heading: say`Checks on every play`,
   metaphor:
     "a frame under inspection: each text on it gets a grey measuring box, and a box that breaks a rule turns red and points a red line at its chapter line; where a text would break a rule, a grey text bar of its size takes its place.",
   camera: "push-in",
@@ -268,7 +268,8 @@ export default defineChapter({
       show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag``40%`((s) => {
         s.play(m.FadeIn(tag, { shift: m.mul(m.RIGHT, 0.3) }));
         blame = m
-          .Polyline([
+          .VMobject()
+          .setPointsAsCorners([
             [shown.left() + 0.1, shown.bottom()],
             [shown.left() + 0.1, -2.65],
             [tag.getCenter()[0], -2.65],

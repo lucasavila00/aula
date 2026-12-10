@@ -2,18 +2,20 @@
 // Circumscribe, CE's default run times, and the rateFunc and lagRatio of s.play.
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, at 60
@@ -23,7 +25,13 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = defineProject({ id: "marks", music: false, title: "Marks", theme, chapters: [], card });
+  const project = AulaVideo({
+    id: "marks",
+    music: false,
+    title: say`Marks`,
+    theme: m.mergeTheme(theme, { picture: { card } }),
+    chapters: [],
+  });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -77,9 +85,9 @@ test("FadeIn and FadeOut take several mobjects, which fade as one group", () => 
     const a = m.Square().shift(m.LEFT);
     const b = m.Circle().shift(m.RIGHT);
     s.play(m.FadeIn(a, b, { shift: m.UP }));
-    log(`after FadeIn: ${String(s.canvas().submobjects.length)} on stage, a at ${a.getY().toFixed(2)}`);
+    log(`after FadeIn: ${String(s.getTopLevelMobjects().length)} on stage, a at ${a.getY().toFixed(2)}`);
     s.play(m.FadeOut(a, b, { scale: 0.5 }));
-    log(`after FadeOut: ${String(s.canvas().submobjects.length)} on stage, a is ${a.width.toFixed(2)} wide`);
+    log(`after FadeOut: ${String(s.getTopLevelMobjects().length)} on stage, a is ${a.width.toFixed(2)} wide`);
   });
   expect(lines).toMatchInlineSnapshot(`
     [
@@ -91,7 +99,9 @@ test("FadeIn and FadeOut take several mobjects, which fade as one group", () => 
 
 test("Indicate takes scaleFactor and color", () => {
   const box = m.Square({ sideLength: 1 });
-  m.settle(m.Indicate(box, { scaleFactor: 2, color: m.BLACK, rateFunc: m.linear }));
+  const indicate = m.Indicate(box, { scaleFactor: 2, color: m.BLACK, rateFunc: m.linear });
+  indicate.begin();
+  indicate.finish();
   expect([box.width.toFixed(2), box.getStrokeColor()]).toMatchInlineSnapshot(`
     [
       "2.00",

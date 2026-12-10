@@ -13,12 +13,12 @@ import {
   Mobject,
   ORIGIN,
   PI,
-  Polyline,
+  polyline,
   Tex,
   Text,
   UL,
   VGroup,
-  WHITE,
+  ink,
   add,
   mul,
   norm,
@@ -156,14 +156,14 @@ export interface BraceOptions extends StyleOptions {
 /** A curly brace `buff` from `mobject`, on its side in `direction` (any direction), as wide as
  * the mobject seen from there (Manim `Brace`, with Manim's outline). */
 export function Brace(mobject: Mobject, direction: Point = DOWN, opts: BraceOptions = {}): BraceMobject {
-  const { buff = 0.2, sharpness = 2, strokeWidth = 0, fillOpacity = 1, color = WHITE, ...style } = opts;
+  const { buff = 0.2, sharpness = 2, strokeWidth = 0, fillOpacity = 1, color = ink(), ...style } = opts;
   const angle = -Math.atan2(direction[0], direction[1]) + PI;
   const turned = mobject.copy().rotate(-angle, { aboutPoint: ORIGIN });
   const left = turned.getCorner(DL);
   const targetWidth = turned.getCorner(DR)[0] - left[0];
   const linear = Math.max(0, (targetWidth * sharpness - MIN_WIDTH) / 2);
   const points = svgPoints(BRACE_PATH.replaceAll("{0}", String(linear)).replaceAll("{1}", String(-linear)));
-  const outline = Polyline([0, 0], [1, 0]).setPoints(points);
+  const outline = polyline([0, 0], [1, 0]).setPoints(points);
   const bottom = outline.getBottom();
   const tip = points.reduce(
     (best, p, i) => (norm(sub(p, bottom)) < norm(sub(points[best] ?? p, bottom)) ? i : best),

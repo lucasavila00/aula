@@ -1,31 +1,21 @@
 // The worker pool on worker threads (#938): tasks of any kind, run at the same time, a module
 // loaded once for each worker, errors with their stack, the end of every thread at close, and the
 // rules of a worker that dies (#807: the tests of the old check pool, with fake worker threads).
-// The check of a video of a series on a worker matches a fresh `aula check` process.
-import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { PoolFailure, taskRef } from "@beff/aula-project/pool";
+import { PoolFailure, taskRef } from "@beff/aula-video/pool";
 import { describe, expect, test } from "vitest";
 
-import type { LogCapability, SpawnCapability, ThreadCapability } from "./capabilities.ts";
-import type * as checkTask from "./check-task.ts";
+import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "./capabilities.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { testPool } from "./fixtures/test-pool.ts";
-import { nodePool, nodeTask, physicalCores } from "./pool-node.ts";
-import { run as runProcess } from "./process.ts";
-
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const CLI = fileURLToPath(new URL("cli.ts", import.meta.url));
-const FIRST = path.join(ROOT, "examples/series/01-start-here");
-const SECOND = path.join(ROOT, "examples/series/02-next-steps");
+import { LOW_PRIORITY, nodePool, nodeTask, physicalCores } from "./pool-node.ts";
 
 const tasks = (name: string): URL => new URL(`fixtures/pool-tasks/${name}.ts`, import.meta.url);
 const MEET = nodeTask<typeof barrier.meet>(tasks("barrier"), "meet");
@@ -33,7 +23,7 @@ const WHERE = nodeTask<typeof counter.where>(tasks("counter"), "where");
 const SIGNAL = nodeTask<typeof kinds.signal>(tasks("kinds"), "signal");
 const FAIL = nodeTask<typeof kinds.fail>(tasks("kinds"), "fail");
 const NESTED = nodeTask<typeof kinds.nested>(tasks("kinds"), "nested");
-const CHECK = nodeTask<typeof checkTask.check>(new URL("check-task.ts", import.meta.url), "check");
+const PRIORITY = nodeTask<typeof kinds.priority>(tasks("kinds"), "priority");
 
 /** One CPU of /proc/cpuinfo. */
 const cpu = (processor: number, chip: number, core: number): string =>
@@ -54,7 +44,7 @@ describe("tasks on worker processes", () => {
     await using folderFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-pool-barrier-"));
     const folder = folderFolder.path;
     const pool = testPool(4);
-    // Four tasks do not grow a pool of one worker (`workersToStart`): warm starts the four.
+    // Warm starts the four workers before the tasks.
     pool.warm(4);
     const met = await Promise.all(["a", "b", "c", "d"].map((name) => pool.run(MEET, { folder, name, count: 4 })));
     expect(met).toEqual([true, true, true, true]);
@@ -100,6 +90,10 @@ describe("tasks on worker processes", () => {
     },
   );
 
+  test("a worker thread runs at nice 10, below the other programs (#1221)", { timeout: 60_000 }, async () => {
+    expect(await testPool(1).run(PRIORITY, undefined)).toBe(LOW_PRIORITY);
+  });
+
   test("a task that puts a task on the pool gets task-in-task", { timeout: 60_000 }, async () => {
     expect(await testPool(1).run(NESTED, undefined)).toBe("task-in-task");
   });
@@ -114,46 +108,6 @@ describe("tasks on worker processes", () => {
     expect(ended().every(Boolean)).toBe(true);
   });
 });
-
-/** Stdout lines of a fresh one-shot `aula check` process. */
-async function freshCheck(
-  capabilities: Capabilities<SpawnCapability>,
-  folder: string,
-  json: boolean,
-): Promise<string[]> {
-  const args = [CLI, "check", folder];
-  if (json) args.push("--json");
-  const ran = await runProcess(capabilities, process.execPath, args, { cwd: ROOT });
-  expect(ran.code).toBe(0);
-  if (ran.stdout === "") return [];
-  return ran.stdout.replace(/\n$/, "").split("\n");
-}
-
-test(
-  "one worker: two check tasks match two fresh check processes (text and --json)",
-  { timeout: 120_000 },
-  async () => {
-    const capabilities = Capabilities.create<SpawnCapability>({ spawn });
-    for (const json of [false, true]) {
-      const freshFirst = await freshCheck(capabilities, FIRST, json);
-      const freshSecond = await freshCheck(capabilities, SECOND, json);
-      const pool = testPool(1);
-      const first = await pool.run(CHECK, { cwd: ROOT, folder: FIRST, name: "start-here", json, includeDrafts: false });
-      const second = await pool.run(CHECK, {
-        cwd: ROOT,
-        folder: SECOND,
-        name: "next-steps",
-        json,
-        includeDrafts: false,
-      });
-      expect(first.ok).toBe(true);
-      expect(second.ok).toBe(true);
-      // Compare the printed text: a worker may keep a pretty JSON block as one string.
-      expect(first.lines.join("\n")).toEqual(freshFirst.join("\n"));
-      expect(second.lines.join("\n")).toEqual(freshSecond.join("\n"));
-    }
-  },
-);
 
 /** The start of a fake worker thread: it posts `ready`. */
 const READY = `const { parentPort } = require("node:worker_threads"); parentPort.postMessage({ kind: "ready" });`;
@@ -181,17 +135,29 @@ parentPort.on("message", (message) => {
 
 const ANY = taskRef<(capabilities: unknown, arg: number) => Promise<string>>(new URL("file:///any.js"), "any");
 
-/** Capabilities whose threads start with `start`, whether each started thread ended, and a promise
- * of a line of the workers' output. */
-function threadsOf(start: (entry: URL, options: WorkerOptions) => Worker): {
-  capabilities: Capabilities<LogCapability | ThreadCapability>;
+/** A timer whose seconds pass at once. */
+const soon = (_seconds: number, then: () => void): Disposable => {
+  queueMicrotask(then);
+  return { [Symbol.dispose]: () => undefined };
+};
+
+/** Capabilities whose threads start with `start` and whose free memory is `free`, whether each
+ * started thread ended, and a promise of a line of the workers' output. */
+function threadsOf(
+  start: (entry: URL, options: WorkerOptions) => Worker,
+  free = Number.POSITIVE_INFINITY,
+  timer: (seconds: number, then: () => void) => Disposable = () => ({ [Symbol.dispose]: () => undefined }),
+): {
+  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>;
   ended: () => boolean[];
   heard: (line: string) => Promise<void>;
 } {
   const threads: { done: boolean }[] = [];
   const err: string[] = [];
   const listeners: Array<{ line: string; resolve: () => void }> = [];
-  const capabilities = Capabilities.create<LogCapability | ThreadCapability>({
+  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
+    freeMemory: () => free,
+    timer,
     log: {
       out: () => undefined,
       write: () => undefined,
@@ -246,10 +212,31 @@ describe("the pool with fake worker threads", () => {
       for (const run of runs) {
         await expect(run).rejects.toThrow("the worker did not start (exit 1)\ncannot load the engine: no memory");
       }
+      // The waiting tasks start the 3 workers of the pool at once (#1171); none starts after the
+      // failure.
+      await expect(pool.run(ANY, 5)).rejects.toThrow(PoolFailure);
       await pool.close();
-      expect(ended()).toEqual([true]);
+      expect(ended()).toEqual([true, true, true]);
     },
   );
+
+  test("no worker and no room for 60 s: 12 lines, then the task fails, and no thread starts (#1221)", async () => {
+    const { capabilities, ended, heard } = threadsOf(
+      (entry, options) => new Worker(entry, options),
+      0.9 * 1024 ** 3,
+      soon,
+    );
+    const pool = nodePool(capabilities, 4);
+    const memory = "0.9 GB free, a worker needs 0.5 GB and the system keeps 1 GB";
+    await expect(pool.run(ANY, 1)).rejects.toThrow(
+      new PoolFailure(
+        `no memory for a worker after 60 s: ${memory}. Other programs use the memory, often other aula commands of other agents on this machine. Run this command again later.`,
+      ),
+    );
+    await heard(`aula: waiting for memory to start a worker: ${memory} (55 s of 60 s)`);
+    await pool.close();
+    expect(ended()).toEqual([]);
+  });
 
   test("close during a task: the task fails, and no thread is left or started", { timeout: 10_000 }, async () => {
     const { capabilities, ended, heard } = fakeWorkers([HANG]);

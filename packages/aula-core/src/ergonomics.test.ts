@@ -2,30 +2,31 @@
 // iteration, `tracker.animate(opts)`, and `s.bringToFront` / `s.bringToBack`.
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Draws a chapter with `move` as its one move. */
 function runMove(move: (s: m.Scene) => void): void {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = defineProject({
+  const project = AulaVideo({
     id: "ergonomics",
     music: false,
-    title: "Ergonomics",
-    theme,
+    title: say`Ergonomics`,
+    theme: m.mergeTheme(theme, { picture: { card: move } }),
     chapters: [],
-    card: move,
   });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const render = renderChapter(project, 0, { narration });
@@ -92,14 +93,21 @@ test("a group indexes, counts and iterates its submobjects", () => {
   let n = 0;
   for (const dot of group) n += dot === dots[n] ? 1 : 0;
   expect(n).toBe(3);
-  // A shape with points indexes its children too: an arrow's [0] is its tip.
+});
+
+test("a mobject with points of its own is item 0 of itself, as Manim's split()", () => {
   const arrow = m.Arrow([0, 0], [2, 0], { buff: 0 });
-  expect([arrow.length, arrow[0]?.getX().toFixed(2)]).toMatchInlineSnapshot(`
-    [
-      1,
-      "1.82",
-    ]
-  `);
+  const tip = arrow.getTip();
+  expect([arrow.length, arrow[0] === arrow, arrow[1] === tip, arrow[-1] === tip, arrow[2]]).toEqual([
+    2,
+    true,
+    true,
+    true,
+    undefined,
+  ]);
+  expect([...arrow].map((x) => (x === arrow ? "arrow" : x === tip ? "tip" : "other"))).toEqual(["arrow", "tip"]);
+  const dot = m.Dot();
+  expect([dot.length, dot[0] === dot, [...dot].length]).toEqual([1, true, 1]);
 });
 
 test("tracker.animate takes the animation options, as mob.animate does", () => {
@@ -113,14 +121,17 @@ test("tracker.animate takes the animation options, as mob.animate does", () => {
   expect(values.join(" ")).toMatchInlineSnapshot(
     `"0.05 0.10 0.15 0.20 0.25 0.30 0.35 0.40 0.45 0.50 0.55 0.60 0.65 0.70 0.75 0.80 0.85 0.90 0.95 1.00 1.05 1.10 1.15 1.20 1.25 1.30 1.35 1.40 1.45 1.50 1.55 1.60 1.65 1.70 1.75 1.80 1.85 1.90 1.95 2.00 2.05 2.10 2.15 2.20 2.25 2.30 2.35 2.40 2.45 2.50 2.55 2.60 2.65 2.70 2.75 2.80 2.85 2.90 2.95 3.00"`,
   );
-  m.settle(level.animate.incrementValue(1));
+  const step = level.animate.incrementValue(1);
+  step.begin();
+  step.finish();
   expect(level.getValue()).toBe(4);
 });
 
 test("bringToFront and bringToBack change the drawing order", () => {
   const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
   const order: string[][] = [];
-  const names = (s: m.Scene) => [...s.canvas()].map((x) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?"));
+  const names = (s: m.Scene) =>
+    s.getTopLevelMobjects().map((x) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?"));
   runMove((s) => {
     s.add(a, b, c);
     order.push(names(s));

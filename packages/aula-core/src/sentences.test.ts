@@ -4,8 +4,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { checkTitle, defineChapter, defineProject, paragraph, pronounce, readChapter, say, show } from "./index.ts";
-import type { ChapterDefinition } from "./index.ts";
+import { checkTitle, AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript } from "./text.ts";
 
@@ -15,22 +14,19 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 /** The most words of one sentence (`CHUNK_WORDS` of the engine). */
 const CHUNK_WORDS = 22;
 
-/** A sentence of `n` words. */
-const sentence = (n: number) => `${Array.from({ length: n }, () => "Word").join(" ")}.`;
-
 /** The project of one chapter. */
-const project = (chapter: ChapterDefinition, title = "Pipes") =>
-  defineProject({ id: "video", music: false, title, chapters: [chapter] });
+const project = (chapter: AulaChapter, title = say`Pipes`) =>
+  AulaVideo({ id: "video", music: false, title, chapters: [chapter] });
 
 test("each cue has the text of each word for a text voice, and the first word of each sentence", () => {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "units",
-    heading: "Units",
+    heading: say`Units`,
     metaphor: "a pipe",
     camera: "off",
     rows: () => [
       paragraph(),
-      say`It takes 50 ms. Then the ${pronounce("GB", { say: "Gee Bee" })} drive and the ${pronounce("lead", { phonemes: "lˈɛd" })} pipe end.`,
+      say`It takes 50 ms. Then the ${pronounce("GB", { say: "Gee Bee" })} drive and the ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} pipe end.`,
       show`a hold``25%`,
     ],
   });
@@ -61,10 +57,10 @@ test("each cue has the text of each word for a text voice, and the first word of
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", () => {
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
-  const sayLine = 73;
-  const chapter = defineChapter({
+  const sayLine = 69;
+  const chapter = AulaChapter({
     id: "long",
-    heading: "Long",
+    heading: say`Long`,
     metaphor: "a pipe",
     camera: "off",
     rows: () => [
@@ -85,9 +81,9 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
 
 test("a number counts as its words", () => {
   // "250,000" is five words: "two hundred and fifty thousand".
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "numbers",
-    heading: "Numbers",
+    heading: say`Numbers`,
     metaphor: "a pipe",
     camera: "off",
     rows: () => [
@@ -100,8 +96,10 @@ test("a number counts as its words", () => {
   expect(read.diagnostics.map((d) => d.code)).toEqual(["sentence-too-long"]);
 });
 
-test("a title with a sentence over the limit is an error at the defineProject call", () => {
-  const titleLine = 105;
-  const long = defineProject({ id: "video", music: false, title: sentence(CHUNK_WORDS + 1), chapters: [] });
+test("a title with a sentence over the limit is an error at the line of its say", () => {
+  // CHUNK_WORDS + 1 words.
+  const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
+  const titleLine = 101;
+  const long = AulaVideo({ id: "video", music: false, title, chapters: [] });
   expect(checkTitle(long, { host }).map((d) => [d.code, d.location?.line])).toEqual([["sentence-too-long", titleLine]]);
 });

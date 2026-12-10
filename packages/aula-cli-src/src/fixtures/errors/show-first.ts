@@ -1,8 +1,8 @@
-import { defineChapter, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "show-first",
-  heading: "Show first",
+  heading: say`Show first`,
   metaphor: "a sheet",
   camera: "off",
   rows: () => [paragraph(), show`the sheet appears``25%`(() => {}), say`A bank owns loans.`],

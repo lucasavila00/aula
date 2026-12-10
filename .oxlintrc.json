@@ -134,15 +134,15 @@
           "packages/aula-bundle/src/index.ts",
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-app/src/isolation/register.ts",
+          "packages/aula-cli-src/src/aula-resolve-hook.ts",
           "packages/aula-cli-src/src/cli.ts",
-          "packages/aula-cli-src/src/check-task.ts",
           "packages/aula-cli-src/src/render-task.ts",
           "packages/aula-cli-src/src/fixtures/pool-tasks/kinds.ts",
           "packages/aula-cli-src/src/web/server.ts",
           "packages/aula-core/src/user-code.ts",
           "packages/aula-core/src/errors.ts",
           "packages/dev-scripts/fetch-assets.ts",
-          "packages/aula-project/src/pool.ts",
+          "packages/aula-video/src/pool.ts",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts"
         ]
@@ -238,6 +238,84 @@
     },
     {
       "files": [
+        "packages/aula-app/src/**/*.dom.test.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "process",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "globalThis",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "Date",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "performance",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "window",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "fetch",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "requestAnimationFrame",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "setTimeout",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "setInterval",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "AudioContext",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "navigator",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "location",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "localStorage",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "Worker",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "indexedDB",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "crypto",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "self",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "packages/aula-cli-src/src/cli.ts",
         "packages/aula-cli-src/src/pool-worker.ts",
         "packages/aula-cli-src/src/pool-node.test.ts",
@@ -246,15 +324,19 @@
         "packages/aula-cli-src/src/export.test.ts",
         "packages/aula-cli-src/src/fixtures/large-morph/preview.ts",
         "packages/aula-cli-src/src/reproducibility.test.ts",
+        "packages/aula-cli-src/src/check-pool.test.ts",
+        "packages/aula-cli-src/src/web/web.test.ts",
         "packages/tts-tests/test/release.test.ts",
         "packages/aula-cli-src/src/manim-parity.test.ts",
         "packages/aula-cli-src/src/golden-frames.test.ts",
+        "packages/aula-cli-src/src/compile-cache.test.ts",
         "packages/aula-core/scripts/engine-build.ts",
         "packages/aula-core/scripts/components-cache.ts",
         "packages/aula/scripts/*.ts",
         "packages/dev-scripts/*.ts",
         "packages/tts-tests/scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
+        "packages/web-tests/build-sites.ts",
         "packages/web-tests/tests/pool.spec.ts",
         "packages/aula-web-pages/src/**/*.ts",
         "packages/aula-app/vite.ts",
@@ -274,7 +356,7 @@
         "packages/aula-core/**/*.ts",
         "packages/aula-cli-src/**/*.ts",
         "packages/aula-narration/**/*.ts",
-        "packages/aula-project/**/*.ts",
+        "packages/aula-video/**/*.ts",
         "packages/aula-app/**/*.ts",
         "packages/aula-web-pages/**/*.ts"
       ],
@@ -318,7 +400,7 @@
                 "message": "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process."
               },
               {
-                "name": "@beff/aula-project/pool",
+                "name": "@beff/aula-video/pool",
                 "message": "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
                 "allowTypeImports": true
               }

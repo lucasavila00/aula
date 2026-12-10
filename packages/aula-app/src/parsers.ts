@@ -19,7 +19,66 @@ export interface KeptCaptions {
   size: CaptionSize;
 }
 
+/** The place of the captions on the picture (#1159). */
+export type CaptionPosition = "bottom" | "top";
+
+/** The kept place of the captions. */
+export interface KeptCaptionPosition {
+  position: CaptionPosition;
+}
+
+/** The colours of the captions (#1159): a preset of the colour of the text and of the box. */
+export type CaptionColors = "white-on-dark" | "yellow-on-dark";
+
+/** The kept colours of the captions. */
+export interface KeptCaptionColors {
+  colors: CaptionColors;
+}
+
+/** The kept mark of the spoken word in the captions on the video (#1198): on or off. */
+export interface KeptCaptionWords {
+  on: boolean;
+}
+
+/** A speed of the player (#1151): the video plays this many times faster, with the pitch of the
+ * voice kept. */
+export type Speed = 1 | 1.25 | 1.5 | 1.75 | 2;
+
+/** The kept speed. */
+export interface KeptSpeed {
+  speed: Speed;
+}
+
+/** The kept pauses of the narration (#1115), in seconds: as the fields of `theme.narration`. */
+export interface KeptPauses {
+  paragraphPauseSeconds: number;
+  sentencePauseSeconds: number;
+}
+
+/** The kept mix of the music (#1115): as `MusicMix` of `@beff/aula-narration`. */
+export interface KeptMix {
+  levelDb: number;
+  ducksDb: { pulse: number; piano: number; pad: number; bass: number };
+  cardDuckDb: number;
+  holdSeconds: number;
+  duckLeadSeconds: number;
+  releaseDelaySeconds: number;
+  duckReleaseSeconds: number;
+}
+
+/** The kept mode of the page (#1214): light or dark. */
+export interface KeptMode {
+  mode: "light" | "dark";
+}
+
 export const Parsers = parse.buildParsers<{
   NarratorSetting: NarratorSetting;
   KeptCaptions: KeptCaptions;
+  KeptCaptionPosition: KeptCaptionPosition;
+  KeptCaptionColors: KeptCaptionColors;
+  KeptCaptionWords: KeptCaptionWords;
+  KeptSpeed: KeptSpeed;
+  KeptPauses: KeptPauses;
+  KeptMix: KeptMix;
+  KeptMode: KeptMode;
 }>();

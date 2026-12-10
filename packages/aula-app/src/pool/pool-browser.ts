@@ -1,4 +1,4 @@
-// The browser transport of the worker pool (`@beff/aula-project/pool`, #939): each worker is a
+// The browser transport of the worker pool (`@beff/aula-video/pool`, #939): each worker is a
 // Web Worker (`type: "module"`, the entry pool-worker.ts) that lives for many tasks. The page and
 // a worker talk with `postMessage`; the buffers of the typed arrays, the ports, the canvases and
 // the bitmaps in a message move (transfer.ts). The core (the queue, the state of each worker, the
@@ -20,7 +20,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "@beff/aula-narration/narrator";
-import { createPool, poolSize, type Pool, type WorkerMessage } from "@beff/aula-project/pool";
+import { createPool, poolSize, type Pool, type WorkerMessage } from "@beff/aula-video/pool";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";

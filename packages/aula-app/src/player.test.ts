@@ -2,15 +2,26 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } from "@beff/aula-project";
-import { NOT_LISTED_CODE } from "@beff/aula-project";
+import type {
+  BuildCapability,
+  BuildState,
+  BuildWatcher,
+  BuiltChapter,
+  CaptionText,
+  Place,
+  Subtitle,
+} from "@beff/aula-video";
+import { NOT_LISTED_CODE } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
-import { type Clip, createPlayer, type View } from "./player.ts";
+import { type Clip, createPlayer, type Moment, type View } from "./player.ts";
 import type { WakeCapability } from "./wake.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "./worklet.ts";
 
-/** The output rate of the fake audio: 1000 samples a second. The mix of the fake build has 10. */
+/** The output rate of the fake audio: 1000 samples a second. */
 const OUT = 1000;
+/** The rate of the fake build's mix: the output rate, as the build mixes each chapter at the rate
+ * of the context (#1110), so the processor plays the samples as they are. */
+const MIX = OUT;
 
 /** One cue of a drawn chapter, at 10 samples a second: its start and its length in seconds,
  * whether it is spoken, and the version of its sound (an edit makes a new one). */
@@ -38,6 +49,8 @@ interface Part {
   music?: number;
   /** A drawing of the voice before a change: its picture, with no audio. */
   stale?: boolean;
+  /** Its captions, in chapter-local seconds. */
+  captions?: Subtitle[];
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -94,9 +107,11 @@ function setup() {
   const built = new Map<string, BuiltChapter>();
   const sounds = new Map<string, Float32Array<ArrayBuffer>>();
   const scenes = new Map<string, Uint8Array<ArrayBuffer>>();
-  const chapterOf = (index: number, part: Part | null): BuiltChapter | undefined => {
+  /** Chapter `index` drawn as `part`, with its sound at `speed`: the fake stretch of the build
+   * takes every `speed`-th sample of the sound at 1× (each cue has one level). */
+  const chapterOf = (index: number, part: Part | null, speed = 1): BuiltChapter | undefined => {
     if (part === null) return undefined;
-    const key = JSON.stringify([index, part]);
+    const key = JSON.stringify([index, part, speed]);
     const old = built.get(key);
     if (old) return old;
     const picture = `${String(index)}:${String(part.picture ?? 0)}`;
@@ -104,52 +119,62 @@ function setup() {
     const scene = scenes.get(picture) ?? new Uint8Array(1);
     scenes.set(picture, scene);
     const cues = part.cues.map((cue) => ({
-      at: Math.round(10 * cue.at),
-      length: Math.round(10 * cue.length),
+      at: Math.round(MIX * cue.at),
+      length: Math.round(MIX * cue.length),
       spoken: cue.spoken,
       sentences: cue.sentences ?? 1,
     }));
     const heard = JSON.stringify([index, part.length, part.tail ?? 0, part.cues, part.music ?? 0]);
-    // At 10 samples per second: silence, and a level for each spoken cue from its version (an
+    // At the output rate (`MIX`), as in a browser: silence, and a level for each spoken cue from its version (an
     // edit makes another sound).
     let sound = sounds.get(heard);
     if (!sound) {
-      sound = new Float32Array(Math.round(10 * (part.length + (part.tail ?? 0)))).fill(part.music ?? 0);
+      sound = new Float32Array(Math.round(MIX * (part.length + (part.tail ?? 0)))).fill(part.music ?? 0);
       for (const [i, cue] of part.cues.entries()) {
         if (cue.spoken)
           sound.fill(
             (part.music ?? 0) + 0.1 * (i + 1) + 0.01 * (cue.version ?? 0),
-            Math.round(10 * cue.at),
-            Math.round(10 * (cue.at + cue.length)),
+            Math.round(MIX * cue.at),
+            Math.round(MIX * (cue.at + cue.length)),
           );
       }
       sounds.set(heard, sound);
     }
+    const plain = sound;
+    const stretched =
+      speed === 1
+        ? sound
+        : Float32Array.from({ length: Math.ceil(sound.length / speed) }, (_, i) => plain[Math.floor(i * speed)] ?? 0);
     const chapter: BuiltChapter = {
       scene,
-      rate: 10,
-      length: Math.round(10 * part.length),
+      rate: MIX,
+      soundRate: MIX,
+      length: Math.round(MIX * part.length),
       cues,
-      sound: part.audio === false || part.stale ? undefined : sound,
+      sound: part.audio === false || part.stale ? undefined : stretched,
       embeds: (part.clips ?? []).map(({ at, seconds, path }) => ({
         path,
         kind: "video" as const,
         background: "#000000",
-        at: Math.round(10 * at),
+        at: Math.round(MIX * at),
         seconds,
       })),
-      captions: [],
+      captions: part.captions ?? [],
       stale: part.stale ?? false,
     };
     built.set(key, chapter);
     return chapter;
   };
+  const seeks: Place[] = [];
+  /** Each time the player told the build that it plays (true) or not (false). */
+  const playing: boolean[] = [];
   /** The build's state: each chapter's length, and the chapter when it is drawn (null: not yet). */
   const timeline = (
     lengths: number[],
     parts: (Part | null)[],
     building = true,
     stems: BuildState["stems"] = null,
+    speed = 1,
   ): BuildState => {
     let at = 0;
     const chapters = lengths.map((length, index) => {
@@ -159,24 +184,31 @@ function setup() {
     });
     return {
       building,
+      // The build is at the place that the player gave it last.
+      place: seeks.at(-1) ?? { chapter: 0, seconds: 0 },
       timeline: chapters,
       duration: at,
       errors: [],
-      voice: "aula-voice",
-      recommended: "aula-voice",
+      voice: "aula/aula",
+      speed,
+      theme: null,
       stems,
       warnings: [],
-      chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
+      chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null, speed)),
       speeches: lengths.map(() => null),
+      texts: lengths.map(() => []),
     };
   };
-  const seeks: Place[] = [];
   const shown: (number | null)[] = [];
-  /** The frame of each `show`. */
+  /** The frame and the camera frame of each `show`. */
   const frames: number[] = [];
+  const cameras: number[] = [];
   const clips: (Clip | null)[] = [];
   const loads: number[] = [];
   const removed: number[] = [];
+  /** The chapters of each `transcript` call, a line for the title of each, then its blocks as
+   * "start-end text @word starts". */
+  const transcripts: string[][] = [];
   const errors: string[] = [];
   /** The title of the last fail call (above the diagnostics). */
   const fails: string[] = [];
@@ -247,6 +279,9 @@ function setup() {
       seek: (_name, place) => {
         seeks.push(place);
       },
+      playing: (plays) => {
+        playing.push(plays);
+      },
     },
     audio: {
       resume: () => {
@@ -257,6 +292,10 @@ function setup() {
         listeners.push(listener);
       },
       check: () => undefined,
+      rate: () => MIX,
+      made: (listener) => {
+        listener(MIX);
+      },
       now: () => time,
       heard: () => Math.max(0, time - audio.latency),
       running: () => clock === "running",
@@ -281,9 +320,10 @@ function setup() {
     embed: (clip) => {
       clips.push(clip);
     },
-    show: (index, frame) => {
+    show: (index, frame, camera) => {
       shown.push(index);
       frames.push(frame);
+      cameras.push(camera);
     },
     clear: () => undefined,
     chapters: (chapters, duration) => {
@@ -300,6 +340,19 @@ function setup() {
     },
     build: () => undefined,
     caption: () => undefined,
+    transcript: (chapters) => {
+      transcripts.push(
+        chapters.flatMap(({ title, start, texts, blocks }) => [
+          `# ${title} @${String(start)}`,
+          ...(blocks === null
+            ? texts.map((t) => `untimed ${t.text}`)
+            : blocks.map(
+                (b) =>
+                  `${String(b.start)}-${String(b.end)} ${b.text} @${b.words.map((w) => String(w.start)).join(",")}`,
+              )),
+        ]),
+      );
+    },
   };
   const player = createPlayer(capabilities, view);
   /** The build's next state. */
@@ -321,12 +374,14 @@ function setup() {
     publish,
     timeline,
     seeks,
+    playing,
     plays,
     audios,
     out,
     at,
     shown,
     frames,
+    cameras,
     audio,
     loads,
     removed,
@@ -335,6 +390,7 @@ function setup() {
     clips,
     wake,
     bars,
+    transcripts,
   };
 }
 
@@ -351,7 +407,203 @@ const near = (values: readonly number[], expected: readonly number[]): void => {
   for (const [i, value] of values.entries()) expect(value).toBeCloseTo(expected[i] ?? NaN, 6);
 };
 
+/** A chapter of 4 s with two captions: "<text> one" from 0 to 1.5 s, and "<text> two" from 2 to 4 s. */
+const captioned = (text: string): Part => ({
+  ...done(4),
+  captions: [
+    {
+      start: 0,
+      end: 1.5,
+      text: `${text} one`,
+      words: [
+        { text, start: 0 },
+        { text: "one", start: 1 },
+      ],
+    },
+    {
+      start: 2,
+      end: 4,
+      text: `${text} two`,
+      words: [
+        { text, start: 2 },
+        { text: "two", start: 3 },
+      ],
+    },
+  ],
+});
+
+/** The text of the blocks of `captioned(text)`. */
+const texts = (text: string): CaptionText[] => [
+  { text: `${text} one`, words: [text, "one"] },
+  { text: `${text} two`, words: [text, "two"] },
+];
+
 describe("the player", () => {
+  test("the transcript is every chapter with its title, its start and the text of its blocks; a drawn chapter has its blocks and their words in video seconds, else no times", () => {
+    const { player, publish, timeline, transcripts } = setup();
+    const state = (parts: (Part | null)[]): BuildState => ({
+      ...timeline([4, 4], parts),
+      texts: [texts("A"), texts("B")],
+    });
+    player.choose("a", false);
+    // Before any drawing, each chapter has its text and no times.
+    publish(state([null, null]));
+    expect(transcripts.at(-1)).toEqual([
+      "# S0 @0",
+      "untimed A one",
+      "untimed A two",
+      "# S1 @4",
+      "untimed B one",
+      "untimed B two",
+    ]);
+    publish(state([captioned("A"), null]));
+    expect(transcripts.at(-1)).toEqual([
+      "# S0 @0",
+      "0-1.5 A one @0,1",
+      "2-4 A two @2,3",
+      "# S1 @4",
+      "untimed B one",
+      "untimed B two",
+    ]);
+    publish(state([captioned("A"), captioned("B")]));
+    expect(transcripts.at(-1)).toEqual([
+      "# S0 @0",
+      "0-1.5 A one @0,1",
+      "2-4 A two @2,3",
+      "# S1 @4",
+      "4-5.5 B one @4,5",
+      "6-8 B two @6,7",
+    ]);
+    // The build drops the drawing of chapter 0: its text stays, with no times.
+    publish(state([null, captioned("B")]));
+    expect(transcripts.at(-1)).toEqual([
+      "# S0 @0",
+      "untimed A one",
+      "untimed A two",
+      "# S1 @4",
+      "4-5.5 B one @4,5",
+      "6-8 B two @6,7",
+    ]);
+  });
+
+  test("at 2× a chapter plays in half its real time, and the picture, the caption and the sound stay on one clock", () => {
+    const { player, publish, timeline, audio, at, shown, frames } = setup();
+    player.speed(2);
+    player.choose("a", true);
+    // Two chapters of 4 s: the cue of the first has level 0.1, and the cue of the second 0.15.
+    publish(
+      timeline(
+        [4, 4],
+        [captioned("A"), { ...captioned("B"), cues: [{ at: 0, length: 4, spoken: true, version: 5 }] }],
+        false,
+        null,
+        2,
+      ),
+    );
+    audio.advance(0.5);
+    let moment = player.tick();
+    // 0.5 s of real time is 1 video second: the picture of chapter 1 at its second 1, the caption
+    // there, and the sound of its cue.
+    expect(moment?.now).toBeCloseTo(1, 2);
+    expect(moment?.caption).toBe("A one");
+    expect(shown.at(-1)).toBe(0);
+    expect(frames.at(-1)).toBeCloseTo(60, 0);
+    expect(at(0.49)).toBeCloseTo(0.1, 6);
+    // 2.5 s of real time is video second 5: chapter 2, its second 1, and its sound.
+    audio.advance(2);
+    moment = player.tick();
+    expect(moment?.now).toBeCloseTo(5, 2);
+    expect(moment?.caption).toBe("B one");
+    expect(shown.at(-1)).toBe(1);
+    expect(frames.at(-1)).toBeCloseTo(60, 0);
+    expect(at(2.49)).toBeCloseTo(0.15, 6);
+    // The video of 8 s ends after 4 s of real time.
+    audio.advance(1.6);
+    expect(player.tick()?.playback).toBe("ended");
+  });
+
+  test("at 2× the camera keeps its 1× pace: 1 camera frame for each 1/60 s of audio, the same after a pause and a seek as at a fresh start", () => {
+    const { player, publish, timeline, audio, frames, cameras } = setup();
+    player.speed(2);
+    player.choose("a", true);
+    publish(timeline([8], [done(8)], false, null, 2));
+    audio.advance(1);
+    player.tick();
+    // 1 s of audio is 2 video seconds: frame 120 of the chapter, and the camera of frame 60.
+    expect(frames.at(-1)).toBeCloseTo(120, 6);
+    expect(cameras.at(-1)).toBeCloseTo(60, 6);
+    // The fake clock has 1000 samples a second: steps of 3/60 s are whole samples.
+    for (let i = 0; i < 5; i++) {
+      const before = cameras.at(-1) ?? NaN;
+      audio.advance(3 / 60);
+      player.tick();
+      expect((cameras.at(-1) ?? NaN) - before).toBeCloseTo(3, 6);
+    }
+    // A pause stops the position, so it stops the camera.
+    player.pause();
+    player.tick();
+    const paused = cameras.at(-1) ?? NaN;
+    audio.advance(1);
+    player.tick();
+    expect(cameras.at(-1)).toBe(paused);
+    expect(paused).toBeCloseTo((frames.at(-1) ?? NaN) / 2, 6);
+    // A seek to video second 3: the camera of a fresh start there.
+    player.seek(3);
+    player.tick();
+    const fresh = setup();
+    fresh.player.speed(2);
+    fresh.player.choose("a", false);
+    fresh.publish(fresh.timeline([8], [done(8)], false, null, 2));
+    fresh.player.seek(3);
+    fresh.player.tick();
+    expect(cameras.at(-1)).toBeCloseTo(90, 6);
+    expect(fresh.cameras.at(-1)).toBe(cameras.at(-1));
+  });
+
+  test("a change of the speed waits at the position until the build's state has it, then plays on from the same place", () => {
+    const { player, publish, timeline, audio, plays } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), done(4, 5)], false));
+    audio.advance(1);
+    expect(player.tick()?.now).toBeCloseTo(1, 2);
+    player.speed(1.5);
+    // The sound at 1× stops at once: the player waits at video second 1.
+    audio.advance(0.5);
+    let moment = player.tick();
+    expect(moment?.waiting).toBe(true);
+    expect(moment?.now).toBeCloseTo(1, 1);
+    // A state of the build at the old speed that stopped is not a build that does nothing: the
+    // player waits for the new speed.
+    publish(timeline([4, 4], [done(4), done(4, 5)], false));
+    audio.advance(0.1);
+    expect(player.tick()?.waiting).toBe(true);
+    // The build's state at 1.5×: it plays from the same place, 1.5 video seconds a second.
+    publish(timeline([4, 4], [done(4), done(4, 5)], false, null, 1.5));
+    audio.advance(0.1);
+    moment = player.tick();
+    expect(moment?.waiting).toBe(false);
+    const start = plays().at(-1) ?? NaN;
+    expect(start).toBeCloseTo(1, 1);
+    // The play started with the state, 0.1 s before: 1.1 s of real time is 1.65 video seconds.
+    audio.advance(1);
+    expect(player.tick()?.now).toBeCloseTo(start + 1.65, 1);
+  });
+
+  test("the caption of a frame is the text of the caption at the position, in its chapter; none between two", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [captioned("A"), captioned("B")], false));
+    audio.advance(1);
+    expect(player.tick()?.caption).toBe("A one");
+    audio.advance(0.7);
+    expect(player.tick()?.caption).toBeNull();
+    audio.advance(1);
+    expect(player.tick()?.caption).toBe("A two");
+    player.seek(5);
+    audio.advance(0.1);
+    expect(player.tick()?.caption).toBe("B one");
+  });
+
   test("a clip of an embed row shows over the picture while the position is in its time, and plays with the clock", () => {
     const { player, publish, timeline, clips, audio } = setup();
     const part: Part = {
@@ -433,6 +685,29 @@ describe("the player", () => {
       player.tick();
     }
     expect(seeks).toHaveLength(2);
+  });
+
+  test("the build learns when the player starts and stops to play: a pause, a wait for the build, a play (#1172)", () => {
+    const { player, publish, timeline, playing, audio } = setup();
+    player.choose("a", true);
+    // Nothing is ready: the player waits, and does not play.
+    publish(timeline([4, 4], [null, null]));
+    expect(playing).toEqual([]);
+    publish(timeline([4, 4], [done(4), null]));
+    expect(playing).toEqual([true]);
+    audio.advance(1);
+    player.tick();
+    expect(playing).toEqual([true]);
+    player.pause();
+    expect(playing).toEqual([true, false]);
+    player.play();
+    expect(playing).toEqual([true, false, true]);
+    // The sound gets to the chapter that is not drawn: the player waits for the build.
+    for (let i = 0; i < 40 && playing.length < 4; i++) {
+      audio.advance(0.1);
+      player.tick();
+    }
+    expect(playing).toEqual([true, false, true, false]);
   });
 
   test("the seek bar is drawn again when only the length of the video changes: its ticks move", () => {
@@ -605,6 +880,44 @@ describe("the player", () => {
     audio.set("running");
     publish(timeline([4, 4, 4], [null, null, done(4)]));
     expect(player.tick()?.waiting).toBe(true);
+  });
+
+  test("the indicator of a click on a new chapter: it shows after the delay, a pause hides it, a play shows it again, and the sound ends it; a pause and a play of a ready part and the end show none", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4, 4], [done(4), done(4), null]));
+    audio.advance(1);
+    expect(player.tick()).toMatchObject({ playback: "playing", loading: false });
+    // A pause and a play of a ready part: no wait, and the position holds while paused.
+    player.pause();
+    const at = player.tick()?.now ?? 0;
+    audio.advance(1);
+    expect(player.tick()).toMatchObject({ playback: "paused", now: at, waiting: false, loading: false });
+    player.play();
+    audio.advance(0.3);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, loading: false });
+    // A click on chapter 2, which is not drawn.
+    player.chapter(8);
+    expect(player.tick()).toMatchObject({ waiting: true, loading: false, chapter: 2 });
+    audio.advance(0.2);
+    expect(player.tick()).toMatchObject({
+      playback: "playing",
+      loading: true,
+      chapter: 2,
+      wait: { kind: "draw", chapter: 2 },
+    });
+    player.pause();
+    expect(player.tick()).toMatchObject({ playback: "paused", waiting: false, loading: false, wait: null });
+    player.play();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true, loading: false });
+    audio.advance(0.2);
+    expect(player.tick()).toMatchObject({ loading: true, chapter: 2 });
+    publish(timeline([4, 4, 4], [done(4), done(4), done(4)]));
+    audio.advance(0.1);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, loading: false, wait: null });
+    // The end of the video.
+    audio.advance(4);
+    expect(player.tick()).toMatchObject({ playback: "ended", waiting: false, loading: false, wait: null });
   });
 
   test("a late cue is a wait", () => {
@@ -843,7 +1156,7 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: false, wait: null });
   });
 
-  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when the new voice has drawn the chapter and the next one", () => {
+  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when 2 s of the new voice are ready", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4), done(4)]));
@@ -868,22 +1181,132 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // The position did not move during the wait.
     expect(player.tick()?.now).toBeCloseTo(at, 1);
-    // Chapter 0 is drawn, and 3 seconds of it are left: the wait goes on until the new voice
-    // draws chapter 1 too, so that no second wait comes at its start.
+    // Chapter 0 is drawn, and 3 seconds of it are left: 2 s are ready, so it plays. It does not
+    // wait for chapter 1.
     publish({ ...timeline([4, 4], [done(4, 1), stale(done(4))]), voice: "phonon/hugh" });
-    audio.advance(0.5);
-    player.tick();
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 1 } });
-    expect(player.tick()?.now).toBeCloseTo(at, 1);
-    publish({ ...timeline([4, 4], [done(4, 1), done(4, 1)]), voice: "phonon/hugh" });
     audio.advance(0.5);
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
     expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
+    publish({ ...timeline([4, 4], [done(4, 1), done(4, 1)]), voice: "phonon/hugh" });
     // It plays into chapter 1 with no wait.
     audio.advance(3.5);
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
+  });
+
+  test("a pick of a voice while it plays is one wait with no gap: its steps in order (download, start, speech, drawing), at the position and playing; then no other wait", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4, 4], [done(4), done(4), done(4)], false));
+    audio.advance(1);
+    player.tick();
+    const at = player.tick()?.now ?? 0;
+    /** Each frame from the pick on. */
+    const frames: Moment[] = [];
+    /** Lets the clock run for `seconds`, with a frame at each 50 ms. */
+    const run = (seconds: number): void => {
+      for (let left = seconds; left > 1e-9; left -= 0.05) {
+        audio.advance(0.05);
+        const moment = player.tick();
+        if (moment) frames.push(moment);
+      }
+    };
+    const hugh = (parts: (Part | null)[], speeches: BuildState["speeches"]): BuildState => ({
+      ...timeline([4, 4, 4], parts),
+      voice: "phonon/hugh",
+      speeches,
+    });
+    player.expect("phonon/hugh");
+    player.voice({ voice: "phonon/hugh", step: "download", received: 0, total: 100 });
+    run(0.3);
+    player.voice({ voice: "phonon/hugh", step: "download", received: 60, total: 100 });
+    run(0.3);
+    player.voice({ voice: "phonon/hugh", step: "start" });
+    run(0.3);
+    // The build has the new voice: the cues of chapter 0 get their speech, then it is drawn.
+    player.voice(null);
+    publish(hugh([stale(done(4)), stale(done(4)), stale(done(4))], [{ done: 0, total: 2 }, null, null]));
+    run(0.3);
+    publish(hugh([stale(done(4)), stale(done(4)), stale(done(4))], [{ done: 1, total: 2 }, null, null]));
+    run(0.3);
+    publish(hugh([stale(done(4)), stale(done(4)), stale(done(4))], [{ done: 2, total: 2 }, null, null]));
+    run(0.3);
+    publish(hugh([done(4, 1), stale(done(4)), stale(done(4))], [null, { done: 0, total: 1 }, null]));
+    run(0.3);
+    publish(hugh([done(4, 1), done(4, 1), done(4, 1)], [null, null, null]));
+    run(3);
+    const wait = frames.slice(
+      0,
+      frames.findIndex((frame) => !frame.waiting),
+    );
+    // The indicator shows from the delay to the sound, with no gap, and the viewer wants playback.
+    expect(wait.length).toBeGreaterThan(20);
+    expect(wait.filter((frame) => !frame.loading).length).toBeLessThanOrEqual(3);
+    expect(wait.slice(3).every((frame) => frame.loading)).toBe(true);
+    expect(wait.every((frame) => frame.playback === "playing")).toBe(true);
+    // The position does not move during the wait.
+    for (const frame of wait) expect(frame.now).toBeCloseTo(at, 1);
+    // Each step of the wait, in order.
+    const steps = wait
+      .map((frame) => {
+        const step = frame.wait;
+        if (!step) return "none";
+        if (step.kind === "voice") return `voice ${String(step.received)}/${String(step.total)}`;
+        if (step.kind === "speak") return `speak ${String(step.chapter)} ${String(step.done)}/${String(step.total)}`;
+        if (step.kind === "draw") return `draw ${String(step.chapter)}`;
+        return step.kind;
+      })
+      .filter((step, i, all) => all[i - 1] !== step);
+    expect(steps).toEqual(["voice 0/100", "voice 60/100", "start", "speak 0 0/2", "speak 0 1/2", "draw 0"]);
+    // Then it plays on from the position, with no other wait.
+    const after = frames.slice(wait.length);
+    expect(after.length).toBeGreaterThan(20);
+    expect(after.every((frame) => !frame.waiting && frame.playback === "playing")).toBe(true);
+    expect(after.at(-1)?.now).toBeGreaterThan(at + 2);
+  });
+
+  test("a pick of a voice in a long chapter plays when 2 s are ready: it does not wait for the next chapter, which the build does not make yet (#1091)", () => {
+    const { player, publish, timeline, audio } = setup();
+    // A title card of 3 s, a chapter of 84 s and one of 70 s.
+    const lengths = [3, 84, 70];
+    player.choose("a", true);
+    publish(timeline(lengths, [done(3), done(84), null]));
+    player.seek(28);
+    audio.advance(0.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    player.expect("phonon/hugh");
+    publish({ ...timeline(lengths, [stale(done(3)), stale(done(84)), null]), voice: "phonon/hugh" });
+    // The new voice made chapter 1: about 60 s are ready after the position, so the build stops
+    // and does not make chapter 2 yet.
+    publish({ ...timeline(lengths, [stale(done(3)), done(84, 1), null], false), voice: "phonon/hugh" });
+    audio.advance(0.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
+  });
+
+  test("a build that stops with less than 2 s ready after its place, while the player waits there, is an error: no wait with no end (#1091)", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), null]));
+    player.seek(5);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ waiting: true });
+    expect(() => {
+      publish(timeline([4, 4], [done(4), null], false));
+    }).toThrow("the build stopped with 0.00 s ready after its place (5.00 s of 8.00 s)");
+  });
+
+  test("a stopped build whose place is ready is no error: a state that left the build before a seek", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), null]));
+    player.seek(5);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ waiting: true });
+    publish({ ...timeline([4, 4], [done(4), null], false), place: { chapter: 0, seconds: 0 } });
+    expect(player.tick()).toMatchObject({ waiting: true });
   });
 
   test("a pick whose files still load goes on in the next video: its chapters with the old voice do not play", () => {
@@ -1063,14 +1486,20 @@ describe("the player with cues", () => {
     // the same generation, and the sound plays on.
     expect(audios().map((m) => [m.generation, m.chapters.map((c) => c.from)])).toEqual([
       [1, [0]],
-      [1, [20]],
+      [1, [2 * MIX]],
     ]);
     expect(plays()).toEqual([0]);
     expect(player.tick()?.now).toBeCloseTo(0.5);
     audio.advance(3.6);
     expect(player.tick()).toMatchObject({ now: 4, playback: "ended" });
-    // No step but the rise, the fall at the end and the line between the two cues.
-    expect(largest(out)).toBeLessThanOrEqual(0.2 / F + 1e-6);
+    // No step but the rise, the fall at the end, and the one step of the fake mix from the first
+    // cue (0.1) to the second (0.2).
+    const steps = out.flatMap((value, i) => {
+      const step = value - (out[i - 1] ?? 0);
+      return i > 0 && Math.abs(step) > 0.2 / F + 1e-6 ? [step] : [];
+    });
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toBeCloseTo(0.1, 6);
   });
 
   test("cues spoken one after the other while the chapter plays: each from its place, in the same generation", () => {
@@ -1084,7 +1513,7 @@ describe("the player with cues", () => {
     player.tick();
     expect(audios().map((m) => [m.generation, m.chapters.map((c) => c.from), m.limit])).toEqual([
       [1, [0], 3],
-      [1, [30], 4],
+      [1, [3 * MIX], 4],
     ]);
     expect(plays()).toEqual([0]);
     audio.advance(3.6);
@@ -1106,6 +1535,31 @@ describe("the player with cues", () => {
     publish(timeline([4], [quarters(3)]));
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
     expect(plays()).toEqual([0, 0.3]);
+  });
+
+  test("the 2 s rule goes across a chapter edge: 1 s at the end of a chapter and the first cues of the next chapter play (#1092)", () => {
+    const { player, publish, timeline, plays, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), null]));
+    player.seek(3);
+    // Only 1 s is ready after the position: it waits.
+    expect(player.tick()).toMatchObject({ waiting: true });
+    // The next chapter is drawn, and its first 2 cues of 1 s are spoken: 3 s are ready.
+    publish(timeline([4, 4], [done(4), quarters(2)]));
+    expect(plays().at(-1)).toBe(3);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+  });
+
+  test("the 2 s rule does not wait for the rest of a chapter: its first cues play while its last cue is not spoken (#1092)", () => {
+    const { player, publish, timeline, plays, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4], [quarters(1)]));
+    expect(plays()).toEqual([]);
+    publish(timeline([4], [quarters(3)]));
+    expect(plays()).toEqual([0]);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
   });
 
   test("the picture and the time follow the sound at the speaker, and skip to it after a late frame", () => {
@@ -1139,7 +1593,7 @@ describe("the player with cues", () => {
           [1, 0],
         ],
       ],
-      [1, [[1, 20]]],
+      [1, [[1, 2 * MIX]]],
     ]);
   });
 

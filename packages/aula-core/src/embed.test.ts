@@ -5,25 +5,28 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, embed, paragraph, readChapter, say, show, type Row } from "./index.ts";
+import { fileAsset } from "./asset.ts";
+import { AulaChapter, AulaVideo, embed, paragraph, readChapter, say, show, type Row } from "./index.ts";
 import { type Host, v8Frames } from "./run.ts";
-import { type Theme } from "./text.ts";
+import { type ThemePart } from "./text.ts";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 const EXAMPLE = new URL("../../../examples/embed-clip/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, EXAMPLE)));
 
-/** The files of the project folder, by their paths from it. */
+/** The files of the host, by their names. */
 const files = new Map<string, Uint8Array>([
   ["clips/demo.mp4", example("clips/demo.mp4")],
   ["samples/tone.wav", example("samples/tone.wav")],
@@ -33,7 +36,8 @@ const files = new Map<string, Uint8Array>([
 
 const host: Host = {
   frames: v8Frames,
-  name: (file) => path.basename(file),
+  // A frame's file is an absolute path; a file of `files` keeps its name.
+  name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
   media: (file) => {
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
@@ -41,17 +45,20 @@ const host: Host = {
   },
 };
 
+/** The imported file `name` of the host. */
+const file = fileAsset;
+
 /** The rows of a say and an embed of the file `given`. */
-const clipRows = (given: string, options?: { image: string }) => () => [
+const clipRows = (given: string, image?: string) => () => [
   paragraph(),
   say`A clip plays.`,
-  embed`a clip`(given, options),
+  embed`a clip`(file(given), image === undefined ? undefined : { image: file(image) }),
 ];
 
 /** Reads a one-chapter project with these rows: its diagnostics as `severity line: message`. */
 function diagnostics(rows: () => Row[]): string[] {
-  const chapter = defineChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);
 }
@@ -61,74 +68,64 @@ test("a clip after a say is read with its length, and a sound with a picture or 
     diagnostics(() => [
       paragraph(),
       say`A video plays.`,
-      embed`a test pattern`("clips/demo.mp4"),
+      embed`a test pattern`(file("clips/demo.mp4")),
       say`A sound plays over a picture.`,
-      embed`a green picture`("samples/tone.wav", { image: "samples/tone.png" }),
+      embed`a green picture`(file("samples/tone.wav"), { image: file("samples/tone.png") }),
     ]),
   ).toEqual([]);
 });
 
-test("a file that is not in the project folder, or that is not a clip, is an error at the embed line", () => {
+test("a file that is missing, or that is not a clip, is an error at the embed line", () => {
   expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: no file "clips/missing.mp4" (looked for clips/missing.mp4: a path starts at the folder of the file that has the call)",
-    ]
-  `);
-  expect(diagnostics(clipRows("../outside.mp4"))).toMatchInlineSnapshot(`
-    [
-      "error 48: embed: "../outside.mp4" leaves its owner root, the root folder",
-    ]
-  `);
-  expect(diagnostics(clipRows("https://example.com/a.mp4"))).toMatchInlineSnapshot(`
-    [
-      "error 48: embed: "https://example.com/a.mp4" is a URL: aula plays files of the project and of its packages",
+      "error 55: embed: no file "clips/missing.mp4"",
     ]
   `);
   expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "notes.txt" is not a file that aula loads (notes.txt)",
+      "error 55: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
-  expect(diagnostics(clipRows("clips/demo.mp4", { image: "samples/tone.png" }))).toMatchInlineSnapshot(`
+  expect(diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
+      "error 55: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
     ]
   `);
   expect(diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 55: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
 });
 
 test("an embed with no say before it, or a second embed after one say, is an error", () => {
-  expect(diagnostics(() => [paragraph(), embed`a clip`("clips/demo.mp4"), say`Late.`])).toMatchInlineSnapshot(`
+  expect(diagnostics(() => [paragraph(), embed`a clip`(file("clips/demo.mp4")), say`Late.`])).toMatchInlineSnapshot(`
     [
-      "error 105: embed: called before the first say of its paragraph",
+      "error 102: embed: called before the first say of its paragraph",
     ]
   `);
   expect(
     diagnostics(() => [
       paragraph(),
       say`A clip plays.`,
-      embed`a clip`("clips/demo.mp4"),
-      embed`a clip again`("clips/demo.mp4"),
+      embed`a clip`(file("clips/demo.mp4")),
+      embed`a clip again`(file("clips/demo.mp4")),
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 115: embed: the say above already has an embed",
+      "error 112: embed: the say above already has an embed",
     ]
   `);
   expect(
     diagnostics(() => [
       paragraph(),
       say`A clip plays.`,
-      embed`a clip`("clips/demo.mp4"),
+      embed`a clip`(file("clips/demo.mp4")),
       show`a note``25%`(() => undefined),
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 127: show: the say above has an embed",
+      "error 124: show: the say above has an embed",
     ]
   `);
 });

@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -74,9 +74,9 @@ function frame(step: number): { group: m.Mobject; outline: m.Mobject; picture: m
 /** The center of the first square of a still's picture. */
 const anchor = (p: m.Mobject): m.Point => (p.submobjects[0] ?? p).getCenter();
 
-export default defineChapter({
+export default AulaChapter({
   id: "moves-become-pictures",
-  heading: "Moves become pictures",
+  heading: say`Moves become pictures`,
   metaphor:
     "the socket and the plug: each empty socket of the row column gets an amber plug, a move function, and the violet engine turns the plugged column into a strip of frames.",
   camera: "push-in",
@@ -127,7 +127,7 @@ export default defineChapter({
 
     return [
       paragraph`after the text passes, one animator for each chapter gives each open move a function, drawn with m.`({
-        sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
+        sources: ["packages/aula-method/METHOD.md", "README.md", "examples/first-video/double-the-side.ts"],
       }),
       say`Now the animators start. Each chapter gets one, and they all work in parallel.`,
       show`three row columns with empty sockets stand side by side, each with an animator figure under it``25%`((s) => {
@@ -147,7 +147,7 @@ export default defineChapter({
       }),
 
       paragraph`a move function draws only what its note says, and changes no words.`({
-        sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
+        sources: ["packages/aula-method/METHOD.md", "README.md", "examples/first-video/double-the-side.ts"],
       }),
       say`This function makes three squares grow. It draws only what its note says, and changes no words.`,
       show`the columns move aside, and a code panel opens with one finished show row of the first example: its note and its function``25%`(
@@ -208,7 +208,7 @@ export default defineChapter({
 
       paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound.`({
         sources: [
-          "packages/aula-method/SKILL.md",
+          "packages/aula-method/METHOD.md",
           "packages/aula-method/REVIEW.md",
           "packages/aula-cli-src/src/commands.ts",
         ],
@@ -240,7 +240,7 @@ export default defineChapter({
       paragraph`a blocking finding goes back to the animator; then one polish round fixes small defects, and it does not block.`(
         {
           sources: [
-            "packages/aula-method/SKILL.md",
+            "packages/aula-method/METHOD.md",
             "packages/aula-method/REVIEW.md",
             "packages/aula-cli-src/src/commands.ts",
           ],

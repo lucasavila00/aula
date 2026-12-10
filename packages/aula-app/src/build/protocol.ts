@@ -8,7 +8,7 @@
 import type { Either } from "@beff/aula-core/errors";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import type { BuildState, BuiltChapter, Place, Video, VoiceChoice } from "@beff/aula-project";
+import type { BuildState, BuiltChapter, Place, Tuning, Video, VoiceChoice } from "@beff/aula-video";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula-core/text` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
@@ -43,12 +43,22 @@ export type ToBuild =
    * watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; place: Place }
+  /** The player plays now, or not (#1172): the build limits its requests to the narrator only
+   * while it plays. */
+  | { kind: "playing"; playing: boolean }
   /** The files changed, with the player at `place` of its timeline: the build starts its loop
    * there. */
   | { kind: "refresh"; place: Place }
   /** The player's setting of the voice changed, with the player at `place`: the build makes the
    * video again with the new effective voice, from there (#934). */
   | { kind: "voices"; voices: VoiceChoice; place: Place }
+  /** The rate of the player's sound (its first play): the build mixes each chapter at it. */
+  | { kind: "rate"; rate: number }
+  /** The speed of the player (#1151): the build mixes each chapter at it. */
+  | { kind: "speed"; speed: number }
+  /** The player's pauses and mix changed, with the player at `place` (#1115): the build makes the
+   * video again with them, from there. */
+  | { kind: "tune"; tuning: Tuning; place: Place }
   | { kind: "files"; id: number; answer: FilesAnswer };
 
 /** The state of a build without its chapters (they come apart, only when they change) and without

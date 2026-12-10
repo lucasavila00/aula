@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -39,9 +39,9 @@ function witTag(center: m.Point, vertical: boolean): m.Mobject {
 /** A height of the boxes' middle row, `dy` above it. */
 const y = (dy: number): number => -0.5 + dy;
 
-export default defineChapter({
+export default AulaChapter({
   id: "two-components",
-  heading: "Two components",
+  heading: say`Two components`,
   metaphor:
     "two sealed boxes, the violet engine and the blue renderer, each with a WIT tag on its edge as the only door; calls go in and out only through that door.",
   camera: "push-in",
@@ -60,7 +60,8 @@ export default defineChapter({
     // The callback: a call that starts in the engine, over the door, down to the host.
     const callback = m.VGroup(
       m
-        .Polyline([
+        .VMobject()
+        .setPointsAsCorners([
           [engineDoor.left() - 0.08, engineDoor.top()],
           [engineDoor.left() - 0.08, 1.4],
           [host.getCenter()[0], 1.4],
@@ -74,7 +75,8 @@ export default defineChapter({
     const rx = 4.0;
     const toRenderer = m.VGroup(
       m
-        .Polyline([
+        .VMobject()
+        .setPointsAsCorners([
           [host.getCenter()[0] + 0.2, host.bottom()],
           [host.getCenter()[0] + 0.2, under],
           [rx - 0.25, under],
@@ -84,7 +86,8 @@ export default defineChapter({
     );
     const fromRenderer = m.VGroup(
       m
-        .Polyline([
+        .VMobject()
+        .setPointsAsCorners([
           [rx + 0.25, rendererDoor.bottom()],
           [rx + 0.25, under - 0.35],
           [host.getCenter()[0] - 0.2, under - 0.35],
@@ -117,7 +120,8 @@ export default defineChapter({
     // The panic report is a call out: it takes the path of the callback, over the door, down to the host.
     const report = m.VGroup(
       m
-        .Polyline([
+        .VMobject()
+        .setPointsAsCorners([
           [engineDoor.left() - 0.08, engineDoor.top()],
           [engineDoor.left() - 0.08, 1.4],
           [host.getCenter()[0], 1.4],

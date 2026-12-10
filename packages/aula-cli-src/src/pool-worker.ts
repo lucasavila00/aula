@@ -4,7 +4,8 @@
 // pool. Each task gets `TaskCapabilities`: the files, the log, the narrator of this worker
 // (a narrator for each voice, loaded on its first cue) and ffmpeg. It has no pool: `run` in this thread throws
 // `task-in-task` (its `workerData` has `POOL_WORKER_MARK`). The compiled core modules of the engine
-// come from the main thread (`workerData.engine`), so the engine is not compiled again.
+// come from the main thread (`workerData.engine`), so the engine is not compiled again. It runs at
+// nice 10 (`LOW_PRIORITY`, #1221): on Linux nice is per thread.
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -16,7 +17,7 @@ import { Capabilities } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
 import { assetCache } from "@beff/aula-narration/node";
 import { useEngineModules } from "@beff/aula-core/run";
-import { type ParentMessage, serveTasks, transferables, type WorkerMessage } from "@beff/aula-project/pool";
+import { type ParentMessage, serveTasks, transferables, type WorkerMessage } from "@beff/aula-video/pool";
 
 import type {
   FfmpegCapability,
@@ -27,6 +28,9 @@ import type {
 } from "./capabilities.ts";
 import { createNarrators } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
+import { LOW_PRIORITY } from "./pool-node.ts";
+
+if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 
 const base = Capabilities.create<FsCapability | LogCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },

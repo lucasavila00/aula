@@ -311,15 +311,21 @@ function body(part: string, name: Formula): string {
 
 const cache = new Map<string, Glyph[][]>();
 
-/** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine.
- * Tex reads the parts as text-mode LaTeX, MathTex as math. A formula that does not parse throws
- * a AulaError that names the part. */
-export function texGlyphs(name: Formula, parts: readonly string[], separator: string, fontSize: number): Glyph[][] {
+/** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
+ * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
+ * A formula that does not parse throws a AulaError that names the part. */
+export function texGlyphs(
+  name: Formula,
+  parts: readonly string[],
+  separators: readonly string[],
+  fontSize: number,
+): Glyph[][] {
   // The text parts depend on the fonts of the project that runs.
-  const key = JSON.stringify([name, parts, separator, fontSize, String(engine.fontsId())]);
+  const key = JSON.stringify([name, parts, separators, fontSize, String(engine.fontsId())]);
   const known = cache.get(key);
   if (known !== undefined) return known;
-  const root = parse(parts.map((p, i) => `\\class{aula-${String(i)}}{${body(p, name)}}`).join(separator), name);
+  const after = (i: number): string => separators[i] ?? "";
+  const root = parse(parts.map((p, i) => `\\class{aula-${String(i)}}{${body(p, name)}}${after(i)}`).join(""), name);
   if (root._tag === "Left") {
     // Name the part that does not parse alone, if one does not.
     for (const [i, p] of parts.entries()) {
@@ -328,7 +334,7 @@ export function texGlyphs(name: Formula, parts: readonly string[], separator: st
       const which = parts.length > 1 ? `part ${String(i)}, ` : "";
       fail(name, `${which}"${p}", does not parse: ${alone.left}`);
     }
-    fail(name, `"${parts.join(separator)}" does not parse: ${root.left}`);
+    fail(name, `"${parts.map((p, i) => p + after(i)).join("")}" does not parse: ${root.left}`);
   }
   const s = fontSize * UNITS_PER_EM_PER_SIZE * 0.001;
   // MathJax's SVG is y down (its root group flips the font's y up): flip it back.

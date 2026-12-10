@@ -1,8 +1,8 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "bad-latex",
-  heading: "Bad LaTeX",
+  heading: say`Bad LaTeX`,
   metaphor: "a formula",
   camera: "off",
   rows: () => [

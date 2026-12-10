@@ -9,11 +9,15 @@
 // - `<video>/index.html` for each video (#904), where `<video>` is the id of the video: the same
 //   page, with a `<base href>` at the site root (`../`, or the `--base` path), the video's title
 //   and its Open Graph tags. The app opens the video of its URL (aula-app's route.ts).
-// - `bundle.json`: a `SiteBundleJson` of @beff/aula-project: the canonical `WorkspaceBundle`, the
+// - `<video>/article/index.html` for each video whose theme has `page.article` (#1261): the
+//   article, a static page with the style sheet of the app (`staticViewPage` of @beff/aula-video).
+// - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
-// - `media/`: only the static media files (clips, pictures and fonts) of the folder and of the
-//   packages that it imports, never `.ts` sources or other files.
+// - `media/`: only the files that the code imports for its scenes (clips, pictures and fonts:
+//   `import logo from "./logo.svg"`), the inputs of the bundle with an extension of
+//   `ASSET_EXTENSIONS`, never `.ts` sources or other files. Each file has one name (#1072), so
+//   `media` is a sorted list with no duplicates, and each file is written one time.
 // - `aula-assets/<sha256>/<file>`, only with `--copy-assets`: the files of the voices and the stems
 //   of the music beds of the projects (`projectFiles`), from the CLI's asset cache.
 //
@@ -28,10 +32,21 @@ import type { Capabilities } from "@beff/diy";
 import { type Either, fault } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
-import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
+import { isAssetFile } from "@beff/aula-core/asset";
+import { loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import { packageAssets } from "@beff/aula-bundle/assets";
-import { type LocalProject, pageTitle, type SiteBundleJson, type Video, wrongArgument } from "@beff/aula-project";
+import {
+  articleHtml,
+  escapeHtml,
+  listedVideo,
+  type LocalVideo,
+  pageTitle,
+  Problems,
+  type SiteBundleJson,
+  staticViewPage,
+  type Video,
+  wrongArgument,
+} from "@beff/aula-video";
 
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
@@ -55,7 +70,7 @@ export type SiteFiles = ReadonlyMap<string, () => Promise<Uint8Array>>;
  * of its code. */
 export type Resolved = Either<
   Diagnostic[],
-  { title: string; projects: LocalProject[]; bundle: WorkspaceBundle; inputs: readonly string[] }
+  { title: string; projects: LocalVideo[]; bundle: WorkspaceBundle; inputs: readonly string[] }
 >;
 
 /** How `siteFiles` makes a site: its base path (null: none), where the page loads the hosted files
@@ -71,9 +86,9 @@ export interface SiteFilesOptions {
 const PAGE = new URL("web/site/", PACKAGE);
 const PAGE_FOLDER = fileURLToPath(PAGE);
 
-/** The content type of the file at `file` (a path of a site), from @beff/aula-project: the one
+/** The content type of the file at `file` (a path of a site), from @beff/aula-video: the one
  * extension table of the site and the web app. */
-export { contentType } from "@beff/aula-project";
+export { contentType } from "@beff/aula-video";
 
 /** What the command writes in the output folder, and what older versions wrote there (`tree`,
  * `tree.json`, `music/` and the weight files `aula-voice-<hash>.avw`): it removes them before
@@ -91,13 +106,6 @@ const WRITTEN = [
 ];
 
 const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
-
-/** Static media file extensions that `embed` clips and `m.Image` pictures accept. Font files are
- * found by their first bytes, as the engine reads them (`fontFileProblem`). */
-const MEDIA_FILE = /\.(mp4|webm|wav|mp3|png|jpe?g|webp|gif|svg)$/i;
-
-const escapeHtml = (text: string): string =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 /** `html` with the title `title` and, with a base path, `<base href>`. */
 function setTitle(html: string, title: string, base: string | null): string {
@@ -154,7 +162,7 @@ export function videoHtml(
 }
 
 /** The text of the first paragraph of `project`, or null when it has none. */
-function firstParagraph(project: LocalProject): string | null {
+function firstParagraph(project: LocalVideo): string | null {
   const script = project.script();
   if (script._tag === "Left") return null;
   for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
@@ -175,21 +183,39 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The static media files of `folder`, the folder of the root `index.ts`, as sorted
- * workspace-relative paths. */
-async function mediaFiles(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
-  await loadEngine();
-  const media: string[] = [];
-  for (const file of await walk(capabilities, folder)) {
-    if (MEDIA_FILE.test(file)) media.push(file);
-    else if (fontFileProblem(await capabilities.fs.readFile(path.join(folder, file))) === undefined) media.push(file);
-  }
-  return media.toSorted();
-}
+/** The style sheets of the page `html`: the `href` of each, from the site root. */
+const stylesOf = (html: string): string[] =>
+  [...html.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].flatMap(([, href]) =>
+    href === undefined ? [] : [href],
+  );
 
-/** The `videos` list of `bundle.json` from loaded projects (drafts already filtered). */
-const videosOf = (projects: readonly LocalProject[]): Video[] =>
-  projects.map(({ id, title, sections }) => ({ id, title, sections: [...sections] }));
+/** `<video>/article/index.html` of the video at `index` of `projects` (#1261) of the site with
+ * the title `siteTitle`, with the base path `base` (null: `../../`). The text of a chapter that the engine cannot read stops it with the
+ * diagnostics. */
+function articlePage(
+  html: string,
+  siteTitle: string,
+  projects: readonly LocalVideo[],
+  index: number,
+  base: string | null,
+): string {
+  const project = projects[index];
+  if (project === undefined) return fault(`no video ${String(index)}`);
+  const texts = project.texts();
+  if (texts._tag === "Left") throw new Problems(texts.left);
+  return staticViewPage({
+    videos: projects.map(listedVideo),
+    index,
+    view: "article",
+    site: siteTitle,
+    chapters: project.titles,
+    mode: project.mode,
+    page: project.page,
+    styles: stylesOf(html),
+    base: base ?? "../../",
+    content: articleHtml(project.title, texts.right),
+  });
+}
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
@@ -236,19 +262,25 @@ export async function siteFiles(
   }
   const { projects, bundle, inputs } = resolved.right;
   const tree = nodeTree(capabilities, folder);
-  // Each file of the folder of `index.ts` is its own; the packages that it imports have theirs.
-  const kits = await packageAssets(tree, inputs, [""]);
-  const media = [...(await mediaFiles(capabilities, folder)), ...kits.flatMap((k) => k.files)];
+  // The imported files of the scenes, by their paths in the bundle: a file of a package out of the
+  // folder is `node_modules/<name>/…`. Each file has one name, so the site writes it one time
+  // (#1072).
+  const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
   const json: SiteBundleJson = {
     _tag: "Right",
-    right: { ...bundle, title, videos: videosOf(projects), media },
+    right: { ...bundle, title, videos: projects.map(listedVideo), media },
   };
   files.set("bundle.json", text(JSON.stringify(json)));
   for (const project of projects) {
     const html = videoHtml(built, title, { title: project.title, description: firstParagraph(project) }, options.base);
     files.set(`${project.id}/index.html`, text(html));
   }
-  // A file of a package (`node_modules/<name>/…`) is read where the tree finds the package.
+  for (const [at, project] of projects.entries()) {
+    if (!project.page.article) continue;
+    files.set(`${project.id}/article/index.html`, () => text(articlePage(built, title, projects, at, options.base))());
+  }
+  // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
+  // the package.
   for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file)));
   if (options.copyAssets) {
     // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
@@ -276,11 +308,22 @@ async function olderVideos(capabilities: Capabilities<FsCapability>, out: string
     .filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
 }
 
-/** True when `inner` is `outer` or a file or folder inside it (a file named `..x` is inside). */
-export const inside = (outer: string, inner: string): boolean => {
+/** Removes the folder `folder` when it is empty: a folder with other files stays. */
+async function removeEmpty(capabilities: Capabilities<FsCapability>, folder: string): Promise<void> {
+  if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) return;
+  if ((await capabilities.fs.readdir(folder)).length === 0) await capabilities.fs.rm(folder, { recursive: true });
+}
+
+/** `inner` from `outer` (`.` for the folder itself), or null when `inner` is not in `outer`:
+ * a file named `..x` is in it. The one inside-folder check of `aula site` and `aula web`. */
+export function within(outer: string, inner: string): string | null {
   const relative = path.relative(outer, inner);
-  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
-};
+  if (relative === "") return ".";
+  return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? null : relative;
+}
+
+/** True when `inner` is `outer` or a file or folder inside it (a file named `..x` is inside). */
+export const inside = (outer: string, inner: string): boolean => within(outer, inner) !== null;
 
 /** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. */
 export async function site(
@@ -314,10 +357,9 @@ export async function site(
   for (const name of await olderVideos(capabilities, out)) {
     const older = path.join(out, name);
     await capabilities.fs.rm(path.join(older, "index.html"), { force: true });
-    // Only an empty folder goes: a folder with other files stays.
-    if (capabilities.fs.existsSync(older) && (await capabilities.fs.stat(older)).isDirectory()) {
-      if ((await capabilities.fs.readdir(older)).length === 0) await capabilities.fs.rm(older, { recursive: true });
-    }
+    await capabilities.fs.rm(path.join(older, "article", "index.html"), { force: true });
+    await removeEmpty(capabilities, path.join(older, "article"));
+    await removeEmpty(capabilities, older);
   }
   for (const name of WRITTEN) await capabilities.fs.rm(path.join(out, name), { recursive: true, force: true });
   for (const entry of await capabilities.fs.readdir(out, { withFileTypes: true })) {

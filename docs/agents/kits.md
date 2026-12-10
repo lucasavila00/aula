@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette, a `theme` and a `lexicon`. aula ships no kit: each repository writes its own. [`example-kit`](../../packages/example-kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette and a `theme` (a part of a theme, with its lexicon). aula ships no kit: each repository writes its own. [`example-kit`](../../packages/example-kit) is the reference. It has only what the example videos need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -8,10 +8,9 @@ A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace
 // The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
-// A project gives `theme` to defineProject({ theme }), and spreads `lexicon` into its own:
-// defineProject({ lexicon: { ...lexicon } }).
-export { theme } from "./palette.ts";
-export { lexicon } from "./lexicon.ts";
+// A video or a series gives `theme` (a part of a theme: the colours and the lexicon of the kit) to
+// AulaVideo({ theme }) or AulaSeries({ theme }).
+export { theme } from "./theme.ts";
 ```
 
 ## Components are plain functions
@@ -67,64 +66,52 @@ Names follow Manim: functions and methods are camelCase. A component starts with
 
 ## Components with methods
 
-A component with methods is its group with the methods added: `Object.assign(group, methods)`. It works as a Mobject, and it has the `methods`. TypeScript checks the names. Type the methods with an exported type:
+A component with methods is its group with the methods added: `Object.assign(group, methods)`. It works as a Mobject, and it has the `methods`. TypeScript checks the names. Type the methods with an exported type. A component with ambient motion gives the `ValueTracker`s that its updater reads (here `rate` and `opacity`), and no methods that change the object: a chapter animates the trackers in a move, then removes the object ([Updaters in a move](./chapters.md#updaters-in-a-move)):
 
 ```ts
-/** A stream of dots: the methods of `Stream`. */
+/** A stream of dots: the trackers and methods of `Stream`. */
 export type StreamComponent = m.Mobject & {
   /** The group of dots. */
   mob(): m.Mobject;
-  /** A new speed factor (0 stops the dots in place). */
-  setRate(rate: number): StreamComponent;
-  /** Removes the updater: the dots stay where they are. */
-  stop(): StreamComponent;
+  /** The speed factor that the updater reads (0: the dots stand still). Animate it in a move. */
+  rate: m.ValueTracker;
+  /** The opacity of the dots that the updater reads (0: hidden). Animate it in a move. */
+  opacity: m.ValueTracker;
   /** A stream along `points` that carries `share` of this one's flow: that share of the
-   * dots, at the same speed. */
+   * dots, at the same speed, with its own trackers. */
   branch(points: m.Point[], share: number): StreamComponent;
-  /** Stops and makes invisible (safe to leave in the chapter). */
-  hide(): StreamComponent;
 };
 
 /** Dots flowing continuously along a polyline while the chapter plays or holds. They fade in
- * and out at the ends. Methods: mob(), setRate(rate) (0 stops the dots in place),
- * stop() (removes the updater; fade the stream out after it), branch(points, share)
- * (a new Stream with that share of the dots), hide() (stops and hides it). */
+ * and out at the ends. The updater runs on the real clock and reads the `rate` and `opacity`
+ * trackers. To stop the stream, animate the trackers and remove it:
+ * `s.play(stream.rate.animate.setValue(0), stream.opacity.animate.setValue(0)); s.remove(stream);`.
+ * `branch(points, share)` gives a new Stream with that share of the dots. */
 export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
   const opts = { ...STREAM, ...given };
   const dots = Array.from({ length: opts.dots }, () => m.Dot(m.ORIGIN, { radius: opts.radius, color }));
   const group = m.VGroup(...dots);
-  const flow: Flow = { path: m.Polyline(...points), color, opts: { ...opts }, phase: 0.0, visible: true };
+  const rate = m.ValueTracker(opts.rate);
+  const opacity = m.ValueTracker(1.0);
+  const flow: Flow = { path: m.VMobject().setPointsAsCorners(points), opts, phase: 0.0, opacity };
   group.addUpdater(
     (g, dt) => {
-      flow.phase = remEuclid(flow.phase + (dt * flow.opts.rate) / flow.opts.period, 1.0);
+      flow.phase = remEuclid(flow.phase + (dt * rate.getValue()) / opts.period, 1.0);
       place(g, flow);
     },
     { callUpdater: true },
   );
-  const self: StreamComponent = Object.assign(group, {
+  return Object.assign(group, {
     mob: () => group,
-    setRate(rate: number) {
-      flow.opts.rate = rate;
-      return self;
-    },
-    stop() {
-      group.clearUpdaters();
-      return self;
-    },
+    rate,
+    opacity,
     branch(along: m.Point[], share: number) {
-      const x = flow.opts.dots * share;
+      const x = opts.dots * share;
       const rounded = x >= 0 ? Math.round(x) : 0; // `as usize` saturates negatives to 0
       const n = Math.max(rounded, 1);
-      return Stream(along, flow.color, { ...flow.opts, dots: n });
-    },
-    hide() {
-      flow.visible = false;
-      group.clearUpdaters();
-      group.setOpacity(0.0);
-      return self;
+      return Stream(along, color, { ...opts, rate: rate.getValue(), dots: n });
     },
   });
-  return self;
 }
 ```
 
@@ -198,9 +185,20 @@ export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 
 The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding has a stable `code` and a message that says the fix: assert on `code`, never on `message`.
 
+### The skills of the method
+
+The framework package `@beff/aula-method` has four skills. They share the steps of [METHOD.md](../../packages/aula-method/METHOD.md) and [its rules](../../packages/aula-method/RULES.md):
+
+- [`aula-video-research`](../../packages/aula-method/skills/aula-video-research/SKILL.md) finds the sources for a video, and saves one file of word-for-word extracts for each source. It writes no script.
+- [`aula-video-new`](../../packages/aula-method/skills/aula-video-new/SKILL.md) makes a new video, from step 0 to step 9, at the effort level of the request.
+- [`aula-video-edit`](../../packages/aula-method/skills/aula-video-edit/SKILL.md) makes the changes that the person asks for in a video that exists, then does only the checks that these changes need.
+- [`aula-video-polish`](../../packages/aula-method/skills/aula-video-polish/SKILL.md) raises the quality of a video that exists, with no specific request.
+
+A project skill names the skill that it wraps, by its name and its path, for example "follow the skill `aula-video-new` (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`)". A project skill for more than one job names each of these skills and says which request goes to which skill. It adds only the rules of the project: refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../examples/skills/example-video/SKILL.md) is a model.
+
 ### The paragraph of the method
 
-The framework package `@beff/aula-method` has one set of editorial rules, with the steps of [its skill](../../packages/aula-method/SKILL.md) and [its rules](../../packages/aula-method/RULES.md). Its `paragraph` is a tag: its text is the mechanism, and it takes the other notes of the paragraph:
+The framework package `@beff/aula-method` has one set of editorial rules, with the steps of [its skills](#the-skills-of-the-method) and [its rules](../../packages/aula-method/RULES.md). Its `paragraph` is a tag: its text is the mechanism, and it takes the other notes of the paragraph:
 
 ```ts
 /** The notes of one paragraph. */
@@ -227,7 +225,7 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 
 ### Add domain checks to the paragraph
 
-A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The method always runs its own checks; the kit's check only adds findings. The method has no settings. The bank example project adds its accounting rule, in [paragraph.ts](../../examples/bank-funding-and-solvency/paragraph.ts):
+A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The method always runs its own checks; the kit's check only adds findings. The method has no settings. The bank example video adds its accounting rule, in [paragraph.ts](../../examples/bank-funding-and-solvency/paragraph.ts):
 
 ```ts
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, the method's
@@ -238,14 +236,14 @@ export function paragraph(strings: TemplateStringsArray): (notes: Omit<Paragraph
 }
 ```
 
-A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, when the chapter is checked, so a test runs `aula check --json` on a small fixture (refer to [Tests](#tests)). It needs no narration.
+A chapter of the bank video writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, when the chapter is checked, so a test runs `aula check --json` on a small fixture (refer to [Tests](#tests)). It needs no narration.
 
 ### Check the sources
 
 A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system. The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
-warning: "notes/court.md": this path is not a file: correct the path or add the file
+warning[method-missing-source]: "notes/court.md": this path is not a file: correct the path or add the file
   --> projects/bank/the-court.ts:56:7
 ```
 
@@ -253,19 +251,44 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The default card, `m.card`, draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each project gives it to `defineProject({ theme })`, or one series gives it to all of its videos (`defineSeries({ theme })`, refer to [API](./api.md#a-series-defineseries)). With no `theme`, a project has the default theme, `m.theme`. Refer to [Getting started](./getting-started.md#make-a-first-project).
+The theme is the house style of a video: what aula draws (`picture`), what the narrator speaks (`narration`), and the captions (`captions`) and the page (`page`) of the player. The content of a video (`id`, `title`, `storyboard`, `chapters`, `draft`, `music`) is not in it.
 
-A kit spreads `m.theme` and gives the colours of its palette. It keeps the default text sizes:
+`m.theme` is the complete default theme. A kit exports a part of a theme (`m.ThemePart`: each group and each field is optional), and a video or a series gives a part as its `theme` (`AulaVideo({ theme })`, `AulaSeries({ theme })`, refer to [API](./api.md#a-series-aulaseries)). The theme of a video is `m.theme`, then the part of each series from the root down, then the part of the video: for each field, the nearest part that gives it wins. Two fields add up: the font files (`picture.fonts`; for one family, weight and style, the nearest file wins) and the words of the lexicon (`narration.lexicon`; for one word, the nearest reading wins).
+
+`example-kit` exports the colours of its palette and its lexicon:
 
 ```ts
-/** The theme of the chrome (title card, chapter card, docked heading): the default theme,
- * `m.theme`, in the colours of this palette. A project gives it to `defineProject({ theme })`. */
-export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: EQUITY, docked: DIM };
+import type { m } from "@beff/aula";
+
+import { lexicon } from "./lexicon.ts";
+import { BG, DIM, EQUITY, INK } from "./palette.ts";
+
+export const theme: m.ThemePart = {
+  picture: { background: BG, heading: INK, accent: EQUITY, docked: DIM },
+  narration: { lexicon },
+};
 ```
+
+A video with a kit and no series gives the part of the kit, or lays its own part over it with `m.mergeTheme(...parts)`, the same rule as a function:
+
+```ts
+export default AulaVideo({
+  id: "voice-phonon",
+  music: false,
+  title: "Another Voice",
+  theme: m.mergeTheme(theme, { narration: { narrator: "phonon/maeve" } }),
+  chapters: [twoVoices],
+});
+```
+
+An unknown group or field, or a value of the wrong kind, is an error at the call (`AulaVideo`, `AulaSeries` or `m.mergeTheme`).
+
+`picture`: what aula draws. The default card, `m.card`, draws the chrome with it: the title card, the chapter cards and the docked heading.
 
 | Field | Default | What it sets |
 | --- | --- | --- |
 | `background` | `#0F1318` | The colour of the frame. |
+| `ink` | `#FFFFFF` | The colour of a text and a shape that gives none: `m.Text`, `m.MathTex`, `m.Tex`, `m.Paragraph`, `m.DecimalNumber`, `m.Line`, `m.Square`, `m.Arrow`, `m.Brace`, `m.Dot`, number lines and axes, and the other mobjects that are white in Manim when no colour is given. A colour given on the call wins. A light `background` needs a dark `ink` (refer to `examples/light-theme`). A colour `"#RRGGBB"`. |
 | `heading` | `#ECE7DC` | The big heading of the card. |
 | `accent` | `#E9B04A` | The kicker and the rule of the card, and the docked chapter number. |
 | `docked` | `#7E8A96` | The docked heading. |
@@ -273,20 +296,35 @@ export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent
 | `kickerSize` | 20 | The font size of the kicker. |
 | `dockedSize` | 24 | The font size of the docked heading. |
 | `numberSize` | 16 | The font size of the docked chapter number. |
-| `headingFont` | the house font | The font of the heading role: the big heading, the docked heading, and each text with `role: "heading"`. |
+| `headingFont` | `"Nunito Sans"` (the house font) | The font of the heading role: the big heading, the docked heading, and each text with `role: "heading"`. |
 | `headingWeight` | 700 | The weight of the heading role: the weight of a heading text that gives none. The font needs a face of it. |
-| `bodyFont` | the house font | The font of the body role: every text that gives no `font` and no other role (the texts of the chapters, the numbers, the labels, the text parts of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). |
+| `bodyFont` | `"Nunito Sans"` | The font of the body role: every text that gives no `font` and no other role (the texts of the chapters, the numbers, the labels, the text parts of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). |
 | `bodyWeight` | 400 | The weight of the body role. |
-| `monoFont` | JetBrains Mono | The font of the mono role: `m.Code`, `\texttt` in `m.Tex`, and `font: "Monospace"`. |
+| `monoFont` | `"JetBrains Mono"` | The font of the mono role: `m.Code`, `\texttt` in `m.Tex`, and `font: "Monospace"`. |
 | `monoWeight` | 400 | The weight of the mono role. |
+| `fonts` | none | The font files: refer to [API](./api.md#fonts). |
+| `card` | `m.card` | The chapter card and the docked heading: refer to [Replace the card](#replace-the-card). |
 
-A theme font is a family of the project's fonts (`defineProject({ fonts })`, refer to [API](./api.md#fonts)) or a built-in family. A kit that has brand fonts exports the font list with the theme, and each project gives both. The font files are in the kit package: refer to [Files of a kit](#files-of-a-kit).
+`narration`: what the narrator speaks, refer to [Narration](./narration.md).
 
-Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
+| Field | Default | What it sets |
+| --- | --- | --- |
+| `narrator` | `"aula/aula"` | The voice of a run that gives none (`--voice`, or the player's setting). |
+| `paragraphPauseSeconds` | 2.0 | The seconds from the last sound of a paragraph to the first sound of the next paragraph: 0 or more. |
+| `sentencePauseSeconds` | 1.0 | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. |
+| `lexicon` | no word | The readings of the words of the domain: refer to [Lexicon](#lexicon). |
+
+`captions` (`on`: `true`; `size`: `"medium"`, one of `"small"`, `"medium"` and `"large"`; `position`: `"bottom"` or `"top"`, for a video with content at the bottom; `colors`: `"white-on-dark"` or `"yellow-on-dark"`, a short list of presets with good contrast) and `page` (`accent`: `{ light: "#0B57D0", dark: "#8AB4F8" }`, the brand colour of the site; `article`: `true`, the article page of the video, [A site](./web.md#a-site)) are the defaults of the player. The player reads `captions`: each field is the video's value of a setting, which a viewer can change ([The settings](./web.md#the-settings)). The page takes `page.accent` in its mode, and the player box takes `picture.background` ([The colours of the page](./web.md#the-colours-of-the-page)). The exported MP4 uses none of them. Each colour of `page` is `"#RRGGBB"`, and needs a contrast of 4.5:1 on the page of its mode (white in the light mode, `#121417` in the dark mode) and on its chosen row: else the call that gives it is an error (`accent-contrast`). A light accent is for the dark mode, a dark accent for the light mode.
+
+`mode` (`"viewer"`, `"light"` or `"dark"`; default `"viewer"`) is the mode of the page of the player ([#1214](https://github.com/lucasavila00/aula/issues/1214)). The page shows in the viewer's mode (the Appearance setting, [The settings](./web.md#the-settings)), so each colour of `page` gives a colour for each mode: `{ light, dark }`. A part can give one mode only (`{ dark: "#8AB4F8" }`): each mode merges on its own, so the other mode keeps the colour of the parts before it. A theme can force a mode (`mode: "light"`): the forced mode wins over the viewer's, the player has no Appearance row, and in that part a plain colour (`accent: "#0B57D0"`) is the colour of the forced mode. A plain colour in a part that forces no mode is an error. The picture does not change with the mode: the colours of `picture` are one colour each, as on YouTube.
+
+A theme font is a family of the font files of the theme or a built-in family. A kit that has brand fonts gives the files and the role fonts in its part. The font files are in the kit package: refer to [Files of a kit](#files-of-a-kit).
+
+Keep one meaning for each colour in all videos. Write the meanings in the palette's doc comment.
 
 ## Lexicon
 
-A kit can export a `lexicon`: the words of its domain that misaki reads badly, each with its reading (refer to [Narration](./narration.md#the-project-lexicon)). A project spreads it into the `lexicon` of `defineProject`, and adds its own words after it. The lexicon applies to each `say`, to the title and to each heading. A key of the project replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
+A kit gives the words of its domain that the voices read badly in the `narration.lexicon` of its part, each with its reading (refer to [Narration](./narration.md#the-video-lexicon)). A video or a series adds its own words in its part: the words add up, and a word of the video replaces the same word of the kit. `example-kit` has the Manim names that the example projects use:
 
 ```ts
 import type { Lexicon } from "@beff/aula";
@@ -302,19 +340,19 @@ export const lexicon: Lexicon = {
 };
 ```
 
-The match is the whole word in the same case, so a plural (`Mobjects`) is a key of its own. Put only words that have one reading in each project of the kit. A word whose reading changes with the context uses `pronounce` in a `say`: a `say` row, or a title or a heading that is a `say`.
+A `say` serves every provider of voices. A reading with `phonemes` for `aula` has a `say` too, for the voices that read text. A plural (`Mobjects`) is a key of its own ([the match](./narration.md#the-video-lexicon)). Put only words that have one reading in each video of the kit.
 
 ## Files of a kit
 
-A kit ships its files in its package: a logo, a picture, a font. It names each file with [`asset`](./api.md#files), and the path starts at the folder of the kit file that has the call. So the file is the same in each project that uses the kit. `examples/kit-logo` has a kit, `logo-kit`, and two projects that use it:
+A kit ships its files in its package: a logo, a picture, a font. It [imports](./api.md#files) each file, and the path starts at the folder of the kit file that has the import. So the file is the same in each video that uses the kit. `examples/kit-logo` has a kit, `logo-kit`, and two videos that use it:
 
 ```ts
 // logo-kit/card.ts
-import { asset, m, type Asset, type ProjectFont } from "@beff/aula";
+import { m, type Asset, type FontFile } from "@beff/aula";
+import LOGO from "./brand/logo.svg";
+import mono from "./fonts/NotoSansMono-Regular.ttf";
 
-const LOGO = asset("./brand/logo.svg");
-
-export const fonts: ProjectFont[] = [{ family: "Logo Mono", path: asset("./fonts/NotoSansMono-Regular.ttf") }];
+const fonts: FontFile[] = [{ family: "Logo Mono", file: mono }];
 
 export const makeCard =
   (o: { logo?: Asset } = {}): m.Card =>
@@ -327,19 +365,21 @@ export const makeCard =
     s.add(logo);
     m.card(s, { ...heading, chrome: (...items) => heading.chrome(logo, ...items) });
   };
+
+export const theme: m.ThemePart = { picture: { bodyFont: "Logo Mono", fonts, card: makeCard() } };
 ```
 
-- A project replaces a file of the kit with a value: the kit takes an optional asset, and the project gives its own, `makeCard({ logo: asset("./brand/logo.svg") })` in its `index.ts`. The path of that asset starts at the project file.
-- A project spreads the fonts of the kit into its own: `fonts: [...fonts]`.
-- `aula site` carries the asset files of each package that the project imports, at `node_modules/<name>/<path>`. `aula web` serves them at the same names.
+- The series of the two videos gives the part of the kit: `theme: m.mergeTheme(exampleKit.theme, logoKit.theme)`.
+- A video replaces a file of the kit with a value: the kit takes an optional asset, and the video imports its own, `import logo from "./brand/logo.svg"` and `theme: { picture: { card: makeCard({ logo }) } }` in its `index.ts`.
+- `aula site` carries each imported file of a kit one time, at the name of the file (refer to [Files](./api.md#files)). A kit in the root folder (a `file:` package that `node_modules` links to) has its real path, `logo-kit/brand/logo.svg`. A kit outside the root has `node_modules/<name>/<path>`. `aula web` serves the files at the same names.
 - A kit on npm lists its asset folders in `files` of its `package.json` (`"files": ["card.ts", "brand", "fonts"]`), so the files are in the package.
 
 ## Replace the card
 
-`m.card` is the default card of every project: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit or a project can give another card to `defineProject({ card })`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
+`m.card` is the default card of every video: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit, a series or a video can give another card in `theme.picture.card`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
 
 ```ts
-import { defineProject, m } from "@beff/aula";
+import { AulaVideo, m } from "@beff/aula";
 
 /** The default card, with the number above the heading. */
 const card: m.Card = (s, heading) => {
@@ -352,16 +392,16 @@ const card: m.Card = (s, heading) => {
   s.play(big.animate.scale(0.45).toCorner(m.UL, { buff: 0.35 }), { runTime: 0.7 });
 };
 
-export default defineProject({ title, music: false, theme, card, chapters: [chapter] });
+export default AulaVideo({ id, title, music: false, theme: m.mergeTheme(theme, { picture: { card } }), chapters: [chapter] });
 ```
 
 The `Heading` has:
 
-- `title`: the heading of the chapter, or the project title on the title card (chapter 0), as written: a `pronounce` word of a title or a heading is its written word, and only the narrator speaks the reading.
+- `title`: the heading of the chapter, or the video title on the title card (chapter 0), as written: a `pronounce` word of a title or a heading is its written word, and only the narrator speaks the reading.
 - `chapter`: the number of the chapter, from 1, or 0 for the title card. `count`: the number of chapters.
-- `theme`: the `theme` of the project.
+- `theme`: the complete theme of the video (`heading.theme.picture` has the colours, the sizes and the fonts).
 - `start` and `end`: the seconds where the speech of the heading starts and ends.
-- `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The camera of the chapter ([Camera modes](./chapters.md#camera-modes)) does not move them. The overlap checks (text–text and text–shape) see them. Each call replaces the list. Call it before the first play that shows them.
+- `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The camera of the chapter ([Camera modes](./chapters.md#camera-modes)) does not move them. The overlap checks (text–text and text–shape) see them. Each call replaces the list. Call it before the first play that shows them.
 
 A card that draws on the title card only tests `heading.chapter === 0`, as the card of [Files of a kit](#files-of-a-kit) does with its logo. A file of a card follows the rule of [Files](./api.md#files): the path starts at the file of the card, not at the chapter that runs.
 
@@ -369,20 +409,22 @@ aula calls the card after the header of each chapter, and on the title card, onl
 
 ## Where a component goes
 
-- A picture that only one project uses stays with that project, as an ordinary module that its chapters import.
-- When a second project needs it, move it to the kit, and call it as `kit.<Name>`. Recurring metaphors are kit components. Do not copy them between chapters.
+- A picture that only one video uses stays with that video, as an ordinary module that its chapters import.
+- When a second video needs it, move it to the kit, and call it as `kit.<Name>`. Recurring metaphors are kit components. Do not copy them between chapters.
 - Kit files import other kit files with a relative path (`./palette.ts`).
 - Kit and chapter edits need no compile step.
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). Point Vitest at `@beff/aula/vitest` so the engine is loaded once before any test constructs a Mobject (`m.Rectangle`, a kit component, …):
+Kit tests use [Vitest](https://vitest.dev). Point Vitest at `@beff/aula/vitest` so the engine is loaded once before any test constructs a Mobject (`m.Rectangle`, a kit component, …), and give it the plugin `aulaFiles()` of `@beff/aula/vite` so an imported file (`import logo from "./brand/logo.svg"`) is an `Asset`, as in `aula check`:
 
 ```ts
 // vitest.config.ts
+import { aulaFiles } from "@beff/aula/vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  plugins: [aulaFiles()],
   test: {
     setupFiles: ["@beff/aula/vitest"],
   },
@@ -423,7 +465,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a paragraph check, run `aula check --json` on a small fixture project in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`. Those tests do not need `@beff/aula/vitest`: the CLI loads the engine.
+To test a paragraph check, run `aula check --json` on a small fixture video in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`. Those tests do not need `@beff/aula/vitest`: the CLI loads the engine.
 
 ```ts
 import { execFileSync } from "node:child_process";
@@ -434,7 +476,7 @@ function check(folder: string) {
   try {
     return JSON.parse(execFileSync("npx", ["aula", "check", folder, "--json"], { encoding: "utf8" }));
   } catch (error) {
-    // `aula check` exits with 1 when the project has an error; the JSON is still on stdout.
+    // `aula check` exits with 1 when the video has an error; the JSON is still on stdout.
     return JSON.parse((error as { stdout: string }).stdout);
   }
 }

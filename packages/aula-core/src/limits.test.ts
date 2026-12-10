@@ -2,19 +2,21 @@
 // limit at the author's call, with its fix, and not a wasm trap. A scene at the limit draws.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
 import type { Row } from "./index.ts";
 import { chapterNarration, narrationScript } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** The line of this file that calls `here`. */
@@ -27,12 +29,12 @@ function here(): number {
  * on a narration where each cue lasts `seconds`: its message, its fix and its line in this
  * file. Undefined when the chapter draws. */
 function firstError(rows: () => Row[], seconds = 1) {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "limits",
     music: false,
-    title: "Limits",
+    title: say`Limits`,
     theme,
-    chapters: [defineChapter({ id: "limits", heading: "Limits", metaphor: "a wall", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", rows })],
   });
   const read = readChapter(project, 1);
   const errors = read.diagnostics.filter((d) => d.severity === "error");
@@ -114,16 +116,16 @@ test("animations nested 100 levels deep play, and one more level is an error at 
 /** `count` points on a straight line across the frame. */
 const points = (count: number): m.Point[] => Array.from({ length: count }, (_, i) => [-6 + (12 * i) / count, 0]);
 
-test("a Polyline of 100 000 curves draws, and one more curve is an error at the call", { timeout: 120_000 }, () => {
-  expect(firstError(() => moving((s) => s.add(m.Polyline(points(100_001)))))).toBeUndefined();
+test("a path of 100 000 curves draws, and one more curve is an error at the call", { timeout: 120_000 }, () => {
+  expect(firstError(() => moving((s) => s.add(m.VMobject().setPointsAsCorners(points(100_001)))))).toBeUndefined();
   let line = 0;
   const found = firstError(() => {
     line = here() + 1;
-    const wave = m.Polyline(points(100_002));
+    const wave = m.VMobject().setPointsAsCorners(points(100_002));
     return moving((s) => s.add(wave));
   });
   expect(found).toEqual({
-    message: "this Polyline has 100 001 curves; the limit is 100 000",
+    message: "this VMobject has 100 001 curves; the limit is 100 000",
     hint: "draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show",
     line,
   });
@@ -147,7 +149,7 @@ test("a move that shows 20 000 shapes draws, and one more shape is an error at t
   );
   expect(found).toEqual({
     message: "this move shows 20 001 shapes at one time; the limit is 20 000",
-    hint: "draw many small marks as one object: one Polyline, or one path with many parts",
+    hint: "draw many small marks as one object: one path (m.VMobject().setPointsAsCorners(points)), or one path with many parts",
     line,
   });
 });
@@ -159,9 +161,12 @@ test("a recording over 1 GiB is an error at the play that goes over", { timeout:
   const found = firstError(
     () =>
       moving((s) => {
-        const curve = m.Polyline(points(25_000)).addUpdater((c) => {
-          c.rotate(0.01);
-        });
+        const curve = m
+          .VMobject()
+          .setPointsAsCorners(points(25_000))
+          .addUpdater((c) => {
+            c.rotate(0.01);
+          });
         s.add(curve);
         line = here() + 1;
         s.wait(20);

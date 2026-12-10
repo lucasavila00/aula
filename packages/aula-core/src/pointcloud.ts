@@ -14,6 +14,7 @@ import {
   PURE_YELLOW,
   TAU,
   WHITE,
+  ink,
   Mobject,
   add,
   mul,
@@ -70,7 +71,7 @@ function arange(start: number, stop: number, step: number): number[] {
 export class PMobjectMobject extends Mobject {
   #strokeWidth = 4;
   /** The colour of new points (Manim `color`). */
-  color: Color = WHITE;
+  color: Color = ink();
 
   override copy(): PMobjectMobject {
     return this.copyCloud(new PMobjectMobject(raw(this).copy()));
@@ -323,7 +324,7 @@ export interface PMobjectOptions {
 
 function makeCloud<T extends PMobjectMobject>(make: (h: RawMobject) => T, opts: PMobjectOptions, width: number): T {
   const c = make(engine.vGroup([]));
-  c.color = opts.color === undefined ? WHITE : rgbaToColor(colorToRgba(opts.color));
+  c.color = opts.color === undefined ? ink() : rgbaToColor(colorToRgba(opts.color));
   return c.setStrokeWidth(opts.strokeWidth ?? width, false);
 }
 
@@ -396,12 +397,10 @@ export function PGroup(...args: (PMobjectMobject | PMobjectOptions)[]): PMobject
 /** A disc of points (Manim `PointCloudDot`): rings every `1 / density` up to `radius`. */
 export class PointCloudDotMobject extends Mobject1DMobject {
   radius = 2;
-  #center: Point = ORIGIN;
   override copy(): PointCloudDotMobject {
     const d = this.copyCloud(new PointCloudDotMobject(raw(this).copy()));
     d.density = this.density;
     d.radius = this.radius;
-    d.#center = this.#center;
     return d;
   }
   /** Makes the points again (Manim `init_points`). */
@@ -416,15 +415,10 @@ export class PointCloudDotMobject extends Mobject1DMobject {
       const n = Math.floor((TAU * (r + e)) / e);
       return Array.from({ length: n }, (_, k): Point => {
         const theta = n === 1 ? 0 : (TAU * k) / (n - 1);
-        return add(this.#center, [r * Math.cos(theta), r * Math.sin(theta)]);
+        return [r * Math.cos(theta), r * Math.sin(theta)];
       });
     });
     return this.addPoints(points);
-  }
-  /** The centre for `generatePoints`. */
-  setGenerationCenter(center: Point): this {
-    this.#center = center;
-    return this;
   }
 }
 

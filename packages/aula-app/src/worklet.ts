@@ -9,6 +9,15 @@
 // - The samples: each chapter has its first sample on the video timeline. The processor adds the
 //   tail of a chapter to the start of the chapters after it, as `join` of mix.rs does: each output
 //   sample is the sample of `aula export`.
+// - The rate: the build mixes the sound at the rate of the audio context (webaudio.ts, #1110), so
+//   the processor writes the samples as they are. Audio at another rate is an error.
+// - The speed (#1151): at speed `k` the audio of each chapter is `1 / k` as long: the build
+//   stretched its speech with the same pitch (crates/aula-engine/src/stretch.rs) and added music
+//   that plays at 1× (#1247). The processor still writes
+//   one sample of the timeline for each output sample, and the position moves `k` video seconds in
+//   each second: a sample of the timeline is `k / rate` video seconds. A new speed is a new
+//   generation, so a change of speed is a cross-fade at the position, as an edit, and a new
+//   segment of the clock.
 // - The limit: the processor never plays a sample at or after the limit. A new spoken cue changes
 //   only the samples from its start, at or after the limit, so the page never changes a sample
 //   that the processor can play. An edit that changes a sample before the limit is a new
@@ -47,11 +56,21 @@ export interface Patch {
 
 /** A message of the page to the processor. Times and positions are in video seconds. */
 export type ToProcessor =
-  /** Audio of generation `generation`, at `rate` samples per second, and the limit. A new
+  /** Audio of generation `generation`, at `rate` samples per second and at speed `speed`, and the
+   * limit. A new generation can have another speed; the same generation has the same speed. A new
    * generation has all its chapters in `chapters`, and its position is the position of the
    * generation before it plus `shift` seconds. The same generation changes the chapters of
    * `chapters` and drops the chapters of `drop`. */
-  | { kind: "audio"; generation: number; rate: number; shift: number; chapters: Patch[]; drop: number[]; limit: number }
+  | {
+      kind: "audio";
+      generation: number;
+      rate: number;
+      speed: number;
+      shift: number;
+      chapters: Patch[];
+      drop: number[];
+      limit: number;
+    }
   /** Plays from video second `at`, with limit `limit`. Command `id` (each command has a new id). */
   | { kind: "play"; id: number; at: number; limit: number }
   /** Stops: the gain falls, then the position stops. */
@@ -60,8 +79,8 @@ export type ToProcessor =
 /** A message of the processor to the page. */
 export type FromProcessor =
   /** From audio time `time`, the position of generation `generation` is `at`, and it moves (or
-   * stops). `id` is the last command that the processor took. */
-  | { kind: "segment"; id: number; generation: number; time: number; at: number; moving: boolean }
+   * stops) `speed` video seconds in each second. `id` is the last command that the processor took. */
+  | { kind: "segment"; id: number; generation: number; time: number; at: number; moving: boolean; speed: number }
   /** The position came to the limit, `at`, while the page wants sound: the sound is 0. */
   | { kind: "stalled"; id: number; generation: number; at: number };
 
@@ -85,14 +104,19 @@ interface Part {
   dropped: boolean;
 }
 
-/** The chapters of one generation, in chapter order, at `rate` samples per second. */
+/** The chapters of one generation, in chapter order, at `rate` samples per second and at speed
+ * `speed`: `perSecond` samples of the timeline for each video second. */
 class Timeline {
   chapters: Part[] = [];
   readonly generation: number;
-  readonly rate: number;
-  constructor(generation: number, rate: number) {
+  readonly speed: number;
+  readonly perSecond: number;
+  constructor(generation: number, rate: number, speed: number) {
+    // A message with no speed would make a clock of NaN: silence, with no error.
+    if (!(speed > 0 && Number.isFinite(speed))) throw new Error(`The sound has no valid speed: ${String(speed)}.`);
     this.generation = generation;
-    this.rate = rate;
+    this.speed = speed;
+    this.perSecond = rate / speed;
   }
 
   /** Sample `i` of the video: the sum of the chapters that have it, in chapter order (`join`). */
@@ -103,15 +127,6 @@ class Timeline {
       if (k >= 0 && k < chapter.samples.length) sum += chapter.samples[k] ?? 0;
     }
     return sum;
-  }
-
-  /** The video at position `pos` (in samples): the sample, or a line between two samples when the
-   * output has another rate. */
-  read(pos: number): number {
-    const i = Math.floor(pos);
-    const a = this.sample(i);
-    const f = pos - i;
-    return f === 0 ? a : a + (this.sample(i + 1) - a) * f;
   }
 
   /** Puts `patch` into its chapter. */
@@ -151,7 +166,7 @@ export class Transport {
   private readonly fade: number;
   /** Output samples of the cross-fade of two generations. */
   private readonly cross: number;
-  private timeline = new Timeline(0, 24_000);
+  private timeline: Timeline;
   private fading: Fading[] = [];
   /** The read position, in samples of the timeline. */
   private pos = 0;
@@ -178,6 +193,7 @@ export class Transport {
     this.out = rate;
     this.fade = Math.max(1, Math.round(FADE * rate));
     this.cross = Math.max(1, Math.round(CROSS * rate));
+    this.timeline = new Timeline(0, rate, 1);
   }
 
   /** Takes a message of the page. Each play gets a segment of the clock with its id, where it
@@ -190,7 +206,7 @@ export class Transport {
       return;
     }
     if (message.kind === "play") {
-      const at = Math.round(message.at * this.timeline.rate);
+      const at = Math.round(message.at * this.timeline.perSecond);
       // The same place (to a sample): no jump, also while the gain falls or rises.
       if (Math.abs(at - this.pos) < 1) {
         this.id = message.id;
@@ -216,16 +232,27 @@ export class Transport {
 
   /** Takes the audio of a message. */
   private audio(message: Extract<ToProcessor, { kind: "audio" }>): void {
-    // A new generation, or the first audio at another rate (the timeline had no audio yet).
-    if (message.generation !== this.timeline.generation || message.rate !== this.timeline.rate) {
+    if (message.rate !== this.out) {
+      throw new Error(
+        `The sound has ${String(message.rate)} samples a second, and the audio context plays ${String(this.out)}.`,
+      );
+    }
+    // A new generation.
+    if (message.generation !== this.timeline.generation) {
       const old = this.timeline;
       // The old generation fades out where it plays, and the new one fades in there.
       if (this.level > 0) {
         this.fading.push({ timeline: old, pos: this.pos, gain: this.level / this.fade, left: this.cross });
       }
-      this.timeline = new Timeline(message.generation, message.rate);
-      this.pos = Math.round((this.pos / old.rate + message.shift) * message.rate);
+      this.timeline = new Timeline(message.generation, message.rate, message.speed);
+      this.pos = Math.round((this.pos / old.perSecond + message.shift) * this.timeline.perSecond);
+      // The clock moves at another speed from here: a new segment says it.
+      if (message.speed !== old.speed) this.jumped = true;
       if (this.jump) this.jump = { ...this.jump, at: this.jump.at + message.shift };
+    } else if (message.speed !== this.timeline.speed) {
+      throw new Error(
+        `Generation ${String(message.generation)} of the sound went from speed ${String(this.timeline.speed)} to ${String(message.speed)}.`,
+      );
     }
     for (const patch of message.chapters) this.timeline.patch(patch);
     for (const index of message.drop) {
@@ -239,7 +266,7 @@ export class Transport {
 
   private setLimit(seconds: number): void {
     this.limitSeconds = seconds;
-    this.limit = Math.round(seconds * this.timeline.rate);
+    this.limit = Math.round(seconds * this.timeline.perSecond);
   }
 
   /** Moves the position to sample `at` of the timeline, with the limit `limit` in seconds. */
@@ -269,18 +296,17 @@ export class Transport {
   /** Fills `output` with the next samples, whose first sample is at sample frame `frame`. */
   render(output: Float32Array, frame: number): void {
     this.clean();
-    const step = this.timeline.rate / this.out;
     for (let i = 0; i < output.length; i++) {
       if (this.jump && this.level === 0) {
         const { at, limit, id } = this.jump;
         this.jump = null;
         this.id = id;
         this.want = true;
-        this.place(Math.round(at * this.timeline.rate), limit);
+        this.place(Math.round(at * this.timeline.perSecond), limit);
       }
       // Output samples to the limit: the gain is never more than they allow, so it is 0 at the
       // limit.
-      const remaining = Math.floor((this.limit - this.pos) / step);
+      const remaining = this.limit - this.pos;
       if (this.want && !this.jump && remaining > 0) {
         // A rise, or a fall that ends at the limit. A limit that came nearer than a fall (it
         // should not) makes a fall at the normal slope.
@@ -288,8 +314,8 @@ export class Transport {
       } else this.level = Math.max(this.level - 1, 0);
       const moving = this.level > 0;
       const stalls = !moving && this.want && !this.jump;
-      // At the limit (less than one step before it, with another output rate): there exactly.
-      const there = stalls && Math.abs(this.limit - this.pos) < step;
+      // At the limit: there exactly.
+      const there = stalls && this.limit === this.pos;
       if (there) this.pos = this.limit;
       if (moving !== this.moving || this.jumped) {
         this.moving = moving;
@@ -299,29 +325,29 @@ export class Transport {
           id: this.id,
           generation: this.timeline.generation,
           time: (frame + i) / this.out,
-          at: there ? this.limitSeconds : this.pos / this.timeline.rate,
+          at: there ? this.limitSeconds : this.pos / this.timeline.perSecond,
           moving,
+          speed: this.timeline.speed,
         });
       }
       let value = 0;
       if (moving) {
-        value = (this.timeline.read(this.pos) * this.level) / this.fade;
-        this.pos += step;
+        value = (this.timeline.sample(this.pos) * this.level) / this.fade;
+        this.pos += 1;
       } else if (stalls && !this.stalled) {
         this.stalled = true;
         this.post({
           kind: "stalled",
           id: this.id,
           generation: this.timeline.generation,
-          at: there ? this.limitSeconds : this.pos / this.timeline.rate,
+          at: there ? this.limitSeconds : this.pos / this.timeline.perSecond,
         });
       }
       if (moving) this.stalled = false;
       for (const fading of this.fading) {
-        const crossStep = fading.timeline.rate / this.out;
         const share = fading.left / this.cross;
-        value = value * (1 - share) + fading.timeline.read(fading.pos) * fading.gain * share;
-        fading.pos += crossStep;
+        value = value * (1 - share) + fading.timeline.sample(fading.pos) * fading.gain * share;
+        fading.pos += 1;
         fading.left--;
       }
       if (this.fading.length > 0) this.fading = this.fading.filter((f) => f.left > 0);

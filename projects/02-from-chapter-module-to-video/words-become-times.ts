@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -171,14 +171,14 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
  * and the page's worker (packages/aula-app/src/narrator/aula-voice-worker.ts) make them, shortened. */
 const SPEAK_CALL = [
   "const model = await aulaVoiceModel(",
-  "  weights,",
+  "  await weights(),",
   ");",
-  "return (words) => speakAulaVoice({ model, phonemize }, words);",
+  "return (words, text) => speakAulaVoice({ model, phonemize }, words, text);",
 ].join("\n");
 
-export default defineChapter({
+export default AulaChapter({
   id: "words-become-times",
-  heading: "Words become times",
+  heading: say`Words become times`,
   metaphor:
     "the time line: a horizontal line where each cue is a green segment of audio with gaps of silence, and each word gets a white tick where it starts.",
   camera: "drift",

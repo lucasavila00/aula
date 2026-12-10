@@ -4,26 +4,28 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, paragraph, readChapter, say, show, type Row } from "./index.ts";
+import { AulaChapter, AulaVideo, paragraph, readChapter, say, show, type Row } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { check, type Theme } from "./text.ts";
+import { check, type ThemePart } from "./text.ts";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 const codesOf = (rows: () => Row[]): string[] => {
-  const chapter = defineChapter({ id: "sparse", heading: "Sparse", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ id: "sparse", music: false, title: "Sparse", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "sparse", music: false, title: say`Sparse`, theme, chapters: [chapter] });
   const text = readChapter(project, 1, { host }).value;
   expect(text).toBeDefined();
   return check(text!).map((d) => d.code ?? "");

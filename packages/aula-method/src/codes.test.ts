@@ -1,31 +1,33 @@
 // Stable codes of the method's paragraph findings (#640 item 4).
 import { expect, test } from "vitest";
-import { checkChapter, defineChapter, defineProject, m, say, show } from "@beff/aula-core";
+import { checkChapter, AulaChapter, AulaVideo, m, say, show } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 
 import { paragraph } from "./index.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 test("a paragraph with no mechanism has code method-no-mechanism", () => {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "a-project",
     music: false,
-    title: "A project",
+    title: say`A project`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "two-squares",
-        heading: "Two squares",
+        heading: say`Two squares`,
         metaphor: "a square",
         camera: "off",
         rows: () => [
@@ -44,15 +46,15 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
 });
 
 test("a missing source path has code method-missing-source", () => {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "a-project",
     music: false,
-    title: "A project",
+    title: say`A project`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "two-squares",
-        heading: "Two squares",
+        heading: say`Two squares`,
         metaphor: "a square",
         camera: "off",
         rows: () => [

@@ -1,4 +1,4 @@
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -47,11 +47,13 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   test.setTimeout(4 * 60_000);
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
   await page.goto("/");
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.locator(".controls .captions")).toHaveAttribute("aria-pressed", "true");
   // Chapter 1, with its words: a caption shows.
+  await chaptersTab(page);
   await main.locator(".chapters button").nth(1).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.locator("main .caption")).toBeVisible({ timeout: 60_000 });
@@ -59,6 +61,21 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   // chapter that the build draws again in the window (its measured length) changes the chapter
   // list, the picture and the time line: real changes, with their layouts.
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  // The controls hide 3 s after the click on the chapter, with a fade of their opacity (a CSS
+  // transition of 150 ms). The headless browser has no GPU compositor, so it runs the fade on the
+  // main thread: a style recalculation on each frame of the fade, with no DOM change. The time
+  // from the click to the window changes with the speed of the machine, so a fade at the start of
+  // the window gave 0 to 6 more style recalculations. The window starts when the controls are
+  // hidden and their fade is done.
+  await expect(page.locator(".player")).toHaveAttribute("data-controls", "hidden", { timeout: 10_000 });
+  await page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map(async (animation) => animation.finished),
+    );
+  });
 
   const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
   await cdp?.send("Performance.enable");
@@ -66,8 +83,10 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     Object.fromEntries(
       ((await cdp?.send("Performance.getMetrics"))?.metrics ?? []).map(({ name, value }) => [name, value]),
     );
-  const before = await metrics();
-  const frames = await page.evaluate(async (ms): Promise<Frames> => {
+  // The test watches the DOM changes from before the first count of the style recalculations to
+  // after the last one. A frame where the page writes in the time between a count and the frames
+  // of the test then has its DOM change in the count, as it has its style recalculation.
+  const stop = await page.evaluateHandle(() => {
     const root = document.querySelector("main");
     const seek = document.querySelector(".seek");
     if (!root || !seek) throw new Error("no player");
@@ -88,40 +107,47 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     const result: Frames = { frames: 0, changed: 0, idleWrites: [], texts: 0, seekWrites: [] };
     let markup = root.outerHTML;
     let texts = `${shown(".time")}\n${shown(".caption")}`;
-    let end = Number.POSITIVE_INFINITY;
-    await new Promise<void>((resolve) => {
-      const frame = (time: number): void => {
-        if (end === Number.POSITIVE_INFINITY) end = time + ms;
-        const records = [...pending, ...observer.takeRecords()];
-        pending = [];
-        const now = root.outerHTML;
-        const nowTexts = `${shown(".time")}\n${shown(".caption")}`;
-        result.frames++;
-        if (records.length > 0) result.changed++;
-        if (records.length > 0 && now === markup)
-          result.idleWrites.push(
-            records
-              .map(
-                (r) =>
-                  `${r.type} ${r.attributeName ?? ""} on ${r.target instanceof Element ? r.target.className : r.target.nodeName}`,
-              )
-              .join(", "),
-          );
-        for (const record of records) {
-          if (record.target === seek && record.attributeName === "style") result.seekWrites.push(record.oldValue ?? "");
-        }
-        if (nowTexts !== texts) result.texts++;
-        markup = now;
-        texts = nowTexts;
-        if (time < end) requestAnimationFrame(frame);
-        else resolve();
-      };
-      requestAnimationFrame(frame);
-    });
-    observer.disconnect();
-    return result;
-  }, WINDOW_MS);
+    // Takes the changes since the last call.
+    const take = (): void => {
+      const records = [...pending, ...observer.takeRecords()];
+      pending = [];
+      const now = root.outerHTML;
+      const nowTexts = `${shown(".time")}\n${shown(".caption")}`;
+      if (records.length > 0) result.changed++;
+      if (records.length > 0 && now === markup)
+        result.idleWrites.push(
+          records
+            .map(
+              (r) =>
+                `${r.type} ${r.attributeName ?? ""} on ${r.target instanceof Element ? r.target.className : r.target.nodeName}`,
+            )
+            .join(", "),
+        );
+      for (const record of records) {
+        if (record.target === seek && record.attributeName === "style") result.seekWrites.push(record.oldValue ?? "");
+      }
+      if (nowTexts !== texts) result.texts++;
+      markup = now;
+      texts = nowTexts;
+    };
+    let request = 0;
+    const frame = (): void => {
+      result.frames++;
+      take();
+      request = requestAnimationFrame(frame);
+    };
+    request = requestAnimationFrame(frame);
+    return (): Frames => {
+      cancelAnimationFrame(request);
+      take();
+      observer.disconnect();
+      return result;
+    };
+  });
+  const before = await metrics();
+  await page.waitForTimeout(WINDOW_MS);
   const after = await metrics();
+  const frames = await stop.evaluate((stopFrames) => stopFrames());
   await expect(main).toHaveAttribute("data-playback", "playing");
   const count = (name: string): number => (after[name] ?? 0) - (before[name] ?? 0);
   const layouts = count("LayoutCount");

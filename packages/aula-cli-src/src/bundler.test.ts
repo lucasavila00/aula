@@ -1,5 +1,5 @@
 // The Node bundler: `await using` stops esbuild at the end of the scope, also after an error.
-// And `nodeTree`: its `diskPath` is the one of @beff/aula-project/node, so `aula site`/`web`
+// And `nodeTree`: its `diskPath` is the one of @beff/aula-video/node, so `aula site`/`web`
 // and `aula export` read the same copy of a nested package.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { diskPath, host } from "@beff/aula-project/node";
+import { diskPath, host } from "@beff/aula-video/node";
 import { expect, test } from "vitest";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";

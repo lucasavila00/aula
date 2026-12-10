@@ -4,13 +4,12 @@
 //! face, in this order:
 //!
 //! 1. the family that the text names (`font`);
-//! 2. else the project's family for the role of the text ([`Role`]: body, heading or mono,
-//!    the theme's `bodyFont`, `headingFont` and `monoFont`);
-//! 3. else the built-in face of the role: the house font for body and heading, JetBrains
-//!    Mono for mono.
+//! 2. else the family of the role of the text ([`Role`]: body, heading or mono, the theme's
+//!    `bodyFont`, `headingFont` and `monoFont`: the house font, the house font and JetBrains
+//!    Mono by default).
 //!
 //! A text that gives no weight has the weight of its role (the theme's `bodyWeight`,
-//! `headingWeight` and `monoWeight`: 400, 700 and 400 when the theme gives none).
+//! `headingWeight` and `monoWeight`: 400, 700 and 400 by default).
 //!
 //! The built-in faces are private to this module: no other code can read them. A face of the
 //! project never falls back to a built-in face: a character that it has no glyph for is
@@ -173,8 +172,9 @@ impl ProjectFace {
 /// The family and the weight of a role.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RoleFont {
-    /// The family; none for the built-in face of the role.
-    pub family: Option<String>,
+    /// The family: a family of the project, a built-in family, or `"Monospace"` (the mono
+    /// role's family).
+    pub family: String,
     /// The weight of a text of the role that gives no weight.
     pub weight: u16,
 }
@@ -193,9 +193,9 @@ pub struct Defaults {
 impl Default for Defaults {
     fn default() -> Self {
         Defaults {
-            body: RoleFont { family: None, weight: NORMAL },
-            heading: RoleFont { family: None, weight: BOLD },
-            mono: RoleFont { family: None, weight: NORMAL },
+            body: RoleFont { family: HOUSE.to_string(), weight: NORMAL },
+            heading: RoleFont { family: HOUSE.to_string(), weight: BOLD },
+            mono: RoleFont { family: MONOSPACE_FONT.to_string(), weight: NORMAL },
         }
     }
 }
@@ -215,8 +215,8 @@ thread_local! {
     static FONTS: RefCell<Fonts> = RefCell::new(Fonts::default());
 }
 
-/// The identity of the fonts that are set now: 0 when the project gives no fonts and no
-/// role font or weight of its own (the fonts outside a run).
+/// The identity of the fonts that are set now: 0 when the project gives no fonts and the
+/// default family and weight of each role (the fonts outside a run).
 pub fn fonts_id() -> u64 {
     FONTS.with(|f| f.borrow().id)
 }
@@ -224,12 +224,12 @@ pub fn fonts_id() -> u64 {
 /// The role of a text: which project family and weight it gets when it names none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Role {
-    /// Every text but the headings and code: the theme's `bodyFont`, else the house font.
+    /// Every text but the headings and code: the theme's `bodyFont`.
     #[default]
     Body,
-    /// The cards and the docked heading: the theme's `headingFont`, else the house font.
+    /// The cards and the docked heading: the theme's `headingFont`.
     Heading,
-    /// `m.Code` and the name `"Monospace"`: the theme's `monoFont`, else JetBrains Mono.
+    /// `m.Code` and the name `"Monospace"`: the theme's `monoFont`.
     Mono,
 }
 
@@ -463,14 +463,14 @@ impl FontError {
     pub fn hint(&self) -> String {
         match self {
             FontError::Family { known, .. } => format!(
-                "use one of these families: {}; give other font files to defineProject({{ fonts }})",
+                "use one of these families: {}; give other font files to AulaVideo({{ fonts }})",
                 known.iter().map(|k| format!("{k:?}")).collect::<Vec<_>>().join(", ")
             ),
             FontError::Face { family, italic: true, .. } => format!(
-                "give the italic file of {family:?} to defineProject({{ fonts }}), or use the slant OBLIQUE for a slanted copy of the upright face"
+                "give the italic file of {family:?} to AulaVideo({{ fonts }}), or use the slant OBLIQUE for a slanted copy of the upright face"
             ),
             FontError::Face { family, .. } => format!(
-                "use a weight that {family:?} has, or give the file of this weight to defineProject({{ fonts }})"
+                "use a weight that {family:?} has, or give the file of this weight to AulaVideo({{ fonts }})"
             ),
         }
     }
@@ -527,15 +527,13 @@ pub fn choose(
         let named_mono = font.is_some_and(|n| is(n, MONOSPACE));
         let weight = weight.unwrap_or(of(if named_mono { Role::Mono } else { role }).weight);
         // The name `"Monospace"`, as a text's font or as a role's family, is the mono role.
-        let mut name = font.map(str::to_string).or_else(|| of(role).family.clone());
-        if name.as_deref().is_some_and(|n| is(n, MONOSPACE)) {
-            name = of(Role::Mono).family.clone().filter(|n| !is(n, MONOSPACE));
-            if name.is_none() {
-                name = Some(MONOSPACE_FONT.to_string());
+        let mut name = font.map_or_else(|| of(role).family.clone(), str::to_string);
+        if is(&name, MONOSPACE) {
+            name = of(Role::Mono).family.clone();
+            if is(&name, MONOSPACE) {
+                name = MONOSPACE_FONT.to_string();
             }
         }
-        let name = name
-            .unwrap_or_else(|| if role == Role::Mono { MONOSPACE_FONT } else { HOUSE }.to_string());
         let faux = if slant == Slant::Upright { 0.0 } else { SLANT };
         if is(&name, HOUSE) {
             let bold = weight >= HOUSE_SEMIBOLD;
@@ -606,14 +604,14 @@ pub(crate) mod tests {
     use super::*;
 
     pub(crate) static SERIF: &[u8] =
-        include_bytes!("../../../examples/project-fonts/fonts/NotoSerif-Regular.ttf");
+        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Regular.ttf");
     /// Noto Serif Bold at 2048 units per em (the other faces have 1000).
     pub(crate) static SERIF_BOLD: &[u8] =
-        include_bytes!("../../../examples/project-fonts/fonts/NotoSerif-Bold.ttf");
+        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Bold.ttf");
     pub(crate) static SERIF_ITALIC: &[u8] =
-        include_bytes!("../../../examples/project-fonts/fonts/NotoSerif-Italic.ttf");
+        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Italic.ttf");
     pub(crate) static SANS_MONO: &[u8] =
-        include_bytes!("../../../examples/project-fonts/fonts/NotoSansMono-Regular.ttf");
+        include_bytes!("../../../examples/video-fonts/fonts/NotoSansMono-Regular.ttf");
     /// JetBrains Mono, the variable file (a `wght` axis from 100 to 800), printable ASCII.
     static VARIABLE: &[u8] = include_bytes!("../fonts/test/JetBrainsMono-Variable-subset.ttf");
 
@@ -633,7 +631,7 @@ pub(crate) mod tests {
 
     /// Sets the fonts of the example project: Serif for body and heading, Mono for mono.
     pub(crate) fn example_fonts() -> Vec<String> {
-        let role = |family: &str, weight| RoleFont { family: Some(family.into()), weight };
+        let role = |family: &str, weight| RoleFont { family: family.into(), weight };
         set_fonts(
             vec![
                 serif(400, false, SERIF),
@@ -715,7 +713,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_body_font_is_the_default() {
-        let body = RoleFont { family: Some("Serif".into()), weight: NORMAL };
+        let body = RoleFont { family: "Serif".into(), weight: NORMAL };
         assert_eq!(
             set_fonts(vec![serif(400, false, SERIF)], Defaults { body, ..Defaults::default() }),
             Vec::<String>::new()
@@ -732,7 +730,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_mono_font_takes_the_place_of_monospace_and_a_named_font_wins() {
-        let mono_role = RoleFont { family: Some("Serif".into()), weight: NORMAL };
+        let mono_role = RoleFont { family: "Serif".into(), weight: NORMAL };
         assert_eq!(
             set_fonts(
                 vec![serif(400, false, SERIF)],
@@ -759,7 +757,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_role_is_a_family_and_a_weight() {
-        let heading = RoleFont { family: Some("Serif".into()), weight: 400 };
+        let heading = RoleFont { family: "Serif".into(), weight: 400 };
         let files = vec![serif(400, false, SERIF)];
         assert_eq!(
             set_fonts(files.clone(), Defaults { heading, ..Defaults::default() }),
@@ -767,7 +765,7 @@ pub(crate) mod tests {
         );
         let card = choose(None, Role::Heading, None, Slant::Upright).ok().unwrap().face;
         assert!(std::ptr::eq(card, upright("Serif", 400).ok().unwrap().face));
-        let bold = RoleFont { family: Some("Serif".into()), weight: BOLD };
+        let bold = RoleFont { family: "Serif".into(), weight: BOLD };
         assert_eq!(
             set_fonts(files, Defaults { heading: bold, ..Defaults::default() }),
             vec![
@@ -776,7 +774,7 @@ pub(crate) mod tests {
         );
         // The role keeps its family: its texts are errors, not the house font.
         assert!(choose(None, Role::Heading, None, Slant::Upright).is_err());
-        let mono_heading = RoleFont { family: Some(MONOSPACE.into()), weight: BOLD };
+        let mono_heading = RoleFont { family: MONOSPACE.into(), weight: BOLD };
         assert_eq!(
             set_fonts(vec![], Defaults { heading: mono_heading, ..Defaults::default() }),
             vec![
@@ -884,7 +882,7 @@ pub(crate) mod tests {
                 at("g.ttf", serif(500, false, cut)),
             ],
             Defaults {
-                body: RoleFont { family: Some("Missing".into()), weight: NORMAL },
+                body: RoleFont { family: "Missing".into(), weight: NORMAL },
                 ..Defaults::default()
             },
         );

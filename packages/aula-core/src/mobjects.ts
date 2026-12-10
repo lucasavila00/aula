@@ -19,7 +19,7 @@ import {
   ORIGIN,
   RIGHT,
   LEFT,
-  Polyline,
+  polyline,
   Tex,
   VGroup,
   ValueTracker,
@@ -172,7 +172,7 @@ export function VectorizedPoint(location: Point = ORIGIN, opts: VectorizedPointO
     strokeWidth = 0,
     ...style
   } = opts;
-  const p = new VectorizedPointMobject(raw(Polyline(location, location)));
+  const p = new VectorizedPointMobject(raw(polyline(location, location)));
   p.artificialWidth = artificialWidth;
   p.artificialHeight = artificialHeight;
   p.setLocation(location).setColor(color);
@@ -228,7 +228,7 @@ function arcLength(m: Mobject): number {
 export function CurvesAsSubmobjects(vmobject: Mobject): CurvesAsSubmobjectsMobject {
   const group = new CurvesAsSubmobjectsMobject(engine.vGroup([]));
   for (const tuple of vmobject.getCubicBezierTuples()) {
-    const part = Polyline(tuple[0], tuple[3]).setPoints(tuple);
+    const part = polyline(tuple[0], tuple[3]).setPoints(tuple);
     part.setFill(vmobject.getFillColor(), { opacity: vmobject.getFillOpacity() });
     part.setStroke(vmobject.getStrokeColor(), {
       width: vmobject.getStrokeWidth(),
@@ -367,7 +367,7 @@ export function Variable(
  * aula returns the text: print it with `console.log`. */
 export function printFamily(mobject: Mobject, nTabs = 0): string {
   const name = mobject.constructor.name;
-  const own = `${"\t".repeat(nTabs)} ${name} ${String(mobject.id())}`;
+  const own = `${"\t".repeat(nTabs)} ${name} ${String(raw(mobject).id())}`;
   return [own, ...mobject.submobjects.map((s) => printFamily(s, nTabs + 1))].join("\n");
 }
 

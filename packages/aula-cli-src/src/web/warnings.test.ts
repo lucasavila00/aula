@@ -11,34 +11,37 @@ import type { Narrator } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
+import { stillClock } from "../fixtures/clock.ts";
 import { check } from "../commands.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** A project with one slow move: a 0.3 s FadeIn on 25% of a long say (~1.5 s). */
 function slowProject() {
-  return defineProject({
+  return AulaVideo({
     id: "slow",
     music: false,
-    title: "Slow",
+    title: say`Slow`,
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "slow",
-        heading: "Slow",
+        heading: say`Slow`,
         metaphor: "a clock",
         camera: "off",
         rows: () => [
@@ -57,6 +60,7 @@ function fakeTiming(words: readonly string[]) {
   return {
     samples: words.length * 300,
     sampleRate: 1000,
+    sentences: null,
     words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
   };
 }
@@ -81,7 +85,8 @@ describe("aula check timing warnings", () => {
     await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-timing-check-"));
     const work = workFolder.path;
     const checkOut: string[] = [];
-    const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+    const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+      clock: stillClock,
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
         out: (line) => void checkOut.push(line),

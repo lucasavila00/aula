@@ -1,4 +1,4 @@
-import { m, defineChapter, paragraph, pronounce, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 
 /** A bar of `width` units, from the left edge of the frame. */
 const bar = (width: number) =>
@@ -8,9 +8,9 @@ const bar = (width: number) =>
     .setStroke(m.WHITE, { width: 0 })
     .moveTo([width / 2 - 3, 0]);
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-voice-that-reads-text",
-  heading: "A voice that reads text",
+  heading: say`A voice that reads text`,
   metaphor: "a bar that grows with the words.",
   camera: "off",
   rows: () => {
@@ -23,7 +23,7 @@ export default defineChapter({
       show`a short blue bar fades in``25%`((s) => {
         s.play(m.FadeIn(short));
       }),
-      say`It says ${pronounce("GB", { say: "gigabytes" })} as words, and aula gives each word its time.`,
+      say`It says ${pronounce("GB", { say: "gigabytes", phonemes: { aula: "ɡˈɪɡəbˌIts" } })} as words, and aula gives each word its time.`,
       show`the bar grows to the full width``50%`((s) => {
         s.play(m.Transform(short, long));
       }),

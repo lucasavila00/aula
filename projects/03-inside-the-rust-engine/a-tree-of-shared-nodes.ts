@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -11,7 +11,7 @@ const ANIM = "crates/aula-core/src/anim.rs";
 const SIBLING = "projects/02-from-chapter-module-to-video/index.ts";
 
 /** The struct line of crates/aula-core/src/mobject.rs. */
-const MOB = "pub struct Mob(Rc<RefCell<Node>>);";
+const MOB = "pub struct Mob(Rc<Shared>);";
 
 /** A small handle tag: a name in a grey outline. */
 function handleTag(name: string, center: m.Point): m.Mobject {
@@ -34,9 +34,9 @@ function slot(name: string, center: m.Point): m.Mobject {
   return m.VGroup(frame, label(name, INK, 18).moveTo(center));
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-tree-of-shared-nodes",
-  heading: "A tree of shared nodes",
+  heading: say`A tree of shared nodes`,
   metaphor:
     "the scene tree: a group node with leaf nodes under it, joined by grey lines, next to the teal box and label that it draws.",
   camera: "push-in",

@@ -41,6 +41,7 @@ export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speec
   const spoken = speeches.map((s) => ({
     samples: s.samples.length,
     starts: starts(s.words),
+    ...(s.sentences === null ? {} : { sentences: Float64Array.from(s.sentences) }),
     ...(s.spoken === undefined ? {} : { words: s.spoken }),
   }));
   const narration = chapterNarration(cues, spoken, rate);
@@ -116,7 +117,12 @@ export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing
   if (timings.some((t) => t.sampleRate !== rate)) throw new Error("the narrator changed its sample rate");
   const spoken = timings.map((t) =>
     t.words
-      ? { samples: t.samples, starts: starts(t.words), ...(t.spoken === undefined ? {} : { words: t.spoken }) }
+      ? {
+          samples: t.samples,
+          starts: starts(t.words),
+          ...(t.sentences === null ? {} : { sentences: Float64Array.from(t.sentences) }),
+          ...(t.spoken === undefined ? {} : { words: t.spoken }),
+        }
       : { samples: t.samples },
   );
   return chapterNarration(cues, spoken, rate);

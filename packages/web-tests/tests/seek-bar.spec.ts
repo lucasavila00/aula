@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { BUFFER } from "../../aula-app/src/playback.ts";
-import { expect, test } from "../test.ts";
+import { expect, test, videosTab } from "../test.ts";
 import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -45,7 +45,9 @@ function gatedNarrator(): void {
       const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
       void window.speechGate().then(() => {
         const sound = new Float32Array(samples);
-        port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
+        port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times, sentences: null }, [
+          sound.buffer,
+        ]);
       });
     });
     port.start();
@@ -179,6 +181,7 @@ const tip = (): Locator => page.locator("main .track .tip");
 const slider = (): Locator => page.getByRole("slider", { name: "Seek" });
 
 test("a slow narrator: playback starts when the ready fill passes the position by the buffer, and the fill grows as the build makes the video", async () => {
+  await videosTab(page);
   const video = page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
   await expect(video).toBeVisible({ timeout: 60_000 });
   // The splash stays while no chapter is drawn: the click goes under it.
@@ -286,7 +289,7 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
   const out = await fresh(false);
   expect(readyFrom((await bar()).parts, out), "the chapter is not ready").toBe(out);
   await hover(out + 0.5, duration);
-  await expect(tip()).toHaveText(/^\d+:\d\d · Not made yet$/);
+  await expect(tip()).toHaveText(/^\d+:\d\d · .+ · Not made yet$/);
   // A seek there waits: the indicator shows, the stripes are on the part that the build makes, the
   // tooltip there names the step, and the slider text says that nothing is ready.
   await seek(out);
@@ -305,21 +308,8 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
       },
       { timeout: 10_000 },
     )
-    .toMatch(/^\d+:\d\d · (Making|Drawing) .+…/);
+    .toMatch(/^\d+:\d\d · .+ · (Making|Drawing) .+…/);
   speakFreely();
   await expect(indicator()).toBeEmpty({ timeout: 30_000 });
   await expect.poll(async () => (await bar()).position, { timeout: 10_000 }).toBeGreaterThan(out + 0.3);
-});
-
-test("while it plays, the tooltip says that a ready place is ready, and the slider text says how far ready sound goes", async () => {
-  const { parts, duration } = await settled();
-  await expect(slider()).toHaveAttribute("aria-valuetext", /^\d+:\d\d of \d+:\d\d, ready to \d+:\d\d$/);
-  const ready = parts.find((part) => part.end - part.start > 1);
-  if (!ready) throw new Error(`no ready part: ${JSON.stringify(parts)}`);
-  await hover((ready.start + ready.end) / 2, duration);
-  await expect(tip()).toBeVisible();
-  await expect(tip()).toHaveText(/^\d+:\d\d · Ready$/);
-  // The pointer leaves the bar: the tooltip goes.
-  await page.mouse.move(0, 0);
-  await expect(tip()).toBeHidden();
 });

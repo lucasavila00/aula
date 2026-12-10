@@ -6,7 +6,7 @@
 // host of the stems (`MUSIC_HOST`, #956). To change the library, change this one object, and add
 // the new stems to the host's list (aula-ost's `stems/files.json`).
 //
-// A project turns the bed on with `defineProject({ music: { seed } })`. The seed picks one take of
+// A project turns the bed on with `AulaVideo({ music: { seed } })`. The seed picks one take of
 // each instrument with a fixed hash (`pickBed`, in the engine). The seed has no other meaning.
 //
 // The engine makes the music of each chapter from the chapter's timeline: it knows where the
@@ -26,17 +26,48 @@ import { placeCues } from "./script.ts";
 /** A file of the stem library: its name in the release, its size and its SHA-256. */
 export type StemFile = AssetFile;
 
-/** One instrument of the library: its takes, its level in decibels (`gainDb`), and its duck
- * under speech and clips in decibels (`duckDb`). These are aula's values, not the values of the
- * release's manifest. The engine adds the same `LEVEL` to every stem, and makes the ramps
- * (crates/aula-engine/src/music.rs). The instruments in the voice band (pulse, piano) are lower
- * and go down more than the bass. */
+/** The name of an instrument of the library. */
+export type InstrumentName = "pulse" | "piano" | "pad" | "bass";
+
+/** One instrument of the library: its takes, and its level in decibels (`gainDb`). This is aula's
+ * value, not the value of the release's manifest. Its duck is in the mix (`MusicMix`). */
 export interface Instrument {
-  name: string;
+  name: InstrumentName;
   gainDb: number;
-  duckDb: number;
   takes: readonly StemFile[];
 }
+
+/** The mix of a bed (#1115): the level of every stem, added to the gain of its instrument
+ * (`levelDb`), the duck of each instrument under speech and clips (`ducksDb`), the duck of every
+ * stem under a card with no speech near it (`cardDuckDb`), all in decibels, and the times of the
+ * duck in seconds: the shortest pause between two spans in which the duck ends (`holdSeconds`),
+ * the start before the speech (`duckLeadSeconds`), the full duck after it
+ * (`releaseDelaySeconds`), and the end (`duckReleaseSeconds`). The engine makes the ramps
+ * (crates/aula-engine/src/music.rs). */
+export interface MusicMix {
+  levelDb: number;
+  ducksDb: Record<InstrumentName, number>;
+  cardDuckDb: number;
+  holdSeconds: number;
+  duckLeadSeconds: number;
+  releaseDelaySeconds: number;
+  duckReleaseSeconds: number;
+}
+
+/** aula's mix: the mix of every video. The values of the engine are the same (`Mix::DEFAULT`).
+ * The instruments in the voice band (pulse, piano) go down more than the bass. Since #1009
+ * aula-voice speaks each sentence in its own calls, and its speech is about 0.4 LU louder: the
+ * bed is 0.4 dB louder too (−12.6 dB), so it stays the same number of LU under the narration. The
+ * player's settings can change the mix while a person watches (#1115). */
+export const MUSIC_MIX: MusicMix = {
+  levelDb: -12.6,
+  ducksDb: { pulse: -14, piano: -12, pad: -11, bass: -6 },
+  cardDuckDb: -6,
+  holdSeconds: 4,
+  duckLeadSeconds: 1,
+  releaseDelaySeconds: 0.5,
+  duckReleaseSeconds: 5,
+};
 
 /** The release of aula-ost with the stems: the source of the host's copies. */
 export const MUSIC_RELEASE = "v0.1.0";
@@ -58,7 +89,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "pulse",
       gainDb: -14,
-      duckDb: -14,
       takes: [
         {
           path: "pulse-0.wav",
@@ -85,7 +115,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "piano",
       gainDb: -9,
-      duckDb: -12,
       takes: [
         {
           path: "piano-0.wav",
@@ -112,7 +141,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "pad",
       gainDb: -12,
-      duckDb: -11,
       takes: [
         {
           path: "pad-0.wav",
@@ -139,7 +167,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "bass",
       gainDb: -12,
-      duckDb: -6,
       takes: [
         {
           path: "bass-0.wav",
@@ -228,8 +255,9 @@ export interface LoadedBed {
   /** The music of chapter `index` of `count` (0 is the title card): the samples of the chapter,
    * and 2 seconds more (the crossfade into the next chapter) when it is not the last. */
   chapter(timeline: ChapterTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
-  /** The mixer of chapter `index` of `count`, with its music. */
-  mixer(timeline: ChapterTimeline, index: number, count: number): ChapterMixer;
+  /** The mixer of chapter `index` of `count`, with its music, which gives the audio at `rate`
+   * samples per second. */
+  mixer(timeline: ChapterTimeline, index: number, count: number, rate: number): ChapterMixer;
 }
 
 export type { MixSound };
@@ -238,8 +266,17 @@ export type { MixSound };
  * `[Symbol.dispose]` frees the music in the engine (`using`): the mixer does not mix after this. */
 export interface ChapterMixer extends Disposable {
   /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place.
-   * It has the samples of the chapter, and 2 seconds more when its music has a tail. */
-  mix(sounds: readonly MixSound[]): Float32Array<ArrayBuffer>;
+   * At another `speed` (the player's speed, #1151; the export is at 1) the sounds are stretched
+   * to `1 / speed` of their length with the same pitch, and the music plays at 1× under them: it
+   * is the music of the chapter's timeline divided by `speed` (#1247). It has the samples of the
+   * chapter (divided by `speed`), and 2 seconds more when its music has a tail. */
+  mix(sounds: readonly MixSound[], speed: number): Float32Array<ArrayBuffer>;
+  /** `mix` in steps: `start` takes the sounds and the speed, each `step` resamples and stretches
+   * up to `samples` samples of the audio and gives how many (fewer when the mix is done), and
+   * `finish` gives the audio. A new `start` drops a mix that is not finished. */
+  start(sounds: readonly MixSound[], speed: number): void;
+  step(samples: number): number;
+  finish(): Float32Array<ArrayBuffer>;
 }
 
 /** The timeline of a chapter that the bed needs: the narration before the waits, the waits of
@@ -275,7 +312,12 @@ export const chapterLength = (timeline: ChapterTimeline): number =>
 /** The engine's mixer as a `ChapterMixer`. */
 function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixer {
   return {
-    mix: (sounds) => new Float32Array(mixer.mix([...sounds])),
+    mix: (sounds, speed) => new Float32Array(mixer.mix([...sounds], speed)),
+    start: (sounds, speed) => {
+      mixer.start([...sounds], speed);
+    },
+    step: (samples) => mixer.step(samples),
+    finish: () => new Float32Array(mixer.finish()),
     [Symbol.dispose]: () => {
       mixer[Symbol.dispose]();
     },
@@ -283,14 +325,19 @@ function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixe
 }
 
 /** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed`, or with no
- * music when `bed` is null. Load the engine first. */
+ * music when `bed` is null. It gives the audio at `rate` samples per second: the export asks for
+ * the rate of the narration, and the web app for the rate of its audio context (#1110). The
+ * sounds that it mixes are at the rate of the narration. Load the engine first. */
 export function chapterMixer(
   bed: LoadedBed | null,
   timeline: ChapterTimeline,
   index: number,
   count: number,
+  rate: number,
 ): ChapterMixer {
-  return bed ? bed.mixer(timeline, index, count) : mixerOf(music.ChapterMix.silent(chapterLength(timeline)));
+  return bed
+    ? bed.mixer(timeline, index, count, rate)
+    : mixerOf(music.ChapterMix.silent(chapterLength(timeline), rate));
 }
 
 /** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
@@ -310,21 +357,23 @@ const chapterOf = (timeline: ChapterTimeline, index: number, count: number): Mus
 });
 
 /** The bed of the stems `stems` (one take of each instrument, in the order of the library), in
- * the engine. Load the engine first. */
-export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
+ * the engine, with the mix `mix` (aula's mix by default). Load the engine first. */
+export function loadMusicBed(stems: readonly Int16Array[], mix: MusicMix = MUSIC_MIX): LoadedBed {
   const { instruments, sampleRate } = MUSIC_LIBRARY;
   if (stems.length !== instruments.length) throw new Error("a music bed has one stem for each instrument");
+  const { ducksDb, ...rest } = mix;
   const bed = music.MusicBed.load(
-    stems.map((samples, i) => ({
-      samples,
-      gainDb: instruments[i]?.gainDb ?? 0,
-      duckDb: instruments[i]?.duckDb ?? 0,
-    })),
+    stems.map((samples, i) => {
+      const instrument = instruments[i];
+      if (!instrument) throw new Error("a music bed has one stem for each instrument");
+      return { samples, gainDb: instrument.gainDb, duckDb: ducksDb[instrument.name] };
+    }),
     sampleRate,
+    rest,
   );
   return {
     chapter: (timeline, index, count) => new Float32Array(bed.chapter(chapterOf(timeline, index, count))),
-    mixer: (timeline, index, count) => mixerOf(bed.mixer(chapterOf(timeline, index, count))),
+    mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(chapterOf(timeline, index, count), rate)),
   };
 }
 

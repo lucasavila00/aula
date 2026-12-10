@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -63,9 +63,9 @@ function pathIcon(i: number, bend = 0): m.Mobject {
  * fill at frame 3. */
 const first = (i: number): Look => ({ dx: 0, bright: i >= 3, bend: 0 });
 
-export default defineChapter({
+export default AulaChapter({
   id: "layers-that-change",
-  heading: "Layers that change",
+  heading: say`Layers that change`,
   metaphor:
     "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node, with amber keyframe dots only where its look changes.",
   camera: "breathe",
@@ -115,7 +115,8 @@ export default defineChapter({
       .setStroke(INK, { width: 2 })
       .moveTo([(col(1) + col(7)) / 2, laneY]);
     const link = m
-      .Polyline([
+      .VMobject()
+      .setPointsAsCorners([
         [col(1) - 0.68, laneY],
         [-3.95, laneY],
         [-3.95, -2.35],

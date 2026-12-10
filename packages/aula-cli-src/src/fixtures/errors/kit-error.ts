@@ -1,10 +1,10 @@
-import { defineChapter, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
 import { thing } from "./thing.ts";
 
-export default defineChapter({
+export default AulaChapter({
   id: "kit-error",
-  heading: "Kit error",
+  heading: say`Kit error`,
   metaphor: "a sheet",
   camera: "off",
   rows: () => [

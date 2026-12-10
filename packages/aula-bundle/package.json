@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./assets": "./src/assets.ts"
+    "./browsers": "./src/browsers.ts"
   },
   "scripts": {
     "prepare": "beff -p beff.json",

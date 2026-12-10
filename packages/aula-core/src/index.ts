@@ -1,37 +1,31 @@
-// `@beff/aula`: a chapter module imports `m` (the Manim-style API, ./manim.ts), `defineChapter`
-// and the rows; a project module imports `defineProject`, and a series module `defineSeries`:
+// `@beff/aula`: a chapter module imports `m` (the Manim-style API, ./manim.ts), `AulaChapter`
+// and the rows; a video module imports `AulaVideo`, and a series module `AulaSeries`:
 //
-//   import { m, defineChapter, paragraph, say, show } from "@beff/aula";
-//   import { defineProject } from "@beff/aula";
+//   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
+//   import { AulaVideo } from "@beff/aula";
 //
 // readChapter, checkChapter and renderChapter run a chapter, as the CLI and the web app do.
 // renderScene runs a Manim construct, with no narration.
 export * as m from "./manim.ts";
-export {
-  defineChapter,
-  defineProject,
-  defineSeries,
-  embed,
-  isProjectDefinition,
-  isSeriesDefinition,
-  seriesVideos,
-  paragraph,
-  pronounce,
-  say,
-  show,
-  tagText,
-} from "./engine.ts";
+export { AulaChapter, embed, isAulaChapter, paragraph, pronounce, say, show, tagText } from "./engine.ts";
+export { AulaSeries, AulaVideo, isAulaSeries, isAulaVideo, seriesVideos } from "./video.ts";
+export type {
+  AulaSeriesFields,
+  AulaVideoFields,
+  AulaVideoFieldsOf,
+  FontFile,
+  Music,
+  SeriesSection,
+  SeriesVideo,
+} from "./video.ts";
 export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
-export { asset } from "./asset.ts";
-export type { Asset, AssetPath } from "./asset.ts";
-export { phonemize } from "./reading.ts";
+export type { Asset } from "./asset.ts";
 export { DEFAULT_VOICE, isVoice, NARRATORS, voices } from "./voices.ts";
-export type { Narrator, NarratorInfo, Voice } from "./voices.ts";
+export type { Narrator, NarratorInfo, Provider, Voice } from "./voices.ts";
 export type {
   Card,
-  ChapterDefinition,
-  ChapterFields,
+  AulaChapterFields,
   ChapterRun,
   CheckedChapter,
   CheckedParagraph,
@@ -44,18 +38,8 @@ export type {
   OpenMove,
   Leaf,
   Pronounce,
-  Reading,
   SceneRun,
   Untimed,
-  ProjectDefinition,
-  ProjectFields,
-  ProjectFieldsOf,
-  ProjectFont,
-  SeriesDefinition,
-  SeriesFields,
-  SeriesSection,
-  SeriesVideo,
-  Music,
   Instant,
   EmbedOptions,
   Row,
@@ -64,5 +48,5 @@ export type {
   Shown,
 } from "./engine.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
-export type { Lexicon } from "./lexicon.ts";
-export type { Theme } from "./theme.ts";
+export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
+export type { ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";

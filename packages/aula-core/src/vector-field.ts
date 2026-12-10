@@ -10,8 +10,7 @@ import {
   FRAME_HEIGHT,
   FRAME_WIDTH,
   Mobject,
-  ORIGIN,
-  Polyline,
+  polyline,
   add,
   easeOutSine,
   linear,
@@ -24,6 +23,7 @@ import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./anima
 import { BLUE_E, GREEN, RED } from "./colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, colorToRgba, interpolateColor, rgbToColor } from "./colors.ts";
 import { partialPoints } from "./curves.ts";
+import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { engine } from "./load.ts";
 import { type ArrowSettings, Vector } from "./geometry.ts";
 import { YELLOW } from "./engine.ts";
@@ -79,27 +79,11 @@ interface Coloring {
 
 /** A vector field: Manim's `VectorField`. It has no picture of its own; it moves mobjects. */
 export class VectorFieldMobject extends Mobject {
-  #c: Coloring = { func: () => ORIGIN, single: undefined, scheme: norm, min: 0, max: 2, colors: [...DEFAULT_COLORS] };
-  #movement: ((m: Mobject, dt: number) => void) | undefined;
+  #c: Coloring;
 
-  /** The field (Manim `func`). */
-  get func(): VectorFunction {
-    return this.#c.func;
-  }
-  /** True when `color` was given (Manim `single_color`). */
-  get singleColor(): boolean {
-    return this.#c.single !== undefined;
-  }
-  override copy(): VectorFieldMobject {
-    return this.copyField(new VectorFieldMobject(raw(this).copy()));
-  }
-  /** Gives `to`, a copy of the node, the field and the colours of this one. */
-  protected copyField<T extends VectorFieldMobject>(to: T): T {
-    to.#c = this.#c;
-    return to;
-  }
-  /** Sets the field and its colours (the constructors call it). */
-  setUp(func: VectorFunction, opts: VectorFieldOptions): this {
+  /** Sets the field and its colours (Manim `VectorField.__init__`). */
+  constructor(handle: RawMobject, func: VectorFunction, opts: VectorFieldOptions) {
+    super(handle);
     const {
       color,
       colorScheme = norm,
@@ -115,7 +99,24 @@ export class VectorFieldMobject extends Mobject {
       max: maxColorSchemeValue,
       colors: colors.map((c) => rgbToColor(colorToRgb(c))),
     };
-    return this;
+  }
+  #movement: ((m: Mobject, dt: number) => void) | undefined;
+
+  /** The field (Manim `func`). */
+  get func(): VectorFunction {
+    return this.#c.func;
+  }
+  /** True when `color` was given (Manim `single_color`). */
+  get singleColor(): boolean {
+    return this.#c.single !== undefined;
+  }
+  override copy(): VectorFieldMobject {
+    return this.copyField(new VectorFieldMobject(raw(this).copy(), this.func, {}));
+  }
+  /** Gives `to`, a copy of the node, the field and the colours of this one. */
+  protected copyField<T extends VectorFieldMobject>(to: T): T {
+    to.#c = this.#c;
+    return to;
   }
   /** The colour of the field at `pos` (Manim `pos_to_color`). */
   posToColor(pos: Point): Color {
@@ -208,7 +209,7 @@ export class VectorFieldMobject extends Mobject {
 /** A vector field with no picture (Manim `VectorField`): `VectorField(func, opts)`. */
 export const VectorField = Object.assign(
   function VectorField(func: VectorFunction, opts: VectorFieldOptions = {}): VectorFieldMobject {
-    return new VectorFieldMobject(engine.vGroup([])).setUp(func, opts);
+    return new VectorFieldMobject(engine.vGroup([]), func, opts);
   },
   { shiftFunc, scaleFunc },
 );
@@ -243,7 +244,7 @@ export class ArrowVectorFieldMobject extends VectorFieldMobject {
   vectorConfig: ArrowSettings = {};
 
   override copy(): ArrowVectorFieldMobject {
-    const c = this.copyField(new ArrowVectorFieldMobject(raw(this).copy()));
+    const c = this.copyField(new ArrowVectorFieldMobject(raw(this).copy(), this.func, {}));
     c.lengthFunc = this.lengthFunc;
     c.vectorConfig = this.vectorConfig;
     return c;
@@ -268,7 +269,7 @@ export class ArrowVectorFieldMobject extends VectorFieldMobject {
 /** Arrows of `func` on a grid (Manim `ArrowVectorField`): `ArrowVectorField(func, { xRange, yRange })`. */
 export function ArrowVectorField(func: VectorFunction, opts: ArrowVectorFieldOptions = {}): ArrowVectorFieldMobject {
   const { xRange, yRange, lengthFunc, opacity = 1, vectorConfig = {}, ...field } = opts;
-  const f = new ArrowVectorFieldMobject(engine.vGroup([])).setUp(func, field);
+  const f = new ArrowVectorFieldMobject(engine.vGroup([]), func, field);
   if (lengthFunc !== undefined) f.lengthFunc = lengthFunc;
   f.vectorConfig = vectorConfig;
   const [xs, ys] = fieldRanges(xRange, yRange);
@@ -339,7 +340,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
     return this.#flow?.flowSpeed;
   }
   override copy(): StreamLinesMobject {
-    const c = this.copyField(new StreamLinesMobject(raw(this).copy()));
+    const c = this.copyField(new StreamLinesMobject(raw(this).copy(), this.func, {}));
     c.virtualTime = this.virtualTime;
     c.#lines = c.submobjects.map((mob, i) => {
       const own = this.#lines[i];
@@ -456,7 +457,7 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
     opacity = 1,
     ...field
   } = opts;
-  const s = new StreamLinesMobject(engine.vGroup([])).setUp(func, field);
+  const s = new StreamLinesMobject(engine.vGroup([]), func, field);
   s.virtualTime = virtualTime;
   const [xs, ys] = fieldRanges(xRange, yRange);
   const noise = noiseFactor ?? step(yRange) / 2;
@@ -488,7 +489,7 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
         const every = Math.max(1, Math.floor(points.length / maxAnchorsPerLine));
         const anchors = points.filter((_, i) => i % every === 0);
         if (anchors.length < 2) continue;
-        const line = Polyline(anchors).setPointsSmoothly(anchors);
+        const line = polyline(anchors).setPointsSmoothly(anchors);
         const middle = anchors[Math.floor(anchors.length / 2)] ?? start;
         line.setStroke(s.posToColor(middle), { width: strokeWidth, opacity });
         s.addLine(line, steps * dt);

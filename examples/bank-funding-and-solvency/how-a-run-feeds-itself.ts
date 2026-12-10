@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
@@ -68,9 +68,9 @@ const rivalPipes = (sheet: kit.BalanceSheet, boxes: m.Mobject[], width: number, 
     ),
   );
 
-export default defineChapter({
+export default AulaChapter({
   id: "how-a-run-feeds-itself",
-  heading: "How a run feeds itself",
+  heading: say`How a run feeds itself`,
   metaphor:
     "a bank's two-column balance sheet with its funders tied on: large depositor figures roped to deposit slabs, rival banks piped into the right column, and a market box beside the loans where forced sales happen. Every funder who leaves detaches its slab and takes the same amount of cash. The sheet carries the Credit Suisse tag only where the narration speaks about Credit Suisse (cues 1, 4, 5, 6); the general mechanism (cues 2 and 3) plays on the same sheet untagged.",
   camera: "breathe",
@@ -456,8 +456,6 @@ export default defineChapter({
       say`A strong capital figure does not settle this. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
       show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the rival boxes return without their names; the cushion is thick``25%`(
         (s) => {
-          flow.hide();
-          s.remove(flow);
           for (const [key, block] of gone) {
             sheet.attach(key, block);
           }
@@ -483,12 +481,15 @@ export default defineChapter({
           const oldRope = need(ropes, "_r1");
           s.play(
             m.FadeOut(feed),
+            flow.rate.animate.setValue(0),
+            flow.opacity.animate.setValue(0),
             m.FadeOut(amount),
             m.FadeOut(view),
             m.FadeOut(oldRope),
             sheet.to({ assets: START_ASSETS, liabilities: START_LIAB }),
             returning,
           );
+          s.remove(flow);
           s.remove(oldRope);
           ropes = makeRopes(sheet);
           // The rival boxes return without their names: this paragraph does not name them, and the

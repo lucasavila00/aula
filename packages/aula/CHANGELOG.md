@@ -1,5 +1,280 @@
 # @beff/aula
 
+## 0.23.0
+
+### Minor Changes
+
+- c35a452: The captions of the player sit higher by default: 8 % of the picture height above its bottom edge, not at the edge (#1159). They still move above the bar while the controls show. Two new rows of the settings menu, after Captions: Caption position (Bottom or Top) and Caption colours (White on dark or Yellow on dark). Each row shows "Auto · <value>" for the video's value, and has "Use the video's value"; the browser keeps a pick (`aula.captions.position`, `aula.captions.colors`). The theme has two new fields for their defaults: `captions.position` (`"bottom"`, the default, or `"top"`) and `captions.colors` (`"white-on-dark"`, the default, or `"yellow-on-dark"`). The exported MP4 does not change.
+- 210b7c6: The page of the player takes its colours from the theme of the video (#1157). The accent of the page (the selected tab, the chosen row, the times of the transcript, the focus ring) is `theme.page.accent` in the mode of the page, and the player box (the bars around the picture) is `theme.picture.background`. The soft accent of the chosen row is now 12 % of the accent on the page. Breaking: each colour of `theme.page` must be `"#RRGGBB"`, with a contrast of 4.5:1 or more on the page of its mode and on its chosen row; else the call that gives it is an error with the new code `accent-contrast`.
+
+### Patch Changes
+
+- f850c76: `m.Create`, `m.Uncreate` and `getSubcurve`: when a part ends at the start of a curve, the part keeps that curve as a curve of no length, as Manim CE's `pointwise_become_partial`. A square half drawn has 12 points, not 8.
+- 0925683: `m.DashedLine(a, b).addTip()` puts a tip on the end of the line, as in Manim CE (#1241). `positionTip` and `resetEndpointsBasedOnTip` use `getStart`, `getEnd` and the handles, and `putStartAndEndOn` moves the whole family by `getStart` and `getEnd`, as Manim does. So a second tip on an `Arrow` or a `DoubleArrow` and `putStartAndEndOn` on a `DashedLine` also match Manim now.
+
+  Also as in Manim CE: `getStart`, `getEnd` and `pointFromProportion` on a Mobject with no points of its own (a group) are an error (`mobject-no-points`), not the origin; `m.NumberLine` is a `Line`, with `getFirstHandle`, `getLastHandle` and `addTip`; and `arc.getAngle()` is the angle that the arc turns by.
+
+## 0.22.0
+
+## 0.21.0
+
+### Minor Changes
+
+- a034342: A file is an import, as in Vite (#1127). A video or a kit imports each picture, clip and font file
+  (`import logo from "./brand/logo.svg"`) and gives the default export, an `Asset`, to `m.Image`,
+  `embed` (the file and `image`) and `theme.picture.fonts` (`{ family, file }`). `asset("…")` and
+  string paths are gone: a string is an error with the fix (`asset-path`), and a font entry has
+  `file`, not `path`. `@beff/aula` declares the modules of `mp4`, `webm`, `wav`, `mp3`, `png`,
+  `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf` and `otf` for TypeScript. The new entry
+  `@beff/aula/vite` exports `aulaFiles()`, the Vite plugin for the Vitest of a kit
+  (`plugins: [aulaFiles()]` next to `setupFiles: ["@beff/aula/vitest"]`), so an imported file is
+  an `Asset` in kit tests too. Every loader of aula (the CLI in Node, the bundle of `aula web` and
+  `aula site`, and `aulaFiles()` in Vitest) loads an
+  import of a file with one rule, and stops at the line of an import whose file is not there
+  (`import-missing`) or that is neither a module nor a file that aula loads (`import-kind`), with
+  the fix. `aula site` carries exactly the imported files. The owner-root rule and `asset-outside`
+  are gone.
+- 8260945: The first line of each finding shows its code after the severity, as rustc does: `warning[narration-waits]: the narration waits 2.1 s for this move`. It is the same in `aula check`, `aula timeline` and `aula preview`, and the argument errors of the CLI read `error[wrong-argument]: missing <out>`. `docs/agents/cli.md#finding-codes` lists each code with what it means and how to fix it. Every error that aula makes in TypeScript now has its own code (`not-index`, `no-chapter`, `lexicon-shape`), not the generic `error`. To upgrade, change a script or test that matches `error: ` or `warning: ` at the start of a finding to match `error[` or `warning[`, or better, read `code` from `--json`.
+- 550b7f5: Breaking: five small differences from Manim CE are gone (#1169).
+
+  - `mob[i]`, `mob.length` and `for (const x of mob)` use `mob.split()`, as Manim's `__getitem__`, `__len__` and `__iter__`: a mobject with points of its own is item 0 of itself. `arrow[0]` is now the arrow and `arrow[1]` its tip; a group without points of its own is unchanged. Use `mob.submobjects[i]` for a submobject.
+  - `m.Rectangle(color, opts)`: the colour is the first positional argument, as in Manim. `m.Rectangle({ color })` still works.
+  - `m.Unwrite(mob, { reverse: false })` leaves the mobject on the scene with no points, as in Manim. `reverse: true` (the default) still removes it.
+  - `m.DrawBorderThenFill(mob)` draws each outline 2 wide when no `strokeWidth` is given, as in Manim, not in the stroke width of the part.
+  - `vector.coordinateLabel()` gives a `Matrix` (`MatrixMobject`), as in Manim, not a `MathTex`.
+
+- 7a9fa11: Breaking: more aula-only names leave the API of `m`, and the `…ByTex` methods match parts as Manim CE does (#1153, #1155).
+
+  - `m.lerp(a, b, t)`: use `m.interpolate(a, b, t)`, which gives the same point.
+  - `mob.id()`: compare two mobjects with `a === b`.
+  - `mob.contains(x)`: `mob.submobjects.includes(x)` for a child, or `mob.getFamily().includes(x)`.
+  - `mob.hasUpdaters()`: `mob.getFamilyUpdaters().length > 0`.
+  - `formula.getPartsByTex(tex)`: filter `formula.submobjects` with `formula.texStrings`.
+  - `formula.indexOfPartByTex(tex)`: `formula.indexOfPart(part)` with the part of `formula.getPartByTex(tex)`.
+  - `NumberLine.createLabelTex`, `BarChart.createBar`, `BarChart.addBars`, `Graph.init` and `VectorField.setUp` (also on `ArrowVectorField` and `StreamLines`) were Manim's private steps: they are no longer methods.
+  - `getPartByTex`, `setColorByTex`, `setOpacityByTex` and `setColorByTexToColorMap` match a part when its LaTeX is the text, as in Manim CE: `setColorByTex("c", …)` no longer colours the part `"c^2"`. The `substring` and `caseSensitive` options are gone (Manim ignores them).
+  - The hint of the shape limit (`limit-shapes`) names `m.VMobject().setPointsAsCorners(points)` instead of the removed `Polyline`.
+
+- b336d1f: Breaking: `MathTex` and `Tex` have one part for each tex string, as in Manim CE (#1161). An isolated substring (`substringsToIsolate`, the keys of `texToColorMap`) is no longer a part of its own: its glyphs stay in their part, and a group outside the tree holds the same glyphs (Manim's `id_to_vgroup_dict`), so `m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] })` has 1 part, not 3, and its `[0][0]` is the glyph `x`. `getPartByTex`, `setColorByTex`, `setOpacityByTex` and `texToColorMap` find the parts and the isolated substrings, as Manim does. Code that indexed an isolated substring as a part (`formula.submobjects[2]`) uses `formula.getPartByTex("z")`.
+- 61ba4f7: Breaking: a reading has `say` and `phonemes` at the same level (#1132). `say` is text that every provider of voices reads; `phonemes` has the phonemes of each provider that reads phonemes, keyed by the provider (only `aula`). A provider says its phonemes, else the `say`, else the word as written. The provider tables of #1071 are gone:
+
+  - `pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })` is now `pronounce("GB", { say: "gigabytes" })`.
+  - `pronounce("Mobject", { aula: { phonemes: "ˈɛm ˈɒbʤɪkt" }, phonon: { say: "M object" } })` is now `pronounce("Mobject", { say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })`.
+  - `lexicon: { aula: { GB: { say: "Great Britain" } }, phonon: { GB: { say: "Great Britain" } } }` is now `lexicon: { GB: { say: "Great Britain" } }`, and a kit's lexicon is spread as `lexicon: { ...lexicon, … }`.
+
+  `aula check` gives an error for a reading with no `say` and no phonemes, a key of a reading that is not `say` or `phonemes` (the old tables too), and phonemes for a provider that reads text (`phonon`). The types `Readings` and `TextReading` are gone; `Reading` is the new form, and `ProviderPhonemes` is the type of its `phonemes`. The skill's rule "Said right" shows the new form.
+
+- 5adce21: Breaking: the style of a video is one field, `theme` (#1157). A theme has four groups: `picture` (the colours, sizes and fonts of today's theme, and the font files `fonts` and the `card`), `narration` (`narrator`, `paragraphPauseSeconds`, `sentencePauseSeconds` and the `lexicon`), `captions` (`on`, `size`) and `page` (`accent`). `m.theme` is the complete default theme. `AulaVideo` and `AulaSeries` take a part of a theme (`m.ThemePart`): the parts are laid over `m.theme`, from the root series down to the video, and for each field the nearest part wins; the font files and the words of the lexicon add up. `m.mergeTheme(...parts)` lays parts over each other in code, for a kit with a video.
+
+  `aula check` (and each define call) reports a group, a field or a value that a theme does not have, at its line.
+
+  To upgrade:
+
+  - `AulaVideo({ theme, card, fonts, lexicon, recommendedNarrator, pauseBetweenParagraphsSeconds, pauseBetweenSentencesSeconds })` becomes `AulaVideo({ theme: { picture: { ...theme, card, fonts }, narration: { lexicon, narrator, paragraphPauseSeconds, sentencePauseSeconds } } })`; the same in `AulaSeries`.
+  - A kit exports one part of a theme: `export const theme: m.ThemePart = { picture: { … }, narration: { lexicon } }`. A video that adds to it: `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`.
+  - `Heading.theme` is the complete theme of the video: read `heading.theme.picture.accent`, not `heading.theme.accent`.
+
+- b9ecf86: Breaking: the API of `m`, the mobjects and the scene `s` has only Manim CE's names (#1133). These aula names are gone; use the Manim way:
+
+  - `mob.becomePointsOf(other)`: `mob.become(other)` with an object of the same shape.
+  - `s.canvas()`: `s.getTopLevelMobjects()`, or `m.VGroup(...s.getTopLevelMobjects())` for one group.
+  - `mob.fitWidth(w)`: `if (mob.width > w) mob.scaleToFitWidth(w)`.
+  - the `numDashes` option of `m.DashedLine`: `dashLength`, or `m.DashedVMobject(m.Line(a, b), { numDashes })` for an exact count.
+  - `m.Polyline(...points)`: `m.VMobject().setPointsAsCorners(points)`.
+  - `m.settle(anim)`: `anim.begin(); anim.finish();`.
+
+  `m.VMobject()` is now named `VMobject` in errors (it was `VGroup`). The few names that are not in Manim on purpose are in the table "Names that are not in Manim" of the API docs, and a test fails on a new one.
+
+- c6fe957: The page of the player shows in a light or a dark mode (#1214). A new Appearance setting picks Auto (the browser's `prefers-color-scheme`), Light or Dark, and the browser keeps it (`aula.mode`). The theme has a new field `mode` (`"viewer"`, the default, or a forced `"light"` or `"dark"`: it wins over the viewer's choice and hides the row), and each colour of `theme.page` is now `{ light, dark }`; `m.mergeTheme` merges each mode on its own. A plain page colour is valid only in a part that forces a mode. The loading splash shows in the same mode. The picture does not change with the mode.
+- 36d8265: Breaking: `@beff/aula` no longer exports `phonemize`. Test a reading with the CLI: `aula tokens <folder>` reads JSON lines `{"text"}` on stdin and prints the phonemes that the narrator reads, with the lexicon of the video of the folder (#1131). The skill and the docs name only this way.
+- 1e66fea: Breaking: the `title` of `AulaVideo` and the `heading` of `AulaChapter` take only `` say`…`  `` (#1128). Each text that the narrator speaks is a `say`; a plain string is only for text that is never spoken (ids, the `title` of `AulaSeries`, the `metaphor`). A plain string there is a type error, and at run time an error at the line of the call with the fix: `` AulaChapter: write heading: say`…`, not a string ``.
+
+  - `heading: "Double the side"` is now `` heading: say`Double the side`  ``.
+  - `title: "Inside the Rust Engine"` is now `` title: say`Inside the Rust Engine`  ``; import `say` in the video module.
+
+  `narrationScript` takes the `titleParts` of the title, not its `title` string. ADR 07 has the decision and the rule for a new field of the API: a field that the narrator speaks is a `SayRow`, any other text is a string. The skill's rule "Said right" shows only the `say` form.
+
+- 498e050: `theme.picture.ink`: the colour of a text and a shape that gives none, white by default (#1212). `m.Text`, `m.MathTex`, `m.Tex`, `m.DecimalNumber`, `m.Line`, `m.Square`, `m.Arrow`, `m.Brace`, `m.Dot`, number lines and the other mobjects that are white in Manim when no colour is given take the ink of the video's theme; a colour given on the call wins. A light `background` with a dark `ink` needs no colour on each call. The theme check refuses an `ink` that is not `"#RRGGBB"`. The example `examples/light-theme` shows a light theme.
+
+### Patch Changes
+
+- dfa6a06: `aula check`, `aula timeline` and `aula preview` send the cues to the narrator while the order pass runs its checks, not after it: the order pass lets the worker pool run between chapters, so the pool starts its workers and gives them the cues during it. The narrator reads and hashes aula-voice's weight file once for each command, in one read. An error of the order pass is the result, with the same output as before; the cue work in progress then ends with the command.
+- 3cacc89: The scene keeps a position and a stroke width to 0.001 px, as the outlines, not to 0.01 px. A pruned key was within 0.01 px of the rounded numbers, so with the rounding a point could be 0.015 px from its place: an object whose speed changes (a stream whose `rate` tracker a move animates) drew frames that differ from the recording that keeps every look (#1148).
+- 3c7e7ba: `TransformMatchingTex` and `TransformMatchingShapes` match the parts as Manim CE does (#1168). All the source parts with one key make one group, which morphs into the group of the target parts with that key, so two `x` parts can become three. The source parts with no match move to the centre of the target parts with no match (to the origin when there are none) while they fade out, as Manim's `FadeOut(..., target_position=...)`; the target parts with no match fade in where they are.
+- f4e6f2d: `TransformMatchingTex` and `TransformMatchingShapes` follow Manim CE in three more places (#1208). The parts that `keyMap` pairs `FadeTransformPieces` into each other instead of morphing. With `fadeTransformMismatches`, the parts with no match `FadeTransformPieces` into each other, piece by piece, instead of stretching as one group. At the end, the parts of the source are as they were before the animation (Manim's `clean_up_from_scene`), and the target takes their place.
+- 7412fad: `TransformMatchingTex` and `TransformMatchingShapes` with `transformMismatches: true` follow Manim CE (#1211): no copy of the target's parts with no match fades in during the animation. The source's parts with no match morph into them, and the target shows at the end.
+
+## 0.20.0
+
+### Patch Changes
+
+- f63529a: The web player plays the sound at the rate of the device, with no resample by the browser or the system. Before, the player asked for an audio context at 24 kHz, the rate of the narration. Then the browser or the system resampled the sound to the device rate (48 kHz on most devices), with a short filter that cut near 10 kHz and rang. Now the player opens its audio context at the default rate, and the build mixes each chapter at that rate. The mixer resamples the narration and the music with the filter of `aula export` (swresample, 256 taps, Kaiser window): the web player and the export give the same sound. A sound at another rate than the audio context is an error.
+
+## 0.19.2
+
+### Patch Changes
+
+- a1d3b93: The player no longer throws away speech that it made. Before, when the position moved more than 30 seconds past a chapter, the build dropped the speech of its cues, and a seek back narrated the chapter again. Now the build keeps the speech of each cue that it made until the video or the voice changes. A seek back draws the chapter again from the kept speech at once, and asks the narrator for nothing.
+
+## 0.19.1
+
+### Patch Changes
+
+- 0.19.0 was not published: a check before the publish did not know the new exports `isAulaVideo`, `isAulaSeries` and `isAulaChapter`. This version has the same changes as 0.19.0.
+
+## 0.19.0
+
+### Minor Changes
+
+- 97f6fc4: The three kinds of value have names: `AulaVideo` (one video), `AulaSeries` (a series of videos and of series) and `AulaChapter` (one chapter). Each name is a plain function and the type of the value that it returns. Write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` and `export default AulaChapter({ id, heading, metaphor, camera, rows })`. There is no `new`.
+
+  Each value is a plain object with a tag: `_tag` is `"AulaVideo"`, `"AulaSeries"` or `"AulaChapter"`. It has no symbol key. aula recognizes a value only by its tag, so the value keeps its kind after a spread or a copy. `@beff/aula` exports `isAulaVideo`, `isAulaSeries` and `isAulaChapter`, which check the tag.
+
+  `AulaVideo` now checks each entry of `chapters`: `AulaVideo: chapters[1] is not an AulaChapter`. The errors name the kind: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`, and `the default export of index.ts is not an AulaVideo or an AulaSeries`. A message that started with `defineProject:`, `defineSeries:` or `defineChapter:` now starts with `AulaVideo:`, `AulaSeries:` or `AulaChapter:`.
+
+  The old names are deleted, with no alias. Change each import:
+
+  | Old name            | New name            |
+  | ------------------- | ------------------- |
+  | `defineProject`     | `AulaVideo`         |
+  | `defineSeries`      | `AulaSeries`        |
+  | `defineChapter`     | `AulaChapter`       |
+  | `ProjectDefinition` | `AulaVideo`         |
+  | `SeriesDefinition`  | `AulaSeries`        |
+  | `ChapterDefinition` | `AulaChapter`       |
+  | `ProjectFields`     | `AulaVideoFields`   |
+  | `ProjectFieldsOf`   | `AulaVideoFieldsOf` |
+  | `SeriesFields`      | `AulaSeriesFields`  |
+  | `ChapterFields`     | `AulaChapterFields` |
+  | `ProjectFont`       | `FontFile`          |
+
+  The fields of the three values keep their names. In the docs and in the skill of `@beff/aula-method`, "project" now means only the whole work of a repository; one video is a "video", and the folder that a command gets is "the root".
+
+- 5dbcb0a: The lexicon and `pronounce` now give one reading for each voice provider: `aula` and `phonon`. Each voice uses the readings of its provider. A voice of `aula` takes `{ say }` or `{ phonemes }`. A voice of `phonon` reads text, so it takes only `{ say }`. A provider with no reading for a word reads the word as written.
+
+  Old:
+
+  ```ts
+  defineProject({ lexicon: { Felix: { phonemes: "fˈilɪks" } } });
+  say`${pronounce("GB", { say: "gigabytes" })}`;
+  ```
+
+  New:
+
+  ```ts
+  AulaVideo({
+    lexicon: {
+      aula: { Felix: { phonemes: "fˈilɪks" } },
+      phonon: { Felix: { say: "fee-lix" } },
+    },
+  });
+  say`${pronounce("GB", {
+    aula: { say: "gigabytes" },
+    phonon: { say: "gigabytes" },
+  })}`;
+  ```
+
+  A kit exports the same shape: spread `kit.aula` into `aula` and `kit.phonon` into `phonon`. The old flat lexicon is now an error at `AulaVideo`. A `{ phonemes }` reading under `phonon` is an error too.
+
+  `aula check` gives a note for a word that has a reading for another provider, but none for the provider of the voice of the run. The note names the key to add, for example `give phonon: { Felix: { say: "…" } }`.
+
+- aa3d05c: Each voice id is now `<provider>/<voice>`. The provider is the code that runs the voice: `aula` or `phonon`. The built-in voice changes its id from `aula-voice` to `aula/aula`. The ids of the Phonon voices (`phonon/maeve` and the others) do not change. The model keeps its name, aula-voice.
+
+  - `recommendedNarrator: "aula-voice"` → `recommendedNarrator: "aula/aula"`, or remove the field: `aula/aula` is the default.
+  - `--voice aula-voice` → `--voice aula/aula`.
+
+  The old id is the error `voice-unknown`, which lists the ids. The player ignores a kept setting with the old id and uses the recommended voice.
+
+### Patch Changes
+
+- 51ecafd: The player's build now slows down or stops only when the next chapter is ready too. Before, the build used 1 worker when 20 seconds after the position were ready, and it stopped at 60 seconds. A chapter plays only when every cue of it has its speech. So in a long chapter, 1 worker could not make all of the next chapter in time, and the player waited at the chapter edge. Now the build uses all of its workers until the next chapter is ready. Then it uses 1 worker, and it stops when 180 seconds after the position are ready (before, 60 seconds), and the next chapter is ready. The next chapter is always in the window of the build.
+- 692d12f: The narration no longer cuts quiet sound at the start and at the end of a sentence. Before, aula cut each sentence at its first and last loud sound, so soft starts (such as "h", "f" and "s") and the fade of the last sound were lost. Now each sentence keeps 150 ms of the voice's audio before its first sound and 200 ms after its last sound. The fade-in and the fade-out are in these margins, so no sound of the speech changes. The pauses between sentences and between paragraphs stay the same: a pause is still the time from the last sound to the next first sound. Each cue now starts 150 ms before its first word.
+
+  When the narration waits for a move, or plays an embed clip, before the first word of a sentence, the silence now comes before the quiet start of that sentence. Before, it could come between the quiet start and the word.
+
+- bb631aa: The types of `@beff/aula` now export each name that its JavaScript exports. In 0.18.0, `dist/index.d.ts` did not declare `defineSeries` and `voices`, and did not export `ProjectFont`, `SeriesFields`, `SeriesDefinition`, `Voice`, `Music`, `CameraMode`, `ParagraphOptions` and `ProjectFieldsOf`. `aula check` passed, but `tsc --noEmit` failed on a project that used these names. Remove the workarounds: import these names from `@beff/aula`.
+- 772fe5f: A pick of a voice in the player no longer stops playback with no end. Before, after a pick, the player started only when 2 seconds of the speech of the next chapter were ready. When the chapter at the position had 60 seconds or more left, the build did not make the next chapter yet, so the player waited for it forever, with no error. Now a start after a pick uses the rule of every start: it plays when 2 seconds after the position are ready. Also, when the build stops with less than 2 seconds ready after its place while the player waits there, the player shows the error screen.
+
+## 0.18.0
+
+### Minor Changes
+
+- 5d01300: One rule for every file that a project or a kit names (#922): a path starts at the folder of the source file that gives the path. This applies to `m.Image`, to `embed` (the file and `image`) and to `fonts`.
+
+  - `asset("./brand/logo.svg")` is new. It makes a file value at the line of the call, and you can pass it to another file. `m.Image`, `embed` and `fonts` take a string or an asset.
+  - A kit ships its own files: a logo, pictures, fonts. `aula bundle`, `aula site` and `aula web` carry the asset files of each package that a project imports, at `node_modules/<name>/<path>`. A project replaces a kit file with its own asset (refer to `examples/kit-logo`).
+  - A picture on the title card works (`heading.chapter === 0` in a card). The title card runs with the project file, so each error of a card has a place.
+  - Each file error is at the line that gave the path, with `used at` and `title card of` lines and the frames of the kit. The codes are `asset-missing`, `asset-outside`, `asset-path`, `asset-kind`, `asset-file` and `font-file`.
+
+  What breaks:
+
+  | Call                                             | Before                          | Now                              | Breaks when                               |
+  | ------------------------------------------------ | ------------------------------- | -------------------------------- | ----------------------------------------- |
+  | `m.Image("x")` in a chapter file                 | From the chapter file           | The same                         | Never                                     |
+  | `m.Image("x")` in a helper file, a card or a kit | From the chapter file that runs | From the file of the call        | The file of the call is in another folder |
+  | `` embed`…`("x") `` and `{ image }`              | From the project folder         | From the chapter file            | The chapter file is in a subfolder        |
+  | `fonts: [{ path: "x" }]`                         | From the project folder         | From `index.ts`: the same folder | Never                                     |
+
+  How to find it: run `aula check`. When a path has no file under the new rule but has one under the old rule, the error (`asset-missing`) gives the old file in its hint: `Note: X is a file. Before 0.18 this path started at the chapter file` (or `at the project folder` for an `embed`). To fix it, correct the path from the file of the call, or make the asset in the file next to the picture with `asset("./x")` and pass it.
+
+- d09e696: Every folder has an `index.ts`. A group of videos is `defineSeries` (#1003).
+
+  - Each command reads only `<folder>/index.ts`. With no `index.ts`, it stops: `no index.ts in <folder>: export default defineProject(...) or defineSeries(...)`. There is no folder scan, no order prefix and no section folder.
+  - `defineSeries({ id, title, videos, recommendedNarrator?, theme?, card?, fonts?, lexicon? })` lists its videos and nested series in order. A video uses its own value of each optional field, else the value of the nearest series above it, as a whole value.
+  - `defineProject`, `defineSeries({ id, title, videos })` and `defineChapter` need an `id`: lowercase letters and digits, in words joined by one `-`. It is the URL of a video, its name in `aula check` and in `--video`, and the chapter name (`double-the-side`, with no number; a chapter id is not `title`). The title is a display string only.
+  - `preview`, `export`, `script` and `timeline` take `--video <id>` on a series.
+  - `aula site --title` and `--voice` are removed: the title and the voice come from `index.ts`.
+  - The web app shows the id of each video under its title.
+
+  To migrate: add an `id` to each `defineProject` (its folder name without the number prefix keeps its URL) and to each `defineChapter`. A chapter name loses its `NN-` number: `01-double-the-side` is now `double-the-side`. Add an `index.ts` with `defineSeries({ id, title, videos })` that imports and lists the videos of a folder.
+
+- 9d966a3: The pauses of the narration are the set values, for every voice (#1009). A pause is the time from the last sound of one speech to the first sound of the next. Each voice cuts the silence before its first sound and after its last sound, and aula puts all the silence.
+
+  - `defineProject` and `defineSeries` have two new optional fields. `pauseBetweenParagraphsSeconds` (default 2.0) is the pause between two paragraphs. `pauseBetweenSentencesSeconds` (default 1.0) is the pause between two sentences of a paragraph. A video uses its own value, then the value of the nearest series, then the default. A value below 0, or a value that is not a finite number, is the error `pause-invalid` at the define call.
+  - The fixed pauses are 0.5 s longer: 1.7 s after the title, 1.5 s after a heading, and at least 2.0 s at the end of a chapter. The card still docks inside them.
+  - All voices use one path: a voice makes the audio of each sentence, and aula cuts each sentence to its sound (the first to the last 10 ms frame above -40 dBFS) and puts the set pause between them. The clock of a cue (`time`) is its speech without the samples, for each voice. So `aula check`, `aula preview` and `aula timeline` now make the speech of each cue too, and take longer.
+  - A video is longer than before: about 1 s more for each paragraph, and about 0.5 s more for each sentence.
+
+- 0602fdc: The 25 English voices of Phonon 31M (`phonon/<name>`, for example `phonon/maeve`) narrate next to aula-voice (#934).
+
+  - `defineProject({ recommendedNarrator: "phonon/maeve" })` gives the voice of a run that gives none. `--voice` of `check`, `preview`, `script`, `timeline` and `export`, and the voice setting of the player ("Use recommended", "Force <voice>"), choose the voice of the run.
+  - The player runs Phonon on a cross-origin isolated page, and loads it when it is needed, with a loading indicator and "Cancel". The first cue of a Phonon voice runs on Phonon's thread build. The build tag names the voice that plays.
+  - A sentence of a `say` has at most 22 words: a longer one is the error `sentence-too-long` of `aula check`.
+  - Phonon gives no word times: aula-voice gives them, through a time warp of the two sounds.
+
+- 1d6912f: Pictures are textures (#896). The player and the export draw every picture (PNG, JPEG, WebP, GIF and SVG) through one texture mechanism, in Rust, which both use:
+
+  - Before playback, aula finds the largest size of each picture on screen in the chapter, from the recorded scene. It makes one texture at that size, and a mip chain from it (1/2, 1/4 and smaller), in linear light with premultiplied alpha.
+  - Each frame draws the picture from the two levels nearest to its size on screen and blends them (trilinear filtering). A move, a turn, a fade, a zoom or a scale makes no new pixels.
+  - A picture is never shown larger than its texture. Only a raster file shown larger than its own pixels is stretched.
+  - A texture side is at most 8192 pixels. `aula check` says when a picture needs more (`picture-too-large`).
+
+  So a zoomed SVG is sharp in the player, a large photo shown small uses less memory, and the player and the export give the same picture.
+
+### Patch Changes
+
+- 2a39ed3: A narration text that is too long for the narrator is now an error at its place, not a crash of the engine (#944). The limit is 4 096 tokens (words and marks) in one paragraph, heading or title. `aula check`, `aula export`, `aula timeline` and the web player give the error `limit-narration-text` at the line of the paragraph, with its longest `say`, a quote of its start, its length, the limit and the fix: split the paragraph into shorter ones. Many short texts in one call (more than 512 words of one paragraph, read one at a time) no longer crash the engine.
+- 6d162e5: The engine loads in about 0.03 s, not 5 s, in Node, Firefox and Safari (no JSPI): jco's glue no longer throws once for each export while it loads.
+
+  The worker pool of the CLI (#938) uses worker threads, and grows by need:
+
+  - It starts one worker on the first task, and a new one only when more than 4 tasks wait for each ready worker. A small project runs on one worker: `aula timeline` of a small project takes about 1.2 s, not 11.5 s.
+  - Its size is one worker for each physical core, and not more workers than the free memory holds.
+  - A command that narrates starts one worker at once and loads its narrator.
+  - The threads share the compiled engine: a second worker adds about 80 MB, not 320 MB.
+
+- d82ffae: The worker pool and the run of a chapter close with `await using` and `using`. When an error stops a command, the command also stops its workers (#941).
+- f76a441: The scene stores each animation one time, and the sampler computes each frame from it (#901, step 3). A move, a scale, a fade, a change of colour and a morph of one outline into another are stored as segments with their clocks, not as a key for each frame. A built-in rate function is stored by its name; a rate function of a chapter is stored as a table of its values. Long morphs of many lines and grids of many dots now render in a few seconds and in less memory.
+- e18c388: The scene stores `Create`, `Uncreate`, `Write`, `Unwrite`, `DrawBorderThenFill`, `ShowPassingFlash`, `Circumscribe`, `Flash` and `MoveAlongPath` one time, and the sampler computes each frame from them (#901, step 4). A long `Create` of a large curve, and a `Write` or a morph of a long text, now render in a few seconds and in less memory. A text that morphs into a text whose letters have fewer contours is stored as a morph, not as a look for each frame.
+
+  An `alwaysRedraw` keeps its objects from frame to frame, and frees the objects that its function made after each frame (#901, step 5). A long `alwaysRedraw` of a large curve now ends with the error of the recording limit in a few seconds, and does not fill the memory. An object that the function of `alwaysRedraw` made is for one frame only: a later use of it is an error. `become` with an object of the same shape keeps the members of the object, as in Manim.
+
+  A scene with many objects that stay on screen for a long chapter is much smaller: the index of the layers of each frame no longer grows with the length of each layer. A scene file of an older version does not load: render the chapter again.
+
+- f9c8ac0: The engine frees the memory of a chapter when the chapter ends. `renderChapter`, `readChapter` and `checkChapter` drop the chapter and free the objects that it made, also after an error. So `aula export` and `aula web` render many chapters in one process in the memory of one chapter. A chapter that uses an object of an earlier chapter gets a clear error: make the objects of a chapter in its rows function. In a chapter, the recording writes the layer of an object when the object leaves the stage, and frees its frames (#901).
+
+  A frame now costs the objects that change on it, not all the objects on the stage. A chapter with many plays of one object among many renders in linear time: 1 000 words that each change colour take 2 s, not more than 180 s. `aula check` compares a text again only when it or the text or shape next to it changed.
+
 ## 0.17.0
 
 ### Minor Changes

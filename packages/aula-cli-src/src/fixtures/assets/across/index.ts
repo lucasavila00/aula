@@ -1,13 +1,13 @@
-// A helper in another folder draws the file of its caller: an asset passes across files, and a
-// string starts at the file of the helper.
-import { defineProject } from "@beff/aula";
+// A helper in another folder draws the file that its caller imports: an imported file passes
+// across files.
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "../../errors/theme.ts";
-import { asAsset, asString, madeElsewhere } from "./chapters.ts";
+import { framedPicture } from "./chapters.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "across",
   music: false,
-  title: "Across files",
+  title: say`Across files`,
   theme,
-  chapters: [asAsset, asString, madeElsewhere],
+  chapters: [framedPicture],
 });

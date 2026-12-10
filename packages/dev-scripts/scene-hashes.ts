@@ -17,8 +17,8 @@ import { loadSampler, sceneInfo } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
 import type { FsCapability } from "../aula-narration/src/node.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../aula-video/src/node.ts";
 
 /** The frames that both sides sample of a scene of `frames` frames: about 40, and the last. */
 function sampledFrames(frames: number): number[] {
@@ -44,7 +44,7 @@ const [outArg] = process.argv.slice(2);
   const hashes: Record<string, Record<string, string>> = {};
   await fs.mkdir(outArg, { recursive: true });
   for (const folder of folders) {
-    const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder);
     const h = host(capabilities, ROOT);
     const script = narrationScript(project, texts(project, h));
     for (const [index, cues] of script.entries()) {
@@ -56,7 +56,7 @@ const [outArg] = process.argv.slice(2);
       using one = sampler.load(scene);
       const frames: Record<string, string> = {};
       for (const k of sampledFrames(sceneInfo(scene).frames)) {
-        const f = one.frame(k);
+        const f = one.frame(k, k);
         const hash = createHash("sha256");
         hash.update(new Uint8Array(f.words.buffer, 4 * f.commands, 4 * f.length));
         hash.update(new Uint8Array(f.words.buffer, 4 * f.geometry, 4 * f.geometryLength));

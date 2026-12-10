@@ -2,19 +2,21 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { renderScene } from "./run.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, and
@@ -24,7 +26,13 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = defineProject({ id: "moves", music: false, title: "Moves", theme, chapters: [], card });
+  const project = AulaVideo({
+    id: "moves",
+    music: false,
+    title: say`Moves`,
+    theme: m.mergeTheme(theme, { picture: { card } }),
+    chapters: [],
+  });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
@@ -213,7 +221,7 @@ test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)",
     const cursor = m.Rectangle({ width: 0.05, height: 0.4, color: m.WHITE });
     s.add(text, cursor);
     s.play(m.UntypeWithCursor(text, cursor));
-    const stage = s.canvas().getFamily();
+    const stage = s.getMobjectFamilyMembers();
     log(
       `text ${String(stage.includes(text))}, cursor ${String(stage.includes(cursor))}, fill ${fix(cursor.getFillOpacity())}, stroke ${fix(cursor.getStrokeOpacity())}`,
     );
@@ -229,7 +237,7 @@ test("creation and text animations show the parts as in Manim CE", () => {
     s.play(anim);
     log(`AddTextLetterByLetter: ${word.submobjects.map((l) => fix(l.getFillOpacity())).join(" ")}`);
     s.play(m.RemoveTextLetterByLetter(word));
-    log(`RemoveTextLetterByLetter: on stage ${String(s.canvas().getFamily().includes(word))}`);
+    log(`RemoveTextLetterByLetter: on stage ${String(s.getMobjectFamilyMembers().includes(word))}`);
     const typed = m.Text("type");
     const cursor = m.Rectangle({ width: 0.05, height: 0.5 });
     s.play(m.TypeWithCursor(typed, cursor));
@@ -245,16 +253,16 @@ test("creation and text animations show the parts as in Manim CE", () => {
     log(`DrawBorderThenFill ends with the own style: ${box.getStrokeColor()} ${fix(box.getStrokeWidth())}`);
     s.play(m.Write(m.Text("gone"), { reverse: true }));
     s.play(m.Uncreate(box, { reverseRateFunction: false }));
-    log(`Write(reverse) and Uncreate remove: ${String(s.canvas().getFamily().includes(box))}`);
+    log(`Write(reverse) and Uncreate remove: ${String(s.getMobjectFamilyMembers().includes(box))}`);
     const flash = m.Line();
     s.play(m.ShowPassingFlash(flash, { timeWidth: 0.5 }));
     log(
-      `ShowPassingFlash restores the path: ${fix(flash.getLength())}, on stage ${String(s.canvas().getFamily().includes(flash))}`,
+      `ShowPassingFlash restores the path: ${fix(flash.getLength())}, on stage ${String(s.getMobjectFamilyMembers().includes(flash))}`,
     );
     const spun = m.Square();
     const added = m.Dot([3, 3]);
     s.play(m.SpinInFromNothing(spun, { pointColor: "#00FF00" }), m.Add(added));
-    const stage = s.canvas().getFamily();
+    const stage = s.getMobjectFamilyMembers();
     log(
       `SpinInFromNothing and Add: on stage ${String(stage.includes(spun))} ${String(stage.includes(added))}, width ${fix(spun.width)}`,
     );
@@ -301,7 +309,7 @@ test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpd
     const box = m.Square({ sideLength: 1 });
     s.add(m.turnAnimationIntoUpdater(box.animate.shift(m.RIGHT)));
     s.wait(2);
-    log(`turnAnimationIntoUpdater: ${at(box.getCenter())}, updaters ${String(box.hasUpdaters())}`);
+    log(`turnAnimationIntoUpdater: ${at(box.getCenter())}, updaters ${String(box.getFamilyUpdaters().length > 0)}`);
     const spot = m.Dot();
     const trail = m.TracedPath(() => spot.getCenter());
     s.add(trail, spot);
@@ -409,7 +417,7 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
     override interpolateMobject(alpha: number): void {
       const start = this.startingMobject;
       if (start === undefined) return;
-      this.mobject?.becomePointsOf(start).rotate(this.rateFunc(alpha) * m.PI);
+      this.mobject?.become(start).rotate(this.rateFunc(alpha) * m.PI);
     }
   }
   class Double extends m.TransformAnimation {
@@ -423,7 +431,7 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
     log(`Spin π: width ${fix(bar.width)}`);
     s.play(new Double(bar));
     log(`Double: width ${fix(bar.width)}`);
-    s.play(m.Transform(bar, m.Circle(), { pathFunc: (a, b, t) => a.map((p, i) => m.lerp(p, b[i] ?? p, t)) }));
+    s.play(m.Transform(bar, m.Circle(), { pathFunc: (a, b, t) => a.map((p, i) => m.interpolate(p, b[i] ?? p, t)) }));
     log(`Transform with pathFunc: width ${fix(bar.width)}`);
   });
   expect(lines).toMatchInlineSnapshot(`
@@ -502,4 +510,15 @@ test("FadeTransformPieces follows its rate function, as Manim CE 0.22.1 does (#4
       ],
     ),
   ).toEqual([]);
+});
+
+test("Create and Uncreate half way keep Manim's curve of no length at the curve start", () => {
+  // Manim's pointwise_become_partial keeps the curves from floor(a·n) to floor(b·n): a square
+  // half drawn has three curves, the third one a point at the corner (-1, -1).
+  for (const make of [m.Create, m.Uncreate]) {
+    const trace = renderScene((s) => s.play(make(m.Square({ sideLength: 2 })), { runTime: 1 })).trace;
+    const half = trace[29]?.[0]?.points ?? [];
+    expect(half).toHaveLength(12);
+    for (const p of half.slice(8)) expect(p).toEqual([-1, -1]);
+  }
 });

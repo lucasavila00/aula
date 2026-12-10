@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { defineProject, defineChapter } from "@beff/aula";
+import { AulaVideo, AulaChapter, say } from "@beff/aula";
 import { chapterNames, loadEngine } from "@beff/aula-core/run";
 import type { ChapterText } from "@beff/aula-core/text";
 import {
@@ -10,13 +10,14 @@ import {
   header,
   openCount,
   paragraphCue,
-  previewTargets,
+  chapterTargets,
   Problems,
-} from "@beff/aula-project";
+} from "@beff/aula-video";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
-import { checkOptions, fileArgument, optionsOf, parse, siteOptions, USAGE, webOptions } from "./run.ts";
+import { parseArgs } from "./args.ts";
+import { checkOptions, fileArgument, siteOptions, webOptions } from "./run.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -31,28 +32,11 @@ const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
 // `paragraphCue` runs in the engine: this file loads it, so no test needs another file first (#972).
 beforeAll(() => loadEngine());
 
-const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("site")));
-const web = (argv: string[]) => webOptions("/work", parse(argv, optionsOf("web")));
-const check = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
+const options = (argv: string[]) => siteOptions("/work", parseArgs("site", argv));
+const web = (argv: string[]) => webOptions("/work", parseArgs("web", argv));
+const check = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
 describe("aula CLI", () => {
-  test("USAGE uses <chapter> only and requires <folder> except tokens", () => {
-    expect(USAGE).toContain("aula check <folder> [<chapter> ...] [--json] [--include-drafts]");
-    expect(USAGE).toContain("aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>]");
-    expect(USAGE).toContain("aula export <folder> <file.mp4> [--video <id>] [--srt <file.srt>]");
-    expect(USAGE).toContain("aula web <folder> [--port N] [--host H] [--include-drafts]");
-    expect(USAGE).toContain("aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]");
-    expect(USAGE).toContain("aula script <folder> [<chapter> ...] [--video <id>] [--include-drafts]");
-    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...] [--video <id>] [--json]");
-    expect(USAGE).toContain("aula tokens");
-    expect(USAGE).toContain(". means the current folder");
-    expect(USAGE).toContain("title is not a chapter argument");
-    expect(USAGE).not.toMatch(/\[<folder>\]/);
-    expect(USAGE).not.toMatch(/\| title/);
-    expect(USAGE).not.toContain("cwd when omitted");
-    expect(USAGE).not.toContain("default folder is the current working directory");
-  });
-
   test("a chapter id resolves; title is not a chapter argument", () => {
     const names = ["title", "01-a", "02-b"];
     expect(chapterIndex(names, "02-b")).toBe(2);
@@ -60,7 +44,7 @@ describe("aula CLI", () => {
       [
         {
           "code": "wrong-argument",
-          "hint": "omit <chapter> to check or preview the whole project, including the title card",
+          "hint": "omit <chapter> to check or preview the whole video, including the title card",
           "message": "title is not a chapter: give a chapter id such as double-the-side",
           "related": [],
           "severity": "error",
@@ -75,7 +59,7 @@ describe("aula CLI", () => {
       [
         {
           "code": "wrong-argument",
-          "message": "No chapter '02-nope': use one of [01-a, 02-b]",
+          "message": "no chapter '02-nope': use one of [01-a, 02-b]",
           "related": [],
           "severity": "error",
           "stack": [],
@@ -84,14 +68,14 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("chapterIndexes and previewTargets reject title; a full project still includes the title card", () => {
-    const chapter = defineChapter({ id: "a", heading: "A", metaphor: "m", camera: "off", rows: () => [] });
-    const project = defineProject({ id: "t", music: false, title: "T", theme, chapters: [chapter] });
+  test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", () => {
+    const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", rows: () => [] });
+    const project = AulaVideo({ id: "t", music: false, title: say`T`, theme, chapters: [chapter] });
     expect(chapterIndexes(project, [])).toBeNull();
-    expect(previewTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
+    expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
     expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
-    expect(() => previewTargets(project, ["title"])).toThrow("title is not a chapter");
-    expect(() => previewTargets(project, ["title:1"])).toThrow("title is not a chapter");
+    expect(() => chapterTargets(project, ["title"])).toThrow("title is not a chapter");
+    expect(() => chapterTargets(project, ["title:1"])).toThrow("title is not a chapter");
   });
 
   test("check counts the open moves of the given chapters only", () => {
@@ -100,13 +84,14 @@ describe("aula CLI", () => {
       place: at,
       heading: "h",
       headingSpoken: "h",
-      headingPlain: "h".split(" "),
+      headingPlain: ["h"],
+      headingReaders: [{ aula: false, phonon: false }],
       metaphor: "m",
       paragraphs: [
         {
           place: at,
           notes: [],
-          says: [{ place: at, text: "a", spoken: "a", plain: "a".split(" ") }],
+          says: [{ place: at, text: "a", spoken: "a", plain: ["a"], readers: [{ aula: false, phonon: false }] }],
           moves: done.map((d) => ({ place: at, note: "n", timing: "25%", done: d, say: 0 })),
           embeds: [],
         },
@@ -128,12 +113,15 @@ describe("aula CLI", () => {
       place: placeAt(10),
       heading: "h",
       headingSpoken: "h",
-      headingPlain: "h".split(" "),
+      headingPlain: ["h"],
+      headingReaders: [{ aula: false, phonon: false }],
       metaphor: "m",
       paragraphs: [95, 140, 210].map((line) => ({
         place: placeAt(line),
         notes: [],
-        says: [{ place: placeAt(line + 1), text: "a", spoken: "a", plain: "a".split(" ") }],
+        says: [
+          { place: placeAt(line + 1), text: "a", spoken: "a", plain: ["a"], readers: [{ aula: false, phonon: false }] },
+        ],
         moves: [],
         embeds: [],
       })),
@@ -167,14 +155,14 @@ describe("aula CLI", () => {
       includeDrafts: true,
       copyAssets: true,
     });
-    expect(() => options(["videos"])).toThrow("aula site takes a folder and an output folder");
-    expect(() => options(["a", "b", "c"])).toThrow("aula site takes a folder and an output folder");
+    expect(() => options(["videos"])).toThrow("missing <out>");
+    expect(() => options(["a", "b", "c"])).toThrow("unexpected argument c");
     expect(() => options(["a", "b", "--base", "aula"])).toThrow("--base aula must start and end with /");
-    expect(() => options(["a", "b", "--port", "1"])).toThrow("unknown option --port");
+    expect(() => options(["a", "b", "--port", "1"])).toThrow("aula site takes no --port");
   });
 
   test("aula web: required folder, port and host (127.0.0.1 by default); . is the current folder", () => {
-    expect(() => web([])).toThrow("missing <folder>: the folder of an index.ts (a video or a series)");
+    expect(() => web([])).toThrow("missing <folder>");
     expect(web(["."])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
     expect(web(["examples", "--port", "8080"])).toEqual({
       root: "/work/examples",
@@ -188,7 +176,7 @@ describe("aula CLI", () => {
       host: "0.0.0.0",
       includeDrafts: true,
     });
-    expect(() => web(["a", "b"])).toThrow("aula web takes one folder");
+    expect(() => web(["a", "b"])).toThrow("unexpected argument b");
     expect(() => web(["examples", "--title", "x"])).toThrow("unknown option --title");
   });
 
@@ -211,8 +199,8 @@ describe("aula CLI", () => {
       [
         {
           "code": "wrong-argument",
-          "hint": "Bad path: /work/out/video.mov",
-          "message": "The video path must end with .mp4.",
+          "hint": "the path is /work/out/video.mov",
+          "message": "the video path must end with .mp4",
           "related": [],
           "severity": "error",
           "stack": [],
@@ -225,8 +213,8 @@ describe("aula CLI", () => {
       [
         {
           "code": "wrong-argument",
-          "hint": "Bad path: /work/captions.txt",
-          "message": "The SRT path must end with .srt.",
+          "hint": "the path is /work/captions.txt",
+          "message": "the SRT path must end with .srt",
           "related": [],
           "severity": "error",
           "stack": [],
@@ -234,67 +222,25 @@ describe("aula CLI", () => {
       ]
     `);
     expect(() => fileArgument("/work", "a.mp4", { extensions: [".srt"], what: "SRT" })).toThrow(
-      "The SRT path must end with .srt.",
+      "the SRT path must end with .srt",
     );
     expect(() => fileArgument("/work", "a.srt", { extensions: [".mp4"], what: "video" })).toThrow(
-      "The video path must end with .mp4.",
+      "the video path must end with .mp4",
     );
-  });
-
-  test("options: valued options and unknown ones", () => {
-    const args = parse(["first-video", "--port", "8080", "02-x"], ["--port"]);
-    expect(args).toMatchInlineSnapshot(`
-      {
-        "flags": Set {},
-        "positional": [
-          "first-video",
-          "02-x",
-        ],
-        "values": Map {
-          "--port" => 8080,
-        },
-      }
-    `);
-    // An option with no value: `check --json`.
-    expect(parse(["first-video", "--json"], ["--json"]).flags).toEqual(new Set(["--json"]));
-    expect(() => parse(["first-video", "--json"], ["--port"])).toThrow("unknown option --json");
-    expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(`
-      [
-        {
-          "code": "wrong-argument",
-          "message": "--port x is not a number",
-          "related": [],
-          "severity": "error",
-          "stack": [],
-        },
-      ]
-    `);
-    expect(() => parse(["--draft"], [])).toThrowErrorMatchingInlineSnapshot(`
-      [
-        {
-          "code": "wrong-argument",
-          "hint": "run \`aula help\` for the options of each command",
-          "message": "unknown option --draft",
-          "related": [],
-          "severity": "error",
-          "stack": [],
-        },
-      ]
-    `);
   });
 
   test("a project: its id, its chapter names and its storyboard header", () => {
-    const chapter = defineChapter({
+    const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
-      heading: "Who absorbs the loss?",
+      heading: say`Who absorbs the loss?`,
       metaphor: "m",
       camera: "off",
       rows: () => [],
     });
-    const project = defineProject({
+    const project = AulaVideo({
       id: "demo-two-columns",
       music: false,
-      title: "Démo: Two Columns",
+      title: say`Démo: Two Columns`,
       theme,
       chapters: [chapter],
     });
@@ -320,27 +266,4 @@ describe("aula CLI", () => {
       expect(code).toBe(0);
     },
   );
-
-  test("bare aula prints USAGE on stdout and exits 0, like aula help", async () => {
-    const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
-    const cwd = fileURLToPath(new URL("../../..", import.meta.url));
-    const run = (args: string[]) =>
-      new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
-        const child = spawn("node", [cli, ...args], { cwd, stdio: ["ignore", "pipe", "pipe"] });
-        let stdout = "";
-        let stderr = "";
-        child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
-        child.on("close", (code) => resolve({ code, stdout, stderr }));
-      });
-    const bare = await run([]);
-    const help = await run(["help"]);
-    expect(bare.code).toBe(0);
-    expect(help.code).toBe(0);
-    expect(bare.stdout).toContain("aula: storyboard-first narrated aula videos.");
-    expect(bare.stdout).toBe(help.stdout);
-    // Before the fix, bare `aula` threw USAGE: stderr got `error: <USAGE>` and a stack.
-    expect(bare.stderr).not.toMatch(/^error:/m);
-    expect(bare.stderr).not.toContain("Error: aula:");
-  });
 });

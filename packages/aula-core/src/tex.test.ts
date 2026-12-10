@@ -26,19 +26,50 @@ test("the size follows fontSize as in Manim: one em is fontSize / 96 units", () 
   expect(big.height / x.height).toBeCloseTo(2, 9);
 });
 
-test("{{ }} groups and isolated substrings become parts", () => {
+test("{{ }} groups become parts; an isolated substring is a group of the glyphs of its part, as in Manim CE", () => {
   expect(m.MathTex("{{a}}^2 + {{b}}^2").texStrings).toEqual(["a", "^2 +", "b", "^2"]);
-  expect(m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] }).texStrings).toEqual(["x", " + y = ", "z"]);
   expect(m.Tex("Area ", "$\\pi r^2$").texString).toBe("Area $\\pi r^2$");
+  const f = m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] });
+  expect(f.texStrings).toEqual(["x + y = z"]);
+  expect(f.submobjects.length).toBe(1);
+  const part = f.submobjects[0];
+  // The part's submobjects are its glyphs, flat: x, +, y, = and z.
+  const glyphs = part?.submobjects ?? [];
+  expect(glyphs.map((c) => c.submobjects.length)).toEqual([0, 0, 0, 0, 0]);
+  expect(f.getPartByTex("x + y = z")).toBe(part);
+  // The group of x holds the same glyph that the part holds; it is not in the tree.
+  const x = f.getPartByTex("x");
+  expect(x?.submobjects).toEqual([glyphs[0]]);
+  expect(x?.submobjects[0]).toBe(glyphs[0]);
+  expect(f.getPartByTex("x")).toBe(x);
+  expect(f.getFamily().includes(x ?? f)).toBe(false);
+  expect(f.getPartByTex("z")?.submobjects[0]).toBe(glyphs[4]);
+  expect(f.getPartByTex("y")).toBeUndefined();
+  // Colouring through the group colours the glyph that is drawn.
+  f.setColorByTex("x", m.YELLOW);
+  expect(glyphs.map((g) => g.getFillColor())).toEqual([m.YELLOW, m.WHITE, m.WHITE, m.WHITE, m.WHITE]);
+  // Several tex strings are still several parts; a copy finds the glyphs of the copy.
+  const source = m.MathTex("a", "b + c", { texToColorMap: { c: m.YELLOW } });
+  const g = source.copy();
+  expect(g.submobjects.length).toBe(2);
+  expect(g.getPartByTex("c")?.submobjects[0]).toBe(g.submobjects[1]?.submobjects[2]);
+  expect(g.submobjects[1]?.submobjects[2]?.getFillColor()).toBe(m.YELLOW);
+  g.setColorByTex("c", m.RED);
+  expect(g.submobjects[1]?.submobjects[2]?.getFillColor()).toBe(m.RED);
+  expect(source.submobjects[1]?.submobjects[2]?.getFillColor()).toBe(m.YELLOW);
+  expect(g.getPartByTex("b + c")?.submobjects[0]?.getFillColor()).toBe(m.WHITE);
 });
 
 test("parts are found, indexed and coloured by their LaTeX", () => {
   const f = m.MathTex("E", "=", "m", "c^2");
-  expect(f.getPartsByTex("c").submobjects.length).toBe(1);
-  expect(f.indexOfPartByTex("c^2")).toBe(3);
+  // As in Manim CE: a part matches when its LaTeX is the text, case and all.
+  expect(f.getPartByTex("c^2")).toBe(f.submobjects[3]);
+  expect(f.indexOfPart(f.getPartByTex("c^2") ?? f)).toBe(3);
+  expect(f.getPartByTex("c")).toBeUndefined();
+  expect(f.getPartByTex("C^2")).toBeUndefined();
   expect(f.getPartByTex("q")).toBeUndefined();
-  expect(f.getPartsByTex("C", { caseSensitive: false }).submobjects.length).toBe(1);
-  expect(f.getPartsByTex("c", { substring: false }).submobjects.length).toBe(0);
+  f.setColorByTex("c", m.YELLOW);
+  expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.WHITE, m.WHITE, m.WHITE, m.WHITE]);
   f.setColorByTex("m", m.YELLOW);
   expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.WHITE, m.WHITE, m.YELLOW, m.WHITE]);
   const mapped = m.MathTex("a", "+", "b", { texToColorMap: { b: m.YELLOW } });
@@ -46,6 +77,17 @@ test("parts are found, indexed and coloured by their LaTeX", () => {
   expect(() => f.indexOfPart(m.Dot())).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: indexOfPart: the Mobject is not a part of this formula]`,
   );
+});
+
+test("every part with the LaTeX changes, and the first one is found, as in Manim CE", () => {
+  const f = m.MathTex("x", "+", "x", "=", "2x");
+  expect(f.getPartByTex("x")).toBe(f.submobjects[0]);
+  f.setColorByTex("x", m.YELLOW);
+  expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.YELLOW, m.WHITE, m.YELLOW, m.WHITE, m.WHITE]);
+  f.setOpacityByTex("x", 0.25, 0.75);
+  expect(f.submobjects.map((p) => p.submobjects[0]?.getFillOpacity())).toEqual([0.25, 0.75, 0.25, 0.75, 0.75]);
+  const isolated = m.MathTex("x + y = z", { substringsToIsolate: ["x"] });
+  expect(isolated.getPartByTex("x")?.submobjects[0]).toBe(isolated.submobjects[0]?.submobjects[0]);
 });
 
 test("Tex reads text mode, with math between $ signs", () => {
@@ -69,13 +111,59 @@ test("LaTeX that does not parse, or that the font cannot draw, is a AulaError", 
   );
 });
 
-test("TransformMatchingTex morphs the parts with the same LaTeX; the target takes the place", () => {
+test("TransformMatchingTex morphs the parts with the same LaTeX, then puts the source parts back, as Manim CE", () => {
   const a = m.MathTex("x", "+", "y");
   const b = m.MathTex("y", "=", "x").shift(m.UP);
   const left = b.submobjects[2]?.getCenter() ?? m.ORIGIN;
-  m.settle(m.TransformMatchingTex(a, b));
+  const before = a.submobjects[0]?.getCenter() ?? m.ORIGIN;
+  const match = m.TransformMatchingTex(a, b);
+  match.begin();
+  match.interpolate(1);
   const moved = a.submobjects[0]?.getCenter() ?? m.ORIGIN;
   expect(moved[0]).toBeCloseTo(left[0], 9);
   expect(moved[1]).toBeCloseTo(left[1], 9);
   expect(a.submobjects[1]?.getFillOpacity()).toBe(0);
+  // Manim's clean_up_from_scene: every animation back to 0.
+  match.finish();
+  const back = a.submobjects[0]?.getCenter() ?? m.ORIGIN;
+  expect(back[0]).toBeCloseTo(before[0], 9);
+  expect(back[1]).toBeCloseTo(before[1], 9);
+  expect(a.submobjects[1]?.getFillOpacity()).toBe(1);
+});
+
+test("TransformMatchingTex fades the parts that keyMap pairs piece by piece, as Manim CE's FadeTransformPieces", () => {
+  const a = m.MathTex("x", "+", "y");
+  const b = m.MathTex("x", "-", "y").shift(m.UP);
+  const minus = b.submobjects[1];
+  const match = m.TransformMatchingTex(a, b, { keyMap: { "+": "-" } });
+  match.begin();
+  match.interpolate(1);
+  // "+" takes the box of "-" while it fades out; it does not morph into it.
+  const plus = a.submobjects[1];
+  expect(plus?.getCenter()[0]).toBeCloseTo(minus?.getCenter()[0] ?? 0, 9);
+  expect(plus?.getCenter()[1]).toBeCloseTo(minus?.getCenter()[1] ?? 0, 9);
+  expect(plus?.width).toBeCloseTo(minus?.width ?? 0, 9);
+  expect(plus?.getFillOpacity()).toBe(0);
+  match.finish();
+});
+
+test("TransformMatchingTex morphs all the parts with one LaTeX as one group, and moves the other parts toward the parts with no match, as Manim CE", () => {
+  // Two "x" parts become three: Manim's align_submobjects sends the first part and its copy
+  // to the first two "x" of the target, and the second part to the third.
+  const a = m.MathTex("x", "+", "x");
+  const b = m.MathTex("x", "x", "=", "x").shift(m.UP);
+  const third = b.submobjects[3]?.getCenter() ?? m.ORIGIN;
+  const equals = b.submobjects[2]?.getCenter() ?? m.ORIGIN;
+  const match = m.TransformMatchingTex(a, b);
+  match.begin();
+  match.interpolate(1);
+  const second = a.submobjects[2]?.getCenter() ?? m.ORIGIN;
+  expect(second[0]).toBeCloseTo(third[0], 9);
+  expect(second[1]).toBeCloseTo(third[1], 9);
+  // "+" has no match: it moves to "=", the target part with no match, while it fades out.
+  const plus = a.submobjects[1]?.getCenter() ?? m.ORIGIN;
+  expect(plus[0]).toBeCloseTo(equals[0], 9);
+  expect(plus[1]).toBeCloseTo(equals[1], 9);
+  expect(a.submobjects[1]?.getFillOpacity()).toBe(0);
+  match.finish();
 });

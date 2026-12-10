@@ -25,7 +25,7 @@ pub(crate) struct ChapterRes {
     inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
     trace: Rc<RefCell<Trace>>,
-    /// The project lexicon (`defineProject({ lexicon })`).
+    /// The project lexicon (`theme.narration.lexicon`).
     lexicon: RefCell<crate::lexicon::Project>,
 }
 
@@ -295,10 +295,6 @@ impl GuestChapter for ChapterRes {
         let keep: Vec<Mob> = keep.iter().map(of).collect();
         let keep: Vec<&Mob> = keep.iter().collect();
         self.row("fadeAll", |s| s.clear(&place(&at), &keep))
-    }
-
-    fn canvas(&self) -> Result<Handle, Diagnostic> {
-        Ok(wrap(self.inner("canvas")?.canvas()))
     }
 
     fn mobjects(&self) -> Result<Vec<Handle>, Diagnostic> {

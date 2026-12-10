@@ -2,12 +2,12 @@
 //! only converts types; the engine has all the logic.
 
 use aula_engine::mix::{self, ChapterMix, Part, Sound};
-use aula_engine::music::{Bed, Chapter, Span, SpanKind, Stem};
+use aula_engine::music::{Bed, Chapter, Mix, Span, SpanKind, Stem};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
-    ChapterMix as ChapterMixHandle, Guest, GuestChapterMix, GuestMusicBed, MixPart, MixSound,
-    MusicBed, MusicChapter, MusicSpanKind, MusicStem,
+    BedMix, ChapterMix as ChapterMixHandle, Guest, GuestChapterMix, GuestMusicBed, MixPart,
+    MixSound, MusicBed, MusicChapter, MusicSpanKind, MusicStem,
 };
 use crate::{Component, run};
 
@@ -60,27 +60,54 @@ fn chapter_of(chapter: MusicChapter) -> Chapter {
 }
 
 impl GuestChapterMix for ChapterMixRes {
-    fn silent(length: u32) -> ChapterMixHandle {
-        ChapterMixHandle::new(ChapterMixRes(ChapterMix::silent(length)))
+    fn silent(length: u32, rate: u32) -> Result<ChapterMixHandle, Diagnostic> {
+        run(|| {
+            let mix = ChapterMix::silent(length, rate).map_err(fail)?;
+            Ok(ChapterMixHandle::new(ChapterMixRes(mix)))
+        })
     }
 
-    fn mix(&self, sounds: Vec<MixSound>) -> Result<Vec<f32>, Diagnostic> {
+    fn mix(&self, sounds: Vec<MixSound>, speed: f64) -> Result<Vec<f32>, Diagnostic> {
         run(|| {
             let sounds: Vec<Sound> =
                 sounds.iter().map(|s| Sound { at: s.at, samples: &s.samples }).collect();
-            self.0.mix(&sounds).map_err(fail)
+            self.0.mix(&sounds, speed).map_err(fail)
         })
+    }
+
+    fn start(&self, sounds: Vec<MixSound>, speed: f64) -> Result<(), Diagnostic> {
+        run(|| {
+            let sounds: Vec<Sound> =
+                sounds.iter().map(|s| Sound { at: s.at, samples: &s.samples }).collect();
+            self.0.start(&sounds, speed).map_err(fail)
+        })
+    }
+
+    fn step(&self, samples: u32) -> Result<u32, Diagnostic> {
+        run(|| self.0.step(samples as usize).map(|n| n as u32).map_err(fail))
+    }
+
+    fn finish(&self) -> Result<Vec<f32>, Diagnostic> {
+        run(|| self.0.finish().map_err(fail))
     }
 }
 
 impl GuestMusicBed for MusicBedRes {
-    fn load(stems: Vec<MusicStem>, sample_rate: f64) -> Result<MusicBed, Diagnostic> {
+    fn load(stems: Vec<MusicStem>, sample_rate: f64, mix: BedMix) -> Result<MusicBed, Diagnostic> {
         run(|| {
             let stems = stems
                 .into_iter()
                 .map(|s| Stem { samples: s.samples, gain_db: s.gain_db, duck_db: s.duck_db })
                 .collect();
-            let bed = Bed::new(stems, sample_rate).map_err(fail)?;
+            let mix = Mix {
+                level: mix.level_db,
+                hold: mix.hold_seconds,
+                duck_lead: mix.duck_lead_seconds,
+                release_delay: mix.release_delay_seconds,
+                duck_release: mix.duck_release_seconds,
+                card_duck: mix.card_duck_db,
+            };
+            let bed = Bed::new(stems, sample_rate, mix).map_err(fail)?;
             Ok(MusicBed::new(MusicBedRes(bed)))
         })
     }
@@ -89,9 +116,9 @@ impl GuestMusicBed for MusicBedRes {
         run(|| self.0.chapter(&chapter_of(chapter)).map_err(fail))
     }
 
-    fn mixer(&self, chapter: MusicChapter) -> Result<ChapterMixHandle, Diagnostic> {
+    fn mixer(&self, chapter: MusicChapter, rate: u32) -> Result<ChapterMixHandle, Diagnostic> {
         run(|| {
-            let mix = ChapterMix::new(&self.0, &chapter_of(chapter)).map_err(fail)?;
+            let mix = ChapterMix::new(&self.0, &chapter_of(chapter), rate).map_err(fail)?;
             Ok(ChapterMixHandle::new(ChapterMixRes(mix)))
         })
     }

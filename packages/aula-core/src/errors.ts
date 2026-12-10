@@ -11,16 +11,24 @@ export type Either<E, A> = { _tag: "Left"; left: E } | { _tag: "Right"; right: A
 export class AulaError extends Error {
   readonly hint: string | undefined;
   readonly diagnostic: Diagnostic;
-  /** A define call (`defineProject`): a diagnostic with no place of its own is at the caller of
+  /** A define call (`AulaVideo`): a diagnostic with no place of its own is at the caller of
    * this call. */
   readonly call: Error | undefined;
+  /** A place that a module loader finds (the line of an import), with its file as the stack
+   * frames name it: a diagnostic with no place of its own is there, and the host names the file. */
+  readonly at: { readonly file: string; readonly line: number; readonly col: number } | undefined;
 
-  constructor(diagnostic: Diagnostic, call?: Error) {
+  constructor(
+    diagnostic: Diagnostic,
+    call?: Error,
+    at?: { readonly file: string; readonly line: number; readonly col: number },
+  ) {
     super(diagnostic.message);
     this.name = "AulaError";
     this.hint = diagnostic.hint;
     this.diagnostic = diagnostic;
     this.call = call;
+    this.at = at;
   }
 }
 
@@ -50,4 +58,15 @@ export async function inStep<T>(name: string, run: () => T | Promise<T>): Promis
   } catch (error: unknown) {
     throw new Error(`${name} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
+}
+
+/** `running` as an Either, at once: `Left` with its error. For work that starts before the caller
+ * knows if it needs the result (the clock of the cues during the order pass, #1167): the failure
+ * has a handler from the start, so a result that the caller drops is never an unhandled
+ * rejection. A caller that reads the result throws the `Left` again. */
+export function settled<T>(running: Promise<T>): Promise<Either<unknown, T>> {
+  return running.then(
+    (right): Either<unknown, T> => ({ _tag: "Right", right }),
+    (left: unknown): Either<unknown, T> => ({ _tag: "Left", left }),
+  );
 }

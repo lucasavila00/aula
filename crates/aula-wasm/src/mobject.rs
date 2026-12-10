@@ -9,7 +9,7 @@ use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
-    FaceStyle, FontDefaults, FontFile, Glyph, GuestMobject, GuestTracker, JointType, Mobject,
+    FaceStyle, FontDefaults, Glyph, GuestMobject, GuestTracker, JointType, LoadedFont, Mobject,
     MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
     TextSlant,
 };
@@ -123,7 +123,7 @@ pub(crate) fn shape_text(content: String, face: FaceStyle) -> Result<ShapedText,
 }
 
 /// Sets the fonts of the project that runs (`set-fonts`).
-pub(crate) fn set_fonts(files: Vec<FontFile>, defaults: FontDefaults) -> Vec<String> {
+pub(crate) fn set_fonts(files: Vec<LoadedFont>, defaults: FontDefaults) -> Vec<String> {
     let files = files
         .into_iter()
         .map(|f| aula_core::fonts::FontFile {
@@ -313,6 +313,8 @@ pub(crate) fn constants() -> EngineConstants {
         white: hex(WHITE),
         black: hex(BLACK),
         yellow: hex(YELLOW),
+        lead_margin: aula_video::narration::LEAD_MARGIN,
+        trail_margin: aula_video::narration::TRAIL_MARGIN,
     }
 }
 
@@ -325,6 +327,18 @@ macro_rules! label {
 impl MobjectRes {
     fn m(&self) -> &Mob {
         &self.0
+    }
+    /// Manim's `throw_error_if_no_points`: a method that reads the own points of a node with
+    /// none (a group, a `DashedLine`'s own path) is an error, not the origin.
+    fn points_of_its_own(&self, l: &str) -> Result<(), Diagnostic> {
+        if self.m().has_points() {
+            return Ok(());
+        }
+        Err(crate::convert::err_code(
+            format!("{l}: the {} has no points of its own", self.m().class_name()),
+            Some("call it on a part that has points, such as mob.submobjects[0]"),
+            "mobject-no-points",
+        ))
     }
 }
 
@@ -345,9 +359,6 @@ impl GuestMobject for MobjectRes {
     }
     fn family(&self) -> Vec<Handle> {
         self.m().family().into_iter().map(wrap).collect()
-    }
-    fn contains(&self, m: Borrow<'_>) -> bool {
-        self.m().contains(&of(&m))
     }
     fn has_points(&self) -> bool {
         self.m().has_points()
@@ -404,9 +415,11 @@ impl GuestMobject for MobjectRes {
         self.m().bottom()
     }
     fn start(&self) -> Result<(f64, f64), Diagnostic> {
+        self.points_of_its_own(label!("getStart"))?;
         Ok(point(self.m().start()))
     }
     fn end(&self) -> Result<(f64, f64), Diagnostic> {
+        self.points_of_its_own(label!("getEnd"))?;
         Ok(point(self.m().end()))
     }
     fn is_closed(&self) -> bool {
@@ -420,11 +433,9 @@ impl GuestMobject for MobjectRes {
             .collect()
     }
     fn point_from_proportion(&self, alpha: f64) -> Result<(f64, f64), Diagnostic> {
-        Ok(point(self.m().point_from_proportion(num(
-            label!("pointFromProportion"),
-            "alpha",
-            alpha,
-        )?)))
+        let l = label!("pointFromProportion");
+        self.points_of_its_own(l)?;
+        Ok(point(self.m().point_from_proportion(num(l, "alpha", alpha)?)))
     }
     fn apply_points(&self, f: u32) -> Result<(), Diagnostic> {
         let cb = Callback(f);
@@ -487,10 +498,6 @@ impl GuestMobject for MobjectRes {
         self.m().scale_to_fit_height(num(label!("scaleToFitHeight"), "height", h)?);
         Ok(())
     }
-    fn fit_width(&self, w: f64) -> Result<(), Diagnostic> {
-        self.m().fit_width(num(label!("fitWidth"), "width", w)?);
-        Ok(())
-    }
     fn rotate(&self, angle: f64) -> Result<(), Diagnostic> {
         self.m().rotate(num(label!("rotate"), "angle", angle)?);
         Ok(())
@@ -544,11 +551,6 @@ impl GuestMobject for MobjectRes {
             };
             self.m().move_to_mob(&other);
         }
-        Ok(())
-    }
-    fn put_start_and_end_on(&self, s: (f64, f64), e: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("putStartAndEndOn");
-        self.m().put_start_and_end_on(pt(l, "start", s)?, pt(l, "end", e)?);
         Ok(())
     }
     fn arrange(
@@ -701,10 +703,6 @@ impl GuestMobject for MobjectRes {
     fn stroke_color(&self) -> String {
         hex(self.m().style().stroke)
     }
-    fn become_points_of(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
-        self.m().become_points_of(&of(&other));
-        Ok(())
-    }
     fn become_copy_of(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
         self.m().become_copy_of(&of(&other));
         Ok(())
@@ -733,9 +731,6 @@ impl GuestMobject for MobjectRes {
     }
     fn clear_updaters(&self, recursive: bool) {
         self.m().clear_updaters_of(recursive);
-    }
-    fn has_updaters(&self) -> bool {
-        self.m().has_updaters()
     }
     fn update(&self, dt: f64, recursive: bool) -> Result<(), Diagnostic> {
         let dt = num(label!("update"), "dt", dt)?;

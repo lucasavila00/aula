@@ -2,11 +2,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
+import { indicatorOnStage } from "../on-stage.ts";
+import { press } from "../controls.ts";
 
 // The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
 // served as static files. The page lists the real videos of projects/ from the prebuilt
@@ -29,20 +31,22 @@ declare global {
     soundStarts: { scheduled: number; plays: number }[];
     /** The names of the workers that a test page made. */
     workerUrls?: string[];
-    /** Each text that the loading indicator showed. */
-    busyShown?: string[];
-    /** The animation frames that a test holds: while `paused`, the page draws no frame. */
-    heldFrames?: { paused: boolean; queue: FrameRequestCallback[]; real: (callback: FrameRequestCallback) => number };
   }
 }
 
 /** The controls of the page's audio contexts. The test hides and shows the page. While the page
- * is hidden, the system interrupts each context: its state is "interrupted" and its clock stops.
- * The interruption ends later, when the test calls `end`, and the context is then "suspended":
- * nothing starts it again. While a context is interrupted, `resume()` stays pending until the
- * context runs (WebKit, `mode` "pending") or rejects (Chromium, `mode` "reject"). In `mode`
- * "silent", `resume()` rejects while interrupted, and the end of the interruption sends no
- * `statechange` and starts nothing: the page must see the change itself (WebKit, #862). */
+ * is hidden, the system interrupts each context: its state is "interrupted". While a context is
+ * interrupted, `resume()` stays pending until the context runs (WebKit, `mode` "pending") or
+ * rejects (Chromium, `mode` "reject"). The interruption ends when the test calls `end`. Then the
+ * context runs again, and a pending `resume()` resolves. In `mode` "silent", `resume()` rejects
+ * while interrupted, and the end of the interruption sends no `statechange` and leaves the
+ * context "suspended": the page must see the change itself and start it (WebKit, #862).
+ *
+ * The fake changes only the state that the page reads. It does not stop the real context with
+ * `suspend()`: in the WebKit of CI (Linux, GStreamer), a real `resume()` after a real `suspend()`
+ * sometimes leaves the context "running" with a clock that does not move, or stops the page. The
+ * player pauses its sound while the state is not "running", so the position does not move while
+ * the real clock runs. */
 interface FakeAudio {
   mode: "pending" | "reject" | "silent";
   /** While set, `resume()` rejects with this message: the browser does not start the sound. */
@@ -51,8 +55,7 @@ interface FakeAudio {
   starts: number;
   /** The count of `resume()` calls made while a context was interrupted (Safari needs these). */
   resumesWhileInterrupted: number;
-  /** Resolves when the clock of each context has stopped. */
-  hide(): Promise<void>;
+  hide(): void;
   show(): void;
   /** Ends the interruption of each context. */
   end(): void;
@@ -150,7 +153,9 @@ test.beforeAll(async ({ browser }) => {
             return;
           }
           const samples = new Float32Array(answer.samples);
-          this.post({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words }, [samples.buffer]);
+          this.post({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words, sentences: null }, [
+            samples.buffer,
+          ]);
         });
       }
       terminate(): void {
@@ -191,6 +196,8 @@ test.beforeAll(async ({ browser }) => {
     let hidden = false;
     class Interruptible extends AudioContext {
       interrupted = false;
+      /** True after a silent end of the interruption, until the page calls `resume()`. */
+      stopped = false;
       constructor(options?: AudioContextOptions) {
         super(options);
         contexts.push(this);
@@ -208,6 +215,11 @@ test.beforeAll(async ({ browser }) => {
         const { failure: refused, mode } = window.fakeAudio;
         if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
         if (this.interrupted) window.fakeAudio.resumesWhileInterrupted++;
+        if (this.stopped) {
+          this.stopped = false;
+          this.dispatchEvent(new Event("statechange"));
+          return Promise.resolve();
+        }
         if (!this.interrupted) return super.resume();
         if (mode === "reject" || mode === "silent") {
           return Promise.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
@@ -222,10 +234,13 @@ test.beforeAll(async ({ browser }) => {
         });
       }
     }
-    // The state is "interrupted" while the context is interrupted.
+    // The state is "interrupted" while the context is interrupted, and "suspended" after a silent
+    // end of the interruption.
     Object.defineProperty(Interruptible.prototype, "state", {
       get(this: Interruptible): unknown {
-        return this.interrupted ? "interrupted" : Reflect.get(BaseAudioContext.prototype, "state", this);
+        if (this.interrupted) return "interrupted";
+        if (this.stopped) return "suspended";
+        return Reflect.get(BaseAudioContext.prototype, "state", this);
       },
     });
     Object.defineProperty(document, "visibilityState", { get: () => (hidden ? "hidden" : "visible") });
@@ -236,11 +251,13 @@ test.beforeAll(async ({ browser }) => {
       failure: null,
       starts: 0,
       resumesWhileInterrupted: 0,
-      hide: async () => {
+      hide: () => {
         hidden = true;
         document.dispatchEvent(new Event("visibilitychange"));
-        for (const context of contexts) context.interrupted = true;
-        await Promise.all(contexts.map((context) => context.suspend()));
+        for (const context of contexts) {
+          context.interrupted = true;
+          context.dispatchEvent(new Event("statechange"));
+        }
       },
       show: () => {
         hidden = false;
@@ -249,11 +266,11 @@ test.beforeAll(async ({ browser }) => {
       end: () => {
         for (const context of contexts) {
           if (!context.interrupted) continue;
-          // Match Safari: ending the interruption lets the click's pending resume finish and
-          // the real context run. Only clearing the flag left the context suspended, so a
-          // pending resume that waits for "running" never settled.
+          // Match Safari: ending the interruption lets the click's pending resume finish, and
+          // the context runs. In "silent" mode it stays suspended, with no event.
           context.interrupted = false;
-          if (window.fakeAudio.mode !== "silent") void context.resume();
+          if (window.fakeAudio.mode === "silent") context.stopped = true;
+          else context.dispatchEvent(new Event("statechange"));
         }
       },
       suspend: async () => {
@@ -268,7 +285,7 @@ test.afterAll(async () => {
   await page.close();
 });
 
-/** The list of videos in the sidebar. */
+/** The list of videos that the series button opens. */
 const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
 
 /** The real videos of projects/, in the order of `videos` in projects/index.ts: the name of each
@@ -281,6 +298,7 @@ const LISTED = [
 
 /** The list shows the real videos of projects/ in the order of the code, each with its id. */
 const expectListed = async () => {
+  await videosTab(page);
   await expect(videos()).toHaveCount(LISTED.length);
   for (const [index, { name, id }] of LISTED.entries()) {
     await expect(videos().nth(index)).toHaveAccessibleName(name);
@@ -297,11 +315,14 @@ test("the page lists the real videos; one click narrates a video and plays it wi
     // checks that the list needs no MathJax (#626), with the engine held.)
     expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   });
+  await videosTab(page);
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await videos().filter({ hasText: VIDEO.title }).click();
   // The video is the same entry of the list, highlighted: it shows one time.
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
-  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(`${String(VIDEO.number)}. ${VIDEO.title}`);
+  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName(
+    `${String(VIDEO.number)}. ${VIDEO.title}`,
+  );
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
@@ -324,9 +345,10 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     // The narrator answers the first speech (the title), and holds the next ones: the build fills
     // its window fast, so it must not be done before the seek.
     allowance = { left: 1, ...holding() };
+    await videosTab(page);
     await videos().filter({ hasText: SEEK_VIDEO }).click();
     const main = page.locator("main");
-    await expect(page.locator("nav ol button.on")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
+    await expect(page.locator("nav ol button[aria-current=true]")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     // The title plays: its sound started.
     await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 60_000 });
@@ -339,6 +361,7 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     await expect.poll(() => gate?.waiting ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(main).toHaveAttribute("data-build", "running");
     // The start of the last chapter, in whole seconds, from its button.
+    await chaptersTab(page);
     const last = main.locator(".chapters button").last();
     const [minutes = 0, seconds = 0] = ((await last.locator(".at").textContent()) ?? "").split(":").map(Number);
     const { at, to, max } = await page.evaluate(
@@ -374,103 +397,19 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     // takes much longer.
     expect(sound).toBeLessThan(3000);
     await expect(page.getByRole("alert")).toBeHidden();
+    // A click on another video while the narrator holds each speech: the player waits, and the
+    // loading indicator shows inside the stage (#992). This step has no time limit.
+    gate = holding();
+    await videosTab(page);
+    await videos().filter({ hasText: VIDEO.title }).click();
+    await expect(page.locator("main .player .busy")).toHaveText(/…/, { timeout: 30_000 });
+    await indicatorOnStage(page);
   } finally {
     speakMs = 0;
     allowance?.release();
     allowance = null;
     gate?.release();
     gate = null;
-  }
-});
-
-test("the loading indicator: none for a ready chapter; for a wait it shows, then goes when the sound starts", async () => {
-  const main = page.locator("main");
-  const busy = page.locator(".player .busy");
-  const marked = main.locator('.chapters button[aria-busy="true"]');
-  const chapters = main.locator(".chapters button");
-  /** The start of chapter `index`, in seconds, from the clock on its button. */
-  const start = async (index: number): Promise<number> => {
-    const [minutes = 0, seconds = 0] = ((await chapters.nth(index).locator(".at").textContent()) ?? "")
-      .split(":")
-      .map(Number);
-    return minutes * 60 + seconds;
-  };
-  try {
-    await videos().filter({ hasText: VIDEO.title }).click();
-    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-    // Each text that the indicator shows, from now on.
-    await page.evaluate(() => {
-      const shown: string[] = [];
-      window.busyShown = shown;
-      const line = document.querySelector(".player .busy");
-      if (!line) throw new Error("no loading indicator");
-      new MutationObserver(() => {
-        if (line.textContent !== "") shown.push(line.textContent ?? "");
-      }).observe(line, { childList: true, characterData: true, subtree: true });
-    });
-    const shown = (): Promise<string[]> => page.evaluate(() => window.busyShown ?? []);
-    // A chapter in the window is ready: it plays at once, and the indicator does not show.
-    await chapters.nth(1).click();
-    await page.waitForTimeout(1000);
-    await expect(main).toHaveAttribute("data-playback", "playing");
-    expect(await shown()).toEqual([]);
-    // A pause and a play: no wait.
-    await page.locator(".play").click();
-    await page.locator(".play").click();
-    await page.waitForTimeout(500);
-    expect(await shown()).toEqual([]);
-
-    // A seek to 0.5 s before the end of chapter 4, which is not drawn: its drawing needs the
-    // speech of each of its cues (their clocks). The narrator holds every speech, so the indicator
-    // shows.
-    gate = holding();
-    const at = (await start(5)) - 0.5;
-    await page.evaluate((to) => {
-      const seek = document.querySelector<HTMLInputElement>(".seek");
-      if (!seek) throw new Error("no seek bar");
-      seek.value = String(to);
-      seek.dispatchEvent(new Event("change", { bubbles: true }));
-    }, at);
-    await expect(busy).toHaveText(/^Making the speech of chapter 4… 0\/\d+ cues?$/);
-    await expect(marked).toHaveCount(1);
-    // The page draws no frame until the sound starts: the drawing of chapter 5 (it changes the
-    // timeline) and the sound come between two frames, as with a fast narrator.
-    await page.evaluate(() => {
-      const frames = { paused: true, queue: [] as FrameRequestCallback[], real: window.requestAnimationFrame };
-      window.heldFrames = frames;
-      window.requestAnimationFrame = (callback) => {
-        if (!frames.paused) return frames.real.call(window, callback);
-        frames.queue.push(callback);
-        return 0;
-      };
-      window.soundStarts.length = 0;
-    });
-    gate.release();
-    gate = null;
-    // Poll on a timer: the frames are paused.
-    await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 30_000, polling: 50 });
-    await page.evaluate(() => {
-      const frames = window.heldFrames;
-      if (!frames) throw new Error("the frames are not held");
-      frames.paused = false;
-      window.requestAnimationFrame = frames.real;
-      for (const callback of frames.queue.splice(0)) window.requestAnimationFrame(callback);
-    });
-    // The sound plays: the indicator and the mark of the chapter go.
-    await expect(busy).toBeEmpty();
-    await expect(marked).toHaveCount(0);
-    await expect(main).toHaveAttribute("data-playback", "playing");
-  } finally {
-    gate?.release();
-    gate = null;
-    await page.evaluate(() => {
-      const frames = window.heldFrames;
-      if (!frames?.paused) return;
-      frames.paused = false;
-      window.requestAnimationFrame = frames.real;
-      for (const callback of frames.queue.splice(0)) window.requestAnimationFrame(callback);
-    });
   }
 });
 
@@ -481,33 +420,22 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   // The site root: a test before this one chose a video, and the URL is now the video's.
   await page.goto("/");
   const main = page.locator("main");
-  await expect(page.locator("nav ol button.on")).toHaveAccessibleName("1. From Request to Video");
   await expect(main).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main button.play")).toBeEnabled();
   // The title card shows, with no click and no sound.
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   expect(await page.evaluate(() => window.fakeAudio.starts)).toBe(0);
-  await page.locator("main button.play").click();
+  // The first video is the chosen one (the series button shows the list).
+  await videosTab(page);
+  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. From Request to Video");
+  await press(page.locator("main button.play"));
   await expect(main).toHaveAttribute("data-playback", "playing");
-});
-
-test("a click on another video acts at once: the highlight moves, the stage is empty, and it is starting", async () => {
-  const main = page.locator("main");
-  // A slow narrator: the new video waits for its first cue.
-  gate = holding();
-  await videos().filter({ hasText: VIDEO.title }).click();
-  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(`${String(VIDEO.number)}. ${VIDEO.title}`);
-  await expect(picture()).toHaveCount(0);
-  await expect(main).toHaveAttribute("data-playback", "starting");
-  gate.release();
-  gate = null;
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect(picture()).toHaveCount(1);
 });
 
 test("the time from a click on another video to its sound", async () => {
   const main = page.locator("main");
+  await videosTab(page);
   await videos().first().click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   // The click comes when the build of this video is done. A build that runs can be in the middle
@@ -538,8 +466,10 @@ test("the time from a click on another video to its sound", async () => {
   }, VIDEO.title);
   console.log(`From a click on "${VIDEO.title}" to "playing": ${ms.toFixed(0)} ms`);
   test.info().annotations.push({ type: "click to sound", description: `${ms.toFixed(0)} ms` });
-  // About 300 ms on a fast machine and less than 1 s in CI, with the fake narrator. The limit has
-  // a margin for a slow CI machine: the clocks and the drawing of the first chapter. A click that waits for other work of the build takes longer.
+  // The click waits for the first chapter and for the stems of the new video's music, which load
+  // at the same time (build/stems.ts of aula-app). About 300 ms on a fast machine, with the fake
+  // narrator. The limit has a margin for a slow CI machine. A click that waits for other work of
+  // the build, or that loads the stems one after the other, takes longer.
   expect(ms).toBeLessThan(2_000);
 });
 
@@ -552,6 +482,7 @@ test("one click plays a video while it narrates, stops where the narration is la
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   // A slow narrator: it speaks the first 3 cues, and holds the next one until the test releases it.
   allowance = { left: 3, ...holding() };
+  await videosTab(page);
   await videos().filter({ hasText: LATE_VIDEO }).click();
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   // Playback starts before the late cue is narrated.
@@ -587,6 +518,7 @@ const playFromTheStart = async (): Promise<void> => {
     bar.value = "0";
     bar.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  await videosTab(page);
   await videos().first().click();
 };
 
@@ -604,15 +536,15 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
-  await play.click();
+  await press(play);
   await expect(main).toHaveAttribute("data-playback", "paused");
   const paused = await position();
   await page.evaluate(() => window.fakeAudio.hide());
   await page.evaluate(() => {
     window.fakeAudio.show();
   });
-  await play.click();
-  // The clock does not run during the interruption: the position stays until it ends.
+  await press(play);
+  // The player does not play during the interruption: the position stays until it ends.
   await expect(main).toHaveAttribute("data-playback", "playing");
   expect(await position()).toBe(paused);
   // Safari keeps resume() pending only when the click called it while interrupted.
@@ -622,7 +554,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   });
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
   await expect(page.getByRole("alert")).toBeHidden();
-  await play.click();
+  await press(play);
   await expect(main).toHaveAttribute("data-playback", "paused");
 };
 
@@ -650,8 +582,8 @@ test("while playing, after the background, playback continues when the interrupt
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
   // Tab away while it plays: the system interrupts the audio. No pause click.
   await page.evaluate(() => window.fakeAudio.hide());
-  // The clock stopped (a browser stops it at once; here `suspend()` takes a moment): the position
-  // of the next frame is the position until the interruption ends.
+  // The page sees the interruption at its next frame, and holds: the position of the frame after it
+  // is the position until the interruption ends.
   await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -729,23 +661,25 @@ test("an error thrown in a build step stops the app with the error screen and it
   await expect(other.locator("main")).toHaveCount(0);
   // The button loads the page again: the app is back.
   await screen.getByRole("button", { name: "Reload" }).click();
+  await videosTab(other);
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
 });
 
 test("a sound that does not start stops the app with the error screen", async () => {
   // The app stopped in the test before: load the page again and play the first video.
   await page.reload();
+  await videosTab(page);
   await videos().first().click();
   const main = page.locator("main");
   const play = page.locator("main button.play");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await play.click();
+  await press(play);
   await expect(main).toHaveAttribute("data-playback", "paused");
   await page.evaluate(async () => {
     window.fakeAudio.failure = "the audio device is gone";
     await window.fakeAudio.suspend();
   });
-  await play.click();
+  await press(play);
   const screen = page.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.");
   await expect(screen).toContainText("The sound could not start: the audio device is gone");
@@ -762,7 +696,7 @@ test("a page opened with a src parameter downloads nothing from it and shows the
   page.on("request", listen);
   await page.goto("/?src=linked/equity-formula.zip");
   await expectListed();
-  await expect(page.locator("nav ol button.on")).toHaveAccessibleName("1. From Request to Video");
+  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. From Request to Video");
   // The first video builds: its title card shows.
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   page.off("request", listen);
@@ -818,6 +752,7 @@ test("an old page from the cache loads the page again one time", async ({ browse
     return route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() });
   });
   await other.goto("/");
+  await videosTab(other);
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
   expect(documents).toHaveLength(2);
 });
@@ -842,6 +777,7 @@ test("a current page does not load again", async ({ browser }) => {
   await using opened = other;
   await other.goto("/");
   await expect.poll(() => checks.length).toBe(1);
+  await videosTab(other);
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
   await other.waitForTimeout(1_000);
   expect(documents).toHaveLength(1);
@@ -875,7 +811,7 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
   expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/pool-worker.js`);
 });
 
-test("the sidebar renders from bundle.json before WASM loads, the cue workers wait for loadProjects, and zero esbuild requests occur", async ({
+test("the sidebar renders from bundle.json before WASM loads, the cue workers wait for loadVideos, and zero esbuild requests occur", async ({
   browser,
 }) => {
   await using other = await newHostedPage(browser);
@@ -897,7 +833,7 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
     requests.push(new URL(request.url()).pathname);
   });
   // Hold every .wasm request (aula.core5.wasm): the sidebar must still populate from bundle.json,
-  // and no worker of the cues may start until loadBuiltProjects() finishes: only the build and the
+  // and no worker of the cues may start until loadBuiltVideos() finishes: only the build and the
   // render run.
   const wasmGate = holding();
   await other.route("**/*.wasm", async (route) => {
@@ -906,6 +842,7 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
   });
   await other.goto("/");
   // Each button is named by its number and its title; its id is its description.
+  await videosTab(other);
   const list = other.getByRole("list", { name: "Videos" }).getByRole("button");
   await expect(list).toHaveCount(LISTED.length);
   for (const [index, { name, id }] of LISTED.entries()) {
@@ -975,24 +912,6 @@ test("the voice download starts from the HTML, before the scripts and the engine
   expect(weights).toHaveLength(1);
 });
 
-test("the sidebar shows a loading status while bundle.json is in flight and hides it once videos render", async ({
-  browser,
-}) => {
-  await using other = await newHostedPage(browser);
-  await fakeNarrator(other, idleNarrators);
-  const bundleGate = holding();
-  await other.route("**/bundle.json", async (route) => {
-    await bundleGate.released;
-    await route.continue();
-  });
-  await other.goto("/");
-  await expect(other.getByRole("navigation").getByRole("status")).toHaveText("Loading videos…");
-  await expect(other.getByText("No videos yet.")).toBeHidden();
-  bundleGate.release();
-  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button")).toHaveCount(3);
-  await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
-});
-
 /** The splash's line of each row, as `label: detail`. */
 const splashRows = (target: Page): Promise<string[]> =>
   target.locator("#splash li").evaluateAll((items) => items.map((item) => item.textContent ?? ""));
@@ -1024,17 +943,27 @@ test("the splash paints from index.html before any script, and goes when the fir
   await expect(page.locator('#splash li[data-stage="app"]')).toHaveAttribute("data-mode", "done");
   await expect(page.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
   await expect(page.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
-  // The page behind the splash is laid out already: nothing moves when the splash goes.
-  const nav = page.locator("nav");
-  const before = await nav.boundingBox();
-  expect(before).not.toBeNull();
+  // The page behind the splash is laid out already: the player and the side column do not move
+  // when the splash goes. (The side column is as high as the viewport, #1202, and the first scene
+  // gives the player its height: #1039. The player is centred in its column, #1204: its middle
+  // stays.)
+  const laidOut = page.locator("main .player, main .side");
+  const boxes = () =>
+    laidOut.evaluateAll((all) =>
+      all.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, middle: y + height / 2, width };
+      }),
+    );
+  const before = await boxes();
+  expect(before).toHaveLength(2);
   await expect(splash).not.toHaveAttribute("data-state", "done");
 
   wasm.release();
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   await expect(splash).toHaveAttribute("data-state", "done");
   await expect(splash).toBeHidden();
-  expect(await nav.boundingBox()).toEqual(before);
+  expect(await boxes()).toEqual(before);
   await page.unroute("**/assets/**/*.js");
   await page.unroute("**/*.wasm");
 });

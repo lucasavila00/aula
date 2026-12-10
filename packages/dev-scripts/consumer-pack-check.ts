@@ -1,42 +1,29 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
-// - `import("@beff/aula/run|text|errors")` fails with ERR_PACKAGE_PATH_NOT_EXPORTED
-// - the export list of `@beff/aula` and of `@beff/aula-method` equals a fixed allowlist
 // - the packed @beff/aula (package.json, JS and .d.ts) has no `@beff/aula-core`
-// - `tsc` passes on a chapter that uses the authoring API
+// - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
+//   of each extension that aula loads is an `Asset` (#1127)
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
 // - `import("@beff/aula/vitest")` then `m.Rectangle(...)` works (same engine singleton)
-// - `phonemize` of the packed `@beff/aula`, with no setup, gives the phonemes of the repository's
-//   engine, with and without a project lexicon
-// - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version
+// - the plugin `aulaFiles()` of `@beff/aula/vite` makes the module of an imported file: its
+//   default export is an Asset (#1127)
+// - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
+//   `npx aula tokens` without it
+// - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version,
+//   and the imported picture has no error
+// It checks no list of export names: the package can add or remove exports on v0.
+// types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { phonemize } from "@beff/aula-core";
+import { ASSET_EXTENSIONS } from "../aula-core/src/asset.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
 const temp = tempFolder.path;
-
-/** The published value exports of `@beff/aula` (types are erased). */
-const AULA_EXPORTS = [
-  "defineChapter",
-  "defineProject",
-  "embed",
-  "loadEngine",
-  "m",
-  "paragraph",
-  "phonemize",
-  "pronounce",
-  "say",
-  "show",
-].toSorted();
-
-/** The published value exports of `@beff/aula-method`. */
-const METHOD_EXPORTS = ["paragraph"].toSorted();
 
 function run(cmd: string, args: string[], cwd: string): string {
   const r = spawnSync(cmd, args, { cwd, encoding: "utf8", env: process.env });
@@ -45,25 +32,6 @@ function run(cmd: string, args: string[], cwd: string): string {
     throw new Error(`${cmd} ${args.join(" ")} failed`);
   }
   return r.stdout ?? "";
-}
-
-function assertUnexported(cwd: string, specifier: string): void {
-  writeFileSync(
-    join(cwd, "assert-unexported.mjs"),
-    `try {
-  await import(${JSON.stringify(specifier)});
-  console.error("expected ${specifier} to be unexported");
-  process.exit(1);
-} catch (error) {
-  const code = error && typeof error === "object" ? Reflect.get(error, "code") : undefined;
-  if (code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
-    console.error(error);
-    process.exit(1);
-  }
-}
-`,
-  );
-  run("node", ["assert-unexported.mjs"], cwd);
 }
 
 const aulaTgz = process.env.AULA_TGZ ?? join(temp, "aula.tgz");
@@ -96,12 +64,6 @@ if (leak.status !== 0 && leak.status !== 1) {
   process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
   throw new Error("grep failed while scanning the packed package");
 }
-const manifest = readFileSync(join(packedRoot, "package.json"), "utf8");
-for (const bad of ['"./run"', '"./check"', '"./text"', '"./errors"']) {
-  if (manifest.includes(bad)) throw new Error(`packed package.json still exports ${bad}`);
-}
-if (!manifest.includes('"./vitest"')) throw new Error(`packed package.json missing "./vitest" export`);
-
 const install = join(temp, "app");
 mkdirSync(install);
 writeFileSync(
@@ -136,12 +98,15 @@ writeFileSync(
     2,
   ) + "\n",
 );
+mkdirSync(join(install, "pictures"));
+copyFileSync(join(ROOT, "examples/image-scene/pictures/photo.png"), join(install, "pictures/photo.png"));
 writeFileSync(
   join(install, "chapter.ts"),
-  `import { defineChapter, paragraph, say, show, m } from "@beff/aula";
-export default defineChapter({
+  `import { AulaChapter, paragraph, say, show, m } from "@beff/aula";
+import photo from "./pictures/photo.png";
+export default AulaChapter({
 id: "one",
-heading: "One",
+heading: say\`One\`,
 metaphor: "a test",
 camera: "off",
 rows: () => [
@@ -150,37 +115,39 @@ rows: () => [
   show\`a square\`\`25%\`((s) => {
     s.play(m.FadeIn(m.Square({ sideLength: 2 })));
   }),
+  say\`A photo appears.\`,
+  show\`a photo\`\`25%\`((s) => {
+    s.play(m.FadeIn(m.Image(photo, { height: 2 })));
+  }),
 ],
 });
 `,
 );
 writeFileSync(
   join(install, "index.ts"),
-  `import { defineProject } from "@beff/aula";
+  `import { AulaVideo, say } from "@beff/aula";
 import chapter from "./chapter.ts";
-export default defineProject({ id: "consumer", music: false, title: "Consumer", chapters: [chapter] });
+export default AulaVideo({
+id: "consumer",
+music: false,
+title: say\`Consumer\`,
+theme: { narration: { lexicon: { aula: { say: "ow la" } } } },
+chapters: [chapter],
+});
 `,
 );
+// The types of the import of each extension: no module of the video imports this file, so the
+// files need not be there.
 writeFileSync(
-  join(install, "assert-exports.mjs"),
-  `function keysOf(mod) {
-return Object.keys(mod).toSorted();
-}
-const aula = await import("@beff/aula");
-const method = await import("@beff/aula-method");
-const wantAula = ${JSON.stringify(AULA_EXPORTS)};
-const wantMethod = ${JSON.stringify(METHOD_EXPORTS)};
-const gotAula = keysOf(aula);
-const gotMethod = keysOf(method);
-if (JSON.stringify(gotAula) !== JSON.stringify(wantAula)) {
-console.error("aula exports", gotAula, "want", wantAula);
-process.exit(1);
-}
-if (JSON.stringify(gotMethod) !== JSON.stringify(wantMethod)) {
-console.error("method exports", gotMethod, "want", wantMethod);
-process.exit(1);
-}
-`,
+  join(install, "file-types.ts"),
+  [
+    'import type { Asset } from "@beff/aula";',
+    'import { aulaFiles } from "@beff/aula/vite";',
+    'export const plugin: { name: string; enforce?: "pre" | "post" } = aulaFiles();',
+    ...ASSET_EXTENSIONS.map((extension, i) => `import file${String(i)} from "./missing/file.${extension}";`),
+    `export const files: Asset[] = [${ASSET_EXTENSIONS.map((_, i) => `file${String(i)}`).join(", ")}];`,
+    "",
+  ].join("\n"),
 );
 
 writeFileSync(
@@ -190,6 +157,17 @@ await loadEngine();
 const box = m.Rectangle({ width: 1.0, height: 1.0 });
 if (typeof box.width !== "number") {
 console.error("m.Rectangle after loadEngine did not give a Mobject");
+process.exit(1);
+}
+`,
+);
+writeFileSync(
+  join(install, "assert-vite-plugin.mjs"),
+  `import { aulaFiles } from "@beff/aula/vite";
+const source = aulaFiles().load("/kit/brand/logo.svg");
+const made = (await import("data:text/javascript," + encodeURIComponent(source))).default;
+if (made.file !== "/kit/brand/logo.svg" || made[Symbol.for("aula.asset")] !== true) {
+console.error("aulaFiles() did not make the Asset of the file");
 process.exit(1);
 }
 `,
@@ -206,44 +184,35 @@ process.exit(1);
 `,
 );
 
-// The readings that the packed package must give: the same as the engine of this repository.
-const readings = [
-  { text: "The narrator reads Kokoro.", lexicon: {} },
-  { text: "aula", lexicon: { aula: { say: "ow la" } } },
-];
-const wantReadings = await Promise.all(readings.map(async (r) => phonemize(r.text, r.lexicon)));
-if (wantReadings.some((p) => p.trim() === "")) throw new Error(`the repository's phonemize gave empty phonemes`);
-writeFileSync(
-  join(install, "assert-phonemize.mjs"),
-  `import { phonemize } from "@beff/aula";
-const readings = ${JSON.stringify(readings)};
-const want = ${JSON.stringify(wantReadings)};
-for (const [i, r] of readings.entries()) {
-const got = await phonemize(r.text, r.lexicon);
-if (typeof got !== "string" || got.trim() === "" || got !== want[i]) {
-  console.error("phonemize", JSON.stringify(r), "gave", JSON.stringify(got), "want", JSON.stringify(want[i]));
-  process.exit(1);
-}
-}
-`,
-);
-writeFileSync(
-  join(install, "reading.ts"),
-  `import { phonemize, type Lexicon } from "@beff/aula";
-const lexicon: Lexicon = { aula: { say: "ow la" } };
-export const reading: Promise<string> = phonemize("aula", lexicon);
-`,
-);
-
 run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
 run("npx", ["tsc", "-p", "."], install);
-for (const spec of ["@beff/aula/run", "@beff/aula/text", "@beff/aula/errors"]) {
-  assertUnexported(install, spec);
-}
-run("node", ["assert-exports.mjs"], install);
 run("node", ["assert-load-engine.mjs"], install);
 run("node", ["assert-vitest-setup.mjs"], install);
-run("node", ["assert-phonemize.mjs"], install);
+run("node", ["assert-vite-plugin.mjs"], install);
+
+/** The phonemes of `text` from the packed `aula tokens`, with the arguments `args`. */
+function tokensOf(args: string[], text: string): string {
+  const r = spawnSync("npx", ["aula", "tokens", ...args], {
+    cwd: install,
+    encoding: "utf8",
+    env: process.env,
+    input: JSON.stringify({ text }) + "\n",
+  });
+  if (r.status !== 0) {
+    process.stderr.write((r.stdout ?? "") + (r.stderr ?? ""));
+    throw new Error(`aula tokens ${args.join(" ")} failed`);
+  }
+  const phonemes = [...(r.stdout ?? "").matchAll(/"phonemes":("(?:[^"\\]|\\.)*")/g)].map((match) => {
+    const value: unknown = JSON.parse(match[1] ?? '""');
+    return String(value);
+  });
+  if (phonemes.length === 0) throw new Error(`aula tokens gave no phonemes: ${r.stdout ?? ""}`);
+  return phonemes.join(" ");
+}
+// A test of a reading: with the folder, the lexicon of the video reads "aula" as "ow la".
+const read = tokensOf(["."], "aula");
+if (read !== tokensOf([], "ow la") || read === tokensOf([], "aula"))
+  throw new Error(`aula tokens . read "aula" as ${JSON.stringify(read)}, not with the lexicon of the video`);
 
 const check = spawnSync("npx", ["aula", "check", ".", "--json"], {
   cwd: install,
@@ -258,6 +227,9 @@ const parsed: unknown = JSON.parse(check.stdout ?? "");
 if (typeof parsed !== "object" || parsed === null) throw new Error("check --json is not an object");
 if (!("findings" in parsed) && !("errors" in parsed) && !("warnings" in parsed)) {
   throw new Error("check --json missing findings/errors/warnings");
+}
+if (/"code":\s*"(asset|import)-/.test(check.stdout ?? "")) {
+  throw new Error(`aula check found a problem of the imported picture:\n${check.stdout ?? ""}`);
 }
 
 const installedRaw: unknown = JSON.parse(readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8"));

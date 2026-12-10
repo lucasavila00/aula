@@ -1,8 +1,8 @@
-import { defineChapter, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "row-in-a-move",
-  heading: "Row in a move",
+  heading: say`Row in a move`,
   metaphor: "a sheet",
   camera: "off",
   rows: () => [

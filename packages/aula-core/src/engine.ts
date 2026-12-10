@@ -1,10 +1,10 @@
 // The engine's API in Manim CE's form (class names kept, snake_case names in
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
 // bindings of the WebAssembly component (engine/generated, from crates/aula-wasm/wit).
-// Besides signatures and defaults it holds only what the design puts here: defineProject,
-// defineChapter and the run functions, the `.animate` builder and the
+// Besides signatures and defaults it holds only what the design puts here: AulaVideo,
+// AulaChapter and the run functions, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
-// (manim.ts), defineProject and defineChapter.
+// (manim.ts), AulaVideo and AulaChapter.
 
 import { engine } from "./load.ts";
 import type {
@@ -39,21 +39,13 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { AulaError, fault } from "./errors.ts";
-import {
-  type AssetPath,
-  type AssetUse,
-  assetAt,
-  isAsset,
-  isDiagnostic,
-  ownModule,
-  type ResolvedAsset,
-} from "./asset.ts";
-import type { Lexicon } from "./lexicon.ts";
+import { type Asset, type AssetUse, isAsset, isDiagnostic, notAsset, ownModule, type ResolvedAsset } from "./asset.ts";
+import { READING_FORM, type Reading, rawReading, readingProblem } from "./lexicon.ts";
 import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
-import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
 import {
+  angleOfVector,
   getSmoothCubicBezierHandlePoints,
   shoelaceDirection,
   type CapStyleType,
@@ -89,6 +81,9 @@ export const FRAME_WIDTH: number = (FRAME_HEIGHT * 16) / 9;
 /** The width of a frame in pixels (854). */
 export const PIXEL_WIDTH = 854;
 export const WHITE: Color = "#FFFFFF";
+/** The colour of a text and a shape that gives none: the theme's `picture.ink` of the video
+ * that runs, white outside a run. */
+export const ink = (): Color => engine.ink();
 export const BLACK: Color = "#000000";
 /** Manim's `YELLOW` (`YELLOW_C`). */
 export const YELLOW: Color = "#F7D96F";
@@ -547,7 +542,7 @@ let redrawing: Mobject[] | undefined;
  * each wrapper that `make` made: it leaves `wrappers`, and its handle is dropped. A chapter
  * runs in one JS job, and a `WeakRef` keeps its target alive to the end of the job, so without
  * this each frame of a redraw keeps its objects (and the arguments of their handles, such as the
- * points of a `Polyline`) to the end of the chapter (#885). */
+ * points of a path) to the end of the chapter (#885). */
 function redraw(make: () => Mobject): void {
   const outer = redrawing;
   const made: Mobject[] = [];
@@ -576,7 +571,8 @@ const indexing: ProxyHandler<Mobject> = {
         "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.",
       );
     }
-    if (typeof key === "string" && INDEX.test(key)) return target.submobjects.at(Number(key));
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject
+    if (typeof key === "string" && INDEX.test(key)) return (receiver as Mobject).split().at(Number(key));
     const value: unknown = Reflect.get(target, key, receiver);
     if (typeof value !== "function" || typeof key !== "string" || !isMethod(target, key)) return value;
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject, and a method takes any arguments
@@ -626,16 +622,16 @@ function bound(self: Mobject, key: string, f: (...args: never[]) => unknown): Bo
 }
 
 /** One node of the picture tree. Each node has one Mobject: `group[0] === circle` when `circle`
- * is the first child of `group`. `group[i]` is child `i` (negative from the end), `length` is
- * the number of children, and `for (const m of group)` goes through the children. Methods
- * that change it return it, so they chain. */
+ * is the first child of `group`. As in Manim, `mob[i]`, `length` and `for (const m of mob)` use
+ * `split()`: the node itself when it has points of its own, then its children. Methods that
+ * change it return it, so they chain. */
 class MobjectClass {
   readonly [RAW]: RawMobject;
   /** The id of the node. */
   readonly [ID]: number;
   /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it). */
   [RUN]: number;
-  /** Child `i` (Manim `group[i]`); negative counts from the end. */
+  /** Item `i` of `split()` (Manim `mob[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
   /** Manim's `name`: "Mobject" unless the options give one. */
   name = "Mobject";
@@ -666,13 +662,13 @@ class MobjectClass {
   get submobjects(): Mobject[] {
     return raw(this).children().map(wrapListed);
   }
-  /** The number of children (Manim `len(group)`). */
+  /** The number of items of `split()` (Manim `len(mob)`). */
   get length(): number {
-    return this.submobjects.length;
+    return this.split().length;
   }
-  /** The children, in order (Manim `for m in group`). */
+  /** The items of `split()`, in order (Manim `for m in mob`). */
   *[Symbol.iterator](): Iterator<Mobject> {
-    yield* this.submobjects;
+    yield* this.split();
   }
   add(...items: Mobjects[]): this {
     for (const m of mobjects(items)) raw(this).add(m);
@@ -725,10 +721,6 @@ class MobjectClass {
   getMobjectTypeClass(): typeof VMobject {
     return VMobject;
   }
-  /** True when `m` is this node or inside it. */
-  contains(m: Mobject): boolean {
-    return raw(this).contains(raw(m));
-  }
   /** True when the node has points of its own. */
   hasPoints(): boolean {
     return raw(this).hasPoints() || (pendingOf.get(this)?.length ?? 0) > 0;
@@ -769,10 +761,6 @@ class MobjectClass {
     const boundary = this.getPointsDefiningBoundary();
     if (boundary.length === 0) return 0;
     return reduceFunc(boundary.map((p) => p[dim === 0 ? 0 : 1]));
-  }
-  /** A number for the node while it lives. `a === b` also compares nodes. */
-  id(): number {
-    return raw(this).id();
   }
   copy(): Mobject {
     const c = wrap(raw(this).copy());
@@ -1162,11 +1150,6 @@ class MobjectClass {
     raw(this).scaleToFitHeight(height);
     return this;
   }
-  /** Shrinks (never grows) to at most `width`. */
-  fitWidth(width: number): this {
-    raw(this).fitWidth(width);
-    return this;
-  }
   /** Rotates counter-clockwise by `angle` about `aboutPoint` or the critical point
    * `aboutEdge` (the center by default). */
   rotate(angle: number, opts: AboutOptions = {}): this {
@@ -1308,10 +1291,16 @@ class MobjectClass {
   matchY(mobject: Mobject, direction: Point = ORIGIN): this {
     return this.matchCoord(mobject, 1, direction);
   }
-  /** Rotates and scales the own straight path so it runs from `start` to `end`. */
+  /** Scales, turns and moves the whole family about `getStart()` so that `getStart()` and
+   * `getEnd()` go to `start` and `end` (Manim `put_start_and_end_on`). With no length it only
+   * moves. */
   putStartAndEndOn(start: Point, end: Point): this {
-    raw(this).putStartAndEndOn(start, end);
-    return this;
+    const [s0, e0] = this.getStartAndEnd();
+    const [v0, v1] = [sub(e0, s0), sub(end, start)];
+    if (v0[0] === 0 && v0[1] === 0) return this.shift(sub(start, s0));
+    return this.scale(norm(v1) / norm(v0), { aboutPoint: s0 })
+      .rotate(angleOfVector(v1) - angleOfVector(v0), { aboutPoint: s0 })
+      .shift(sub(start, s0));
   }
   /** Puts each submobject next to the one before it in `direction`. `center` (true) then
    * moves the group to the origin; `alignedEdge` lines up the edges of the submobjects. */
@@ -1642,7 +1631,7 @@ class MobjectClass {
   /** Gives both mobjects the same number of children, with faded copies (Manim
    * `align_submobjects`). */
   alignSubmobjects(mobject: Mobject): this {
-    const [n1, n2] = [this.length, mobject.length];
+    const [n1, n2] = [this.submobjects.length, mobject.submobjects.length];
     this.addNMoreSubmobjects(Math.max(0, n2 - n1));
     mobject.addNMoreSubmobjects(Math.max(0, n1 - n2));
     return this;
@@ -1717,11 +1706,6 @@ class MobjectClass {
   }
 
   // copies
-  /** Takes the points and styles of `other`'s family, member by member (same tree shape). */
-  becomePointsOf(other: Mobject): this {
-    raw(this).becomePointsOf(raw(other));
-    return this;
-  }
   /** Becomes a copy of `mobject`: points, styles, children, kind and flags. `matchHeight`,
    * `matchWidth` and `stretch` first fit the copy to this size, and `matchCenter` moves it
    * here (Manim `become`). */
@@ -2321,9 +2305,6 @@ class MobjectClass {
     for (const m of recursive ? this.getFamily() : [this]) updatersOf.delete(m);
     return this;
   }
-  hasUpdaters(): boolean {
-    return raw(this).hasUpdaters();
-  }
   /** The updaters of this node, in order (Manim `get_updaters`). */
   getUpdaters(): ((m: Mobject, dt: number) => void)[] {
     return (updatersOf.get(this) ?? []).map((e) => e.f);
@@ -2456,7 +2437,7 @@ function familiesZipped(list: readonly Mobject[]): Mobject[][] {
  *
  *   class Spin extends m.Animation {
  *     interpolateMobject(alpha: number) {
- *       this.mobject?.becomePointsOf(this.startingMobject!).rotate(this.rateFunc(alpha) * m.TAU);
+ *       this.mobject?.become(this.startingMobject!).rotate(this.rateFunc(alpha) * m.TAU);
  *     }
  *   }
  *   s.play(new Spin(square, { runTime: 2 }));
@@ -2974,18 +2955,17 @@ function slantOf(s: Slant): TextSlant {
 /** The face options of a text, a number or a code block: the request to the font resolver. */
 export interface FaceOptions {
   /** The font family (Manim's `font`): a family of the project's fonts
-   * (`defineProject({ fonts })`), `"Nunito Sans"` (the house font), `"JetBrains Mono"` (the
+   * (`theme.picture.fonts`), `"Nunito Sans"` (the house font), `"JetBrains Mono"` (the
    * built-in monospace face, weight 400 only), or `"Monospace"`: the family of the mono role
-   * (the theme's `monoFont`, else JetBrains Mono). The default is the theme's font of the
-   * text's `role`, else the built-in face of the role. The case of the name is not significant.
+   * (the theme's `monoFont`). The default is the theme's font of the text's `role`. The case of the name is not significant.
    * A family that does not exist, or a weight or an italic that it has no file for, is an error
    * at the call. */
   font?: string | undefined;
   /** The role of the text: the font and the weight that it gets when it gives none. `"body"`
    * is the theme's `bodyFont` and `bodyWeight`, `"heading"` its `headingFont` and
    * `headingWeight` (the cards and the docked heading use it), and `"mono"` its `monoFont` and
-   * `monoWeight` (as `m.Code`). With no theme font, a role gets its built-in face: the house
-   * font, or JetBrains Mono for `"mono"`. */
+   * `monoWeight` (as `m.Code`). In `m.theme` they are the house font, and JetBrains Mono for
+   * `"mono"`. */
   role?: TextRole;
   /** The weight; the default is the weight of the role. */
   weight?: Weight | undefined;
@@ -3102,7 +3082,7 @@ function textGradients(
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const {
     fontSize = 48,
-    color = WHITE,
+    color = ink(),
     fillOpacity = 1,
     strokeWidth = 0,
     lineSpacing = -1,
@@ -3143,29 +3123,27 @@ export interface ImageOptions {
   width?: number;
 }
 
-/** A picture from a file of the project or of a kit (`m.Image("shot.png")`), an object of the
- * scene like a shape: it moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame
- * crops it. A path starts at the folder of the file that has this call, and stays inside its
- * owner root (the project folder, or the folder of a kit package). `file` can also be an
- * `asset("…")` from another file. PNG, JPEG and WebP are shown as they are, a GIF shows its first
- * frame, and an SVG is a picture. It is 2 units high, as wide as the file's ratio gives. `aula
- * check` reports a missing file, an unknown format and a file that is too large, at the line that
- * gave the path. Make it in a move, in the rows or in a card (the title card too). A picture has
- * no stroke. */
-export function Image(file: AssetPath, opts: ImageOptions = {}): Mobject {
+/** A picture from a file of the video or of a kit, an object of the scene like a shape: it
+ * moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame crops it. `file` is an
+ * imported file: `import shot from "./pictures/shot.png"`, then `m.Image(shot)`. PNG, JPEG and
+ * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
+ * high, as wide as the file's ratio gives. `aula check` reports a file that is not a picture or
+ * that is too large at the line of this call. Make it in a move, in the rows or in a card (the
+ * title card too). A picture has no stroke. */
+export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const used = new Error("m.Image");
   const { height, width } = opts;
   if (placing === undefined) {
     fault(
-      `m.Image(${JSON.stringify(isAsset(file) ? file.path : file)}): called outside a chapter`,
-      "make the picture in the rows, in a move or in a card, which run in a chapter; asset() can be called anywhere",
+      `m.Image(${JSON.stringify(isAsset(file) ? file.file : file)}): called outside a chapter`,
+      "make the picture in the rows, in a move or in a card, which run in a chapter",
     );
   }
   const found = placing.asset(file, used, "m.Image");
   if (isDiagnostic(found)) throw new AulaError(found);
   const probed = probePicture(found);
   if (typeof probed === "string") {
-    throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.given)} ${probed}`));
+    throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.path)} ${probed}`));
   }
   const mob = wrap(engine.image(found.path, probed.mime, probed.width, probed.height, probed.bytes));
   if (height !== undefined) mob.scaleToFitHeight(height);
@@ -3274,39 +3252,86 @@ export interface TexOptions {
   color?: Color;
   /** Put between the arguments: " " for MathTex, "" for Tex. */
   argSeparator?: string;
-  /** Each occurrence becomes a part of its own. */
+  /** Each occurrence becomes a group of its own, inside its part. */
   substringsToIsolate?: readonly string[];
-  /** Each key becomes a part of its own, in the colour. */
+  /** Each key becomes a group of its own, inside its part, in the colour. */
   texToColorMap?: Readonly<Record<string, Color>>;
 }
 
-/** How getPartsByTex and setColorByTex compare a part with `tex`. */
-export interface TexMatch {
-  /** True (the default): the part contains `tex`. False: the part is `tex`. */
-  substring?: boolean;
-  caseSensitive?: boolean;
+/** An isolated substring: its LaTeX and the group that holds its glyphs (Manim's
+ * `id_to_vgroup_dict`). The glyphs stay children of their part; the group is not in the tree. */
+interface IsolatedTex {
+  readonly tex: string;
+  readonly group: Mobject;
 }
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** One tex string and its runs: an isolated run is a substring to isolate. */
+interface TexPart {
+  tex: string;
+  runs: { tex: string; isolated: boolean }[];
 }
 
-/** Manim's `_break_up_tex_strings`: `{{ … }}` groups and the isolated substrings become parts. */
-function texParts(strings: readonly string[], isolate: readonly string[]): string[] {
+/** Manim's `_locate_first_match`: the first match in `s` of the substrings, the longest one at
+ * the same place. */
+function firstMatch(isolate: readonly string[], s: string): { at: number; tex: string } | undefined {
+  let best: { at: number; tex: string } | undefined;
+  for (const x of isolate) {
+    const at = s.indexOf(x);
+    if (at < 0) continue;
+    if (best === undefined || at < best.at || (at === best.at && x.length > best.tex.length)) best = { at, tex: x };
+  }
+  return best;
+}
+
+/** Manim's `_prepare_tex_strings` and `_join_tex_strings_with_unique_deliminters`: the
+ * `{{ … }}` groups split the strings, and each tex string is cut into runs at the substrings to
+ * isolate. A substring that is the whole tex string is the part itself. */
+function texParts(strings: readonly string[], isolate: readonly string[]): TexPart[] {
   let pieces = strings.flatMap((s) => s.split(/{{(.*?)}}/));
   if (pieces.length > strings.length) pieces = pieces.map((p) => p.trim());
-  const patterns = isolate.filter((x) => x !== "").map((x) => `(${escapeRegExp(x)})`);
-  if (patterns.length > 0) {
-    const pattern = new RegExp(patterns.join("|"));
-    pieces = pieces.flatMap((p) => p.split(pattern));
-  }
-  return pieces.filter((p): p is string => typeof p === "string" && p !== "");
+  const substrings = isolate.filter((x) => x !== "");
+  return pieces
+    .filter((p) => p !== "")
+    .map((tex) => {
+      const runs: TexPart["runs"] = [];
+      let rest = tex;
+      for (let m = firstMatch(substrings, rest); m !== undefined; m = firstMatch(substrings, rest)) {
+        if (m.at > 0) runs.push({ tex: rest.slice(0, m.at), isolated: false });
+        runs.push({ tex: m.tex, isolated: m.tex !== tex });
+        rest = rest.slice(m.at + m.tex.length);
+      }
+      if (rest !== "") runs.push({ tex: rest, isolated: false });
+      return { tex, runs };
+    });
+}
+
+let readIsolated: (f: MathTexMobject) => readonly (readonly IsolatedTex[])[];
+let writeIsolated: (f: MathTexMobject, isolated: readonly (readonly IsolatedTex[])[]) => void;
+
+/** Gives `to`, a copy of `from`, the groups of the isolated substrings of `from`, made of the
+ * glyphs of `to` at the same places in the family (Manim's copy of `id_to_vgroup_dict`). */
+export function withIsolatedOf<T extends MathTexMobject>(to: T, from: MathTexMobject): T {
+  const family = from.getFamily();
+  const copied = to.getFamily();
+  const glyph = (g: Mobject): Mobject[] => {
+    const c = copied[family.indexOf(g)];
+    return c === undefined ? [] : [c];
+  };
+  writeIsolated(
+    to,
+    readIsolated(from).map((part) =>
+      part.map((x) => ({ tex: x.tex, group: VGroup(x.group.submobjects.flatMap(glyph)) })),
+    ),
+  );
+  return to;
 }
 
 /** A formula: Manim's `MathTex` or `Tex`. Its submobjects are the parts, one for each
- * argument, `{{ … }}` group and isolated substring; each part's submobjects are its glyphs. */
+ * argument and `{{ … }}` group; each part's submobjects are its glyphs. An isolated substring
+ * is a group that holds the same glyphs, outside the tree, as in Manim. */
 export class MathTexMobject extends Mobject {
   #texStrings: readonly string[];
+  #isolated: readonly (readonly IsolatedTex[])[] = [];
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
@@ -3315,54 +3340,60 @@ export class MathTexMobject extends Mobject {
     this.#texStrings = texStrings;
     this.texString = texString;
   }
+  static {
+    readIsolated = (f) => f.#isolated;
+    writeIsolated = (f, isolated) => {
+      f.#isolated = isolated;
+    };
+  }
   /** The LaTeX of each part (Manim `tex_strings`). */
   get texStrings(): readonly string[] {
     return this.#texStrings;
+  }
+  static {
+    readIsolated = (f) => f.#isolated;
   }
   /** The whole LaTeX (Manim `get_tex_string`). */
   getTexString(): string {
     return this.texString;
   }
-  /** Sets the opacity of the parts that match `tex`; with `remainingOpacity`, the other parts
-   * take that opacity first (Manim `set_opacity_by_tex`). */
-  setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number, opts: TexMatch = {}): this {
+  /** Sets the opacity of the parts and isolated substrings that match `tex`; with
+   * `remainingOpacity`, the rest takes that opacity first (Manim `set_opacity_by_tex`). */
+  setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number): this {
     if (remainingOpacity !== undefined) this.setOpacity(remainingOpacity);
-    for (const part of this.getPartsByTex(tex, opts).submobjects) part.setOpacity(opacity);
+    for (const part of partsByTex(this, tex)) part.setOpacity(opacity);
     return this;
   }
   /** Sorts the parts by their LaTeX (Manim `sort_alphabetically`). */
   sortAlphabetically(): this {
-    const parts = this.submobjects.map((part, i) => ({ part, tex: this.#texStrings[i] ?? "" }));
+    const parts = this.submobjects.map((part, i) => ({
+      part,
+      tex: this.#texStrings[i] ?? "",
+      isolated: this.#isolated[i] ?? [],
+    }));
     parts.sort((a, b) => (a.tex < b.tex ? -1 : a.tex > b.tex ? 1 : 0));
     this.remove(...parts.map((p) => p.part));
     this.add(...parts.map((p) => p.part));
     this.#texStrings = parts.map((p) => p.tex);
+    this.#isolated = parts.map((p) => p.isolated);
     return this;
   }
 
   override copy(): MathTexMobject {
-    return new MathTexMobject(raw(this).copy(), this.texStrings, this.texString);
+    return withIsolatedOf(new MathTexMobject(raw(this).copy(), this.texStrings, this.texString), this);
   }
-  /** The parts whose LaTeX contains `tex` (or is `tex`), as a VGroup. */
-  getPartsByTex(tex: string, opts: TexMatch = {}): Mobject {
-    const { substring = true, caseSensitive = true } = opts;
-    const fold = (s: string): string => (caseSensitive ? s : s.toLowerCase());
-    const parts = this.submobjects.filter((_, i) => {
-      const own = fold(this.texStrings[i] ?? "");
-      return substring ? own.includes(fold(tex)) : own === fold(tex);
-    });
-    return VGroup(parts);
+  /** The first part or isolated substring whose LaTeX is `tex`, or undefined (Manim
+   * `get_part_by_tex`, which gives `None`). */
+  getPartByTex(tex: string): Mobject | undefined {
+    return partsByTex(this, tex)[0];
   }
-  /** The first part whose LaTeX contains `tex`, or undefined (Manim `None`). */
-  getPartByTex(tex: string, opts: TexMatch = {}): Mobject | undefined {
-    return this.getPartsByTex(tex, opts).submobjects[0];
-  }
-  setColorByTex(tex: string, color: Color, opts: TexMatch = {}): this {
-    for (const part of this.getPartsByTex(tex, opts).submobjects) part.setColor(color);
+  /** Colours every part and isolated substring whose LaTeX is `tex` (Manim `set_color_by_tex`). */
+  setColorByTex(tex: string, color: Color): this {
+    for (const part of partsByTex(this, tex)) part.setColor(color);
     return this;
   }
-  setColorByTexToColorMap(texsToColorMap: Readonly<Record<string, Color>>, opts: TexMatch = {}): this {
-    for (const [tex, color] of Object.entries(texsToColorMap)) this.setColorByTex(tex, color, opts);
+  setColorByTexToColorMap(texsToColorMap: Readonly<Record<string, Color>>): this {
+    for (const [tex, color] of Object.entries(texsToColorMap)) this.setColorByTex(tex, color);
     return this;
   }
   /** The index of `part` among the parts. */
@@ -3371,17 +3402,18 @@ export class MathTexMobject extends Mobject {
     if (i < 0) wrong("indexOfPart", "the Mobject is not a part of this formula");
     return i;
   }
-  indexOfPartByTex(tex: string, opts: TexMatch = {}): number {
-    const part = this.getPartByTex(tex, opts);
-    if (part === undefined) {
-      return wrong(
-        "indexOfPartByTex",
-        `no part has ${JSON.stringify(tex)}`,
-        `the parts are: ${this.texStrings.map((t) => JSON.stringify(t)).join(", ")}`,
-      );
-    }
-    return this.indexOfPart(part);
+}
+
+/** The parts and isolated substrings of `f` whose LaTeX is `tex`, in Manim's order: each part,
+ * then its isolated substrings (Manim's `matched_strings_and_ids` and `id_to_vgroup_dict`). */
+function partsByTex(f: MathTexMobject, tex: string): Mobject[] {
+  const out: Mobject[] = [];
+  const isolated = readIsolated(f);
+  for (const [i, part] of f.submobjects.entries()) {
+    if (f.texStrings[i] === tex) out.push(part);
+    for (const x of isolated[i] ?? []) if (x.tex === tex) out.push(x.group);
   }
+  return out;
 }
 
 /** A formula as a type: what MathTex and Tex return. */
@@ -3393,16 +3425,44 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
   const text = name === "Tex";
   const {
     fontSize = 48,
-    color = WHITE,
+    color = ink(),
     argSeparator = text ? "" : " ",
     substringsToIsolate = [],
     texToColorMap = {},
   } = opts;
   if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
-  const texStrings = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
-  const glyphs = texGlyphs(name, texStrings, argSeparator, fontSize);
-  const handle = engine.tex(name, glyphs, color);
+  const parts = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
+  const runs = parts.flatMap((p, i) =>
+    p.runs.map((r, j) => ({ ...r, after: j === p.runs.length - 1 && i < parts.length - 1 ? argSeparator : "" })),
+  );
+  const glyphs = texGlyphs(
+    name,
+    runs.map((r) => r.tex),
+    runs.map((r) => r.after),
+    fontSize,
+  );
+  let next = 0;
+  const parted = parts.map((p) => p.runs.map(() => glyphs[next++] ?? []));
+  const handle = engine.tex(
+    name,
+    parted.map((part) => part.flat()),
+    color,
+  );
+  const texStrings = parts.map((p) => p.tex);
   const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
+  // Each isolated run: a group of the glyphs of its part, outside the tree.
+  writeIsolated(
+    f,
+    parts.map((p, i) => {
+      const glyphsOfPart = f.submobjects[i]?.submobjects ?? [];
+      let at = 0;
+      return p.runs.flatMap((r, j) => {
+        const n = parted[i]?.[j]?.length ?? 0;
+        at += n;
+        return r.isolated ? [{ tex: r.tex, group: VGroup(glyphsOfPart.slice(at - n, at)) }] : [];
+      });
+    }),
+  );
   return f.setColorByTexToColorMap(texToColorMap);
 }
 
@@ -3453,7 +3513,7 @@ export function VMobject(opts: VMobjectOptions = {}): Mobject {
   if (nPointsPerCubicCurve !== 4) {
     wrong("VMobject", `nPointsPerCubicCurve must be 4; got ${String(nPointsPerCubicCurve)}`, "aula draws cubic curves");
   }
-  const mob = shape(() => engine.vGroup([]), style);
+  const mob = shape(() => engine.polyline([]), style);
   if (jointType !== undefined) mob.jointType = jointType;
   if (capStyle !== undefined) mob.setCapStyle(capStyle);
   mob.closeNewPoints = closeNewPoints;
@@ -3479,8 +3539,9 @@ export function flatPoints(items: readonly Points[]): Point[] {
   return out;
 }
 
-/** An open polyline through `points` (not in Manim): `Polyline(...points, opts)`. */
-export function Polyline(...args: (Points | StyleOptions)[]): Mobject {
+/** An open polyline through `points`: the shapes of `m` use it. A chapter writes
+ * `m.VMobject().setPointsAsCorners(points)` (Manim). */
+export function polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
   return shape(() => engine.polyline(flatPoints(items)), style);
 }
@@ -3582,7 +3643,7 @@ function numberSettings(label: string, o: DecimalNumberOptions, places: number):
     ...(o.unit === undefined ? {} : { unit: o.unit }),
     edgeToFix: o.edgeToFix ?? LEFT,
     fontSize: o.fontSize ?? 48,
-    color: o.color ?? WHITE,
+    color: o.color ?? ink(),
     face: faceStyle(label, o, "body"),
   };
 }
@@ -3664,7 +3725,7 @@ export interface StackFrame {
   col: number;
 }
 
-/** A call that needs a place (a row, `defineChapter`, `defineProject`): an Error made at the
+/** A call that needs a place (a row, `AulaChapter`, `AulaVideo`): an Error made at the
  * call. The host reads its frames when the chapter runs (`ChapterSlot.frames`). */
 type Call = Error;
 
@@ -3681,9 +3742,9 @@ type RowData =
       readonly kind: "embed";
       readonly call: Call;
       readonly note: string;
-      /** The file, as written: a path from the chapter file, or an asset. */
-      readonly path: AssetPath;
-      readonly image: AssetPath | undefined;
+      /** The file: an imported file, as the call got it. */
+      readonly path: Asset;
+      readonly image: Asset | undefined;
     }
   | {
       readonly kind: "show";
@@ -3724,15 +3785,15 @@ export interface Untimed {
  * - `"off"`: no motion. */
 export type CameraMode = "push-in" | "drift" | "breathe" | "off";
 
-/** The fields of `defineChapter`: one chapter of a project. */
-export interface ChapterFields {
+/** The fields of `AulaChapter`: one chapter of a project. */
+export interface AulaChapterFields {
   /** The id of the chapter: lowercase letters and digits, in words joined by one `-`, unique in
    * its project, and not `title` (the name of the title card). It is the chapter name of the
    * commands. aula never makes or changes an id. */
   id: string;
-  /** The `##` heading, spoken first: a plain string (the usual form), or a ``say`…` `` when a word
-   * needs `pronounce`. The cards show the written text, and the narrator speaks the reading. */
-  heading: string | SayRow;
+  /** The `##` heading, spoken first: a ``say`…` ``, like each text that the narrator speaks. The
+   * cards show the written text, and the narrator speaks the reading of each `pronounce`. */
+  heading: SayRow;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
   /** How the camera moves the picture while the chapter plays. Each chapter chooses one: `"off"` is a
@@ -3743,30 +3804,32 @@ export interface ChapterFields {
   rows: () => Row[];
 }
 
-/** What `defineChapter` returns. */
-export interface ChapterDefinition extends Readonly<Omit<ChapterFields, "heading">> {
-  /** The heading as written: the cards, the chapter names and `aula script` show it. */
+/** What `AulaChapter` returns: a plain object with the tag `"AulaChapter"`. */
+export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">> {
+  /** The kind of the value: aula recognizes a chapter only by this tag (`isAulaChapter`). */
+  readonly _tag: "AulaChapter";
+  /** The heading as written: the cards, the chapter names and `aula timeline` show it. */
   readonly heading: string;
-  /** The parts of the heading's `say`: a plain string is one part with no reading. */
+  /** The parts of the heading's `say`. */
   readonly headingParts: readonly SayPart[];
-  /** The call of the heading's `say` (its line), or the defineChapter call for a plain string. */
+  /** The call of the heading's `say` (its line). */
   readonly headingCall: Error;
-  /** The defineChapter call: its second frame is the chapter file (`definedAt` in
+  /** The AulaChapter call: its second frame is the chapter file (`definedAt` in
    * the run helpers). */
   readonly call: Error;
 }
 
-/** `export default defineChapter({ heading, metaphor, camera, rows: () => [ … ] })`: one chapter.
+/** `export default AulaChapter({ heading, metaphor, camera, rows: () => [ … ] })`: one chapter.
  * Makes no engine call. */
-export function defineChapter(fields: ChapterFields): ChapterDefinition {
-  const call = new Error("defineChapter");
-  checkId("defineChapter", fields.id, call);
+export function AulaChapter(fields: AulaChapterFields): AulaChapter {
+  const call = new Error("AulaChapter");
+  checkId("AulaChapter", fields.id, call);
   if (fields.id === TITLE_ID) {
     throw new AulaError(
       {
         severity: "error",
         code: "id-invalid",
-        message: `defineChapter: the id "${TITLE_ID}" is the name of the title card`,
+        message: `AulaChapter: the id "${TITLE_ID}" is the name of the title card`,
         hint: "give the chapter another id",
         stack: [],
         related: [],
@@ -3774,51 +3837,54 @@ export function defineChapter(fields: ChapterFields): ChapterDefinition {
       call,
     );
   }
-  const heading = spokenField("defineChapter", "heading", fields.heading, call);
-  return { ...fields, heading: heading.text, headingParts: heading.parts, headingCall: heading.call, call };
+  const heading = spokenField("AulaChapter", "heading", fields.heading, call);
+  return {
+    ...fields,
+    _tag: "AulaChapter",
+    heading: heading.text,
+    headingParts: heading.parts,
+    headingCall: heading.call,
+    call,
+  };
 }
 
-/** The written text, the parts and the call of a `title` or a `heading` (`field`): a plain
- * string (one part with no reading, at `call`), or a `say` (its parts, at its own call). Any
- * other value is a fault. */
-function spokenField(
+/** True when `v` is an object whose `_tag` is `tag`. aula recognizes its values only by the tag:
+ * the tag stays in a copy of the value (a spread, `structuredClone`), and a second copy of the
+ * engine has the same strings. */
+export function hasTag(v: unknown, tag: string): boolean {
+  return typeof v === "object" && v !== null && Reflect.get(v, "_tag") === tag;
+}
+
+/** True for an `AulaChapter`: an object with the tag `"AulaChapter"`. */
+export function isAulaChapter(v: unknown): v is AulaChapter {
+  return hasTag(v, "AulaChapter");
+}
+
+/** The written text, the parts and the call of a `title` or a `heading` (`field`): a `say` (its
+ * parts, at its own call). Any other value is an error at the define call `call`. */
+export function spokenField(
   name: string,
   field: string,
   value: unknown,
   call: Error,
 ): { text: string; parts: readonly SayPart[]; call: Error } {
-  if (typeof value === "string") return { text: value, parts: [{ text: value }], call };
   if (!isSay(value)) {
-    fault(
-      `${name}: the ${field} must be a string or a say`,
-      `${field}: "text" or ${field}: say\`text \${pronounce("word", { say: "words" })}\``,
+    throw new AulaError(
+      {
+        severity: "error",
+        code: "api-error",
+        message: `${name}: write ${field}: say\`…\`${typeof value === "string" ? ", not a string" : ""}`,
+        hint: `${field}: say\`${typeof value === "string" ? value : "text"}\``,
+        stack: [],
+        related: [],
+      },
+      call,
     );
   }
   const data = value[ROW];
   const parts = data.kind === "say" ? data.parts : [];
   return { text: parts.map((p) => p.text).join(""), parts, call: data.call };
 }
-
-const PROJECT = Symbol("aula.project");
-const SERIES = Symbol("aula.series");
-const OWN = Symbol("aula.own");
-
-/** The fields that a series gives to its videos: a video that gives one uses its own. */
-const SERIES_FIELDS = [
-  "recommendedNarrator",
-  "theme",
-  "card",
-  "fonts",
-  "lexicon",
-  "pauseBetweenParagraphsSeconds",
-  "pauseBetweenSentencesSeconds",
-] as const;
-
-/** The pauses of a video that gives none and whose series give none, in seconds. */
-const DEFAULT_PAUSES = { pauseBetweenParagraphsSeconds: 2.0, pauseBetweenSentencesSeconds: 1.0 } as const;
-
-/** A field that a series gives to its videos. */
-type SeriesField = (typeof SERIES_FIELDS)[number];
 
 /** An id: lowercase letters and digits, in words joined by one `-`. */
 const ID_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -3828,7 +3894,7 @@ const TITLE_ID = "title";
 
 /** Throws `id-invalid` at the define call `call` when `id` is not lowercase letters and digits,
  * in words joined by one `-`. */
-function checkId(name: string, id: unknown, call: Error): void {
+export function checkId(name: string, id: unknown, call: Error): void {
   if (typeof id === "string" && ID_SLUG.test(id)) return;
   throw new AulaError(
     {
@@ -3848,7 +3914,7 @@ function checkId(name: string, id: unknown, call: Error): void {
 
 /** Throws `id-duplicate` at the define call `call` when two of `items` (the ids and the titles
  * of the entries of `field`) have one id. An undefined item is skipped. */
-function checkUnique(
+export function checkUnique(
   name: string,
   field: string,
   items: readonly ({ id: string; title: string } | undefined)[],
@@ -3873,387 +3939,6 @@ function checkUnique(
     }
     seen.set(item.id, item.title);
   }
-}
-
-/** True for a value that defineChapter made. */
-const isChapter = (v: unknown): v is ChapterDefinition =>
-  typeof v === "object" && v !== null && typeof Reflect.get(v, "id") === "string" && "headingParts" in v;
-
-/** The fields of `defineProject`: one project. */
-export interface ProjectFields {
-  /** The id of the video: lowercase letters and digits, in words joined by one `-`. It is the name of
-   * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
-   * makes or changes an id. */
-  id: string;
-  /** The project title: the title card (chapter 0). Only a display string for people: aula derives
-   * nothing from it.
-   * A plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card
-   * shows the written text, and the narrator speaks the reading. */
-  title: string | SayRow;
-  /** The storyboard header: recurring objects, symbols and colour rules. */
-  storyboard?: string;
-  /** The colours and text sizes of the chrome (title card, chapter cards, docked heading) and
-   * the colour of the frame. The default is `m.theme`. */
-  theme?: Theme;
-  /** The chapter card and the docked heading of each chapter and of the title card. The
-   * default is `m.card`. */
-  card?: Card;
-  /** The chapters, in order: the default exports of their chapter modules. */
-  chapters: readonly ChapterDefinition[];
-  /** The words that have one reading in all of the video: each key is a written word, and each
-   * value is the reading that the narrator speaks at each use of the word in a `say`, in the
-   * title and in a heading (the reading of `pronounce`). The match is the whole word, with marks around it and a
-   * possessive `'s`, in the same case; a key that starts with a lowercase letter also matches
-   * the word with a capital first letter. `pronounce` comes first, and aula's own lexicon and
-   * misaki come after it. The default is no word. */
-  lexicon?: Lexicon;
-  /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
-   * you pass `--include-drafts`. The default is false. */
-  draft?: boolean;
-  /** The font files of the project: one file for each face of a family. A text uses a family by
-   * its name (`m.Text("…", { font: "Poppins", weight: m.BOLD })`), and the theme's `headingFont`
-   * and `bodyFont` name families too. The default is no file: the house font and the built-in
-   * `"Monospace"`. */
-  fonts?: readonly ProjectFont[];
-  /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.
-   * Required: there is no default. The seed picks one take of each instrument of aula's stem
-   * library, with a fixed hash; it has no other meaning, so a change of the seed is safe. In one
-   * version of aula, the same seed gives the same bed. A new stem library can give a seed
-   * another bed. */
-  music: Music;
-  /** The voice that narrates the video when the run gives none: one of `voices`. The voice is a
-   * setting of each run (`aula check --voice`, `aula export --voice`, the player's settings); this
-   * field is only its default. The default of this field is `"aula-voice"`. */
-  recommendedNarrator?: Voice;
-  /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of the
-   * chapter: 0 or more. The pause is longer only when the narration waits for a move. The default
-   * is the value of the nearest series that gives one, else 2.0. */
-  pauseBetweenParagraphsSeconds?: number;
-  /** Seconds from the last sound of a sentence to the first sound of the next sentence of the
-   * paragraph: 0 or more. The default is the value of the nearest series that gives one, else
-   * 1.0. */
-  pauseBetweenSentencesSeconds?: number;
-}
-
-/** A font file of the project: one face of a family. */
-export interface ProjectFont {
-  /** The name of the family, as texts give it in `font`. */
-  family: string;
-  /** The TTF or OTF file: a path from the folder of the file that has the `defineProject` call
-   * (`index.ts`), or an `asset` (a kit names its own font files with it). aula does not read
-   * WOFF or WOFF2 files: convert them to TTF or OTF. */
-  path: AssetPath;
-  /** The weight of this face: a Pango name or a number from 1 to 1000. The default is 400
-   * (`m.NORMAL`) for a static file, and every weight of the weight axis (`wght`) for a variable
-   * file; a weight given for a variable file pins the file to that weight. */
-  weight?: Weight;
-  /** `"italic"` for the italic face of the weight. An italic text in a project family needs an
-   * italic face of its weight: an italic file, or a variable file with an italic axis (`ital` or
-   * `slnt`). The default is `"normal"`. */
-  style?: "normal" | "italic";
-}
-
-/** The music of a project: `false` (none), or `{ seed }` (aula's bed, picked by the seed). */
-export type Music = false | { readonly seed: string };
-
-/** The fields of `defineProject` with a seed of type `S`: an empty seed is a type error. */
-export type ProjectFieldsOf<S extends string> = Omit<ProjectFields, "music"> & {
-  music: false | { readonly seed: S extends "" ? never : S };
-};
-
-/** What `defineProject` returns. */
-export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" | "theme" | "title">> {
-  /** The title as written: the title card, the list of videos and `aula script` show it. */
-  readonly title: string;
-  /** The parts of the title's `say`: a plain string is one part with no reading. */
-  readonly titleParts: readonly SayPart[];
-  /** The call of the title's `say` (its line), or the defineProject call for a plain string. */
-  readonly titleCall: Error;
-  /** The theme that the project gives, if any. */
-  readonly theme?: Theme;
-  /** The card that the project gives, if any. */
-  readonly card?: Card;
-  readonly [PROJECT]: true;
-  /** The fields of `SERIES_FIELDS` that the project gives itself: a series gives it the others. */
-  readonly [OWN]: readonly SeriesField[];
-  /** The defineProject call: its second frame is the project module (`definedAt` in
-   * the run helpers). */
-  readonly call: Error;
-}
-
-/** `export default defineProject({ title, storyboard, theme, lexicon, draft, chapters })`: one
- * project, in the `index.ts` of its folder. Makes no engine call. */
-export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): ProjectDefinition {
-  const call = new Error("defineProject");
-  checkId("defineProject", fields.id, call);
-  const title = spokenField("defineProject", "title", fields.title, call);
-  checkMusic(fields.music);
-  checkFonts("defineProject", fields.fonts);
-  checkVoice("defineProject", fields.recommendedNarrator, call);
-  checkPauses("defineProject", fields, call);
-  checkUnique(
-    "defineProject",
-    "chapters",
-    (fields.chapters as readonly unknown[]).map((c) => (isChapter(c) ? { id: c.id, title: c.heading } : undefined)),
-    call,
-  );
-  return {
-    [PROJECT]: true,
-    [OWN]: SERIES_FIELDS.filter((field) => fields[field] !== undefined),
-    storyboard: "",
-    lexicon: {},
-    draft: false,
-    fonts: [],
-    ...fields,
-    title: title.text,
-    titleParts: title.parts,
-    titleCall: title.call,
-    recommendedNarrator: fields.recommendedNarrator ?? DEFAULT_VOICE,
-    pauseBetweenParagraphsSeconds: fields.pauseBetweenParagraphsSeconds ?? DEFAULT_PAUSES.pauseBetweenParagraphsSeconds,
-    pauseBetweenSentencesSeconds: fields.pauseBetweenSentencesSeconds ?? DEFAULT_PAUSES.pauseBetweenSentencesSeconds,
-    call,
-  };
-}
-
-/** Faults when `music` is not `false` or `{ seed }` with a seed that is not empty. A project in
- * JavaScript, or a bundle, has no type check: this is the same rule at run time. */
-function checkMusic(music: unknown): void {
-  const usage = 'music: { seed: "my-video" } for aula\'s music bed, or music: false for no music';
-  if (music === false) return;
-  if (music === undefined) fault("defineProject: the music field is required", usage);
-  const text =
-    typeof music === "object" && music !== null && Object.keys(music).length === 1 && "seed" in music
-      ? music.seed
-      : undefined;
-  if (typeof text !== "string") fault("defineProject: music must be false or { seed: string }", usage);
-  if (text.trim() === "") {
-    fault(
-      "defineProject: the seed of music is empty",
-      'set a seed that is not empty, for example music: { seed: "my-video" }: it picks the bed',
-    );
-  }
-}
-
-/** Throws `voice-unknown` at the defineProject call `call` when `recommendedNarrator` is given and
- * is not the id of a voice. A project in JavaScript, or a bundle, has no type check: this is the same rule at
- * run time. */
-function checkVoice(name: string, voice: unknown, call: Error): void {
-  if (voice === undefined || isVoice(voice)) return;
-  const list = voices.map((v) => JSON.stringify(v)).join(", ");
-  throw new AulaError(
-    {
-      severity: "error",
-      code: "voice-unknown",
-      message: `${name}: the recommendedNarrator ${JSON.stringify(voice)} is not a voice of aula`,
-      hint: `give one of the voices: ${list}; or leave out recommendedNarrator for "${DEFAULT_VOICE}"`,
-      stack: [],
-      related: [],
-    },
-    call,
-  );
-}
-
-/** Throws `pause-invalid` at the define call `call` when a pause field of `fields` is given and
- * is not a finite number of 0 or more. A project in JavaScript, or a bundle, has no type check:
- * this is the same rule at run time. */
-function checkPauses(name: string, fields: Partial<Record<keyof typeof DEFAULT_PAUSES, unknown>>, call: Error): void {
-  for (const field of ["pauseBetweenParagraphsSeconds", "pauseBetweenSentencesSeconds"] as const) {
-    const value = fields[field];
-    if (value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= 0)) continue;
-    throw new AulaError(
-      {
-        severity: "error",
-        code: "pause-invalid",
-        message: `${name}: ${field} must be a number of seconds, 0 or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
-        hint: `${field}: ${String(DEFAULT_PAUSES[field])}, or leave it out for the value of the series or the default`,
-        stack: [],
-        related: [],
-      },
-      call,
-    );
-  }
-}
-
-/** Faults when `fonts` is not a list of `{ family, path, weight?, style? }`. A project in
- * JavaScript, or a bundle, has no type check: this is the same rule at run time. */
-function checkFonts(name: string, fonts: unknown): void {
-  if (fonts === undefined) return;
-  const usage = 'fonts: [{ family: "Poppins", weight: 700, path: "fonts/Poppins-Bold.ttf" }]';
-  if (!Array.isArray(fonts)) fault(`${name}: fonts must be a list`, usage);
-  for (const [i, font] of (fonts as readonly unknown[]).entries()) {
-    const at = `${name}: fonts[${String(i)}]`;
-    const field = (key: string): unknown =>
-      typeof font === "object" && font !== null ? Reflect.get(font, key) : undefined;
-    const family = field("family");
-    const path = field("path");
-    const weight = field("weight");
-    const style = field("style");
-    if (typeof family !== "string" || family.trim() === "") fault(`${at}: family must be a name`, usage);
-    if (typeof path !== "string" && !isAsset(path)) fault(`${at}: path must be a path or an asset`, usage);
-    if (weight !== undefined && typeof weight !== "string" && typeof weight !== "number") {
-      fault(`${at}: weight must be a Pango name or a number`, usage);
-    }
-    if (weight !== undefined) weightNumber(name, weight);
-    if (style !== undefined && style !== "normal" && style !== "italic") {
-      fault(`${at}: style must be "normal" or "italic"`, usage);
-    }
-  }
-}
-
-/** True for a value that defineProject made. */
-export function isProjectDefinition(v: unknown): v is ProjectDefinition {
-  return typeof v === "object" && v !== null && PROJECT in v;
-}
-
-/** The fields of `defineSeries`: a group of videos, with one look and one voice. */
-export interface SeriesFields {
-  /** The id of the series: lowercase letters and digits, in words joined by one `-`. It is unique
-   * among the series of one `videos` list. */
-  id: string;
-  /** The site title (the root series) or the heading of the section (a nested series): a plain
-   * string, for people. */
-  title: string;
-  /** Videos and nested series, in order. */
-  videos: readonly (ProjectDefinition | SeriesDefinition)[];
-  /** The voice of its videos that give none (`defineProject({ recommendedNarrator })`). */
-  recommendedNarrator?: Voice;
-  /** The theme of its videos that give none. */
-  theme?: Theme;
-  /** The card of its videos that give none. */
-  card?: Card;
-  /** The font files of its videos that give none: a path starts at the folder of the file that
-   * has the `defineSeries` call. */
-  fonts?: readonly ProjectFont[];
-  /** The words of its videos that give none. */
-  lexicon?: Lexicon;
-  /** The pause between paragraphs of its videos that give none, in seconds. */
-  pauseBetweenParagraphsSeconds?: number;
-  /** The pause between sentences of its videos that give none, in seconds. */
-  pauseBetweenSentencesSeconds?: number;
-}
-
-/** What `defineSeries` returns. */
-export interface SeriesDefinition extends Readonly<SeriesFields> {
-  readonly [SERIES]: true;
-  /** The defineSeries call. */
-  readonly call: Error;
-}
-
-const SERIES_KEYS = new Set(["id", "title", "videos", ...SERIES_FIELDS]);
-
-/** `export default defineSeries({ id, title, videos, … })`: a group of videos, in the `index.ts`
- * of its folder. Each entry of `videos` is a video or a nested series. A video uses each field of
- * `SERIES_FIELDS` that it does not give itself from the nearest series above it that gives it: the
- * whole value, with no merge. Makes no engine call. */
-export function defineSeries(fields: SeriesFields): SeriesDefinition {
-  const call = new Error("defineSeries");
-  checkId("defineSeries", fields.id, call);
-  if (typeof fields.title !== "string" || fields.title.trim() === "") {
-    fault("defineSeries: the title must be a string that is not empty", 'title: "Aula examples"');
-  }
-  for (const key of Object.keys(fields)) {
-    if (!SERIES_KEYS.has(key)) {
-      fault(
-        `defineSeries: a series has no field ${key}`,
-        `give only ${[...SERIES_KEYS].join(", ")}; the other fields belong to each video`,
-      );
-    }
-  }
-  const videosOrSeries: unknown = fields.videos;
-  if (!Array.isArray(videosOrSeries) || videosOrSeries.length === 0) {
-    fault("defineSeries: videos must be a list of videos and series", "videos: [firstVideo, otherSeries]");
-  }
-  // seriesVideos checks the ids of the videos across the whole tree; here, the nested series.
-  const series = (videosOrSeries as readonly unknown[]).map((entry, i) => {
-    if (isProjectDefinition(entry)) return undefined;
-    if (isSeriesDefinition(entry)) return { id: entry.id, title: entry.title };
-    return fault(
-      `defineSeries: videos[${String(i)}] is not made by defineProject or defineSeries`,
-      "import the default export of the index.ts of the video or of the series",
-    );
-  });
-  checkUnique("defineSeries", "series", series, call);
-  checkFonts("defineSeries", fields.fonts);
-  checkVoice("defineSeries", fields.recommendedNarrator, call);
-  checkPauses("defineSeries", fields, call);
-  // A path of a font starts at the file of this call, also when a video of another folder uses it.
-  const fonts = fields.fonts?.map((font) =>
-    typeof font.path === "string" ? { ...font, path: assetAt(font.path, call) } : font,
-  );
-  return { ...fields, ...(fonts === undefined ? {} : { fonts }), [SERIES]: true, call };
-}
-
-/** True for a value that defineSeries made. */
-export function isSeriesDefinition(v: unknown): v is SeriesDefinition {
-  return typeof v === "object" && v !== null && SERIES in v;
-}
-
-/** A nested series that holds a video: its id and its title (the heading of its section). */
-export interface SeriesSection {
-  id: string;
-  title: string;
-}
-
-/** One video of a series: its project with the fields of its series, and the nested series that
- * hold it, from the root down (the root is not one). */
-export interface SeriesVideo {
-  project: ProjectDefinition;
-  sections: readonly SeriesSection[];
-}
-
-/** The videos of `root` (the default export of an `index.ts`), in the order of `videos`, and
- * its title. A video alone is a list of one, with only its own fields. Two videos with one id, or
- * the same video two times, throw `id-duplicate` at the defineProject call of the second. */
-export function seriesVideos(root: ProjectDefinition | SeriesDefinition): {
-  title: string;
-  videos: SeriesVideo[];
-} {
-  if (isProjectDefinition(root)) return { title: root.title, videos: [{ project: root, sections: [] }] };
-  const videos: SeriesVideo[] = [];
-  const seen = new Map<string, ProjectDefinition>();
-  const visit = (
-    series: SeriesDefinition,
-    given: Partial<Pick<ProjectDefinition, SeriesField>>,
-    headings: readonly SeriesSection[],
-  ): void => {
-    const here = { ...given };
-    for (const field of SERIES_FIELDS) {
-      if (series[field] !== undefined) Object.assign(here, { [field]: series[field] });
-    }
-    for (const entry of series.videos) {
-      if (isSeriesDefinition(entry)) {
-        visit(entry, here, [...headings, { id: entry.id, title: entry.title }]);
-        continue;
-      }
-      const first = seen.get(entry.id);
-      if (first !== undefined) {
-        throw new AulaError(
-          {
-            severity: "error",
-            code: "id-duplicate",
-            message:
-              first === entry
-                ? `defineSeries: the video ${JSON.stringify(entry.id)} is two times in the series`
-                : `defineSeries: two videos have the id ${JSON.stringify(entry.id)}: ${JSON.stringify(first.title)} and ${JSON.stringify(entry.title)}`,
-            hint: "list each video one time, and give each video its own id",
-            stack: [],
-            related: [],
-          },
-          entry.call,
-        );
-      }
-      seen.set(entry.id, entry);
-      const inherited = Object.fromEntries(
-        SERIES_FIELDS.filter((field) => !entry[OWN].includes(field) && here[field] !== undefined).map((field) => [
-          field,
-          here[field],
-        ]),
-      );
-      videos.push({ project: { ...entry, ...inherited }, sections: headings });
-    }
-  };
-  visit(root, {}, []);
-  return { title: root.title, videos };
 }
 
 /** True while a move runs: a row made then is an error. */
@@ -4302,35 +3987,28 @@ export function paragraph(notes: Notes = {}, check?: Check, options: ParagraphOp
 
 const PRONOUNCE = Symbol("aula.pronounce");
 
-/** How the narrator reads the word of `pronounce`: `{ say: "…" }` is plain text, which goes
- * through the normal front end (aula's lexicon, then misaki), and `{ phonemes: "…" }` is
- * phonemes of Kokoro's token table (misaki's symbols, as `aula tokens` shows them). */
-export type Reading = { readonly say: string } | { readonly phonemes: string };
-
-/** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say` row,
- * or a `say` that is the `title` of `defineProject` or the `heading` of `defineChapter`. */
+/** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say`
+ * row, or a `say` that is the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
 export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
   readonly reading: Reading;
 }
 
-/** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the
- * screen, the word times and `aula script` show as `written`, and that the narrator reads as
- * `reading`. The written part is one word, and its word time covers all of the reading. Use it
- * only for a word whose reading changes with the context. It goes in a `say`: a row, the
- * `title` of `defineProject` or the `heading` of `defineChapter`. `aula check` gives an error when the
- * written part is not one word, or when a phoneme is not in Kokoro's token table. */
+/** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
+ * the word times and `aula timeline` show as `written`, and that the voices say with `reading`
+ * (#1132): `say` is text for every provider, and `phonemes` has the phonemes of each provider
+ * that reads phonemes (`{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`). A provider
+ * says its phonemes, else the `say`, else the word as written. The written part is one word, and
+ * its word time covers all of the reading. Use it only for a word whose reading changes with the
+ * context. It goes in a `say`: a row, the `title` of `AulaVideo` or the `heading` of
+ * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when a
+ * phoneme is not in Kokoro's token table. */
 export function pronounce(written: string, reading: Reading): Pronounce {
-  const usage = 'pronounce("word", { say: "words" }) or pronounce("word", { phonemes: "fˈQnimz" })';
+  const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
-  const r: unknown = reading;
-  const one =
-    typeof r === "object" &&
-    r !== null &&
-    Object.keys(r).length === 1 &&
-    (("say" in r && typeof r.say === "string") || ("phonemes" in r && typeof r.phonemes === "string"));
-  if (!one) fault("pronounce: give the reading as { say: string } or { phonemes: string }", usage);
+  const problem = readingProblem(reading);
+  if (problem !== undefined) fault(`pronounce: the reading of ${JSON.stringify(written)}: ${problem}`, usage);
   return { [PRONOUNCE]: true, written, reading };
 }
 
@@ -4362,11 +4040,8 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
         "the text in the source is the text that is spoken",
       );
     }
-    const reading =
-      "say" in value.reading
-        ? { tag: "words" as const, val: value.reading.say }
-        : { tag: "phonemes" as const, val: value.reading.phonemes };
-    parts.push({ text: value.written, reading });
+    const reading = rawReading(value.reading);
+    parts.push({ text: value.written, ...(reading !== undefined && { reading }) });
   });
   return parts;
 }
@@ -4383,8 +4058,8 @@ export function tagText(name: string, strings: TemplateStringsArray, ...values: 
 
 const SAY = Symbol("aula.say");
 
-/** What ``say`…` `` returns: a row of the narration, or the `title` of `defineProject` or the
- * `heading` of `defineChapter`. */
+/** What ``say`…` `` returns: a row of the narration, or the `title` of `AulaVideo` or the
+ * `heading` of `AulaChapter`. */
 export interface SayRow extends Row {
   readonly [SAY]: true;
 }
@@ -4397,8 +4072,8 @@ function isSay(v: unknown): v is SayRow {
 /** ``say`text` ``: the next words of the narration. A `${…}` can only be
  * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``.
  * The written text is on the screen where aula shows the text (the cards, for a title or a
- * heading), in the word times and in `aula script`, and the narrator speaks the reading. A
- * `say` is a row, the `title` of `defineProject` or the `heading` of `defineChapter`. */
+ * heading), in the word times and in `aula timeline`, and the narrator speaks the reading. A
+ * `say` is a row, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
 export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayRow {
   const parts = tagParts("say", strings, words);
   return { ...row("say", (call) => ({ kind: "say", call, parts })), [SAY]: true };
@@ -4437,28 +4112,31 @@ function timingText(strings: TemplateStringsArray): string {
   return strings.raw.join("${…}");
 }
 
-/** The options of ``embed`note`(path, options)``. */
+/** The options of ``embed`note`(file, options)``. */
 export interface EmbedOptions {
-  /** The picture that stays on screen while a sound plays: a PNG or JPEG file, a path from the
-   * file of the call or an asset. Without it, the picture before the clip stays. */
-  readonly image?: AssetPath;
+  /** The picture that stays on screen while a sound plays: an imported PNG or JPEG file. Without
+   * it, the picture before the clip stays. */
+  readonly image?: Asset;
 }
 
-/** ``embed`note`(path)``: a prepared clip that plays between two `say` rows, while the
- * narration is silent. The note says what the clip shows. The `path` starts at the folder of the
- * file that has the call (or it is an `asset`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills the
- * picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
- * picture that stays (or over `{ image }`, a PNG or JPEG file). The clip plays after the `say`
- * above it, and the next `say` starts 0.25 s after it ends: the narration waits for it, and no
- * move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the line
- * that gave the path for a file that is missing or too big (50 MB), with a format that aula does not play or a
- * header with no length. */
-export function embed(strings: TemplateStringsArray): (path: AssetPath, options?: EmbedOptions) => Row {
+/** ``embed`note`(file)``: a prepared clip that plays between two `say` rows, while the narration
+ * is silent. The note says what the clip shows. `file` is an imported file (`import demo from
+ * "./clips/demo.mp4"`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills
+ * the picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
+ * picture that stays (or over `{ image }`, an imported PNG or JPEG file). The clip plays after the
+ * `say` above it, and the next `say` starts 0.25 s after it ends: the narration waits for it, and
+ * no move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the
+ * line of the `embed` for a file that is too big (50 MB), with a format that aula does not play or
+ * a header with no length. */
+export function embed(strings: TemplateStringsArray): (file: Asset, options?: EmbedOptions) => Row {
   const note = tagText("embed", strings);
-  const usage = 'embed`note`("samples/a.wav", { image: "samples/a.png" })';
-  return (path, options) => {
-    if (typeof path !== "string" && !isAsset(path))
-      fault("embed: give the path of the file after the note", 'embed`note`("clips/demo.mp4")');
+  const usage =
+    'import tone from "./samples/tone.wav"; import shot from "./samples/tone.png"; embed`note`(tone, { image: shot })';
+  return (file, options) => {
+    if (!isAsset(file)) {
+      const { message, hint } = notAsset("embed", file);
+      fault(message, hint);
+    }
     const given: unknown = options;
     if (given !== undefined && (typeof given !== "object" || given === null)) {
       fault("embed: the options are an object", usage);
@@ -4467,9 +4145,11 @@ export function embed(strings: TemplateStringsArray): (path: AssetPath, options?
     if (unknown !== undefined)
       fault(`embed: the options have ${JSON.stringify(unknown)}; the only option is image`, usage);
     const image: unknown = options?.image;
-    if (image !== undefined && typeof image !== "string" && !isAsset(image))
-      fault("embed: image is the path of a PNG or JPEG file", usage);
-    return row("embed", (call) => ({ kind: "embed", call, note, path, image }));
+    if (image !== undefined && !isAsset(image)) {
+      const { message, hint } = notAsset("embed image", image);
+      fault(message, hint);
+    }
+    return row("embed", (call) => ({ kind: "embed", call, note, path: file, image }));
   };
 }
 
@@ -4481,14 +4161,14 @@ export interface Heading {
   readonly chapter: number;
   /** The number of chapters, without the title card. */
   readonly count: number;
-  /** The theme of the project. */
+  /** The complete theme of the video. */
   readonly theme: Theme;
   /** Seconds from the chapter start where the speech of the heading starts, on the frame grid. */
   readonly start: number;
   /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. */
   readonly end: number;
   /** Makes `mobjects` the chrome of the chapter: the card and the docked heading. `s.fadeAll`,
-   * `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave the chrome, and the reading
+   * `s.clear` and `s.getTopLevelMobjects()` leave the chrome, and the reading
    * checks skip it. The overlap checks see it as ordinary text. The camera of the camera mode does
    * not move it. Each call replaces the list. */
   chrome(...mobjects: Mobject[]): void;
@@ -4496,8 +4176,8 @@ export interface Heading {
 
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
- * when it is only read). The default is `m.card`; a project gives its own to
- * `defineProject({ card })`. */
+ * when it is only read). The default is `m.card`; a kit, a series or a video gives its own in
+ * `theme.picture.card`. */
 export type Card = (s: Scene, heading: Heading) => void;
 
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
@@ -4654,10 +4334,6 @@ export class Scene {
     this.#part();
     this.#raw.fadeAll(at, keep);
   }
-  /** Everything on screen except the docked heading, as one group. */
-  canvas(): Mobject {
-    return wrap(this.#raw.canvas());
-  }
   /** A kit finding on the picture: a warning with stable `code` and `message`, at the calling
    * line or at `at`. `aula check` reports it. Assert on `code` in tests, never on `message`. */
   warn(code: string, message: string, at?: Location): void {
@@ -4694,48 +4370,44 @@ export interface ChapterSlot {
   frames(error: Error): readonly StackFrame[];
   /** The project lexicon in the engine's form. */
   lexicon: readonly LexiconEntry[];
-  /** The file of `file` (an asset or a path) that `use` takes at the call `used`, or the error
-   * at the line that gave the path (`resolveAsset`). */
+  /** The file of `file` (an asset) that `use` takes at the call `used`, or the error at the line
+   * of the call (`resolveAsset`). */
   asset(file: unknown, used: Error, use: AssetUse): ResolvedAsset | Diagnostic;
+  /** The name of the file of `file` from the root of the run (`assetName`). */
+  assetName(file: unknown): string;
 }
 
-/** The path of a file argument as written. */
-const written = (v: AssetPath): string => (isAsset(v) ? v.path : v);
-
-/** What the engine gets for an `embed`: the resolved paths of the clip and of its image, the
- * kind and the length of the clip, and the problems of its files (at the lines that gave the
- * paths). With a problem, the clip is a sound of no length, as the engine takes a clip that
+/** What the engine gets for an `embed`: the paths of the clip and of its image from the root of
+ * the run, the kind and the length of the clip, and the problems of its files (at the line of the
+ * `embed`). With a problem, the clip is a sound of no length, as the engine takes a clip that
  * cannot play. */
 function clipFile(
   slot: ChapterSlot,
   call: Call,
-  path: AssetPath,
-  image: AssetPath | undefined,
+  file: Asset,
+  image: Asset | undefined,
 ): { path: string; image: string | undefined; file: Result<ClipFile, string>; problems: Diagnostic[] } {
   const failed = (d: Diagnostic) => ({
-    path: written(path),
-    image: image === undefined ? undefined : written(image),
+    path: slot.assetName(file),
+    image: image === undefined ? undefined : slot.assetName(image),
     file: { tag: "ok", val: { kind: "sound", seconds: 0 } } as const,
     problems: [d],
   });
-  const main = slot.asset(path, call, "embed");
+  const main = slot.asset(file, call, "embed");
   if (isDiagnostic(main)) {
-    if (main.code === "asset-kind" && /\.(png|jpe?g)"?$/i.test(written(path))) {
-      return failed({
-        ...main,
-        hint: `a picture goes with a sound: embed\`note\`("sound.wav", { image: ${JSON.stringify(written(path))} })`,
-      });
+    if (main.code === "asset-kind" && /\.(png|jpe?g)$/i.test(slot.assetName(file))) {
+      return failed({ ...main, hint: "a picture goes with a sound: embed`note`(sound, { image: picture })" });
     }
     return failed(main);
   }
-  const quoted = JSON.stringify(main.given);
+  const quoted = JSON.stringify(main.path);
   const probed = probeMedia(main);
   if (typeof probed === "string") return failed(main.fail("asset-file", `embed: ${quoted} ${probed}`));
   if (probed.kind === "image") {
     return failed(
       main.fail(
         "asset-kind",
-        `embed: ${quoted} is a picture, and a picture goes with a sound: embed\`note\`("sound.wav", { image: ${quoted} })`,
+        `embed: ${quoted} is a picture, and a picture goes with a sound: embed\`note\`(sound, { image: picture })`,
       ),
     );
   }
@@ -4750,10 +4422,10 @@ function clipFile(
     if (isDiagnostic(found)) return failed(found);
     const shown = probeMedia(found);
     if (typeof shown === "string")
-      return failed(found.fail("asset-file", `embed: ${JSON.stringify(found.given)} ${shown}`));
+      return failed(found.fail("asset-file", `embed: ${JSON.stringify(found.path)} ${shown}`));
     if (shown.kind !== "image") {
       return failed(
-        found.fail("asset-kind", `embed: the image ${JSON.stringify(found.given)} is not a PNG or JPEG file`),
+        found.fail("asset-kind", `embed: the image ${JSON.stringify(found.path)} is not a PNG or JPEG file`),
       );
     }
     picture = found.path;
@@ -4766,7 +4438,7 @@ function clipFile(
   };
 }
 
-// The frames of this module are never the file that gives a path.
+// The frames of this module are never the line of a use of a file.
 ownModule(new Error("engine.ts"));
 
 /** The chapter that runs: where `m.Image` finds its file. */
@@ -4785,7 +4457,7 @@ function placed(slot: ChapterSlot): Disposable {
 }
 
 /** The rows of a chapter: a new call of its `rows`, with the seed of `shuffle` at its start. */
-function rowsOf(chapter: ChapterDefinition, slot: ChapterSlot): RowData[] {
+function rowsOf(chapter: AulaChapter, slot: ChapterSlot): RowData[] {
   freshSeed();
   using chapterSlot = placed(slot);
   return chapter.rows().map((r) => r[ROW]);
@@ -4799,7 +4471,7 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
 /** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
 function write(
   handle: RawChapter,
-  chapter: ChapterDefinition,
+  chapter: AulaChapter,
   rows: readonly RowData[],
   slot: ChapterSlot,
   scene?: Scene,
@@ -4879,13 +4551,12 @@ function findings(
   return out;
 }
 
-/** Plays `card` for the heading cue of `handle` on its own scene, at place `at`. Gives the
- * scene: its warnings are the card's findings. */
+/** Plays the card of the theme of `heading` for the heading cue of `handle` on its own scene, at
+ * place `at`. Gives the scene: its warnings are the card's findings. */
 function playCard(
   handle: RawChapter,
   slot: ChapterSlot,
   at: Location,
-  card: Card,
   heading: Pick<Heading, "title" | "chapter" | "count" | "theme">,
 ): Scene {
   const scene = new Scene(handle, slot, at);
@@ -4895,13 +4566,13 @@ function playCard(
   };
   using move = inMove();
   using chapterSlot = placed(slot);
-  card(scene, { ...heading, start, end, chrome });
+  heading.theme.picture.card(scene, { ...heading, start, end, chrome });
   return scene;
 }
 
 /** The text of `rows`: a text-only engine chapter, finished. */
 function textOf(
-  chapter: ChapterDefinition,
+  chapter: AulaChapter,
   rows: readonly RowData[],
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
@@ -4914,10 +4585,7 @@ function textOf(
 /** Reads a chapter: calls `rows` and no move. It gives the text and the text problems; the
  * paragraph checks run only in `drawRows`. A chapter error is thrown (a AulaError, a WIT
  * `result` error or the JS error). */
-export function readRows(
-  chapter: ChapterDefinition,
-  slot: ChapterSlot,
-): { text: RawChapterText; diagnostics: Diagnostic[] } {
+export function readRows(chapter: AulaChapter, slot: ChapterSlot): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter, slot);
   const { text, problems } = textOf(chapter, rows, slot);
   return { text, diagnostics: problems };
@@ -4928,9 +4596,8 @@ export function readRows(
  * and the paragraph checks (with `exists`, `Host.exists`) look at the pictures in order. A
  * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
 export function checkRows(
-  chapter: ChapterDefinition,
+  chapter: AulaChapter,
   theme: Theme,
-  card: Card,
   slot: ChapterSlot,
   exists: (path: string) => boolean,
 ): { diagnostics: Diagnostic[] } {
@@ -4941,7 +4608,7 @@ export function checkRows(
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   let cardScene: Scene | undefined;
   const files = write(handle, chapter, rows, slot, scene, () => {
-    cardScene = playCard(handle, slot, placeIn(chapter.call, slot), card, heading);
+    cardScene = playCard(handle, slot, placeIn(chapter.call, slot), heading);
   });
   handle.finish();
   return {
@@ -4957,17 +4624,16 @@ export function checkRows(
 }
 
 /** Checks chapter 0: the card of the project `title`, with no clock. `slot` is the slot of the
- * project file, and `at` the place of its `defineProject` call. */
+ * project file, and `at` the place of its `AulaVideo` call. */
 export function checkTitleCard(
   title: string,
   theme: Theme,
-  card: Card,
   slot: ChapterSlot,
   at: Location,
 ): { diagnostics: Diagnostic[] } {
   freshSeed();
   const handle = ofRun(engine.Chapter.orderPass(0, slot.count + 1));
-  const scene = playCard(handle, slot, at, card, { title, chapter: 0, count: slot.count, theme });
+  const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
   handle.finish();
   return { diagnostics: [...handle.report(), ...scene.warnings] };
 }
@@ -5034,18 +4700,12 @@ function finished(handle: RawChapter, files: readonly Diagnostic[] = []): Chapte
  * that time. An open move holds the picture. When a move is longer than its `say`, the
  * narration waits. A chapter error is thrown (a AulaError, a WIT `result` error or the JS
  * error). */
-export function drawRows(
-  chapter: ChapterDefinition,
-  theme: Theme,
-  card: Card,
-  slot: ChapterSlot,
-  drawing: Drawing,
-): ChapterRun {
+export function drawRows(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
   const rows = rowsOf(chapter, slot);
   const handle = ofRun(
     engine.Chapter.render(
       drawing.narration,
-      theme.background,
+      theme.picture.background,
       slot.number,
       drawing.count,
       drawing.lint,
@@ -5056,26 +4716,19 @@ export function drawRows(
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   const files = write(handle, chapter, rows, slot, scene, () => {
-    playCard(handle, slot, placeIn(chapter.call, slot), card, heading);
+    playCard(handle, slot, placeIn(chapter.call, slot), heading);
   });
   return finished(handle, files);
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
- * slot of the project file, and `at` the place of its `defineProject` call. */
-export function drawTitle(
-  title: string,
-  theme: Theme,
-  card: Card,
-  slot: ChapterSlot,
-  at: Location,
-  drawing: Drawing,
-): ChapterRun {
+ * slot of the project file, and `at` the place of its `AulaVideo` call. */
+export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Location, drawing: Drawing): ChapterRun {
   freshSeed();
   const handle = ofRun(
     engine.Chapter.render(
       drawing.narration,
-      theme.background,
+      theme.picture.background,
       0,
       drawing.count,
       drawing.lint,
@@ -5083,7 +4736,7 @@ export function drawTitle(
       drawing.oracle,
     ),
   );
-  playCard(handle, slot, at, card, { title, chapter: 0, count: slot.count, theme });
+  playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
   return finished(handle);
 }
 

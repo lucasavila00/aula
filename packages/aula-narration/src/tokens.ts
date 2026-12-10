@@ -25,6 +25,12 @@ export interface Speech {
   /** The number of words that the narrator spoke (`spokenWords` of its phonemes): a number is
    * its words. */
   spoken?: number;
+  /** Seconds from the start of the speech to the start of the samples of each sentence of the
+   * cue, in order: before the first sound of the sentence, with its margin (`pacedSpeech`). A
+   * wait for the first word of a sentence goes there. Null for a narrator that keeps no margins
+   * (a fake of the tests): then a wait goes at its word, and at the start of the speech for the
+   * first word. */
+  sentences: number[] | null;
 }
 
 /** Phonemes of English text, as Kokoro's British voices read it. `many` batches independent

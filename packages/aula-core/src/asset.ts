@@ -1,61 +1,66 @@
-// The files that a project or a kit names (#922): a picture of `m.Image`, a clip of `embed`, a
-// font of `defineProject({ fonts })`. One rule for every path: a path starts at the folder of the
-// source file that gives the path to aula. That file is the one that has the call (`asset("…")`,
-// or the call that takes the string). The chapter that runs, the working directory and the
-// project that uses a kit do not change the result.
+// The files that a video or a kit gives aula (#922, #1127): a picture of `m.Image`, a clip of
+// `embed`, a font of `theme.picture.fonts`. A file is an ES import, as in Vite or esbuild:
 //
-// A file has an owner root: the project folder for a file of the project, or the package folder
-// for a file of a package. A path can use `..`, but it does not leave its owner root. The host
-// finds the file of a call from the stack (`Host.frames`), names it (`Host.name`), gives its
-// owner root (`Host.owner`) and reads the resolved file (`Host.media`). `resolveAsset` does the
-// rest, for each kind of file, and every error is a diagnostic at the line that gave the path.
+//   import logo from "./brand/logo.svg";
+//
+// The specifier starts at the folder of the file that has the import: the module system finds the
+// file, in a video and in a kit. Each module loader of aula has one rule for an import of a file
+// with an extension of `ASSET_EXTENSIONS`: its module is `assetModule`, whose default export is an
+// `Asset`, the file as the loader names it (the name of a stack frame of that file). The loaders
+// are the hooks of the CLI in Node (`aula check`, `preview`, `export`), the plugin of the bundler
+// (`aula web`, `aula site`), and the plugin of the tests. The same functions give their errors: a
+// file that is not there (`missingFile`) and a file that is neither a module nor an asset
+// (`unknownFile`), at the line of the import.
+//
+// The host names the file from the root of the run (`Host.name`) and reads it (`Host.media`).
+// `resolveAsset` checks the kind of the file for its use and reads it; each of its errors is at
+// the line of the use.
 
-import { fault } from "./errors.ts";
+import { AulaError } from "./errors.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { MediaSource } from "./media.ts";
 import type { StackFrame as Frame } from "./engine.ts";
 
-const ASSET = Symbol.for("aula.asset");
+/** The key of the mark of an asset (`Symbol.for`): a loader makes the module of a file
+ * (`assetModule`) apart from this module, with the same mark. */
+const MARK = "aula.asset";
 
-/** A file of the project or of a kit package. Make it with `asset`. */
+/** A file of the video or of a kit: the default export of an import of the file (`import logo
+ * from "./brand/logo.svg"`). `m.Image`, `embed` and the fonts of a theme take it. */
 export interface Asset {
-  /** The path as written: from the folder of the file that has the `asset` call. */
-  readonly path: string;
-  /** The `asset` call: its stack has the file that gave the path. */
-  readonly call: Error;
+  /** The file, as the module loader names it: an absolute path in Node, a path from the root of
+   * the bundle in the web app. */
+  readonly file: string;
 }
 
-/** A file argument: an asset, or a path from the file that has the call. */
-export type AssetPath = string | Asset;
-
-/** The file at `path`, from the folder of the file that has this call. A kit names its own files
- * with it (`asset("./brand/logo.svg")`), and a project gives an asset to a kit to replace a file of
- * the kit. It can be called at the top of a module: it reads no file. */
-export function asset(path: string): Asset {
-  const call = new Error("asset");
-  if (typeof path !== "string") fault("asset: the path must be a string", 'asset("./brand/logo.svg")');
-  const made: Asset & { readonly [ASSET]: true } = { path, call, [ASSET]: true };
-  return Object.freeze(made);
+/** The asset of `file`, as a module loader names it. The loaders make the same value in the
+ * module of the file (`assetModule`); a test makes it with this. */
+export function fileAsset(file: string): Asset {
+  return Object.freeze({ file, [Symbol.for(MARK)]: true });
 }
 
-/** The asset of `path` as the call `call` gives it: a string path that a define call takes
- * (`defineSeries({ fonts })`) keeps the folder of the file of that call when it goes to another
- * call. */
-export function assetAt(path: string, call: Error): Asset {
-  const made: Asset & { readonly [ASSET]: true } = { path, call, [ASSET]: true };
-  return Object.freeze(made);
+/** The source of the module of the file `file` (as the loader names it): its default export is
+ * the asset of the file (`fileAsset`). Every module loader of aula gives it for an import of a file
+ * with an extension of `ASSET_EXTENSIONS`. */
+export function assetModule(file: string): string {
+  return `export default Object.freeze({ file: ${JSON.stringify(file)}, [Symbol.for(${JSON.stringify(MARK)})]: true });\n`;
 }
 
-/** True for a value that `asset` made. */
+/** True for an asset: the default export of an import of a file. */
 export function isAsset(value: unknown): value is Asset {
-  return typeof value === "object" && value !== null && ASSET in value;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Reflect.get(value, Symbol.for(MARK)) === true &&
+    typeof Reflect.get(value, "file") === "string"
+  );
 }
 
-/** The extensions of the files that a scene can load: the pictures, the clips and the fonts. The
- * resolver refuses any other file, and the zip and the site carry each file of a package that has
- * one of them. */
+/** The extensions of the files that a scene can load: the pictures, the clips and the fonts. An
+ * import of a file with one of them gives an asset (`assetModule`). */
 export const ASSET_EXTENSIONS = ["mp4", "webm", "wav", "mp3", "png", "jpg", "jpeg", "webp", "gif", "svg", "ttf", "otf"];
 
+/** The extension of the file `path`, in lowercase ("" for none). */
 const extension = (path: string): string => {
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
@@ -65,6 +70,68 @@ const extension = (path: string): string => {
 /** True when `path` names a file that a scene can load (`ASSET_EXTENSIONS`, in any case). */
 export function isAssetFile(path: string): boolean {
   return ASSET_EXTENSIONS.includes(extension(path));
+}
+
+/** The extensions of the modules that aula imports. */
+export const MODULE_EXTENSIONS = ["ts", "mts", "cts", "js", "mjs", "cjs", "json"];
+
+/** True when `path` names a module (`MODULE_EXTENSIONS`). */
+export function isModuleFile(path: string): boolean {
+  return MODULE_EXTENSIONS.includes(extension(path));
+}
+
+/** An error of an import, for a loader: its code, its message and its fix. */
+export interface ImportProblem {
+  code: "import-missing" | "import-kind";
+  message: string;
+  hint: string;
+}
+
+/** The error of the import of `specifier` when there is no file at `looked` (the path that the
+ * loader looked for). */
+export function missingFile(specifier: string, looked: string): ImportProblem {
+  return {
+    code: "import-missing",
+    message: `no file ${JSON.stringify(specifier)} (looked for ${looked})`,
+    hint: 'add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"',
+  };
+}
+
+/** The error of the import of `specifier`, a file that is neither a module nor a file that a scene
+ * can load. */
+export function unknownFile(specifier: string): ImportProblem {
+  return {
+    code: "import-kind",
+    message: `${JSON.stringify(specifier)} is not a module or a file that aula loads`,
+    hint: `import a module (${MODULE_EXTENSIONS.map((e) => `.${e}`).join(", ")}) or a file with one of these extensions: ${ASSET_EXTENSIONS.join(", ")}`,
+  };
+}
+
+/** The place of the import of `specifier` in the module text `source`: the first line that has
+ * the specifier in quotes (line and column from 1), or undefined. */
+export function importAt(source: string, specifier: string): { line: number; col: number } | undefined {
+  for (const [index, line] of source.split("\n").entries()) {
+    const col = Math.max(line.indexOf(`"${specifier}"`), line.indexOf(`'${specifier}'`));
+    if (col >= 0) return { line: index + 1, col: col + 1 };
+  }
+  return undefined;
+}
+
+/** The error of the import of `specifier` in the module `importer` (a file as the stack frames
+ * name it), whose text is `source`: at the line of the import, for a module loader to throw. */
+export function importError(
+  problem: ImportProblem,
+  importer: string,
+  source: string | undefined,
+  specifier: string,
+): AulaError {
+  const { code, message, hint } = problem;
+  const place = source === undefined ? undefined : importAt(source, specifier);
+  return new AulaError({ severity: "error", code, message, hint, stack: [], related: [] }, undefined, {
+    file: importer,
+    line: place?.line ?? 1,
+    col: place?.col ?? 1,
+  });
 }
 
 /** The uses of a file, with the extensions that each takes. */
@@ -79,135 +146,77 @@ const USES = {
 } as const;
 
 /** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of
- * `defineProject`. */
+ * a theme. */
 export type AssetUse = keyof typeof USES;
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {
   frames(error: Error): readonly Frame[];
   name(file: string): string | undefined;
-  /** The owner root of the source file `file` (a frame's file), as a path from the root of the
-   * run ("" for the root), and `file` from the root of the run. Undefined for aula's own files.
-   * A host with no packages leaves it out: each file is then in the root. */
-  owner?(file: string): { root: string; file: string } | undefined;
   media?(path: string): MediaSource | undefined;
 }
 
 /** A resolved file: its path from the root of the run, its size and its bytes. */
 export interface ResolvedAsset {
-  /** The path from the root of the run (`node_modules/<name>/…` for a file of a package). */
+  /** The path from the root of the run (`node_modules/<name>/…` for a file of a package outside
+   * the root). */
   readonly path: string;
-  /** The path as written. */
-  readonly given: string;
   readonly size: number;
   read(): Uint8Array;
-  /** An error of this file (its content, or its kind for the call), at the line that gave the
-   * path. */
+  /** An error of this file (its content, or its kind for the use), at the line of the use. */
   fail(code: string, message: string, hint?: string): Diagnostic;
 }
 
-/** Where a file is resolved: the host, the project folder, and the places that the errors name. */
+/** Where a file is used: the host, and the places that the errors name. */
 export interface AssetPlace {
   host: AssetHost;
-  /** The project folder, as the host names it ("" for the root of the run), or undefined with
-   * no project (`renderScene`). */
-  project: string | undefined;
   /** More places for each error: the project of the title card. */
   related: readonly { label: string; location: Location }[];
-  /** The file of the run when no frame of a call is a file of the user (a call from aula's own
+  /** The file of the run when no frame of a use is a file of the user (a use in aula's own
    * code): the chapter file, or the project file for the title card. */
   fallback: Frame | undefined;
-  /** Where a path of `use` started before 0.18 (the folder `from`, inside `root`), for the note
-   * of a missing file, or undefined when the old rule had no folder. */
-  legacy?(use: AssetUse): { root: string; from: string } | undefined;
 }
 
-/** The files of aula's own modules: a frame in them is never the file that gives a path. */
+/** The files of aula's own modules: a frame in them is never the line of a use. */
 const OWN = [new Error("asset.ts")];
 
-/** Adds the file of a module of aula: its frames are never the file of a call. */
+/** Adds the file of a module of aula: its frames are never the line of a use. */
 export function ownModule(mark: Error): void {
   OWN.push(mark);
 }
 
-/** True when `name` (a path from the root of the run) is in `folder` ("" for the root). */
-function inFolder(name: string, folder: string): boolean {
-  if (folder === "") return name !== ".." && !name.startsWith("../");
-  return name.startsWith(`${folder}/`);
-}
-
-const dirname = (name: string): string => {
-  const at = name.lastIndexOf("/");
-  return at < 0 ? "" : name.slice(0, at);
-};
-
-/** The problem of a path as written, or undefined for a path that the rule takes. */
-function pathProblem(given: string): string | undefined {
-  if (given.trim() === "") return "is an empty path";
-  if (/^[a-z][a-z0-9+.-]*:/i.test(given)) return "is a URL: aula plays files of the project and of its packages";
-  if (given.startsWith("/"))
-    return 'is an absolute path: give a path from the folder of the file, like "./pictures/shot.png"';
-  if (given.includes("\\")) return 'has "\\": separate the folders with "/"';
-  return undefined;
-}
-
-/** `given` from the folder `from`, inside `root` (all paths from the root of the run): the path,
- * or null when it leaves `root`. */
-function joinInside(root: string, from: string, given: string): string | null {
-  const start = from === root ? "" : root === "" ? from : from.slice(root.length + 1);
-  // An absolute root (a host that names files by their absolute paths) keeps its "/".
-  const lead = root === "" && start.startsWith("/") ? "/" : "";
-  const parts = start.split("/").filter((part) => part !== "");
-  for (const part of given.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") {
-      if (parts.pop() === undefined) return null;
-    } else parts.push(part);
-  }
-  if (parts.length === 0) return null;
-  const inside = parts.join("/");
-  return root === "" ? `${lead}${inside}` : `${root}/${inside}`;
-}
-
-/** The first frame of `call` in a file of the user, as the host names it: its frame and its
- * names. */
-function frameOf(
-  host: AssetHost,
-  call: Error,
-): { frame: Frame; name: string; owner: { root: string; file: string } } | undefined {
+/** The first frame of `call` in a file of the user, with its name. */
+function frameOf(host: AssetHost, call: Error): { frame: Frame; name: string } | undefined {
   const own = new Set(OWN.map((mark) => host.frames(mark)[0]?.file));
   for (const frame of host.frames(call)) {
     if (own.has(frame.file)) continue;
     const name = host.name(frame.file);
-    if (name === undefined) continue;
-    const owner = host.owner === undefined ? { root: "", file: name } : host.owner(frame.file);
-    if (owner === undefined) continue;
-    return { frame, name, owner };
+    if (name !== undefined) return { frame, name };
   }
   return undefined;
 }
 
-const locationOf = (name: string, frame: Frame): Location => ({ file: name, line: frame.line, col: frame.col });
+/** The name of the file of `value` from the root of the run, for a message: the value itself as a
+ * string when it is not an asset. */
+export function assetName(host: Pick<AssetHost, "name">, value: unknown): string {
+  return isAsset(value) ? (host.name(value.file) ?? value.file) : String(value);
+}
 
-const error = (
-  code: string,
-  message: string,
-  location: Location | undefined,
-  related: { label: string; location: Location }[],
-  hint: string | undefined,
-): Diagnostic => ({
-  severity: "error",
-  code,
-  message,
-  ...(location === undefined ? {} : { location }),
-  stack: [],
-  related,
-  ...(hint === undefined ? {} : { hint }),
-});
+/** The error of `value`, given to `use` in place of an imported file: its message and its fix,
+ * with the import of the path when `value` is a string. */
+export function notAsset(use: string, value: unknown): { message: string; hint: string } {
+  const path = typeof value === "string" && value.trim() !== "" ? value : "pictures/shot.png";
+  const specifier = path.startsWith(".") ? path : `./${path}`;
+  const what =
+    typeof value === "string" ? `the string ${JSON.stringify(value)}` : value === null ? "null" : typeof value;
+  return {
+    message: `${use}: give an imported file, not ${what}`,
+    hint: `import the file at the top of the module, and give its default export: import file from ${JSON.stringify(specifier)}`,
+  };
+}
 
-/** The file of `value` (an asset or a path) that `use` takes at the call `used`: the resolved
- * file, or the error at the line that gave the path. A string is `asset(value)` at the call
- * `used`. */
+/** The file of `value` (an asset) that `use` takes at the call `used`: the resolved file, or the
+ * error at the line of the call. */
 export function resolveAsset(
   place: AssetPlace,
   value: unknown,
@@ -215,100 +224,38 @@ export function resolveAsset(
   use: AssetUse,
 ): ResolvedAsset | Diagnostic {
   const { host } = place;
-  const fromUse = frameOf(host, used);
-  const useAt = fromUse === undefined ? undefined : locationOf(fromUse.name, fromUse.frame);
+  const from = frameOf(host, used);
   const fallback = place.fallback;
-  const fallbackAt =
-    fallback === undefined ? undefined : locationOf(host.name(fallback.file) ?? fallback.file, fallback);
-  if (typeof value !== "string" && !isAsset(value)) {
-    return error(
-      "asset-path",
-      `${use}: the file must be a path or an asset, not ${value === null ? "null" : typeof value}`,
-      useAt ?? fallbackAt,
-      [...place.related],
-      `give a path from the folder of this file, like "./pictures/shot.png", or asset("./pictures/shot.png")`,
-    );
+  const location: Location | undefined =
+    from !== undefined
+      ? { file: from.name, line: from.frame.line, col: from.frame.col }
+      : fallback === undefined
+        ? undefined
+        : { file: host.name(fallback.file) ?? fallback.file, line: fallback.line, col: fallback.col };
+  const fail = (code: string, message: string, hint?: string): Diagnostic => ({
+    severity: "error",
+    code,
+    message,
+    ...(location === undefined ? {} : { location }),
+    stack: [],
+    related: [...place.related],
+    ...(hint === undefined ? {} : { hint }),
+  });
+  if (!isAsset(value)) {
+    const { message, hint } = notAsset(use, value);
+    return fail("asset-path", message, hint);
   }
-  const given = typeof value === "string" ? value : value.path;
-  const call = typeof value === "string" ? used : value.call;
-  const from = call === used ? fromUse : frameOf(host, call);
-  const at = from === undefined ? fallbackAt : locationOf(from.name, from.frame);
-  const related = [
-    ...(at !== undefined && useAt !== undefined && (at.file !== useAt.file || at.line !== useAt.line)
-      ? [{ label: "used at", location: useAt }]
-      : []),
-    ...place.related,
-  ];
-  const fail = (code: string, message: string, hint?: string): Diagnostic => error(code, message, at, related, hint);
-  const quoted = JSON.stringify(given);
-  if (typeof given !== "string") return fail("asset-path", `${use}: the path of the asset must be a string`);
-  const problem = pathProblem(given);
-  if (problem !== undefined) {
-    return fail(
-      "asset-path",
-      `${use}: ${quoted} ${problem}`,
-      'a path starts at the folder of the file that has the call: "./pictures/shot.png"',
-    );
-  }
-  let file: string;
-  let root: string;
-  if (from === undefined) {
-    if (fallback === undefined) return fail("asset-path", `${use}: ${quoted} has no file that gives it`);
-    file = host.name(fallback.file) ?? fallback.file;
-    root = place.project ?? "";
-  } else {
-    file = from.owner.file;
-    root = from.owner.root;
-    const project = place.project;
-    // A file of the project: its owner root is the project folder, unless it is in a package of
-    // its own inside the project.
-    if (project !== undefined && inFolder(file, project) && !(root !== project && inFolder(root, project))) {
-      root = project;
-    }
-  }
-  const found = joinInside(root, dirname(file), given);
-  const rootName = root === "" ? "the root folder" : root;
-  if (found === null) {
-    return fail(
-      "asset-outside",
-      `${use}: ${quoted} leaves its owner root, ${rootName}`,
-      `a path starts at the folder of ${file}, and stays inside ${rootName}: move the file inside it, or make the asset in a file that owns it`,
-    );
-  }
+  const path = host.name(value.file) ?? value.file;
+  const quoted = JSON.stringify(path);
   const spec = USES[use];
-  const inside = root === "" ? found : found.slice(root.length + 1);
-  if (inside.split("/").some((part) => part === "node_modules" || part.startsWith("."))) {
-    return fail(
-      "asset-path",
-      `${use}: ${quoted} is in node_modules or in a hidden folder (${found}): the zip and the site do not carry it`,
-      "put the file in a folder of its own package, and name it there with asset()",
-    );
-  }
-  if (!isAssetFile(found)) {
-    return fail(
-      "asset-kind",
-      `${use}: ${quoted} is not a file that aula loads (${found})`,
-      `aula loads the files with these extensions: ${ASSET_EXTENSIONS.join(", ")}`,
-    );
-  }
-  const source = host.media?.(found);
-  if (source === undefined) {
-    const old = place.legacy?.(use);
-    const before = typeof value === "string" && old !== undefined ? joinInside(old.root, old.from, given) : null;
-    const note =
-      before !== null && before !== found && host.media?.(before) !== undefined
-        ? ` Note: ${before} is a file. Before 0.18 this path started at ${use === "m.Image" ? "the chapter file" : "the project folder"}.`
-        : "";
-    return fail(
-      "asset-missing",
-      `${use}: no file ${quoted} (looked for ${found}: a path starts at the folder of the file that has the call)`,
-      `add the file, or correct the path. If another file gives the path, make it there: asset(${JSON.stringify(given)}), and pass the asset.${note}`,
-    );
-  }
-  if (!(spec.extensions as readonly string[]).includes(extension(found))) {
+  if (!(spec.extensions as readonly string[]).includes(extension(path))) {
     return fail("asset-kind", `${use}: ${quoted} is not ${spec.what}`, `give ${use} ${spec.what}`);
   }
-  return { path: found, given, size: source.size, read: () => source.read(), fail };
+  const source = host.media?.(path);
+  if (source === undefined) {
+    return fail("asset-missing", `${use}: no file ${quoted}`, "add the file, or correct the path of its import");
+  }
+  return { path, size: source.size, read: () => source.read(), fail };
 }
 
 /** True when a value is a diagnostic, not a resolved file. */

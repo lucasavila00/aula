@@ -17,9 +17,21 @@ export interface IsolationPage {
   readonly self: unknown;
   readonly navigator: { readonly serviceWorker?: IsolationContainer };
   readonly sessionStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
-  readonly document: { readonly baseURI: string };
+  readonly document: {
+    readonly baseURI: string;
+    readonly documentElement: { setAttribute(name: string, value: string): void };
+  };
   readonly location: { reload(): void };
 }
+
+/** The attribute of the `<html>` element of a page that will load again because aula asked it
+ * (`registerIsolation`, and the check for a stale entry script of aula-web-pages' index.html). The
+ * reload stops the work of the page: its fetches, its module imports and its workers fail (Firefox
+ * and WebKit fail them at once, while the page still shows). Those errors are not crashes, so the
+ * page shows no error screen for them (services.ts, the splash script of splash/markup.ts). The
+ * attribute goes with the old document: the new page does not have it. `registerIsolation` writes
+ * the name itself, because the build writes its source into the page. */
+export const RELOAD_MARK = "data-aula-reload";
 
 /** The parts of `ServiceWorkerContainer` that `registerIsolation` uses. */
 export interface IsolationContainer {
@@ -67,6 +79,8 @@ export function registerIsolation(page: IsolationPage, download: () => void): vo
   }
   const reload = (): void => {
     page.sessionStorage.setItem(FLAG, "1");
+    // RELOAD_MARK: the errors of the work that the reload stops are not crashes (#1149).
+    page.document.documentElement.setAttribute("data-aula-reload", "");
     page.location.reload();
   };
   if (container.controller) {

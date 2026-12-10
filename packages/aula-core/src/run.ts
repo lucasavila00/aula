@@ -8,7 +8,8 @@
 // host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
-import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
+import type { AulaChapter, ChapterRun, ChapterSlot, StackFrame } from "./engine.ts";
+import type { AulaVideo } from "./video.ts";
 import {
   checkRows,
   checkTitleCard,
@@ -22,7 +23,6 @@ import {
   weightNumber,
   type Weight,
 } from "./engine.ts";
-import { card as defaultCard } from "./card.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
 import { engine, isComponentError } from "./load.ts";
@@ -31,19 +31,11 @@ import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
 import type { MediaSource } from "./media.ts";
-import type { FontDefaults, FontFile, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
-import {
-  type AssetPlace,
-  type AssetUse,
-  isAsset,
-  isDiagnostic as isUnresolved,
-  ownModule,
-  resolveAsset,
-} from "./asset.ts";
+import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
+import { assetName, type AssetPlace, isDiagnostic as isUnresolved, ownModule, resolveAsset } from "./asset.ts";
 
 export { importUserModule, runUserCode } from "./user-code.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
-export { ASSET_EXTENSIONS, isAssetFile } from "./asset.ts";
 /** The mixer's types of the `music` interface: the sound of a cue, and the timeline of a chapter. */
 export type { MixSound, MusicChapter } from "./generated/interfaces/aula-engine-music.js";
 
@@ -63,19 +55,13 @@ export interface Host {
    * file. The paragraph checks get it (`CheckedChapter.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
-  /** The owner root of the source file `file` (a frame's file): the folder of its package, as a
-   * path from the root of the run ("" for the root), and `file` from the root of the run (as
-   * `name` gives it). A file of a package in `node_modules` is `node_modules/<name>/…`.
-   * Undefined for aula's own files. A host that leaves it out has each file in the root. The
-   * project folder is the owner root of the project's own files (`resolveAsset`). */
-  owner?(file: string): { root: string; file: string } | undefined;
   /** The file at `path` (from the root of the run, as `name` gives the paths, with
-   * `node_modules/<name>/…` for a file of a package), or undefined when there is none: a picture,
+   * `node_modules/<name>/…` for a file of a package outside the root), or undefined when there is none: a picture,
    * a clip or a font (`resolveAsset`). A host with no files gives none. */
   media?(path: string): MediaSource | undefined;
 }
 
-// The frames of this module are never the file that gives a path.
+// The frames of this module are never the line of a use of a file.
 ownModule(new Error("run.ts"));
 
 /** Frames per second of the scenes: the engine's rate (`engine.fps()`, which
@@ -103,15 +89,16 @@ export const TITLE = "title";
 
 /** The chapter names of a project in narration order: the title card, then the id of each
  * chapter. */
-export function chapterNames(project: Pick<ProjectDefinition, "chapters">): string[] {
+export function chapterNames(project: Pick<AulaVideo, "chapters">): string[] {
   return [TITLE, ...project.chapters.map((c) => c.id)];
 }
 
 /** The hint of a wrong name: `tsc` names the name and its line. */
 const TSC = "run tsc: it finds wrong names before aula runs";
 
-/** A frame's file: a `file:` URL as its path. */
-function framePath(at: string): string {
+/** A frame's file: a `file:` URL as its path. A module loader names a file of an import with it, as
+ * the frames name it. */
+export function framePath(at: string): string {
   return at.startsWith("file:") ? decodeURIComponent(new URL(at).pathname) : at;
 }
 
@@ -157,7 +144,7 @@ export function v8Frames(made: Error): StackFrame[] {
 /** The host of Node: V8 frames, each file named by its path, and each path taken as a file. */
 const NODE: Host = { frames: v8Frames, name: (file) => file, exists: () => true };
 
-/** The place of a define call (`defineChapter`, `defineProject`): the frame of its caller, as
+/** The place of a define call (`AulaChapter`, `AulaVideo`): the frame of its caller, as
  * `host` reads it. */
 export function definedAt(definition: { readonly call: Error }, host: Host = NODE): StackFrame {
   return host.frames(definition.call)[1] ?? { function: "", file: "", line: 0, col: 0 };
@@ -182,10 +169,10 @@ function stringOf(e: unknown, key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
-/** An error diagnostic. `code` defaults to `error` when the caller does not give one. */
-export function error(message: string, more: { location?: Location; hint?: string; code?: string } = {}): Diagnostic {
-  const { code = "error", ...rest } = more;
-  return { severity: "error", code, message, ...rest, stack: [], related: [] };
+/** An error diagnostic with its stable `code`: the text shows it as `error[<code>]:`, and
+ * docs/agents/cli.md#finding-codes lists each code. */
+export function error(message: string, more: { code: string; location?: Location; hint?: string }): Diagnostic {
+  return { severity: "error", message, ...more, stack: [], related: [] };
 }
 
 function isDiagnostic(v: unknown): v is Diagnostic {
@@ -217,7 +204,9 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
   const primary = all.findIndex((f) => f.file === chapterFile);
   const own = engineDiagnostic(thrown);
   // An error of a define call with no place of its own is at the caller of that call.
-  const defined = thrown instanceof AulaError && thrown.call !== undefined ? host.frames(thrown.call)[1] : undefined;
+  // An error that a module loader found is at its place (`AulaError.at`).
+  const defined =
+    thrown instanceof AulaError ? (thrown.call !== undefined ? host.frames(thrown.call)[1] : thrown.at) : undefined;
   const at = primary >= 0 ? all[primary] : own !== undefined ? defined : all[0];
   const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
     function: f.function,
@@ -302,13 +291,12 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Ho
 }
 
 /** Chapter `index` (from 1) of `project`. */
-function chapterOf(
-  project: Pick<ProjectDefinition, "title" | "chapters">,
-  index: number,
-): ChapterDefinition | Diagnostic {
+function chapterOf(project: Pick<AulaVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
   return (
     project.chapters[index - 1] ??
-    error(`the project has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`)
+    error(`the video has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`, {
+      code: "no-chapter",
+    })
   );
 }
 
@@ -319,42 +307,19 @@ export interface ReadOptions {
   host?: Host | undefined;
 }
 
-/** The folder of a path from the root of the run ("" for the root). */
-const folderOf = (name: string): string => {
-  const at = name.lastIndexOf("/");
-  return at < 0 ? "" : name.slice(0, at);
-};
-
 /** The place of the define call of `definition` as diagnostics name it. */
 function placeOf(definition: { readonly call: Error }, host: Host): Location {
   const frame = definedAt(definition, host);
   return { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
 }
 
-/** Where the files of a run of `project` are found: the project folder (the folder of its
- * `index.ts`), and for chapter `index` (0 is the title card, which runs with the project file)
- * the places that the errors name and the folders of the old rule (before 0.18) for the note of a
- * missing file. */
-function assetPlace(
-  project: Pick<ProjectDefinition, "call">,
-  host: Host,
-  index: number,
-  chapterFrame: StackFrame,
-): AssetPlace {
-  const at = placeOf(project, host);
-  const folder = folderOf(at.file);
-  const chapterFolder = folderOf(host.name(chapterFrame.file) ?? chapterFrame.file);
+/** Where the files of a run of `project` are used: for chapter `index` (0 is the title card,
+ * which runs with the project file) the places that the errors name. */
+function assetPlace(project: Pick<AulaVideo, "call">, host: Host, index: number, chapterFrame: StackFrame): AssetPlace {
   return {
     host,
-    project: folder,
-    related: index === 0 ? [{ label: "title card of", location: at }] : [],
+    related: index === 0 ? [{ label: "title card of", location: placeOf(project, host) }] : [],
     fallback: chapterFrame,
-    legacy: (use: AssetUse) =>
-      use === "m.Image" && index > 0
-        ? { root: folder, from: chapterFolder }
-        : use === "embed" || use === "embed image"
-          ? { root: folder, from: folder }
-          : undefined,
   };
 }
 
@@ -362,35 +327,35 @@ function assetPlace(
 const MAX_FONT_BYTES = 10 * 1024 * 1024;
 
 /** The parts of a project that its fonts come from. */
-type FontProject = Pick<ProjectDefinition, "fonts" | "theme" | "call">;
+type FontProject = Pick<AulaVideo, "theme" | "call">;
 
 /** The font files of `project` in the engine's form, read with the host, and the problem of
  * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
  * be read goes to the engine with its problem, so a text in its family names the file. */
-function fontFiles(project: FontProject, host: Host): { files: FontFile[]; problems: Diagnostic[] } {
+function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; problems: Diagnostic[] } {
   const place = assetPlace(project, host, -1, definedAt(project, host));
   const problems: Diagnostic[] = [];
-  const files = project.fonts.map((font): FontFile => {
-    const found = resolveAsset(place, font.path, project.call, "fonts");
-    // A project in plain JavaScript can give any value: the engine names it as a string.
-    const given: unknown = font.path;
-    const written = typeof given === "string" ? given : isAsset(given) ? given.path : String(given);
-    const fail = (d: Diagnostic): FontFile["bytes"] => {
+  const files = project.theme.picture.fonts.map((font): LoadedFont => {
+    const found = resolveAsset(place, font.file, project.call, "fonts");
+    const written = assetName(host, font.file);
+    const fail = (d: Diagnostic): LoadedFont["bytes"] => {
       problems.push({
         ...d,
         code: "font-file",
-        hint: `give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]. ${d.hint ?? ""}`.trim(),
+        hint: `give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]. ${d.hint ?? ""}`.trim(),
       });
-      return { tag: "err", val: d.message.replace(/^fonts: /, "").replace(`${JSON.stringify(written)} `, "") };
+      // The engine names the file before the problem.
+      const problem = d.message.replace(/^fonts: /, "").replace(JSON.stringify(written), "");
+      return { tag: "err", val: problem.replace(/\s+/g, " ").trim() };
     };
-    let bytes: FontFile["bytes"];
+    let bytes: LoadedFont["bytes"];
     if (isUnresolved(found)) {
       bytes = fail(found);
     } else if (found.size > MAX_FONT_BYTES) {
       bytes = fail(
         found.fail(
           "font-file",
-          `fonts: ${JSON.stringify(found.given)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`,
+          `fonts: ${JSON.stringify(found.path)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`,
         ),
       );
     } else {
@@ -398,7 +363,7 @@ function fontFiles(project: FontProject, host: Host): { files: FontFile[]; probl
     }
     return {
       family: font.family,
-      ...(font.weight === undefined ? {} : { weight: weightNumber("defineProject", font.weight) }),
+      ...(font.weight === undefined ? {} : { weight: weightNumber("AulaVideo", font.weight) }),
       italic: font.style === "italic",
       path: isUnresolved(found) ? written : found.path,
       bytes,
@@ -407,46 +372,41 @@ function fontFiles(project: FontProject, host: Host): { files: FontFile[]; probl
   return { files, problems };
 }
 
-/** A role in the engine's form: its family, and its weight (`fallback` when none). */
-function roleFont(family: string | undefined, weight: Weight | undefined, fallback: number): RoleFont {
-  return {
-    ...(family === undefined ? {} : { family }),
-    weight: weight === undefined ? fallback : weightNumber("theme", weight),
-  };
-}
+/** A role in the engine's form: its family and its weight. */
+const roleFont = (family: string, weight: Weight): RoleFont => ({ family, weight: weightNumber("theme", weight) });
 
 /** The family and the weight of each role in the engine's form, from `theme`. */
-function roleFonts(theme: Theme): FontDefaults {
-  const role = roleFont;
+function roleFonts({ picture }: Theme): FontDefaults {
   return {
-    body: role(theme.bodyFont, theme.bodyWeight, 400),
-    heading: role(theme.headingFont, theme.headingWeight, 700),
-    mono: role(theme.monoFont, theme.monoWeight, 400),
+    body: roleFont(picture.bodyFont, picture.bodyWeight),
+    heading: roleFont(picture.headingFont, picture.headingWeight),
+    mono: roleFont(picture.monoFont, picture.monoWeight),
   };
 }
 
 /** Sets the fonts of `project` in the engine: its font files and the theme's font and weight of
- * each role. Gives the problems of the files and of the roles. */
+ * each role, and the theme's ink. Gives the problems of the files and of the roles. */
 function setFonts(project: FontProject, host: Host): { engine: string[]; files: Diagnostic[] } {
   const { files, problems } = fontFiles(project, host);
   const said = new Set(
     files.flatMap((f) => (f.bytes.tag === "err" ? [`${JSON.stringify(f.path)} ${f.bytes.val}`] : [])),
   );
-  const found = engine.setFonts(files, roleFonts(project.theme ?? defaultTheme));
+  const found = engine.setFonts(files, roleFonts(project.theme));
+  engine.setInk(project.theme.picture.ink);
   return { engine: found.filter((p) => !said.has(p)), files: problems };
 }
 
-/** The problem of a file that is not a TrueType or OpenType font, by its first bytes: the check
- * that the engine makes of each font file. Undefined for a font file. */
-export function fontFileProblem(bytes: Uint8Array): string | undefined {
-  return engine.fontFileProblem(bytes.subarray(0, 4));
-}
+/** The fonts of a run with no project: the roles of the default theme, with no font file. */
+const NO_FONTS: FontDefaults = roleFonts(defaultTheme);
 
-/** The fonts of a run with no project: the built-in faces, in the default weights. */
-const NO_FONTS: FontDefaults = { body: { weight: 400 }, heading: { weight: 700 }, mono: { weight: 400 } };
-
-/** Clears the fonts of the engine at the end of the scope (`using`), also after an error. */
-const clearedFonts = (): Disposable => ({ [Symbol.dispose]: () => engine.setFonts([], NO_FONTS) });
+/** Clears the fonts and the ink of the engine at the end of the scope (`using`), also after an
+ * error. */
+const clearedFonts = (): Disposable => ({
+  [Symbol.dispose]: () => {
+    engine.setFonts([], NO_FONTS);
+    engine.setInk(defaultTheme.picture.ink);
+  },
+});
 
 /** The problems of the fonts of `project`: it sets them in the engine, and clears them after. */
 function fontProblems(project: FontProject, host: Host): { engine: string[]; files: Diagnostic[] } {
@@ -469,8 +429,8 @@ export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T
   return withFonts(project, host, f);
 }
 
-/** The problems of the project fonts (`defineProject({ fonts })`) and of the theme's
- * `headingFont` and `bodyFont`, at the `defineProject` call: a file that is missing, too large
+/** The problems of the font files of the theme (`theme.picture.fonts`) and of its role fonts
+ * (`headingFont`, `bodyFont` and `monoFont`), at the `AulaVideo` call: a file that is missing, too large
  * or not a font, two files for one face, and a theme family that is not given. `aula check`
  * gives them once for the project. A text in a family or a weight that has no file is an error
  * at the text. */
@@ -494,7 +454,7 @@ export function checkFonts(project: FontProject, options: ReadOptions = {}): Dia
  * project file as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
  * and the fonts find their files by one rule in each chapter and on the title card. */
 export function projectSlot(
-  project: Pick<ProjectDefinition, "chapters" | "lexicon" | "call">,
+  project: Pick<AulaVideo, "chapters" | "theme" | "call">,
   index: number,
   host: Host,
 ): ChapterSlot {
@@ -507,18 +467,18 @@ export function projectSlot(
     source: frame.file,
     file: host.name(frame.file) ?? frame.file,
     frames: (e) => host.frames(e),
-    lexicon: chapter === undefined ? [] : lexiconEntries(project.lexicon),
+    lexicon: chapter === undefined ? [] : lexiconEntries(project.theme.narration.lexicon),
     asset: (file, used, use) => resolveAsset(place, file, used, use),
+    assetName: (file) => assetName(host, file),
   };
 }
 
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
- * second, on a black background. There is no project, no narration and no heading. A path of
- * `m.Image` starts at the folder of the file that has the call, inside its package (the host
- * gives the files: by default, the file system of Node). */
+ * second, on a black background. There is no project, no narration and no heading. The host
+ * reads the files of `m.Image` (by default, the file system of Node). */
 export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {}): SceneRun {
   const host = options.host ?? NODE;
-  const place: AssetPlace = { host, project: undefined, related: [], fallback: undefined };
+  const place: AssetPlace = { host, related: [], fallback: undefined };
   return drawScene(draw, {
     number: 0,
     count: 1,
@@ -527,13 +487,14 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {})
     frames: (e) => host.frames(e),
     lexicon: [],
     asset: (file, used, use) => resolveAsset(place, file, used, use),
+    assetName: (file) => assetName(host, file),
   });
 }
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "fonts" | "theme" | "call">,
+  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
@@ -550,55 +511,49 @@ export function readChapter(
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "fonts" | "theme" | "card" | "call">,
+  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
   const host = options.host ?? NODE;
-  const card = project.card ?? defaultCard;
-  const theme = project.theme ?? defaultTheme;
+  const { theme } = project;
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
     return withFonts(project, host, () =>
-      attempt(slot.source, host, () => checkTitleCard(project.title, theme, card, slot, at)),
+      attempt(slot.source, host, () => checkTitleCard(project.title, theme, slot, at)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   return withFonts(project, host, () =>
-    attempt(slot.source, host, () => checkRows(chapter, theme, card, slot, (p) => host.exists(p))),
+    attempt(slot.source, host, () => checkRows(chapter, theme, slot, (p) => host.exists(p))),
   );
 }
 
-/** The problems of the project lexicon (`defineProject({ lexicon })`), at the `defineProject`
- * call: a key that is not one word, a reading that is not `{ say: string }` or
- * `{ phonemes: string }`, an empty `say` reading, and a phoneme that is not in Kokoro's token
- * table. `aula check` gives them once for the project. A chapter leaves out an entry with a
- * problem. */
-export function checkLexicon(
-  project: Pick<ProjectDefinition, "lexicon" | "call">,
-  options: ReadOptions = {},
-): Diagnostic[] {
+/** The problems of the lexicon of the theme (`theme.narration.lexicon`), at the `AulaVideo`
+ * call: a reading with the wrong shape (a key that is not `say` or `phonemes`, a provider in
+ * `phonemes` that does not read phonemes, no `say` and no phonemes), a key that is not one word,
+ * an empty `say`, and a phoneme that is not in Kokoro's token table. `aula check` gives them
+ * once for the project. A chapter leaves out an entry with a problem. */
+export function checkLexicon(project: Pick<AulaVideo, "theme" | "call">, options: ReadOptions = {}): Diagnostic[] {
   const host = options.host ?? NODE;
   const frame = definedAt(project, host);
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-  const shapes = badReadings(project.lexicon).map((word) =>
-    error(`lexicon: the reading of ${JSON.stringify(word)} is not { say: string } or { phonemes: string }`, {
-      location,
-      hint: 'give the reading as { say: "words" } or { phonemes: "fˈQnimz" }, as for pronounce',
-    }),
+  const { lexicon } = project.theme.narration;
+  const shapes = badReadings(lexicon).map(({ message, hint }) =>
+    error(message, { code: "lexicon-shape", location, hint }),
   );
-  return [...shapes, ...engine.checkLexicon(location, lexiconEntries(project.lexicon))];
+  return [...shapes, ...engine.checkLexicon(location, lexiconEntries(lexicon))];
 }
 
-/** The problems of the `pronounce` words of the project title (``defineProject({ id: "video", title: say`…` })``),
+/** The problems of the `pronounce` words of the project title (``AulaVideo({ id: "video", title: say`…` })``),
  * at the line of its `say`: the problems that a `say` row with the same text gives (the written
  * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
  * phonemes). `aula check` gives them once for the project. A plain string has none. */
 export function checkTitle(
-  project: Pick<ProjectDefinition, "titleParts" | "titleCall" | "call">,
+  project: Pick<AulaVideo, "titleParts" | "titleCall" | "call">,
   options: ReadOptions = {},
 ): Diagnostic[] {
   const host = options.host ?? NODE;
@@ -627,7 +582,7 @@ export interface RenderOptions extends ReadOptions {
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "fonts" | "theme" | "card" | "call">,
+  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
@@ -639,19 +594,16 @@ export function renderChapter(
     oracle: options.oracle ?? false,
     count: project.chapters.length + 1,
   };
-  const card = project.card ?? defaultCard;
-  const theme = project.theme ?? defaultTheme;
+  const { theme } = project;
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
     return withFonts(project, host, () =>
-      attempt(slot.source, host, () => drawTitle(project.title, theme, card, slot, at, drawing)),
+      attempt(slot.source, host, () => drawTitle(project.title, theme, slot, at, drawing)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  return withFonts(project, host, () =>
-    attempt(slot.source, host, () => drawRows(chapter, theme, card, slot, drawing)),
-  );
+  return withFonts(project, host, () => attempt(slot.source, host, () => drawRows(chapter, theme, slot, drawing)));
 }

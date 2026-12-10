@@ -1,7 +1,21 @@
 import { voices } from "@beff/aula-core";
+import { MUSIC_MIX } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
-import { readSetting, type Setting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
+import {
+  type Choice,
+  readSetting,
+  readSettings,
+  type Setting,
+  SETTINGS,
+  type SettingStore,
+  SPEEDS,
+  VIDEO,
+  valueOf,
+  videoValues,
+  viewer,
+  writeSetting,
+} from "./settings.ts";
 
 /** A store in memory, as `localStorage`. */
 const memory = (entries: Record<string, string> = {}): SettingStore & { entries: Map<string, string> } => {
@@ -19,26 +33,25 @@ const memory = (entries: Record<string, string> = {}): SettingStore & { entries:
 };
 
 /** The setting `name` read from a store with `text` at its key, and whether the key stays. */
-const read = <T>(setting: Setting<T>, text: string): { value: T; kept: boolean } => {
+const read = <T>(setting: Setting<T>, text: string): { value: Choice<T>; kept: boolean } => {
   const store = memory({ [setting.key]: text });
   const value = readSetting(store, setting);
   return { value, kept: store.entries.has(setting.key) };
 };
 
-test("the narrator parser takes each id of NARRATORS, and ignores the fields that it does not know", () => {
-  expect(read(SETTINGS.narrator, '{"_tag":"recommended"}')).toEqual({ value: { _tag: "recommended" }, kept: true });
+test("the narrator parser takes each id of NARRATORS, and ignores the fields that it does not know; 'recommended' is the video's value", () => {
+  expect(read(SETTINGS.narrator, '{"_tag":"recommended"}')).toEqual({ value: VIDEO, kept: true });
   for (const narrator of voices)
     expect(read(SETTINGS.narrator, JSON.stringify({ _tag: "picked", narrator }))).toEqual({
-      value: { _tag: "picked", narrator },
+      value: viewer(narrator),
       kept: true,
     });
-  expect(read(SETTINGS.narrator, '{"_tag":"picked","narrator":"phonon/hugh","speed":2}').value).toEqual({
-    _tag: "picked",
-    narrator: "phonon/hugh",
-  });
+  expect(read(SETTINGS.narrator, '{"_tag":"picked","narrator":"phonon/hugh","speed":2}').value).toEqual(
+    viewer("phonon/hugh"),
+  );
 });
 
-test("a narrator value that does not parse here, or an id that is not in NARRATORS, is the default, and its key stays", () => {
+test("a narrator value that does not parse here, or an id that is not in NARRATORS, is the video's value, and its key stays", () => {
   for (const text of [
     "{bad",
     "42",
@@ -54,40 +67,187 @@ test("a narrator value that does not parse here, or an id that is not in NARRATO
     // A `_tag` of a newer version.
     '{"_tag":"mixed","voices":["hugh"]}',
   ])
-    expect({ text, ...read(SETTINGS.narrator, text) }).toEqual({ text, value: { _tag: "recommended" }, kept: true });
+    expect({ text, ...read(SETTINGS.narrator, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
 test("the captions parser takes the valid shapes, and ignores the fields that it does not know", () => {
   expect(read(SETTINGS.captions, '{"on":false,"size":"large"}')).toEqual({
-    value: { on: false, size: "large" },
+    value: viewer({ on: false, size: "large" }),
     kept: true,
   });
   expect(read(SETTINGS.captions, '{"on":true,"size":"small","color":"red"}').value).toMatchObject({
-    on: true,
-    size: "small",
+    _tag: "viewer",
+    value: { on: true, size: "small" },
   });
 });
 
-test("a captions value that does not parse here is the default, and its key stays", () => {
+test("a captions value that does not parse here is the video's value, and its key stays", () => {
   for (const text of ["{bad", "true", '{"on":"yes","size":"small"}', '{"on":true,"size":"huge"}', '{"size":"small"}'])
-    expect({ text, ...read(SETTINGS.captions, text) }).toEqual({
-      text,
-      value: { on: true, size: "medium" },
-      kept: true,
-    });
+    expect({ text, ...read(SETTINGS.captions, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
-test("a setting with no key is its default; a write keeps it, and the default removes the key", () => {
+test("the caption position and colours parsers take each value of the menu; a value that does not parse is the video's value, and its key stays (#1159)", () => {
+  expect(read(SETTINGS.captionPosition, '{"position":"top"}')).toEqual({ value: viewer("top"), kept: true });
+  expect(read(SETTINGS.captionPosition, '{"position":"bottom","margin":10}').value).toEqual(viewer("bottom"));
+  expect(read(SETTINGS.captionColors, '{"colors":"yellow-on-dark"}')).toEqual({
+    value: viewer("yellow-on-dark"),
+    kept: true,
+  });
+  for (const text of ["{bad", '"top"', '{"position":"middle"}', "{}"])
+    expect({ text, ...read(SETTINGS.captionPosition, text) }).toEqual({ text, value: VIDEO, kept: true });
+  for (const text of ['{"colors":"#FFFF00"}', '{"colors":"black-on-white"}', '{"color":"yellow-on-dark"}'])
+    expect({ text, ...read(SETTINGS.captionColors, text) }).toEqual({ text, value: VIDEO, kept: true });
+});
+
+test("the speed parser takes each speed of the menu, and nothing else; a value that does not parse is the video's value, and its key stays", () => {
+  for (const speed of SPEEDS)
+    expect(read(SETTINGS.speed, JSON.stringify({ speed }))).toEqual({ value: viewer(speed), kept: true });
+  for (const text of ["{bad", "1.5", '{"speed":3}', '{"speed":"2"}', '{"speed":0.5}', "{}"])
+    expect({ text, ...read(SETTINGS.speed, text) }).toEqual({ text, value: VIDEO, kept: true });
+});
+
+test("the pauses and the mix parsers take their shapes, and ignore the fields that they do not know", () => {
+  expect(read(SETTINGS.pauses, '{"paragraphPauseSeconds":0.5,"sentencePauseSeconds":0}')).toEqual({
+    value: viewer({ paragraphPauseSeconds: 0.5, sentencePauseSeconds: 0 }),
+    kept: true,
+  });
+  const loud = { ...MUSIC_MIX, levelDb: -6, ducksDb: { ...MUSIC_MIX.ducksDb, bass: 0 } };
+  expect(read(SETTINGS.mix, JSON.stringify({ ...loud, reverb: 1 })).value).toEqual(viewer(loud));
+  // The video's value of the mix is aula's mix.
+  expect(SETTINGS.mix.default).toEqual(MUSIC_MIX);
+});
+
+test("the mode parser takes light and dark; a value that does not parse is Auto, and its key stays", () => {
+  expect(read(SETTINGS.mode, '{"mode":"dark"}')).toEqual({ value: viewer("dark"), kept: true });
+  expect(read(SETTINGS.mode, '{"mode":"light","contrast":"high"}').value).toEqual(viewer("light"));
+  for (const text of ["{bad", '"dark"', '{"mode":"auto"}', '{"mode":"sepia"}', "{}"])
+    expect({ text, ...read(SETTINGS.mode, text) }).toEqual({ text, value: VIDEO, kept: true });
+});
+
+test("a pauses or mix value that does not parse here, or with a pause or a time under 0, is the video's value, and its key stays", () => {
+  for (const text of [
+    "{bad",
+    "2",
+    '{"paragraphPauseSeconds":2}',
+    '{"paragraphPauseSeconds":"2","sentencePauseSeconds":1}',
+    '{"paragraphPauseSeconds":-1,"sentencePauseSeconds":1}',
+  ])
+    expect({ text, ...read(SETTINGS.pauses, text) }).toEqual({ text, value: VIDEO, kept: true });
+  const { ducksDb: _ducks, ...flat } = MUSIC_MIX;
+  for (const text of [
+    "{bad",
+    JSON.stringify(flat),
+    JSON.stringify({ ...MUSIC_MIX, ducksDb: { pulse: -14 } }),
+    JSON.stringify({ ...MUSIC_MIX, holdSeconds: -1 }),
+    JSON.stringify({ ...MUSIC_MIX, levelDb: null }),
+  ])
+    expect({ text, ...read(SETTINGS.mix, text) }).toEqual({ text, value: VIDEO, kept: true });
+  // A level or a duck under 0 dB is a value of the mix.
+  expect(read(SETTINGS.mix, JSON.stringify({ ...MUSIC_MIX, cardDuckDb: -40 })).value).toEqual(
+    viewer({ ...MUSIC_MIX, cardDuckDb: -40 }),
+  );
+});
+
+test("a setting with no key is the video's value; a pick keeps the viewer's value, even the video's own; the reset removes the key", () => {
   const store = memory();
-  expect(readSetting(store, SETTINGS.captions)).toEqual({ on: true, size: "medium" });
-  writeSetting(store, SETTINGS.captions, { on: false, size: "medium" });
-  expect(readSetting(store, SETTINGS.captions)).toEqual({ on: false, size: "medium" });
-  writeSetting(store, SETTINGS.captions, { on: true, size: "medium" });
-  expect(store.entries.size).toBe(0);
-  writeSetting(store, SETTINGS.narrator, { _tag: "picked", narrator: "phonon/hugh" });
+  expect(readSettings(store)).toEqual({
+    narrator: VIDEO,
+    captions: VIDEO,
+    captionPosition: VIDEO,
+    captionColors: VIDEO,
+    captionWords: VIDEO,
+    speed: VIDEO,
+    pauses: VIDEO,
+    mix: VIDEO,
+    mode: VIDEO,
+  });
+  writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "medium" }));
+  expect(store.getItem(SETTINGS.captions.key)).toBe('{"on":false,"size":"medium"}');
+  expect(readSetting(store, SETTINGS.captions)).toEqual(viewer({ on: false, size: "medium" }));
+  // The viewer's value that is the default is still the viewer's: it holds for a video whose
+  // theme gives another value.
+  writeSetting(store, SETTINGS.captions, viewer({ on: true, size: "medium" }));
+  expect(readSetting(store, SETTINGS.captions)).toEqual(viewer({ on: true, size: "medium" }));
+  writeSetting(store, SETTINGS.captions, VIDEO);
+  expect(store.entries.has(SETTINGS.captions.key)).toBe(false);
+  writeSetting(store, SETTINGS.speed, viewer(1));
+  expect(store.getItem(SETTINGS.speed.key)).toBe('{"speed":1}');
+  writeSetting(store, SETTINGS.narrator, viewer("phonon/hugh"));
   expect(store.getItem(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
-  writeSetting(store, SETTINGS.narrator, { _tag: "recommended" });
+  writeSetting(store, SETTINGS.captionWords, viewer(true));
+  expect(store.getItem(SETTINGS.captionWords.key)).toBe('{"on":true}');
+  writeSetting(store, SETTINGS.mode, viewer("dark"));
+  expect(store.getItem(SETTINGS.mode.key)).toBe('{"mode":"dark"}');
+  writeSetting(store, SETTINGS.captionPosition, viewer("top"));
+  expect(store.getItem("aula.captions.position")).toBe('{"position":"top"}');
+  writeSetting(store, SETTINGS.captionColors, viewer("yellow-on-dark"));
+  expect(store.getItem("aula.captions.colors")).toBe('{"colors":"yellow-on-dark"}');
+  expect(readSettings(store)).toEqual({
+    narrator: viewer("phonon/hugh"),
+    captions: VIDEO,
+    captionPosition: viewer("top"),
+    captionColors: viewer("yellow-on-dark"),
+    captionWords: viewer(true),
+    speed: viewer(1),
+    pauses: VIDEO,
+    mix: VIDEO,
+    mode: viewer("dark"),
+  });
+  // The pauses and the mix keep their value as it is.
+  writeSetting(store, SETTINGS.pauses, viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }));
+  expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":1,"sentencePauseSeconds":0.5}');
+  writeSetting(store, SETTINGS.mix, viewer({ ...MUSIC_MIX, levelDb: -20 }));
+  expect(readSetting(store, SETTINGS.mix)).toEqual(viewer({ ...MUSIC_MIX, levelDb: -20 }));
+  writeSetting(store, SETTINGS.pauses, VIDEO);
+  writeSetting(store, SETTINGS.mix, VIDEO);
+  writeSetting(store, SETTINGS.narrator, VIDEO);
+  writeSetting(store, SETTINGS.captionWords, VIDEO);
+  writeSetting(store, SETTINGS.speed, VIDEO);
+  writeSetting(store, SETTINGS.mode, VIDEO);
+  writeSetting(store, SETTINGS.captionPosition, VIDEO);
+  writeSetting(store, SETTINGS.captionColors, VIDEO);
   expect(store.entries.size).toBe(0);
+});
+
+test("the video's value comes from the theme of the video: its narrator, its captions (with their position and colours) and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
+  const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
+  expect(videoValues(null, "light")).toEqual({
+    narrator: "aula/aula",
+    captions: { on: true, size: "medium" },
+    captionPosition: "bottom",
+    captionColors: "white-on-dark",
+    captionWords: false,
+    speed: 1,
+    pauses,
+    mix: MUSIC_MIX,
+    mode: "light",
+  });
+  const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
+  const theme = {
+    narrator: "phonon/maeve",
+    captions: { on: false, size: "large", position: "top", colors: "yellow-on-dark" },
+    pauses: slow,
+    mode: "viewer",
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    background: "#0F1318",
+  } as const;
+  expect(videoValues(theme, "dark")).toEqual({
+    narrator: "phonon/maeve",
+    captions: { on: false, size: "large" },
+    captionPosition: "top",
+    captionColors: "yellow-on-dark",
+    captionWords: false,
+    speed: 1,
+    pauses: slow,
+    mix: MUSIC_MIX,
+    mode: "dark",
+  });
+  // The value of a setting: the viewer's value, else the video's value.
+  expect(valueOf(VIDEO, videoValues(theme, "dark").captions)).toEqual({ on: false, size: "large" });
+  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark").captions)).toEqual({
+    on: true,
+    size: "small",
+  });
 });
 
 test("an error of the storage goes up", () => {
@@ -97,5 +257,5 @@ test("an error of the storage goes up", () => {
       throw new DOMException("full", "QuotaExceededError");
     },
   };
-  expect(() => writeSetting(store, SETTINGS.captions, { on: false, size: "large" })).toThrow("full");
+  expect(() => writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "large" }))).toThrow("full");
 });

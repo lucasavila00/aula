@@ -2,6 +2,11 @@
 // 0.3 s and the renderer on a worker pool of one worker: prints `{ ok, written, maxRss }` as JSON (`maxRss` in
 // bytes, the peak memory of this process). large-morph.test.ts runs it in a process of its own,
 // so the peak is the peak of the preview.
+//
+// On Linux the peak is `VmHWM` of /proc/self/status: the peak of this program. `maxRSS` of
+// `process.resourceUsage()` keeps the peak across `execve`, and Node starts this process with a
+// fork of the test's worker, whose copy holds all the memory of that worker: with Vitest's
+// `isolate: false`, also the memory of each test file that ran in it before.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -9,16 +14,20 @@ import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
-import type { PoolCapability } from "@beff/aula-project/pool";
+import type { PoolCapability } from "@beff/aula-video/pool";
 
 import type {
+  ClockCapability,
   EnvCapability,
+  FreeMemoryCapability,
   FsCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
   ThreadCapability,
+  TimerCapability,
 } from "../../capabilities.ts";
+import { stillClock } from "../clock.ts";
 import { preview } from "../../commands.ts";
 import { nodePool } from "../../pool-node.ts";
 import { createRender } from "../../render.ts";
@@ -35,9 +44,19 @@ const out: string[] = [];
 const timing = (words: readonly string[]) => ({
   samples: words.length * 7200,
   sampleRate: 24_000,
+  sentences: null,
   words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
 });
-const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | ThreadCapability>({
+const base = Capabilities.create<
+  | ClockCapability
+  | EnvCapability
+  | FreeMemoryCapability
+  | FsCapability
+  | LogCapability
+  | ThreadCapability
+  | TimerCapability
+>({
+  clock: stillClock,
   env: { variables: process.env, temp: work, parallelism: 1 },
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
@@ -46,6 +65,8 @@ const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | 
     err: (line) => void out.push(line),
   },
   thread: (entry, options) => new Worker(entry, options),
+  freeMemory: () => Number.POSITIVE_INFINITY,
+  timer: () => ({ [Symbol.dispose]: () => undefined }),
 });
 await using pool = nodePool(base, 1);
 const capabilities = Capabilities.extend(
@@ -60,4 +81,11 @@ const capabilities = Capabilities.extend(
   }),
 );
 const ok = await preview(capabilities, ROOT, project, `${work}/out`, ["lines-into-a-wave"]);
-console.log(JSON.stringify({ ok, out, maxRss: process.resourceUsage().maxRSS * 1024 }));
+/** The peak memory of this program, in bytes. */
+function peak(): number {
+  if (process.platform !== "linux") return process.resourceUsage().maxRSS * 1024;
+  const kb = /^VmHWM:\s+(\d+) kB$/m.exec(readFileSync("/proc/self/status", "utf8"))?.[1];
+  if (kb === undefined) throw new Error("/proc/self/status has no VmHWM line");
+  return Number(kb) * 1024;
+}
+console.log(JSON.stringify({ ok, out, maxRss: peak() }));

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { defineChapter, defineProject, paragraph, say } from "@beff/aula";
+import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import { buildHost } from "./host.ts";
@@ -9,7 +9,7 @@ import type { FilesAnswer, FromBuild, ToBuild } from "./protocol.ts";
 
 const BUNDLE: WorkspaceBundle = {
   name: "site",
-  code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default defineProject({ id: "demo", music: false, title: "Demo", chapters: [] });\n`,
+  code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "demo", music: false, title: say\`Demo\`, chapters: [] });\n`,
   map: '{"version":3,"sources":[],"mappings":""}',
 };
 
@@ -36,14 +36,15 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: defineProject({ id: "demo", music: false, title: "Demo", chapters: [] }) },
+            exports: { default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }) },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula-voice"] },
+      voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
+      now: () => 0,
     });
 
     send({ kind: "list", id: 1 });
@@ -51,7 +52,7 @@ describe("buildHost", () => {
     expect(stages).toEqual(["engine", "project"]);
     expect(result.videos).toEqual({
       _tag: "Right",
-      right: [{ id: "demo", title: "Demo", sections: [] }],
+      right: [{ id: "demo", title: "Demo", sections: [], views: ["video", "article"] }],
     });
   });
 
@@ -73,8 +74,9 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula-voice"] },
+      voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
+      now: () => 0,
     });
 
     send({ kind: "list", id: 2 });
@@ -102,14 +104,15 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: defineProject({ id: "demo", music: false, title: "Demo", chapters: [] }) },
+            exports: { default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }) },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula-voice"] },
+      voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
+      now: () => 0,
     });
 
     send({ kind: "watch", watch: 1, name: "demo" });
@@ -118,17 +121,17 @@ describe("buildHost", () => {
   });
 
   test.each([
-    ["aula-voice", 3],
+    ["aula/aula", 3],
     ["phonon/maeve", 2],
   ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
-    const chapter = defineChapter({
+    const chapter = AulaChapter({
       id: "many",
-      heading: "Many",
+      heading: say`Many`,
       metaphor: "a list",
       camera: "off",
       rows: () => [paragraph(), say`One goes.`, paragraph(), say`Two goes.`, paragraph(), say`Three goes.`],
     });
-    const project = defineProject({ id: "demo", music: false, title: "Demo", chapters: [chapter] });
+    const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
     const narrator = new MessageChannel();
     /** The requests that the narrator got: each one stays in work until the test answers it. */
     const requests: { id: number; words: string[] }[] = [];
@@ -153,8 +156,9 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: narrator.port1,
-      voices: { picked: voice, runnable: ["aula-voice", "phonon/maeve"] },
+      voices: { picked: voice, runnable: ["aula/aula", "phonon/maeve"] },
       workers: { aulaVoice: 3, phonon: 2 },
+      now: () => 0,
     });
     send({ kind: "watch", watch: 1, name: "demo" });
     // The title and the 4 cues of the chapter wait for a worker: only `count` go to the narrator.
@@ -168,6 +172,7 @@ describe("buildHost", () => {
       id: first.id,
       samples: new Float32Array(24_000),
       sampleRate: 24_000,
+      sentences: null,
       words,
     };
     narrator.port2.postMessage(answer);

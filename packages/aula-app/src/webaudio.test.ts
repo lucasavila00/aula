@@ -204,7 +204,10 @@ describe("webAudio", () => {
     const heard: unknown[] = [];
     audio.listen((message) => heard.push(message));
     const samples = new Float32Array(4);
-    audio.send({ kind: "audio", generation: 1, rate: 24_000, shift: 0, chapters: [], drop: [], limit: 2 }, []);
+    audio.send(
+      { kind: "audio", generation: 1, rate: 24_000, speed: 1, shift: 0, chapters: [], drop: [], limit: 2 },
+      [],
+    );
     audio.send({ kind: "play", id: 1, at: 0, limit: 2 }, [samples.buffer]);
     expect(fake.modules.map((m) => m.url)).toEqual(["/assets/player-worklet.js"]);
     expect(nodes).toEqual([]);
@@ -220,7 +223,7 @@ describe("webAudio", () => {
     // After the load, a message goes at once; the messages of the worklet go to the listener.
     audio.send({ kind: "pause", id: 2 }, []);
     expect(node?.posted).toHaveLength(3);
-    const segment = { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true };
+    const segment = { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true, speed: 1 };
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listener reads only `data`
     for (const listener of node?.port.listeners ?? []) listener({ data: segment } as MessageEvent);
     expect(heard).toEqual([segment]);
@@ -236,29 +239,25 @@ describe("webAudio", () => {
     expect(() => audio.now()).toThrow("The sound needs a secure page");
   });
 
-  test("the context plays at the rate of the mix with the playback latency, or at its own rate", () => {
+  test("the context plays at the rate of the device with the playback latency, and gives that rate when it is made", () => {
     const asked: AudioContextOptions[] = [];
-    const fake = fakeContext();
-    webAudio(
+    const fake = fakeContext(0, 44_100);
+    const audio = webAudio(
       (options) => {
         asked.push(options);
         return fake.context;
       },
       () => 0,
       fakeWorklet().worklet,
-    ).now();
-    expect(asked).toEqual([{ latencyHint: "playback", sampleRate: 24_000 }]);
-    const refused: AudioContextOptions[] = [];
-    webAudio(
-      (options) => {
-        refused.push(options);
-        if (options.sampleRate !== undefined) throw new DOMException("no such rate", "NotSupportedError");
-        return fake.context;
-      },
-      () => 0,
-      fakeWorklet().worklet,
-    ).now();
-    expect(refused).toEqual([{ latencyHint: "playback", sampleRate: 24_000 }, { latencyHint: "playback" }]);
+    );
+    const rates: number[] = [];
+    audio.made((rate) => rates.push(rate));
+    // No context before its first use.
+    expect(asked).toEqual([]);
+    expect(audio.rate()).toBe(44_100);
+    expect(asked).toEqual([{ latencyHint: "playback" }]);
+    audio.made((rate) => rates.push(-rate));
+    expect(rates).toEqual([44_100, -44_100]);
   });
 
   test("the heard time is the audio time at the speaker: from the output timestamp, never back", () => {

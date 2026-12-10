@@ -1,5 +1,7 @@
 // Load the videos of a workspace the same way `aula site` and `aula web` do: from an already-built
 // `WorkspaceBundle` of its `index.ts`, with `@beff/aula-method` stubbed so chapter checks never run.
+// The host reads the files of the folder, so the text of a chapter reads as in `aula check` (the
+// article of a video, #1261, and the first paragraph of its page).
 // One resolver turns a root folder into the list of videos; draft filtering is shared.
 
 import { existsSync } from "node:fs";
@@ -9,55 +11,73 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { v8Frames } from "@beff/aula-core/run";
-import { bundleWorkspace, type ImportMap, INDEX, noIndexMessage, type WorkspaceBundle } from "@beff/aula-bundle";
 import {
+  bundleWorkspace,
+  type ImportMap,
+  INDEX,
+  noIndexMessage,
+  SOURCE_PREFIX,
+  type WorkspaceBundle,
+} from "@beff/aula-bundle";
+import {
+  bundleFrames,
   draftSkipMessage,
   listedProjects,
-  loadBuiltProjects,
+  loadBuiltVideos,
   type LoadedWorkspace,
-  type LocalProject,
+  original,
+  registerSourceMap,
+  type LocalVideo,
   type ModulesLike,
   Problems,
   workspaceHost,
   wrongArgument,
-} from "@beff/aula-project";
+} from "@beff/aula-video";
+
+import { type Host, loadTex, type MediaSource } from "@beff/aula-core/run";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { tempFolder } from "./temp.ts";
 
-/** Stub for `@beff/aula-method` while reading project metadata: `loadBuiltProjects` only reads
- * `defineProject` (title, chapters, draft) and never runs chapter checks. Keeping it external
- * avoids importing the userspace `@beff/aula-method` package from the CLI. */
-const METHOD_STUB = "export const paragraph = () => () => ({});\n";
+/** Stub for `@beff/aula-method`, with the engine at the URL `aula`: its `paragraph` is a core
+ * paragraph with no notes and no check, so the text of a chapter reads and no chapter check runs.
+ * Keeping it external avoids importing the userspace `@beff/aula-method` package from the CLI. */
+const methodStub = (aula: string): string =>
+  `import { paragraph as row } from ${JSON.stringify(aula)};\nexport const paragraph = () => () => row();\n`;
 
 /** Loads the videos of an already-built `WorkspaceBundle`. */
 async function loadWorkspaceProjects(
   capabilities: Capabilities<FsCapability>,
   workspaceBundle: WorkspaceBundle,
+  media: Host["media"],
 ): Promise<LoadedWorkspace> {
   await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
   let count = 0;
-  const method = path.join(scratch.path, "aula-method.mjs");
-  await capabilities.fs.writeFile(method, METHOD_STUB);
   // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
   // fall back to resolving the workspace package when running from sources.
   const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
-  const player: ImportMap = {
-    "@beff/aula": existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula"),
-    "@beff/aula-method": pathToFileURL(method).href,
-  };
+  const aula = existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula");
+  const method = path.join(scratch.path, "aula-method.mjs");
+  await capabilities.fs.writeFile(method, methodStub(aula));
+  const player: ImportMap = { "@beff/aula": aula, "@beff/aula-method": pathToFileURL(method).href };
   const modules: ModulesLike = {
-    load: async ({ code }) => {
+    load: async ({ code, map }) => {
       count += 1;
       const file = path.join(scratch.path, `bundle-${String(count)}.mjs`);
-      await capabilities.fs.writeFile(file, code);
+      // Its frames map back to the files of the tree through its source map, as in the app. A test
+      // runner maps the frames of a file through its inline source map: so the file has none.
+      await capabilities.fs.writeFile(file, code.replace(/^\/\/# sourceMappingURL=.*$/m, ""));
       const url = pathToFileURL(file).href;
+      registerSourceMap(url, map, SOURCE_PREFIX);
+      registerSourceMap(file, map, SOURCE_PREFIX);
       return { url, exports: (await import(url)) as unknown };
     },
   };
-  const loaded = await loadBuiltProjects(workspaceBundle, workspaceHost(v8Frames), modules, player);
+  // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): MathJax
+  // loads before it, as in the app's build.
+  await loadTex();
+  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(bundleFrames(original), media), modules, player);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return loaded.right;
 }
@@ -72,8 +92,8 @@ export async function resolveRootProjects(
   includeDrafts: boolean,
 ): Promise<{
   title: string;
-  loaded: LocalProject[];
-  projects: LocalProject[];
+  loaded: LocalVideo[];
+  projects: LocalVideo[];
   bundle: WorkspaceBundle;
   inputs: string[];
 }> {
@@ -84,7 +104,14 @@ export async function resolveRootProjects(
   if (bundled._tag === "Left") throw new Problems(bundled.left);
   const { inputs } = bundled.right;
   const bundle = includeDrafts ? { ...bundled.right.bundle, includeDrafts: true } : bundled.right.bundle;
-  const { title, projects: loaded } = await loadWorkspaceProjects(capabilities, bundle);
+  // The files of the folder, by their paths in the bundle: a file of a package out of the folder
+  // is where the tree finds the package.
+  const media = (file: string): MediaSource | undefined => {
+    const at = tree.diskPath(file);
+    if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
+    return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
+  };
+  const { title, projects: loaded } = await loadWorkspaceProjects(capabilities, bundle, media);
   const projects = listedProjects(loaded, { includeDrafts });
   for (const project of loaded) {
     if (project.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(project.id));

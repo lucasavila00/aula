@@ -1,5 +1,5 @@
 // The build in its worker of the pool (build-task.ts starts it): the video build of
-// @beff/aula-project (`localVideos`) over the page's workspace and the narrator, with its state
+// @beff/aula-video (`localVideos`) over the page's workspace and the narrator, with its state
 // posted to the page.
 //
 // `aula site` and `aula web` supply a prebuilt `WorkspaceBundle`: the build worker loads the
@@ -19,20 +19,22 @@ import {
   type BuildState,
   type BuiltChapter,
   listedProjects,
-  type LocalProject,
-  loadBuiltProjects,
+  type LocalVideo,
+  loadBuiltVideos,
   localVideos,
   type ModulesLike,
   type MusicCapability,
   type MusicLike,
+  type NowCapability,
+  type Pauses,
   type VoiceCapability,
   type VoiceChoice,
   type WorkspaceCapability,
   workspaceHost,
-} from "@beff/aula-project";
+} from "@beff/aula-video";
 
+import { plainFrames } from "../crash.ts";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
-import { frames } from "./frames.ts";
 import {
   type ChapterMessage,
   type FilesAnswer,
@@ -58,6 +60,8 @@ export interface BuildHostEnv {
   voices: VoiceChoice;
   /** The workers of the page that speak the cues of each family of voices. */
   workers: NarratorWorkers;
+  /** The time now, in milliseconds (`performance.now`): the build measures its requests with it. */
+  now: () => number;
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -87,7 +91,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       },
     };
   };
-  const projects = async (): Promise<Either<Diagnostic[], LocalProject[]>> => {
+  const projects = async (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
     const files = filesOf(trees++);
     // The clips of the `embed` rows and the pictures of `m.Image`: the engine reads their headers
     // at once, so the build reads the files first. Each load reads them again.
@@ -117,7 +121,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       return prebuilt;
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
-    const loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
+    const loaded = await loadBuiltVideos(prebuilt.right, workspaceHost(plainFrames, media), env.modules, env.player);
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     const listed = listedProjects(loaded.right.projects, { includeDrafts });
@@ -141,9 +145,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       const walked = new Set<number>();
       return {
         ...project,
-        readScript: async () => {
+        readScript: async (pauses?: Pauses) => {
           await loadTex();
-          return read(() => project.script());
+          return read(() => project.script(pauses));
         },
         readChapter: async (index: number): Promise<void> => {
           if (walked.has(index)) return;
@@ -158,8 +162,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   /** The player's setting of the voice now: a `voices` message changes it. */
   let voices = env.voices;
   const built = localVideos(
-    Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
       music: env.music,
+      now: env.now,
       voice: portNarrator(env.narrator, () => voices, env.workers),
       workspace: { projects },
     }),
@@ -197,13 +202,16 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // does not show them; `aula check` and `aula preview` print them.
     const texts = {
       building: state.building,
+      place: state.place,
       timeline: state.timeline,
       duration: state.duration,
       errors: shown(state.errors),
       stems: state.stems,
       voice: state.voice,
-      recommended: state.recommended,
+      speed: state.speed,
+      theme: state.theme,
       speeches: state.speeches,
+      texts: state.texts,
     };
     env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);
   };
@@ -227,12 +235,24 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       case "seek":
         built.build.seek(message.name, message.place);
         return;
+      case "playing":
+        built.build.playing(message.playing);
+        return;
       case "refresh":
         built.refresh(message.place);
         return;
       case "voices":
         voices = message.voices;
         built.refresh(message.place);
+        return;
+      case "rate":
+        built.rate(message.rate);
+        return;
+      case "speed":
+        built.speed(message.speed);
+        return;
+      case "tune":
+        built.tune(message.tuning, message.place);
         return;
       case "files": {
         const answer = answers.get(message.id);

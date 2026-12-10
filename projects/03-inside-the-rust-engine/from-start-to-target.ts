@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -45,9 +45,9 @@ function fill(outline: m.Mobject, from: number, to: number): m.Mobject {
     .moveTo([outline.left() + (w * (from + to)) / 2, outline.getCenter()[1]]);
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "from-start-to-target",
-  heading: "From start to target",
+  heading: say`From start to target`,
   metaphor:
     "a morph: a faint start copy and a solid target copy of the teal box, with an amber progress bar under them that fills from zero to one.",
   camera: "breathe",
@@ -98,7 +98,7 @@ export default defineChapter({
     const xName = label("linear progress", GREY, 18).nextTo(xAxis, m.DOWN, { buff: 0.15 });
     const diagonal = m.Line(at(0, 0), at(1, 1)).setStroke(GREY, { width: 3 });
     const samples = Array.from({ length: 41 }, (_, i) => at(i / 40, smooth(i / 40)));
-    const curve = m.Polyline(samples).setPointsSmoothly(samples).setStroke(VALUE, { width: 5 });
+    const curve = m.VMobject().setPointsSmoothly(samples).setStroke(VALUE, { width: 5 });
     const runner = m.Dot(at(0, 0), { radius: 0.1 }).setColor(VALUE);
 
     return [

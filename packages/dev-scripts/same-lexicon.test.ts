@@ -1,10 +1,10 @@
 // The project lexicon (#483) and `pronounce` give the same phonemes in the CLI and in the browser.
-// Both read the lexicon from the project module (`defineProject({ lexicon })`), and the engine puts
+// Both read the lexicon from the project module (`theme.narration.lexicon`), and the engine puts
 // each word of it in the spoken text of the script: in each `say`, in the title and in each
 // heading (#491). The title and the heading of the example are a `say` with `pronounce` (#499).
 // This test loads one example as each one does:
-// - the CLI: `loadProject` (Node's `import()`) and `checkProject`;
-// - the browser (`aula web`, the Pages build): `loadProjects` with the esbuild bundles of the app,
+// - the CLI: `loadVideo` (Node's `import()`) and `checkProject`;
+// - the browser (`aula web`, the Pages build): `loadVideos` with the esbuild bundles of the app,
 //   then the project's `script`.
 // The spoken text of each cue, and so its phonemes, must be the same.
 
@@ -19,21 +19,21 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { narrationScript, phonemize, type ScriptCue, words } from "../aula-core/src/text.ts";
-import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
-import { checkProject } from "../aula-project/src/check.ts";
-import { wordNotes } from "../aula-project/src/notes.ts";
-import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
+import { plainFrames } from "../aula-app/src/crash.ts";
+import { checkProject } from "../aula-video/src/check.ts";
+import { wordNotes } from "../aula-video/src/notes.ts";
+import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
-import { host, loadProject } from "../aula-cli-src/src/project.ts";
+import { host, loadVideo } from "../aula-cli-src/src/video.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
-const EXAMPLE = "examples/project-lexicon";
+const EXAMPLE = "examples/video-lexicon";
 
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-  const project = await loadProject(capabilities, ROOT, path.join(ROOT, EXAMPLE));
-  const checked = checkProject(project, host(capabilities, ROOT), null);
+  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, EXAMPLE));
+  const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(project, checked.texts);
 }
@@ -78,7 +78,7 @@ async function browser(): Promise<ScriptCue[][]> {
     "@beff/aula": source("packages/aula/src/index.ts"),
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
-  const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
+  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
   if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
@@ -94,11 +94,11 @@ const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.
 const notes = (script: ScriptCue[][]): string[] =>
   wordNotes(script, null).map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
 
-/** The script with no reading from `pronounce` or the project lexicon. */
+/** The script with no reading from `pronounce` or the video lexicon. */
 const written = (script: ScriptCue[][]): ScriptCue[][] =>
   script.map((cues) => cues.map((c) => ({ ...c, words: words(c.text) })));
 
-test("the CLI and the browser give the same phonemes for the project lexicon and pronounce", async () => {
+test("the CLI and the browser give the same phonemes for the video lexicon and pronounce", async () => {
   const [nodeCues, browserCues] = [await cli(), await browser()];
   const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
   expect(inBrowser).toEqual(inNode);

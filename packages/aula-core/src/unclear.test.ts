@@ -3,29 +3,37 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, paragraph, pronounce, readChapter, say, show } from "./index.ts";
+import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import type { Lexicon, Row } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { narrationScript, phonemize, unclearWords, words, type Theme } from "./text.ts";
+import { narrationScript, phonemize, unclearWords, words, type ThemePart } from "./text.ts";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** The unclear words of each cue of a one-chapter project with these rows: the title, the
  * heading and the first paragraph. */
-const ofProject = (rows: () => Row[], lexicon: Lexicon, title = "Words", heading = "Words") => {
-  const chapter = defineChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ id: "video", music: false, title, theme, lexicon, chapters: [chapter] });
+const ofProject = (rows: () => Row[], lexicon: Lexicon, title = say`Words`, heading = say`Words`) => {
+  const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({
+    id: "video",
+    music: false,
+    title,
+    theme: m.mergeTheme(theme, { narration: { lexicon } }),
+    chapters: [chapter],
+  });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const script = narrationScript(project, read.value === undefined ? [] : [read.value]);
@@ -50,7 +58,7 @@ test("an unknown word: no dictionary has it, so eSpeak NG reads it", () => {
     "unknown Manim",
     "unknown Manim",
   ]);
-  // The reading is the reading of the whole word, as the project lexicon takes it.
+  // The reading is the reading of the whole word, as the video lexicon takes it.
   expect(lines("Use Node.js here.")).toEqual([`unknown Node.js: ${phonemize("Node.js")}`]);
   // A code name is unknown only when a part of it is not a word.
   expect(lines("Call addUpdater with rateFunc.").map((l) => l.split(":")[0])).toEqual(["unknown rateFunc"]);
@@ -89,7 +97,7 @@ test("an ambiguous word: the context decides its reading, and the lexicon gives 
 
 const withPronounce = () => [
   paragraph(),
-  say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: "ɡˈɪɡəbIts" })}.`,
+  say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbIts" } })}.`,
   show`a hold``25%`,
   say`Then Manim is here.`,
 ];
@@ -101,12 +109,12 @@ test("a word that pronounce decides is not in the list", () => {
   expect(ofRows(withPronounce)).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim") }]);
 });
 
-test("a word that the project lexicon decides is not in the list", () => {
+test("a word that the video lexicon decides is not in the list", () => {
   expect(ofRows(plain)?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
     // An entry with the reading that the word has now says that the reading is correct.
-    Lottie: { phonemes: phonemize("Lottie") },
+    Lottie: { phonemes: { aula: phonemize("Lottie") } },
     GB: { say: "gigabytes" },
     sin: { say: "sine" },
   };
@@ -115,9 +123,9 @@ test("a word that the project lexicon decides is not in the list", () => {
 
 /** The words of each cue of a project with unclear words in its title and its heading. */
 const titleWords = (lexicon: Lexicon) =>
-  ofProject(short, lexicon, "The lexicon of Manim", "Lottie in GB").map((cue) => cue.map((u) => u.word));
+  ofProject(short, lexicon, say`The lexicon of Manim`, say`Lottie in GB`).map((cue) => cue.map((u) => u.word));
 
-test("the title and the headings: the project lexicon decides their words too", () => {
+test("the title and the headings: the video lexicon decides their words too", () => {
   expect(titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
   const lexicon: Lexicon = { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } };
   expect(titleWords(lexicon)).toEqual([[], [], []]);

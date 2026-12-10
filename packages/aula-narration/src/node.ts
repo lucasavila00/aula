@@ -9,6 +9,8 @@
 //   the browser.
 // - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the
 //   narrator of that worker.
+// - The kept cue times (`keptCueTimes`): the result of timing a cue, kept between runs of one aula
+//   install.
 // The model loads on the first text; its import loads only then. The caller passes in the files
 // and the download.
 
@@ -19,20 +21,14 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Voice } from "@beff/aula-core";
-import { type Either, fault } from "@beff/aula-core/errors";
+import type { Lexicon, Voice } from "@beff/aula-core";
+import { type Either, fault, inStep } from "@beff/aula-core/errors";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
-import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
+import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { MUSIC_HOST, type StemFile, stemSamples } from "./music.ts";
-import {
-  type Narrator,
-  narratorsOf,
-  type NarratorParts,
-  type Narrators,
-  phonemize,
-  type VoiceDownload,
-} from "./narrator.ts";
+import { britishPhonemizer } from "./phonemize.ts";
+import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { type PinnedFile, VOICES } from "./voices.ts";
 import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -41,10 +37,10 @@ export type { Narrator, Narrators } from "./narrator.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws, with `statSync` and `readFileSync` (the header of a clip, which a check reads
- * in one synchronous call). @beff/aula-project and the CLI take the same capability. */
+ * in one synchronous call). @beff/aula-video and the CLI take the same capability. */
 type FsLike = Pick<
   typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
+  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat" | "realpath"
 > & {
   existsSync: typeof existsSync;
   statSync: typeof statSync;
@@ -91,7 +87,9 @@ async function download(
   hash: string,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
   if (capabilities.fs.existsSync(destination)) {
-    const kept = new Uint8Array(await capabilities.fs.readFile(destination));
+    // One synchronous read: a read in parts takes one turn of the event loop for each part, and
+    // the main thread of `check` gives few turns while its order pass runs (#1167).
+    const kept = new Uint8Array(capabilities.fs.readFileSync(destination));
     if (sha256(kept) === hash) return { _tag: "Right", right: kept };
   }
   downloading(path.basename(destination));
@@ -151,8 +149,11 @@ function hostedFile(
 }
 
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
- * Kokoro v1.0's token table and misaki (in the engine). */
-export function textTokens(): (text: string) => Promise<TokenBatch[]> {
+ * Kokoro v1.0's token table and misaki (in the engine). With the video lexicon `lexicon`
+ * (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads in that video:
+ * `aula tokens <folder>` tests a reading with it (#1131). */
+export function textTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
+  const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
@@ -222,7 +223,7 @@ export async function voiceFiles(
   const weights = await aulaVoiceWeights(capabilities, options);
   if (weights._tag === "Left") return weights;
   const entry = VOICES[voice];
-  if (entry.family !== "aula-voice") {
+  if (entry.provider !== "aula") {
     for (const file of entry.files) {
       const got = await voiceFile(capabilities, options, file);
       if (got._tag === "Left") return got;
@@ -261,11 +262,62 @@ export function narrators(capabilities: Capabilities<FsCapability>, options: Aul
   };
 }
 
-/** aula-voice in Node: the narrator of `narrators(…).of("aula-voice")`. */
+/** aula-voice in Node: the narrator of `narrators(…).of("aula/aula")`. */
 export function aulaVoice(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): Narrator {
-  return narrators(capabilities, options).of("aula-voice");
+  return narrators(capabilities, options).of("aula/aula");
 }
 
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the
  * compiled file next to the chunk of this module in the CLI's bundle. */
 export const CUE_TASK = new URL(import.meta.url.endsWith(".ts") ? "cue-task.ts" : "cue-task.js", import.meta.url);
+
+/** The result of timing a cue (`Narrator.tryTime`) with the key `key`: the kept result, or the
+ * result of `make`. The CLI entry gives it as a capability. */
+export type CueTimes = (
+  key: string,
+  make: () => Promise<Either<NoSpokenKind, Timing>>,
+) => Promise<Either<NoSpokenKind, Timing>>;
+
+/** No kept cue times: each cue is timed again. A source checkout of aula keeps nothing: its code
+ * changes under the same install. */
+export const timeEachCue: CueTimes = (_key, make) => make();
+
+/** The cue times kept in `folder` (`node_modules/.cache/aula/cues` of the aula install) as JSON
+ * files. The name of an entry is the SHA-256 of the aula `version` and the key: an update of aula
+ * in the same `node_modules` times each cue again. A missing entry is timed and written atomically
+ * (`writeAtomic`), so several aula processes at once are safe. An entry that does not parse is an
+ * error with its path. Nothing deletes old entries. */
+export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: string, version: string): CueTimes {
+  const encoder = new TextEncoder();
+  return async (key, make) => {
+    const file = path.join(folder, `${sha256(encoder.encode(`${version}\n${key}`))}.json`);
+    if (capabilities.fs.existsSync(file)) {
+      const text = await capabilities.fs.readFile(file, "utf8");
+      // An entry that does not parse fails with its path: `read <file> failed: <JSON's error>`.
+      const kept: Either<NoSpokenKind, Timing> = await inStep(`read ${file}`, () => JSON.parse(text));
+      return kept;
+    }
+    const made = await make();
+    await writeAtomic(capabilities, file, encoder.encode(JSON.stringify(made)));
+    return made;
+  };
+}
+
+/** `given`, with the result of each `tryTime` kept in `cueTimes`. The key is the input of the
+ * cue: its voice, its words, and its text with its pauses (`TextCue`). */
+export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
+  return {
+    ...given,
+    of: (voice) => {
+      const narrator = given.of(voice);
+      return {
+        ...narrator,
+        tryTime: (storage, words, text) => {
+          const { plain, sentences, sentencePause } = text;
+          const key = JSON.stringify({ voice, words, plain, sentences: Array.from(sentences), sentencePause });
+          return cueTimes(key, () => narrator.tryTime(storage, words, text));
+        },
+      };
+    },
+  };
+}

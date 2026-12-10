@@ -31,8 +31,8 @@
       "entry": ["test/fixture/index.ts"]
     },
     "packages/aula": {
-      // Public shim entries, the type rollup inputs, and the build scripts.
-      "entry": ["src/*.ts", "type-entries/*.ts", "scripts/*.ts"],
+      // Public shim entries (the JS bundle and the type rollup both read them), and the build scripts.
+      "entry": ["src/*.ts", "scripts/*.ts"],
       // Listed for the published package: the Rolldown bundle keeps mathjax external.
       "ignoreDependencies": ["mathjax-full"]
     },
@@ -45,8 +45,9 @@
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
       // isolation.js, and the page registers it by URL.
       "entry": ["src/isolation/isolation-worker.ts"],
-      // The generated Beff validators (generated/, ignored by Git) import it.
-      "ignoreDependencies": ["@beff/client"]
+      // The generated Beff validators (generated/, ignored by Git) import @beff/client. The module
+      // `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
+      "ignoreDependencies": ["@beff/client", "core-js"]
     },
     "packages/aula-bundle": {
       // The generated Beff validators (generated/, ignored by Git) import it.
@@ -74,6 +75,7 @@
         // installs kit-src/ in node_modules of the fixture first).
         "src/fixtures/assets/*/index.ts",
         "src/fixtures/assets/kit-src/card.js",
+        "src/fixtures/assets/kit-src/missing.js",
         // The site of the web tests' offline.spec.ts: `aula site` builds it by its folder path.
         "src/fixtures/offline-site/index.ts"
       ],

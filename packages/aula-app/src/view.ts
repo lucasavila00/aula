@@ -1,6 +1,9 @@
-// The page: the list of videos (each one time, numbered, under the heading of its section, the
-// chosen one highlighted), the player's controls and pictures, the "Next" button at the end of a
-// video, the chapters and errors. markup.ts holds the markup.
+// The page (#1039): the player's controls and pictures, the "Next" button at the end of a video,
+// the title of the site, the title block, the errors, and the panels of the transcript, of the
+// chapters and of the videos (each
+// video one time, numbered, under the heading of its section, the chosen one marked). markup.ts
+// holds the markup, and app.css lays it out for each width. The UI state (src/ui/) shows or hides
+// the controls over the picture.
 //
 // The pictures are on one canvas on the stage, which the render worker (src/render/) controls: the
 // page gives it the scene of each chapter and, on each animation frame, the frame to show. The
@@ -9,28 +12,37 @@
 import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import { NARRATORS, type NarratorInfo, type Voice, voices } from "@beff/aula-core";
+import { NARRATORS, type Voice } from "@beff/aula-core";
 import {
+  chapterLabel,
+  chapterRowHtml,
   contentType,
+  nextOf,
   readyEnd,
   type Span,
+  type Subtitle,
   type TimelineChapter,
+  titleOf,
   type Video,
-  type VoiceChoice,
-} from "@beff/aula-project";
+  videoRowsHtml,
+  viewSwitch,
+} from "@beff/aula-video";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
-import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
-import type { Clip, Moment, Player, View } from "./player.ts";
-import { barStep, clock } from "./timeline.ts";
+import type { Clip, Moment, Player, Transcribed, View } from "./player.ts";
+import { barStep, chapterAt, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
+import { browserEdge, type Outside } from "./ui/edge.ts";
+import { listen, uiDom } from "./ui/render.ts";
+import { level, type ListPanel, setting, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
+import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
 const DRIFT = 0.25;
 
-/** The media type of a clip file, from its extension (`contentType` of @beff/aula-project). */
+/** The media type of a clip file, from its extension (`contentType` of @beff/aula-video). */
 const mime = (path: string): string => contentType(path) ?? "application/octet-stream";
 
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
@@ -38,24 +50,6 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   if (!(found instanceof kind)) throw new Error(`the page has no ${selector}`);
   return found;
 };
-
-/** How long the toast shows. */
-const TOAST_MS = 8000;
-
-/** The groups of the voices in the dialog of the voices, in order: a language and its heading. */
-const GROUPS: readonly { language: NarratorInfo["language"]; heading: string }[] = [
-  { language: "en-gb", heading: "British English" },
-  { language: "en-us", heading: "American English" },
-];
-
-/** The sizes of the captions, in the order of the menu; app.css gives each one its font size. */
-const SIZES: readonly CaptionSize[] = ["small", "medium", "large"];
-
-/** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
-type Panel = "main" | "captions";
-
-/** The name of the menu with each panel. */
-const PANEL_NAMES: Record<Panel, string> = { main: "Settings", captions: "Captions" };
 
 /** `done/total`, after a space; nothing when the total is not known. */
 const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>
@@ -87,6 +81,57 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number)
   return "Not made yet";
 }
 
+/** True when the caption block `b` is the block `old`: the same times, text and word starts. */
+const sameBlock = (b: Subtitle, old: Subtitle | undefined): boolean =>
+  b.start === old?.start &&
+  b.end === old.end &&
+  b.text === old.text &&
+  b.words.every((w, j) => w.start === old.words[j]?.start);
+
+/** True when `chapter` has the title and the text of the blocks of `old`; the times may differ. */
+const sameText = (chapter: Transcribed, old: Transcribed | undefined): boolean =>
+  chapter.title === old?.title &&
+  chapter.texts.length === old.texts.length &&
+  chapter.texts.every(
+    (t, j) =>
+      t.text === old.texts[j]?.text &&
+      t.words.length === old.texts[j].words.length &&
+      t.words.every((w, k) => w === old.texts[j]?.words[k]),
+  );
+
+/** True when `chapter` is `old`: the same title, start, text and times. */
+const sameChapter = (chapter: Transcribed, old: Transcribed | undefined): boolean => {
+  if (!sameText(chapter, old) || chapter.start !== old?.start) return false;
+  const [blocks, before] = [chapter.blocks, old.blocks];
+  if (blocks === null || before === null) return blocks === before;
+  return blocks.length === before.length && blocks.every((b, j) => sameBlock(b, before[j]));
+};
+
+/** A chapter of the transcript: its section, the paragraph of each block, the time button of each
+ * block, and the span of each word of each block. A new `chapter` with the same text keeps the
+ * elements, and its times are written into them. */
+interface Drawn {
+  chapter: Transcribed;
+  section: HTMLElement;
+  rows: HTMLElement[];
+  times: HTMLButtonElement[];
+  words: HTMLSpanElement[][];
+}
+
+/** The kind of the input of `event`: a pen is a mouse. */
+const isTouch = (event: PointerEvent): boolean => event.pointerType === "touch";
+
+/** The label of the seek bar for video second `at`: its time, the title of its chapter and its
+ * state in words ("2:14 · The bundle · Ready"). */
+export function placeLabel(
+  moment: Pick<Moment, "ready" | "making">,
+  chapters: readonly TimelineChapter[],
+  at: number,
+): string {
+  const chapter = chapters[chapterAt(chapters, at)]?.title;
+  return [clock(at), chapter, placeState(moment, at)].filter((word) => word !== undefined).join(" · ");
+}
+
 /** A part of the video as text, in seconds: "start-end". */
 const span = ({ start, end }: Span): string => `${start.toFixed(3)}-${end.toFixed(3)}`;
 
@@ -114,7 +159,6 @@ export class Page implements View {
   readonly ticks: HTMLElement;
   readonly time: HTMLElement;
   readonly mute: HTMLButtonElement;
-  readonly captions: HTMLButtonElement;
   readonly captionLine: HTMLElement;
   /** The loading indicator on the stage: a status line, empty when nothing loads, and the "Cancel"
    * of the load of a voice. */
@@ -125,6 +169,9 @@ export class Page implements View {
   readonly fullscreen: HTMLButtonElement;
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
+  /** The text of the Transcript panel, in a box with its own scroll: for each drawn chapter, its
+   * heading and its caption blocks (#1202). */
+  readonly transcriptText: HTMLElement;
   readonly nextButton: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the voices: the player's setting of the voice
@@ -132,34 +179,53 @@ export class Page implements View {
    * and sets their size. */
   readonly settings: HTMLButtonElement;
   readonly menu: HTMLElement;
-  readonly voiceDialog: HTMLDialogElement;
-  /** The panel of the menu that shows. */
-  private panel: Panel = "main";
-  /** The size of the captions. */
-  private size: CaptionSize = "medium";
-  /** The setting that the menu shows, and the voice that the video recommends. */
-  private choice: VoiceChoice = { picked: null, runnable: [] };
-  private recommended: Voice = "aula-voice";
-  /** The toast of a voice that did not load (a pick in the menu): empty when none shows. */
-  readonly voiceToast: HTMLElement;
-  private toastTimer: number | undefined;
-  /** The voice that speaks the video, in the build tag. */
+  /** The center play button of touch. */
+  readonly centerPlay: HTMLButtonElement;
+  /** The title of the chosen video, and its sections and its place in the list. */
+  readonly videoTitle: HTMLElement;
+  readonly videoMeta: HTMLElement;
+  /** The side column, with the title block, the tabs and their panels. */
+  readonly side: HTMLElement;
+  readonly videoPanel: HTMLElement;
+  /** The chapters of the video, for the label of the seek bar. */
+  private timeline: readonly TimelineChapter[] = [];
+  /** The chapter at the position on the last frame. */
+  private current = -1;
+  /** True while a finger is down on the seek bar. */
+  private touching = false;
+  /** The player of the controls (`wire` sets it). */
+  private player: Player | null = null;
+  /** The text of the label of the seek bar, and its width: the page measures it only when the
+   * text changes. */
+  private tipWidth = { text: "", width: 0 };
+  /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
+   * the voice setting and its dialog, the banner and the toast. */
+  private readonly ui: Ui;
+  /** The voice that speaks the video, in the build tag of the Info dialog. */
   private voiceTag: HTMLElement | null = null;
-  /** Called with the viewer's choice of a voice: null is "Use recommended". */
-  onVoice: (picked: Voice | null) => void = () => undefined;
-  /** Called with the captions after the viewer changes them. */
-  onCaptions: (captions: KeptCaptions) => void = () => undefined;
-  /** Called when the viewer cancels the load of a voice. */
-  onCancelLoad: () => void = () => undefined;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
+  /** The chapters of the transcript, with their elements, in order; and all their caption blocks
+   * in video seconds, in order (null for a block with no times), and the paragraph of each block. */
+  private drawn: Drawn[] = [];
+  private blocks: readonly (Subtitle | null)[] = [];
+  private blockRows: HTMLElement[] = [];
+  /** The span of each word of each block of the transcript (#1198). */
+  private blockWords: HTMLSpanElement[][] = [];
+  /** The block at the position on the last frame, or -1, and its word at the position, or -1. */
+  private block = -1;
+  private word = -1;
+  /** The block whose words the caption line shows as spans (the mark of the spoken word, #1198),
+   * and their spans; null when the caption line shows plain text. */
+  private captionBlock: Subtitle | null = null;
+  private captionSpans: HTMLSpanElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
    * only through it. */
   private readonly writes = new Writes();
-  /** The width of the seek bar, in CSS pixels and in device pixels. */
-  private track = { width: 0, pixels: 0 };
+  /** The width of the seek bar, in CSS pixels and in device pixels, and the width of its head. */
+  private track = { width: 0, pixels: 0, head: 12 };
   /** The share of the seek bar that shows as played, from 0 to 1. */
   private share = 0;
   /** The ready parts and the length that the seek bar shows. */
@@ -184,15 +250,15 @@ export class Page implements View {
   /** The chapter and the frame shown last. */
   private shown: number | null = null;
   private frame = -1;
+  private camera = -1;
 
   /** The name of the video chosen last: it stays highlighted when the list changes. */
   private selected: string | null = null;
+  /** The view switch of the chosen video in the title block (#1260), and its HTML; null when the
+   * video has one view. */
+  private switch: { html: string; nav: HTMLElement } | null = null;
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
-  /** Chooses a button of the list: it plays or stays paused. */
-  private select: (button: HTMLButtonElement, play: boolean) => void = () => undefined;
-  /** Plays the chosen video (`wire` sets it). */
-  private play: () => void = () => undefined;
   /** The clip of the `embed` row that shows now. */
   private clip: { key: string; element: HTMLElement; media: HTMLMediaElement } | null = null;
   /** The blob URL of each clip file that was read. */
@@ -201,294 +267,44 @@ export class Page implements View {
   private bytes: (path: string) => Promise<Uint8Array | null> = () => Promise.resolve(null);
   /** The output volume of the page, from 0 to 1. */
   private level = 1;
-  /** True while the viewer drags the seek bar. */
-  dragging = false;
+  /** Sets the output volume of the sound (`wire` sets it). */
+  private output: (value: number) => void = () => undefined;
   /** Called on a chapter click with its start. */
   onChapter: (start: number) => void = () => undefined;
   /** Called when the page has something to show in place of the loading splash: a picture on the
    * stage, an error or a failed build. */
   onSettled: () => void = () => undefined;
-  /** Called with the name of the video that the viewer clicks: in the list, or "Next". */
+  /** Called with the name of the video that the viewer clicks: in the list, or "Next". The app
+   * chooses it (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
 
   readonly document: Document;
 
-  /** Shows the player's setting of the voice in the dialog of the voices. A page that runs one
-   * voice has no setting to show: the main panel of the menu has no Narrator row. */
-  voiceSetting(choice: VoiceChoice): void {
-    this.choice = choice;
-    this.find(this.panelOf("main"), "[data-open=narrator]").hidden = choice.runnable.length < 2;
-    this.paintVoices();
+  /** The UI state that shows. */
+  get uiState(): UiState {
+    return this.ui.state;
   }
 
-  /** The element `selector` in `root`. */
-  private find(root: ParentNode, selector: string): HTMLElement {
-    return find(root, selector, HTMLElement);
-  }
-
-  /** The element of the panel `panel` of the menu. */
-  private panelOf(panel: Panel): HTMLElement {
-    return this.find(this.menu, `[data-panel=${panel}]`);
-  }
-
-  /** The rows of the dialog of the voices: "Use recommended (<name>)", then a section for each
-   * group (British English with aula-voice first, then American English), with each voice that the
-   * page can run: its name, its gender and its description. The row of the setting has
-   * `aria-current`. The Narrator row of the menu shows the voice of the setting. */
-  private paintVoices(): void {
-    const row = (picked: Voice | null, label: string, description: string): HTMLButtonElement => {
-      const button = this.document.createElement("button");
-      button.type = "button";
-      button.dataset["voice"] = picked ?? "";
-      if (this.choice.picked === picked) button.ariaCurrent = "true";
-      const name = this.document.createElement("span");
-      name.className = "voice-name";
-      name.textContent = label;
-      button.append(name);
-      // The name of the row is the name of the voice; its description describes it.
-      button.ariaLabel = label;
-      if (description !== "") {
-        const text = this.document.createElement("span");
-        text.className = "voice-description";
-        text.id = `voice-description-${picked ?? ""}`.replace("/", "-");
-        text.textContent = description;
-        button.setAttribute("aria-describedby", text.id);
-        button.append(text);
-      }
-      return button;
-    };
-    const sections = GROUPS.flatMap((group, index) => {
-      const runnable = this.choice.runnable.filter((voice) => NARRATORS[voice].language === group.language);
-      if (runnable.length === 0) return [];
-      // Female voices first, as the demo of Phonon lists them.
-      const sorted = [
-        ...runnable.filter((v) => NARRATORS[v].gender === "female"),
-        ...runnable.filter((v) => NARRATORS[v].gender !== "female"),
-      ];
-      const section = this.document.createElement("section");
-      const heading = this.document.createElement("h3");
-      heading.id = `voices-group-${String(index)}`;
-      heading.textContent = group.heading;
-      section.setAttribute("aria-labelledby", heading.id);
-      section.append(
-        heading,
-        ...sorted.map((voice) => {
-          const { name, gender, description } = NARRATORS[voice];
-          return row(voice, `${name} (${gender})`, description);
-        }),
-      );
-      return [section];
-    });
-    const recommended = NARRATORS[this.recommended].name;
-    this.find(this.voiceDialog, ".voices-list").replaceChildren(
-      row(null, `Use recommended (${recommended})`, ""),
-      ...sections,
-    );
-    // A short value, as the Captions row has: "Auto · <name>" for "Use recommended", else the
-    // name of the voice. The word "recommended" is in the dialog, where there is room for it.
-    this.rowValue(
-      "narrator",
-      this.choice.picked === null ? `Auto · ${recommended}` : NARRATORS[this.choice.picked].name,
-    );
-  }
-
-  /** Shows `value` in the row `open` of the main panel of the menu. The row is one line: a value
-   * that is too long ends with "…" (app.css), so the full text is the name of the row and its
-   * tooltip: "Narrator: Auto · aula-voice". */
-  private rowValue(open: "narrator" | "captions", value: string): void {
-    const row = this.find(this.panelOf("main"), `[data-open=${open}]`);
-    const name = row.querySelector(".name")?.textContent ?? "";
-    this.writes.text(this.find(row, ".value"), value);
-    this.writes.attribute(row, "aria-label", `${name}: ${value}`);
-    this.writes.attribute(row, "title", `${name}: ${value}`);
-  }
-
-  /** Opens the dialog of the voices, with the focus on the voice of the setting. It is modal: the
-   * rest of the page is inert while it shows. */
-  private openVoices(): void {
-    this.closeMenu(false);
-    this.voiceDialog.showModal();
-    this.voiceDialog.querySelector<HTMLElement>("[aria-current=true]")?.focus();
-  }
-
-  /** Closes the dialog of the voices, and gives the focus back to the settings button. */
-  private closeVoices(): void {
-    if (this.voiceDialog.open) this.voiceDialog.close();
-    this.settings.focus();
-  }
-
-  /** The dialog of the voices: a click on a voice picks it and closes the dialog; Escape, "Close"
-   * or a click on the backdrop closes it. The focus goes back to the settings button. */
-  private wireVoices(): void {
-    this.voiceDialog.addEventListener("click", (event) => {
-      // A click on the backdrop is a click on the dialog itself.
-      if (event.target === this.voiceDialog) {
-        this.closeVoices();
-        return;
-      }
-      const target = event.target instanceof Element ? event.target.closest("button") : null;
-      if (!target) return;
-      if (target.classList.contains("voices-close")) {
-        this.closeVoices();
-        return;
-      }
-      const value = target.dataset["voice"];
-      if (value === undefined) return;
-      this.closeVoices();
-      this.onVoice(voices.find((voice) => voice === value) ?? null);
-    });
-    // Escape: the browser closes the dialog.
-    this.voiceDialog.addEventListener("close", () => {
-      if (this.document.activeElement === this.document.body || this.voiceDialog.contains(this.document.activeElement))
-        this.settings.focus();
-    });
-  }
-
-  /** The Captions submenu and row from the captions button and the size: the checked items, and
-   * the value "On · Medium" or "Off". */
-  private paintCaptionMenu(): void {
-    const on = this.captions.ariaPressed !== "false";
-    const panel = this.panelOf("captions");
-    for (const item of panel.querySelectorAll<HTMLElement>("[data-show]"))
-      item.ariaChecked = String(item.dataset["show"] === String(on));
-    for (const item of panel.querySelectorAll<HTMLElement>("[data-size]"))
-      item.ariaChecked = String(item.dataset["size"] === this.size);
-    const size = this.size.charAt(0).toUpperCase() + this.size.slice(1);
-    this.rowValue("captions", on ? `On · ${size}` : "Off");
-    this.writes.attribute(this.captionLine, "data-size", this.size);
-  }
-
-  /** The items of the panel that shows, in order. */
-  private items(): HTMLButtonElement[] {
-    return [...this.panelOf(this.panel).querySelectorAll("[role^=menuitem]")].filter(
-      (e): e is HTMLButtonElement => e instanceof HTMLButtonElement && !e.hidden,
-    );
-  }
-
-  /** Shows the panel `panel` of the menu, with the focus on `focus`: the first or the last item, the
-   * checked item (else the first), an item, or null: no move of the focus. Only the menu's own
-   * subtree changes. */
-  private showPanel(panel: Panel, focus: "first" | "last" | "checked" | HTMLElement | null): void {
-    if (panel !== this.panel) {
-      this.panelOf(this.panel).hidden = true;
-      this.panelOf(panel).hidden = false;
-      this.menu.ariaLabel = PANEL_NAMES[panel];
-      this.panel = panel;
-    }
-    const items = this.items();
-    const target =
-      focus === "first"
-        ? items[0]
-        : focus === "last"
-          ? items.at(-1)
-          : focus === "checked"
-            ? (items.find((e) => e.ariaChecked === "true") ?? items[0])
-            : focus;
-    target?.focus();
-  }
-
-  /** Opens the menu on its main panel, with the focus on its first or last row. The menu is always
-   * laid out: it opens and closes with its visibility (app.css), so the stage needs no layout. */
-  private openMenu(focus: "first" | "last"): void {
-    this.settings.ariaExpanded = "true";
-    this.showPanel("main", focus);
-  }
-
-  /** Closes the menu; `focus` gives the focus back to the settings button. The next open shows
-   * the main panel. */
-  private closeMenu(focus: boolean): void {
-    if (this.settings.ariaExpanded !== "true") return;
-    this.settings.ariaExpanded = "false";
-    if (focus) this.settings.focus();
-    if (this.panel !== "main") this.showPanel("main", null);
-  }
-
-  /** The menu button rules of WAI-ARIA (APG). The settings button opens and closes the menu: Enter,
-   * Space, Down or a click opens it on its first row, Up on its last row. In the menu, Up, Down, Home
-   * and End move the focus; Right, Enter or a click on the Captions row opens its submenu, with the
-   * focus on its checked item, and Enter or a click on the Narrator row opens the dialog of the
-   * voices; Left or "Back" goes back to the main panel. Escape closes the menu and gives the
-   * focus back to the settings button; Tab or a click out of the menu closes it. */
-  private wireMenu(): void {
-    this.settings.addEventListener("click", () => {
-      if (this.settings.ariaExpanded === "true") this.closeMenu(true);
-      else this.openMenu("first");
-    });
-    this.settings.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      event.preventDefault();
-      this.openMenu(event.key === "ArrowUp" ? "last" : "first");
-    });
-    /** Back to the main panel, with the focus on the row of the submenu. */
-    const back = (): void => {
-      const from = this.panel;
-      this.showPanel("main", this.find(this.panelOf("main"), `[data-open=${from}]`));
-    };
-    this.menu.addEventListener("click", (event) => {
-      const target = event.target instanceof Element ? event.target.closest("[role^=menuitem]") : null;
-      if (!(target instanceof HTMLButtonElement)) return;
-      const { open, show, size } = target.dataset;
-      if (open === "narrator") this.openVoices();
-      else if (open === "captions") this.showPanel(open, "checked");
-      else if (target.classList.contains("back")) back();
-      else if (show !== undefined) this.showCaptions(show === "true");
-      else if (size !== undefined) {
-        this.size = SIZES.find((s) => s === size) ?? "medium";
-        this.showCaptions(true);
-      }
-    });
-    this.menu.addEventListener("keydown", (event) => {
-      const items = this.items();
-      const at = items.findIndex((e) => e === this.document.activeElement);
-      const move = (to: number): void => {
-        event.preventDefault();
-        items[(to + items.length) % items.length]?.focus();
-      };
-      const open = items[at]?.dataset["open"];
-      if (event.key === "ArrowDown") move(at + 1);
-      else if (event.key === "ArrowUp") move(at - 1);
-      else if (event.key === "Home") move(0);
-      else if (event.key === "End") move(items.length - 1);
-      else if (event.key === "ArrowRight" && open === "captions") {
-        event.preventDefault();
-        this.showPanel(open, "checked");
-      } else if (event.key === "ArrowLeft" && this.panel !== "main") {
-        event.preventDefault();
-        back();
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        this.closeMenu(true);
-      } else if (event.key === "Tab") this.closeMenu(false);
-    });
-    this.document.addEventListener("click", (event) => {
-      if (event.target instanceof Node && !this.menu.contains(event.target) && !this.settings.contains(event.target))
-        this.closeMenu(false);
-    });
-  }
-
-  /** Shows or hides the captions (the viewer's change): the captions button and "Show" of the menu
-   * are one setting. */
-  private showCaptions(on: boolean): void {
-    this.captionSetting({ on, size: this.size });
-    this.onCaptions({ on, size: this.size });
-  }
-
-  /** Shows the captions setting `captions`. */
-  captionSetting(captions: KeptCaptions): void {
-    this.size = captions.size;
-    this.captions.ariaPressed = String(captions.on);
+  /** Gives `event` to the UI, and shows the caption line of its new state. A tab that becomes
+   * selected scrolls its panel at once to the current chapter or block. */
+  send(event: UiEvent): void {
+    const { tab, playlist } = this.ui.state;
+    this.ui.send(event);
     this.paintCaption();
-    this.paintCaptionMenu();
+    if (this.ui.state.tab !== tab) this.revealCurrent();
+    // The playlist opens on the current video (#1260).
+    const chosen = this.videoList().querySelector<HTMLElement>("[aria-current=true]");
+    if (this.ui.state.playlist && !playlist && chosen) this.reveal(chosen);
   }
 
-  /** Shows `text` in the toast for a few seconds. */
-  toast(text: string): void {
-    this.voiceToast.textContent = text;
-    const window = this.document.defaultView;
-    window?.clearTimeout(this.toastTimer);
-    this.toastTimer = window?.setTimeout(() => {
-      this.voiceToast.textContent = "";
-    }, TOAST_MS);
+  /** Scrolls the selected panel to the current chapter, block or video. */
+  private revealCurrent(): void {
+    const rows: Record<ListPanel, HTMLElement | undefined> = {
+      chapters: this.chapterButtons[this.current],
+      transcript: this.blockRows[this.block],
+    };
+    const row = rows[this.ui.state.tab];
+    if (row) this.reveal(row);
   }
 
   /** True when the viewer wants playback now. */
@@ -497,25 +313,20 @@ export class Page implements View {
     return playback === "playing" || playback === "starting";
   }
 
-  /** Names the voice that speaks the video in the build tag, and the recommended voice of the
-   * video in the menu. */
-  playingVoice(voice: Voice, recommended: Voice): void {
-    if (recommended !== this.recommended) {
-      this.recommended = recommended;
-      this.paintVoices();
-    }
+  /** Names the voice that speaks the video in the build tag of the Info dialog. */
+  playingVoice(voice: Voice): void {
     if (!this.voiceTag) {
-      const footer = this.main.querySelector(".build-tag");
-      if (!(footer instanceof HTMLElement)) return;
+      const tag = this.main.querySelector(".build-tag");
+      if (!(tag instanceof HTMLElement)) return;
       this.voiceTag = this.document.createElement("span");
       this.voiceTag.className = "playing-voice";
-      footer.append(" · ", this.voiceTag);
+      tag.append(" · ", this.voiceTag);
     }
     const text = `voice ${voice}`;
     if (this.voiceTag.textContent !== text) this.voiceTag.textContent = text;
   }
 
-  constructor(document: Document, renderer?: () => RenderLike) {
+  constructor(document: Document, outside: Outside, renderer?: () => RenderLike) {
     this.document = document;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
@@ -530,7 +341,6 @@ export class Page implements View {
     this.ticks = find(this.box, ".ticks", HTMLElement);
     this.time = find(this.box, ".time", HTMLElement);
     this.mute = find(this.box, ".mute", HTMLButtonElement);
-    this.captions = find(this.box, ".captions", HTMLButtonElement);
     this.captionLine = find(this.box, ".caption", HTMLElement);
     this.waits = find(this.box, ".waits", HTMLElement);
     this.busy = find(this.waits, ".busy", HTMLElement);
@@ -539,17 +349,56 @@ export class Page implements View {
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.alert = find(this.main, ".error", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
+    this.transcriptText = find(this.main, ".transcript", HTMLElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.menu = find(this.box, ".settings-menu", HTMLElement);
-    this.voiceDialog = find(this.box, ".voices", HTMLDialogElement);
-    this.voiceToast = find(this.waits, ".voice-toast", HTMLElement);
-    this.wireMenu();
-    this.wireVoices();
-    this.paintCaptionMenu();
-    this.voiceCancel.addEventListener("click", () => {
-      this.onCancelLoad();
+    this.centerPlay = find(this.box, ".center-play", HTMLButtonElement);
+    this.videoTitle = find(this.main, ".video-title", HTMLElement);
+    this.videoMeta = find(this.main, ".video-meta", HTMLElement);
+    this.side = find(this.main, ".side", HTMLElement);
+    this.videoPanel = find(this.side, "#panel-videos nav", HTMLElement);
+    const dom = uiDom(this.main);
+    const view = document.defaultView;
+    const now = (): number => view?.performance.now() ?? 0;
+    const edge = browserEdge(document, dom, outside, {
+      volume: (value) => {
+        this.loudness(value);
+      },
+      after: (ms, then) => {
+        view?.setTimeout(then, ms);
+      },
+      now,
+      toggle: () => {
+        this.wired().toggle();
+      },
+      jump: (seconds) => {
+        const player = this.wired();
+        player.seek(Math.min(Math.max(player.position() + seconds, 0), Number(this.seekBar.max)));
+      },
     });
+    this.ui = createUi(dom, edge, startState());
+    // A page with no hover is touch until the first pointer says otherwise. A browser that does
+    // not allow full screen (an iPhone) has no full screen button.
+    this.send({
+      type: "browser",
+      touch: view?.matchMedia("(hover: none)").matches ?? false,
+      fullscreen: document.fullscreenEnabled,
+    });
+    // The browser's mode: Auto of the Appearance setting (#1214), at the start and at each change.
+    const dark = view?.matchMedia("(prefers-color-scheme: dark)");
+    const scheme = (): void => {
+      this.send({ type: "scheme", mode: dark?.matches === true ? "dark" : "light" });
+    };
+    scheme();
+    dark?.addEventListener("change", scheme);
+    listen(
+      dom,
+      (event) => {
+        this.send(event);
+      },
+      now,
+    );
     this.canvas = document.createElement("canvas");
     this.canvas.className = "frame";
     this.canvas.hidden = true;
@@ -558,14 +407,17 @@ export class Page implements View {
     new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width ?? 0;
       const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
-      this.track = { width, pixels: Math.round(width * ratio) };
+      this.track = { width, pixels: Math.round(width * ratio), head: this.head.offsetWidth };
       this.paintBar(this.share);
     }).observe(this.seekBar);
+    // The height of the picture: the settings menu is not higher than the picture less the bar.
+    new ResizeObserver(([entry]) => {
+      this.writes.style(this.box, "--aula-player-height", `${String(entry?.contentRect.height ?? 0)}px`);
+    }).observe(this.stage);
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["id"];
       if (name === undefined) return;
       this.onViewerChoice(name);
-      this.pick(name, true);
     });
   }
 
@@ -624,13 +476,16 @@ export class Page implements View {
 
   add(index: number, scene: Uint8Array): number {
     const id = ++this.scenes;
+    const info = sceneInfo(scene);
+    // The picture takes the aspect ratio of the scene (app.css).
+    this.writes.style(this.main, "--aula-ratio", `${String(info.width)} / ${String(info.height)}`);
     const copy = new Uint8Array(scene);
     this.post({ kind: "add", index, id, scene: copy });
     this.loaded.set(index, id);
     this.textures.delete(index);
     this.mark();
     if (this.shown === index) this.frame = -1;
-    return sceneInfo(scene).frames;
+    return info.frames;
   }
 
   remove(index: number): void {
@@ -641,19 +496,22 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
   }
 
-  show(index: number | null, frame: number): void {
+  show(index: number | null, frame: number, camera: number): void {
     const shown = index !== null && this.loaded.has(index) ? index : null;
-    // The frame of the scene (60 a second) nearest to the clock, as the export draws it.
+    // The frame of the scene (60 a second) nearest to the clock, as the export draws it, and the
+    // frame of the camera nearest to its time (#1247): the camera is drawn as at 1×.
     const whole = shown === null ? 0 : Math.round(frame);
+    const view = shown === null ? 0 : Math.round(camera);
     if (shown !== this.shown) {
       this.canvas.hidden = shown === null;
       if (shown === null) delete this.canvas.dataset["index"];
       else this.canvas.dataset["index"] = String(shown);
     }
-    if (shown !== this.shown || whole !== this.frame) {
-      this.post({ kind: "show", index: shown, frame: whole });
+    if (shown !== this.shown || whole !== this.frame || view !== this.camera) {
+      this.post({ kind: "show", index: shown, frame: whole, camera: view });
       this.shown = shown;
       this.frame = whole;
+      this.camera = view;
     }
     if (shown !== null) this.onSettled();
   }
@@ -721,6 +579,8 @@ export class Page implements View {
     }
     const { media } = this.clip;
     if (media.readyState === 0) return;
+    // The clip follows the speed of the player (#1151): the browser keeps the pitch of its sound.
+    if (media.playbackRate !== clip.speed) media.playbackRate = clip.speed;
     const drift = Math.abs(media.currentTime - clip.offset);
     if (clip.playing) {
       if (media.paused || drift > DRIFT) media.currentTime = clip.offset;
@@ -749,6 +609,9 @@ export class Page implements View {
     this.indicate(null);
     this.chapterList.replaceChildren();
     this.chapterButtons = [];
+    this.timeline = [];
+    this.current = -1;
+    this.transcript([]);
     this.ticks.replaceChildren();
     this.readyShown = null;
     this.moment = null;
@@ -757,30 +620,227 @@ export class Page implements View {
     this.alert.hidden = true;
   }
 
-  /** The chapters below the player, and their gaps on the seek bar: each chapter is a segment of
-   * the bar. */
+  /** The rows of the chapters, and their gaps on the seek bar: each chapter is a segment of the
+   * bar. A row has the number of its chapter (the number of its card: the title card is first and
+   * has none), its title, its start under the title and its length (the next start less its
+   * start). While the build runs, the starts and the length change: each row keeps its button and
+   * gets its new text, so the focus on a row stays, and only the rows over the count go. */
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
-    const items = chapters.map((chapter) => {
-      const button = this.document.createElement("button");
-      const at = this.document.createElement("span");
-      at.className = "at";
-      at.textContent = clock(chapter.start);
-      button.append(at, chapter.title);
-      button.addEventListener("click", () => {
-        this.onChapter(chapter.start);
+    this.timeline = chapters;
+    for (const button of this.chapterButtons.splice(chapters.length)) button.parentElement?.remove();
+    for (const [index, chapter] of chapters.entries()) {
+      const button = this.chapterButtons[index] ?? this.chapterRow(index);
+      const end = chapters[index + 1]?.start ?? duration;
+      // The row of a static view too (#1260), with the times.
+      button.innerHTML = chapterRowHtml(index, chapter.title, {
+        at: clock(chapter.start),
+        length: clock(end - chapter.start),
       });
-      const item = this.document.createElement("li");
-      item.append(button);
-      return { item, button };
-    });
-    this.chapterList.replaceChildren(...items.map(({ item }) => item));
-    this.chapterButtons = items.map(({ button }) => button);
+      button.setAttribute("aria-label", chapterLabel(index, chapter.title, clock(chapter.start)));
+    }
     const marks = chapters.slice(1).map((chapter) => {
       const mark = this.document.createElement("span");
       mark.style.left = `${String((100 * chapter.start) / duration)}%`;
       return mark;
     });
     this.ticks.replaceChildren(...marks);
+  }
+
+  /** The text of the transcript: for each chapter, its title as a heading, then a paragraph for
+   * each of its caption blocks, which starts with the start of the block as a button, then the
+   * text of the block, a span for each word. A click on a word gives its start, and a click on the
+   * start the start of the block. A chapter with no times (not drawn) has grey rows (`untimed`)
+   * with no time button, and a click on one gives the start of the chapter (#1252). A chapter whose
+   * title and text do not change keeps its elements, so the focus in it stays (#1231): its new
+   * times are written into them. Only a new or changed text gets new elements. */
+  transcript(chapters: readonly Transcribed[]): void {
+    const same =
+      chapters.length === this.drawn.length &&
+      chapters.every((chapter, i) => sameChapter(chapter, this.drawn[i]?.chapter));
+    if (same) return;
+    // The block indexes change: the marks of the current block go, and the next frame marks it again.
+    const row = this.blockRows[this.block];
+    if (row) this.writes.attribute(row, "aria-current", null);
+    for (const mark of this.blockWords[this.block] ?? []) this.writes.attribute(mark, "aria-current", null);
+    const old = [...this.drawn];
+    this.drawn = chapters.map((chapter) => {
+      const at = old.findIndex((one) => sameText(chapter, one.chapter));
+      const kept = at === -1 ? undefined : old.splice(at, 1)[0];
+      if (!kept) return this.drawChapter(chapter);
+      kept.chapter = chapter;
+      this.writeTimes(kept);
+      return kept;
+    });
+    for (const gone of old) gone.section.remove();
+    // The kept sections stay in the DOM: a section is inserted only where it is not.
+    let next = this.transcriptText.firstChild;
+    for (const { section } of this.drawn) {
+      if (section === next) next = section.nextSibling;
+      else this.transcriptText.insertBefore(section, next);
+    }
+    this.blocks = this.drawn.flatMap(
+      (one): readonly (Subtitle | null)[] => one.chapter.blocks ?? one.chapter.texts.map(() => null),
+    );
+    this.blockRows = this.drawn.flatMap((one) => one.rows);
+    this.blockWords = this.drawn.flatMap((one) => one.words);
+    this.block = -1;
+    this.word = -1;
+  }
+
+  /** The section of the transcript for `chapter`: its heading, then a paragraph for each block. */
+  private drawChapter(chapter: Transcribed): Drawn {
+    const section = this.document.createElement("section");
+    const heading = this.document.createElement("h3");
+    heading.textContent = chapter.title;
+    section.append(heading);
+    const drawn: Drawn = { chapter, section, rows: [], times: [], words: [] };
+    for (const [j, block] of chapter.texts.entries()) {
+      const row = this.document.createElement("p");
+      row.className = "cue";
+      // A click on a row with no times plays from the start of its chapter.
+      row.addEventListener("click", () => {
+        if (drawn.chapter.blocks === null) this.onChapter(drawn.chapter.start);
+      });
+      const at = this.document.createElement("button");
+      at.type = "button";
+      at.className = "at";
+      at.addEventListener("click", () => {
+        const start = drawn.chapter.blocks?.[j]?.start;
+        if (start !== undefined) this.onChapter(start);
+      });
+      const text = this.span("text", "");
+      const words = this.words(block.text, block.words, text, " ");
+      text.addEventListener("click", (event) => {
+        const word = event.target instanceof Element ? event.target.closest(".word") : null;
+        const index = words.findIndex((one) => one === word);
+        const start = drawn.chapter.blocks?.[j]?.words[index]?.start;
+        if (start !== undefined) this.onChapter(start);
+      });
+      row.append(at, text);
+      section.append(row);
+      drawn.rows.push(row);
+      drawn.times.push(at);
+      drawn.words.push(words);
+    }
+    this.writeTimes(drawn);
+    return drawn;
+  }
+
+  /** Writes the times of `drawn.chapter` into its rows: the start of each block in its button, or,
+   * with no times, the class `untimed` and no button. */
+  private writeTimes(drawn: Drawn): void {
+    for (const [j, row] of drawn.rows.entries()) {
+      const block = drawn.chapter.blocks?.[j];
+      row.classList.toggle("untimed", !block);
+      const at = drawn.times[j];
+      if (!at) continue;
+      this.writes.hidden(at, !block);
+      if (!block) continue;
+      this.writes.text(at, clock(block.start));
+      this.writes.attribute(at, "aria-label", `Play from ${clock(block.start)}`);
+    }
+  }
+
+  /** Puts a span for each of `words` in `into`, with a space between two words, and `lineBreak`
+   * where `text` breaks its line; the spans. */
+  private words(text: string, words: readonly string[], into: HTMLElement, lineBreak: string): HTMLSpanElement[] {
+    const breaks = text.match(/[ \n]/gu) ?? [];
+    return words.map((word, i) => {
+      if (i > 0) into.append(breaks[i - 1] === "\n" ? lineBreak : " ");
+      const made = this.span("word", word);
+      into.append(made);
+      return made;
+    });
+  }
+
+  /** Marks the caption block at video second `now` as the current one (the block that the
+   * captions show), and its word at `now`: the last one whose start is at or before it (#1198).
+   * The transcript scrolls to a new block. */
+  private paintBlock(now: number): void {
+    const index = this.blocks.findIndex((b) => b !== null && b.start <= now && now < b.end);
+    const word = this.blocks[index]?.words.findLastIndex((w) => w.start <= now) ?? -1;
+    if (index === this.block && word === this.word) return;
+    for (const [at, row] of this.blockRows.entries())
+      this.writes.attribute(row, "aria-current", at === index ? "true" : null);
+    for (const [at, mark] of (this.blockWords[this.block] ?? []).entries())
+      this.writes.attribute(mark, "aria-current", this.block === index && at === word ? "true" : null);
+    for (const [at, mark] of (this.blockWords[index] ?? []).entries())
+      this.writes.attribute(mark, "aria-current", at === word ? "true" : null);
+    const row = this.blockRows[index];
+    if (row && index !== this.block) this.reveal(row);
+    this.block = index;
+    this.word = word;
+  }
+
+  /** A span with the class `className` and the text `text`. */
+  /** A new row at the end of the chapter list, for the chapter `index`: a click gives its start. */
+  private chapterRow(index: number): HTMLButtonElement {
+    const button = this.document.createElement("button");
+    button.className = "row";
+    button.addEventListener("click", () => {
+      const chapter = this.timeline[index];
+      if (chapter) this.onChapter(chapter.start);
+    });
+    const item = this.document.createElement("li");
+    item.append(button);
+    this.chapterList.append(item);
+    this.chapterButtons.push(button);
+    return button;
+  }
+
+  private span(className: string, text: string): HTMLSpanElement {
+    const made = this.document.createElement("span");
+    made.className = className;
+    made.textContent = text;
+    return made;
+  }
+
+  /** Shows the title of the site: the name of the series, in the series button. */
+  siteTitle(title: string): void {
+    this.writes.text(find(this.document, ".series-name", HTMLElement), title);
+  }
+
+  /** Shows the chosen video in the title block: "3. Its title", then its sections and "Video 3 of
+   * 5"; a list of one video has no number. */
+  private paintTitle(): void {
+    const at = this.listed.findIndex((video) => video.id === this.selected);
+    const video = this.listed[at];
+    if (video === undefined) return;
+    const { title, meta } = titleOf(this.listed, at);
+    this.writes.text(this.videoTitle, title);
+    this.writes.text(this.videoMeta, meta);
+    // The view switch (#1260), under the title and the place: the links of the views of the video.
+    const html = viewSwitch(video.id, video.views, "video");
+    if (html === this.switch?.html) return;
+    this.switch?.nav.remove();
+    this.switch = null;
+    if (html === "") return;
+    this.videoTitle.insertAdjacentHTML("afterend", html);
+    const nav = this.videoTitle.nextElementSibling;
+    if (nav instanceof HTMLElement) this.switch = { html, nav };
+  }
+
+  /** Scrolls the tab panel of `row`, the one box with its own scroll, to show `row`. The page
+   * never scrolls for it. A panel that does not show does not scroll. */
+  private reveal(row: HTMLElement): void {
+    const side = row.closest<HTMLElement>(".side .panel, .playlist-list");
+    if (!side || side.scrollHeight <= side.clientHeight) return;
+    const shown = side.getBoundingClientRect();
+    const at = row.getBoundingClientRect();
+    if (at.top < shown.top) side.scrollTop -= shown.top - at.top;
+    else if (at.bottom > shown.bottom) side.scrollTop += at.bottom - shown.bottom;
+  }
+
+  /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */
+  private shareAt(x: number): number | null {
+    const box = this.seekBar.getBoundingClientRect();
+    return box.width > 0 ? Math.min(Math.max((x - box.left) / box.width, 0), 1) : null;
+  }
+
+  /** The player of the controls. */
+  private wired(): Player {
+    if (!this.player) throw new Error("the controls are not wired to a player");
+    return this.player;
   }
 
   /** Shows `message`, and the text of each diagnostic under it. */
@@ -806,11 +866,34 @@ export class Page implements View {
     if (state === "failed") this.onSettled();
   }
 
-  /** Shows or hides the caption line from the latest text and the captions button. */
+  /** Shows or hides the caption line from the latest text and the captions of the UI state. With
+   * the Spoken word setting on (#1198), the line is a span for each word of the current block of the
+   * transcript, and the word at the position is marked, as in the transcript. */
   private paintCaption(): void {
-    const on = this.captions.ariaPressed !== "false";
-    const text = on ? (this.captionText ?? "") : "";
+    const text = setting(this.ui.state, "captions").on ? (this.captionText ?? "") : "";
     this.writes.hidden(this.captionLine, text === "");
+    const block = this.blocks[this.block];
+    if (setting(this.ui.state, "captionWords") && text !== "" && block?.text === text) {
+      if (this.captionBlock !== block) {
+        this.captionLine.replaceChildren();
+        this.captionSpans = this.words(
+          block.text,
+          block.words.map((w) => w.text),
+          this.captionLine,
+          "\n",
+        );
+        this.captionBlock = block;
+      }
+      for (const [at, mark] of this.captionSpans.entries())
+        this.writes.attribute(mark, "aria-current", at === this.word ? "true" : null);
+      return;
+    }
+    if (this.captionBlock !== null) {
+      // The spans go: the text that `writes` kept for the line may be this text, so it is set here.
+      this.captionBlock = null;
+      this.captionSpans = [];
+      this.captionLine.textContent = text;
+    }
     this.writes.text(this.captionLine, text);
   }
 
@@ -837,6 +920,8 @@ export class Page implements View {
     this.writes.text(this.busy, error ?? (wait ? waitText(wait) : ""));
     this.writes.attribute(this.busy, "data-wait", error === null ? (wait?.kind ?? null) : "failed");
     this.writes.hidden(this.voiceCancel, error !== null || (wait?.kind !== "voice" && wait?.kind !== "start"));
+    // The center buttons hide while the indicator shows (app.css).
+    this.writes.attribute(this.box, "data-loading", error !== null || wait ? "true" : null);
   }
 
   /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page
@@ -849,27 +934,38 @@ export class Page implements View {
     // The value of the seek bar is for a screen reader: it changes at most once a second while the
     // video plays (with the time text), and at once on a jump or a change of the playback state.
     const jump = Math.abs(now - this.last.now) > 0.25;
-    if (
-      !this.dragging &&
-      (time !== this.last.time || jump || playback !== this.last.playback || playback !== "playing")
-    )
+    const { dragging } = this.ui.state.controls;
+    if (!dragging && (time !== this.last.time || jump || playback !== this.last.playback || playback !== "playing"))
       this.writes.value(this.seekBar, String(now));
     this.last = { now, playback, time };
     this.writes.attribute(this.seekBar, "aria-valuetext", seekText(now, duration, moment.readyEnd));
-    if (!this.dragging) this.paintBar(duration > 0 ? now / duration : 0);
+    if (!dragging && !this.touching) this.paintBar(duration > 0 ? now / duration : 0);
     this.moment = moment;
     this.paintReady(moment);
     this.paintTip();
     this.writes.text(this.time, time);
     this.writes.attribute(this.main, "data-playback", playback);
     // The name of the play button says what a press does, as its icon shows.
-    this.writes.attribute(
-      this.playButton,
-      "aria-label",
-      playback === "playing" || playback === "starting" ? "Pause" : "Play",
-    );
+    const press = playback === "playing" || playback === "starting" ? "Pause" : "Play";
+    this.writes.attribute(this.playButton, "aria-label", press);
+    this.writes.attribute(this.centerPlay, "aria-label", press);
+    // The controls can hide while the video plays: the UI state changes only when that changes.
+    const playing = playback === "playing" && !moment.waiting && moment.error === null;
+    if (playing !== this.ui.state.controls.playing) this.send({ type: "playing", playing });
+    this.paintCurrent(moment.chapter);
+    this.paintBlock(now);
     this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] === undefined);
     this.caption(moment.caption);
+  }
+
+  /** Marks the chapter `index` (the one at the position) as the current one, and shows it in its
+   * panel. */
+  private paintCurrent(index: number): void {
+    for (const [at, button] of this.chapterButtons.entries())
+      this.writes.attribute(button, "aria-current", at === index ? "true" : null);
+    const row = this.chapterButtons[index];
+    if (index !== this.current && row) this.reveal(row);
+    this.current = index;
   }
 
   /** Shows `share` of the seek bar as played, to the nearest device pixel: the played part and the
@@ -880,8 +976,8 @@ export class Page implements View {
     const shown = pixels > 0 ? barStep(this.share, pixels) / pixels : this.share;
     this.writes.style(this.played, "transform", `scaleX(${String(shown)})`);
     // The head stays on the bar, as the thumb of a range input does: its left edge goes from 0 to
-    // the width less its own width (12 px, app.css).
-    this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - 12))}px)`);
+    // the width less its own width (app.css).
+    this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - this.track.head))}px)`);
   }
 
   /** Shows the ready parts of `moment` on the seek bar (only when the list or the length changes),
@@ -916,8 +1012,9 @@ export class Page implements View {
       );
   }
 
-  /** Shows the tooltip of the place under the pointer on the seek bar: its time and its state in
-   * words. Hidden when the pointer is not on the bar, or before the video has a length. */
+  /** Shows the label of the place under the pointer or the finger on the seek bar
+   * (`placeLabel`), above the bar and inside it. Hidden when no pointer is on the bar, or before
+   * the video has a length. The page measures the width of the label only when its text changes. */
   private paintTip(): void {
     const moment = this.moment;
     const at = this.hover;
@@ -925,149 +1022,104 @@ export class Page implements View {
       this.writes.hidden(this.tip, true);
       return;
     }
-    const seconds = at * moment.duration;
-    this.writes.text(this.tip, `${clock(seconds)} · ${placeState(moment, seconds)}`);
-    const half = 40;
+    const text = placeLabel(moment, this.timeline, at * moment.duration);
+    this.writes.text(this.tip, text);
+    this.writes.hidden(this.tip, false);
+    if (this.tipWidth.text !== text) this.tipWidth = { text, width: this.tip.offsetWidth };
+    const half = this.tipWidth.width / 2;
     const x = Math.min(Math.max(at * this.track.width, half), Math.max(half, this.track.width - half));
     this.writes.style(this.tip, "left", `${String(Math.round(x))}px`);
-    this.writes.hidden(this.tip, false);
+  }
+
+  /** The pointer is over the share `share` of the seek bar, from 0 to 1, or not on it (null): the
+   * label shows that place. */
+  hoverAt(share: number | null): void {
+    this.hover = share;
+    this.paintTip();
   }
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
   private nextVideo(): void {
-    const at = this.listed.findIndex((video) => video.id === this.selected);
-    const next = at < 0 ? undefined : this.listed[at + 1];
-    if (next === undefined) {
+    const next = nextOf(
+      this.listed,
+      this.listed.findIndex((video) => video.id === this.selected),
+    );
+    if (next === null) {
       this.nextButton.removeAttribute("data-id");
       this.writes.hidden(this.nextButton, true);
       return;
     }
-    this.nextButton.dataset["id"] = next.id;
-    this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
+    this.nextButton.dataset["id"] = next.video.id;
+    this.nextButton.textContent = next.label;
   }
 
-  /** Shows or hides the loading state in the sidebar while the video list is being loaded. */
+  /** The list of the Videos panel. */
+  private videoList(): HTMLElement {
+    return find(this.videoPanel, ":scope > ol", HTMLElement);
+  }
+
+  /** Shows or hides the loading state in the Videos panel while the video list is being loaded. */
   listing(loading: boolean): void {
-    const nav = find(this.document, "nav", HTMLElement);
-    find(nav, ":scope > .loading", HTMLElement).hidden = !loading;
+    find(this.videoPanel, ".loading", HTMLElement).hidden = !loading;
     if (loading) {
-      find(nav, ":scope > .empty", HTMLElement).hidden = true;
-      find(nav, ":scope > ol", HTMLElement).replaceChildren();
+      this.send({ type: "videos", many: true });
+      find(this.videoPanel, ".empty", HTMLElement).hidden = true;
+      this.videoList().replaceChildren();
     }
   }
 
-  /** The list of videos, in order; a click on one calls `choose` with its name, to play. A click on
-   * the chosen video plays it. Each video shows its number (its place in the list, across the
-   * sections), its title and, under it, its id; a list of one video shows no number. The videos of
-   * a section come under its heading, and a section in a section is indented a little more. */
-  videos(videos: readonly Video[], choose: (name: string, play: boolean) => void): void {
-    const nav = find(this.document, "nav", HTMLElement);
-    find(nav, ":scope > .loading", HTMLElement).hidden = true;
-    find(nav, ":scope > .empty", HTMLElement).hidden = videos.length > 0;
+  /** The list of videos, in order; a click on one calls `onViewerChoice` with its name. Each row
+   * shows its number (its place in the list, across the sections; the chosen one has a "playing"
+   * mark in its place), its title and, under it, its id; a list of one video shows no number. The
+   * videos of a section come under its heading, and a section in a section is indented a little
+   * more. A list of one video has no Videos tab. */
+  videos(videos: readonly Video[]): void {
+    find(this.videoPanel, ".loading", HTMLElement).hidden = true;
+    find(this.videoPanel, ".empty", HTMLElement).hidden = videos.length > 0;
+    this.send({ type: "videos", many: videos.length !== 1 });
     this.listed = videos;
-    const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ""): HTMLElementTagNameMap[K] => {
-      const made = this.document.createElement(tag);
-      if (className !== "") made.className = className;
-      return made;
-    };
-    const buttons = videos.map((video, index) => {
-      const button = element("button");
-      button.dataset["id"] = video.id;
-      if (videos.length > 1) {
-        const number = element("span", "number");
-        number.textContent = `${String(index + 1)}.`;
-        button.append(number, " ");
-      }
-      button.append(video.title);
-      button.classList.toggle("on", video.id === this.selected);
-      return button;
-    });
-    this.select = (button, play) => {
-      this.selected = button.dataset["id"] ?? null;
-      for (const other of buttons) other.classList.toggle("on", other === button);
-      this.playButton.disabled = false;
-      this.seekBar.disabled = false;
-      this.nextVideo();
-      choose(button.dataset["id"] ?? "", play);
-    };
-    for (const button of buttons) {
+    // The rows of the list of a static view too (#1260): here each row is a button.
+    this.videoList().innerHTML = videoRowsHtml(videos, this.selected, null);
+    for (const button of this.videoList().querySelectorAll<HTMLButtonElement>("button.row")) {
       button.addEventListener("click", () => {
         this.onViewerChoice(button.dataset["id"] ?? "");
-        if (button.dataset["id"] === this.selected) this.play();
-        else this.select(button, true);
       });
     }
-    // The items of the list: a video, or a section with its heading and its own list of videos.
-    // A section in a section is a list in its list, so each level is indented a little more.
-    const top = element("ol");
-    /** The open sections, from the root down: the id of each series and its list. */
-    let open: { id: string; list: HTMLOListElement }[] = [];
-    buttons.forEach((button, index) => {
-      const item = element("li");
-      // The id tells two videos with one title apart. It shows under the title, and it is the
-      // description of the button: the name of the button stays its number and its title.
-      const id = element("span", "id");
-      id.setAttribute("aria-hidden", "true");
-      id.id = `video-id-${String(index)}`;
-      id.textContent = button.dataset["id"] ?? "";
-      button.setAttribute("aria-describedby", id.id);
-      button.append(id);
-      item.append(button);
-      const sections = videos[index]?.sections ?? [];
-      // Keep the open sections that this video is in too.
-      let kept = 0;
-      while (kept < open.length && kept < sections.length && open[kept]?.id === sections[kept]?.id) kept += 1;
-      open = open.slice(0, kept);
-      for (const [depth, section] of sections.entries()) {
-        if (depth < kept) continue;
-        const headingId = `section-${String(index)}-${String(depth)}`;
-        const heading = element(depth === 0 ? "h2" : depth === 1 ? "h3" : "h4");
-        heading.id = headingId;
-        heading.textContent = section.title;
-        const list = element("ol");
-        list.setAttribute("aria-labelledby", headingId);
-        const group = element("li", "section");
-        group.append(heading, list);
-        (open.at(-1)?.list ?? top).append(group);
-        open.push({ id: section.id, list });
-      }
-      (open.at(-1)?.list ?? top).append(item);
-    });
-    const items = [...top.children];
-    find(nav, ":scope > ol", HTMLElement).replaceChildren(...items);
     this.nextVideo();
+    this.paintTitle();
   }
 
-  /** Chooses the video `name` of the list, to play or paused at 0:00. */
-  pick(name: string, play: boolean): void {
-    for (const button of find(this.document, "nav", HTMLElement).querySelectorAll(":scope > ol button")) {
-      if (button instanceof HTMLButtonElement && button.dataset["id"] === name) this.select(button, play);
+  /** Shows the video `name` as the chosen one: its row in the list is marked, the controls work,
+   * the title block names it, and "Next" names the video after it. */
+  pick(name: string): void {
+    this.selected = name;
+    for (const button of this.videoList().querySelectorAll("button")) {
+      if (button.dataset["id"] === name) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
     }
+    this.playButton.disabled = false;
+    this.seekBar.disabled = false;
+    if (!this.ui.state.chosen) this.send({ type: "chosen" });
+    this.nextVideo();
+    this.paintTitle();
   }
 
-  /** Connects the controls to `player`. `level` sets the output volume. */
-  wire(player: Player, level: (volume: number) => void): void {
-    const loudness = (): void => {
-      this.level = this.mute.ariaPressed === "true" ? 0 : Number(this.volume.value);
-      level(this.level);
-      if (this.clip) this.clip.media.volume = this.level;
-    };
+  /** Sets the output volume of the sound and of the clip that shows. */
+  private loudness(value: number): void {
+    this.level = value;
+    this.output(value);
+    if (this.clip) this.clip.media.volume = value;
+  }
+
+  /** Connects the controls to `player`. `output` sets the output volume of the sound. */
+  wire(player: Player, output: (level: number) => void): void {
+    this.player = player;
+    this.output = output;
     this.onChapter = (start) => {
       player.chapter(start);
     };
-    this.play = () => {
-      player.play();
-    };
-    const toggle = (): void => {
+    this.playButton.addEventListener("click", () => {
       player.toggle();
-    };
-    this.playButton.addEventListener("click", toggle);
-    this.stage.addEventListener("click", toggle);
-    this.seekBar.addEventListener("pointerdown", () => {
-      this.dragging = true;
-    });
-    this.document.addEventListener("pointerup", () => {
-      this.dragging = false;
     });
     // The bar follows the viewer's drag or key, before the player seeks.
     this.seekBar.addEventListener("input", () => {
@@ -1077,33 +1129,47 @@ export class Page implements View {
     this.seekBar.addEventListener("change", () => {
       player.seek(Number(this.seekBar.value));
     });
-    // The tooltip follows the pointer on the seek bar: the share of the bar under it.
+    // A mouse over the player: the label of the seek bar follows it over the bar. The page reads
+    // the place of the mouse itself, so the label shows from the first move over hidden controls.
+    this.box.addEventListener("pointermove", (event) => {
+      if (isTouch(event)) return;
+      const bar = this.seekBar.getBoundingClientRect();
+      this.hoverAt(event.clientY >= bar.top && event.clientY <= bar.bottom ? this.shareAt(event.clientX) : null);
+    });
+    this.box.addEventListener("pointerleave", (event) => {
+      if (!isTouch(event)) this.hoverAt(null);
+    });
+    // A finger on the seek bar: the label follows it while it is down, and the page seeks when it
+    // goes up. The slider of the browser does not move under a finger.
+    this.seekBar.addEventListener("pointerdown", (event) => {
+      if (!isTouch(event)) return;
+      this.touching = true;
+      this.hoverAt(this.shareAt(event.clientX));
+      this.paintBar(this.hover ?? 0);
+    });
     this.seekBar.addEventListener("pointermove", (event) => {
-      const box = this.seekBar.getBoundingClientRect();
-      this.hover = box.width > 0 ? Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1) : null;
-      this.paintTip();
+      if (!this.touching) return;
+      this.hoverAt(this.shareAt(event.clientX));
+      this.paintBar(this.hover ?? 0);
     });
-    this.seekBar.addEventListener("pointerleave", () => {
-      this.hover = null;
-      this.paintTip();
+    this.seekBar.addEventListener("pointerup", (event) => {
+      if (!this.touching) return;
+      this.touching = false;
+      const at = this.shareAt(event.clientX) ?? 0;
+      this.hoverAt(null);
+      player.seek(at * Number(this.seekBar.max));
     });
-    this.mute.addEventListener("click", () => {
-      this.mute.ariaPressed = this.mute.ariaPressed === "true" ? "false" : "true";
-      loudness();
+    this.seekBar.addEventListener("pointercancel", () => {
+      this.touching = false;
+      this.hoverAt(null);
     });
-    this.captions.addEventListener("click", () => {
-      this.showCaptions(this.captions.ariaPressed === "false");
-    });
-    this.volume.addEventListener("input", () => {
-      this.mute.ariaPressed = "false";
-      loudness();
-    });
-    // A browser that does not allow full screen has no button. In a click, a request that it
-    // allows does not fail.
-    this.fullscreen.hidden = !this.document.fullscreenEnabled;
-    this.fullscreen.addEventListener("click", () => {
-      void (this.document.fullscreenElement ? this.document.exitFullscreen() : this.box.requestFullscreen());
-    });
-    loudness();
+    this.seekBar.addEventListener(
+      "touchstart",
+      (event) => {
+        event.preventDefault();
+      },
+      { passive: false },
+    );
+    this.loudness(level(this.ui.state));
   }
 }

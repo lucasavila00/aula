@@ -1,4 +1,4 @@
-// The cue task of aula's worker pool (`@beff/aula-project/pool`): one cue of the narration, made
+// The cue task of aula's worker pool (`@beff/aula-video/pool`): one cue of the narration, made
 // by the narrator of the worker (one instance of the voice for each worker, loaded on its first
 // cue). The main process splits the narration into cues and joins their results in the order of
 // the script, so the cues of a video are made in parallel. The task runs the same code on the same
@@ -47,7 +47,5 @@ export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Ei
  * worker of a command runs it before the first cue (`Pool.warm`). Each voice needs aula-voice:
  * it is the reference of the word times and the fallback of the page. */
 export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
-  await capabilities.narrator
-    .of("aula-voice")
-    .time(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
+  await capabilities.narrator.of("aula/aula").time(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
 }

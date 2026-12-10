@@ -8,7 +8,7 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Place, Video, VoiceChoice } from "@beff/aula-project";
+import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning, Video, VoiceChoice } from "@beff/aula-video";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 
@@ -32,6 +32,14 @@ export interface BuildClient {
   /** The player's setting of the voice is now `voices`, with the player at `place`: the build makes
    * the video again with the new effective voice. */
   voices(voices: VoiceChoice, place: Place): void;
+  /** The rate of the player's sound, at its first play (`AudioLike.rate`): the build mixes each
+   * chapter at it. */
+  rate(rate: number): void;
+  /** The speed of the player (#1151): the build mixes each chapter at it. */
+  speed(speed: number): void;
+  /** The player's pauses and mix are now `tuning` (#1115), with the player at `place`: the build
+   * makes the video again with them. */
+  tune(tuning: Tuning, place: Place): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -135,12 +143,24 @@ export function buildClient(
       seek: (name, place) => {
         post({ kind: "seek", name, place });
       },
+      playing: (playing) => {
+        post({ kind: "playing", playing });
+      },
     },
     refresh: (place) => {
       post({ kind: "refresh", place });
     },
     voices: (voices, place) => {
       post({ kind: "voices", voices, place });
+    },
+    rate: (rate) => {
+      post({ kind: "rate", rate });
+    },
+    speed: (speed) => {
+      post({ kind: "speed", speed });
+    },
+    tune: (tuning, place) => {
+      post({ kind: "tune", tuning, place });
     },
     stop: () => {
       watcher = null;

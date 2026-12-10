@@ -1,4 +1,4 @@
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { mainThreadTasks, TRACE_CATEGORIES } from "../main-thread.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -38,12 +38,15 @@ test("no long task on the main thread while a video plays, and its drawings and 
   test.setTimeout(4 * 60_000);
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
   await page.goto("/");
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   // During playback the test reads the page only with CSS selectors: a query by role reads the
   // whole tree of the page (the SVG of the pictures too), and that work would count as long tasks
   // of the page.
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The jumps below click the rows of the Chapters tab.
+  await chaptersTab(page);
   await browser.startTracing(page, { categories: TRACE_CATEGORIES });
   // The title card, then into chapter 1.
   await page.waitForTimeout(15_000);

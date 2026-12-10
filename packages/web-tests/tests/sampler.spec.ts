@@ -25,7 +25,7 @@ window.hashes = async (frames) => {
   if (handle < 0) throw new Error("the scene did not load");
   const out = {};
   for (const k of frames) {
-    const words = e.frame(handle, k);
+    const words = e.frame(handle, k, k);
     const commands = new Uint8Array(e.memory.buffer, e.commands_ptr(handle), 4 * words);
     const geometry = new Uint8Array(e.memory.buffer, e.geometry_ptr(handle), 4 * e.geometry_len(handle));
     const both = new Uint8Array(commands.length + geometry.length);

@@ -408,7 +408,7 @@ impl Guest for Component {
         mobject::text(content, settings)
     }
     fn set_fonts(
-        files: Vec<bindings::exports::aula::engine::engine::FontFile>,
+        files: Vec<bindings::exports::aula::engine::engine::LoadedFont>,
         defaults: bindings::exports::aula::engine::engine::FontDefaults,
     ) -> Vec<String> {
         mobject::set_fonts(files, defaults)
@@ -416,8 +416,12 @@ impl Guest for Component {
     fn fonts_id() -> u64 {
         aula_core::fonts::fonts_id()
     }
-    fn font_file_problem(head: Vec<u8>) -> Option<String> {
-        aula_core::fonts::sfnt(&head).err()
+    fn set_ink(ink: String) -> Result<(), Diagnostic> {
+        aula_core::color::set_ink(color("setInk", "ink", &ink)?);
+        Ok(())
+    }
+    fn ink() -> String {
+        hex(aula_core::color::ink())
     }
     fn shape_text(
         content: String,
@@ -759,6 +763,7 @@ impl Guest for Component {
         target: mobject::Borrow<'_>,
         source_keys: Vec<String>,
         target_keys: Vec<String>,
+        key_map: Vec<(String, String)>,
         mismatches: Mismatches,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let (s, t) = (mobject::of(&source), mobject::of(&target));
@@ -778,6 +783,7 @@ impl Guest for Component {
             &t,
             &source_keys,
             &target_keys,
+            &key_map,
             mismatches_of(mismatches),
         )))
     }
@@ -1001,17 +1007,6 @@ impl Guest for Component {
     fn wait() -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::wait())
     }
-    fn settle(anims: Vec<AnimationBorrow<'_>>) -> Result<(), Diagnostic> {
-        run(|| {
-            let mut stage = aula_core::Stage::default();
-            for mut x in take_all("settle", &anims)? {
-                x.0.begin(&mut stage);
-                x.0.interpolate(1.0, &mut stage);
-                x.0.finish(&mut stage);
-            }
-            Ok(())
-        })
-    }
 
     fn constants() -> bindings::exports::aula::engine::engine::EngineConstants {
         mobject::constants()
@@ -1031,7 +1026,7 @@ impl Guest for Component {
         paragraph_pause: f64,
         sentence_pause: f64,
     ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
-        let pauses = aula_project::narration::Pauses {
+        let pauses = aula_video::narration::Pauses {
             paragraphs: paragraph_pause,
             sentences: sentence_pause,
         };
@@ -1048,17 +1043,11 @@ impl Guest for Component {
         text::check(t)
     }
     fn timeline(
-        narration: bindings::exports::aula::engine::engine::Narration,
+        narration: Option<bindings::exports::aula::engine::engine::Narration>,
         t: bindings::aula::engine::types::ChapterText,
         starts: Vec<u32>,
-    ) -> Vec<String> {
+    ) -> Vec<bindings::exports::aula::engine::engine::TimelineRow> {
         text::timeline(narration, t, starts)
-    }
-    fn script_beats(
-        narration: bindings::exports::aula::engine::engine::Narration,
-        t: bindings::aula::engine::types::ChapterText,
-    ) -> Vec<bindings::exports::aula::engine::engine::ScriptBeat> {
-        text::script_beats(narration, t)
     }
     fn video_pace(
         chapters: Vec<bindings::exports::aula::engine::engine::Pace>,

@@ -1,0 +1,334 @@
+// The videos of a tree of files, as the web app runs them: the `index.ts` of its root, a video
+// (`AulaVideo`) or a series (`AulaSeries`), in the order of `videos`. Each load bundles the
+// modules afresh from the files (@beff/aula-bundle), imports the bundle with the caller's
+// `ModulesLike`, and runs the chapters on the engine with the same functions as the CLI.
+
+import * as Engine from "@beff/aula-core";
+import type { Either } from "@beff/aula-core/errors";
+import {
+  chapterNames,
+  definedAt,
+  diagnosticOf,
+  type Host,
+  importUserModule,
+  initG2p,
+  loadEngine,
+  propertyOf,
+  runUserCode,
+} from "@beff/aula-core/run";
+import {
+  type ChapterText,
+  type Diagnostic,
+  type Narration,
+  type NarrationWait,
+  type PlayedEmbed,
+  narrationScript,
+  type ScriptCue,
+} from "@beff/aula-core/text";
+import {
+  type Bundle,
+  type Bundler,
+  bundleWorkspace,
+  type ImportMap,
+  INDEX,
+  linkBundle,
+  NOT_INDEX_HINT,
+  notIndexMessage,
+  type Tree,
+  type WorkspaceBundle,
+} from "@beff/aula-bundle";
+import { error, wrongArgument } from "./diagnostics.ts";
+import type { Pauses, Video } from "./video-types.ts";
+import { viewsOf } from "./views.ts";
+
+/** True for the error of a title, heading or paragraph that is longer than the narrator reads at
+ * one time. */
+const isNarrationLimit = (d: Diagnostic): boolean => d.code === "limit-narration-text";
+/** The files of a workspace: a tree, and its name (the opened zip or folder). */
+export interface WorkspaceFiles extends Tree {
+  name(): Promise<string>;
+}
+
+/** Loads a bundle as a module: its exports, and the URL its stack frames carry (the caller maps
+ * them back through the bundle's source map). */
+export interface ModulesLike {
+  load(bundle: Pick<Bundle, "code" | "map">): Promise<{ url: string; exports: unknown }>;
+}
+
+/** One project of the workspace, as the engine runs it. */
+export interface LocalVideo {
+  /** The id of the video (`AulaVideo({ id })`): its URL. */
+  id: string;
+  /** The file of its `AulaVideo` call, as the host names it (in a workspace: its path from the
+   * root, such as `01-intro/index.ts`). `aula web` finds the video of a changed file with it. */
+  file: string;
+  /** The nested series that hold it, from the root down: the headings of its sections. */
+  sections: readonly Engine.SeriesSection[];
+  title: string;
+  /** True when `AulaVideo({ draft: true })`: a WIP project. Listings omit it unless
+   * `--include-drafts`. */
+  draft: boolean;
+  /** The music of `AulaVideo({ music })`: false, or the seed of its bed. */
+  music: Engine.Music;
+  /** The narrator of the theme of the video: the voice of a run that gives none. */
+  narrator: Engine.Voice;
+  /** The captions of the theme of the video: the video's value of the player's captions setting. */
+  captions: Engine.Theme["captions"];
+  /** The pauses of the theme of the video: the video's value of the player's pauses setting. */
+  pauses: Pauses;
+  /** The mode of the theme of the video (#1214): a forced mode wins over the player's mode setting. */
+  mode: Engine.Theme["mode"];
+  /** The page of the theme of the video (`theme.page`): the accent of the page in each mode. */
+  page: Engine.Theme["page"];
+  /** The background of the picture of the theme of the video: the colour of the player box. */
+  background: Engine.Theme["picture"]["background"];
+  /** Chapter count, the title card included. */
+  chapters: number;
+  /** The title of each chapter: the project title (the title card), then each heading. */
+  titles: string[];
+  /** The name of each chapter: `title`, then the id of each chapter (`chapterNames`). */
+  names: string[];
+  /** `script` after it reads the files that the texts of the chapters ask for (the clips of the
+   * `embed` rows, in the web build), which the engine cannot read at once. It runs `script` once
+   * when no file is missing. A host with synchronous files has none: the build calls `script`. */
+  readScript?(pauses?: Pauses): Promise<Either<Diagnostic[], { script: ScriptCue[][] }>>;
+  /** Reads the files that the moves of chapter `index` ask for (the pictures of `m.Image`: a move
+   * makes them, and `script` runs no move), before `render` draws it. `walk` finds them. A host
+   * with synchronous files has none. */
+  readChapter?(index: number): Promise<void>;
+  /** Runs the moves of chapter `index` with no clock and no frames, so that the host sees the files
+   * that they ask for. `readChapter` calls it. */
+  walk?(index: number): void;
+  /** The narration script of the engine, from the chapters' texts, with the pauses `pauses` (the
+   * pauses of the theme by default); a Left has the diagnostics. */
+  script(pauses?: Pauses): Either<Diagnostic[], { script: ScriptCue[][] }>;
+  /** The text of each chapter (chapter 1 first): its heading and its paragraphs, with their notes;
+   * a Left has the diagnostics. */
+  texts(): Either<Diagnostic[], ChapterText[]>;
+  /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
+  render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
+}
+
+/** A chapter drawn against its narration. */
+interface DrawnChapter {
+  /** The bytes of the scene. */
+  scene: Uint8Array<ArrayBuffer>;
+  /** The waits of the narration, while a move that is longer than its say ends: the audio
+   * gets them (`withWaits`). */
+  waits: NarrationWait[];
+  /** The clips of its `embed` rows that play, in order. */
+  embeds: PlayedEmbed[];
+  /** The background of its theme: the clips of its `embed` rows sit on it. */
+  background: string;
+  /** A warning at each move that the narration waits for 1 second or more. */
+  warnings: Diagnostic[];
+}
+
+/** The name of a frame's file in a workspace: its path from the root, or undefined for a URL. */
+const workspaceName = (file: string): string | undefined => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file);
+
+/** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
+ * the workspace's files (paths from its root), and a frame in any other script (a URL) is glue.
+ * An imported file has its path from the root of the tree too (`assetModule`), and `media` reads
+ * it. There are no other files to look at, so each path is taken as a file. */
+export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Host => ({
+  frames,
+  name: workspaceName,
+  exists: () => true,
+  ...(media ? { media } : {}),
+});
+
+/** The videos of a workspace, in the order of its series, and its title: the title of the root
+ * series, or of the video. */
+export interface LoadedWorkspace {
+  title: string;
+  projects: LocalVideo[];
+}
+
+/** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links
+ * the canonical external specifiers to `player`, imports the module through `modules`, and runs
+ * the projects on the engine. `engineLoaded` is called once the engine WebAssembly is ready. */
+export async function loadBuiltVideos(
+  bundled: WorkspaceBundle,
+  host: Host,
+  modules: ModulesLike,
+  player: ImportMap,
+  engineLoaded?: () => void,
+): Promise<Either<Diagnostic[], LoadedWorkspace>> {
+  await loadEngine();
+  await initG2p();
+  engineLoaded?.();
+  const code = linkBundle(bundled.code, player);
+  const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
+  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, INDEX, host)] };
+  const exported = propertyOf(loaded.right.exports, "default");
+  if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported)) {
+    return {
+      _tag: "Left",
+      left: [
+        error(notIndexMessage(INDEX), {
+          code: "not-index",
+          location: { file: INDEX, line: 1, col: 0 },
+          hint: NOT_INDEX_HINT,
+        }),
+      ],
+    };
+  }
+  const listed = runUserCode(() => Engine.seriesVideos(exported));
+  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };
+  const tree = listed.right;
+  const projects = tree.videos.map((video) => localProject(video.sections, video.video, host));
+  return { _tag: "Right", right: { title: tree.title, projects } };
+}
+
+/** Bundles `files` with `bundler` into a `WorkspaceBundle` and loads its projects on the engine,
+ * running `loadEngine` in parallel with bundling. `engineLoaded` is called when the engine is
+ * loaded, before the projects run. */
+export async function loadVideos(
+  files: WorkspaceFiles,
+  host: Host,
+  modules: ModulesLike,
+  bundler: Bundler,
+  player: ImportMap,
+  engineLoaded?: () => void,
+): Promise<Either<Diagnostic[], LoadedWorkspace>> {
+  const root = await files.name();
+  const [bundled] = await Promise.all([
+    bundleWorkspace(bundler, files, root),
+    loadEngine().then(async () => {
+      await initG2p();
+      engineLoaded?.();
+    }),
+  ]);
+  if (bundled._tag === "Left") return bundled;
+  return loadBuiltVideos(bundled.right.bundle, host, modules, player);
+}
+
+/** The entry of `project` in the list of videos: its id, its title, its sections and its views. */
+export const listedVideo = ({ id, title, sections, page }: LocalVideo): Video => ({
+  id,
+  title,
+  sections: [...sections],
+  views: viewsOf(page),
+});
+
+/** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
+export function listedProjects(
+  projects: readonly LocalVideo[],
+  options: { includeDrafts?: boolean } = {},
+): LocalVideo[] {
+  if (options.includeDrafts) return [...projects];
+  return projects.filter((project) => !project.draft);
+}
+
+/** One line when a draft video is left out without `--include-drafts`. `name` is its id. */
+export function draftSkipMessage(name: string): string {
+  return `skipping ${name} because it is a draft (pass --include-drafts to check it)`;
+}
+
+/** One video, run on the engine, on `host`, under the headings `sections`. */
+export function localProject(
+  sections: readonly Engine.SeriesSection[],
+  definition: Engine.AulaVideo,
+  host: Host,
+): LocalVideo {
+  const count = definition.chapters.length + 1;
+  /** The run of each chapter that the engine reads, or the diagnostics of the first that it
+   * cannot read. */
+  const reads = (): Either<Diagnostic[], { value: ChapterText; diagnostics: Diagnostic[] }[]> => {
+    const runs: { value: ChapterText; diagnostics: Diagnostic[] }[] = [];
+    for (const i of definition.chapters.keys()) {
+      const { value, diagnostics } = Engine.readChapter(definition, i + 1, { host });
+      if (value === undefined) return { _tag: "Left", left: diagnostics };
+      runs.push({ value, diagnostics });
+    }
+    return { _tag: "Right", right: runs };
+  };
+  return {
+    id: definition.id,
+    file: definedAt(definition, host).file,
+    sections,
+    title: definition.title,
+    draft: definition.draft,
+    music: definition.music,
+    narrator: definition.theme.narration.narrator,
+    captions: definition.theme.captions,
+    pauses: {
+      paragraphPauseSeconds: definition.theme.narration.paragraphPauseSeconds,
+      sentencePauseSeconds: definition.theme.narration.sentencePauseSeconds,
+    },
+    mode: definition.theme.mode,
+    page: definition.theme.page,
+    background: definition.theme.picture.background,
+    chapters: count,
+    titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
+    names: chapterNames(definition),
+    texts: () => {
+      const read = reads();
+      return read._tag === "Left" ? read : { _tag: "Right", right: read.right.map((run) => run.value) };
+    },
+    script: (pauses) => {
+      // A text that the narrator cannot read (`limit-narration-text`) stops the script here,
+      // at its place: the narrator would fail on it with no place.
+      const limits = Engine.checkTitle(definition, { host }).filter(isNarrationLimit);
+      if (limits.length > 0) return { _tag: "Left", left: limits };
+      const read = reads();
+      if (read._tag === "Left") return read;
+      for (const run of read.right) {
+        const over = run.diagnostics.filter(isNarrationLimit);
+        if (over.length > 0) return { _tag: "Left", left: over };
+      }
+      const chapters = read.right.map((run) => run.value);
+      const { theme } = definition;
+      const narration = pauses === undefined ? theme.narration : { ...theme.narration, ...pauses };
+      const script = narrationScript({ titleParts: definition.titleParts, theme: { narration } }, chapters);
+      return { _tag: "Right", right: { script } };
+    },
+    walk: (index) => {
+      Engine.checkChapter(definition, index, { host });
+    },
+    render: (index, narration) => {
+      const run = Engine.renderChapter(definition, index, { host, narration });
+      if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
+      const { scene, waits, embeds, diagnostics } = run.value;
+      return {
+        _tag: "Right",
+        right: {
+          scene: new Uint8Array(scene),
+          waits,
+          embeds,
+          background: definition.theme.picture.background,
+          warnings: diagnostics,
+        },
+      };
+    },
+  };
+}
+
+/** The video of a command that needs one (`preview`, `export`, `timeline`) from the
+ * videos of the `index.ts` of `folder`, in order, with their drafts: `video` (`--video <id>`)
+ * names it. A video alone needs no `--video`; a series does. A draft needs `includeDrafts`. */
+export function oneVideo<T extends { id: string; draft: boolean }>(
+  videos: readonly T[],
+  options: { command: string; folder: string; series: boolean; video: string | undefined; includeDrafts: boolean },
+): T {
+  const { command, folder, series, video, includeDrafts } = options;
+  const listed = videos.filter((each) => includeDrafts || !each.draft);
+  const ids = `the ids of the videos: ${listed.map((each) => each.id).join(", ") || "none"}`;
+  if (video === undefined) {
+    const [only] = videos;
+    if (!series && only !== undefined) {
+      if (only.draft && !includeDrafts) {
+        throw wrongArgument(`aula ${command}: ${only.id} is a draft`, "pass --include-drafts to run a draft");
+      }
+      return only;
+    }
+    throw wrongArgument(`aula ${command} needs one video: ${folder}/${INDEX} is a series; give --video <id>`, ids);
+  }
+  const found = videos.find((each) => each.id === video);
+  if (found === undefined) throw wrongArgument(`aula ${command}: ${folder}/${INDEX} has no video ${video}`, ids);
+  if (found.draft && !includeDrafts) {
+    throw wrongArgument(`aula ${command}: ${video} is a draft`, "pass --include-drafts to run a draft");
+  }
+  return found;
+}

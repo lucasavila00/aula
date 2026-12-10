@@ -1,15 +1,16 @@
-// The engine's pure text rules (crates/aula-project): script, narration script, check,
-// timeline, script beats, narration estimate, and the one diagnostic text format.
+// The engine's pure text rules (crates/aula-video): script, narration script, check,
+// timeline rows, narration estimate, and the one diagnostic text format.
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
+import type { Theme } from "./theme.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
   Narration,
   Pace,
   SayPart,
-  ScriptBeat,
   ScriptCue,
   SpokenCue,
+  TimelineRow,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
 
@@ -36,15 +37,26 @@ export type {
   PaceStretch,
   PlayedEmbed,
   SayPart,
-  ScriptBeat,
-  ScriptBeatKind,
+  RowClip,
+  RowKind,
   ScriptCue,
   SpokenCue,
+  TimelineRow,
   UnclearKind,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
-export type { Theme } from "./theme.ts";
+export type { Theme, ThemePart } from "./theme.ts";
 export type { Lexicon } from "./lexicon.ts";
+
+// The engine's margins of a speech (`engine.constants()`), as values here, so a voice paces its
+// speech without the engine. `constants.test.ts` checks that they are the engine's.
+/** Seconds of a voice's audio that each sentence of a speech keeps before its first sound (the
+ * first 10 ms frame above -40 dBFS), so a soft onset is not cut (#1075). Silence fills it where
+ * the audio is shorter. */
+export const LEAD_MARGIN = 0.15;
+/** Seconds of a voice's audio that each sentence of a speech keeps after its last sound, so the
+ * decay of the last sound is not cut (#1075). */
+export const TRAIL_MARGIN = 0.2;
 
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */
@@ -53,30 +65,26 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
 }
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
- * each chapter (its heading and paragraphs). `project` is the project (`defineProject`), or its
- * title, the parts of its title, its lexicon and its pauses. The spoken text of the title has the
- * readings of its `pronounce` words and of the project lexicon, as each `say` of `texts` has;
- * without `titleParts`, the title is one plain part. The spoken text of each heading is the
- * `headingSpoken` of its chapter text. The pause after each paragraph is
- * `pauseBetweenParagraphsSeconds`, and each cue has `pauseBetweenSentencesSeconds` as its
+ * each chapter (its heading and paragraphs). `project` is the project (`AulaVideo`), or the
+ * parts of its title and the narration of its theme. The spoken text of the title has the
+ * readings of its `pronounce` words and of the lexicon of the theme, as each `say` of `texts`
+ * has. The spoken text of each heading is the `headingSpoken` of its chapter text. The pause
+ * after each paragraph is `paragraphPauseSeconds`, and each cue has `sentencePauseSeconds` as its
  * `sentencePause`. The CLI and the browser make the script with this call. */
 export function narrationScript(
   project: {
-    readonly title: string;
-    readonly titleParts?: readonly SayPart[];
-    readonly lexicon?: Lexicon;
-    readonly pauseBetweenParagraphsSeconds: number;
-    readonly pauseBetweenSentencesSeconds: number;
+    readonly titleParts: readonly SayPart[];
+    readonly theme: { readonly narration: Theme["narration"] };
   },
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
-  const title = project.titleParts ?? [{ text: project.title }];
+  const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
   return engine.narrationScript(
-    [...title],
-    lexiconEntries(project.lexicon ?? {}),
+    [...project.titleParts],
+    lexiconEntries(lexicon),
     [...texts],
-    project.pauseBetweenParagraphsSeconds,
-    project.pauseBetweenSentencesSeconds,
+    paragraphPauseSeconds,
+    sentencePauseSeconds,
   );
 }
 
@@ -97,18 +105,17 @@ export function check(text: ChapterText): Diagnostic[] {
   return engine.check(text);
 }
 
-/** Each say and move of a chapter with its line and second, on `narration`: the narration on
- * the clock of the picture (`ChapterRun.narration`), so the waits are in it. `moves` is the
- * frame where each move started in the drawing (`ChapterRun.moves`); a move that is not in it
- * gets the second of its say. */
-export function timeline(narration: Narration, text: ChapterText, moves: readonly number[]): string[] {
+/** The rows of a chapter: each paragraph, say, move and embed, in order, with its line and, with
+ * a `narration`, its second. `narration` is the narration on the clock of the picture
+ * (`ChapterRun.narration`), so the waits are in it. `moves` is the frame where each move started
+ * in the drawing (`ChapterRun.moves`); a move that is not in it gets the second of its say. With
+ * no narration (an error stopped the clock), every row is there with no second. */
+export function timeline(
+  narration: Narration | undefined,
+  text: ChapterText,
+  moves: readonly number[] = [],
+): TimelineRow[] {
   return engine.timeline(narration, text, new Uint32Array(moves));
-}
-
-/** The review beats of a chapter: each say and each embed, with the notes of its moves.
- * Times use the same engine clock as `timeline`. */
-export function scriptBeats(narration: Narration, text: ChapterText): ScriptBeat[] {
-  return engine.scriptBeats(narration, text);
 }
 
 /** The frame where each paragraph of a chapter starts (its cue start), in order, up to the
@@ -141,8 +148,8 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
   return engine.paragraphAt(text, line);
 }
 
-/** The phonemes of English text as Kokoro's British voices read it: the project lexicon
- * `lexicon` (`defineProject({ lexicon })`), aula's pronunciation lexicon, then misaki 0.9.4's
+/** The phonemes of English text as Kokoro's British voices read it: the video lexicon
+ * `lexicon` (`theme.narration.lexicon`), aula's pronunciation lexicon, then misaki 0.9.4's
  * British G2P (crates/aula-g2p), with eSpeak NG for the words that its dictionaries do not
  * have. The same on every run, in Node and in the browser. Test a reading of the project
  * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.
@@ -169,7 +176,7 @@ export function phonemizeWithUnknowns(text: string, lexicon: Lexicon = {}): { ph
  * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
  * reading (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when no
  * dictionary has it, so eSpeak NG guesses it: `reading` is the phonemes of the word alone. A
- * word that `pronounce` or the project lexicon decides is never in the list. `aula check` gives
+ * word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
  * a note for each word. */
 export function unclearWords(given: readonly string[]): UnclearWord[] {
   return engine.unclearWords([...given]);

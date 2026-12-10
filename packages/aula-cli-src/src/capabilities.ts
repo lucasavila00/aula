@@ -7,36 +7,46 @@ import type { Writable } from "node:stream";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { PinnedFile, StemFile } from "@beff/aula-narration";
-import type { Narrators } from "@beff/aula-narration/node";
-import type { TileGroup } from "@beff/aula-project";
-import type { FsCapability } from "@beff/aula-project/node";
+import type { CueTimes, Narrators } from "@beff/aula-narration/node";
+import type { PicturePage } from "@beff/aula-video";
+import type { FsCapability } from "@beff/aula-video/node";
 
-/** The file operations the tools use (@beff/aula-project defines them, so the core and the CLI
+/** The file operations the tools use (@beff/aula-video defines them, so the core and the CLI
  * take the same capability). */
-export type { FsCapability } from "@beff/aula-project/node";
+export type { FsCapability } from "@beff/aula-video/node";
 
-/** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then. */
+/** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
+ * `pause()` a promise that settles after the event loop ran (`setImmediate`): the long work of the
+ * main thread pauses so that the worker pool can answer its workers. */
 interface ClockLike {
   now(): number;
   timeout(seconds: number): AbortSignal;
+  pause: () => Promise<void>;
 }
 export type ClockCapability = Capability<"clock", ClockLike>;
 
-/** Watches the files of `folder` (`node:fs` `watch`): calls `changed` each time a file changes. */
-type WatchLike = (folder: string, changed: () => void) => { close(): void };
+/** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the path of the file each
+ * time a file changes, or with `folder` when the change has no file name. */
+type WatchLike = (folder: string, changed: (path: string) => void) => { close(): void };
 export type WatchCapability = Capability<"watch", WatchLike>;
 
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
 /** Starts a worker thread (`new Worker`): the Node transport of the worker pool. */
 export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
+/** The free memory of the machine now, in bytes (`os.freemem`): the pool reads it before it starts
+ * workers (#1221). */
+export type FreeMemoryCapability = Capability<"freeMemory", () => number>;
+/** Calls `then` after `seconds` (`setTimeout`), unless it is disposed first: the ticks of the pool's
+ * wait for memory (#1221). */
+export type TimerCapability = Capability<"timer", (seconds: number, then: () => void) => Disposable>;
 
-/** One chapter job of the renderer: its scene file, the folder of its pictures, and the picture
- * folders in it (`pictureGroups` of @beff/aula-project). */
+/** One job of the renderer: one contact sheet of a chapter (`picturePages` of @beff/aula-video),
+ * with its scene file and the folder of the pictures of the chapter. */
 export interface Pictures {
   scene: string;
   out: string;
-  groups: readonly TileGroup[];
+  page: PicturePage;
 }
 
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the second of the
@@ -51,10 +61,10 @@ export interface Clip {
 /** The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG
  * files, or as a video. */
 export interface RenderLike {
-  /** Writes the review pictures of one chapter from its scene file, which it reads one time:
-   * `<out>/<folder>/<name>.png` at the frame of each tile of each group, and the contact sheets
-   * `sheet-NN.png` of each folder. Returns the sheet paths. */
-  pictures(job: Pictures): Promise<string[]>;
+  /** Writes the review pictures of one page of a chapter from its scene file:
+   * `<out>/<folder>/<name>.png` at the frame of each tile, and the contact sheet
+   * `<out>/<folder>/<sheet>` that tiles them. Returns the sheet path. */
+  pictures(job: Pictures): Promise<string>;
   /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 60 fps
    * (`ffmpeg`). */
   clip(job: Clip): Promise<void>;
@@ -64,6 +74,15 @@ export type RenderCapability = Capability<"render", RenderLike>;
 /** The narrators of each voice (src/aula-voice.ts): a command asks for the narrator of its
  * project's voice. */
 export type NarratorCapability = Capability<"narrator", Narrators>;
+
+/** The result of timing a cue, kept between runs of one aula install (`keptCueTimes` of
+ * @beff/aula-narration/node): `cli.ts` gives it, and a source checkout keeps nothing. */
+export type CueTimesCapability = Capability<"cueTimes", CueTimes>;
+
+/** The narrators of a new cue group (`group` of src/aula-voice.ts): a cue that fails stops only
+ * the cues of its group. The series check gives one group to each video, so a failed cue fails
+ * only its video. */
+export type CueGroupCapability = Capability<"cueGroup", () => Narrators>;
 
 /** The samples of stem files of the pinned music library (src/aula-voice.ts): from the model
  * cache. The first call downloads each file and checks its SHA-256. */

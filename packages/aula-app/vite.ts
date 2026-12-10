@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
@@ -17,7 +18,9 @@ import {
   MUSIC_HOST,
   PHONON_HOST,
 } from "@beff/aula-narration";
+import { BROWSER_TARGETS, BROWSERS } from "@beff/aula-bundle/browsers";
 import tailwindcss from "@tailwindcss/vite";
+import compat from "core-js-compat";
 import type { Plugin, UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
@@ -80,7 +83,7 @@ function splash(): Plugin {
 
 /** The default WebAssembly file of each build of `phonon-tts` (#934): its `init` loads
  * `phonon_tts_bg.wasm` (no SIMD) when it gets no module. The app always gives the SIMD file
- * (src/pool/phonon-runtime.ts), so the default is never loaded. Vite emits each file that a
+ * (the page compiles it, src/pool/phonon-wasm.ts), so the default is never loaded. Vite emits each file that a
  * `new URL(…, import.meta.url)` names: the plugin removes that one name, so the build and the
  * CLI package do not carry two files of 5 MB that no page loads. A new runtime without the name
  * stops the build. */
@@ -93,6 +96,27 @@ function phononSimdOnly(): Plugin {
       if (!/phonon-tts\/wasm(-threads)?\/phonon_tts\.js$/.test(id)) return null;
       if (!code.includes(DEFAULT)) this.error(`${id} has no default WebAssembly file: check the plugin`);
       return code.replace(DEFAULT, `(() => { throw new Error("aula gives phonon-tts its SIMD file"); })()`);
+    },
+  };
+}
+
+/** The module `virtual:polyfills`: an import of each core-js module of the language (`es.*`) that a
+ * supported browser needs (`BROWSERS`, #1051), as Babel's `useBuiltIns: "entry"` does. It has no
+ * module of the web APIs (`web.*`): they replace the browser's own (`structuredClone`), and they
+ * stop the audio worklet. The first import of each realm's
+ * entry (the page, the worker of the pool, the audio worklet) is this module, so the polyfills,
+ * `Symbol.dispose` with them (#1047), are there before the app's code runs. */
+function polyfills(): Plugin {
+  const ID = "virtual:polyfills";
+  return {
+    name: "aula-polyfills",
+    resolveId: (id) => (id === ID ? `\0${ID}` : null),
+    load(id) {
+      if (id !== `\0${ID}`) return null;
+      // By path: the module has no folder, so a bare `core-js` resolves from no package.
+      const modules = join(dirname(createRequire(import.meta.url).resolve("core-js/package.json")), "modules");
+      const { list } = compat({ targets: BROWSERS, modules: [/^es\./] });
+      return list.map((name) => `import ${JSON.stringify(join(modules, `${name}.js`))};`).join("\n");
     },
   };
 }
@@ -174,13 +198,15 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
     },
-    plugins: [tailwindcss(), splash(), isolationWorker(), phononSimdOnly(), buildFolder()],
+    plugins: [tailwindcss(), splash(), polyfills(), isolationWorker(), phononSimdOnly(), buildFolder()],
     // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
-    worker: { format: "es", plugins: () => [phononSimdOnly()] },
+    worker: { format: "es", plugins: () => [polyfills(), phononSimdOnly()] },
     build: {
       outDir: options.outDir,
       emptyOutDir: true,
-      target: "es2024",
+      // The syntax of each bundle (the page, the workers, the worklet, the service worker) is
+      // lowered to the supported browsers (#1051).
+      target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
       modulePreload: {
         polyfill: false,
