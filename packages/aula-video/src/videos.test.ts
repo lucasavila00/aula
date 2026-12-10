@@ -103,6 +103,7 @@ function setup(
   const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
   const project = (name: string, cues: () => ScriptCue[][], section?: string): LocalVideo => ({
     id: name,
+    file: `${name}/index.ts`,
     sections: section === undefined ? [] : [{ id: section.toLowerCase(), title: section }],
     title: name,
     draft: false,
