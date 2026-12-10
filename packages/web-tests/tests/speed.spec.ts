@@ -129,8 +129,28 @@ const pitches = (page: Page, from: number, to: number): Promise<number[]> =>
     { start: from, stop: to },
   );
 
-/** The position of the video: the value of the seek bar, in seconds. */
-const position = async (page: Page): Promise<number> => Number(await page.locator(".seek").inputValue());
+/** The position of the video and the audio clock at one moment: the first frame where the value
+ * of the seek bar changes. While the video plays, the page writes that value only when the whole
+ * second of the time changes (view.ts), so between two writes it is up to 1 s of video old. At
+ * the frame of a write it is the position at that frame, and the clock is read in the same frame
+ * (or the next one, the same way at each call: the order of the two frame callbacks does not
+ * change), so the two numbers are of one moment. */
+const moment = (page: Page): Promise<{ at: number; clock: number }> =>
+  page.evaluate(async () => {
+    const seek = document.querySelector<HTMLInputElement>(".seek");
+    if (!seek) throw new Error("no seek bar");
+    const old = seek.value;
+    const changed = (): Promise<void> =>
+      new Promise((resolve) => {
+        const frame = (): void => {
+          if (seek.value === old) requestAnimationFrame(frame);
+          else resolve();
+        };
+        requestAnimationFrame(frame);
+      });
+    await changed();
+    return { at: Number(seek.value), clock: window.audioClock() };
+  });
 
 test("the Speed row of the settings menu: 2× is kept, and the video plays 2 seconds a second with the pitch of the voice", async ({
   page,
@@ -167,9 +187,9 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
     // The build has made the sound of the next minutes at 2×: the player does not wait for it.
     await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-    const before = { at: await position(page), clock: await page.evaluate(() => window.audioClock()) };
+    const before = await moment(page);
     await page.waitForTimeout(3_000);
-    const after = { at: await position(page), clock: await page.evaluate(() => window.audioClock()) };
+    const after = await moment(page);
     await expect(main).toHaveAttribute("data-playback", "playing");
     const ratio = (after.at - before.at) / (after.clock - before.clock);
     expect(
