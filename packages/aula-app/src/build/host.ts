@@ -211,6 +211,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       speed: state.speed,
       theme: state.theme,
       speeches: state.speeches,
+      texts: state.texts,
     };
     env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);
   };

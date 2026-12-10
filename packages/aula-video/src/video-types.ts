@@ -6,9 +6,9 @@ import type { Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic, ScriptCue } from "@beff/aula-core/text";
 import type { SeriesSection, Theme, Voice } from "@beff/aula-core";
-import type { MusicMix, Speech, StemFile, Subtitle } from "@beff/aula-narration";
+import type { CaptionText, MusicMix, Speech, StemFile, Subtitle } from "@beff/aula-narration";
 
-export type { Subtitle };
+export type { CaptionText, Subtitle };
 
 /** One video the page lists: a project. */
 export interface Video {
@@ -124,6 +124,10 @@ export interface BuildState {
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];
+  /** The caption blocks of each chapter, by index, from its text: there for every chapter as soon
+   * as the project is read, drawn or not. A drawn chapter's `captions` have the same text and
+   * words, with times. */
+  texts: CaptionText[][];
   /** Each drawn chapter, by index; undefined before it is drawn. */
   chapters: (BuiltChapter | undefined)[];
   /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of

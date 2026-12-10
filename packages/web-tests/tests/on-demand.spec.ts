@@ -32,7 +32,20 @@ test("the build makes about 180 s after the position, stops while the position d
   await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await press(page.getByRole("button", { name: "Pause" }).first());
+  // The Transcript tab before the first sound (#1252): the heading of each chapter, and the rows of
+  // the chapters that are not narrated are grey, with no times.
+  await page.getByRole("tab", { name: "Transcript" }).click();
+  const chapters = page.getByRole("list", { name: "Chapters" }).locator("li");
+  await expect(chapters.first()).toBeAttached();
+  const transcript = page.locator(".transcript");
+  await expect(transcript.locator("h3")).toHaveCount(await chapters.count());
+  await expect(transcript.locator(".cue.untimed").first()).toBeAttached();
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  // The first chapter is drawn: its rows have times. A far chapter is not narrated yet.
+  const first = transcript.locator("section").first();
+  await expect(first.locator(".cue.untimed")).toHaveCount(0);
+  await expect(first.locator(".cue .at").first()).toBeVisible();
+  await expect(transcript.locator(".cue.untimed").first()).toBeAttached();
   const start = Number(await seek.inputValue());
   const duration = Number(await seek.getAttribute("max"));
   const made = sum();
