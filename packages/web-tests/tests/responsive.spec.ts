@@ -129,6 +129,29 @@ async function fillsViewport(page: Page): Promise<void> {
   expect(Math.abs(panel.y + panel.height - height)).toBeLessThanOrEqual(1);
 }
 
+/** True when the one element of the shown panel that matches `selector` (the current block or
+ * chapter) is inside the panel, to half a pixel, and the panel scrolled to it (`scrolled`). One
+ * read in the page: during play the app makes the rows of the transcript and of the chapters again
+ * when the build adds a chapter, so a row found in one read can be gone in the next. */
+const currentInView = (page: Page, selector: string, scrolled: boolean): Promise<boolean> =>
+  shownPanel(page).evaluate(
+    (panel, [match, mustScroll]) => {
+      const rows = panel.querySelectorAll(match);
+      const row = rows[0];
+      if (rows.length !== 1 || !row || (mustScroll && panel.scrollTop <= 0)) return false;
+      const inner = row.getBoundingClientRect();
+      const outer = panel.getBoundingClientRect();
+      return (
+        inner.width > 0 &&
+        inner.top >= outer.top - 0.5 &&
+        inner.left >= outer.left - 0.5 &&
+        inner.bottom <= outer.bottom + 0.5 &&
+        inner.right <= outer.right + 0.5
+      );
+    },
+    [selector, scrolled] as const,
+  );
+
 /** Plays from the last block of the transcript (its panel does not show), then checks that the
  * Transcript tab shows the current block, and the Chapters tab the current chapter, with no scroll by the
  * user and no scroll of the page; then pauses. */
@@ -140,19 +163,17 @@ async function showsCurrent(page: Page, press: (target: Locator) => Promise<void
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const scrollY = await page.evaluate(() => window.scrollY);
   await press(page.getByRole("tab", { name: "Transcript" }));
+  await expect(shownPanel(page)).toHaveId("panel-transcript");
   // During play the current block changes, and between two blocks (or in a chapter that is not
-  // drawn yet) no block is current: the check waits for a current block in view.
-  const current = page.locator(".transcript .cue[aria-current=true]");
-  const shown = async (): Promise<boolean> =>
-    (await current.count()) === 1 && inside(await box(current), await box(shownPanel(page)));
-  await expect.poll(shown, { timeout: 15_000 }).toBe(true);
-  // The block is under the first screen of the transcript: the panel scrolled to it.
-  expect(await shownPanel(page).evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0);
+  // drawn yet) no block is current: the check waits for a current block in view. The block is
+  // under the first screen of the transcript: the panel scrolled to it.
+  const block = (): Promise<boolean> => currentInView(page, ".cue[aria-current=true]", true);
+  await expect.poll(block, { timeout: 15_000 }).toBe(true);
   await page.waitForTimeout(1_500);
-  await expect.poll(shown, { message: "the current block in view during play", timeout: 15_000 }).toBe(true);
+  await expect.poll(block, { message: "the current block in view during play", timeout: 15_000 }).toBe(true);
   await press(page.getByRole("tab", { name: "Chapters" }));
-  const row = page.locator(".chapters button[aria-current=true]");
-  await expect.poll(async () => inside(await box(row), await box(shownPanel(page)))).toBe(true);
+  await expect(shownPanel(page)).toHaveId("panel-chapters");
+  await expect.poll(() => currentInView(page, "button[aria-current=true]", false)).toBe(true);
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
   // The controls may have hidden during play: a click event on the play button of the bar.
   await page.locator("main .controls button.play").dispatchEvent("click");
