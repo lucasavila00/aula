@@ -33,7 +33,7 @@ const EXAMPLE = "examples/video-lexicon";
 async function cli(): Promise<ScriptCue[][]> {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const project = await loadVideo(capabilities, ROOT, path.join(ROOT, EXAMPLE));
-  const checked = checkProject(project, host(capabilities, ROOT), null);
+  const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(project, checked.texts);
 }

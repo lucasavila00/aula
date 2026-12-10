@@ -16,7 +16,8 @@ import {
 } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check } from "./commands.ts";
 import project from "./fixtures/held-picture/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -48,7 +49,8 @@ test("held-picture-speech gives the seconds of the narrator's word times", async
   expect(seconds).toBeGreaterThan(14);
 
   const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
     narrator: oneNarrator({

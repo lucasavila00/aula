@@ -4,8 +4,14 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
-import { fault } from "@beff/aula-core/errors";
-import { AULA_VOICE_WEIGHTS, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
+import { type Either, fault } from "@beff/aula-core/errors";
+import {
+  AULA_VOICE_WEIGHTS,
+  type PinnedFile,
+  type StemFile,
+  type TextCue,
+  type VoiceDownload,
+} from "@beff/aula-narration";
 import {
   type Narrator,
   type Narrators,
@@ -90,18 +96,20 @@ export function pooledNarrators(
   cache: string,
 ): PooledNarrators {
   const given = options(capabilities, fetch, cache);
-  const got = new Map<Voice, Promise<void>>();
-  const files = (voice: Voice): Promise<void> => {
-    const kept =
-      got.get(voice) ??
-      voiceFiles(capabilities, given, voice).then((result) => {
-        if (result._tag === "Left") {
-          const { url, reason } = result.left;
-          fault(`cannot download ${url}: ${reason}`, "run the command again; if it fails again, report it");
-        }
-      });
+  // The files of each voice, checked once: `files` (`projectNarrator`) and each cue wait for the
+  // same check, which reads and hashes the weight file.
+  const got = new Map<Voice, Promise<Either<VoiceDownload, void>>>();
+  const checked = (voice: Voice): Promise<Either<VoiceDownload, void>> => {
+    const kept = got.get(voice) ?? voiceFiles(capabilities, given, voice);
     got.set(voice, kept);
     return kept;
+  };
+  const files = async (voice: Voice): Promise<void> => {
+    const result = await checked(voice);
+    if (result._tag === "Left") {
+      const { url, reason } = result.left;
+      fault(`cannot download ${url}: ${reason}`, "run the command again; if it fails again, report it");
+    }
   };
   /** The narrators whose cues are one new group. */
   const grouped = (): Narrators => {
@@ -127,7 +135,7 @@ export function pooledNarrators(
         time: (words, text) => run(TIME, voice, words, text),
         tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
       }),
-      files: (voice) => voiceFiles(capabilities, given, voice),
+      files: checked,
     };
   };
   return {

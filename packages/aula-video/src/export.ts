@@ -16,15 +16,15 @@ import {
   withWaits,
 } from "@beff/aula-narration";
 import { openMoves } from "./chapters.ts";
-import { checkProject, type Checked } from "./check.ts";
+import { checkProject, type Checked, type Pause } from "./check.ts";
 import { error } from "./diagnostics.ts";
 
 export type { Subtitle };
 
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */
-export function exportCheck(project: AulaVideo, host: Host): Checked {
-  const checked = checkProject(project, host, null);
+export async function exportCheck(project: AulaVideo, host: Host, pause: Pause): Promise<Checked> {
+  const checked = await checkProject(project, host, null, pause);
   const open = checked.texts.flatMap((t) =>
     openMoves(t).map((m) =>
       error(`show: the move "${m.note}" has no animation yet`, {

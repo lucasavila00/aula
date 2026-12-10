@@ -15,12 +15,14 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type {
+  ClockCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
 } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check, preview, timeline } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { host, loadVideo } from "./video.ts";
@@ -31,7 +33,8 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** `aula check` on the fixture project, whose chapter 2 does not load: its result and output. */
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),
@@ -104,8 +107,9 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const out: string[] = [];
   const timed: string[] = [];
   const capabilities = Capabilities.create<
-    EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
   >({
+    clock: stillClock,
     env: { variables: {}, temp: work, parallelism: 2 },
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
@@ -133,7 +137,8 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 
   const timelineOut: string[] = [];
   const timelineTimed: string[] = [];
-  const timelineCaps = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const timelineCaps = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: oneNarrator(realPipelineNarrator(timelineTimed)),
     log: {
@@ -152,7 +157,8 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 
 test("timeline of the whole video prints the chapter that does not load with its error, and no rows", async () => {
   const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: oneNarrator(realPipelineNarrator([])),
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
@@ -210,8 +216,9 @@ test("parallel previews of separate chapters on one project succeed while a thir
     const out: string[] = [];
     const timed: string[] = [];
     const capabilities = Capabilities.create<
-      EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+      ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
     >({
+      clock: stillClock,
       env: { variables: {}, temp: work, parallelism: 2 },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
@@ -290,7 +297,8 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   });
   const project = AulaVideo({ id: "silent", music: false, title: "Silent", theme, chapters: [silent] });
   const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: oneNarrator(realPipelineNarrator([])),
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },

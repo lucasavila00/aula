@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -17,7 +18,8 @@ const FIXTURE = "packages/aula-cli-src/src/fixtures/notes";
 /** `aula check` on the fixture project: its result and its output. */
 async function checkNotes(only: readonly string[], json = false): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),

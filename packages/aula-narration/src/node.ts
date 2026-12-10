@@ -85,7 +85,9 @@ async function download(
   hash: string,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
   if (capabilities.fs.existsSync(destination)) {
-    const kept = new Uint8Array(await capabilities.fs.readFile(destination));
+    // One synchronous read: a read in parts takes one turn of the event loop for each part, and
+    // the main thread of `check` gives few turns while its order pass runs (#1167).
+    const kept = new Uint8Array(capabilities.fs.readFileSync(destination));
     if (sha256(kept) === hash) return { _tag: "Right", right: kept };
   }
   downloading(path.basename(destination));

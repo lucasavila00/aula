@@ -1,12 +1,12 @@
 // `check` of a project: its findings, its counts and the text of each chapter. The order pass
 // needs no narration: each move belongs to its say, so its checks look at the pictures in the
-// order of the moves. The CLI's `check` command then times the moves on the narrator's clock
-// (`time`) with `lint: true`, as `timeline` and `preview` do.
+// order of the moves. The narrator's clock times the cues at the same time (`checkTimed`), and the
+// CLI's `check` command then runs the moves on it with `lint: true`, as `timeline` and `preview` do.
 
 import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type AulaVideo } from "@beff/aula-core";
-import type { Either } from "@beff/aula-core/errors";
+import { type Either, settled } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
-import { check as rules, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
+import { check as rules, narrationScript, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
 import type { Capabilities } from "@beff/diy";
 import {
@@ -190,16 +190,42 @@ const EMPTY: ChapterText = {
   paragraphs: [],
 };
 
+/** Lets the event loop run (`setImmediate` in the CLI): between two chapters of the order pass, the
+ * pool starts its workers and sends them the cues. */
+export type Pause = () => Promise<void>;
+
+/** The order pass and the clock of a project, at the same time (#1167). */
+export interface CheckedAndTimed<T> {
+  checked: Checked;
+  /** The narration script of every chapter (a chapter that did not load is empty). */
+  cues: ScriptCue[][];
+  /** The result of the clock, or null when the order pass has an error. */
+  timed: T | null;
+}
+
 /** `check` on one project: reads every chapter (its text and text problems) and runs the text
- * rules on each chapter that loaded. With no error in chapters `only` (all when null), it runs
- * their moves in order with no clock (`checkChapter`), with every engine and kit check: the
- * paragraph checks run then, one time. The order pass needs no narration. The CLI's `check`
- * command times the moves afterwards. It counts the open moves of chapters `only`. A chapter that
- * does not load is an error finding and is not run. The findings and the counts are those of
- * chapters `only`: the other chapters give only their counts, so the check of one chapter does not
- * report the half-written code of another. */
-export function checkProject(project: AulaVideo, host: Host, only: readonly number[] | null): Checked {
-  const reads = project.chapters.map((_, i) => readChapter(project, i + 1, { host }));
+ * rules on each chapter that loaded. With no error in chapters `only` (all when null), it gives
+ * the narration script to `time` (the clock of the cues) and, while the clock runs, runs their
+ * moves in order with no clock (`checkChapter`), with every engine and kit check: the paragraph
+ * checks run then, one time. The order pass needs no narration, and it calls `pause` before each
+ * chapter, so the cues go to the narrator during it. With an error, the result of the clock is
+ * dropped (a failed clock too: the error of the order pass is the one to report), and `timed` is
+ * null. It counts the open moves of chapters `only`. A chapter that does not load is an error
+ * finding and is not run. The findings and the counts are those of chapters `only`: the other
+ * chapters give only their counts, so the check of one chapter does not report the half-written
+ * code of another. */
+export async function checkTimed<T>(
+  project: AulaVideo,
+  host: Host,
+  only: readonly number[] | null,
+  pause: Pause,
+  time: (cues: ScriptCue[][]) => Promise<T>,
+): Promise<CheckedAndTimed<T>> {
+  const reads: ReturnType<typeof readChapter>[] = [];
+  for (let index = 1; index <= project.chapters.length; index++) {
+    await pause();
+    reads.push(readChapter(project, index, { host }));
+  }
   const unloaded = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
     if (r.value === undefined) unloaded.set(i + 1, r.diagnostics);
@@ -216,10 +242,15 @@ export function checkProject(project: AulaVideo, host: Host, only: readonly numb
       own.set(i + 1, [...r.diagnostics, ...checked]);
     }
   });
+  const cues = narrationScript(project, all);
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   const inScope = (index: number): boolean => only === null || only.includes(index);
+  let timing: Promise<Either<unknown, T>> | undefined;
   if (![...own].some(([index, d]) => inScope(index) && d.some(isError))) {
+    // The narrator never gets a text with an error of the read (a paragraph that is too long).
+    timing = settled(time(cues));
     for (const index of targets) {
+      await pause();
       // The check runs the rows again: its diagnostics take the place of the read's.
       const run = checkChapter(project, index, { host });
       const text = all[index - 1];
@@ -237,7 +268,7 @@ export function checkProject(project: AulaVideo, host: Host, only: readonly numb
   const elsewhere = byChapter.flatMap(([index, d]) => (inScope(index) ? [] : d));
   const errors = reported.filter(isError).length;
   const otherErrors = elsewhere.filter(isError).length;
-  return {
+  const checked: Checked = {
     findings: reported,
     others: { errors: otherErrors, warnings: elsewhere.length - otherErrors },
     errors,
@@ -248,6 +279,20 @@ export function checkProject(project: AulaVideo, host: Host, only: readonly numb
     chapters: new Map(byChapter.filter(([index]) => inScope(index))),
     unloaded: new Set(unloaded.keys()),
   };
+  if (timing === undefined || errors > 0) return { checked, cues, timed: null };
+  const timed = await timing;
+  if (timed._tag === "Left") throw timed.left;
+  return { checked, cues, timed: timed.right };
+}
+
+/** `checkTimed` with no clock: the order pass alone. */
+export async function checkProject(
+  project: AulaVideo,
+  host: Host,
+  only: readonly number[] | null,
+  pause: Pause,
+): Promise<Checked> {
+  return (await checkTimed(project, host, only, pause, () => Promise.resolve(null))).checked;
 }
 
 /** The chapter indexes of the chapter names `only`: null (every chapter) when none is given. */

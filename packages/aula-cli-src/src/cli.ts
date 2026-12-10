@@ -54,7 +54,11 @@ function workers(): number {
 }
 
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
-  clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
+  clock: {
+    now: () => performance.now(),
+    timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+    pause: () => new Promise((done) => setImmediate(done)),
+  },
   env: { variables: process.env, temp: os.tmpdir(), parallelism: workers() },
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: {

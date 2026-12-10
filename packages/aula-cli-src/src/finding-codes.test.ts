@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check, timeline } from "./commands.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
@@ -28,7 +29,8 @@ function findingsOf(result: unknown): readonly { code: unknown; message: unknown
 
 /** The capabilities of a command, with a fake clock, that write its output to `out`. */
 function capabilities(out: string[]) {
-  return Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),

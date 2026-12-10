@@ -35,6 +35,7 @@ import type {
   FsCapability,
   LogCapability,
 } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { checkRoot } from "./commands.ts";
 import { testPool } from "./fixtures/test-pool.ts";
 
@@ -78,7 +79,7 @@ async function checkOn(
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
     Capabilities.create<ClockCapability | CueGroupCapability | EnvCapability>({
-      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
       cueGroup: () => narrators.group(),
     }),

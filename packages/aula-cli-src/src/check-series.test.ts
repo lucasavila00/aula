@@ -45,7 +45,7 @@ async function withCaps<T>(
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
   const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
-    clock: { now, timeout: () => new AbortController().signal },
+    clock: { now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: work, parallelism },
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {

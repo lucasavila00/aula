@@ -16,7 +16,8 @@ import {
 } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { timeline } from "./commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -36,8 +37,11 @@ beforeAll(async () => {
 });
 
 /** The capabilities of the CLI with the narrator of the real G2P and the fake model. */
-function capabilities(out: string[]): Capabilities<FsCapability | LogCapability | NarratorCapability> {
-  return Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+function capabilities(
+  out: string[],
+): Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability> {
+  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
     narrator: oneNarrator({

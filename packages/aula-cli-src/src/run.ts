@@ -8,6 +8,7 @@ import type { Capabilities } from "@beff/diy";
 import type { AulaVideo, Voice } from "@beff/aula";
 import { voiceArgument, wrongArgument } from "@beff/aula-video";
 import type {
+  ClockCapability,
   EnvCapability,
   FsCapability,
   MusicCapability,
@@ -84,6 +85,7 @@ export function fileArgument(cwd: string, value: string, options: FileArgumentOp
  * working directory of the command line: paths are relative to it. */
 export async function run(
   capabilities: Capabilities<
+    | ClockCapability
     | EnvCapability
     | FsCapability
     | MusicCapability
