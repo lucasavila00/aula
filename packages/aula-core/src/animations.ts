@@ -31,7 +31,7 @@ import {
   TAU,
   UP,
   VGroup,
-  WHITE,
+  ink,
   animationList,
   circleFrames,
   animations,
@@ -2353,7 +2353,7 @@ export function TracedPath(
   tracedPointFunc: () => Point,
   opts: { strokeWidth?: number; strokeColor?: Color; dissipatingTime?: number } = {},
 ): TracedPathMobject {
-  const { strokeWidth = 2, strokeColor = WHITE, dissipatingTime } = opts;
+  const { strokeWidth = 2, strokeColor = ink(), dissipatingTime } = opts;
   const start = Line(tracedPointFunc(), tracedPointFunc()).setStroke(strokeColor, { width: strokeWidth });
   const path = new TracedPathMobject(raw(start).copy());
   path.setPoints([]);

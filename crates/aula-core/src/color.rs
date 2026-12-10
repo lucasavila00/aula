@@ -49,6 +49,22 @@ pub const BLACK: Color = Color::hex("#000000");
 /// Manim's `PURE_YELLOW` (`#FFFF00`), the default colour of `Indicate`. Manim's `YELLOW` is `#F7D96F`.
 pub const YELLOW: Color = Color::hex("#FFFF00");
 
+thread_local! {
+    static INK: std::cell::Cell<Color> = const { std::cell::Cell::new(WHITE) };
+}
+
+/// The colour of a text and a shape that gives none: the theme's `picture.ink` of the video
+/// that runs ([`set_ink`]), else [`WHITE`] (Manim's default).
+pub fn ink() -> Color {
+    INK.with(std::cell::Cell::get)
+}
+
+/// Sets the ink of the video that runs: the host sets it before each run of a chapter, with
+/// the fonts, and puts [`WHITE`] back after it.
+pub fn set_ink(c: Color) {
+    INK.with(|ink| ink.set(c));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

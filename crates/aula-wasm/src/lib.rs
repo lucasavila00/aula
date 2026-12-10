@@ -416,6 +416,13 @@ impl Guest for Component {
     fn fonts_id() -> u64 {
         aula_core::fonts::fonts_id()
     }
+    fn set_ink(ink: String) -> Result<(), Diagnostic> {
+        aula_core::color::set_ink(color("setInk", "ink", &ink)?);
+        Ok(())
+    }
+    fn ink() -> String {
+        hex(aula_core::color::ink())
+    }
     fn shape_text(
         content: String,
         face: bindings::exports::aula::engine::engine::FaceStyle,
