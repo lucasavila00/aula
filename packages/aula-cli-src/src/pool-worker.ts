@@ -16,7 +16,7 @@ import { Capabilities } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
 import { assetCache } from "@beff/aula-narration/node";
 import { useEngineModules } from "@beff/aula-core/run";
-import { type ParentMessage, serveTasks, type WorkerMessage } from "@beff/aula-project/pool";
+import { type ParentMessage, serveTasks, transferables, type WorkerMessage } from "@beff/aula-project/pool";
 
 import type {
   FfmpegCapability,
@@ -51,21 +51,12 @@ const engine: unknown =
   typeof workerData === "object" && workerData !== null ? Reflect.get(workerData, "engine") : undefined;
 if (typeof engine === "object" && engine !== null) useEngineModules(Object.fromEntries(Object.entries(engine)));
 
-/** The buffers of the typed arrays in `value` that own their whole buffer: they are transferred. */
-function transferables(value: unknown, found: ArrayBuffer[] = []): ArrayBuffer[] {
-  if (ArrayBuffer.isView(value)) {
-    const { buffer } = value;
-    if (buffer instanceof ArrayBuffer && value.byteOffset === 0 && value.byteLength === buffer.byteLength) {
-      if (!found.includes(buffer)) found.push(buffer);
-    }
-  } else if (typeof value === "object" && value !== null) {
-    for (const item of Object.values(value)) transferables(item, found);
-  }
-  return found;
-}
-
+/** The buffers that a result posts by transfer: the `ArrayBuffer`s the shared walker finds. */
 const post = (message: WorkerMessage): void =>
-  port.postMessage(message, message.kind === "result" ? transferables(message.value) : []);
+  port.postMessage(
+    message,
+    message.kind === "result" ? transferables(message.value).filter((item) => item instanceof ArrayBuffer) : [],
+  );
 
 /** The memory of this thread: its V8 heap and its external memory (with its WebAssembly memory). */
 const memory = (): number => {

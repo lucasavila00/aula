@@ -184,8 +184,7 @@ export async function serve(
     try {
       const resolved = await resolveRootProjects(capabilities, options.root, includeDrafts);
       for (const input of resolved.inputs) {
-        const disk = tree.diskPath(input);
-        if (disk !== null) watching.served(disk);
+        watching.served(tree.diskPath(input));
       }
       return { _tag: "Right", right: resolved };
     } catch (error) {
@@ -195,7 +194,7 @@ export async function serve(
         const file = diagnostic.location?.file;
         if (file === undefined) continue;
         const disk = tree.diskPath(file);
-        if (disk !== null && exists(capabilities, disk)) watching.served(disk);
+        if (exists(capabilities, disk)) watching.served(disk);
       }
       return { _tag: "Left", left: error.diagnostics };
     }
@@ -210,8 +209,7 @@ export async function serve(
     });
     for (const file of files.keys()) {
       if (!file.startsWith("media/")) continue;
-      const disk = tree.diskPath(file.slice("media/".length));
-      if (disk !== null) watching.served(disk);
+      watching.served(tree.diskPath(file.slice("media/".length)));
     }
     return files;
   };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { alignWords, type PhonemeTime } from "./align.ts";
+import { alignWords, type PhonemeTime, roundHalfEven } from "./align.ts";
 
 /** One timing per character, 0.1 seconds each. */
 const timed = (phones: string): PhonemeTime[] =>
@@ -54,6 +54,10 @@ describe("word times", () => {
         },
       ]
     `);
+  });
+
+  test("roundHalfEven rounds halves to the even neighbour", () => {
+    expect([2.4, 2.5, 2.6, 3.5, -2.5, -1.5].map(roundHalfEven)).toEqual([2, 2, 3, 4, -2, -2]);
   });
 
   test("each word needs its reading", () => {

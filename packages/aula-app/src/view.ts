@@ -10,7 +10,14 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import { NARRATORS, type NarratorInfo, type Voice, voices } from "@beff/aula-core";
-import { readyEnd, type Span, type TimelineChapter, type Video, type VoiceChoice } from "@beff/aula-project";
+import {
+  contentType,
+  readyEnd,
+  type Span,
+  type TimelineChapter,
+  type Video,
+  type VoiceChoice,
+} from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { CaptionSize, KeptCaptions } from "./parsers.ts";
@@ -23,18 +30,8 @@ import { Writes } from "./writes.ts";
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
 const DRIFT = 0.25;
 
-const MIME: Record<string, string> = {
-  mp4: "video/mp4",
-  webm: "video/webm",
-  wav: "audio/wav",
-  mp3: "audio/mpeg",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-};
-
-/** The media type of a clip file, from its extension. */
-const mime = (path: string): string => MIME[path.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
+/** The media type of a clip file, from its extension (`contentType` of @beff/aula-project). */
+const mime = (path: string): string => contentType(path) ?? "application/octet-stream";
 
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
   const found = root.querySelector(selector);

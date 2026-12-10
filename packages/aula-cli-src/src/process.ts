@@ -1,4 +1,7 @@
-// Child processes run to completion, with their output captured.
+// Child processes run to completion, with their output captured. With a `feed`, the child's
+// stdin is a pipe that the feed writes (ffmpeg's frames); when the feed throws, the child stops.
+
+import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 import { aulaError } from "@beff/aula-core/errors";
@@ -14,27 +17,50 @@ export interface Ran {
 }
 
 /** Runs `command` with `args`; rejects only when it cannot start (`<command> is not on the PATH:
- * install <command>`, or `cannot run <command>`). */
-export function run(
+ * install <command>`, or `cannot run <command>`), or when `feed` throws. With `feed`, the
+ * child's stdin is a pipe: the feed stops the child when it throws (a SIGTERM alone does not
+ * stop a child that waits on a read of its stdin: the end of its stdin wakes the read, so the
+ * SIGTERM comes first and the end of the stdin follows). */
+export async function run(
   capabilities: Capabilities<SpawnCapability>,
   command: string,
   args: readonly string[],
-  options: { cwd?: string } = {},
+  options: { cwd?: string; feed?: (stdin: Writable) => Promise<void> } = {},
 ): Promise<Ran> {
-  return new Promise((resolve, reject) => {
-    const child = capabilities.spawn(command, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (d: string) => (stdout += d));
-    child.stderr.on("data", (d: string) => (stderr += d));
+  const { feed } = options;
+  const child =
+    feed === undefined
+      ? capabilities.spawn(command, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"] })
+      : capabilities.spawn(command, args, { cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"] });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (d: string) => (stdout += d));
+  child.stderr.on("data", (d: string) => (stderr += d));
+  // The exit gives its error as a value, not a rejection: when `feed` throws, nothing awaits
+  // the exit after the child stops.
+  const exited = new Promise<{ ran: Ran } | { error: Error }>((resolve) => {
     child.on("error", (e) => {
-      if ("code" in e && e.code === "ENOENT") reject(aulaError(`${command} is not on the PATH`, `install ${command}`));
-      else reject(new Error(`cannot run ${command}: ${e.message}`));
+      if ("code" in e && e.code === "ENOENT")
+        resolve({ error: aulaError(`${command} is not on the PATH`, `install ${command}`) });
+      else resolve({ error: new Error(`cannot run ${command}: ${e.message}`) });
     });
-    child.on("close", (code, signal) => {
-      resolve({ code, signal, stdout, stderr });
-    });
+    child.on("close", (code, signal) => resolve({ ran: { code, signal, stdout, stderr } }));
   });
+  // A write after the child stopped fails quietly; the exit then has the reason.
+  child.stdin?.on("error", () => undefined);
+  using stop = {
+    [Symbol.dispose]: () => {
+      child.kill();
+      child.stdin?.destroy();
+    },
+  };
+  if (feed !== undefined && child.stdin !== null) {
+    await feed(child.stdin);
+    child.stdin.end();
+  }
+  const ended = await exited;
+  if ("error" in ended) throw ended.error;
+  return ended.ran;
 }

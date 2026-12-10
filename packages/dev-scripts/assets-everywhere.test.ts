@@ -93,7 +93,7 @@ test(
     };
     const media = (file: string) => {
       const at = tree.diskPath(file);
-      if (at === null || !existsSync(at)) return undefined;
+      if (!existsSync(at)) return undefined;
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };

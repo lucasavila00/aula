@@ -1,19 +1,11 @@
 // Diagnostics, the one format of every problem the tools report, and `Problems`: the error that
 // carries them out of an operation that could not run.
 
-import { diagnosticOf, type Host } from "@beff/aula-core/run";
-import type { Diagnostic, Location } from "@beff/aula-core/text";
+import { diagnosticOf, error, type Host } from "@beff/aula-core/run";
+import type { Diagnostic } from "@beff/aula-core/text";
 
 export type { Diagnostic };
-
-/** An error diagnostic. `code` defaults to `error` when the caller does not give one. */
-export function error(message: string, more: { location?: Location; hint?: string; code?: string } = {}): Diagnostic {
-  const { code = "error", ...rest } = more;
-  return { severity: "error", code, message, ...rest, stack: [], related: [] };
-}
-
-/** True for an error. */
-export const isError = (d: Diagnostic): boolean => d.severity === "error";
+export { error, isError } from "@beff/aula-core/run";
 
 /** The error of an operation that could not run: its diagnostics. */
 export class Problems extends Error {

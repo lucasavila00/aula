@@ -10,6 +10,7 @@ export {
   pronounce,
   say,
   show,
+  tagText,
 } from "../../aula-core/dist/index.js";
 export type {
   Asset,

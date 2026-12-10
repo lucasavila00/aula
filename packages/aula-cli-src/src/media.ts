@@ -21,55 +21,41 @@ const RESAMPLE = "aresample=48000:filter_size=256:phase_shift=10:cutoff=0.99";
 /** The audio codec of `aula export`: AAC-LC at 48 kHz, 256 kb/s, one channel. */
 const AUDIO = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "1"];
 
-/** Runs ffmpeg quietly with `args`; the error has ffmpeg's message. A missing ffmpeg is the
- * error `ffmpeg is not on the PATH`. */
-export async function ffmpeg(capabilities: Capabilities<SpawnCapability>, args: readonly string[]): Promise<void> {
-  const ran = await run(capabilities, "ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args]);
-  if (ran.code !== 0) throw new Error(`ffmpeg failed: ${ran.stderr.trim()}`);
+/** Runs ffmpeg quietly with `args` (with `input` writing its stdin, when given, through
+ * `run` of process.ts); the error has ffmpeg's message. A missing ffmpeg is the same error on
+ * both paths: `ffmpeg is not on the PATH`, with the hint to install it. When `input` throws,
+ * ffmpeg stops and the error of `input` comes out. */
+async function ffmpegRun(
+  capabilities: Capabilities<SpawnCapability>,
+  args: readonly string[],
+  input?: (stdin: Writable) => Promise<void>,
+): Promise<void> {
+  const options = input === undefined ? {} : { feed: input };
+  const ran = await run(
+    capabilities,
+    "ffmpeg",
+    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args],
+    options,
+  );
+  if (ran.code !== 0) {
+    const why = ran.stderr.trim() || ran.signal || `exit status: ${String(ran.code)}`;
+    throw new Error(`ffmpeg failed: ${why}`);
+  }
+}
+
+/** Runs ffmpeg quietly with `args`; the error has ffmpeg's message. */
+export function ffmpeg(capabilities: Capabilities<SpawnCapability>, args: readonly string[]): Promise<void> {
+  return ffmpegRun(capabilities, args);
 }
 
 /** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message.
  * When `input` throws, ffmpeg stops and the error of `input` comes out. */
-export async function ffmpegFed(
+export function ffmpegFed(
   capabilities: Capabilities<SpawnCapability>,
   args: readonly string[],
   input: (stdin: Writable) => Promise<void>,
 ): Promise<void> {
-  const child = capabilities.spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
-    stdio: ["pipe", "ignore", "pipe"],
-  });
-  // When `input` throws, ffmpeg stops. ffmpeg that waits on a read of its stdin does not stop on a
-  // SIGTERM alone: the end of its stdin wakes the read. The SIGTERM comes first, so ffmpeg takes
-  // that end as a stop and does not finish the output file. After a normal exit, both do nothing.
-  using stop = {
-    [Symbol.dispose]: () => {
-      child.kill();
-      child.stdin.destroy();
-    },
-  };
-  let stderr = "";
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (d: string) => (stderr += d));
-  // The exit gives its error, not a rejection: when `input` throws, nothing awaits the exit after
-  // the SIGTERM.
-  const exited = new Promise<Error | undefined>((resolve) => {
-    child.on("error", (e) => {
-      const missing = "code" in e && e.code === "ENOENT";
-      resolve(new Error(missing ? "ffmpeg is not on the PATH: install ffmpeg" : `cannot run ffmpeg: ${e.message}`));
-    });
-    child.on("close", (code, signal) => {
-      if (code === 0) resolve(undefined);
-      else resolve(new Error(`ffmpeg failed: ${stderr.trim() || (signal ?? `exit status: ${String(code)}`)}`));
-    });
-  });
-  // A write after ffmpeg stopped fails; the exit then has the reason.
-  child.stdin.on("error", () => undefined);
-  // ffmpeg can stop while the frames are still being drawn: the writes stop, and its exit has the
-  // reason.
-  await input(child.stdin);
-  child.stdin.end();
-  const failed = await exited;
-  if (failed !== undefined) throw failed;
+  return ffmpegRun(capabilities, args, input);
 }
 
 /** The length of a media file in seconds, as ffmpeg reports it. */

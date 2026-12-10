@@ -22,7 +22,7 @@ import {
 import { draftSkipMessage, type SiteBundle, type SiteBundleJson } from "@beff/aula-project";
 import { loadEngine } from "@beff/aula-core/run";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
-import { contentType, pageHtml, site, videoHtml } from "./site.ts";
+import { contentType, inside, pageHtml, site, videoHtml } from "./site.ts";
 
 const SERIES = fileURLToPath(new URL("../../../examples/series", import.meta.url));
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
@@ -446,4 +446,16 @@ test("each file of the built page, and each kind of media file, has a content ty
   expect(media.filter((name) => contentType(name) === undefined)).toEqual([]);
   expect(contentType("index.html")).toBe("text/html; charset=utf-8");
   expect(contentType("a/b.ts")).toBeUndefined();
+  expect(contentType("a/b.MP4")).toBe("video/mp4");
+});
+
+test("inside: a file named ..x is inside its folder, and .. is outside", () => {
+  expect(inside("/root", "/root")).toBe(true);
+  expect(inside("/root", "/root/..x")).toBe(true);
+  expect(inside("/root", "/root/sub/..x")).toBe(true);
+  expect(inside("/root", "/root/sub/file.png")).toBe(true);
+  expect(inside("/root", "/root/../secret")).toBe(false);
+  expect(inside("/root/sub", "/root")).toBe(false);
+  expect(inside("/root", "/other")).toBe(false);
+  expect(inside("/root", "/rootx/file")).toBe(false);
 });
