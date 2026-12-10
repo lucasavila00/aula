@@ -9,6 +9,8 @@
 //   the browser.
 // - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the
 //   narrator of that worker.
+// - The kept cue times (`keptCueTimes`): the result of timing a cue, kept between runs of one aula
+//   install.
 // The model loads on the first text; its import loads only then. The caller passes in the files
 // and the download.
 
@@ -20,10 +22,10 @@ import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Lexicon, Voice } from "@beff/aula-core";
-import { type Either, fault } from "@beff/aula-core/errors";
+import { type Either, fault, inStep } from "@beff/aula-core/errors";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
-import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
+import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { MUSIC_HOST, type StemFile, stemSamples } from "./music.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
@@ -268,3 +270,54 @@ export function aulaVoice(capabilities: Capabilities<FsCapability>, options: Aul
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the
  * compiled file next to the chunk of this module in the CLI's bundle. */
 export const CUE_TASK = new URL(import.meta.url.endsWith(".ts") ? "cue-task.ts" : "cue-task.js", import.meta.url);
+
+/** The result of timing a cue (`Narrator.tryTime`) with the key `key`: the kept result, or the
+ * result of `make`. The CLI entry gives it as a capability. */
+export type CueTimes = (
+  key: string,
+  make: () => Promise<Either<NoSpokenKind, Timing>>,
+) => Promise<Either<NoSpokenKind, Timing>>;
+
+/** No kept cue times: each cue is timed again. A source checkout of aula keeps nothing: its code
+ * changes under the same install. */
+export const timeEachCue: CueTimes = (_key, make) => make();
+
+/** The cue times kept in `folder` (`node_modules/.cache/aula/cues` of the aula install) as JSON
+ * files. The name of an entry is the SHA-256 of the aula `version` and the key: an update of aula
+ * in the same `node_modules` times each cue again. A missing entry is timed and written atomically
+ * (`writeAtomic`), so several aula processes at once are safe. An entry that does not parse is an
+ * error with its path. Nothing deletes old entries. */
+export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: string, version: string): CueTimes {
+  const encoder = new TextEncoder();
+  return async (key, make) => {
+    const file = path.join(folder, `${sha256(encoder.encode(`${version}\n${key}`))}.json`);
+    if (capabilities.fs.existsSync(file)) {
+      const text = await capabilities.fs.readFile(file, "utf8");
+      // An entry that does not parse fails with its path: `read <file> failed: <JSON's error>`.
+      const kept: Either<NoSpokenKind, Timing> = await inStep(`read ${file}`, () => JSON.parse(text));
+      return kept;
+    }
+    const made = await make();
+    await writeAtomic(capabilities, file, encoder.encode(JSON.stringify(made)));
+    return made;
+  };
+}
+
+/** `given`, with the result of each `tryTime` kept in `cueTimes`. The key is the input of the
+ * cue: its voice, its words, and its text with its pauses (`TextCue`). */
+export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
+  return {
+    ...given,
+    of: (voice) => {
+      const narrator = given.of(voice);
+      return {
+        ...narrator,
+        tryTime: (storage, words, text) => {
+          const { plain, sentences, sentencePause } = text;
+          const key = JSON.stringify({ voice, words, plain, sentences: Array.from(sentences), sentencePause });
+          return cueTimes(key, () => narrator.tryTime(storage, words, text));
+        },
+      };
+    },
+  };
+}

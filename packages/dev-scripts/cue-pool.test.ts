@@ -19,12 +19,12 @@ import { narrationScript, type ScriptCue } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
+import { aulaVoice, type FsCapability, timeEachCue } from "../aula-narration/src/node.ts";
 import { texts } from "../aula-video/src/chapters.ts";
 import { host, loadVideo } from "../aula-video/src/node.ts";
 import type { Pool, PoolCapability } from "../aula-video/src/pool.ts";
 import { pooledNarrators } from "../aula-cli-src/src/aula-voice.ts";
-import type { LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
+import type { CueTimesCapability, LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../aula-cli-src/src/pool-node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
 
@@ -56,9 +56,14 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[] } {
 
 /** The narrator of the CLI on `pool`. */
 const voiceOn = (pool: Pool) =>
-  pooledNarrators(Capabilities.extend(files, Capabilities.create<PoolCapability>({ pool })), noDownload, ASSETS).of(
-    "aula/aula",
-  );
+  pooledNarrators(
+    Capabilities.extend(
+      files,
+      Capabilities.create<CueTimesCapability | PoolCapability>({ pool, cueTimes: timeEachCue }),
+    ),
+    noDownload,
+    ASSETS,
+  ).of("aula/aula");
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {

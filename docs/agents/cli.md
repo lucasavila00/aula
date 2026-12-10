@@ -37,7 +37,9 @@ Each command reads the video's modules. A result goes to the path that the comma
 | [`aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
 | [`aula tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
-`check`, `timeline` and `preview` do not narrate: they time the moves on the clock of the narrator (`time`). `export` narrates in its run, and `aula web` in the browser. aula keeps no narration on disk. A `check` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
+`check`, `timeline` and `preview` do not narrate: they time the moves on the clock of the narrator (`time`). `export` narrates in its run, and `aula web` in the browser. aula keeps no narration sound on disk. A `check` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
+
+The clock of each cue (its word times and its length) is kept between runs in `node_modules/.cache/aula/cues/` of the aula install. The key of a cue is its voice, its words and its pauses, so the next `check`, `timeline` or `preview` times only the cues that changed. A new version of aula times each cue again. An entry that does not parse stops the command with its path: delete `node_modules/.cache/aula` to clear the kept cues. A source checkout of aula keeps nothing.
 
 ## What to use for each check
 

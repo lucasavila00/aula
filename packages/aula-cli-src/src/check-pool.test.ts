@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { draftSkipMessage } from "@beff/aula-video";
-import { assetCache, CUE_TASK } from "@beff/aula-narration/node";
+import { assetCache, CUE_TASK, timeEachCue } from "@beff/aula-narration/node";
 import {
   createPool,
   type Pool,
@@ -31,6 +31,7 @@ import { pooledNarrators } from "./aula-voice.ts";
 import type {
   ClockCapability,
   CueGroupCapability,
+  CueTimesCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
@@ -72,7 +73,10 @@ async function checkOn(
     },
   });
   const narrators = pooledNarrators(
-    Capabilities.extend(Capabilities.extend(files, log), Capabilities.create<PoolCapability>({ pool })),
+    Capabilities.extend(
+      Capabilities.extend(files, log),
+      Capabilities.create<CueTimesCapability | PoolCapability>({ pool, cueTimes: timeEachCue }),
+    ),
     noDownload,
     ASSETS,
   );

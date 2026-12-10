@@ -22,6 +22,7 @@ import {
   cachedAsset,
   type Fetch,
   type AulaVoiceOptions,
+  keepingCueTimes,
   musicStemFiles,
   musicStems,
   pinnedFiles,
@@ -29,7 +30,7 @@ import {
 import type * as cue from "@beff/aula-narration/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-video/pool";
 
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import type { CueTimesCapability, FsCapability, LogCapability } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";
 
 /** The options of the CLI: the files in the asset cache `cache`, and a line for each download of
@@ -89,9 +90,9 @@ export interface PooledNarrators extends Narrators {
  * process. This process gets the files of the voice before the first cue (it downloads them
  * once), so the workers only read them. A cue that fails stops the other cues of its group that
  * are not done: they fail with its error. `tryTime` keeps the G2P of the cue in the run storage of
- * the worker. */
+ * the worker, and its result in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
-  capabilities: Capabilities<FsCapability | LogCapability | PoolCapability>,
+  capabilities: Capabilities<CueTimesCapability | FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
   cache: string,
 ): PooledNarrators {
@@ -129,14 +130,17 @@ export function pooledNarrators(
         text: { plain: [...plain], sentences: Array.from(sentences), sentencePause },
       });
     };
-    return {
-      of: (voice) => ({
-        speak: (words, text) => run(SPEAK, voice, words, text),
-        time: (words, text) => run(TIME, voice, words, text),
-        tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
-      }),
-      files: checked,
-    };
+    return keepingCueTimes(
+      {
+        of: (voice) => ({
+          speak: (words, text) => run(SPEAK, voice, words, text),
+          time: (words, text) => run(TIME, voice, words, text),
+          tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
+        }),
+        files: checked,
+      },
+      capabilities.cueTimes,
+    );
   };
   return {
     ...grouped(),
