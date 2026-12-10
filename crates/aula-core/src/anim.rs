@@ -1552,6 +1552,8 @@ fn matching(
     let both = !outgoing.is_empty() && !incoming.is_empty();
     let mut incoming = Mob::group(incoming);
     match mismatches {
+        // Manim's `Transform(fade_source, fade_target)`: no copy of the target parts fades
+        // in; they show only at the end, with the target.
         Mismatches::Transform if both => {
             let to = incoming.copy();
             morphs.push(Morph::new(
@@ -1559,6 +1561,7 @@ fn matching(
                 Box::new(Mob::copy),
                 Box::new(move |_| to.copy()),
             ));
+            incoming = Mob::group([]);
         }
         // Manim's `FadeTransformPieces(fade_source, fade_target)`: it draws a copy of the
         // target parts, so they are not on the stage themselves. With no parts on one side,
@@ -1995,6 +1998,28 @@ mod tests {
         for part in a.children() {
             assert!(centre_of(&part, [4.0, 4.0]) && (part.width() - 3.0).abs() < 1e-9);
         }
+    }
+
+    // Manim's `transform_mismatches` adds no fade-in copy of the target parts with no match:
+    // while the source parts morph, only they are drawn there, and the target comes at the end.
+    #[test]
+    fn transform_mismatches_draws_no_copy_of_the_target_parts() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0)]);
+        let b = Mob::group([rectangle(3.0, 1.0).move_to([4.0, 4.0])]);
+        let mut anim =
+            transform_matching(&a, &b, &keys(&["y"]), &keys(&["z"]), &[], Mismatches::Transform)
+                .rate(linear);
+        stage.add(&a);
+        anim.0.begin(&mut stage);
+        anim.0.interpolate(0.0, &mut stage);
+        let drawn: Vec<Mob> = stage.mobjects().iter().flat_map(Mob::family).collect();
+        assert!(
+            drawn.iter().all(|m| !centre_of(m, [4.0, 4.0])),
+            "nothing is at the target part at the start"
+        );
+        anim.0.finish(&mut stage);
+        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
     }
 
     // Manim's `fade_transform_mismatches`: the source parts with no match stretch onto the
