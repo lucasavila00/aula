@@ -18,6 +18,7 @@ test("m.theme gives every field of every group", () => {
   expect(m.theme.captions).toEqual({ on: true, size: "medium" });
   expect(m.theme.page).toEqual({ accent: { light: "#0B57D0", dark: "#8AB4F8" } });
   expect(m.theme.picture).toMatchObject({
+    ink: "#FFFFFF",
     headingFont: "Nunito Sans",
     headingWeight: 700,
     bodyFont: "Nunito Sans",
@@ -62,6 +63,17 @@ test("each mode of a page colour merges on its own; a plain colour is the colour
   expect(paper.picture.background).toBe("#0F1318");
 });
 
+test("the ink of the video wins over the ink of the series, and the series over the kit", () => {
+  const kit: m.ThemePart = { picture: { ink: "#111111", background: "#FAFAFA" } };
+  const series: m.ThemePart = { picture: { ink: "#222222" } };
+  expect(m.mergeTheme(m.theme, kit, series).picture.ink).toBe("#222222");
+  expect(m.mergeTheme(m.theme, kit, series, { picture: { ink: "#333333" } }).picture).toMatchObject({
+    ink: "#333333",
+    background: "#FAFAFA",
+  });
+  expect(m.mergeTheme(m.theme, { picture: { background: "#FAFAFA" } }).picture.ink).toBe("#FFFFFF");
+});
+
 test("the font files add up, and for one family, weight and style the last file wins", () => {
   const regular = { family: "Brand", file: fileAsset("brand.ttf") };
   const bold = { family: "Brand", weight: 700, file: fileAsset("brand-bold.ttf") };
@@ -85,7 +97,13 @@ const videoWith = (theme: unknown): unknown =>
 
 test("a group, a field or a value that a theme does not have is an error at the call", () => {
   expect(() => videoWith({ colours: {} })).toThrow("AulaVideo: a theme has no group colours");
-  expect(() => videoWith({ picture: { ink: "#FFFFFF" } })).toThrow("AulaVideo: theme.picture has no field ink");
+  expect(() => videoWith({ picture: { glow: "#FFFFFF" } })).toThrow("AulaVideo: theme.picture has no field glow");
+  expect(() => videoWith({ picture: { ink: "black" } })).toThrow(
+    'AulaVideo: theme.picture.ink must be a colour "#RRGGBB"; it is "black"',
+  );
+  expect(() => Reflect.apply(m.mergeTheme, undefined, [{ picture: { ink: 0 } }])).toThrow(
+    "m.mergeTheme: theme.picture.ink must be a colour",
+  );
   expect(() => videoWith({ picture: "dark" })).toThrow("AulaVideo: theme.picture must be an object of fields");
   expect(() => videoWith({ picture: { background: 1 } })).toThrow("theme.picture.background must be a colour string");
   expect(() => videoWith({ picture: { headingSize: 0 } })).toThrow("theme.picture.headingSize must be a font size");

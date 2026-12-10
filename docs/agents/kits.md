@@ -286,6 +286,7 @@ An unknown group or field, or a value of the wrong kind, is an error at the call
 | Field | Default | What it sets |
 | --- | --- | --- |
 | `background` | `#0F1318` | The colour of the frame. |
+| `ink` | `#FFFFFF` | The colour of a text and a shape that gives none: `m.Text`, `m.MathTex`, `m.Tex`, `m.Paragraph`, `m.DecimalNumber`, `m.Line`, `m.Square`, `m.Arrow`, `m.Brace`, `m.Dot`, number lines and axes, and the other mobjects that are white in Manim when no colour is given. A colour given on the call wins. A light `background` needs a dark `ink` (refer to `examples/light-theme`). A colour `"#RRGGBB"`. |
 | `heading` | `#ECE7DC` | The big heading of the card. |
 | `accent` | `#E9B04A` | The kicker and the rule of the card, and the docked chapter number. |
 | `docked` | `#7E8A96` | The docked heading. |

@@ -356,6 +356,11 @@ interface engine {
   /// The identity of the fonts set now: 0 when no project fonts are set. A host keys what it
   /// keeps of shaped text by it.
   fonts-id: func() -> u64;
+  /// Sets the ink of the video that runs (its theme's `picture.ink`): the colour of a text and
+  /// a shape that gives none. The host sets it with the fonts and puts white back after the run.
+  set-ink: func(ink: color) -> result<_, diagnostic>;
+  /// The ink set now: white outside a run.
+  ink: func() -> color;
   /// Text shaped by the font resolver, for the text parts of a formula: the outline of each
   /// glyph (an SVG path in ems, y up, the pen from the origin on the baseline), the advance,
   /// the height and the depth in ems, and the characters that the face has no glyph for.

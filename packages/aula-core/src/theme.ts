@@ -40,6 +40,10 @@ export interface Theme {
   picture: {
     /** The colour of the frame. */
     background: Color;
+    /** The colour of a text and a shape that gives none (`m.Text`, `m.MathTex`, `m.Line`,
+     * `m.Square`, `m.Arrow`, …): white by default. A colour given on the call wins. A light
+     * `background` needs a dark ink. */
+    ink: Color;
     /** The big heading of the card. */
     heading: Color;
     /** The kicker and the rule of the card, and the docked chapter number. */
@@ -132,6 +136,7 @@ export const theme: Theme = {
   mode: "viewer",
   picture: {
     background: "#0F1318",
+    ink: "#FFFFFF",
     heading: "#ECE7DC",
     accent: "#E9B04A",
     docked: "#7E8A96",
@@ -188,6 +193,12 @@ const pageColor =
       color(`${at}.${key}`, one, call);
     }
   };
+
+const hexColor: FieldCheck = (at, value) => {
+  if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
+    fault(`${at} must be a colour "#RRGGBB"; it is ${JSON.stringify(value)}`, 'a colour such as "#1E2630"');
+  }
+};
 
 const fontSize: FieldCheck = (at, value) => {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
@@ -280,6 +291,7 @@ const oneOf =
 const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } => ({
   picture: {
     background: color,
+    ink: hexColor,
     heading: color,
     accent: color,
     docked: color,

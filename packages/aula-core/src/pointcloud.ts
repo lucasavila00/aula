@@ -14,6 +14,7 @@ import {
   PURE_YELLOW,
   TAU,
   WHITE,
+  ink,
   Mobject,
   add,
   mul,
@@ -70,7 +71,7 @@ function arange(start: number, stop: number, step: number): number[] {
 export class PMobjectMobject extends Mobject {
   #strokeWidth = 4;
   /** The colour of new points (Manim `color`). */
-  color: Color = WHITE;
+  color: Color = ink();
 
   override copy(): PMobjectMobject {
     return this.copyCloud(new PMobjectMobject(raw(this).copy()));
@@ -323,7 +324,7 @@ export interface PMobjectOptions {
 
 function makeCloud<T extends PMobjectMobject>(make: (h: RawMobject) => T, opts: PMobjectOptions, width: number): T {
   const c = make(engine.vGroup([]));
-  c.color = opts.color === undefined ? WHITE : rgbaToColor(colorToRgba(opts.color));
+  c.color = opts.color === undefined ? ink() : rgbaToColor(colorToRgba(opts.color));
   return c.setStrokeWidth(opts.strokeWidth ?? width, false);
 }
 
