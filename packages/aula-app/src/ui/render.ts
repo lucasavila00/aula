@@ -93,6 +93,7 @@ const PANEL_NAMES: Record<Panel, string> = {
   pauses: "Pauses",
   mix: "Music",
   mode: "Appearance",
+  advanced: "Advanced",
 };
 
 /** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
@@ -113,7 +114,18 @@ export function uiDom(root: ParentNode): UiDom {
     const panel = find(root, `#${tab.getAttribute("aria-controls") ?? ""}`, HTMLElement);
     return [id, { tab, panel }] as const;
   };
-  const panels: Panel[] = ["main", "captions", "position", "colors", "words", "speed", "pauses", "mix", "mode"];
+  const panels: Panel[] = [
+    "main",
+    "advanced",
+    "captions",
+    "position",
+    "colors",
+    "words",
+    "speed",
+    "pauses",
+    "mix",
+    "mode",
+  ];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   const context = find(player, ".context-menu", HTMLElement);

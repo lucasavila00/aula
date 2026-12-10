@@ -9,7 +9,8 @@
 // which is empty when nothing loads, with the "Cancel" of the load of a voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons)
-// with the settings menu and its panels (#987; the Pauses and the Music panels have number fields,
+// with the settings menu and its panels (#987; the Advanced panel has the rows that most viewers do
+// not use, #1245; the Pauses and the Music panels have number fields,
 // #1115), the dialog of the voices that the Narrator row
 // opens, the player's own context menu and the Info dialog that it and the last row of the settings
 // menu open (the versions of aula and aula-voice, and the commit: #1203), and the "Next" button at
@@ -78,23 +79,32 @@ export const MARKUP = `
             </button>
             <div class="settings-menu" id="settings-menu" role="menu" aria-label="Settings">
               <div class="panel" data-panel="main">
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions" data-item="captions">
+                  <span class="name">Captions</span><span class="value">Auto · On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
                 <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-open="narrator" data-item="narrator" hidden>
                   <span class="name">Narrator</span><span class="value"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions" data-item="captions">
-                  <span class="name">Captions</span><span class="value">Auto · On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="speed" data-item="speed">
+                  <span class="name">Speed</span><span class="value">Auto · 1×</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="advanced" data-item="advanced">
+                  <span class="name">Advanced</span><span class="value"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-item="info">
+                  <span class="name">Info</span>
+                </button>
+              </div>
+              <div class="panel" data-panel="advanced" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:advanced" aria-label="Back: Advanced"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Advanced</button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="words" data-item="words">
+                  <span class="name">Spoken word</span><span class="value">Auto · Off</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="position" data-item="position">
                   <span class="name">Caption position</span><span class="value">Auto · Bottom</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="colors" data-item="colors">
                   <span class="name">Caption colours</span><span class="value">Auto · White on dark</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="words" data-item="words">
-                  <span class="name">Spoken word</span><span class="value">Auto · Off</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="speed" data-item="speed">
-                  <span class="name">Speed</span><span class="value">Auto · 1×</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="pauses" data-item="pauses">
                   <span class="name">Pauses</span><span class="value">Auto · 2 s · 1 s</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -104,9 +114,6 @@ export const MARKUP = `
                 </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="mode" data-item="mode">
                   <span class="name">Appearance</span><span class="value">Auto · Light</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-item="info">
-                  <span class="name">Info</span>
                 </button>
               </div>
               <div class="panel" data-panel="mode" hidden>

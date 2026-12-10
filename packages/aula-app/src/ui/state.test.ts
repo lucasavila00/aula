@@ -256,8 +256,7 @@ test("the keyboard alone opens the menu, turns the captions off there and closes
     twoVoices(),
     // Enter on the settings button (a click): the menu opens on its first row.
     { type: "settings click" },
-    // Down: the Captions row. Enter: its submenu, with the focus on the checked item.
-    key("ArrowDown", "narrator"),
+    // Enter: the submenu of the Captions row, with the focus on the checked item.
     { type: "menu click", item: "captions" },
     // Up: "Off". Enter: it is checked, and kept.
     key("ArrowUp", "show:on"),
@@ -265,45 +264,26 @@ test("the keyboard alone opens the menu, turns the captions off there and closes
     // Escape: the menu closes, and the focus is back on the settings button.
     key("Escape", "show:off"),
   );
-  expect(effects).toEqual([
-    focus("narrator"),
-    focus("captions"),
-    focus("show:on"),
-    focus("show:off"),
-    KEEP,
-    focus("settings"),
-  ]);
+  expect(effects).toEqual([focus("captions"), focus("show:on"), focus("show:off"), KEEP, focus("settings")]);
   expect(state.menu).toEqual({ open: false });
   expect(setting(state, "captions")).toEqual({ on: false, size: "medium" });
   // The next open shows the main panel.
   expect(reduce(state, { type: "settings click" }).state.menu).toEqual({ open: true, panel: "main" });
 });
 
-test("items: none while the menu is closed; the rows of the main panel, with Narrator only for 2 voices or more; the submenu", () => {
+test("items: none while the menu is closed; the rows of the main panel, with Narrator only for 2 voices or more; the Advanced submenu; the submenus", () => {
   expect(items(start())).toEqual([]);
-  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual([
-    "captions",
-    "position",
-    "colors",
-    "words",
-    "speed",
-    "pauses",
-    "mix",
-    "mode",
-    "info",
-  ]);
+  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual(["captions", "speed", "advanced", "info"]);
   const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual([
-    "narrator",
-    "captions",
+  expect(items(open)).toEqual(["captions", "narrator", "speed", "advanced", "info"]);
+  expect(items(reduce(open, { type: "menu click", item: "advanced" }).state)).toEqual([
+    "back:advanced",
+    "words",
     "position",
     "colors",
-    "words",
-    "speed",
     "pauses",
     "mix",
     "mode",
-    "info",
   ]);
   expect(items(reduce(open, { type: "menu click", item: "position" }).state)).toEqual([
     "back:position",
@@ -367,9 +347,9 @@ test("the settings button: a click opens the menu on its first row, Down on its 
   const state = twoVoices();
   expect(reduce(state, { type: "settings click" })).toEqual({
     state: { ...state, menu: { open: true, panel: "main" } },
-    effects: focus("narrator"),
+    effects: focus("captions"),
   });
-  expect(reduce(state, { type: "settings key", key: "ArrowDown" }).effects).toEqual(focus("narrator"));
+  expect(reduce(state, { type: "settings key", key: "ArrowDown" }).effects).toEqual(focus("captions"));
   expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("info"));
   const open = reduce(state, { type: "settings click" }).state;
   expect(reduce(open, { type: "settings click" })).toEqual({ state, effects: focus("settings") });
@@ -377,16 +357,13 @@ test("the settings button: a click opens the menu on its first row, Down on its 
 
 test("Up, Down, Home and End move the focus in the panel that shows; Up and Down wrap", () => {
   const main = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(reduce(main, key("ArrowDown", "narrator")).effects).toEqual(focus("captions"));
-  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("position"));
-  expect(reduce(main, key("ArrowDown", "colors")).effects).toEqual(focus("words"));
-  expect(reduce(main, key("ArrowDown", "words")).effects).toEqual(focus("speed"));
-  expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("pauses"));
-  expect(reduce(main, key("ArrowDown", "mix")).effects).toEqual(focus("mode"));
-  expect(reduce(main, key("ArrowDown", "mode")).effects).toEqual(focus("info"));
-  expect(reduce(main, key("ArrowDown", "info")).effects).toEqual(focus("narrator"));
-  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("info"));
-  expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("narrator"));
+  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("narrator"));
+  expect(reduce(main, key("ArrowDown", "narrator")).effects).toEqual(focus("speed"));
+  expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("advanced"));
+  expect(reduce(main, key("ArrowDown", "advanced")).effects).toEqual(focus("info"));
+  expect(reduce(main, key("ArrowDown", "info")).effects).toEqual(focus("captions"));
+  expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("info"));
+  expect(reduce(main, key("ArrowUp", "info")).effects).toEqual(focus("advanced"));
   const sub = reduce(main, { type: "menu click", item: "captions" }).state;
   expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back:captions"));
   expect(reduce(sub, key("End", "back:captions")).effects).toEqual(focus("size:large"));
@@ -407,11 +384,49 @@ test("Right on the Captions row opens its submenu on the checked item; Left and 
   // With the captions off, the focus goes on "Off".
   const off = reduce(main, { type: "captions click" }).state;
   expect(reduce(off, key("ArrowRight", "captions")).effects).toEqual(focus("show:off"));
-  // Right on another row, and Left on the main panel, do nothing.
-  expect(reduce(main, key("ArrowRight", "narrator"))).toEqual({ state: main, effects: [] });
+  // Right on a row with no submenu, and Left on the main panel, do nothing.
+  expect(reduce(main, key("ArrowRight", "info"))).toEqual({ state: main, effects: [] });
   expect(reduce(main, key("ArrowLeft", "captions"))).toEqual({ state: main, effects: [] });
   for (const back of [key("ArrowLeft", "size:small"), { type: "menu click", item: "back:captions" } as const])
     expect(reduce(right.state, back)).toEqual({ state: main, effects: focus("captions") });
+});
+
+test("the Advanced row: Right and a click open its submenu on its first row; its rows open their submenus; Left and 'Back' go back one level, to the row", () => {
+  const main = reduce(twoVoices(), { type: "settings click" }).state;
+  const right = reduce(main, key("ArrowRight", "advanced"));
+  expect(right.state.menu).toEqual({ open: true, panel: "advanced" });
+  expect(right.effects).toEqual(focus("words"));
+  expect(reduce(main, { type: "menu click", item: "advanced" })).toEqual(right);
+  // Up and Down move in the Advanced submenu, and wrap.
+  expect(reduce(right.state, key("ArrowDown", "mode")).effects).toEqual(focus("back:advanced"));
+  expect(reduce(right.state, key("ArrowUp", "words")).effects).toEqual(focus("back:advanced"));
+  // Left and "Back" of Advanced go back to the main panel, on the Advanced row.
+  for (const back of [key("ArrowLeft", "words"), { type: "menu click", item: "back:advanced" } as const])
+    expect(reduce(right.state, back)).toEqual({ state: main, effects: focus("advanced") });
+  // A row of Advanced opens its submenu; Left and "Back" there go back to Advanced, on that row.
+  const words = reduce(right.state, key("ArrowRight", "words"));
+  expect(words.state.menu).toEqual({ open: true, panel: "words" });
+  expect(words.effects).toEqual(focus("words:off"));
+  for (const back of [key("ArrowLeft", "words:off"), { type: "menu click", item: "back:words" } as const])
+    expect(reduce(words.state, back)).toEqual({ state: right.state, effects: focus("words") });
+  const pauses = reduce(right.state, { type: "menu click", item: "pauses" });
+  expect(pauses.effects).toEqual(focus("pause:paragraph"));
+  expect(reduce(pauses.state, { type: "menu click", item: "back:pauses" })).toEqual({
+    state: right.state,
+    effects: focus("pauses"),
+  });
+  const mix = reduce(right.state, { type: "menu click", item: "mix" });
+  expect(reduce(mix.state, key("ArrowLeft", "mix:level"))).toEqual({ state: right.state, effects: focus("mix") });
+  const mode = reduce(right.state, { type: "menu click", item: "mode" });
+  expect(mode.state.menu).toEqual({ open: true, panel: "mode" });
+  expect(reduce(mode.state, { type: "menu click", item: "back:mode" })).toEqual({
+    state: right.state,
+    effects: focus("mode"),
+  });
+  // Escape in a submenu of Advanced closes the menu; the next open shows the main panel.
+  const closed = reduce(words.state, key("Escape", "words:off"));
+  expect(closed).toEqual({ state: { ...main, menu: { open: false } }, effects: focus("settings") });
+  expect(reduce(closed.state, { type: "settings click" }).state.menu).toEqual({ open: true, panel: "main" });
 });
 
 test("the Speed row: Right and a click open its submenu on the checked speed; a pick sets the speed, keeps it and plays at it; Left and 'Back' go back to the Speed row", () => {
@@ -1123,9 +1138,12 @@ test("a video that forces a mode wins over the viewer's mode, and the menu has n
   const forced = reduce(dark, { type: "video", name: "paper", theme: theme && { ...theme, mode: "light" } }).state;
   expect(pageMode(forced)).toBe("light");
   expect(forced.settings.mode).toEqual(viewer("dark"));
-  expect(items(reduce(forced, { type: "settings click" }).state)).not.toContain("mode");
+  /** The items of the Advanced submenu of `state`. */
+  const advanced = (state: UiState): readonly ItemId[] =>
+    items(after(state, { type: "settings click" }, { type: "menu click", item: "advanced" }).state);
+  expect(advanced(forced)).not.toContain("mode");
   // The next video lets the viewer choose again.
   const free = reduce(forced, { type: "video", name: "next", theme }).state;
   expect(pageMode(free)).toBe("dark");
-  expect(items(reduce(free, { type: "settings click" }).state)).toContain("mode");
+  expect(advanced(free)).toContain("mode");
 });

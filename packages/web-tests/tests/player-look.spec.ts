@@ -278,9 +278,10 @@ test("the captions are 8 % of the picture above its bottom edge and white by def
   await chaptersTab(page);
   await main.locator(".chapters button").nth(1).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // The open menu keeps the controls on the picture.
+  // The open menu keeps the controls on the picture. The caption rows are in its Advanced submenu.
   await press(page.getByRole("button", { name: "Settings" }));
-  const menu = page.getByRole("menu", { name: "Settings" });
+  await page.getByRole("menu", { name: "Settings" }).getByRole("menuitem", { name: "Advanced" }).click();
+  const menu = page.getByRole("menu", { name: "Advanced" });
   await expect(menu).toBeVisible();
   const poll = { timeout: 30_000 };
   await test.step("the default: low on the picture, raised from its edge, above the bar, white", async () => {

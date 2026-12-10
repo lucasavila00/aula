@@ -34,6 +34,15 @@ const openMenu = async (page: Page): Promise<Locator> => {
   return menu;
 };
 
+/** Opens the settings menu with a click, then its Advanced submenu (#1245): the Appearance row is
+ * there. */
+const openAdvanced = async (page: Page): Promise<Locator> => {
+  await (await openMenu(page)).getByRole("menuitem", { name: "Advanced" }).click();
+  const menu = page.getByRole("menu", { name: "Advanced" });
+  await expect(menu).toBeVisible();
+  return menu;
+};
+
 /** For each element of `selector` that shows on the page: its text, and true when it is one line
  * (its height is less than one and a half of its line). */
 const lines = (page: Page, selector: string): Promise<[string, boolean][]> =>
@@ -47,12 +56,12 @@ const lines = (page: Page, selector: string): Promise<[string, boolean][]> =>
       }),
   );
 
-/** Checks that each row of the open settings menu is one line: its name and its value, with the
- * same height for each row. */
-const oneLine = async (page: Page, menu: Locator): Promise<void> => {
+/** Checks that each row of the panel `panel` of the open settings menu is one line: its name and
+ * its value, with the same height for each row. */
+const oneLine = async (page: Page, menu: Locator, panel: "main" | "advanced"): Promise<void> => {
   for (const [text, single] of await lines(
     page,
-    "#settings-menu [data-panel=main] .name, #settings-menu [data-panel=main] .value",
+    `#settings-menu [data-panel=${panel}] .name, #settings-menu [data-panel=${panel}] .value`,
   ))
     expect(single, `"${text}" is one line`).toBe(true);
   const heights = await menu
@@ -63,15 +72,17 @@ const oneLine = async (page: Page, menu: Locator): Promise<void> => {
   expect(new Set(heights).size).toBe(1);
 };
 
-/** At each width, each row of the settings menu is one line, with the value `value` in the
- * Narrator row. */
+/** At each width, each row of the settings menu and of its Advanced submenu is one line, with the
+ * value `value` in the Narrator row. */
 const eachWidth = async (page: Page, value: string): Promise<void> => {
   for (const { name, viewport } of WIDTHS) {
     await test.step(`at ${name}, each row of the settings menu is one line, with "${value}" in the Narrator row`, async () => {
       await page.setViewportSize(viewport);
       const menu = await openMenu(page);
       await expect(narrator(menu).locator(".value")).toHaveText(value);
-      await oneLine(page, menu);
+      await oneLine(page, menu, "main");
+      await page.keyboard.press("Escape");
+      await oneLine(page, await openAdvanced(page), "advanced");
       await page.keyboard.press("Escape");
     });
   }
@@ -114,7 +125,7 @@ test("each row of the settings menu is one line at each width, and a value too l
       })),
     ).toEqual({ cut: true, overflow: "ellipsis" });
     await expect(row).toHaveAccessibleName("Narrator: Auto · aula-voice");
-    await oneLine(page, menu);
+    await oneLine(page, menu, "main");
   });
   // A kept voice: its name.
   await page.evaluate(() => localStorage.setItem("aula.narrator", '{"_tag":"picked","narrator":"phonon/elodie-rose"}'));
@@ -147,7 +158,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await expect.poll(() => pageMode(page)).toEqual(LIGHT);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(() => pageMode(page)).toEqual(DARK);
-  const menu = await openMenu(page);
+  const menu = await openAdvanced(page);
   const row = menu.getByRole("menuitem", { name: /^Appearance/ });
   await expect(row).toHaveAccessibleName("Appearance: Auto · Dark");
   await row.click();
@@ -159,7 +170,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await page.reload();
   await ready(page);
   expect(await pageMode(page)).toEqual(LIGHT);
-  await press(page.getByRole("button", { name: "Settings" }));
+  await openAdvanced(page);
   await page.getByRole("menuitem", { name: "Appearance: Light" }).click();
   await page.getByRole("menuitem", { name: "Use the browser's mode (Dark)" }).click();
   expect(await pageMode(page)).toEqual(DARK);
