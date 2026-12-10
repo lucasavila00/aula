@@ -29,9 +29,13 @@ const project = AulaVideo({
   id: "pipes",
   music: false,
   title: "Pipes",
-  lexicon: {
-    Felix: { say: "fee-lix", phonemes: { aula: "fˈilɪks" } },
-    Lottie: { phonemes: { aula: "lˈɒti" } },
+  theme: {
+    narration: {
+      lexicon: {
+        Felix: { say: "fee-lix", phonemes: { aula: "fˈilɪks" } },
+        Lottie: { phonemes: { aula: "lˈɒti" } },
+      },
+    },
   },
   chapters: [chapter],
 });

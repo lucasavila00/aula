@@ -2,6 +2,7 @@
 // timeline rows, narration estimate, and the one diagnostic text format.
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
+import type { Theme } from "./theme.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
   Narration,
@@ -44,7 +45,7 @@ export type {
   UnclearKind,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
-export type { Theme } from "./theme.ts";
+export type { Theme, ThemePart } from "./theme.ts";
 export type { Lexicon } from "./lexicon.ts";
 
 // The engine's margins of a speech (`engine.constants()`), as values here, so a voice paces its
@@ -65,29 +66,28 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
  * each chapter (its heading and paragraphs). `project` is the project (`AulaVideo`), or its
- * title, the parts of its title, its lexicon and its pauses. The spoken text of the title has the
- * readings of its `pronounce` words and of the video lexicon, as each `say` of `texts` has;
- * without `titleParts`, the title is one plain part. The spoken text of each heading is the
- * `headingSpoken` of its chapter text. The pause after each paragraph is
- * `pauseBetweenParagraphsSeconds`, and each cue has `pauseBetweenSentencesSeconds` as its
- * `sentencePause`. The CLI and the browser make the script with this call. */
+ * title, the parts of its title and the narration of its theme. The spoken text of the title has
+ * the readings of its `pronounce` words and of the lexicon of the theme, as each `say` of
+ * `texts` has; without `titleParts`, the title is one plain part. The spoken text of each
+ * heading is the `headingSpoken` of its chapter text. The pause after each paragraph is
+ * `paragraphPauseSeconds`, and each cue has `sentencePauseSeconds` as its `sentencePause`. The
+ * CLI and the browser make the script with this call. */
 export function narrationScript(
   project: {
     readonly title: string;
     readonly titleParts?: readonly SayPart[];
-    readonly lexicon?: Lexicon;
-    readonly pauseBetweenParagraphsSeconds: number;
-    readonly pauseBetweenSentencesSeconds: number;
+    readonly theme: { readonly narration: Theme["narration"] };
   },
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
   const title = project.titleParts ?? [{ text: project.title }];
+  const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
   return engine.narrationScript(
     [...title],
-    lexiconEntries(project.lexicon ?? {}),
+    lexiconEntries(lexicon),
     [...texts],
-    project.pauseBetweenParagraphsSeconds,
-    project.pauseBetweenSentencesSeconds,
+    paragraphPauseSeconds,
+    sentencePauseSeconds,
   );
 }
 
@@ -152,7 +152,7 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
 }
 
 /** The phonemes of English text as Kokoro's British voices read it: the video lexicon
- * `lexicon` (`AulaVideo({ lexicon })`), aula's pronunciation lexicon, then misaki 0.9.4's
+ * `lexicon` (`theme.narration.lexicon`), aula's pronunciation lexicon, then misaki 0.9.4's
  * British G2P (crates/aula-g2p), with eSpeak NG for the words that its dictionaries do not
  * have. The same on every run, in Node and in the browser. Test a reading of the project
  * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.

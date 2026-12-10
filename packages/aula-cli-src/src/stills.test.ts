@@ -5,21 +5,23 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import { estimateNarration, type Narration, narrationScript, type Theme } from "@beff/aula-core/text";
+import { estimateNarration, type Narration, narrationScript, type ThemePart } from "@beff/aula-core/text";
 
 import { render } from "./generated/aula-render.js";
 import { testRender } from "./fixtures/test-pool.ts";
 import { paragraphWindow, pictureGroups, stillsOf } from "@beff/aula-video";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 // The still of a move is its end state: the last frame before the next move of the chapter
@@ -48,19 +50,15 @@ test("the still of a move is just before the next move", () => {
   const project = AulaVideo({ id: "floors", music: false, title: "Floors", theme, chapters: [chapter] });
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const estimate = estimateNarration(
-    narrationScript({ title: "Floors", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-      text,
-    ])[1] ?? [],
-  );
+  const estimate = estimateNarration(narrationScript({ title: "Floors", theme: m.theme }, [text])[1] ?? []);
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn === undefined) throw new Error("the chapter did not draw");
   const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0037 frame 588: the tiles arrive one by one",
-      "L0042 frame 802: the floor flashes",
-      "L0045 frame 830: the floor dims",
+      "L0039 frame 588: the tiles arrive one by one",
+      "L0044 frame 802: the floor flashes",
+      "L0047 frame 830: the floor dims",
     ]
   `);
 });

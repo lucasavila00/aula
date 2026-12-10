@@ -17,17 +17,20 @@ import {
   type Row,
 } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { estimateNarration, narrationScript, phonemize, timeline, type Theme } from "./text.ts";
+import { theme as defaultTheme } from "./theme.ts";
+import { estimateNarration, narrationScript, phonemize, timeline, type ThemePart } from "./text.ts";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Diagnostics name this file by its base name. */
@@ -72,10 +75,10 @@ test("the tags take only a template", () => {
 
 test("a line break in the text is an error at the row", () => {
   expect(failure(() => [paragraph(), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"rows.test.ts:74: say: write the text on one line"`,
+    `"rows.test.ts:77: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph(), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"rows.test.ts:77: show: write the text on one line"`,
+    `"rows.test.ts:80: show: write the text on one line"`,
   );
 });
 
@@ -124,11 +127,7 @@ test("timeline gives each row with its line, its second and the notes of each pa
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
   const rows = timeline(
-    estimateNarration(
-      narrationScript({ title: "Rows", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-        text,
-      ])[1] ?? [],
-    ),
+    estimateNarration(narrationScript({ title: "Rows", theme: defaultTheme }, [text])[1] ?? []),
     text,
   );
   expect(
@@ -144,12 +143,12 @@ test("timeline gives each row with its line, its second and the notes of each pa
     ),
   ).toMatchInlineSnapshot(`
     [
-      "rows.test.ts:118 | 1.8 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
-      "rows.test.ts:119 | 1.8 | say | A square with sides of one unit has an area of one. | ",
-      "rows.test.ts:120 | 1.8 | show | a unit square fades in | 25%",
-      "rows.test.ts:121 | 6.4 | paragraph |  | ",
-      "rows.test.ts:122 | 6.4 | say | So. | ",
-      "rows.test.ts:123 | 6.4 | open | it holds | 25%",
+      "rows.test.ts:121 | 1.8 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "rows.test.ts:122 | 1.8 | say | A square with sides of one unit has an area of one. | ",
+      "rows.test.ts:123 | 1.8 | show | a unit square fades in | 25%",
+      "rows.test.ts:124 | 6.4 | paragraph |  | ",
+      "rows.test.ts:125 | 6.4 | say | So. | ",
+      "rows.test.ts:126 | 6.4 | open | it holds | 25%",
     ]
   `);
   // With no narration, every row is there with no second.
@@ -215,10 +214,7 @@ test("a say keeps the written text and the spoken text", () => {
     ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/)."],
     ["No change.", "No change."],
   ]);
-  const cue = narrationScript(
-    { title: "Rows", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 },
-    text === undefined ? [] : [text],
-  )[1]?.[1];
+  const cue = narrationScript({ title: "Rows", theme: defaultTheme }, text === undefined ? [] : [text])[1]?.[1];
   expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
   expect(cue?.words).toEqual([
     ..."The file is 4".split(" "),

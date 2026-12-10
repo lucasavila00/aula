@@ -253,7 +253,13 @@ describe("the errors of a file have the place of the line that gave the path", (
   test("a missing font file is an error at the line of its entry", () => {
     const line = here() + 1;
     const fonts = [{ family: "Gone", path: asset("./fixtures/assets/files/gone.ttf") }];
-    const project = { ...projectOf(() => []), fonts };
+    const project = AulaVideo({
+      id: "fonts",
+      music: false,
+      title: "Fonts",
+      theme: { picture: { fonts } },
+      chapters: [],
+    });
     const [found] = checkFonts(project, { host: disk });
     expect(found).toMatchObject({ code: "font-file", location: { file: THIS, line } });
   });
@@ -360,6 +366,8 @@ describe("fonts", () => {
     );
     const kit = glyphs(talk, "Logo Mono");
     expect(kit).toEqual(glyphs(fonts, "Noto Sans Mono"));
-    expect(kit).not.toEqual(glyphs({ ...talk, fonts: [] }, "Monospace"));
+    expect(kit).not.toEqual(
+      glyphs({ ...talk, theme: { ...talk.theme, picture: { ...talk.theme.picture, fonts: [] } } }, "Monospace"),
+    );
   });
 });

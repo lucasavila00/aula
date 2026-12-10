@@ -13,4 +13,10 @@ const card: m.Card = (s, heading) => {
   m.card(s, heading);
 };
 
-export default AulaVideo({ id: "title-logo", music: false, title: "A title logo", theme, card, chapters: [] });
+export default AulaVideo({
+  id: "title-logo",
+  music: false,
+  title: "A title logo",
+  theme: m.mergeTheme(theme, { picture: { card } }),
+  chapters: [],
+});

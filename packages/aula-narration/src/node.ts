@@ -146,7 +146,7 @@ function hostedFile(
 
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
  * Kokoro v1.0's token table and misaki (in the engine). With the video lexicon `lexicon`
- * (`AulaVideo({ lexicon })`), the phonemes are the ones that the narrator reads in that video:
+ * (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads in that video:
  * `aula tokens <folder>` tests a reading with it (#1131). */
 export function textTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
   const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);

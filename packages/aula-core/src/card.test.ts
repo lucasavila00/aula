@@ -71,7 +71,13 @@ function frames(played: Card): Seen[] {
     }),
   );
   // The default theme: the project gives none.
-  const project = AulaVideo({ id: "gaps", music: false, title: "Gaps", card: watched, chapters });
+  const project = AulaVideo({
+    id: "gaps",
+    music: false,
+    title: "Gaps",
+    theme: { picture: { card: watched } },
+    chapters,
+  });
   const texts = [1, 2, 3, 4].map((i) => {
     const read = readChapter(project, i);
     if (read.value === undefined) throw new Error(`chapter ${i} did not read`);

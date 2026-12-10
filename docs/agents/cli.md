@@ -8,7 +8,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 - `--video <id>` picks one video of a series for `preview`, `export` and `timeline`: these commands need one video. On a series with no `--video`, the command stops and lists the ids. The id is the `id` of `AulaVideo({ id })`. Use `--video` for a video of a series: a command on the folder of the video itself uses only the fields of that video, so the video does not get the `theme`, `card`, `fonts`, `lexicon`, voice and pauses of its series ([API](./api.md#a-series-aulaseries)).
 - `<chapter>` is a chapter name: its `id` from `AulaChapter({ id })`, such as `double-the-side`. The name has no number, so it stays when the order of `chapters` changes. The title card is the first scene of the video, but it is not a chapter: `title` is not a chapter name. A `check` or `preview` of the whole video includes the title card.
 - `--include-drafts` keeps the videos with `draft: true`. With no flag, each command skips them.
-- `--voice <voice>` gives the voice of the run: `aula/aula` or `phonon/<name>`. With no `--voice`, the voice is the `recommendedNarrator` of the video, else of the nearest series above it that gives one, else `aula/aula`. Refer to [Narration](./narration.md#voices).
+- `--voice <voice>` gives the voice of the run: `aula/aula` or `phonon/<name>`. With no `--voice`, the voice is the narrator of the theme of the video (`theme.narration.narrator`: its own part, else the nearest series above it that gives one, else `aula/aula`). Refer to [Narration](./narration.md#voices).
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 
@@ -295,7 +295,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 - Work files (the scene files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends, also when an error stops it.
 - The asset cache is `~/.cache/aula/assets/<sha256>/<file>`. The variable `AULA_CACHE` moves it. The CLI downloads a file from its host only when the file is not there, and checks its SHA-256.
 - The first command that narrates or times the video downloads the narrator's weight file (about 34 MB) into the asset cache. Those commands are `check`, `timeline`, `preview`, `export` and `aula web`. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.11/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
-- A command with a Phonon voice ([`--voice`](#arguments), or the video's `recommendedNarrator`) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
+- A command with a Phonon voice ([`--voice`](#arguments), or the narrator of the theme of the video) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
 - The first command that needs the music of a video downloads the stems of its bed (4 files of 1.7 MB) from their host into the asset cache. Those commands are `export` and `aula web` (when the page asks for them). `aula site` writes no stems (the page loads them from the host), unless you pass `--copy-assets`. Refer to [Narration](./narration.md#the-music-bed).
 - Results go to the paths that the commands take: `preview` writes to `<out>`, and `export` writes `<file.mp4>`.
 
@@ -449,7 +449,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `pronounce-symbols`, `lexicon-symbols` | error | A reading has symbols that are not in Kokoro's token table. | Use misaki's symbols ([`aula tokens`](#tokens)), or `{ say: "…" }`. |
 | `pronounce-empty`, `lexicon-no-phonemes` | error | A reading has no phonemes. | Give the phonemes or the words. |
 | `pronounce-error`, `lexicon-reading` | error | aula cannot read a reading. | Fix the reading that the message names. |
-| `lexicon-shape` | error | A reading of the `lexicon` of the video has the wrong shape: a key that is not `say` or `phonemes`, no `say` and no phonemes, or phonemes for a provider that reads text (`phonon`). | Fix the entry that the message names ([Narration](./narration.md)). |
+| `lexicon-shape` | error | A reading of the lexicon of the theme of the video has the wrong shape: a key that is not `say` or `phonemes`, no `say` and no phonemes, or phonemes for a provider that reads text (`phonon`). | Fix the entry that the message names ([Narration](./narration.md)). |
 | `lexicon-key` | error | A word of the lexicon is not one word. | One word, with no space and no `[ ]`. |
 | `lexicon-empty-reading` | error | A reading of the lexicon is empty. | Give `{ say: "…" }` or the phonemes. |
 | `misaki-read-error` | error | The reader cannot read the text. | Change the text, or `pronounce` the word. |
@@ -462,14 +462,14 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | --- | --- | --- | --- |
 | `id-invalid` | error | An `id` is missing, is not lowercase letters and digits joined by `-`, or is the id of the title card. | Give an id such as `bank-funding`. |
 | `id-duplicate` | error | Two chapters or two videos have the same id, or a series has a video two times. | Give each one its own id. |
-| `voice-unknown` | error | `recommendedNarrator` or `--voice` is not a voice of aula. | Use a voice that the message lists, or leave it out ([Narration](./narration.md#voices)). |
+| `voice-unknown` | error | `theme.narration.narrator` or `--voice` is not a voice of aula. | Use a voice that the message lists, or leave it out ([Narration](./narration.md#voices)). |
 | `voice-download` | error | aula cannot download the voice model. | Check the network, and run the command again. |
-| `pause-invalid` | error | A `pauseBetween…Seconds` is not a number of 0 or more. | Give a number, or leave it out. |
+| `pause-invalid` | error | A `…PauseSeconds` of `theme.narration` is not a number of 0 or more. | Give a number, or leave it out. |
 | `not-index` | error | The default export of `index.ts` is not an `AulaVideo` or an `AulaSeries`. | `export default AulaVideo(...)` or `AulaSeries(...)` ([API](./api.md#a-series-aulaseries)). |
 | `no-chapter` | error | The video has no chapter with that number. | Use a chapter of the video. |
 | `asset-path`, `asset-outside`, `asset-kind`, `asset-missing`, `asset-file` | error | A file of an `m.Image`, an `embed` or a font is wrong. | Refer to [Files](./api.md#files). |
 | `font-file` | error | A font file is not TTF or OTF, is too large, or does not load. | Give one TTF or OTF file for each face ([Fonts](./api.md#fonts)). |
-| `unknown-font` | error | No font family has that name. | Use a family that the message lists, or give its files in `AulaVideo({ fonts })`. |
+| `unknown-font` | error | No font family has that name. | Use a family that the message lists, or give its files in `theme.picture.fonts`. |
 | `missing-font-weight` | error | The family has no face of that weight. | Use a weight that it has, or add the file. |
 | `missing-font-italic` | error | The family has no italic face. | Give the italic file. |
 

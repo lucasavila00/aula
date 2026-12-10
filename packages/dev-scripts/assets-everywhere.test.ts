@@ -57,7 +57,11 @@ test(
     // it gives another still.
     const [title] = narrations;
     if (title === undefined) throw new Error("no title card");
-    const plain = renderChapter({ ...project, card: m.card }, 0, { host: disk, narration: title });
+    const plain = renderChapter(
+      { ...project, theme: { ...project.theme, picture: { ...project.theme.picture, card: m.card } } },
+      0,
+      { host: disk, narration: title },
+    );
     const end = sceneInfo(scenes[0] ?? new Uint8Array()).frames - 1;
     const still = render.Player.load(scenes[0] ?? new Uint8Array()).still(end);
     expect(still).not.toEqual(render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end));

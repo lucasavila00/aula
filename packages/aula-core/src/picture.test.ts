@@ -181,15 +181,17 @@ describe("the files that aula refuses", () => {
   });
 });
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** The files of the video folder, by their paths from it. */
@@ -260,35 +262,35 @@ describe("aula check", () => {
 
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", () => {
     const [broken] = check("broken.svg");
-    expect(broken).toMatch(/^error 223: Image: "broken\.svg" does not parse as SVG: /);
+    expect(broken).toMatch(/^error 225: Image: "broken\.svg" does not parse as SVG: /);
     const [empty] = check("empty.svg");
-    expect(empty).toMatch(/^error 223: Image: "empty\.svg" draws nothing: /);
+    expect(empty).toMatch(/^error 225: Image: "empty\.svg" draws nothing: /);
   });
 
   test("a missing file, an unknown format, a file that is too large, and a bad path are errors at the call", () => {
     expect(check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: no file "pictures/missing.png" (looked for pictures/missing.png: a path starts at the folder of the file that has the call)",
+        "error 225: m.Image: no file "pictures/missing.png" (looked for pictures/missing.png: a path starts at the folder of the file that has the call)",
       ]
     `);
     expect(check("notes.txt")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "notes.txt" is not a file that aula loads (notes.txt)",
+        "error 225: m.Image: "notes.txt" is not a file that aula loads (notes.txt)",
       ]
     `);
     expect(check("huge.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
+        "error 225: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
       ]
     `);
     expect(check("https://example.com/a.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "https://example.com/a.png" is a URL: aula plays files of the video and of its packages",
+        "error 225: m.Image: "https://example.com/a.png" is a URL: aula plays files of the video and of its packages",
       ]
     `);
     expect(check("../outside.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "../outside.png" leaves its owner root, the root folder",
+        "error 225: m.Image: "../outside.png" leaves its owner root, the root folder",
       ]
     `);
   });

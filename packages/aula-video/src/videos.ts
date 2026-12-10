@@ -273,7 +273,7 @@ class Build {
   voice: Voice = DEFAULT_VOICE;
   /** The workers of the voice (`VoiceLike.workers`), set at each load. */
   workers = 1;
-  /** The project's `recommendedNarrator`, set at each load: null before the first load. */
+  /** The narrator of the project's theme, set at each load: null before the first load. */
   recommended: Voice | null = null;
   titles: string[] = [];
   script: ScriptCue[][] = [];
@@ -900,8 +900,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     const [project, script] = result.right;
     build.project = project;
-    build.recommended = project.recommendedNarrator;
-    const voice = capabilities.voice.effective(project.recommendedNarrator);
+    build.recommended = project.narrator;
+    const voice = capabilities.voice.effective(project.narrator);
     // Another voice: the sound of the old voice stops at once, and the player waits for the new
     // voice. The drawings of the old voice keep their picture until the chapters are drawn again.
     if (voice !== build.voice) build.hold();

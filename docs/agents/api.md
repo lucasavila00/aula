@@ -406,7 +406,7 @@ s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { ru
 ## Text layouts
 
 - `m.Text(text, opts)` takes Manim's options: `font`, `fontSize`, `color`, `fillOpacity`, `strokeWidth`, `lineSpacing`, `slant` (`"ITALIC"` or `"OBLIQUE"`), `weight` (`m.BOLD`, another Pango name such as `m.MEDIUM`, or a number from 1 to 1000), `t2c`, `t2s`, `t2w`, `t2g` (a list of colours for each key), `gradient`, `tabWidth`, `height` and `width`. Each `t2*` key is a substring or a slice `"[start:end]"`.
-- `font` is a family name, as Manim's `font`: `"Monospace"` (the family of the mono role: the theme's `monoFont`, else JetBrains Mono, where every glyph has the same advance), `"Nunito Sans"` (the house font), `"JetBrains Mono"`, or a family of the video's fonts (refer to [Fonts](#fonts)). With no `font`, a text gets the font of its `role`: `"body"` (the default), `"heading"` or `"mono"`; with no `weight`, it gets the weight of its role. A family that does not exist, or a weight or an italic that the family has no face for, is an error at the call.
+- `font` is a family name, as Manim's `font`: `"Monospace"` (the family of the mono role: the theme's `monoFont`, JetBrains Mono by default, where every glyph has the same advance), `"Nunito Sans"` (the house font), `"JetBrains Mono"`, or a family of the video's fonts (refer to [Fonts](#fonts)). With no `font`, a text gets the font of its `role`: `"body"` (the default), `"heading"` or `"mono"`; with no `weight`, it gets the weight of its role. A family that does not exist, or a weight or an italic that the family has no face for, is an error at the call.
 
 ```ts
 // A monospaced setting: the glyphs of the name are the first 24 submobjects.
@@ -505,14 +505,8 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 | `music` | Required. The music bed under the narration: `{ seed: "…" }` for aula's music, or `false` for no music. Refer to [Narration](./narration.md#the-music-bed). |
 | `title` | A display string only: aula derives no name from it, and titles can repeat. The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
-| `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
-| `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
-| `lexicon` | The words that have one reading in all of the video (`Lexicon`): `{ word: reading }`, where a reading is `{ say: "…" }`, `{ phonemes: { aula: "…" } }` or both. A provider says its phonemes, else the `say`, else the word as written. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
-| `fonts` | The font files of the video: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
+| `theme` | The house style of the video: its part of a theme (`m.ThemePart`), over the parts of its series and `m.theme`. `picture` has the colours, the sizes and the fonts of the chrome, the font files ([Fonts](#fonts)) and the card ([Kits](./kits.md#replace-the-card)); `narration` has the narrator ([Narration](./narration.md#voices)), the two pauses ([Narration](./narration.md#pauses)) and the lexicon ([Narration](./narration.md#the-video-lexicon)); `captions` and `page` are the defaults of the player. Refer to [Kits](./kits.md#themes) for each field and its default. |
 | `draft` | A video that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-videos). |
-| `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is `"aula/aula"` (the model aula-voice). A video has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
-| `pauseBetweenParagraphsSeconds` | The seconds from the last sound of a paragraph to the first sound of the next paragraph: 0 or more. The default is 2.0. A pause is longer only when the narration waits for a move. Refer to [Narration](./narration.md#pauses). |
-| `pauseBetweenSentencesSeconds` | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. The default is 1.0. |
 | `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`AulaChapter({ id, … })`): the chapter name of the commands, with the rule of the video id, and not `title`. Two chapters of one video with one id are an error that names both. |
 
 ```ts
@@ -520,12 +514,9 @@ export default AulaVideo({
   id: "inside-the-rust-engine",
   title: "Inside the Rust Engine",
   music: { seed: "inside-the-rust-engine" },
-  theme,
-  lexicon: {
-    ...lexicon,
-    aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
-    Mobject: { say: "M object" },
-  },
+  theme: m.mergeTheme(theme, {
+    narration: { lexicon: { aula: { say: "ow la", phonemes: { aula: "ˈWlə" } } } },
+  }),
   chapters,
 });
 ```
@@ -534,13 +525,13 @@ A video with no `music`, with `music: {}` or with an empty seed does not compile
 
 ### Fonts
 
-A video gives its own font files in `fonts`. Each file is a TTF or OTF file, and is one face of a family: a `family` name, a `path` (a string from `index.ts`, or an [`asset`](#files): a kit can ship its fonts), a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
+The font files are in `theme.picture.fonts`: a kit, a series and a video each give their files, and the files add up (for one family, weight and style, the nearest file wins). Each file is a TTF or OTF file, and is one face of a family: a `family` name, a `path` (a string from the file of the `AulaVideo` or `AulaSeries` call, or an [`asset`](#files): a kit ships its fonts with it), a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
 
 A text names a family in `font`, and `weight` picks the face of that exact weight. An italic text (`slant: m.ITALIC`, `t2s`, `<i>`, `\textit`) needs the italic face of its weight: a family of the video with no italic face is an error at the text. `slant: m.OBLIQUE` asks for a faux italic, a slanted copy of the upright face. The built-in families have no italic face, so their italic is the faux italic.
 
-The theme sets the font and the weight of each role. A text that gives no `font` gets the font of its role, and a text that gives no `weight` gets the weight of its role. A video that gives a font to all three roles never draws a built-in face:
+`theme.picture` sets the font and the weight of each role. A text that gives no `font` gets the font of its role, and a text that gives no `weight` gets the weight of its role. A video that gives a font of its files to all three roles never draws a built-in face:
 
-| Role | Theme fields | The texts of the role | Default weight | Built-in face |
+| Role | Theme fields | The texts of the role | Default weight | Default font |
 | --- | --- | --- | --- | --- |
 | body | `bodyFont`, `bodyWeight` | Every text that gives no other role: `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.Table` entries, `m.DecimalNumber`, `m.Integer`, the numbers of number lines and axes, the text parts of `m.Tex` and `m.MathTex` (`\text`, `\textbf`, `\textit`, and so `m.Title`, `m.BulletedList`, the names of `m.BarChart`, and labels such as `getXAxisLabel("\\text{time}")`), the kicker and the docked chapter number. | 400 | Nunito Sans |
 | heading | `headingFont`, `headingWeight` | The big heading of the title card and the chapter cards, and the docked heading. A text joins it with `role: "heading"`. | 700 | Nunito Sans |
@@ -553,18 +544,25 @@ export default AulaVideo({
   id: "brand-video",
   title: "Brand Video",
   music: false,
-  theme: { ...theme, headingFont: "Poppins", headingWeight: 600, bodyFont: "Inter", monoFont: "JetBrains Mono NL" },
-  fonts: [
-    { family: "Poppins", weight: 600, path: "fonts/Poppins-SemiBold.ttf" },
-    { family: "Inter", path: "fonts/Inter[wght].ttf" },
-    { family: "Inter", style: "italic", path: "fonts/Inter-Italic[wght].ttf" },
-    { family: "JetBrains Mono NL", path: "fonts/JetBrainsMonoNL-Regular.ttf" },
-  ],
+  theme: m.mergeTheme(theme, {
+    picture: {
+      headingFont: "Poppins",
+      headingWeight: 600,
+      bodyFont: "Inter",
+      monoFont: "JetBrains Mono NL",
+      fonts: [
+        { family: "Poppins", weight: 600, path: "fonts/Poppins-SemiBold.ttf" },
+        { family: "Inter", path: "fonts/Inter[wght].ttf" },
+        { family: "Inter", style: "italic", path: "fonts/Inter-Italic[wght].ttf" },
+        { family: "JetBrains Mono NL", path: "fonts/JetBrainsMonoNL-Regular.ttf" },
+      ],
+    },
+  }),
   chapters,
 });
 ```
 
-One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role, else the built-in face of the role. No other code reads a built-in face. In `m.Tex` and `m.MathTex`, MathJax lays out the formula and draws the math with its TeX font (a text font has no math glyphs); the engine draws the text parts.
+One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role. No other code reads a built-in face. In `m.Tex` and `m.MathTex`, MathJax lays out the formula and draws the math with its TeX font (a text font has no math glyphs); the engine draws the text parts.
 
 A text keeps the fonts that were set when it was made. The fonts of the video are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a video with fonts refuses a text made outside it (`text-outside-chapter`).
 
@@ -572,7 +570,7 @@ A text keeps the fonts that were set when it was made. The fonts of the video ar
 
 ## A series: `AulaSeries`
 
-A group of videos is a series, with one voice and one look. Its `index.ts` has `export default AulaSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
+A group of videos is a series, with one house style. Its `index.ts` has `export default AulaSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
 
 ```ts
 import { AulaSeries } from "@beff/aula";
@@ -582,7 +580,7 @@ import nextSteps from "./next-steps/index.ts";
 export default AulaSeries({
   id: "course",
   title: "A Course",
-  recommendedNarrator: "phonon/maeve",
+  theme: { narration: { narrator: "phonon/maeve" } },
   videos: [startHere, nextSteps],
 });
 ```
@@ -592,9 +590,9 @@ export default AulaSeries({
 | `id` | Required. The same rule as the `id` of a video. Two series of one `videos` list with one id are an error that names both. |
 | `title` | Required. The title of the site, or the heading of the section. A display string only. |
 | `videos` | Required. Videos and nested series, in order: default exports of `AulaVideo` and `AulaSeries`. |
-| `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon`, `pauseBetweenParagraphsSeconds`, `pauseBetweenSentencesSeconds` | Optional. The same fields as `AulaVideo`. A string `path` of `fonts` starts at the folder of the series file. |
+| `theme` | Optional. The part of a theme of its videos (`m.ThemePart`). A string `path` of `theme.picture.fonts` starts at the folder of the series file. |
 
-A video uses each of these seven fields that it gives itself. For each other one, it uses the value of the nearest series above it that gives it, as a whole value: there is no merge (a video with its own `lexicon` gets no word of the series lexicon). A video that a command runs from its own folder uses only its own fields. Two videos of one series with one id, or one video two times, are an error.
+A series has no other field. The theme of a video is `m.theme`, then the part of each series from the root down, then the part of the video: for each field, the nearest part that gives it wins, and the font files and the words of the lexicon add up ([Kits](./kits.md#themes)). A video that a command runs from its own folder uses only its own part. Two videos of one series with one id, or one video two times, are an error.
 
 ## The three values
 
@@ -664,7 +662,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans, unless it gives a `font` or the theme gives a font for its role ([Fonts](#fonts)). A character that the house font lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji, or a character that a video font lacks), which would be a box. `Code` uses JetBrains Mono, or the theme's `monoFont`. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font for the math; their text parts (`\text`, the text of `Tex`) are text of the body role. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
-- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the video. A video can give its own card. Refer to [Kits](./kits.md#replace-the-card).
+- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the video. A theme can give its own card (`theme.picture.card`). Refer to [Kits](./kits.md#replace-the-card).
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
 - **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.
 - **`Arc.getArcCenter`** prints no warning when it gives the origin.
@@ -701,7 +699,7 @@ The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapte
 
 | aula names | Reason |
 | --- | --- |
-| `card`, `chapterCard`, `dockedHeading`, `NUMBER_GAP`, `theme` | The presentation of every video: the chapter card, the docked heading and the theme ([Kits](./kits.md#replace-the-card)). |
+| `card`, `chapterCard`, `dockedHeading`, `NUMBER_GAP`, `theme`, `mergeTheme`, `Theme`, `ThemePart` | The presentation of every video: the chapter card, the docked heading, the default theme and the rule that lays the parts of a theme over each other ([Kits](./kits.md#themes)). |
 | `Scene.fadeAll` | The usual end of a section: fades everything except the docked heading ([Differences from Manim CE](#differences-from-manim-ce)). |
 | `Scene.warn`, `Scene.warnings` | The findings of a kit on the picture ([Kits](./kits.md#editorial-rules)). |
 | `Mobject.left`, `Mobject.right`, `Mobject.top`, `Mobject.bottom`, `Mobject.bounds` | The edges as numbers. They give what `getLeft()[0]`, `getTop()[1]` and `getCorner` give, and stay ([Known issues](./known-issues.md), #1129). |

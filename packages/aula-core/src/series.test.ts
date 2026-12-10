@@ -1,7 +1,6 @@
-// AulaSeries (#1003): a group of videos in order, with one look and one voice. A video uses each
-// of `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon` and the two pauses (#1009) that it
-// does not give itself from the nearest series above it that gives it: the whole value, with no
-// merge.
+// AulaSeries (#1003): a group of videos in order, with one house style. The theme of a video
+// (#1157) is `m.theme`, then the part of each series from the root down, then its own part: for
+// each field the nearest value wins, and the font files and the words of the lexicon add up.
 import { expect, test } from "vitest";
 
 import { AulaError } from "./errors.ts";
@@ -16,7 +15,6 @@ const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]> = {}):
 
 const card: Card = () => undefined;
 const own: Card = () => undefined;
-const theme = { ...m.theme, background: "#101010" };
 const rows = (): [] => [];
 /** A series `id` with one video, whose id is its title in lowercase. */
 const series = (id: string, title: string): AulaSeries =>
@@ -52,112 +50,138 @@ test("the videos come in the order of videos, with the nested series that hold t
   ]);
 });
 
-test("the nearest series wins, a video's own value wins, and a value replaces as a whole", () => {
-  const lexicon = { Phonon: { say: "foe non" } };
+test("each field comes from the video, else the nearest series, else m.theme", () => {
   const root = AulaSeries({
     id: "root",
     title: "Root",
-    recommendedNarrator: "phonon/maeve",
-    theme,
-    card,
-    lexicon,
+    theme: {
+      picture: { background: "#101010", card },
+      narration: { narrator: "phonon/maeve", paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
+    },
     videos: [
       video("plain"),
-      video("voiced", { recommendedNarrator: "phonon/hugh", lexicon: { Aula: { say: "ow la" } } }),
+      video("own", { theme: { narration: { narrator: "phonon/hugh", paragraphPauseSeconds: 0 } } }),
       AulaSeries({
         id: "inner",
         title: "Inner",
-        recommendedNarrator: "aula/aula",
-        card: own,
+        theme: { picture: { card: own }, narration: { narrator: "aula/aula", sentencePauseSeconds: 0.75 } },
         videos: [video("nested")],
       }),
     ],
   });
-  const plain = of(root, "plain");
-  expect(plain.recommendedNarrator).toBe("phonon/maeve");
-  expect(plain.theme).toBe(theme);
-  expect(plain.card).toBe(card);
-  expect(plain.lexicon).toBe(lexicon);
-  const voiced = of(root, "voiced");
-  expect(voiced.recommendedNarrator).toBe("phonon/hugh");
-  // Its own lexicon, whole: no word of the series.
-  expect(voiced.lexicon).toEqual({ Aula: { say: "ow la" } });
-  expect(voiced.theme).toBe(theme);
-  const nested = of(root, "nested");
-  expect(nested.recommendedNarrator).toBe("aula/aula");
-  expect(nested.card).toBe(own);
-  expect(nested.theme).toBe(theme);
+  const plain = of(root, "plain").theme;
+  expect(plain.picture).toEqual({ ...m.theme.picture, background: "#101010", card });
+  expect(plain.narration).toEqual({
+    ...m.theme.narration,
+    narrator: "phonon/maeve",
+    paragraphPauseSeconds: 3,
+    sentencePauseSeconds: 0.5,
+  });
+  expect(plain.captions).toEqual(m.theme.captions);
+  expect(plain.page).toEqual(m.theme.page);
+  const ownTheme = of(root, "own").theme;
+  expect(ownTheme.narration).toMatchObject({
+    narrator: "phonon/hugh",
+    paragraphPauseSeconds: 0,
+    sentencePauseSeconds: 0.5,
+  });
+  expect(ownTheme.picture.card).toBe(card);
+  const nested = of(root, "nested").theme;
+  expect(nested.picture).toMatchObject({ background: "#101010", card: own });
+  expect(nested.narration).toMatchObject({
+    narrator: "aula/aula",
+    paragraphPauseSeconds: 3,
+    sentencePauseSeconds: 0.75,
+  });
 });
 
-test("a video alone uses only its own fields and aula's defaults", () => {
-  const alone = video("alone");
-  AulaSeries({ id: "root", title: "Root", theme, recommendedNarrator: "phonon/maeve", videos: [alone] });
-  const { videos } = seriesVideos(alone);
-  expect(videos).toEqual([{ video: alone, sections: [] }]);
-  expect(alone.recommendedNarrator).toBe("aula/aula");
-  expect(alone.theme).toBeUndefined();
-});
-
-test("a font path of a series starts at the file of the AulaSeries call", () => {
+test("the font files and the words of the lexicon add up from the root down; the nearest wins for one face or one word", () => {
   const root = AulaSeries({
     id: "root",
     title: "Root",
-    fonts: [
-      { family: "A", path: "fonts/a.ttf" },
-      { family: "B", path: asset("./fonts/b.ttf") },
+    theme: {
+      picture: {
+        fonts: [
+          { family: "A", path: asset("./fonts/a.ttf") },
+          { family: "B", weight: 700, path: asset("./fonts/b-root.ttf") },
+        ],
+      },
+      narration: { lexicon: { Phonon: { say: "foe non" }, Aula: { say: "aw la" } } },
+    },
+    videos: [
+      video("v", {
+        theme: {
+          picture: { fonts: [{ family: "b", weight: "BOLD", path: asset("./fonts/b-video.ttf") }] },
+          narration: { lexicon: { Aula: { say: "ow la" } } },
+        },
+      }),
     ],
-    videos: [video("v")],
   });
-  const [first, second] = of(root, "v").fonts;
-  expect(isAsset(first?.path)).toBe(true);
-  expect(isAsset(first?.path) ? first.path.call : undefined).toBe(root.call);
-  expect(isAsset(second?.path) ? second.path.path : "").toBe("./fonts/b.ttf");
+  const { picture, narration } = of(root, "v").theme;
+  expect(picture.fonts.map((font) => (isAsset(font.path) ? font.path.path : font.path))).toEqual([
+    "./fonts/a.ttf",
+    "./fonts/b-video.ttf",
+  ]);
+  expect(narration.lexicon).toEqual({ Phonon: { say: "foe non" }, Aula: { say: "ow la" } });
 });
 
-test("a recommendedNarrator that is not a voice is voice-unknown at the AulaSeries call", () => {
+test("a video alone has its own part over m.theme, and no part of a series", () => {
+  const alone = video("alone", { theme: { picture: { background: "#202020" } } });
+  AulaSeries({ id: "root", title: "Root", theme: { narration: { narrator: "phonon/maeve" } }, videos: [alone] });
+  const { videos } = seriesVideos(alone);
+  expect(videos).toEqual([{ video: alone, sections: [] }]);
+  expect(alone.theme).toEqual({ ...m.theme, picture: { ...m.theme.picture, background: "#202020" } });
+  expect(video("plain").theme).toEqual(m.theme);
+});
+
+test("a string font path starts at the file of the AulaSeries or AulaVideo call that gives it", () => {
+  const inner = video("v", { theme: { picture: { fonts: [{ family: "C", path: "fonts/c.ttf" }] } } });
+  const root = AulaSeries({
+    id: "root",
+    title: "Root",
+    theme: {
+      picture: {
+        fonts: [
+          { family: "A", path: "fonts/a.ttf" },
+          { family: "B", path: asset("./fonts/b.ttf") },
+        ],
+      },
+    },
+    videos: [inner],
+  });
+  const [first, second, third] = of(root, "v").theme.picture.fonts;
+  expect(isAsset(first?.path) ? first.path.call : undefined).toBe(root.call);
+  expect(isAsset(second?.path) ? second.path.path : "").toBe("./fonts/b.ttf");
+  expect(isAsset(third?.path) ? third.path.call : undefined).toBe(inner.call);
+});
+
+test("a narrator that is not a voice is voice-unknown at the AulaSeries call", () => {
   const run = runUserCode(() =>
     // @ts-expect-error "nope" is not a voice.
-    AulaSeries({ id: "s", title: "S", recommendedNarrator: "nope", videos: [video("v")] }),
+    AulaSeries({ id: "s", title: "S", theme: { narration: { narrator: "nope" } }, videos: [video("v")] }),
   );
   const line = v8Frames(new Error("the line"))[0]?.line ?? 0;
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
   const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
   expect(diagnostic.code).toBe("voice-unknown");
-  expect(diagnostic.message).toContain("AulaSeries");
+  expect(diagnostic.message).toContain("AulaSeries: theme.narration.narrator");
   expect(diagnostic.location?.line).toBe(line - 2);
-});
-
-test("the pauses of a video are its own, else of the nearest series, else 2.0 s and 1.0 s", () => {
-  const root = AulaSeries({
-    id: "root",
-    title: "Root",
-    pauseBetweenParagraphsSeconds: 3,
-    pauseBetweenSentencesSeconds: 0.5,
-    videos: [
-      video("plain"),
-      video("own", { pauseBetweenParagraphsSeconds: 0, pauseBetweenSentencesSeconds: 1.25 }),
-      AulaSeries({ id: "inner", title: "Inner", pauseBetweenSentencesSeconds: 0.75, videos: [video("nested")] }),
-    ],
-  });
-  const pauses = (id: string): [number, number] => {
-    const project = of(root, id);
-    return [project.pauseBetweenParagraphsSeconds, project.pauseBetweenSentencesSeconds];
-  };
-  expect(pauses("plain")).toEqual([3, 0.5]);
-  expect(pauses("own")).toEqual([0, 1.25]);
-  expect(pauses("nested")).toEqual([3, 0.75]);
-  const alone = video("alone");
-  expect([alone.pauseBetweenParagraphsSeconds, alone.pauseBetweenSentencesSeconds]).toEqual([2, 1]);
 });
 
 test("a pause that is below 0 or not a finite number is pause-invalid at the define call", () => {
   for (const value of [-0.5, Number.NaN, Number.POSITIVE_INFINITY, "1"]) {
     const makes: (() => unknown)[] = [
       // @ts-expect-error a pause is a number.
-      () => video("v", { pauseBetweenSentencesSeconds: value }),
-      // @ts-expect-error a pause is a number.
-      () => AulaSeries({ id: "s", title: "S", pauseBetweenParagraphsSeconds: value, videos: [video("v")] }),
+      () => video("v", { theme: { narration: { sentencePauseSeconds: value } } }),
+      () =>
+        AulaSeries({
+          id: "s",
+          title: "S",
+          // @ts-expect-error a pause is a number.
+          theme: { narration: { paragraphPauseSeconds: value } },
+          videos: [video("v")],
+        }),
     ];
     for (const make of makes) {
       const run = runUserCode(make);
@@ -227,6 +251,10 @@ test("a series takes only its fields, and a section is a video or a series", () 
   // @ts-expect-error A series has no music: each video has its own.
   expect(() => AulaSeries({ id: "s", title: "S", music: false, videos: [video("v")] })).toThrow(
     "AulaSeries: a series has no field music",
+  );
+  // @ts-expect-error The style of a series is in its theme.
+  expect(() => AulaSeries({ id: "s", title: "S", lexicon: {}, videos: [video("v")] })).toThrow(
+    "AulaSeries: a series has no field lexicon",
   );
   // @ts-expect-error A section is a video or a series.
   expect(() => AulaSeries({ id: "s", title: "S", videos: [1] })).toThrow(

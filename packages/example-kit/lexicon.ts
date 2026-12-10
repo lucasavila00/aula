@@ -2,8 +2,8 @@ import type { Lexicon } from "@beff/aula";
 
 /** The Manim names that the example projects use, as a teacher says them, in words. misaki
  * reads `Mobject` as "mob-JECT" and `addUpdater` as one word. A `say` is for every provider of
- * voices. A project spreads it into its own:
- * `AulaVideo({ lexicon: { ...lexicon, aula: { say: "ow la", phonemes: { aula: "ˈWlə" } } } })`. */
+ * voices. It is the lexicon of the kit's `theme`; a project adds its own words in its part:
+ * `theme: m.mergeTheme(theme, { narration: { lexicon: { aula: { say: "ow la" } } } })`. */
 export const lexicon: Lexicon = {
   Mobject: { say: "M object" },
   Mobjects: { say: "M objects" },

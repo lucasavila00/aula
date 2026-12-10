@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { checkTitle, AulaVideo, readChapter, renderChapter } from "@beff/aula-core";
+import { checkTitle, AulaVideo, m, readChapter, renderChapter } from "@beff/aula-core";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula-core/text";
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
 import { host, loadVideo } from "../../video.ts";
@@ -43,11 +43,7 @@ for (const chapter of errors.chapters) {
       ? read
       : renderChapter(alone, 1, {
           host: h,
-          narration: estimateNarration(
-            narrationScript({ title: "Errors", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-              read.value,
-            ])[1] ?? [],
-          ),
+          narration: estimateNarration(narrationScript({ title: "Errors", theme: m.theme }, [read.value])[1] ?? []),
           lint: true,
         });
   out.push(await text(result.diagnostics));

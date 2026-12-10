@@ -16,7 +16,6 @@ import {
   UP,
   VGroup,
   type Animation,
-  type Card,
   type Heading,
   type Mobject,
   type Scene,
@@ -49,7 +48,7 @@ function twoDigits(n: number): string {
 
 /** The big heading of a card: a group of the heading, the kicker above it (an empty group when
  * `kicker` is "") and an accent rule below it. */
-export function chapterCard(title: string, kicker: string, theme: Theme): Mobject {
+export function chapterCard(title: string, kicker: string, { picture: theme }: Theme): Mobject {
   const big = Text(title, { role: "heading", fontSize: theme.headingSize, color: theme.heading });
   if (big.width > CARD_WIDTH) big.scaleToFitWidth(CARD_WIDTH);
   big.moveTo([0, 0.2]);
@@ -65,7 +64,7 @@ export function chapterCard(title: string, kicker: string, theme: Theme): Mobjec
 
 /** The docked heading: a group of the heading in the top left and its number after it (an
  * empty group when `number` is ""). */
-export function dockedHeading(title: string, number: string, theme: Theme): Mobject {
+export function dockedHeading(title: string, number: string, { picture: theme }: Theme): Mobject {
   const small = Text(title, {
     role: "heading",
     fontSize: theme.dockedSize,
@@ -94,8 +93,9 @@ function hide(part: Mobject): Animation {
  * after the cue ends, the heading docks (0.7 seconds): the kicker and the rule fade out in the
  * first half, and the number fades in during the second half. On each frame the number is
  * `NUMBER_GAP` after the moving heading, so it never touches it, whatever the length of the
- * heading. */
-export const card: Card = (s: Scene, heading: Heading): void => {
+ * heading. A function declaration: `m.theme` holds it, and `theme.ts` loads in a cycle with
+ * `engine.ts`, before this module runs. */
+export function card(s: Scene, heading: Heading): void {
   const { theme } = heading;
   const number = heading.chapter > 0 ? `${twoDigits(heading.chapter)} / ${twoDigits(heading.count)}` : "";
   const big = chapterCard(heading.title, number, theme);
@@ -126,4 +126,4 @@ export const card: Card = (s: Scene, heading: Heading): void => {
     ),
     { runTime: 0.7 },
   );
-};
+}

@@ -69,7 +69,7 @@ export default AulaVideo({
 });
 ```
 
-The `theme` styles the title card, the chapter cards and the docked heading. A video imports it from its kit. With no `theme`, the video has the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
+The `theme` is the house style of the video: the title card, the chapter cards, the docked heading, the fonts, the narrator and the lexicon. A video imports its part from its kit. A field that no part gives has the value of the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
 
 A video imports only the files of its own folder and packages (aula, its kit, other npm packages). Put the parts that two videos use in a kit.
 

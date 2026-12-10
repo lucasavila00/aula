@@ -31,6 +31,20 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const EXAMPLE = path.join(ROOT, "examples/video-fonts");
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
+/** `project` with the fields of `picture` in the picture of its theme. */
+const withPicture = (project: AulaVideo, picture: Partial<AulaVideo["theme"]["picture"]>): AulaVideo => ({
+  ...project,
+  theme: { ...project.theme, picture: { ...project.theme.picture, ...picture } },
+});
+
+/** The fields of the fonts of `m.theme`: no file, and the built-in family of each role. */
+const BUILT_IN = {
+  fonts: [],
+  headingFont: m.theme.picture.headingFont,
+  bodyFont: m.theme.picture.bodyFont,
+  monoFont: m.theme.picture.monoFont,
+};
+
 /** The scene of each chapter of `project` on `aula export`'s path. */
 function exportScenes(project: AulaVideo, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
   return narrations.map((narration, index) => {
@@ -108,12 +122,11 @@ test(
 
     // With no fonts (no file, no theme font), the same chapters draw other glyphs: the title
     // card and the plain texts too.
-    if (project.theme === undefined) throw new Error("the example gives a theme");
-    const { headingFont, bodyFont, monoFont, ...colours } = project.theme;
+    const { headingFont, bodyFont, monoFont } = project.theme.picture;
     expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
     const exported = exportScenes(project, disk, narrations);
-    const builtIn: AulaVideo = { ...project, fonts: [], theme: colours };
+    const builtIn = withPicture(project, BUILT_IN);
     const plain = exportScenes(builtIn, disk, narrations);
     exported.forEach((scene, index) => expect(plain[index], `chapter ${String(index)}`).not.toEqual(scene));
   },
@@ -124,25 +137,24 @@ test("examples/video-fonts: no kind of text has a glyph of a built-in face", { t
   const disk = host(capabilities, ROOT);
   const everyKind = await loadEveryKind();
   await loadTex();
-  if (project.theme === undefined) throw new Error("the example gives a theme");
-  const { headingFont: _heading, bodyFont: _body, monoFont: _mono, ...colours } = project.theme;
 
   // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of
   // a built-in face.
   const mono = "fonts/NotoSansMono-Regular.ttf";
-  const third: AulaVideo = {
-    ...project,
+  const third = withPicture(project, {
     fonts: [
       { family: "Third", path: mono },
       { family: "Third", weight: 700, path: mono },
       { family: "Third", style: "italic", path: mono },
     ],
-    theme: { ...colours, headingFont: "Third", bodyFont: "Third", monoFont: "Third" },
-  };
+    headingFont: "Third",
+    bodyFont: "Third",
+    monoFont: "Third",
+  });
   expect(checkFonts(third, { host: disk })).toEqual([]);
 
   const own = kindShapes(project, disk, everyKind);
-  const builtIn = kindShapes({ ...project, fonts: [], theme: colours }, disk, everyKind);
+  const builtIn = kindShapes(withPicture(project, BUILT_IN), disk, everyKind);
   const other = kindShapes(third, disk, everyKind);
   expect([...own.keys()]).toEqual([...builtIn.keys()]);
 

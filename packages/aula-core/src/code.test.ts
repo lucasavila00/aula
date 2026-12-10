@@ -85,7 +85,7 @@ test("a language with no grammar is an error at the Code call", () => {
     id: "code",
     music: false,
     title: "Code",
-    theme: { ...theme, ...sizes },
+    theme: { picture: { ...theme, ...sizes } },
     chapters: [chapter],
   });
   const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };

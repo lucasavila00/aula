@@ -3,20 +3,22 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "./index.ts";
+import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import type { Lexicon, Row } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { narrationScript, phonemize, unclearWords, words, type Theme } from "./text.ts";
+import { narrationScript, phonemize, unclearWords, words, type ThemePart } from "./text.ts";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
@@ -25,7 +27,13 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
  * heading and the first paragraph. */
 const ofProject = (rows: () => Row[], lexicon: Lexicon, title = "Words", heading = "Words") => {
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", rows });
-  const project = AulaVideo({ id: "video", music: false, title, theme, lexicon, chapters: [chapter] });
+  const project = AulaVideo({
+    id: "video",
+    music: false,
+    title,
+    theme: m.mergeTheme(theme, { narration: { lexicon } }),
+    chapters: [chapter],
+  });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const script = narrationScript(project, read.value === undefined ? [] : [read.value]);

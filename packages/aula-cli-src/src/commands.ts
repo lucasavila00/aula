@@ -13,7 +13,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { m, renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
+import { renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import {
@@ -558,7 +558,7 @@ export async function exportVideo(
         drawn.map((d) => d.embeds),
       ),
     );
-    const background = (project.theme ?? m.theme).background;
+    const { background } = project.theme.picture;
     const captions = srtText(scriptSubtitles(drawn.map((d) => d.narration)));
     await assemble(capabilities, {
       work,

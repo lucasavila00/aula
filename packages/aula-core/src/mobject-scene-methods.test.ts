@@ -7,21 +7,29 @@ import { AulaVideo, m, renderChapter } from "./index.ts";
 import { KIND, LAYER, SLOT, sceneInfo, sceneLayers } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Draws a chapter with `move` as its one move, and gives its scene. */
 function runMove(move: (s: m.Scene) => void): Uint8Array {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = AulaVideo({ id: "methods", music: false, title: "Methods", theme, chapters: [], card: move });
+  const project = AulaVideo({
+    id: "methods",
+    music: false,
+    title: "Methods",
+    theme: m.mergeTheme(theme, { picture: { card: move } }),
+    chapters: [],
+  });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));

@@ -5,15 +5,17 @@ import { expect, test } from "vitest";
 import { AulaVideo, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Draws a chapter with `move` as its one move. */
@@ -23,9 +25,8 @@ function runMove(move: (s: m.Scene) => void): void {
     id: "ergonomics",
     music: false,
     title: "Ergonomics",
-    theme,
+    theme: m.mergeTheme(theme, { picture: { card: move } }),
     chapters: [],
-    card: move,
   });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const render = renderChapter(project, 0, { narration });

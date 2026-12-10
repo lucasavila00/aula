@@ -14,7 +14,7 @@ import {
   type ChapterText,
   type Diagnostic,
   type Narration,
-  type Theme,
+  type ThemePart,
   chapterNarration,
   narrationScript,
 } from "@beff/aula-core/text";
@@ -57,15 +57,17 @@ export interface StressCase {
 
 const MIB = 1024 * 1024;
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** The files of `examples/embed-clip`, that the `embed`s of the cases play. */

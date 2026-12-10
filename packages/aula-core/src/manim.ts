@@ -5,7 +5,7 @@
 export type { Card, Color, Heading, Location } from "./engine.ts";
 // The chapter card, the docked heading and the theme: the defaults of every project.
 export { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
-export { theme, type Theme } from "./theme.ts";
+export { mergeTheme, theme, type Theme, type ThemePart } from "./theme.ts";
 export type {
   AboutOptions,
   StyleSettings,

@@ -1,5 +1,5 @@
 import { AulaVideo } from "@beff/aula";
-import { lexicon, theme } from "example-kit";
+import { theme } from "example-kit";
 import oneRequestThreeLayers from "./one-request-three-layers.ts";
 import textFirst from "./text-first.ts";
 import wordsSetTheClock from "./words-set-the-clock.ts";
@@ -11,7 +11,6 @@ export default AulaVideo({
   music: { seed: "from-request-to-video" },
   title: "From Request to Video",
   theme,
-  lexicon,
   storyboard: `How aula makes one video, end to end: from a person's request to the video that the person watches in the browser, through the three layers (core, framework, project), the text review, the word clock, the moves and the picture review. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`. Two other videos give the detail: "From Chapter Module to Video" (the Node.js side) and "Inside the Rust Engine" (the Rust side).
 
 Recurring objects:

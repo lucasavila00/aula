@@ -33,7 +33,7 @@ export const OPTIONS = {
   "--voice": {
     value: "<voice>",
     about:
-      "the narrator of the run: aula/aula or phonon/<name> (default: the recommendedNarrator of the video, else of the nearest series above it that gives one, else aula/aula)",
+      "the narrator of the run: aula/aula or phonon/<name> (default: the narrator of the theme of the video: theme.narration.narrator)",
   },
   "--port": { value: "<port>", number: true, about: "the port to listen on (default: a free port)" },
   "--host": {

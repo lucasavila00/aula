@@ -63,8 +63,8 @@ export interface LocalVideo {
   draft: boolean;
   /** The music of `AulaVideo({ music })`: false, or the seed of its bed. */
   music: Engine.Music;
-  /** The voice of `AulaVideo({ recommendedNarrator })`: the voice of a run that gives none. */
-  recommendedNarrator: Engine.Voice;
+  /** The narrator of the theme of the video: the voice of a run that gives none. */
+  narrator: Engine.Voice;
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -231,7 +231,7 @@ export function localProject(
     title: definition.title,
     draft: definition.draft,
     music: definition.music,
-    recommendedNarrator: definition.recommendedNarrator,
+    narrator: definition.theme.narration.narrator,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
@@ -264,7 +264,7 @@ export function localProject(
           scene: new Uint8Array(scene),
           waits,
           embeds,
-          background: (definition.theme ?? Engine.m.theme).background,
+          background: definition.theme.picture.background,
           warnings: diagnostics,
         },
       };

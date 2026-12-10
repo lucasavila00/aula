@@ -1,7 +1,6 @@
 // The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
-// A project gives `theme` to AulaVideo({ id: "example-kit", theme }), and `lexicon` to
-// AulaVideo({ id: "example-kit", lexicon }), or spreads it into its own.
-export { theme } from "./palette.ts";
-export { lexicon } from "./lexicon.ts";
+// A video or a series gives `theme` (a part of a theme: the colours and the lexicon of the kit) to
+// AulaVideo({ theme }) or AulaSeries({ theme }).
+export { theme } from "./theme.ts";

@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, DEFAULT_VOICE } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, DEFAULT_VOICE, m } from "@beff/aula-core";
 import {
   chapterNarration,
   narrationScript,
@@ -90,10 +90,7 @@ function sampleText(): ChapterText {
 
 /** Narration of `text` with one start every 0.5 s per word. */
 function narrate(projectTitle: string, text: ChapterText): Narration {
-  const cues =
-    narrationScript({ title: projectTitle, pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-      text,
-    ])[1] ?? [];
+  const cues = narrationScript({ title: projectTitle, theme: m.theme }, [text])[1] ?? [];
   const spoken = cues.map((cue) => ({
     samples: Math.max(cue.words.length, 1) * 1000,
     starts: Float64Array.from(cue.words, (_, i) => i * 0.5),

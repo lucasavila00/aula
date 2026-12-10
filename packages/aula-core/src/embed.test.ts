@@ -7,17 +7,19 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, embed, paragraph, readChapter, say, show, type Row } from "./index.ts";
 import { type Host, v8Frames } from "./run.ts";
-import { type Theme } from "./text.ts";
+import { type ThemePart } from "./text.ts";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 const EXAMPLE = new URL("../../../examples/embed-clip/", import.meta.url);
@@ -71,32 +73,32 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 test("a file that is not in the video folder, or that is not a clip, is an error at the embed line", () => {
   expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: no file "clips/missing.mp4" (looked for clips/missing.mp4: a path starts at the folder of the file that has the call)",
+      "error 50: embed: no file "clips/missing.mp4" (looked for clips/missing.mp4: a path starts at the folder of the file that has the call)",
     ]
   `);
   expect(diagnostics(clipRows("../outside.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "../outside.mp4" leaves its owner root, the root folder",
+      "error 50: embed: "../outside.mp4" leaves its owner root, the root folder",
     ]
   `);
   expect(diagnostics(clipRows("https://example.com/a.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "https://example.com/a.mp4" is a URL: aula plays files of the video and of its packages",
+      "error 50: embed: "https://example.com/a.mp4" is a URL: aula plays files of the video and of its packages",
     ]
   `);
   expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "notes.txt" is not a file that aula loads (notes.txt)",
+      "error 50: embed: "notes.txt" is not a file that aula loads (notes.txt)",
     ]
   `);
   expect(diagnostics(clipRows("clips/demo.mp4", { image: "samples/tone.png" }))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
+      "error 50: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
     ]
   `);
   expect(diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 50: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
 });
@@ -104,7 +106,7 @@ test("a file that is not in the video folder, or that is not a clip, is an error
 test("an embed with no say before it, or a second embed after one say, is an error", () => {
   expect(diagnostics(() => [paragraph(), embed`a clip`("clips/demo.mp4"), say`Late.`])).toMatchInlineSnapshot(`
     [
-      "error 105: embed: called before the first say of its paragraph",
+      "error 107: embed: called before the first say of its paragraph",
     ]
   `);
   expect(
@@ -116,7 +118,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 115: embed: the say above already has an embed",
+      "error 117: embed: the say above already has an embed",
     ]
   `);
   expect(
@@ -128,7 +130,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 127: show: the say above has an embed",
+      "error 129: show: the say above has an embed",
     ]
   `);
 });
