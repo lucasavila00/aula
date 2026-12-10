@@ -68,7 +68,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 - A video is one folder: `index.ts` (an `AulaVideo`), the chapter modules and the other files of the video. A series is a folder whose `index.ts` is an `AulaSeries` of videos. Each command takes the path of the root: the folder of a video or of a series. `aula site` makes a website of a series.
 - Commands: `check`, `timeline`, `preview`, `web`, `site`, `export`, and `tokens` (the token ids of texts, for the training data of the narrator).
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
-- The production steps are in the skills [`aula-video-new`](./packages/aula-method/skills/aula-video-new/SKILL.md) and [`aula-video-improve`](./packages/aula-method/skills/aula-video-improve/SKILL.md) of `@beff/aula-method`, with their shared [METHOD.md](./packages/aula-method/METHOD.md), with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
+- The production steps are in the skills [`aula-video-new`](./packages/aula-method/skills/aula-video-new/SKILL.md), [`aula-video-edit`](./packages/aula-method/skills/aula-video-edit/SKILL.md) and [`aula-video-polish`](./packages/aula-method/skills/aula-video-polish/SKILL.md) of `@beff/aula-method`, with their shared [METHOD.md](./packages/aula-method/METHOD.md), with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 
 </details>
 
@@ -77,7 +77,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 | Layer | Packages | What it has |
 | --- | --- | --- |
 | Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The eight commands. The structure and picture checks. |
-| Framework | `@beff/aula-method` | One way to make a video: the production skills (`aula-video-new`, `aula-video-improve`), the rules for scripts, storyboards and pictures, the review rubric, and the ``paragraph`mechanism`({ sources })`` checks. |
+| Framework | `@beff/aula-method` | One way to make a video: the production skills (`aula-video-new`, `aula-video-edit`, `aula-video-polish`), the rules for scripts, storyboards and pictures, the review rubric, and the ``paragraph`mechanism`({ sources })`` checks. |
 | Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./examples) and the [example kit](./packages/example-kit) are a complete example. |
 
 Dependencies go in one direction: project, then framework, then core. The core never imports the framework.
@@ -107,7 +107,7 @@ Dependencies go in one direction: project, then framework, then core. The core n
 | [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
 | [Known issues](./docs/agents/known-issues.md)       | Limits that we keep for now. Do not report them again.                           |
-| [METHOD.md](./packages/aula-method/METHOD.md)       | The production steps that the agent follows, with the skills `aula-video-new` and `aula-video-improve`. |
+| [METHOD.md](./packages/aula-method/METHOD.md)       | The production steps that the agent follows, with the skills `aula-video-new`, `aula-video-edit` and `aula-video-polish`. |
 | [RULES.md](./packages/aula-method/RULES.md)         | The rules for scripts, storyboards and pictures.                                 |
 | [REVIEW.md](./packages/aula-method/REVIEW.md)       | The review rubric: what blocks and what is polish.                               |
 
