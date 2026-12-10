@@ -200,8 +200,20 @@ async function reachable(page: Page, control: Locator, touch: boolean): Promise<
   expect(hit, `${control.toString()} takes the pointer`).toBe(true);
 }
 
-/** Checks the control bar over the bottom of the picture, and each control in it. With touch the
- * center buttons are in the middle of the picture, and the play button of the bar hides. */
+/** The aula link of the control bar (#1253). */
+const aulaLink = (page: Page): Locator => page.getByRole("link", { name: /^Made with aula/ });
+
+/** Checks that the row of buttons of the control bar fits: it does not overflow. */
+async function rowFits(page: Page): Promise<void> {
+  const row = page.locator(".controls .buttons");
+  expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth), "the row of buttons fits").toBe(
+    true,
+  );
+}
+
+/** Checks the control bar over the bottom of the picture, and each control in it, the aula link
+ * too, and that the row of buttons fits. With touch the center buttons are in the middle of the
+ * picture, and the play button of the bar hides. */
 async function controlsOverPicture(page: Page, touch: boolean): Promise<void> {
   const bar = await box(page.locator(".controls"));
   const shown = await box(picture(page));
@@ -213,6 +225,8 @@ async function controlsOverPicture(page: Page, touch: boolean): Promise<void> {
   for (const name of names) await reachable(page, page.getByRole("button", { name, exact: true }), touch);
   if (await page.evaluate(() => document.fullscreenEnabled))
     await reachable(page, page.getByRole("button", { name: "Full screen" }), touch);
+  await reachable(page, aulaLink(page), touch);
+  await rowFits(page);
   await reachable(page, page.getByRole("slider", { name: "Seek" }), false);
   const center = page.locator(".center");
   if (touch) {
@@ -305,6 +319,13 @@ test.describe("on a phone, 390 × 844, with touch", () => {
       await expect(page.getByRole("slider", { name: "Volume" })).toBeHidden();
     });
 
+    await test.step("at 360 px, the narrowest width, the aula link shows and the row of buttons fits", async () => {
+      await page.setViewportSize({ width: 360, height: 844 });
+      await controlsOverPicture(page, true);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect.poll(async () => (await box(player(page))).width).toBe(390);
+    });
+
     await test.step("the settings menu is a sheet at the bottom of the viewport; the voice dialog covers it", async () => {
       const { menu, dialog } = await menus(page, tap);
       expect(menu).toMatchObject({ x: 0, width: 390 });
@@ -325,6 +346,7 @@ test.describe("on a phone, 390 × 844, with touch", () => {
         await expect.poll(async () => (await edges(".video-title")).left).toBeGreaterThanOrEqual(insets.left);
         expect((await edges(".controls .time")).left).toBeGreaterThanOrEqual(insets.left);
         expect((await edges(".controls .settings-button")).right).toBeLessThanOrEqual(390 - insets.right);
+        expect((await edges(".controls .aula-link")).right).toBeLessThanOrEqual(390 - insets.right);
         const row = await edges(".chapters .row");
         expect(row.left).toBeGreaterThanOrEqual(insets.left);
         expect(row.right).toBeLessThanOrEqual(390 - insets.right);
@@ -426,6 +448,17 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
 
     await test.step("the controls are over the picture; no center buttons", async () => {
       await controlsOverPicture(page, false);
+    });
+
+    await test.step("in a window 360 px wide, with a mouse, the aula link hides and the row of buttons fits", async () => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await expect(aulaLink(page)).toBeHidden();
+      await reachable(page, page.getByRole("button", { name: "Play", exact: true }), false);
+      if (await page.evaluate(() => document.fullscreenEnabled))
+        await reachable(page, page.getByRole("button", { name: "Full screen" }), false);
+      await rowFits(page);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect(aulaLink(page)).toBeVisible();
     });
 
     await test.step("the settings menu is in the player; the voice dialog is in the viewport, at most 480 px wide", async () => {

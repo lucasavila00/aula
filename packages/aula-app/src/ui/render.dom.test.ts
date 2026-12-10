@@ -1,7 +1,7 @@
 import { type Voice, voices as allVoices } from "@beff/aula-core";
 import { beforeEach, expect, test } from "vitest";
 
-import { MARKUP } from "../markup.ts";
+import { AULA_LINK_NAME, AULA_URL, MARKUP } from "../markup.ts";
 import type { KeptCaptions, Speed } from "../parsers.ts";
 import { type Choices, VIDEO, viewer } from "../settings.ts";
 import { Writes } from "../writes.ts";
@@ -535,6 +535,60 @@ test("the pointers on the player are events: a mouse moves, hovers the bar and l
     { type: "pointer down", input: "mouse", control: true, at: 7 },
     { type: "drag", on: false },
   ]);
+});
+
+/** The aula link of the bar. */
+const aulaLink = (): HTMLAnchorElement => {
+  const link = dom.bar.querySelector(".aula-link");
+  if (!(link instanceof HTMLAnchorElement)) throw new Error("the bar has no aula link");
+  return link;
+};
+
+test("the aula link of the bar opens the aula repository in a new tab, between the settings menu and the full screen button", () => {
+  const links = dom.bar.querySelectorAll("a");
+  expect(links).toHaveLength(1);
+  const link = aulaLink();
+  expect(links[0]).toBe(link);
+  expect(link.getAttribute("href")).toBe(AULA_URL);
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")?.split(" ")).toEqual(expect.arrayContaining(["noopener", "noreferrer"]));
+  expect(link.getAttribute("aria-label")).toBe(AULA_LINK_NAME);
+  expect(link.getAttribute("title")).toBe(AULA_LINK_NAME);
+  const text = link.textContent.trim();
+  expect(text).toBe("aula");
+  expect(AULA_LINK_NAME).toContain(text);
+  expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(link.previousElementSibling).toBe(dom.menu);
+  expect(link.nextElementSibling).toBe(dom.fullscreen);
+});
+
+test("a click, a key and a right-click on the aula link are the link's own", () => {
+  render(dom, state({ chosen: true }), new Writes());
+  const events: UiEvent[] = [];
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 7,
+  );
+  const link = aulaLink();
+  // happy-dom opens no page.
+  link.addEventListener("click", (event) => event.preventDefault());
+  link.click();
+  expect(events).toEqual([{ type: "outside click" }]);
+  events.length = 0;
+  expect(press(link, " ")).toBe(false);
+  expect(press(link, "k")).toBe(false);
+  expect(events).toEqual([]);
+  const right = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  link.dispatchEvent(right);
+  expect(right.defaultPrevented).toBe(false);
+  expect(events).toEqual([]);
+  const onStage = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  dom.stage.dispatchEvent(onStage);
+  expect(onStage.defaultPrevented).toBe(true);
+  events.length = 0;
+  link.dispatchEvent(pointer("pointerdown", "touch"));
+  expect(events).toEqual([{ type: "pointer down", input: "touch", control: true, at: 7 }]);
 });
 
 test("a click on the picture, on a center button or on a tab is an event", () => {

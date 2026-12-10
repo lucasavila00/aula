@@ -546,9 +546,10 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
     send({ type: "dialog closed" });
   });
   // A right-click or a long press on the player opens its own context menu in place of the
-  // browser's; in a dialog it is the browser's (to copy a text or a link).
+  // browser's; in a dialog and on a link it is the browser's (to copy a text or a link, or to open
+  // the link in a new window).
   dom.player.addEventListener("contextmenu", (event) => {
-    if (event.target instanceof Element && event.target.closest("dialog") !== null) return;
+    if (event.target instanceof Element && event.target.closest("dialog, a") !== null) return;
     event.preventDefault();
     const box = dom.player.getBoundingClientRect();
     send({ type: "context menu", x: event.clientX - box.left, y: event.clientY - box.top });
