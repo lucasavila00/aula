@@ -1,5 +1,22 @@
 # @beff/aula-cli
 
+## 0.23.0
+
+### Minor Changes
+
+- c35a452: The captions of the player sit higher by default: 8 % of the picture height above its bottom edge, not at the edge (#1159). They still move above the bar while the controls show. Two new rows of the settings menu, after Captions: Caption position (Bottom or Top) and Caption colours (White on dark or Yellow on dark). Each row shows "Auto · <value>" for the video's value, and has "Use the video's value"; the browser keeps a pick (`aula.captions.position`, `aula.captions.colors`). The theme has two new fields for their defaults: `captions.position` (`"bottom"`, the default, or `"top"`) and `captions.colors` (`"white-on-dark"`, the default, or `"yellow-on-dark"`). The exported MP4 does not change.
+- 210b7c6: The page of the player takes its colours from the theme of the video (#1157). The accent of the page (the selected tab, the chosen row, the times of the transcript, the focus ring) is `theme.page.accent` in the mode of the page, and the player box (the bars around the picture) is `theme.picture.background`. The soft accent of the chosen row is now 12 % of the accent on the page. Breaking: each colour of `theme.page` must be `"#RRGGBB"`, with a contrast of 4.5:1 or more on the page of its mode and on its chosen row; else the call that gives it is an error with the new code `accent-contrast`.
+
+### Patch Changes
+
+- ab1199a: Player: the settings menu shows only Captions, Narrator, Speed, Advanced and Info. Advanced opens a submenu with Spoken word, Caption position, Caption colours, Pauses, Music and Appearance (#1245). The kept settings do not change.
+- e0761e3: Chapters tab: a new start or a new length of the video no longer makes the rows again. Each row keeps its button and gets its new text, so the keyboard focus on a row stays while the build runs.
+- ae5581c: The player no longer maps error stacks through the source map.
+- ee935c4: Player: at a faster speed, the camera motion and the music stay at 1× (#1247). The camera keeps its period in real time, and the music plays at its own tempo, with its ducks under the faster speech. The narration (with the same pitch), the pictures, the captions and the clips still go faster. `aula export` does not change.
+- 98864ce: The player loads the stems of a video's music all at the same time, not one after the other. A video starts after all its stems are loaded, so a click on a video now waits for the slowest stem, not for the sum of the stems.
+- c50d758: Player: the Transcript tab shows the text of every chapter at once, in grey, before its speech is made. When the chapter's times come, the same rows get the times and the word marks. A click on a grey row plays from the start of its chapter (#1252).
+- 6b00c62: `aula web` prints each change that it sees, one line for each fact: a video added or removed, a new order or new titles in the list of videos, the changed files of each video (relative to its folder), and each changed file that no video folder holds (#1230). User-code errors in `aula web` and `aula site` now name the user's files, not the temporary bundle file: the CLI maps their frames through the bundle's source map, as the app does.
+
 ## 0.22.0
 
 ### Patch Changes

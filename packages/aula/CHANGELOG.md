@@ -1,5 +1,19 @@
 # @beff/aula
 
+## 0.23.0
+
+### Minor Changes
+
+- c35a452: The captions of the player sit higher by default: 8 % of the picture height above its bottom edge, not at the edge (#1159). They still move above the bar while the controls show. Two new rows of the settings menu, after Captions: Caption position (Bottom or Top) and Caption colours (White on dark or Yellow on dark). Each row shows "Auto · <value>" for the video's value, and has "Use the video's value"; the browser keeps a pick (`aula.captions.position`, `aula.captions.colors`). The theme has two new fields for their defaults: `captions.position` (`"bottom"`, the default, or `"top"`) and `captions.colors` (`"white-on-dark"`, the default, or `"yellow-on-dark"`). The exported MP4 does not change.
+- 210b7c6: The page of the player takes its colours from the theme of the video (#1157). The accent of the page (the selected tab, the chosen row, the times of the transcript, the focus ring) is `theme.page.accent` in the mode of the page, and the player box (the bars around the picture) is `theme.picture.background`. The soft accent of the chosen row is now 12 % of the accent on the page. Breaking: each colour of `theme.page` must be `"#RRGGBB"`, with a contrast of 4.5:1 or more on the page of its mode and on its chosen row; else the call that gives it is an error with the new code `accent-contrast`.
+
+### Patch Changes
+
+- f850c76: `m.Create`, `m.Uncreate` and `getSubcurve`: when a part ends at the start of a curve, the part keeps that curve as a curve of no length, as Manim CE's `pointwise_become_partial`. A square half drawn has 12 points, not 8.
+- 0925683: `m.DashedLine(a, b).addTip()` puts a tip on the end of the line, as in Manim CE (#1241). `positionTip` and `resetEndpointsBasedOnTip` use `getStart`, `getEnd` and the handles, and `putStartAndEndOn` moves the whole family by `getStart` and `getEnd`, as Manim does. So a second tip on an `Arrow` or a `DoubleArrow` and `putStartAndEndOn` on a `DashedLine` also match Manim now.
+
+  Also as in Manim CE: `getStart`, `getEnd` and `pointFromProportion` on a Mobject with no points of its own (a group) are an error (`mobject-no-points`), not the origin; `m.NumberLine` is a `Line`, with `getFirstHandle`, `getLastHandle` and `addTip`; and `arc.getAngle()` is the angle that the arc turns by.
+
 ## 0.22.0
 
 ## 0.21.0
