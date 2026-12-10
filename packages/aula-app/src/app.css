@@ -330,12 +330,6 @@
     height: 18px;
     fill: currentColor;
   }
-  .article .sources {
-    margin-top: calc(-1 * var(--aula-space-3));
-    color: var(--aula-page-fg-2);
-    font-size: 0.875rem;
-    overflow-wrap: anywhere;
-  }
   .next-link {
     margin: var(--aula-space-6) 0 0;
     font-weight: 600;

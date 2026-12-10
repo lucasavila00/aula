@@ -41,11 +41,10 @@ import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { tempFolder } from "./temp.ts";
 
 /** Stub for `@beff/aula-method`, with the engine at the URL `aula`: its `paragraph` is a core
- * paragraph with the same notes (the mechanism and the sources) and no check, so the text of a
- * chapter reads and no chapter check runs. Keeping it external avoids importing the userspace
- * `@beff/aula-method` package from the CLI. */
+ * paragraph with no notes and no check, so the text of a chapter reads and no chapter check runs.
+ * Keeping it external avoids importing the userspace `@beff/aula-method` package from the CLI. */
 const methodStub = (aula: string): string =>
-  `import { paragraph as row } from ${JSON.stringify(aula)};\nexport const paragraph = (strings) => ({ sources }) => row({ mechanism: strings.join(""), sources });\n`;
+  `import { paragraph as row } from ${JSON.stringify(aula)};\nexport const paragraph = () => () => row();\n`;
 
 /** Loads the videos of an already-built `WorkspaceBundle`. */
 async function loadWorkspaceProjects(

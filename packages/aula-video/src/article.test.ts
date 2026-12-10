@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { ChapterText } from "@beff/aula-core/text";
 
-import { articleHtml, sourceHtml } from "./article.ts";
+import { articleHtml } from "./article.ts";
 import { applyLook, type Look, staticViewPage, type StaticView } from "./static-view.ts";
 import type { Video } from "./video-types.ts";
 
@@ -39,27 +39,6 @@ function parse(html: string) {
   return template.content;
 }
 
-/** The text of a source as a page shows it, and the URL of its link (null: no link). */
-function source(text: string): { text: string; href: string | null } {
-  const body = parse(`<p>${sourceHtml(text)}</p>`);
-  return { text: body.textContent, href: body.querySelector("a")?.getAttribute("href") ?? null };
-}
-
-test("a source shows by its kind: a URL is a link, a path its file name only, other text as it is", () => {
-  expect(source("https://example.org/a?b=1&c")).toEqual({
-    text: "https://example.org/a?b=1&c",
-    href: "https://example.org/a?b=1&c",
-  });
-  expect(source("http://example.org")).toEqual({ text: "http://example.org", href: "http://example.org" });
-  expect(source("notes/a/b.pdf")).toEqual({ text: "b.pdf", href: null });
-  expect(source("ftp://example.org/a")).toEqual({ text: "ftp://example.org/a", href: null });
-  expect(source("javascript:alert(1)")).toEqual({ text: "javascript:alert(1)", href: null });
-  expect(source("The Art of <Computer> Programming")).toEqual({
-    text: "The Art of <Computer> Programming",
-    href: null,
-  });
-});
-
 test("the article: a heading for each chapter with its number and id, then a paragraph for each paragraph with its id, its written words and a link that plays it", () => {
   const html = articleHtml("start-here", [
     chapter("The <bundle>", [paragraph(["A dot", "appears & stays."]), paragraph(["Then it moves."])]),
@@ -84,23 +63,22 @@ test("the article: a heading for each chapter with its number and id, then a par
   expect(page.querySelector("section:nth-of-type(2)")?.children.length).toBe(1);
 });
 
-test("the sources of a paragraph follow it, in order; a paragraph with none has no line; the mechanism is not on the page", () => {
+test("the notes for the author are not on the page: no sources and no mechanism", () => {
   const page = parse(
     articleHtml("v", [
       chapter("One", [
         paragraph(["Rates rise."], {
           mechanism: ["the bank sells bonds"],
-          sources: ["https://example.org/rates", "/home/maker/notes/rates.md", "A book"],
+          sources: ["https://example.org/rates", "/home/maker/notes/rates.md"],
         }),
-        paragraph(["No sources here."]),
       ]),
     ]),
   );
-  const lines = [...page.querySelectorAll(".sources")];
-  expect(lines.map((line) => line.textContent)).toEqual(["Sources: https://example.org/rates · rates.md · A book"]);
-  expect(lines[0]?.previousElementSibling?.id).toBe("c1p1");
+  expect(page.querySelector("#c1p1")?.textContent.trim()).toBe("Rates rise.");
   expect(page.textContent).not.toContain("the bank sells bonds");
-  expect(page.textContent).not.toContain("/home/maker");
+  expect(page.textContent).not.toContain("example.org");
+  expect(page.textContent).not.toContain("rates.md");
+  expect(page.textContent).not.toContain("Sources");
 });
 
 const START: Video = {

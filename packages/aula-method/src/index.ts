@@ -4,7 +4,6 @@
  * check returns each broken rule as a finding with a message that says the fix, which
  * `aula check` prints. */
 import {
-  isPath,
   paragraph as row,
   type Check,
   type CheckedChapter,
@@ -23,6 +22,12 @@ export interface ParagraphNotes {
 }
 
 const quote = (s: string): string => JSON.stringify(s);
+
+/** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
+ * So URLs and free text are not paths. */
+function isPath(source: string): boolean {
+  return !/\s/.test(source) && !source.includes("://") && /[/.]/.test(source);
+}
 
 /** The text of a row tag: one plain string, with no `${…}` and no line break. */
 function tagText(name: string, strings: TemplateStringsArray): string {
