@@ -31,7 +31,7 @@ The web app supports one list of browsers: Chrome and Edge 132, Firefox 134, Saf
 
 The page lists the videos of the root: the video itself when its `index.ts` is an `AulaVideo`, else each video of the series and of its sections, in the [order of its `videos`](#the-order-of-the-videos). A package that a video imports, such as its kit, is in the `node_modules` folder of the root or of the video. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
 
-The page is the same in `aula web` and on a site ([#1039](https://github.com/lucasavila00/aula/issues/1039)). It has one set of parts, from the top: the header (the title of the site), the player, the title block (the title of the chosen video as the `h1`, "3. From Request to Video", then its sections and "Video 3 of 5"), the errors, the **Chapters** panel, the **Transcript** panel, the **Videos** panel and the build tag. Only the layout changes with the width of the viewport. The narrowest supported width is 360 px.
+The page is the same in `aula web` and on a site ([#1039](https://github.com/lucasavila00/aula/issues/1039)). It has one set of parts, from the top: the header (the title of the site), the player, the title block (the title of the chosen video as the `h1`, "3. From Request to Video", then its sections and "Video 3 of 5"), the errors, the **Chapters** panel, the **Videos** panel, the **Transcript** panel and the build tag. Only the layout changes with the width of the viewport. The narrowest supported width is 360 px.
 
 | Layout | When | What |
 |---|---|---|

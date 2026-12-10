@@ -1,7 +1,7 @@
 // The page's markup, the same in `aula web` and on a site (#1039). From the top: the header (the
 // title of the site), then `main`: the player, the title block of the chosen video, the errors, the
-// side column with the Chapters panel, the Transcript panel (the caption blocks of the drawn
-// chapters) and the Videos panel, and the build tag footer (aula and
+// side column with the Chapters panel, the Videos panel and the Transcript panel (the caption
+// blocks of the drawn chapters), and the build tag footer (aula and
 // aula-voice versions; filled in by the app, outside the fullscreen player). app.css lays them
 // out for each width.
 //
@@ -142,12 +142,6 @@ export const MARKUP = `
           </h2>
           <ol class="chapters" id="chapter-list" aria-label="Chapters"></ol>
         </section>
-        <section class="panel" data-list="transcript" data-open="false" aria-labelledby="transcript-name">
-          <h2 class="panel-head">
-            <span class="panel-name" id="transcript-name">Transcript</span><button type="button" class="panel-toggle" aria-expanded="false" aria-controls="transcript-list">Transcript</button>
-          </h2>
-          <ol class="transcript" id="transcript-list" aria-label="Transcript"></ol>
-        </section>
         <nav class="panel" data-list="videos" data-open="false" aria-labelledby="videos-name">
           <h2 class="panel-head">
             <span class="panel-name" id="videos-name">Videos</span><button type="button" class="panel-toggle" aria-expanded="false" aria-controls="video-list">Videos</button>
@@ -158,6 +152,12 @@ export const MARKUP = `
             <ol aria-label="Videos"></ol>
           </div>
         </nav>
+        <section class="panel" data-list="transcript" data-open="false" aria-labelledby="transcript-name">
+          <h2 class="panel-head">
+            <span class="panel-name" id="transcript-name">Transcript</span><button type="button" class="panel-toggle" aria-expanded="false" aria-controls="transcript-list">Transcript</button>
+          </h2>
+          <ol class="transcript" id="transcript-list" aria-label="Transcript"></ol>
+        </section>
       </aside>
       <footer class="build-tag"></footer>
     </main>
