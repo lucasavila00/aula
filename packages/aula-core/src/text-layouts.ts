@@ -2,7 +2,6 @@
 // SingleStringMathTex.
 import {
   type Color,
-  type IsolatedTex,
   type TexOptions,
   type TextOptions,
   DOWN,
@@ -11,7 +10,6 @@ import {
   MED_LARGE_BUFF,
   MED_SMALL_BUFF,
   MathTex,
-  isolatedOf,
   MathTexMobject,
   Mobject,
   ORIGIN,
@@ -23,6 +21,7 @@ import {
   VGroup,
   raw,
   split,
+  withIsolatedOf,
   wrong,
 } from "./engine.ts";
 import { Line } from "./geometry.ts";
@@ -193,7 +192,7 @@ export class BulletedListMobject extends MathTexMobject {
     return this;
   }
   override copy(): BulletedListMobject {
-    return new BulletedListMobject(raw(this).copy(), this.texStrings, this.texString, isolatedOf(this));
+    return withIsolatedOf(new BulletedListMobject(raw(this).copy(), this.texStrings, this.texString), this);
   }
 }
 
@@ -210,9 +209,7 @@ export function BulletedList(...args: (string | BulletedListOptions)[]): Bullete
     part.add(dot, ...glyphs);
   }
   list.arrange(DOWN, { alignedEdge: LEFT, buff });
-  // The dot goes first in each part: the isolated substrings move one place on.
-  const isolated = isolatedOf(list).map((part) => part.map((x) => ({ ...x, child: x.child + 1 })));
-  return new BulletedListMobject(raw(list).copy(), list.texStrings, list.texString, isolated);
+  return withIsolatedOf(new BulletedListMobject(raw(list).copy(), list.texStrings, list.texString), list);
 }
 
 /** The options of Title (Manim's keyword arguments) with those of `Tex`. */
@@ -234,21 +231,18 @@ export function Title(...args: (string | TitleOptions)[]): TitleMobject {
     else underline.width = FRAME_WIDTH - 2;
     title.add(underline);
   }
-  return new TitleMobject(raw(title).copy(), title.texStrings, title.texString, includeUnderline, isolatedOf(title));
+  return withIsolatedOf(
+    new TitleMobject(raw(title).copy(), title.texStrings, title.texString, includeUnderline),
+    title,
+  );
 }
 
 /** A title: Manim's `Title`. */
 export class TitleMobject extends MathTexMobject {
   readonly #underlined: boolean;
 
-  constructor(
-    handle: RawMobject,
-    texStrings: readonly string[],
-    texString: string,
-    underlined: boolean,
-    isolated: readonly (readonly IsolatedTex[])[] = [],
-  ) {
-    super(handle, texStrings, texString, isolated);
+  constructor(handle: RawMobject, texStrings: readonly string[], texString: string, underlined: boolean) {
+    super(handle, texStrings, texString);
     this.#underlined = underlined;
   }
   /** The line under the text (Manim `underline`), or undefined without one. */
@@ -256,7 +250,7 @@ export class TitleMobject extends MathTexMobject {
     return this.#underlined ? this.submobjects.at(-1) : undefined;
   }
   override copy(): TitleMobject {
-    return new TitleMobject(raw(this).copy(), this.texStrings, this.texString, this.#underlined, isolatedOf(this));
+    return withIsolatedOf(new TitleMobject(raw(this).copy(), this.texStrings, this.texString, this.#underlined), this);
   }
 }
 

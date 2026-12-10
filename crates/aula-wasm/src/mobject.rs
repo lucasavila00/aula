@@ -10,7 +10,7 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
     FaceStyle, FontDefaults, Glyph, GuestMobject, GuestTracker, JointType, LoadedFont, Mobject,
-    MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TexRun, TextRole, TextSettings,
+    MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
     TextSlant,
 };
 use crate::{AnimationRes, Callback, color, hex, num, pt, pts, run, threw};
@@ -230,48 +230,35 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> 
 }
 
 /// A formula from glyph paths (`m.MathTex`, `m.Tex`).
-pub(crate) fn tex(name: String, parts: Vec<Vec<TexRun>>, c: String) -> Result<Handle, Diagnostic> {
+pub(crate) fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<Handle, Diagnostic> {
     let c = color(&name, "color", &c)?;
     let mut paths = Vec::with_capacity(parts.len());
-    for (i, runs) in parts.into_iter().enumerate() {
-        let mut part = Vec::with_capacity(runs.len());
-        let mut j = 0;
-        for run in runs {
-            let mut glyphs = Vec::with_capacity(run.glyphs.len());
-            for g in run.glyphs {
-                glyphs.push(glyph_path(&name, i, j, &g)?);
-                j += 1;
+    for (i, glyphs) in parts.into_iter().enumerate() {
+        let mut part = Vec::with_capacity(glyphs.len());
+        for (j, g) in glyphs.into_iter().enumerate() {
+            let (a, b, cc, d, e, f) = g.transform;
+            let m = [a, b, cc, d, e, f];
+            if m.iter().any(|x| !x.is_finite()) {
+                return Err(crate::convert::err_code(
+                    format!(
+                        "{name}: the map of glyph {j} of part {i} has a number that is not finite"
+                    ),
+                    None,
+                    "tex-bad-transform",
+                ));
             }
-            part.push((glyphs, run.isolated));
+            let path = aula_core::svg::svg_path(&g.d, &m).map_err(|e| {
+                crate::convert::err_code(
+                    format!("{name}: the path of glyph {j} of part {i}: {e}"),
+                    None,
+                    "tex-bad-path",
+                )
+            })?;
+            part.push(path);
         }
         paths.push(part);
     }
     Ok(wrap(aula_core::svg::tex(paths, c, intern(name))))
-}
-
-/// The path of glyph `j` of part `i` of a formula, in frame units.
-fn glyph_path(
-    name: &str,
-    i: usize,
-    j: usize,
-    g: &Glyph,
-) -> Result<aula_core::path::Path, Diagnostic> {
-    let (a, b, cc, d, e, f) = g.transform;
-    let m = [a, b, cc, d, e, f];
-    if m.iter().any(|x| !x.is_finite()) {
-        return Err(crate::convert::err_code(
-            format!("{name}: the map of glyph {j} of part {i} has a number that is not finite"),
-            None,
-            "tex-bad-transform",
-        ));
-    }
-    aula_core::svg::svg_path(&g.d, &m).map_err(|e| {
-        crate::convert::err_code(
-            format!("{name}: the path of glyph {j} of part {i}: {e}"),
-            None,
-            "tex-bad-path",
-        )
-    })
 }
 
 /// `always_redraw` with a JS make function.

@@ -205,11 +205,9 @@ pub fn svg_path(d: &str, m: &Affine) -> Result<Path, String> {
     Ok(Path { subpaths })
 }
 
-/// A formula (Manim's `MathTex` or `Tex`, named `name`): one child per part (one per tex
-/// string), one filled glyph per path in `color`, centred on the origin. Each part is a list
-/// of runs of glyphs: the glyphs of a plain run are children of the part, and an isolated run
-/// (a substring to isolate) is one `VGroup` child of the part, with its glyphs inside.
-pub fn tex(parts: Vec<Vec<(Vec<Path>, bool)>>, color: Color, name: &'static str) -> Mob {
+/// A formula (Manim's `MathTex` or `Tex`, named `name`): one child per part, one filled
+/// glyph per path in `color`, centred on the origin.
+pub fn tex(parts: Vec<Vec<Path>>, color: Color, name: &'static str) -> Mob {
     let style = Style {
         fill: color,
         fill_opacity: 1.0,
@@ -218,27 +216,14 @@ pub fn tex(parts: Vec<Vec<(Vec<Path>, bool)>>, color: Color, name: &'static str)
         stroke_width: 0.0,
         ..Style::default()
     };
-    let glyphs = |paths: Vec<Path>| {
-        paths
-            .into_iter()
-            .map(|p| Mob::new(Kind::Shape, p, style).named("VMobjectFromSVGPath"))
-            .collect::<Vec<_>>()
-    };
     let parts: Vec<Mob> = parts
         .into_iter()
-        .map(|runs| {
+        .map(|glyphs| {
             let part = Mob::new(Kind::Group, Path::default(), style).named("SingleStringMathTex");
-            let mut children = Vec::new();
-            for (paths, isolated) in runs {
-                if isolated {
-                    let group = Mob::new(Kind::Group, Path::default(), style).named("VGroup");
-                    *group.node_mut().children_mut() = glyphs(paths);
-                    children.push(group);
-                } else {
-                    children.extend(glyphs(paths));
-                }
-            }
-            *part.node_mut().children_mut() = children;
+            *part.node_mut().children_mut() = glyphs
+                .into_iter()
+                .map(|p| Mob::new(Kind::Shape, p, style).named("VMobjectFromSVGPath"))
+                .collect();
             part
         })
         .collect();
@@ -301,29 +286,11 @@ mod tests {
     fn a_formula_has_parts_of_glyphs_centred() {
         let square = svg_path("M0 0H1V1H0Z", &ID).unwrap();
         let bar = svg_path("M2 0H4V1H2Z", &ID).unwrap();
-        let f = tex(
-            vec![vec![(vec![square], false)], vec![], vec![(vec![bar], false)]],
-            WHITE,
-            "MathTex",
-        );
+        let f = tex(vec![vec![square], vec![], vec![bar]], WHITE, "MathTex");
         assert_eq!(f.class_name(), "MathTex");
         assert_eq!(f.children().len(), 3);
         assert_eq!(f.children()[2].children()[0].class_name(), "VMobjectFromSVGPath");
         assert!((f.width() - 4.0).abs() < 1e-9);
         assert!(f.get_center()[0].abs() < 1e-9);
-    }
-
-    #[test]
-    fn an_isolated_run_is_a_group_inside_its_part() {
-        let a = svg_path("M0 0H1V1H0Z", &ID).unwrap();
-        let b = svg_path("M2 0H3V1H2Z", &ID).unwrap();
-        let c = svg_path("M4 0H5V1H4Z", &ID).unwrap();
-        let f = tex(vec![vec![(vec![a], true), (vec![b, c], false)]], WHITE, "MathTex");
-        assert_eq!(f.children().len(), 1);
-        let part = &f.children()[0];
-        assert_eq!(part.children().len(), 3);
-        assert_eq!(part.children()[0].class_name(), "VGroup");
-        assert_eq!(part.children()[0].children().len(), 1);
-        assert_eq!(part.children()[1].class_name(), "VMobjectFromSVGPath");
     }
 }

@@ -3249,11 +3249,11 @@ export interface TexOptions {
   texToColorMap?: Readonly<Record<string, Color>>;
 }
 
-/** An isolated substring inside a part: its LaTeX and the index of its group among the
- * submobjects of the part. */
-export interface IsolatedTex {
+/** An isolated substring: its LaTeX and the group that holds its glyphs (Manim's
+ * `id_to_vgroup_dict`). The glyphs stay children of their part; the group is not in the tree. */
+interface IsolatedTex {
   readonly tex: string;
-  readonly child: number;
+  readonly group: Mobject;
 }
 
 /** One tex string and its runs: an isolated run is a substring to isolate. */
@@ -3297,31 +3297,45 @@ function texParts(strings: readonly string[], isolate: readonly string[]): TexPa
 }
 
 let readIsolated: (f: MathTexMobject) => readonly (readonly IsolatedTex[])[];
-/** The isolated substrings of each part of a formula (Manim's `id_to_vgroup_dict`); not in `m`. */
-export function isolatedOf(f: MathTexMobject): readonly (readonly IsolatedTex[])[] {
-  return readIsolated(f);
+let writeIsolated: (f: MathTexMobject, isolated: readonly (readonly IsolatedTex[])[]) => void;
+
+/** Gives `to`, a copy of `from`, the groups of the isolated substrings of `from`, made of the
+ * glyphs of `to` at the same places in the family (Manim's copy of `id_to_vgroup_dict`). */
+export function withIsolatedOf<T extends MathTexMobject>(to: T, from: MathTexMobject): T {
+  const family = from.getFamily();
+  const copied = to.getFamily();
+  const glyph = (g: Mobject): Mobject[] => {
+    const c = copied[family.indexOf(g)];
+    return c === undefined ? [] : [c];
+  };
+  writeIsolated(
+    to,
+    readIsolated(from).map((part) =>
+      part.map((x) => ({ tex: x.tex, group: VGroup(x.group.submobjects.flatMap(glyph)) })),
+    ),
+  );
+  return to;
 }
 
 /** A formula: Manim's `MathTex` or `Tex`. Its submobjects are the parts, one for each
- * argument and `{{ … }}` group; each part's submobjects are its glyphs, and each isolated
- * substring is a group of its glyphs inside its part. */
+ * argument and `{{ … }}` group; each part's submobjects are its glyphs. An isolated substring
+ * is a group that holds the same glyphs, outside the tree, as in Manim. */
 export class MathTexMobject extends Mobject {
   #texStrings: readonly string[];
-  #isolated: readonly (readonly IsolatedTex[])[];
+  #isolated: readonly (readonly IsolatedTex[])[] = [];
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
-  /** `isolated[i]` are the isolated substrings of part `i`. */
-  constructor(
-    handle: RawMobject,
-    texStrings: readonly string[],
-    texString: string,
-    isolated: readonly (readonly IsolatedTex[])[] = [],
-  ) {
+  constructor(handle: RawMobject, texStrings: readonly string[], texString: string) {
     super(handle);
     this.#texStrings = texStrings;
-    this.#isolated = isolated;
     this.texString = texString;
+  }
+  static {
+    readIsolated = (f) => f.#isolated;
+    writeIsolated = (f, isolated) => {
+      f.#isolated = isolated;
+    };
   }
   /** The LaTeX of each part (Manim `tex_strings`). */
   get texStrings(): readonly string[] {
@@ -3357,7 +3371,7 @@ export class MathTexMobject extends Mobject {
   }
 
   override copy(): MathTexMobject {
-    return new MathTexMobject(raw(this).copy(), this.texStrings, this.texString, isolatedOf(this));
+    return withIsolatedOf(new MathTexMobject(raw(this).copy(), this.texStrings, this.texString), this);
   }
   /** The first part or isolated substring whose LaTeX is `tex`, or undefined (Manim
    * `get_part_by_tex`, which gives `None`). */
@@ -3385,12 +3399,10 @@ export class MathTexMobject extends Mobject {
  * then its isolated substrings (Manim's `matched_strings_and_ids` and `id_to_vgroup_dict`). */
 function partsByTex(f: MathTexMobject, tex: string): Mobject[] {
   const out: Mobject[] = [];
+  const isolated = readIsolated(f);
   for (const [i, part] of f.submobjects.entries()) {
     if (f.texStrings[i] === tex) out.push(part);
-    for (const x of isolatedOf(f)[i] ?? []) {
-      const group = part.submobjects[x.child];
-      if (x.tex === tex && group !== undefined) out.push(group);
-    }
+    for (const x of isolated[i] ?? []) if (x.tex === tex) out.push(x.group);
   }
   return out;
 }
@@ -3421,25 +3433,27 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
     fontSize,
   );
   let next = 0;
-  const isolated: IsolatedTex[][] = [];
+  const parted = parts.map((p) => p.runs.map(() => glyphs[next++] ?? []));
   const handle = engine.tex(
     name,
-    parts.map((p) => {
-      const inPart: IsolatedTex[] = [];
-      let child = 0;
-      const out = p.runs.map((r) => {
-        const g = glyphs[next++] ?? [];
-        if (r.isolated) inPart.push({ tex: r.tex, child });
-        child += r.isolated ? 1 : g.length;
-        return { glyphs: g, isolated: r.isolated };
-      });
-      isolated.push(inPart);
-      return out;
-    }),
+    parted.map((part) => part.flat()),
     color,
   );
   const texStrings = parts.map((p) => p.tex);
-  const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator), isolated);
+  const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
+  // Each isolated run: a group of the glyphs of its part, outside the tree.
+  writeIsolated(
+    f,
+    parts.map((p, i) => {
+      const glyphsOfPart = f.submobjects[i]?.submobjects ?? [];
+      let at = 0;
+      return p.runs.flatMap((r, j) => {
+        const n = parted[i]?.[j]?.length ?? 0;
+        at += n;
+        return r.isolated ? [{ tex: r.tex, group: VGroup(glyphsOfPart.slice(at - n, at)) }] : [];
+      });
+    }),
+  );
   return f.setColorByTexToColorMap(texToColorMap);
 }
 

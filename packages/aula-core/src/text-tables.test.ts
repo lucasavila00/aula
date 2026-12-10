@@ -102,10 +102,10 @@ test("BulletedList finds an item by its text, and an isolated substring inside i
   expect(list.getPartByTex("Item 2")).toBe(list.submobjects[1]);
   list.fadeAllBut("Item 2");
   expect(list.submobjects.map((p) => p.submobjects.at(-1)?.getFamily().at(-1)?.getFillOpacity())).toEqual([0.5, 1]);
-  // The dot is the first child of each part; the group of "2" is the last.
-  const two = list.copy().getPartByTex("2");
-  expect(two?.submobjects.length).toBe(1);
-  expect(list.getPartByTex("2")).toBe(list.submobjects[1]?.submobjects.at(-1));
+  // The dot is the first child of each part; the group of "2" holds the last glyph, in a copy too.
+  expect(list.getPartByTex("2")?.submobjects).toEqual([list.submobjects[1]?.submobjects.at(-1)]);
+  const copy = list.copy();
+  expect(copy.getPartByTex("2")?.submobjects[0]).toBe(copy.submobjects[1]?.submobjects.at(-1));
 });
 
 test("BulletedList, Title and SingleStringMathTex", () => {
