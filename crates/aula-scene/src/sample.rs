@@ -233,8 +233,10 @@ impl Sampler {
         SceneView::new(&self.bytes).expect("checked in `new`")
     }
 
-    /// The commands of output frame `k` (at 60 frames a second).
-    pub fn frame(&mut self, k: u32) -> Frame<'_> {
+    /// The commands of output frame `k` (at 60 frames a second), with the camera at output frame
+    /// `camera` (issue #1247). The export and the player at 1× give `k`; the player at speed `s`
+    /// gives `k / s`, so the camera moves at its 1× pace in real time.
+    pub fn frame(&mut self, k: u32, camera: f64) -> Frame<'_> {
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let t = f64::from(k);
         self.stamp = self.stamp.wrapping_add(1);
@@ -251,7 +253,7 @@ impl Sampler {
         out.geometry.clear();
         out.commands.push(op::CLEAR);
         out.commands.extend(scene.background().map(f32::to_bits));
-        let camera = camera_at(&scene, t);
+        let camera = camera_at(&scene, camera);
         // A layer is in one node of the path of the block of `k`: the lists of the nodes have no
         // layer in common, and together they are in the drawing order once sorted.
         self.layers.clear();
@@ -883,7 +885,7 @@ mod tests {
         r.frame(std::slice::from_ref(&rect));
         let mut s = sampler(&r);
         assert_eq!(s.scene().frames(), 4);
-        let at = |s: &mut Sampler, k| fills(s.frame(k));
+        let at = |s: &mut Sampler, k| fills(s.frame(k, f64::from(k)));
         let (first, last) = (at(&mut s, 0), at(&mut s, 3));
         assert_eq!(first.len(), 1);
         assert_eq!(first[0].color, [1.0, 0.0, 0.0, 1.0]);
@@ -909,7 +911,7 @@ mod tests {
         r.frame(stage.mobjects());
         r.frame(stage.mobjects());
         let mut s = sampler(&r);
-        let top = |s: &mut Sampler, k| fills(s.frame(k)).last().unwrap().color;
+        let top = |s: &mut Sampler, k| fills(s.frame(k, f64::from(k))).last().unwrap().color;
         assert_eq!(top(&mut s, 1), [0.0, 0.0, 1.0, 1.0], "blue is on top before");
         assert_eq!(top(&mut s, 2), [1.0, 0.0, 0.0, 1.0], "red is on top after");
     }
@@ -931,7 +933,7 @@ mod tests {
         anim.0.finish(&mut stage);
         r.frame(stage.mobjects());
         let mut s = sampler(&r);
-        let ids: Vec<u32> = (0..10).map(|k| fills(s.frame(k))[0].path[0]).collect();
+        let ids: Vec<u32> = (0..10).map(|k| fills(s.frame(k, f64::from(k)))[0].path[0]).collect();
         // The first and the last look are keys of the scene; the morph changes the path.
         assert_ne!(ids[0], 0);
         assert_ne!(ids[0], ids[9]);
@@ -993,7 +995,7 @@ mod tests {
             }],
         };
         let mut s = Sampler::new(scene.to_bytes()).unwrap();
-        let frame = s.frame(1);
+        let frame = s.frame(1, 1.0);
         let c = commands(frame);
         assert_eq!(c[0].op, op::STROKE);
         assert_eq!(c[0].path, [0, 0]);
@@ -1002,7 +1004,7 @@ mod tests {
         assert_eq!(&g[..3], &[1, 4, 0]);
         assert_eq!(f(g[3 + 6]), 20.0);
         // At a key: the scene's own outline.
-        assert_ne!(commands(s.frame(2))[0].path[0], 0);
+        assert_ne!(commands(s.frame(2, 2.0))[0].path[0], 0);
     }
 
     #[test]
@@ -1022,7 +1024,7 @@ mod tests {
             Key { frame: 60, view: away, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
-        let at = |s: &mut Sampler, k| fills(s.frame(k));
+        let at = |s: &mut Sampler, k| fills(s.frame(k, f64::from(k)));
         let rest = at(&mut s, 10);
         assert!(rest.iter().all(|c| c.transform[..4] == [1.0, 0.0, 0.0, 1.0]), "at rest");
         let moved = at(&mut s, 75);
@@ -1032,6 +1034,36 @@ mod tests {
         let e = 427.0 + aula_core::SCALE - 1.5 * 427.0;
         let x = f64::from(rest[1].transform[4]);
         assert!((f64::from(moved[1].transform[4]) - (1.5 * x + e)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_camera_reads_its_own_time() {
+        // The player at speed 2 (issue #1247) draws frame `2n` with the camera of frame `n`: the
+        // camera keeps its 1x pace in real time. Here the content does not move, so the frame is
+        // the frame `n` at 1x, and the camera of frame `2n` is another view.
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        let mut sink = Recorder(recording.clone());
+        let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        for at in 0..120 {
+            sink.frame(std::slice::from_ref(&box_), Some(at), &HashSet::new());
+        }
+        let away = View { zoom: 0.5, shift: [1.0, 0.0] };
+        sink.camera(&[
+            Key { frame: 0, view: View::default(), ease: EASE },
+            Key { frame: 110, view: away, ease: EASE },
+        ]);
+        let mut s = sampler(&recording.borrow());
+        for n in [10u32, 25, 40, 55] {
+            let at_1x = fills(s.frame(n, f64::from(n)));
+            let at_2x = fills(s.frame(2 * n, f64::from(n)));
+            assert_eq!(at_2x, at_1x, "{n}");
+            assert_ne!(fills(s.frame(2 * n, f64::from(2 * n))), at_1x, "{n}");
+        }
+        // A camera between two frames (speed 1.5) is on the curve between them.
+        let between = fills(s.frame(30, 20.0 + 1.0 / 3.0))[0].transform[0];
+        let (a, b) =
+            (fills(s.frame(20, 20.0))[0].transform[0], fills(s.frame(21, 21.0))[0].transform[0]);
+        assert!(a < between && between < b);
     }
 
     #[test]
@@ -1048,7 +1080,7 @@ mod tests {
         r.frame(std::slice::from_ref(&pic));
         r.frame(std::slice::from_ref(&pic));
         let mut s = sampler(&r);
-        let c = commands(s.frame(1));
+        let c = commands(s.frame(1, 1.0));
         assert_eq!(c.len(), 1);
         assert_eq!(c[0].op, op::PICTURE);
         assert_eq!(c[0].color[3], 1.0);
@@ -1079,7 +1111,7 @@ mod tests {
             let scene = s.scene();
             (0..scene.words() as u32).map(|i| scene.word(i)).collect()
         };
-        let frame = s.frame(k);
+        let frame = s.frame(k, f64::from(k));
         let (c, geometry) = (frame.commands, frame.geometry);
         let mut out = vec![];
         let mut i = 4;
@@ -1595,7 +1627,10 @@ mod tests {
         let mut s = Sampler::new(scene.to_bytes()).unwrap();
         let frames = s.scene().frames();
         let names = |s: &mut Sampler, k: u32| -> Vec<u32> {
-            fills(s.frame(k)).iter().map(|c| (c.color[0] * layers as f32).round() as u32).collect()
+            fills(s.frame(k, f64::from(k)))
+                .iter()
+                .map(|c| (c.color[0] * layers as f32).round() as u32)
+                .collect()
         };
         let forward: Vec<Vec<u32>> = (0..frames).map(|k| names(&mut s, k)).collect();
         for (k, drawn) in forward.iter().enumerate() {

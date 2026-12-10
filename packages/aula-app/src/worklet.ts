@@ -11,8 +11,9 @@
 //   sample is the sample of `aula export`.
 // - The rate: the build mixes the sound at the rate of the audio context (webaudio.ts, #1110), so
 //   the processor writes the samples as they are. Audio at another rate is an error.
-// - The speed (#1151): at speed `k` the build stretched the audio of each chapter to `1 / k` of its
-//   length, with the same pitch (crates/aula-engine/src/stretch.rs). The processor still writes
+// - The speed (#1151): at speed `k` the audio of each chapter is `1 / k` as long: the build
+//   stretched its speech with the same pitch (crates/aula-engine/src/stretch.rs) and added music
+//   that plays at 1× (#1247). The processor still writes
 //   one sample of the timeline for each output sample, and the position moves `k` video seconds in
 //   each second: a sample of the timeline is `k / rate` video seconds. A new speed is a new
 //   generation, so a change of speed is a cross-fade at the position, as an edit, and a new

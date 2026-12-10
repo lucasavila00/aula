@@ -10,6 +10,10 @@
 //! - **A function of the time only.** The view of the camera is a function of the time since
 //!   the chapter starts ([`pulse`]). The length of the chapter, the moves, the holds and the
 //!   clips do not change it. A short chapter and a long chapter move the same at the same time.
+//! - **In real time at every speed.** The web player at speed `k` draws frame `n` with the
+//!   camera of frame `n / k` (issue #1247): the period and the speed of a mode are the same in
+//!   real time at every speed. At `k ≥ 1` the camera reaches only views that it reaches at 1×,
+//!   so the safe area holds.
 //! - **Smooth.** A pulse is a raised cosine (rest, most, rest) and a sway is a cosine about
 //!   the rest. Each chapter starts at rest, with no speed: a sway goes to its first side on a
 //!   half cosine ([`CameraMode::start`]). The card of the next chapter covers the cut.

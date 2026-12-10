@@ -47,6 +47,8 @@
 //! bits on every machine. It calls no `exp`, `sin` or `pow` of the platform: [`decibels`] has its
 //! own polynomial, and the filter has literal coefficients.
 
+use std::sync::Arc;
+
 /// Samples per second of the bed: the rate of the stems and of the narration. The coefficients
 /// of [`DIP`] are for this rate.
 pub const RATE: f64 = 24_000.0;
@@ -168,6 +170,27 @@ pub struct Chapter {
     pub spans: Vec<Span>,
 }
 
+impl Chapter {
+    /// The timeline of this chapter when it plays at `speed` (issue #1247): the length and each
+    /// span divided by `speed`, to the nearest sample. The music of the player at a speed is the
+    /// music of this timeline: the loop plays at its own tempo, and the ducks stay under the
+    /// speech, which is `1 / speed` as long.
+    pub fn at_speed(&self, speed: f64) -> Chapter {
+        let scale = |n: u32| (f64::from(n) / speed).round() as u32;
+        Chapter {
+            sample_rate: self.sample_rate,
+            length: scale(self.length),
+            first: self.first,
+            last: self.last,
+            spans: self
+                .spans
+                .iter()
+                .map(|s| Span { start: scale(s.start), end: scale(s.end), kind: s.kind })
+                .collect(),
+        }
+    }
+}
+
 /// One stem of a loaded bed: its loop through [`DIP`], and its levels.
 #[derive(Clone, Debug)]
 struct Loop {
@@ -176,10 +199,11 @@ struct Loop {
     duck_db: f64,
 }
 
-/// The stems of one bed, checked (all have the same loop length) and filtered, and its mix.
+/// The stems of one bed, checked (all have the same loop length) and filtered, and its mix. A
+/// clone shares the loops.
 #[derive(Clone, Debug)]
 pub struct Bed {
-    loops: Vec<Loop>,
+    loops: Arc<[Loop]>,
     mix: Mix,
 }
 
@@ -202,7 +226,8 @@ impl Bed {
         let loops = stems
             .iter()
             .map(|s| Loop { samples: dip(&s.samples), gain_db: s.gain_db, duck_db: s.duck_db })
-            .collect();
+            .collect::<Vec<_>>()
+            .into();
         Ok(Bed { loops, mix })
     }
 
@@ -222,7 +247,7 @@ impl Bed {
         let mix = self.mix;
         let (speech, card) = fractions(&chapter.spans, total, rate, &mix);
         let mut out = vec![0.0f32; total];
-        for stem in &self.loops {
+        for stem in self.loops.iter() {
             let len = stem.samples.len();
             let mut last = (f64::NAN, f64::NAN);
             let mut gain = 0.0;

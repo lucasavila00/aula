@@ -56,7 +56,7 @@ const [outArg] = process.argv.slice(2);
       using one = sampler.load(scene);
       const frames: Record<string, string> = {};
       for (const k of sampledFrames(sceneInfo(scene).frames)) {
-        const f = one.frame(k);
+        const f = one.frame(k, k);
         const hash = createHash("sha256");
         hash.update(new Uint8Array(f.words.buffer, 4 * f.commands, 4 * f.length));
         hash.update(new Uint8Array(f.words.buffer, 4 * f.geometry, 4 * f.geometryLength));

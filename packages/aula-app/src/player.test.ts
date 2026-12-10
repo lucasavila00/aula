@@ -191,8 +191,9 @@ function setup() {
     };
   };
   const shown: (number | null)[] = [];
-  /** The frame of each `show`. */
+  /** The frame and the camera frame of each `show`. */
   const frames: number[] = [];
+  const cameras: number[] = [];
   const clips: (Clip | null)[] = [];
   const loads: number[] = [];
   const removed: number[] = [];
@@ -310,9 +311,10 @@ function setup() {
     embed: (clip) => {
       clips.push(clip);
     },
-    show: (index, frame) => {
+    show: (index, frame, camera) => {
       shown.push(index);
       frames.push(frame);
+      cameras.push(camera);
     },
     clear: () => undefined,
     chapters: (chapters, duration) => {
@@ -367,6 +369,7 @@ function setup() {
     at,
     shown,
     frames,
+    cameras,
     audio,
     loads,
     removed,
@@ -471,6 +474,44 @@ describe("the player", () => {
     // The video of 8 s ends after 4 s of real time.
     audio.advance(1.6);
     expect(player.tick()?.playback).toBe("ended");
+  });
+
+  test("at 2× the camera keeps its 1× pace: 1 camera frame for each 1/60 s of audio, the same after a pause and a seek as at a fresh start", () => {
+    const { player, publish, timeline, audio, frames, cameras } = setup();
+    player.speed(2);
+    player.choose("a", true);
+    publish(timeline([8], [done(8)], false, null, 2));
+    audio.advance(1);
+    player.tick();
+    // 1 s of audio is 2 video seconds: frame 120 of the chapter, and the camera of frame 60.
+    expect(frames.at(-1)).toBeCloseTo(120, 6);
+    expect(cameras.at(-1)).toBeCloseTo(60, 6);
+    // The fake clock has 1000 samples a second: steps of 3/60 s are whole samples.
+    for (let i = 0; i < 5; i++) {
+      const before = cameras.at(-1) ?? NaN;
+      audio.advance(3 / 60);
+      player.tick();
+      expect((cameras.at(-1) ?? NaN) - before).toBeCloseTo(3, 6);
+    }
+    // A pause stops the position, so it stops the camera.
+    player.pause();
+    player.tick();
+    const paused = cameras.at(-1) ?? NaN;
+    audio.advance(1);
+    player.tick();
+    expect(cameras.at(-1)).toBe(paused);
+    expect(paused).toBeCloseTo((frames.at(-1) ?? NaN) / 2, 6);
+    // A seek to video second 3: the camera of a fresh start there.
+    player.seek(3);
+    player.tick();
+    const fresh = setup();
+    fresh.player.speed(2);
+    fresh.player.choose("a", false);
+    fresh.publish(fresh.timeline([8], [done(8)], false, null, 2));
+    fresh.player.seek(3);
+    fresh.player.tick();
+    expect(cameras.at(-1)).toBeCloseTo(90, 6);
+    expect(fresh.cameras.at(-1)).toBe(cameras.at(-1));
   });
 
   test("a change of the speed waits at the position until the build's state has it, then plays on from the same place", () => {

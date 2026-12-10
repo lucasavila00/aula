@@ -265,10 +265,11 @@ export type { MixSound };
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter.
  * `[Symbol.dispose]` frees the music in the engine (`using`): the mixer does not mix after this. */
 export interface ChapterMixer extends Disposable {
-  /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place,
-   * stretched to `speed` with the same pitch (the player's speed, #1151: `1 / speed` as long; the
-   * export is at 1, the audio as it is). At speed 1 it has the samples of the chapter, and 2
-   * seconds more when its music has a tail. */
+  /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place.
+   * At another `speed` (the player's speed, #1151; the export is at 1) the sounds are stretched
+   * to `1 / speed` of their length with the same pitch, and the music plays at 1× under them: it
+   * is the music of the chapter's timeline divided by `speed` (#1247). It has the samples of the
+   * chapter (divided by `speed`), and 2 seconds more when its music has a tail. */
   mix(sounds: readonly MixSound[], speed: number): Float32Array<ArrayBuffer>;
   /** `mix` in steps: `start` takes the sounds and the speed, each `step` resamples and stretches
    * up to `samples` samples of the audio and gives how many (fewer when the mix is done), and

@@ -116,10 +116,11 @@ fn sampler<T>(handle: u32, f: impl FnOnce(&mut Sampler) -> T) -> T {
     with(|s| f(s.samplers[handle as usize].as_mut().expect("a loaded sampler")))
 }
 
-/// Samples frame `k` of the scene `handle`: the number of words of its commands.
+/// Samples frame `k` of the scene `handle`, with the camera at output frame `camera` (issue
+/// #1247): the number of words of its commands.
 #[unsafe(no_mangle)]
-pub extern "C" fn frame(handle: u32, k: u32) -> u32 {
-    sampler(handle, |s| s.frame(k).commands.len() as u32)
+pub extern "C" fn frame(handle: u32, k: u32, camera: f64) -> u32 {
+    sampler(handle, |s| s.frame(k, camera).commands.len() as u32)
 }
 
 /// The address of the commands of the last frame of `handle`.
@@ -275,9 +276,9 @@ mod tests {
         });
         let handle = load();
         assert!(handle >= 0);
-        let words = frame(handle as u32, 1);
+        let words = frame(handle as u32, 1, 1.0);
         let mut direct = Sampler::new(bytes).unwrap();
-        assert_eq!(direct.frame(1).commands.len() as u32, words);
+        assert_eq!(direct.frame(1, 1.0).commands.len() as u32, words);
         let same = sampler(handle as u32, |s| s.last().commands == direct.last().commands);
         assert!(same);
         release(handle as u32);

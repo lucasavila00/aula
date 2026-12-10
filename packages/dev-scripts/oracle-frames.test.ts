@@ -43,7 +43,7 @@ interface Command {
 
 /** The commands of frame `k` of `sampler`, whose scene is `info`. */
 function commands(sampler: SceneSampler, info: SceneInfo, k: number): Command[] {
-  const f = sampler.frame(k);
+  const f = sampler.frame(k, k);
   const [w, fl] = [f.words, f.floats];
   const out: Command[] = [];
   let i = f.commands;
@@ -147,7 +147,7 @@ class Flat {
  * no object for each command. */
 function flatten(sampler: SceneSampler, info: SceneInfo, k: number, out: Flat): Flat {
   out.clear();
-  const f = sampler.frame(k);
+  const f = sampler.frame(k, k);
   const [w, fl] = [f.words, f.floats];
   let i = f.commands;
   while (i < f.commands + f.length) {
