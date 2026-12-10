@@ -774,7 +774,7 @@ export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animati
 
 /** The options of DrawBorderThenFill (Manim's keyword arguments). */
 export type DrawBorderThenFillOptions = AnimationOptions & {
-  /** The width of every outline. Without it, an outline has the stroke width of its part. */
+  /** The width of every outline: 2 by default, as in Manim. */
   strokeWidth?: number;
   /** The colour of every outline. Without it, the stroke colour of the part (or its colour). */
   strokeColor?: Color;
@@ -862,8 +862,9 @@ export function Write(
   a.reverse = reverse;
   return a;
 }
-/** `Write` backwards, then removed (Manim `Unwrite`). With `reverse` (the default) the last
- * part is erased first. */
+/** `Write` backwards (Manim `Unwrite`). With `reverse` (the default) the last part is erased
+ * first and the mobject is removed at the end. With `reverse: false`, the mobject stays on the
+ * scene with no points, as in Manim. */
 export function Unwrite(
   vmobject: Mobject,
   opts: AnimationOptions & { reverse?: boolean } = {},
@@ -873,7 +874,7 @@ export function Unwrite(
   const a = engineAnimation(DrawBorderThenFillAnimation, engine.unwrite(raw(vmobject), reverse), vmobject, rest, {
     rate: linear,
     lagRatio: Math.min(4 / Math.max(1, parts), 0.2),
-    remover: true,
+    remover: reverse,
   });
   a.strokeWidth = 1;
   a.reverse = reverse;

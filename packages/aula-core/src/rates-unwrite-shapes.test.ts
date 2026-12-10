@@ -186,8 +186,9 @@ test("a rate function that throws or returns no number fails the render with its
 const drawn = (t: m.Mobject, full: readonly number[]) =>
   t.submobjects.map((g, i) => Math.round((9 * g.getPoints().length) / (full[i] ?? 1))).join("");
 
-test("Unwrite: Write backwards, the last part first; reverse: false starts at the first part", () => {
+test("Unwrite: Write backwards, the last part first; reverse: false starts at the first part and stays", () => {
   const runs = [true, false].map((reverse) => {
+    let onStage = false;
     // The text is made in the run of the chapter, at the first look.
     let made: { text: m.Mobject; full: number[] } | undefined;
     const text = () => {
@@ -201,17 +202,19 @@ test("Unwrite: Write backwards, the last part first; reverse: false starts at th
       (s) => {
         s.add(text().text);
         s.play(m.Unwrite(text().text, { reverse }));
+        onStage = s.getMobjectFamilyMembers().includes(text().text);
       },
       () => drawn(text().text, text().full),
     );
-    // The last frame is after the end: the text is off the stage, and its parts have their
-    // points again, for the next time it shows.
-    return `reverse ${String(reverse)}: ${seen.slice(0, -1).join(" ")}, then ${after}; errors ${String(errors.length)}`;
+    // The last frame is after the end. With reverse, as in Manim, the text is off the stage, and
+    // its parts have their points again, for the next time it shows. Without reverse, it stays
+    // on the stage with no points.
+    return `reverse ${String(reverse)}: ${seen.slice(0, -1).join(" ")}, then ${after}, on stage ${String(onStage)}; errors ${String(errors.length)}`;
   });
   expect(runs).toMatchInlineSnapshot(`
     [
-      "reverse true: 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99998 99997 99997 99996 99996 99995 99985 99984 99973 99973 99963 99952 99951 99851 99840 99740 99730 99620 99620 99510 98410 97400 97300 96300 96200 95200 85100 84000 74000 73000 62000 62000 52000 41000 40000 30000 30000 20000 20000 10000 10000, then 99999; errors 0",
-      "reverse false: 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 89999 89999 79999 79999 69999 69999 59999 58999 48999 37999 37999 36999 25999 15999 15899 04899 04799 03799 02699 02699 01599 01489 00479 00379 00369 00269 00259 00158 00048 00047 00037 00026 00026 00025 00015 00004 00003 00003 00003 00002 00001 00001, then 99999; errors 0",
+      "reverse true: 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99998 99997 99997 99996 99996 99995 99985 99984 99973 99973 99963 99952 99951 99851 99840 99740 99730 99620 99620 99510 98410 97400 97300 96300 96200 95200 85100 84000 74000 73000 62000 62000 52000 41000 40000 30000 30000 20000 20000 10000 10000, then 99999, on stage false; errors 0",
+      "reverse false: 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 99999 89999 89999 79999 79999 69999 69999 59999 58999 48999 37999 37999 36999 25999 15999 15899 04899 04799 03799 02699 02699 01599 01489 00479 00379 00369 00269 00259 00158 00048 00047 00037 00026 00026 00025 00015 00004 00003 00003 00003 00002 00001 00001, then 00000, on stage true; errors 0",
     ]
   `);
 });

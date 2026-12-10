@@ -311,7 +311,7 @@ test("colours: setColor of the node only, gradients, fadeTo, getColor, interpola
   const gradient = g.submobjects.map((x) => x.getColor());
   const parent = m.Square().add(m.Circle());
   parent.setColor("#00FF00", { family: false });
-  const own = [parent.getColor(), parent[0]?.getColor()];
+  const own = [parent.getColor(), parent[1]?.getColor()];
   const faded = m.Square({ color: "#000000" }).fadeTo("#FFFFFF", 0.5).getColor();
   const mixed = m.Square().interpolateColor(m.Square({ color: "#FF0000" }), m.Square({ color: "#0000FF" }), 0.5);
   const radial = m.VGroup(m.Dot([0, 0]), m.Dot([2, 0])).setColorsByRadialGradient({ center: [0, 0], radius: 2 });

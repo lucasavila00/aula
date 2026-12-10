@@ -43,7 +43,7 @@ pub(crate) struct BorderThenFill {
     remover: bool,
     /// The run time when none is set.
     run_time: f64,
-    /// Manim `Unwrite`: the rate function runs backwards and the object is removed.
+    /// Manim `Unwrite`: the rate function runs backwards.
     erase: bool,
     /// The members go last to first (Manim `reverse=True`).
     reverse: bool,
@@ -142,8 +142,12 @@ impl Animation for BorderThenFill {
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
-        if self.erase || self.remover {
+        if self.remover {
             stage.remove(&self.mob);
+        } else if self.erase {
+            // Manim `Unwrite(reverse=False)`: the object stays, with no points.
+            self.interpolate(1.0, stage);
+            return;
         }
         for (m, path, style, _) in &self.members {
             let mut n = m.node_mut();
@@ -175,8 +179,8 @@ impl Animation for BorderThenFill {
 }
 
 /// Manim `DrawBorderThenFill(m)`: adds `mob`, draws its outlines, then fills them, in 2
-/// seconds by default. `stroke_width` and `stroke_color`, when given, are the width and the
-/// colour of every outline.
+/// seconds by default. `stroke_width` is the width of every outline, 2 by default as in
+/// Manim; `stroke_color`, when given, is the colour of every outline.
 pub fn draw_border_then_fill(
     mob: &Mob,
     stroke_width: Option<f64>,
@@ -188,7 +192,7 @@ pub fn draw_border_then_fill(
         rate: Rate::Named(Named::DoubleSmooth),
         lag_ratio: 0.0,
         stroke_width: 2.0,
-        outline_width: stroke_width,
+        outline_width: Some(stroke_width.unwrap_or(2.0)),
         stroke_color,
         remover: false,
         run_time: 2.0,
@@ -208,10 +212,13 @@ pub fn write(mob: &Mob, reverse: bool) -> Anim {
     Anim::new(Box::new(w))
 }
 
-/// Manim `Unwrite(m, reverse)`: [`write()`] backwards (the rate function runs from 1 to 0),
-/// then `mob` is removed. With `reverse` the last member is erased first.
+/// Manim `Unwrite(m, reverse)`: [`write()`] backwards (the rate function runs from 1 to 0).
+/// With `reverse` the last member is erased first and `mob` is removed at the end; without it,
+/// `mob` stays on the stage with no points, as in Manim.
 pub fn unwrite(mob: &Mob, reverse: bool) -> Anim {
-    Anim::new(Box::new(writing(mob, true, reverse)))
+    let mut w = writing(mob, true, reverse);
+    w.remover = reverse;
+    Anim::new(Box::new(w))
 }
 
 fn writing(mob: &Mob, erase: bool, reverse: bool) -> BorderThenFill {
@@ -464,6 +471,30 @@ mod tests {
         assert!(!a.points().is_empty() && b.points().is_empty());
         anim.0.finish(&mut stage);
         assert!(stage.mobjects().is_empty() && !a.points().is_empty() && !b.points().is_empty());
+    }
+
+    #[test]
+    fn unwrite_without_reverse_leaves_the_object_with_no_points() {
+        let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
+        let g = Mob::group([a.clone(), b.clone()]);
+        let mut stage = Stage::default();
+        stage.add(&g);
+        play(unwrite(&g, false), &mut stage, 8);
+        assert_eq!(stage.mobjects(), std::slice::from_ref(&g));
+        assert!(a.points().is_empty() && b.points().is_empty());
+    }
+
+    #[test]
+    fn draw_border_then_fill_draws_outlines_two_wide() {
+        let r = rectangle(1.0, 1.0);
+        r.node_mut().style.stroke_width = 8.0;
+        let mut stage = Stage::default();
+        let mut anim = draw_border_then_fill(&r, None, None);
+        anim.0.begin(&mut stage);
+        anim.0.interpolate(0.25, &mut stage);
+        assert_eq!(r.stroke_width(), 2.0);
+        anim.0.finish(&mut stage);
+        assert_eq!(r.stroke_width(), 8.0);
     }
 
     #[test]
