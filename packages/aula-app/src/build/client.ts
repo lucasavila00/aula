@@ -35,6 +35,8 @@ export interface BuildClient {
   /** The rate of the player's sound, at its first play (`AudioLike.rate`): the build mixes each
    * chapter at it. */
   rate(rate: number): void;
+  /** The speed of the player (#1151): the build mixes each chapter at it. */
+  speed(speed: number): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -147,6 +149,9 @@ export function buildClient(
     },
     rate: (rate) => {
       post({ kind: "rate", rate });
+    },
+    speed: (speed) => {
+      post({ kind: "speed", speed });
     },
     stop: () => {
       watcher = null;

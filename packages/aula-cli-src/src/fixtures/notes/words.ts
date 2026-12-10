@@ -3,7 +3,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "words-of-lottie",
   // The project lexicon decides the word of the heading.
-  heading: "Words of Lottie",
+  heading: say`Words of Lottie`,
   metaphor: "a square",
   camera: "off",
   rows: () => [

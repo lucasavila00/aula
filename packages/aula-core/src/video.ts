@@ -28,11 +28,10 @@ export interface AulaVideoFields {
    * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
    * makes or changes an id. */
   id: string;
-  /** The project title: the title card (chapter 0). Only a display string for people: aula derives
-   * nothing from it.
-   * A plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card
-   * shows the written text, and the narrator speaks the reading. */
-  title: string | SayRow;
+  /** The project title: the title card (chapter 0), spoken first. A ``say`…` ``, like each text
+   * that the narrator speaks. aula derives nothing from it. The title card shows the written
+   * text, and the narrator speaks the reading of each `pronounce`. */
+  title: SayRow;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
   /** The house style of the video: its part of a theme. For each field, the video's value wins,
@@ -82,9 +81,9 @@ export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music">
 export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "title">> {
   /** The title as written: the title card, the list of videos and `aula timeline` show it. */
   readonly title: string;
-  /** The parts of the title's `say`: a plain string is one part with no reading. */
+  /** The parts of the title's `say`. */
   readonly titleParts: readonly SayPart[];
-  /** The call of the title's `say` (its line), or the AulaVideo call for a plain string. */
+  /** The call of the title's `say` (its line). */
   readonly titleCall: Error;
   /** The complete theme of the video: `m.theme`, then the part of each series above it from the
    * root down (`seriesVideos`), then its own part. */

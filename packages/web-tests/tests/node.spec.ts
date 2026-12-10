@@ -171,7 +171,11 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   const pictures = (await scenes()).length;
   expect(await spoken()).not.toEqual([]);
-  const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
+  const source = await edit(
+    CHAPTER,
+    "heading: say`A bank in two columns`",
+    "heading: say`A bank in two columns, edited`",
+  );
   try {
     await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
@@ -210,7 +214,7 @@ test("an edit of the kit: the chapter gets the new picture, and the narrator spe
 });
 
 test("an error in a chapter shows its place, and hides once the chapter is fixed", async () => {
-  const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns",,');
+  const source = await edit(CHAPTER, "heading: say`A bank in two columns`", "heading: say`A bank in two columns`,,");
   try {
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("could not be built", { timeout: 60_000 });

@@ -9,7 +9,7 @@ import { paragraph } from "./paragraph.ts";
 function findings(...moves: OpenMove[]): string[] {
   const chapter = AulaChapter({
     id: "a-run",
-    heading: "A run",
+    heading: say`A run`,
     metaphor: "the balance sheet",
     camera: "off",
     rows: () => [
@@ -17,7 +17,7 @@ function findings(...moves: OpenMove[]): string[] {
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });
-  const project = AulaVideo({ id: "a-run", music: false, title: "A run", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "a-run", music: false, title: say`A run`, theme, chapters: [chapter] });
   return checkChapter(project, 1).diagnostics.map((d) => d.message);
 }
 

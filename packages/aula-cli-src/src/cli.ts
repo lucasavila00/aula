@@ -6,16 +6,15 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
+import module from "node:module";
 import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import { relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
-import { Capabilities } from "@beff/diy";
 import type { AulaVideo } from "@beff/aula";
-import { assetCache } from "@beff/aula-narration/node";
-import { type PoolCapability, poolSize } from "@beff/aula-video/pool";
+import type { PoolCapability } from "@beff/aula-video/pool";
 
 import type {
   ClockCapability,
@@ -33,11 +32,24 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
-import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
-import { createRender } from "./render.ts";
-import { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
 import type { Args } from "./args.ts";
-import { createTokens } from "./tokens.ts";
+
+// Node's compile cache (its code cache, and the code of the TypeScript files without their
+// types), kept between runs in NODE_COMPILE_CACHE, or in node-compile-cache in the temp folder.
+// Node compiles the modules of the static imports before any line of this file runs, so the
+// other modules are imported below, after the call. A worker thread starts with a copy of
+// process.env: the variable turns the cache on in the workers of the pool too.
+process.env.NODE_COMPILE_CACHE ??= join(os.tmpdir(), "node-compile-cache");
+module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
+
+const { Capabilities } = await import("@beff/diy");
+const { assetCache } = await import("@beff/aula-narration/node");
+const { poolSize } = await import("@beff/aula-video/pool");
+const { nodePool, physicalCores, WORKER_MEMORY } = await import("./pool-node.ts");
+const { createRender } = await import("./render.ts");
+const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } =
+  await import("./aula-voice.ts");
+const { createTokens } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
 // finishes and writes its files. Its later output goes nowhere.

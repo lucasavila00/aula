@@ -19,7 +19,17 @@ export interface KeptCaptions {
   size: CaptionSize;
 }
 
+/** A speed of the player (#1151): the video plays this many times faster, with the pitch of the
+ * voice kept. */
+export type Speed = 1 | 1.25 | 1.5 | 1.75 | 2;
+
+/** The kept speed. */
+export interface KeptSpeed {
+  speed: Speed;
+}
+
 export const Parsers = parse.buildParsers<{
   NarratorSetting: NarratorSetting;
   KeptCaptions: KeptCaptions;
+  KeptSpeed: KeptSpeed;
 }>();

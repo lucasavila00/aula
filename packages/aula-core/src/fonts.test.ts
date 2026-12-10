@@ -78,11 +78,11 @@ function project(make: () => Mobject, fonts: readonly FontFile[] = SERIF, projec
       }),
     ];
   };
-  const chapter = AulaChapter({ id: "fonts", heading: "Fonts", metaphor: "a page", camera: "off", rows });
+  const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", rows });
   return AulaVideo({
     id: "fonts",
     music: false,
-    title: "Fonts",
+    title: say`Fonts`,
     theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },
     chapters: [chapter],
   });

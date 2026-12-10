@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import { asset } from "./asset.ts";
-import { AulaVideo, m } from "./index.ts";
+import { AulaVideo, m, say } from "./index.ts";
 
 test("m.theme gives every field of every group", () => {
   expect(Object.keys(m.theme)).toEqual(["picture", "narration", "captions", "page"]);
@@ -60,7 +60,7 @@ test("the words add up, and for one word the last reading wins", () => {
 
 /** A video with the theme part `theme`, from JavaScript with no types. */
 const videoWith = (theme: unknown): unknown =>
-  Reflect.apply(AulaVideo, undefined, [{ id: "v", title: "V", music: false, chapters: [], theme }]);
+  Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], theme }]);
 
 test("a group, a field or a value that a theme does not have is an error at the call", () => {
   expect(() => videoWith({ colours: {} })).toThrow("AulaVideo: a theme has no group colours");

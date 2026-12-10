@@ -82,7 +82,7 @@ const LANE_GAP = 1.75;
 
 export default AulaChapter({
   id: "drawing-on-the-clock",
-  heading: "Drawing on the clock",
+  heading: say`Drawing on the clock`,
   metaphor:
     "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and the engine writes one scene file block from it.",
   camera: "breathe",

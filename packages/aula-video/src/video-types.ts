@@ -78,8 +78,10 @@ export interface BuiltChapter {
   /** The audio of the chapter, mixed by the engine (`chapterMixer` of @beff/aula-narration): the
    * speech of each spoken cue and the music, with every fade and duck. Mono samples at `soundRate`. It
    * starts at sample 0 of the chapter, and it is 2 seconds longer than the chapter when the music
-   * crossfades into the next chapter. A new spoken cue gives a new mix. Undefined while the stems
-   * of the music load. */
+   * crossfades into the next chapter. It is at the build's speed (`BuildState.speed`): at speed `k`
+   * it is stretched to `1 / k` of that length, with the same pitch (#1151). A new spoken cue gives
+   * a new mix. Undefined while the stems of the music load, and after a change of the speed until
+   * the build mixes it again. */
   sound: Float32Array<ArrayBuffer> | undefined;
   embeds: BuiltEmbed[];
   /** Caption blocks for this chapter, on the picture clock (waits included). */
@@ -112,6 +114,9 @@ export interface BuildState {
   /** The voice that speaks the video (`VoiceLike.effective`): the build tag of the player names
    * it. */
   voice: Voice;
+  /** The speed of the player that the build mixes the sound at (`localVideos`, #1151): each sound
+   * of `chapters` is at it. */
+  speed: number;
   /** The narrator of the project's theme: the voice of "Use recommended" in the player. Null before
    * the build loads the project. */
   recommended: Voice | null;

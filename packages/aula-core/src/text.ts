@@ -65,25 +65,22 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
 }
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
- * each chapter (its heading and paragraphs). `project` is the project (`AulaVideo`), or its
- * title, the parts of its title and the narration of its theme. The spoken text of the title has
- * the readings of its `pronounce` words and of the lexicon of the theme, as each `say` of
- * `texts` has; without `titleParts`, the title is one plain part. The spoken text of each
- * heading is the `headingSpoken` of its chapter text. The pause after each paragraph is
- * `paragraphPauseSeconds`, and each cue has `sentencePauseSeconds` as its `sentencePause`. The
- * CLI and the browser make the script with this call. */
+ * each chapter (its heading and paragraphs). `project` is the project (`AulaVideo`), or the
+ * parts of its title and the narration of its theme. The spoken text of the title has the
+ * readings of its `pronounce` words and of the lexicon of the theme, as each `say` of `texts`
+ * has. The spoken text of each heading is the `headingSpoken` of its chapter text. The pause
+ * after each paragraph is `paragraphPauseSeconds`, and each cue has `sentencePauseSeconds` as its
+ * `sentencePause`. The CLI and the browser make the script with this call. */
 export function narrationScript(
   project: {
-    readonly title: string;
-    readonly titleParts?: readonly SayPart[];
+    readonly titleParts: readonly SayPart[];
     readonly theme: { readonly narration: Theme["narration"] };
   },
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
-  const title = project.titleParts ?? [{ text: project.title }];
   const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
   return engine.narrationScript(
-    [...title],
+    [...project.titleParts],
     lexiconEntries(lexicon),
     [...texts],
     paragraphPauseSeconds,

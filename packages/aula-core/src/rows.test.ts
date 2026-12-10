@@ -39,8 +39,8 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 /** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
  * this file. */
 const read = (rows: () => Row[]) => {
-  const chapter = AulaChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", camera: "off", rows });
-  const project = AulaVideo({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
   const options = { host };
   // The chapter reads here.
   const result = readChapter(project, 1, options);
@@ -127,7 +127,7 @@ test("timeline gives each row with its line, its second and the notes of each pa
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
   const rows = timeline(
-    estimateNarration(narrationScript({ title: "Rows", theme: defaultTheme }, [text])[1] ?? []),
+    estimateNarration(narrationScript({ titleParts: [{ text: "Rows" }], theme: defaultTheme }, [text])[1] ?? []),
     text,
   );
   expect(
@@ -214,7 +214,10 @@ test("a say keeps the written text and the spoken text", () => {
     ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/)."],
     ["No change.", "No change."],
   ]);
-  const cue = narrationScript({ title: "Rows", theme: defaultTheme }, text === undefined ? [] : [text])[1]?.[1];
+  const cue = narrationScript(
+    { titleParts: [{ text: "Rows" }], theme: defaultTheme },
+    text === undefined ? [] : [text],
+  )[1]?.[1];
   expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
   expect(cue?.words).toEqual([
     ..."The file is 4".split(" "),
@@ -258,8 +261,8 @@ const oneMove = (): Row[] => [paragraph(), say`A square.`, show`a square``25%`];
 /** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
 const cameraCodes = (fields: Record<string, unknown>) => {
   // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
-  const chapter = AulaChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", rows: oneMove, ...fields });
-  const project = AulaVideo({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", rows: oneMove, ...fields });
+  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
   return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
 };
 

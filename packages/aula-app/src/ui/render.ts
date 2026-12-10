@@ -64,7 +64,7 @@ export interface UiDom {
 }
 
 /** The name of the menu with each panel. */
-const PANEL_NAMES: Record<Panel, string> = { main: "Settings", captions: "Captions" };
+const PANEL_NAMES: Record<Panel, string> = { main: "Settings", captions: "Captions", speed: "Speed" };
 
 /** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
@@ -82,7 +82,7 @@ export function uiDom(root: ParentNode): UiDom {
     const box = find(root, `.panel[data-list=${panel}]`, HTMLElement);
     return [panel, { panel: box, toggle: find(box, ".panel-toggle", HTMLButtonElement) }] as const;
   };
-  const panels: Panel[] = ["main", "captions"];
+  const panels: Panel[] = ["main", "captions", "speed"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   return {
@@ -117,14 +117,18 @@ export function uiDom(root: ParentNode): UiDom {
   };
 }
 
-/** True or false when the item `item` is a radio item of the Captions submenu and is checked in
- * `state`; null for the other items. */
-const checked = ({ captions }: UiState, item: ItemId): boolean | null => {
+/** True or false when the item `item` is a radio item of the Captions or the Speed submenu and is
+ * checked in `state`; null for the other items. */
+const checked = ({ captions, speed }: UiState, item: ItemId): boolean | null => {
   if (item === "show:on") return captions.on;
   if (item === "show:off") return !captions.on;
   if (item.startsWith("size:")) return item === `size:${captions.size}`;
+  if (item.startsWith("speed:")) return item === `speed:${speed}`;
   return null;
 };
+
+/** The text of a speed: "1×", "1.25×". */
+const speedText = (speed: number): string => `${String(speed)}×`;
 
 /** Shows `value` in the row `row` of the main panel of the menu. The row is one line: a value that
  * is too long ends with "…" (app.css), so the full text is the name of the row and its tooltip:
@@ -232,8 +236,8 @@ function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typ
 /** Writes the DOM of `dom` from `state`: the dialog of the voices, the voice of the setting in it,
  * the banner and the toast; the settings button and the panel of the menu that shows
  * (the main panel while the menu is closed, so that the next open shows it), the Narrator row, the
- * captions button, the checked items of the Captions submenu, the value of the Captions row ("On ·
- * Medium" or "Off"), the size of the caption line, the mute button and the volume slider. The menu
+ * captions button, the checked items of the Captions and Speed submenus, the value of the Captions
+ * row ("On · Medium" or "Off") and of the Speed row ("1.5×"), the size of the caption line, the mute button and the volume slider. The menu
  * is always laid out: it opens and closes with its visibility (app.css), so the stage needs no
  * layout. */
 export function render(dom: UiDom, state: UiState, writes: Writes): void {
@@ -259,6 +263,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
     if (value !== null) writes.attribute(element, "aria-checked", String(value));
   }
   rowValue(writes, item(dom, "captions"), on ? `On · ${size.charAt(0).toUpperCase()}${size.slice(1)}` : "Off");
+  rowValue(writes, item(dom, "speed"), speedText(state.speed));
   writes.attribute(dom.captionLine, "data-size", size);
   writes.attribute(dom.mute, "aria-pressed", String(state.muted));
   writes.value(dom.volume, String(state.volume));

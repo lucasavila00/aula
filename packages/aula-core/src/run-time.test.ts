@@ -2,7 +2,7 @@
 // own, groups combine them, and `s.play`'s `runTime` replaces the run time of every animation.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.ThemePart = {
@@ -40,7 +40,7 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
   const project = AulaVideo({
     id: "clocks",
     music: false,
-    title: "Clocks",
+    title: say`Clocks`,
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });

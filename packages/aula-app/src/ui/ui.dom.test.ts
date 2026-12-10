@@ -68,6 +68,9 @@ const fakeEdge = (settings: SettingStore) => {
     useVoice: (choice: VoiceChoice) => {
       calls.push(`use ${String(choice.picked)}`);
     },
+    useSpeed: (speed) => {
+      calls.push(`speed ${String(speed)}`);
+    },
   };
   return { outside, calls, downloads, timers, levels, screen, clock, player, window };
 };
@@ -133,6 +136,7 @@ const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element 
   ui.send({
     type: "kept",
     captions: readSetting(settings, SETTINGS.captions),
+    speed: readSetting(settings, SETTINGS.speed).speed,
     narrator: readSetting(settings, SETTINGS.narrator),
     runnable,
   });
@@ -167,6 +171,28 @@ test("a click on the captions button keeps the setting; a click back to the defa
   expect(store.entries.get(SETTINGS.captions.key)).toBe('{"on":false,"size":"medium"}');
   button().click();
   expect(store.entries.has(SETTINGS.captions.key)).toBe(false);
+});
+
+test("a pick of a speed in the menu plays at it and keeps it; a new page on the same store has it; 1× removes the key", () => {
+  const store = memory();
+  const fake = fakeEdge(store);
+  const ui = open(fake);
+  expect(menuItem("speed").querySelector(".value")?.textContent).toBe("1×");
+  menuItem("speed").click();
+  expect(document.body.querySelector(".settings-menu")?.getAttribute("aria-label")).toBe("Speed");
+  expect(menuItem("speed:1").getAttribute("aria-checked")).toBe("true");
+  menuItem("speed:1.75").click();
+  expect(ui.state.speed).toBe(1.75);
+  expect(fake.calls).toEqual(["speed 1.75"]);
+  expect(menuItem("speed:1.75").getAttribute("aria-checked")).toBe("true");
+  expect(menuItem("speed:1").getAttribute("aria-checked")).toBe("false");
+  expect(store.entries.get(SETTINGS.speed.key)).toBe('{"speed":1.75}');
+  const again = open(fakeEdge(store));
+  expect(again.state.speed).toBe(1.75);
+  expect(menuItem("speed").querySelector(".value")?.textContent).toBe("1.75×");
+  menuItem("speed").click();
+  menuItem("speed:1").click();
+  expect(store.entries.has(SETTINGS.speed.key)).toBe(false);
 });
 
 test("a new page on the same store shows the kept captions: off, and their size", () => {
@@ -339,6 +365,7 @@ test("the keys: the menu opens on the Narrator row; it opens the dialog on the v
   page.send({
     type: "kept",
     captions: readSetting(store, SETTINGS.captions),
+    speed: readSetting(store, SETTINGS.speed).speed,
     narrator: readSetting(store, SETTINGS.narrator),
     runnable: allVoices,
   });
@@ -370,6 +397,7 @@ test("the page hides the caption line while the captions are off, and shows the 
   page.send({
     type: "kept",
     captions: readSetting(store, SETTINGS.captions),
+    speed: readSetting(store, SETTINGS.speed).speed,
     narrator: readSetting(store, SETTINGS.narrator),
     runnable: allVoices,
   });
@@ -435,7 +463,7 @@ test("the keyboard alone opens the settings menu, turns the captions off there a
   settingsButton().click();
   expect(settingsButton().getAttribute("aria-expanded")).toBe("true");
   expect(focused()).toBe("narrator");
-  press("End");
+  press("ArrowDown");
   expect(focused()).toBe("captions");
   expect(menuItem("captions").getAttribute("aria-haspopup")).toBe("menu");
   menuItem("captions").click();
@@ -457,6 +485,8 @@ test("the keyboard alone opens the settings menu, turns the captions off there a
 test("Left goes back to the Captions row; Up on the settings button opens the menu on its last row; a click out of the menu closes it", () => {
   const ui = open(fakeEdge(memory()));
   settingsButton().focus();
+  press("ArrowUp");
+  expect(focused()).toBe("speed");
   press("ArrowUp");
   expect(focused()).toBe("captions");
   press("ArrowRight");

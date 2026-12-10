@@ -225,8 +225,8 @@ function check(given: string): string[] {
       s.play(m.FadeIn(m.Image(given)));
     }),
   ];
-  const chapter = AulaChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "off", rows });
-  const project = AulaVideo({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "off", rows });
+  const project = AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
   );
@@ -243,8 +243,8 @@ function sized(scale: number): string[] {
       s.play(logo.animate.scale(scale));
     }),
   ];
-  const chapter = AulaChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "push-in", rows });
-  const project = AulaVideo({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "push-in", rows });
+  const project = AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] });
   return checkChapter(project, 1, { host })
     .diagnostics.filter((d) => d.code === "picture-too-large")
     .map((d) => `${d.severity}: ${d.message}`);

@@ -15,7 +15,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 
 const chapter = AulaChapter({
   id: "pipes",
-  heading: "Pipes",
+  heading: say`Pipes`,
   metaphor: "a pipe",
   camera: "off",
   rows: () => [
@@ -28,7 +28,7 @@ const chapter = AulaChapter({
 const project = AulaVideo({
   id: "pipes",
   music: false,
-  title: "Pipes",
+  title: say`Pipes`,
   theme: {
     narration: {
       lexicon: {

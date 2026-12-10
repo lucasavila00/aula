@@ -97,7 +97,7 @@ writeFileSync(
   `import { AulaChapter, paragraph, say, show, m } from "@beff/aula";
 export default AulaChapter({
 id: "one",
-heading: "One",
+heading: say\`One\`,
 metaphor: "a test",
 camera: "off",
 rows: () => [
@@ -112,12 +112,12 @@ rows: () => [
 );
 writeFileSync(
   join(install, "index.ts"),
-  `import { AulaVideo } from "@beff/aula";
+  `import { AulaVideo, say } from "@beff/aula";
 import chapter from "./chapter.ts";
 export default AulaVideo({
 id: "consumer",
 music: false,
-title: "Consumer",
+title: say\`Consumer\`,
 lexicon: { aula: { say: "ow la" } },
 chapters: [chapter],
 });

@@ -30,7 +30,7 @@ const theme: ThemePart = {
 test("the still of a move is just before the next move", () => {
   const chapter = AulaChapter({
     id: "tiles",
-    heading: "Tiles",
+    heading: say`Tiles`,
     metaphor: "the floor",
     camera: "off",
     rows: () => [
@@ -47,10 +47,12 @@ test("the still of a move is just before the next move", () => {
       show`the floor dims``25%`,
     ],
   });
-  const project = AulaVideo({ id: "floors", music: false, title: "Floors", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "floors", music: false, title: say`Floors`, theme, chapters: [chapter] });
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const estimate = estimateNarration(narrationScript({ title: "Floors", theme: m.theme }, [text])[1] ?? []);
+  const estimate = estimateNarration(
+    narrationScript({ titleParts: project.titleParts, theme: m.theme }, [text])[1] ?? [],
+  );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn === undefined) throw new Error("the chapter did not draw");
   const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
@@ -69,13 +71,13 @@ test("the still of a move is just before the next move", () => {
 test("the still of a move is the frame before the next move starts in the drawing", () => {
   const chapter = AulaChapter({
     id: "grid",
-    heading: "Grid",
+    heading: say`Grid`,
     metaphor: "the floor",
     camera: "off",
     rows: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(
-    AulaVideo({ id: "grid", music: false, title: "Grid", theme, chapters: [chapter] }),
+    AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] }),
     1,
   );
   if (text === undefined) throw new Error("the chapter did not read");
@@ -116,12 +118,12 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const project = AulaVideo({
     id: "pixels",
     music: false,
-    title: "Pixels",
+    title: say`Pixels`,
     theme,
     chapters: [
       AulaChapter({
         id: "pixels",
-        heading: "Pixels",
+        heading: say`Pixels`,
         metaphor: "a square",
         camera: "off",
         rows: () => [

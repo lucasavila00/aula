@@ -2,7 +2,7 @@
 // TransformMatchingShapes (issue #149).
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.ThemePart = {
@@ -37,7 +37,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
   const project = AulaVideo({
     id: "frames",
     music: false,
-    title: "Frames",
+    title: say`Frames`,
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });

@@ -18,7 +18,7 @@ const cup = (w: number, h = 1.1): m.Mobject =>
 // the two frames.
 export default AulaChapter({
   id: "a-cup-shrinks",
-  heading: "A cup shrinks",
+  heading: say`A cup shrinks`,
   metaphor: "a cup",
   // Off: the spike detector finds a frame that differs from both neighbours while they agree. A
   // moving camera makes each frame differ, so it would hide the spike of #338.

@@ -149,7 +149,7 @@ pnpm aula site videos site-out --base /my-videos/
 
 The first folder is the root: a video or a series, the same folder `aula web` takes. The title of the page, the order and the sections come from its `index.ts` ([`aula web`](./web.md#the-order-of-the-videos)). `site` writes the website into the second folder. Only that folder as a whole is the output: its files and names can change. Refer to [Web app](./web.md#a-site). The first run that needs the narrator downloads the model (about 34 MB).
 
-Options: `--base <path>` is the path that the site has on its host, such as `/my-videos/`. It must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. `--copy-assets` copies the voice files and the music stems that the videos use from the asset cache into `<out>/aula-assets/`, and the page loads them from there, so the site works with no network to aula's hosts. With no `--copy-assets`, the page loads them from aula's hosts. With `--copy-assets`, the site also has the Phonon files of each video that recommends a Phonon voice. To give every video of a site one voice, set `recommendedNarrator` on its series. The output folder must be outside the root folder. Files of an older run in it (the site's own files) are replaced.
+Options: `--base <path>` is the path that the site has on its host, such as `/my-videos/`. It must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. `--copy-assets` copies the voice files and the music stems that the videos use from the asset cache into `<out>/aula-assets/`, and the page loads them from there, so the site works with no network to aula's hosts. With no `--copy-assets`, the page loads them from aula's hosts. With `--copy-assets`, the site also has the Phonon files of each video that recommends a Phonon voice. To give every video of a site one voice, set `theme.narration.narrator` on its series. The output folder must be outside the root folder. Files of an older run in it (the site's own files) are replaced.
 
 Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the id of the video: its URL opens that video, ready to play. A click on a video in the list changes the URL of the page. Each video page has the title of the video and Open Graph tags (`og:title`, and `og:description` from its first paragraph). Refer to [Web app](./web.md#a-site).
 
@@ -308,7 +308,7 @@ import { AulaChapter, say } from "@beff/aula";
 
 export default AulaChapter({
   id: "say-first",
-  heading: "Say first",
+  heading: say`Say first`,
   metaphor: "a sheet",
   camera: "off",
   rows: () => [say`Words before the paragraph.`],
@@ -405,7 +405,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `limit-group-depth` | error | Groups are nested more than 500 levels deep. | Add the objects to one group as a flat list. |
 | `limit-animation-depth` | error | Animations are nested more than 100 levels deep. | Use one `Succession` or `AnimationGroup` with a flat list. |
 | `limit-curves` | error | An object has more than 100,000 curves. | Draw fewer points. |
-| `limit-shapes` | error | A move shows more than 20,000 shapes at one time. | Draw many small marks as one object: one `Polyline`, or one path with many parts. |
+| `limit-shapes` | error | A move shows more than 20,000 shapes at one time. | Draw many small marks as one object: one path (`m.VMobject().setPointsAsCorners(points)`), or one path with many parts. |
 | `limit-recording` | error | The recording of the chapter is above 1 GiB. | Use fewer objects or points, or a shorter move. |
 | `limit-narration-text` | error | A title, a heading or a paragraph is above the token limit of the narrator. | Make the title or the heading shorter, or split the paragraph. |
 | `sentence-too-long` | error | A sentence has more than 22 words. | Split it into shorter sentences ([Narration](./narration.md)). |

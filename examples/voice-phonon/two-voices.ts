@@ -10,7 +10,7 @@ const bar = (width: number) =>
 
 export default AulaChapter({
   id: "a-voice-that-reads-text",
-  heading: "A voice that reads text",
+  heading: say`A voice that reads text`,
   metaphor: "a bar that grows with the words.",
   camera: "off",
   rows: () => {

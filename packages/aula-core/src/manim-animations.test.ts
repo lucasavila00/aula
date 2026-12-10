@@ -2,7 +2,7 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { renderScene } from "./run.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
@@ -29,7 +29,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const project = AulaVideo({
     id: "moves",
     music: false,
-    title: "Moves",
+    title: say`Moves`,
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });
@@ -309,7 +309,7 @@ test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpd
     const box = m.Square({ sideLength: 1 });
     s.add(m.turnAnimationIntoUpdater(box.animate.shift(m.RIGHT)));
     s.wait(2);
-    log(`turnAnimationIntoUpdater: ${at(box.getCenter())}, updaters ${String(box.hasUpdaters())}`);
+    log(`turnAnimationIntoUpdater: ${at(box.getCenter())}, updaters ${String(box.getFamilyUpdaters().length > 0)}`);
     const spot = m.Dot();
     const trail = m.TracedPath(() => spot.getCenter());
     s.add(trail, spot);
@@ -431,7 +431,7 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
     log(`Spin π: width ${fix(bar.width)}`);
     s.play(new Double(bar));
     log(`Double: width ${fix(bar.width)}`);
-    s.play(m.Transform(bar, m.Circle(), { pathFunc: (a, b, t) => a.map((p, i) => m.lerp(p, b[i] ?? p, t)) }));
+    s.play(m.Transform(bar, m.Circle(), { pathFunc: (a, b, t) => a.map((p, i) => m.interpolate(p, b[i] ?? p, t)) }));
     log(`Transform with pathFunc: width ${fix(bar.width)}`);
   });
   expect(lines).toMatchInlineSnapshot(`

@@ -14,7 +14,7 @@ const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, 
 
 export default AulaChapter({
   id: "double-the-side",
-  heading: "Double the side",
+  heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",
   rows: () => {
@@ -74,7 +74,7 @@ The `picture` of the theme of the video gives their colours, sizes and fonts, an
 
 | Call | Description |
 | --- | --- |
-| `AulaChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string, or a ``say`…` `` when a word needs `pronounce` ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
+| `AulaChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a ``say`…` ``, as each text that the narrator speaks ([ADR 07](../adr/07-spoken-text-is-say.md)). A plain string is a type error, and an error at the line of the call with the fix: ``AulaChapter: write heading: say`…`, not a string``. A word that needs a reading gets `pronounce` in it ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
 | `paragraph(notes?, check?, { lead }?)` | Starts a paragraph: one narration cue and one visual idea. `notes`, `check` and `lead` are for kits and frameworks. Refer to [Paragraphs](#paragraphs). |
 | ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, reading)`: one word that the narrator reads differently. The captions show the written word. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |

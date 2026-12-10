@@ -23,7 +23,7 @@ const theme: ThemePart = {
 test("the estimated narration pauses after each cue as the narration does", () => {
   const chapter = AulaChapter({
     id: "a-bank",
-    heading: "A bank",
+    heading: say`A bank`,
     metaphor: "the sheet",
     camera: "off",
     rows: () => [
@@ -35,11 +35,11 @@ test("the estimated narration pauses after each cue as the narration does", () =
       show`a deposits block slides in``25%`(() => {}),
     ],
   });
-  const project = AulaVideo({ id: "banks", music: false, title: "Banks", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "banks", music: false, title: say`Banks`, theme, chapters: [chapter] });
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const chapters = narrationScript({ title: "Banks", theme: m.theme }, [text]).map(
+  const chapters = narrationScript({ titleParts: [{ text: "Banks" }], theme: m.theme }, [text]).map(
     (cues) => estimateNarration(cues).cues,
   );
   expect(chapters.map((cues) => cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)))

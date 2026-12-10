@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "camera-off",
-  heading: "Camera off",
+  heading: say`Camera off`,
   metaphor: "a square for off",
   camera: "off",
   rows: () => [

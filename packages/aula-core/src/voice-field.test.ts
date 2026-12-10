@@ -5,19 +5,24 @@
 import { expect, test } from "vitest";
 
 import { AulaError } from "./errors.ts";
-import { AulaVideo, isVoice, NARRATORS, type Narrator, voices } from "./index.ts";
+import { AulaVideo, isVoice, NARRATORS, type Narrator, voices, say } from "./index.ts";
 import { diagnosticOf, v8Frames } from "./run.ts";
 import { runUserCode } from "./user-code.ts";
 
 test("the default voice is aula/aula", () => {
-  expect(AulaVideo({ id: "no-voice", title: "No voice", music: false, chapters: [] }).theme.narration.narrator).toBe(
+  expect(AulaVideo({ id: "no-voice", title: say`No voice`, music: false, chapters: [] }).theme.narration.narrator).toBe(
     "aula/aula",
   );
   expect(voices).toContain("aula/aula");
   for (const voice of voices) {
     expect(
-      AulaVideo({ id: "voice", title: "Voice", music: false, chapters: [], theme: { narration: { narrator: voice } } })
-        .theme.narration.narrator,
+      AulaVideo({
+        id: "voice",
+        title: say`Voice`,
+        music: false,
+        chapters: [],
+        theme: { narration: { narrator: voice } },
+      }).theme.narration.narrator,
     ).toBe(voice);
   }
 });
@@ -52,7 +57,7 @@ test("an old id that has no provider is not a voice", () => {
 /** A project of this file whose voice is "nope", and the frame of the line of its call. */
 const nope = (): unknown =>
   // @ts-expect-error "nope" is not a voice.
-  AulaVideo({ id: "nope", title: "Nope", music: false, chapters: [], theme: { narration: { narrator: "nope" } } });
+  AulaVideo({ id: "nope", title: say`Nope`, music: false, chapters: [], theme: { narration: { narrator: "nope" } } });
 const nopeLine = v8Frames(new Error("the line of nope"))[0]?.line ?? 0;
 
 test("a voice that is not in the list is voice-unknown at the AulaVideo call", () => {

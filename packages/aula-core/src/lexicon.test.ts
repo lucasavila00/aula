@@ -34,11 +34,11 @@ const LEXICON: Lexicon = {
 
 /** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
 const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
-  const chapter = AulaChapter({ id: "words", heading: "Words", metaphor: "a sheet", camera: "off", rows });
+  const chapter = AulaChapter({ id: "words", heading: say`Words`, metaphor: "a sheet", camera: "off", rows });
   const project = AulaVideo({
     id: "words",
     music: false,
-    title: "Words",
+    title: say`Words`,
     theme: m.mergeTheme(theme, { narration: { lexicon } }),
     chapters: [chapter],
   });
@@ -117,7 +117,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   const project = AulaVideo({
     id: "words",
     music: false,
-    title: "Words",
+    title: say`Words`,
     chapters: [],
     theme: {
       narration: {
@@ -171,7 +171,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       AulaVideo({
         id: "words",
         music: false,
-        title: "Words",
+        title: say`Words`,
         chapters: [],
         theme: { narration: { lexicon: LEXICON } },
       }),
@@ -183,7 +183,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   const rows = one`In aula, a Mobject is a thing.`;
   const chapter = AulaChapter({
     id: "what-aula-s-mobject-draws",
-    heading: "What aula's Mobject draws",
+    heading: say`What aula's Mobject draws`,
     metaphor: "a sheet",
     camera: "off",
     rows,
@@ -191,7 +191,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   const project = AulaVideo({
     id: "aula-and-gb",
     music: false,
-    title: "Aula and GB",
+    title: say`Aula and GB`,
     theme: m.mergeTheme(theme, { narration: { lexicon: LEXICON } }),
     chapters: [chapter],
   });
@@ -223,7 +223,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   ]);
   // With no lexicon, the title is spoken as it is written. The heading has its readings in the
   // chapter text, as each say has (#499).
-  const plain = narrationScript({ title: project.title, theme: defaultTheme }, [text]);
+  const plain = narrationScript({ titleParts: project.titleParts, theme: defaultTheme }, [text]);
   expect(plain[0]?.[0]?.words).toEqual(["Aula", "and", "GB."]);
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });
@@ -234,7 +234,7 @@ test("the provider tables of before #1132 are an error at AulaVideo", () => {
   const project = AulaVideo({
     id: "words",
     music: false,
-    title: "Words",
+    title: say`Words`,
     chapters: [],
     // @ts-expect-error A reading of #1071 is a table of providers.
     theme: { narration: { lexicon: tables } },

@@ -3,7 +3,7 @@
 // the scene's foreground, replace, clear and updaters.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { KIND, LAYER, SLOT, sceneInfo, sceneLayers } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
@@ -26,7 +26,7 @@ function runMove(move: (s: m.Scene) => void): Uint8Array {
   const project = AulaVideo({
     id: "methods",
     music: false,
-    title: "Methods",
+    title: say`Methods`,
     theme: m.mergeTheme(theme, { picture: { card: move } }),
     chapters: [],
   });

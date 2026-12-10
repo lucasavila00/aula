@@ -2,7 +2,7 @@
 // Circumscribe, CE's default run times, and the rateFunc and lagRatio of s.play.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.ThemePart = {
@@ -28,7 +28,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const project = AulaVideo({
     id: "marks",
     music: false,
-    title: "Marks",
+    title: say`Marks`,
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { AulaVideo, AulaChapter } from "@beff/aula";
+import { AulaVideo, AulaChapter, say } from "@beff/aula";
 import { chapterNames, loadEngine } from "@beff/aula-core/run";
 import type { ChapterText } from "@beff/aula-core/text";
 import {
@@ -69,8 +69,8 @@ describe("aula CLI", () => {
   });
 
   test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", () => {
-    const chapter = AulaChapter({ id: "a", heading: "A", metaphor: "m", camera: "off", rows: () => [] });
-    const project = AulaVideo({ id: "t", music: false, title: "T", theme, chapters: [chapter] });
+    const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", rows: () => [] });
+    const project = AulaVideo({ id: "t", music: false, title: say`T`, theme, chapters: [chapter] });
     expect(chapterIndexes(project, [])).toBeNull();
     expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
     expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
@@ -232,7 +232,7 @@ describe("aula CLI", () => {
   test("a project: its id, its chapter names and its storyboard header", () => {
     const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
-      heading: "Who absorbs the loss?",
+      heading: say`Who absorbs the loss?`,
       metaphor: "m",
       camera: "off",
       rows: () => [],
@@ -240,7 +240,7 @@ describe("aula CLI", () => {
     const project = AulaVideo({
       id: "demo-two-columns",
       music: false,
-      title: "Démo: Two Columns",
+      title: say`Démo: Two Columns`,
       theme,
       chapters: [chapter],
     });

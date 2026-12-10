@@ -5,6 +5,7 @@ import type { Voice } from "@beff/aula-core";
 import type { VoiceChoice } from "@beff/aula-video";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";
+import type { Speed } from "../parsers.ts";
 import type { SettingStore } from "../settings.ts";
 import type { UiDom } from "./render.ts";
 import type { FocusTarget } from "./state.ts";
@@ -22,10 +23,12 @@ interface VoiceEdge {
   useVoice(choice: VoiceChoice): void;
 }
 
-/** What the app gives the page: the store of the kept settings (the page's `localStorage`), and
- * the voice. */
+/** What the app gives the page: the store of the kept settings (the page's `localStorage`), the
+ * voice and the speed. */
 export interface Outside extends VoiceEdge {
   settings: SettingStore;
+  /** The player and the build play at `speed` (#1151). */
+  useSpeed(speed: Speed): void;
 }
 
 export interface UiEdge extends Outside {
@@ -101,6 +104,9 @@ export function browserEdge(
     },
     useVoice: (choice) => {
       outside.useVoice(choice);
+    },
+    useSpeed: (speed) => {
+      outside.useSpeed(speed);
     },
   };
 }

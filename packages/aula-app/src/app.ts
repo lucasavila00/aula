@@ -136,6 +136,9 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       useVoice: (choice) => {
         built.voices(choice, player.place());
       },
+      useSpeed: (speed) => {
+        useSpeed(speed);
+      },
     },
     () => services.renderer(),
   );
@@ -146,6 +149,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   page.send({
     type: "kept",
     captions: readSetting(services.settings, SETTINGS.captions),
+    speed: readSetting(services.settings, SETTINGS.speed).speed,
     narrator: readSetting(services.settings, SETTINGS.narrator),
     runnable: services.voices,
   });
@@ -190,6 +194,14 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     wake: services.wake,
   });
   const player = createPlayer(all, page);
+  /** The player and the build play at `speed` (#1151): the player waits at its place until the
+   * build's sound is at it. */
+  const useSpeed = (speed: number): void => {
+    player.speed(speed);
+    built.speed(speed);
+  };
+  // The kept speed, before the first video.
+  useSpeed(page.uiState.speed);
   /** The errors after the first one, for the bug report; and the function that writes the report
    * of the error screen again. */
   const later: Crash[] = [];

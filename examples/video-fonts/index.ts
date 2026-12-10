@@ -1,4 +1,4 @@
-import { AulaVideo, m } from "@beff/aula";
+import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "example-kit";
 import everyText from "./every-text.ts";
 import fontsOnScreen from "./fonts-on-screen.ts";
@@ -6,7 +6,7 @@ import fontsOnScreen from "./fonts-on-screen.ts";
 export default AulaVideo({
   id: "video-fonts",
   music: false,
-  title: "Project Fonts",
+  title: say`Project Fonts`,
   theme: m.mergeTheme(theme, {
     picture: {
       headingFont: "Noto Serif",

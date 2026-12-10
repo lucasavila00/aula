@@ -5,13 +5,13 @@ import { expect, test } from "vitest";
 
 import { AulaError } from "./errors.ts";
 import { asset, isAsset } from "./asset.ts";
-import { AulaChapter, AulaVideo, AulaSeries, m, seriesVideos } from "./index.ts";
+import { AulaChapter, AulaVideo, AulaSeries, m, seriesVideos, say } from "./index.ts";
 import type { Card } from "./index.ts";
 import { diagnosticOf, v8Frames } from "./run.ts";
 import { runUserCode } from "./user-code.ts";
 
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]> = {}): AulaVideo =>
-  AulaVideo({ id, title: id.toUpperCase(), music: false, chapters: [], ...more });
+  AulaVideo({ id, title: say`Video`, music: false, chapters: [], ...more });
 
 const card: Card = () => undefined;
 const own: Card = () => undefined;
@@ -195,15 +195,15 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
 
 test("an id is required, lowercase letters and digits in words joined by one -, for a video, a series and a chapter; a chapter is not title", () => {
   // @ts-expect-error The id is required.
-  expect(() => AulaVideo({ title: "T", music: false, chapters: [] })).toThrow("AulaVideo: the id is required");
+  expect(() => AulaVideo({ title: say`T`, music: false, chapters: [] })).toThrow("AulaVideo: the id is required");
   expect(() => video("Bad Id")).toThrow(
     'AulaVideo: the id "Bad Id" is not lowercase letters and digits, in words joined by one "-"',
   );
   expect(() => AulaSeries({ id: "a--b", title: "S", videos: [video("v")] })).toThrow("in words joined by one");
-  expect(() => AulaChapter({ id: "-x", heading: "H", metaphor: "m", camera: "off", rows: () => [] })).toThrow(
+  expect(() => AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", camera: "off", rows: () => [] })).toThrow(
     "AulaChapter: the id",
   );
-  const title = runUserCode(() => AulaChapter({ id: "title", heading: "H", metaphor: "m", camera: "off", rows }));
+  const title = runUserCode(() => AulaChapter({ id: "title", heading: say`H`, metaphor: "m", camera: "off", rows }));
   const thrown = title._tag === "Left" ? title.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
   const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
@@ -215,11 +215,11 @@ test("two chapters or two sibling series with one id, two videos with one id in 
   expect(() =>
     AulaVideo({
       id: "v",
-      title: "V",
+      title: say`V`,
       music: false,
       chapters: [
-        AulaChapter({ id: "same", heading: "One", metaphor: "m", camera: "off", rows }),
-        AulaChapter({ id: "same", heading: "Two", metaphor: "m", camera: "off", rows }),
+        AulaChapter({ id: "same", heading: say`One`, metaphor: "m", camera: "off", rows }),
+        AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", camera: "off", rows }),
       ],
     }),
   ).toThrow('AulaVideo: two chapters have the id "same": "One" and "Two"');
@@ -227,7 +227,7 @@ test("two chapters or two sibling series with one id, two videos with one id in 
     'AulaSeries: two series have the id "same": "One" and "Two"',
   );
   expect(() => seriesVideos(AulaSeries({ id: "s", title: "S", videos: [video("same"), video("same")] }))).toThrow(
-    'AulaSeries: two videos have the id "same": "SAME" and "SAME"',
+    'AulaSeries: two videos have the id "same": "Video" and "Video"',
   );
   // A video and a series of one list can share an id: a video id is unique among the videos.
   const shared = AulaSeries({ id: "s", title: "S", videos: [video("same"), series("same", "Other")] });

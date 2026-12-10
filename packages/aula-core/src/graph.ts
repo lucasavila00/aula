@@ -17,6 +17,7 @@ import {
   wrong,
 } from "./engine.ts";
 import { Dot, Line } from "./geometry.ts";
+import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { engine } from "./load.ts";
 
 /** A vertex name. */
@@ -491,6 +492,34 @@ export class GraphMobject extends Mobject {
   #directed = false;
   #edgeType: (start: Point, end: Point, config: EdgeConfig) => Mobject = (a, b, c) => Line(a, b, c);
 
+  /** Sets up a new graph: the defaults, the vertices, the layout and the edges (Manim
+   * `GenericGraph.__init__`). */
+  constructor(
+    handle: RawMobject,
+    vertices: readonly Vertex[],
+    edges: readonly Edge[],
+    o: GraphOptions,
+    directed: boolean,
+  ) {
+    super(handle);
+    this.#directed = directed;
+    const names = new Set(vertices.map(String));
+    this.#defaultVertexConfig = Object.fromEntries(Object.entries(o.vertexConfig ?? {}).filter(([k]) => !names.has(k)));
+    this.#defaultEdgeConfig = Object.fromEntries(Object.entries(o.edgeConfig ?? {}).filter(([k]) => !k.includes(",")));
+    if (o.edgeType !== undefined) this.#edgeType = o.edgeType;
+    this.addVertices(...vertices, {
+      ...(o.labels === undefined ? {} : { labels: o.labels }),
+      labelFillColor: o.labelFillColor ?? BLACK,
+      ...(o.vertexType === undefined ? {} : { vertexType: o.vertexType }),
+      ...(o.vertexConfig === undefined ? {} : { vertexConfig: o.vertexConfig }),
+      ...(o.vertexMobjects === undefined ? {} : { vertexMobjects: o.vertexMobjects }),
+    });
+    const pos = layoutOf(vertices, edges, o);
+    for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
+    this.addEdges(...edges, o.edgeConfig === undefined ? {} : { edgeConfig: o.edgeConfig });
+    this.addUpdater((g) => g.updateEdges());
+  }
+
   /** A vertex by name, or an edge by its two names (Manim `graph[k]`). */
   get(k: Vertex | Edge): Mobject {
     const mob = typeof k === "object" ? this.edges.get(edgeKey(k[0], k[1])) : this.vertices.get(k);
@@ -610,26 +639,6 @@ export class GraphMobject extends Mobject {
     for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
     return this.updateEdges();
   }
-  /** Sets up a new graph: the defaults, the vertices, the layout and the edges. */
-  init(vertices: readonly Vertex[], edges: readonly Edge[], o: GraphOptions, directed: boolean): this {
-    this.#directed = directed;
-    const names = new Set(vertices.map(String));
-    this.#defaultVertexConfig = Object.fromEntries(Object.entries(o.vertexConfig ?? {}).filter(([k]) => !names.has(k)));
-    this.#defaultEdgeConfig = Object.fromEntries(Object.entries(o.edgeConfig ?? {}).filter(([k]) => !k.includes(",")));
-    if (o.edgeType !== undefined) this.#edgeType = o.edgeType;
-    this.addVertices(...vertices, {
-      ...(o.labels === undefined ? {} : { labels: o.labels }),
-      labelFillColor: o.labelFillColor ?? BLACK,
-      ...(o.vertexType === undefined ? {} : { vertexType: o.vertexType }),
-      ...(o.vertexConfig === undefined ? {} : { vertexConfig: o.vertexConfig }),
-      ...(o.vertexMobjects === undefined ? {} : { vertexMobjects: o.vertexMobjects }),
-    });
-    const pos = layoutOf(vertices, edges, o);
-    for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
-    this.addEdges(...edges, o.edgeConfig === undefined ? {} : { edgeConfig: o.edgeConfig });
-    this.addUpdater((g) => g.updateEdges());
-    return this;
-  }
 }
 
 function vertexConfigOf(
@@ -648,11 +657,11 @@ function edgeConfigOf(config: (EdgeConfig & Readonly<Record<string, unknown>>) |
 /** Manim's `Graph(vertices, edges, opts)`: dots joined by lines, in the `"spring"` layout by
  * default. */
 export function Graph(vertices: readonly Vertex[], edges: readonly Edge[], opts: GraphOptions = {}): GraphMobject {
-  return new GraphMobject(engine.vGroup([])).init(vertices, edges, opts, false);
+  return new GraphMobject(engine.vGroup([]), vertices, edges, opts, false);
 }
 
 /** Manim's `DiGraph(vertices, edges, opts)`: a Graph with a tip on each edge, from the border of
  * one vertex to the border of the other. */
 export function DiGraph(vertices: readonly Vertex[], edges: readonly Edge[], opts: GraphOptions = {}): GraphMobject {
-  return new GraphMobject(engine.vGroup([])).init(vertices, edges, opts, true);
+  return new GraphMobject(engine.vGroup([]), vertices, edges, opts, true);
 }

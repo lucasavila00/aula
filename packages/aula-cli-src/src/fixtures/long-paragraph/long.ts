@@ -6,7 +6,7 @@ const long = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
 
 export default AulaChapter({
   id: "long",
-  heading: "Long",
+  heading: say`Long`,
   metaphor: "a page",
   camera: "off",
   rows: () => [

@@ -3,14 +3,23 @@
 // class or other fields.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaSeries, AulaVideo, isAulaChapter, isAulaSeries, isAulaVideo, seriesVideos } from "./index.ts";
+import {
+  AulaChapter,
+  AulaSeries,
+  AulaVideo,
+  isAulaChapter,
+  isAulaSeries,
+  isAulaVideo,
+  say,
+  seriesVideos,
+} from "./index.ts";
 import { theme as defaultTheme } from "./theme.ts";
 
 const chapter = (id: string): AulaChapter =>
-  AulaChapter({ id, heading: `Heading ${id}`, metaphor: "a box", camera: "off", rows: () => [] });
+  AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", rows: () => [] });
 
 const video = (id: string, chapters: readonly AulaChapter[] = [chapter("one")]): AulaVideo =>
-  AulaVideo({ id, title: id.toUpperCase(), music: false, chapters });
+  AulaVideo({ id, title: say`Video`, music: false, chapters });
 
 test("each value is a plain object with its tag and no symbol key", () => {
   const values = [

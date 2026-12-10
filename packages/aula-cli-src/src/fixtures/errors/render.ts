@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { checkTitle, AulaVideo, m, readChapter, renderChapter } from "@beff/aula-core";
+import { AulaVideo, checkTitle, m, readChapter, renderChapter, say } from "@beff/aula-core";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula-core/text";
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
 import { host, loadVideo } from "../../video.ts";
@@ -36,14 +36,16 @@ async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
 }
 const out: string[] = [];
 for (const chapter of errors.chapters) {
-  const alone = AulaVideo({ id: "errors", music: false, title: "Errors", theme, chapters: [chapter] });
+  const alone = AulaVideo({ id: "errors", music: false, title: say`Errors`, theme, chapters: [chapter] });
   const read = readChapter(alone, 1, { host: h });
   const result =
     read.value === undefined
       ? read
       : renderChapter(alone, 1, {
           host: h,
-          narration: estimateNarration(narrationScript({ title: "Errors", theme: m.theme }, [read.value])[1] ?? []),
+          narration: estimateNarration(
+            narrationScript({ titleParts: alone.titleParts, theme: m.theme }, [read.value])[1] ?? [],
+          ),
           lint: true,
         });
   out.push(await text(result.diagnostics));

@@ -55,13 +55,13 @@ Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check fir
 A video is one folder. The default export of its `index.ts` is an `AulaVideo`: an `id` (the name of the video in its URL and in the commands: lowercase letters, digits and `-`), a title, the music (`{ seed }` for aula's music bed, or `false` for none: refer to [Narration](./narration.md#the-music-bed)), a theme (optional), a storyboard header, a lexicon (optional: the words with one reading in all of the video, refer to [Narration](./narration.md#the-video-lexicon)) and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the video, such as its notes and pictures.
 
 ```ts
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import doubleTheSide from "./double-the-side.ts";
 
 export default AulaVideo({
   id: "first-video-draft",
-  title: "First Video (draft)",
+  title: say`First Video (draft)`,
   music: { seed: "first-video" },
   theme,
   storyboard: `The script and the storyboard notes of the first example, with no animation code.`,
@@ -80,7 +80,7 @@ import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "double-the-side",
-  heading: "Double the side",
+  heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",
   rows: () => [

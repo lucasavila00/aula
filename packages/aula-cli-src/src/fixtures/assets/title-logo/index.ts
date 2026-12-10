@@ -1,6 +1,6 @@
 // The card of #922: a card in the project file draws a picture on the title card (chapter 0)
 // with a path from the project file.
-import { AulaVideo, m } from "@beff/aula";
+import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "../../errors/theme.ts";
 
 const card: m.Card = (s, heading) => {
@@ -16,7 +16,7 @@ const card: m.Card = (s, heading) => {
 export default AulaVideo({
   id: "title-logo",
   music: false,
-  title: "A title logo",
+  title: say`A title logo`,
   theme: m.mergeTheme(theme, { picture: { card } }),
   chapters: [],
 });

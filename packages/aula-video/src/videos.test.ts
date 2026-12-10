@@ -255,7 +255,7 @@ const places = (state: BuildState, index: number): [number, number][] =>
 /** A sample of 0.1 in the engine's mix: at the gain of the mix. */
 const mixed = (): number => {
   using mixer = music.ChapterMix.silent(1, 24_000);
-  return mixer.mix([{ at: 0, samples: new Float32Array([0.1]) }])[0] ?? 0;
+  return mixer.mix([{ at: 0, samples: new Float32Array([0.1]) }], 1)[0] ?? 0;
 };
 
 /** For each cue of chapter `index` of `state`: true when its place in the audio of the chapter
@@ -657,6 +657,37 @@ describe("the app's build", () => {
     expect(() => {
       built.rate(44_100);
     }).toThrow("The sound of the player went from 48000 to 44100 samples a second.");
+  });
+
+  test("a change of the speed: the sounds go, and the build mixes each chapter again at the speed, the chapter at the position first; at 1× the sound is the same bits (#1151)", async () => {
+    const { built, watch, state, drained, history: states } = setup({ soundRate: 48_000 });
+    watch("demo");
+    await drained();
+    expect(state("demo").speed).toBe(1);
+    const plain = state("demo").chapters.map((c) => c?.sound);
+    const drawn = plain.map((sound) => sound !== undefined);
+    expect(drawn.filter(Boolean).length).toBeGreaterThan(1);
+    states.length = 0;
+    built.speed(2);
+    // At once: a state at the new speed, with no sound.
+    expect(states[0]?.speed).toBe(2);
+    expect(states[0]?.chapters.map((c) => c?.sound)).toEqual(drawn.map(() => undefined));
+    await drained();
+    // The first state with sound has the chapter at the position, while the build works.
+    const first = states.find((one) => one.chapters.some((c) => c?.sound !== undefined));
+    expect(first?.chapters.map((c) => c?.sound !== undefined)).toEqual(drawn.map((d, i) => d && i === 0));
+    expect(first?.building).toBe(true);
+    expect(state("demo").building).toBe(false);
+    // Each sound at 2× is half as long, with the same pitch (the engine's stretch).
+    for (const [i, chapter] of state("demo").chapters.entries()) {
+      const length = plain[i]?.length;
+      if (length === undefined) continue;
+      expect(chapter?.sound?.length).toBe(Math.ceil(length / 2));
+    }
+    built.speed(1);
+    await drained();
+    expect(state("demo").speed).toBe(1);
+    expect(state("demo").chapters.map((c) => c?.sound)).toEqual(plain);
   });
 
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {

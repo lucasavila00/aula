@@ -2,7 +2,7 @@ import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "a-bank-in-two-columns",
-  heading: "A bank in two columns",
+  heading: say`A bank in two columns`,
   metaphor: "the bank as a two-column balance sheet.",
   camera: "drift",
   rows: () => [

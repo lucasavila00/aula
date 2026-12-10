@@ -37,7 +37,7 @@ function diagnostics(
   chapter: ReturnType<typeof AulaChapter>,
   exists: (path: string) => boolean = () => true,
 ): string[] {
-  const project = AulaVideo({ id: "a-project", music: false, title: "A project", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] });
   const host = { frames: v8Frames, name: (file: string) => file, exists };
   const checked = checkChapter(project, 1, { host });
   return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
@@ -48,7 +48,7 @@ function diagnostics(
 const chapter = (first: Row, line: Row, note: OpenMove) =>
   AulaChapter({
     id: "two-squares",
-    heading: "Two squares",
+    heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
     camera: "off",
     rows: () => [
@@ -100,7 +100,7 @@ test("a kit adds its own findings", () => {
 const onScreen = (move: (s: m.Scene) => void) =>
   AulaChapter({
     id: "two-squares",
-    heading: "Two squares",
+    heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
     camera: "off",
     rows: () => [
@@ -144,12 +144,12 @@ function moveStarts(first: Row): number[] {
   const project = AulaVideo({
     id: "a-project",
     music: false,
-    title: "A project",
+    title: say`A project`,
     theme,
     chapters: [
       AulaChapter({
         id: "two-squares",
-        heading: "Two squares",
+        heading: say`Two squares`,
         metaphor: "a square tiled with unit squares",
         camera: "off",
         rows: () => [

@@ -23,12 +23,12 @@ const animations = [m.FadeIn(group, { shift: m.UP }), m.GrowArrow(arrow)];
 
 ## Points
 
-A point has two numbers: `[x, y]`. JavaScript has no operators for arrays, so `m.add`, `m.sub`, `m.mul`, `m.norm` and `m.lerp` are functions.
+A point has two numbers: `[x, y]`. JavaScript has no operators for arrays, so `m.add`, `m.sub`, `m.mul` and `m.norm` are functions. `m.interpolate(a, b, t)` gives the point between two points.
 
 ```ts
 const a: m.Point = [1, 2];
 const b = m.add(a, m.mul(m.RIGHT, 3)); // [4, 2]
-const middle = m.lerp(a, b, 0.5); // [2.5, 2]
+const middle = m.interpolate(a, b, 0.5); // [2.5, 2]
 const length = m.norm(m.sub(b, a)); // 3
 ```
 
@@ -459,13 +459,13 @@ const det = m.getDetText(matrix, { determinant: 1 });
 
 `m.MathTex` (math mode) and `m.Tex` (text mode, math between `$` signs) take Manim's arguments and options: the LaTeX strings, `fontSize`, `color`, `argSeparator`, `substringsToIsolate` and `texToColorMap`. Each argument, each `{{ … }}` group and each isolated substring is a part: `formula.submobjects` are the parts, and the submobjects of a part are its glyphs. `texStrings` has the LaTeX of each part.
 
-- `getPartByTex`, `getPartsByTex`, `indexOfPart`, `indexOfPartByTex`, `setColorByTex` and `setColorByTexToColorMap` work as in Manim. A part matches when its LaTeX contains the text. Give `{ substring: false }` or `{ caseSensitive: false }` to change this.
+- `getPartByTex`, `setColorByTex`, `setOpacityByTex`, `setColorByTexToColorMap` and `indexOfPart` work as in Manim. A part matches when its LaTeX is the text: `"c"` does not match the part `"c^2"`. `getPartByTex` gives the first part that matches, or `undefined`. The others change every part that matches.
 - `m.TransformMatchingTex(a, b)` morphs each part of `a` into the part of `b` that has the same LaTeX. The other parts fade out or fade in. At the end, `b` takes the place of `a`.
 - `m.TransformMatchingShapes(a, b)` does the same for any two mobjects, with the shape as the key: two members with points match when their points are the same after each is centred, scaled to height 1 and rounded to 3 decimals. The glyphs of `Text` are such members, so `TransformMatchingShapes(m.Text("listen"), m.Text("silent"))` moves the letters.
 
 ```ts
 const pythagoras = m.MathTex("a^2", "+", "b^2", "=", "c^2", { fontSize: 60 });
-pythagoras.setColorByTex("c", m.YELLOW);
+pythagoras.setColorByTex("c^2", m.YELLOW);
 const solved = m.MathTex("c^2", "=", "a^2", "+", "b^2", { fontSize: 60 });
 const swap = m.TransformMatchingTex(pythagoras, solved, { pathArc: m.PI / 2 });
 const words = m.Tex("the area is $\\pi r^2$");
@@ -503,7 +503,7 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 | --- | --- |
 | `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. Lowercase letters and digits, in words joined by one `-`, such as `"first-video"`. A missing or bad id is an error at the `AulaVideo` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
 | `music` | Required. The music bed under the narration: `{ seed: "…" }` for aula's music, or `false` for no music. Refer to [Narration](./narration.md#the-music-bed). |
-| `title` | A display string only: aula derives no name from it, and titles can repeat. The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
+| `title` | The title card (chapter 0), spoken first: a ``say`…` ``, as each text that the narrator speaks ([ADR 07](../adr/07-spoken-text-is-say.md)). A plain string is a type error, and an error at the line of the call with the fix: ``AulaVideo: write title: say`…`, not a string``. aula derives no name from it, and titles can repeat. The title card shows the written text, and the narrator speaks the reading of each `pronounce`. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The house style of the video: its part of a theme (`m.ThemePart`), over the parts of its series and `m.theme`. `picture` has the colours, the sizes and the fonts of the chrome, the font files ([Fonts](#fonts)) and the card ([Kits](./kits.md#replace-the-card)); `narration` has the narrator ([Narration](./narration.md#voices)), the two pauses ([Narration](./narration.md#pauses)) and the lexicon ([Narration](./narration.md#the-video-lexicon)); `captions` and `page` are the defaults of the player. Refer to [Kits](./kits.md#themes) for each field and its default. |
 | `draft` | A video that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-videos). |
@@ -512,7 +512,7 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 ```ts
 export default AulaVideo({
   id: "inside-the-rust-engine",
-  title: "Inside the Rust Engine",
+  title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
   theme: m.mergeTheme(theme, {
     narration: { lexicon: { aula: { say: "ow la", phonemes: { aula: "ˈWlə" } } } },
@@ -542,7 +542,7 @@ A text names a family in `font`, and `weight` picks the face of that exact weigh
 ```ts
 export default AulaVideo({
   id: "brand-video",
-  title: "Brand Video",
+  title: say`Brand Video`,
   music: false,
   theme: m.mergeTheme(theme, {
     picture: {
@@ -617,7 +617,7 @@ aula recognizes a value only by its tag. `isAulaVideo`, `isAulaSeries` and `isAu
 | Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `X_AXIS`, `Y_AXIS`, `START_X`, `START_Y`, the `DEFAULT_*` constants of Manim (`DEFAULT_STROKE_WIDTH`, `DEFAULT_FONT_SIZE`, `DEFAULT_DOT_RADIUS`, …), `SCALE_FACTOR_PER_FONT_POINT`, `LineJointType`, `CapStyleType`, and the weights and slants `NORMAL`, `BOLD`, `ITALIC`, `OBLIQUE`, `THIN`, `ULTRALIGHT`, `LIGHT`, `SEMILIGHT`, `BOOK`, `MEDIUM`, `SEMIBOLD`, `ULTRABOLD`, `HEAVY`, `ULTRAHEAVY` |
 | Colours | Manim's palette (`WHITE`, `BLACK`, `YELLOW`, `PURE_YELLOW`, `BLUE`, `BLUE_A` … `BLUE_E`, `GREY`, `LOGO_BLUE`, …), the colour modules `AS2700`, `BS381`, `DVIPSNAMES`, `SVGNAMES`, `X11` and `XKCD` (`m.XKCD.AVOCADO`), `ManimColor`, `HSV`, `RGBA`, `RandomColorGenerator`, `colorToRgb`, `colorToRgba`, `colorToIntRgb`, `colorToIntRgba`, `rgbToColor`, `rgbaToColor`, `rgbToHex`, `hexToRgb`, `invertColor`, `colorGradient`, `interpolateColor`, `averageColor`, `randomColor`, `randomBrightColor` |
 | Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, `smoothstep`, `smootherstep`, `smoothererstep`, `runningStart`, `notQuiteThere`, `wiggle`, `squishRateFunc`, `lingering`, `exponentialDecay`, and `easeInSine` … `easeInOutBounce` (30 functions). Any `(t: number) => number` is a rate function too. |
-| Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
+| Vector helpers | `add`, `sub`, `mul`, `norm` |
 | Bézier helpers | `bezier`, `partialBezierPoints`, `splitBezier`, `subdivideBezier`, `bezierRemap`, `interpolate`, `integerInterpolate`, `mid`, `inverseInterpolate`, `matchInterpolate`, `getSmoothCubicBezierHandlePoints`, `isClosed`, `proportionsAlongBezierCurveForPoint`, `pointLiesOnBezier` |
 | Paths | `straightPath`, `pathAlongArc`, `clockwisePath`, `counterclockwisePath`: functions `(startPoints, endPoints, alpha) => points` |
 | Number helpers | `binarySearch`, `choose`, `clip`, `sigmoid` |
@@ -705,14 +705,11 @@ The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapte
 | `Mobject.left`, `Mobject.right`, `Mobject.top`, `Mobject.bottom`, `Mobject.bounds` | The edges as numbers. They give what `getLeft()[0]`, `getTop()[1]` and `getCorner` give, and stay ([Known issues](./known-issues.md), #1129). |
 | `FRAME_WIDTH`, `FRAME_HEIGHT` | Manim's `config.frame_width` and `config.frame_height`. aula has no `config`. |
 | `easeInSine`, `easeOutSine`, `easeInOutSine`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`, `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeInQuart`, `easeOutQuart`, `easeInOutQuart`, `easeInQuint`, `easeOutQuint`, `easeInOutQuint`, `easeInExpo`, `easeOutExpo`, `easeInOutExpo`, `easeInCirc`, `easeOutCirc`, `easeInOutCirc`, `easeInBack`, `easeOutBack`, `easeInOutBack`, `easeInElastic`, `easeOutElastic`, `easeInOutElastic`, `easeInBounce`, `easeOutBounce`, `easeInOutBounce` | Manim's `rate_functions.ease_in_sine` and the other ease functions, which `from manim import *` does not import. |
-| `add`, `sub`, `mul`, `norm`, `lerp` | NumPy's `+`, `-`, `*` and `np.linalg.norm` on points: JavaScript has no operators on arrays. `lerp(a, b, t)` is `interpolate(a, b, t)` for two points. |
+| `add`, `sub`, `mul`, `norm` | NumPy's `+`, `-`, `*` and `np.linalg.norm` on points: JavaScript has no operators on arrays. |
 | `Image` | The picture of an image file or an SVG file ([Images](#images)). Manim's `ImageMobject` is out of scope. |
 | `PlotMobject` | The class of what `plot` makes (Manim's `ParametricFunction` with `underlying_function`). |
 | `Mobject.getPoints` | Manim's `points` attribute: the points are in the engine, so a method reads them. |
-| `Mobject.id`, `Mobject.contains`, `Mobject.hasUpdaters` | Python's `id(mob)`, `x in mob.get_family()` and `bool(mob.updaters)`. |
 | `VDict.get`, `VDict.has` | Python's `vdict[key]` and `key in vdict`. `Graph` and `DiGraph` have `get` for `graph[vertex]`. |
-| `MathTex.getPartsByTex`, `MathTex.indexOfPartByTex` | All the parts that match, and the index of the first: Manim CE has `getPartByTex` and `indexOfPart`. |
-| `NumberLine.createLabelTex`, `BarChart.createBar`, `BarChart.addBars`, `Graph.init`, `ArrowVectorField.setUp` | Manim's private `_create_label_tex`, `_create_bar`, `_add_bars`, `GenericGraph.__init__` and `VectorField.__init__` steps. JavaScript has no private methods that the other classes of `m` can call. |
 
 ## Out of scope
 

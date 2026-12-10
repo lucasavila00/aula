@@ -35,9 +35,9 @@ function draw(rows: () => Row[]) {
   const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
-    chapters: [AulaChapter({ id: "sync", heading: "Sync", metaphor: "a clock", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", rows })],
   });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
@@ -115,9 +115,9 @@ function readRows(rows: () => Row[]) {
   const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
-    chapters: [AulaChapter({ id: "sync", heading: "Sync", metaphor: "a clock", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", rows })],
   });
   return readChapter(project, 1).diagnostics;
 }
@@ -189,12 +189,12 @@ function first(move: (s: m.Scene) => void): string | undefined {
   const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
     chapters: [
       AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
         rows: () => [paragraph(), say`A square.`, show`a square``25%`(move)],
@@ -220,12 +220,12 @@ test("a move does not read an object on the real clock after its first part", ()
   const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
     chapters: [
       AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
         rows: () => {
@@ -265,12 +265,12 @@ test("a move does not read an object on the real clock after its first part", ()
   const fadeProject = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
     chapters: [
       AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
         rows: () => {
@@ -306,12 +306,12 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   const project = AulaVideo({
     id: "sync",
     music: false,
-    title: "Sync",
+    title: say`Sync`,
     theme,
     chapters: [
       AulaChapter({
         id: "sync",
-        heading: "Sync",
+        heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
         rows: () => [

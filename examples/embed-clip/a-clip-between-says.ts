@@ -2,7 +2,7 @@ import { m, AulaChapter, embed, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "a-clip-between-says",
-  heading: "A clip between says",
+  heading: say`A clip between says`,
   metaphor: "a square that waits while a clip plays.",
   camera: "breathe",
   rows: () => {
