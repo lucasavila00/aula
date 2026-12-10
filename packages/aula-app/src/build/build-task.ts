@@ -79,6 +79,7 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
       "@beff/aula-method": new URL("./aula-method.js", folder).href,
     },
     music,
+    now: () => performance.now(),
     narrator: start.narrator,
     voices: start.voices,
     workers: start.workers,

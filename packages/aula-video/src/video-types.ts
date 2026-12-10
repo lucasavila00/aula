@@ -153,6 +153,11 @@ export interface BuildLike {
    * each second of play. The build makes the cue there next, when it has no speech. A place that
    * gives the build no new work starts nothing and publishes no state. */
   seek(name: string, place: Place): void;
+  /** The player plays now (true), or not (false: paused, waiting for the build, ended, or not
+   * started, as at the start). While it plays, the build has in work only the requests to the
+   * narrator that the next chapters need in time; else it uses all the workers of the voice
+   * (#1172). */
+  playing(playing: boolean): void;
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 

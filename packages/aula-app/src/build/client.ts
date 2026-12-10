@@ -140,6 +140,9 @@ export function buildClient(
       seek: (name, place) => {
         post({ kind: "seek", name, place });
       },
+      playing: (playing) => {
+        post({ kind: "playing", playing });
+      },
     },
     refresh: (place) => {
       post({ kind: "refresh", place });

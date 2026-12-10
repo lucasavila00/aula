@@ -239,39 +239,46 @@ const options = { size: 4, recycleAt: CAP, inWorker: false, log: () => undefined
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("the pool with fake workers", () => {
-  test("it starts no worker before a task, and one worker for a small burst", async () => {
+  test("it starts no worker before a task", async () => {
     const fake = fakeTransport();
     const pool = createPool(fake.transport, options);
+    await settle();
     expect(fake.started()).toBe(0);
-    const results = [1, 2, 3, 4, 5].map((n) => pool.run(TASK, n));
-    for (let i = 0; i < 5; i++) {
-      await settle();
-      const [request] = fake.waiting();
-      if (request === undefined) throw new Error("no task on the worker");
-      fake.finish(request, Number(request.arg) * 2);
-    }
-    expect(await Promise.all(results)).toEqual([2, 4, 6, 8, 10]);
+    const result = pool.run(TASK, 3);
+    await settle();
+    const [request] = fake.waiting();
+    if (request === undefined) throw new Error("no task on the worker");
+    fake.finish(request, 6);
+    expect(await result).toBe(6);
     expect(fake.started()).toBe(1);
     await pool.close();
   });
 
-  test("a long queue grows the pool 1, 2, 4 and so on, up to its size; it never shrinks", async () => {
-    const fake = fakeTransport();
-    const pool = createPool(fake.transport, { ...options, size: 6 });
-    const results = Array.from({ length: 36 }, (_, n) => pool.run(TASK, n));
-    await settle();
-    expect(fake.started()).toBe(6);
-    // Slow start: no more workers loaded at a time than were ready (at least 1).
-    expect(fake.starts().map(({ loading, ready }) => loading < Math.max(1, ready))).toEqual(Array(6).fill(true));
-    expect(fake.starts().map((s) => s.ready)).toEqual([0, 1, 2, 2, 3, 3]);
-    while (fake.waiting().length > 0) {
-      for (const request of fake.waiting()) fake.finish(request, 0);
+  test.each([
+    [13, 8],
+    [3, 3],
+    [1, 1],
+  ])(
+    "%i tasks on a pool of 8 start %i workers at once, and no more; it never shrinks (#1171)",
+    async (tasks, workers) => {
+      const fake = fakeTransport();
+      const pool = createPool(fake.transport, { ...options, size: 8 });
+      const results = Array.from({ length: tasks }, (_, n) => pool.run(TASK, n));
       await settle();
-    }
-    await Promise.all(results);
-    expect(fake.started()).toBe(6);
-    await pool.close();
-  });
+      expect(fake.started()).toBe(workers);
+      // All of them load at the same time: none waits for another to be ready.
+      expect(fake.starts().map((s) => s.ready)).toEqual(Array(workers).fill(0));
+      expect(fake.waiting()).toHaveLength(workers);
+      while (fake.waiting().length > 0) {
+        for (const request of fake.waiting()) fake.finish(request, Number(request.arg) * 2);
+        await settle();
+      }
+      expect(await Promise.all(results)).toEqual(Array.from({ length: tasks }, (_, n) => n * 2));
+      expect(fake.started()).toBe(workers);
+      expect(fake.ended()).toBe(0);
+      await pool.close();
+    },
+  );
 
   test("warm starts workers before the tasks, and each runs prepare first", async () => {
     const fake = fakeTransport();
@@ -425,9 +432,9 @@ describe("the pool with fake workers", () => {
   });
 });
 
-/** `workersToStart` with `ready` and `starting` workers and `waiting` tasks. */
-const at = (waiting: number, ready: number, starting = 0, size = 16): number =>
-  workersToStart({ waiting, ready, starting, live: ready + starting, size });
+/** `workersToStart` with `live` workers, `starting` of them loading, and `waiting` tasks. */
+const at = (waiting: number, live: number, starting = 0, size = 8): number =>
+  workersToStart({ waiting, starting, live, size });
 
 describe("the size and the growth of a pool", () => {
   test("one worker for each core, not more than the free memory holds, at least one", () => {
@@ -438,27 +445,17 @@ describe("the size and the growth of a pool", () => {
     expect(poolSize(1, 31 * GB, GB / 2)).toBe(1);
   });
 
-  test("tasks with no worker start one; a small burst on one worker starts no other", () => {
+  test("a worker for each task that waits, up to the size (#1171)", () => {
     expect(at(0, 0)).toBe(0);
-    expect(at(3, 0)).toBe(1);
-    // 3 tasks and 5 tasks: one runs, the rest wait for the same worker.
-    expect(at(2, 1)).toBe(0);
-    expect(at(4, 1)).toBe(0);
-    // The first worker still loads: no second one before it is ready.
-    expect(at(36, 0, 1)).toBe(0);
-  });
-
-  test("36 tasks grow the pool 1, 2, 4, 8: as many load at a time as are ready", () => {
-    expect(at(35, 1)).toBe(1);
-    expect(at(34, 1, 1)).toBe(0);
-    expect(at(33, 2)).toBe(2);
-    expect(at(29, 4)).toBe(4);
-    expect(at(29, 4, 2)).toBe(2);
-  });
-
-  test("the size caps the pool", () => {
-    expect(at(1000, 8, 0, 10)).toBe(2);
-    expect(at(1000, 10, 0, 10)).toBe(0);
+    expect(at(13, 0)).toBe(8);
+    expect(at(3, 0)).toBe(3);
+    expect(at(1, 0)).toBe(1);
+    // A task waits while a worker loads: that worker takes it, so no second worker starts.
+    expect(at(1, 1, 1)).toBe(0);
+    expect(at(3, 1, 1)).toBe(2);
+    // Busy workers count in the size.
+    expect(at(13, 6)).toBe(2);
+    expect(at(13, 8)).toBe(0);
     expect(at(1000, 1, 0, 1)).toBe(0);
   });
 });

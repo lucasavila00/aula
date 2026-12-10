@@ -24,7 +24,7 @@ import { texts } from "./chapters.ts";
 import { exportAudio } from "./export.ts";
 import { type FsCapability, host, loadVideo } from "./node.ts";
 import type { BuildState, MusicCapability, VoiceCapability } from "./video-types.ts";
-import { localVideos, type WorkspaceCapability } from "./videos.ts";
+import { localVideos, type NowCapability, type WorkspaceCapability } from "./videos.ts";
 import { localProject } from "./workspace.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -60,8 +60,9 @@ const stems = MUSIC_LIBRARY.instruments.map((_, i) =>
 async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Float32Array[]> {
   const local = localProject([], project, host(capabilities, ROOT));
   const built = localVideos(
-    Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
+      now: () => 0,
       voice: {
         effective: (recommended) => recommended,
         speak: ({ words }) => Promise.resolve(speak(words)),

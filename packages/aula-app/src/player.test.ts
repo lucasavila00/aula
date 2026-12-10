@@ -158,6 +158,8 @@ function setup() {
     return chapter;
   };
   const seeks: Place[] = [];
+  /** Each time the player told the build that it plays (true) or not (false). */
+  const playing: boolean[] = [];
   /** The build's state: each chapter's length, and the chapter when it is drawn (null: not yet). */
   const timeline = (
     lengths: number[],
@@ -264,6 +266,9 @@ function setup() {
       seek: (_name, place) => {
         seeks.push(place);
       },
+      playing: (plays) => {
+        playing.push(plays);
+      },
     },
     audio: {
       resume: () => {
@@ -342,6 +347,7 @@ function setup() {
     publish,
     timeline,
     seeks,
+    playing,
     plays,
     audios,
     out,
@@ -543,6 +549,29 @@ describe("the player", () => {
       player.tick();
     }
     expect(seeks).toHaveLength(2);
+  });
+
+  test("the build learns when the player starts and stops to play: a pause, a wait for the build, a play (#1172)", () => {
+    const { player, publish, timeline, playing, audio } = setup();
+    player.choose("a", true);
+    // Nothing is ready: the player waits, and does not play.
+    publish(timeline([4, 4], [null, null]));
+    expect(playing).toEqual([]);
+    publish(timeline([4, 4], [done(4), null]));
+    expect(playing).toEqual([true]);
+    audio.advance(1);
+    player.tick();
+    expect(playing).toEqual([true]);
+    player.pause();
+    expect(playing).toEqual([true, false]);
+    player.play();
+    expect(playing).toEqual([true, false, true]);
+    // The sound gets to the chapter that is not drawn: the player waits for the build.
+    for (let i = 0; i < 40 && playing.length < 4; i++) {
+      audio.advance(0.1);
+      player.tick();
+    }
+    expect(playing).toEqual([true, false, true, false]);
   });
 
   test("the seek bar is drawn again when only the length of the video changes: its ticks move", () => {

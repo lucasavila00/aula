@@ -10,9 +10,11 @@
 // - `run` gives a promise for each task. The tasks share one queue, first in, first out. The caller
 //   keeps the order of its results.
 // - The pool grows by need, up to its size (`poolSize`: the cores and the free memory), on counts
-//   only (`workersToStart`): its first worker starts on the first task (or before, with `warm`),
-//   and a new one starts when more than `TASKS_PER_WORKER` tasks wait for each ready worker. The
-//   pool never shrinks: a command with no task starts no worker, and a small burst runs on one.
+//   only (`workersToStart`): a task that waits is needed now, so a worker starts for each task
+//   that waits, up to the size (`workersNeeded` of schedule.ts with one due that is needed now,
+//   #1171). A caller that does not need all its work now puts in the pool only the tasks that it
+//   needs now (the player's build, videos.ts). The pool never shrinks: a command with no task
+//   starts no worker.
 // - A task goes to an idle worker that already ran a task of its module, if there is one: the
 //   parts of a kind of task (the engine, the model, the renderer) load once on each worker, on its
 //   first task of that kind.
@@ -46,6 +48,8 @@
 
 import type { Capability } from "@beff/diy";
 import { AulaError, type Either } from "@beff/aula-core/errors";
+
+import { NOW, workersNeeded } from "./schedule.ts";
 
 /** The brand of a pool: no code outside this module can make a value of `Pool`. */
 const POOL: unique symbol = Symbol("aula pool");
@@ -180,17 +184,11 @@ export function poolSize(cores: number, freeMemory: number, workerMemory: number
   return Math.max(1, Math.min(cores, Math.floor(freeMemory / workerMemory)));
 }
 
-/** A new worker starts only when more tasks than this wait for each ready worker: a burst that
- * one worker clears in a few task times does not pay the load of a new worker (about 6 s). */
-export const TASKS_PER_WORKER = 4;
-
 /** The workers of a pool, by state, and the tasks that wait. */
 export interface Counts {
   /** The tasks that wait for a worker. */
   readonly waiting: number;
-  /** The workers that are ready: idle or running a task. */
-  readonly ready: number;
-  /** The workers that load (`warming`). */
+  /** The workers that load (`warming`): each one takes a task that waits when it is ready. */
   readonly starting: number;
   /** All workers that did not end (also the ones that stop). */
   readonly live: number;
@@ -198,20 +196,12 @@ export interface Counts {
   readonly size: number;
 }
 
-/** How many workers the pool starts now, on counts only:
- *
- * - With tasks that wait and no worker: one.
- * - Else enough workers for `TASKS_PER_WORKER` waiting tasks each, counting the ready and the
- *   loading workers.
- * - Slow start: at most as many workers load at the same time as are ready (at least 1), so a
- *   long queue grows the pool 1, 2, 4, 8 and so on.
- * - Never more than `size`. The pool never stops a worker to shrink. */
-export function workersToStart(counts: Counts): number {
-  const { waiting, ready, starting, live, size } = counts;
-  if (waiting === 0 || live >= size) return 0;
-  if (live === 0) return 1;
-  const wanted = Math.ceil(waiting / TASKS_PER_WORKER) - ready - starting;
-  return Math.max(0, Math.min(wanted, size - live, Math.max(1, ready) - starting));
+/** How many workers the pool starts now, on counts only: a worker for each task that waits and that
+ * no loading worker will take, up to `size`. The pool gives a task to an idle worker before it
+ * counts, so a task that waits has no idle worker. The pool never stops a worker to shrink. */
+export function workersToStart({ waiting, starting, live, size }: Counts): number {
+  if (waiting === 0) return 0;
+  return Math.max(0, Math.min(waiting - starting, workersNeeded([NOW], size) - live));
 }
 
 /** The state of one worker. */
@@ -370,17 +360,15 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
       slot.link.send(job.request);
     }
     // The workers of no affinity grow by need (`workersToStart`); an affinity worker is not counted.
-    let ready = 0;
     let starting = 0;
     let shared = 0;
     for (const slot of live) {
       if (slot.affinity !== undefined) continue;
       shared += 1;
-      if (slot.state.kind === "idle" || slot.state.kind === "running") ready += 1;
-      else if (slot.state.kind === "warming") starting += 1;
+      if (slot.state.kind === "warming") starting += 1;
     }
     const waiting = queue.filter((job) => job.affinity === undefined).length;
-    const count = workersToStart({ waiting, ready, starting, live: shared, size });
+    const count = workersToStart({ waiting, starting, live: shared, size });
     for (let i = 0; i < count; i++) start(undefined);
     // An affinity with a task that waits and no worker: its worker starts.
     for (const job of queue) {

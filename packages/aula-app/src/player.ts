@@ -467,6 +467,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (state.kind !== "idle" && old.kind !== "idle" && state.asked !== old.asked && event.type !== "choose") {
       capabilities.build.seek(current.name, placeAt(current.chapters, state.asked.at));
     }
+    // While the player plays, the build has in work only the requests that the next chapters need
+    // in time; else it uses all its workers (#1172).
+    if ((state.kind === "playing") !== was) capabilities.build.playing(state.kind === "playing");
     // A click that wants playback starts the clock. The browser stopped the clock while playback
     // is wanted: ask it to start again, and play when it runs (a return to the tab can continue
     // with no click when the browser allows it).
