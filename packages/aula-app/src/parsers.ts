@@ -50,6 +50,11 @@ export interface KeptMix {
   duckReleaseSeconds: number;
 }
 
+/** The kept mode of the page (#1214): light or dark. */
+export interface KeptMode {
+  mode: "light" | "dark";
+}
+
 export const Parsers = parse.buildParsers<{
   NarratorSetting: NarratorSetting;
   KeptCaptions: KeptCaptions;
@@ -57,4 +62,5 @@ export const Parsers = parse.buildParsers<{
   KeptSpeed: KeptSpeed;
   KeptPauses: KeptPauses;
   KeptMix: KeptMix;
+  KeptMode: KeptMode;
 }>();

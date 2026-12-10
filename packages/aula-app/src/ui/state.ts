@@ -3,7 +3,7 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import { NARRATORS, type Voice } from "@beff/aula-core";
+import { type Mode, NARRATORS, type Voice } from "@beff/aula-core";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
 
@@ -12,6 +12,7 @@ import {
   type Choice,
   type Choices,
   type SettingName,
+  SETTINGS,
   type SettingValues,
   VIDEO,
   type VideoTheme,
@@ -21,7 +22,7 @@ import {
 } from "../settings.ts";
 
 /** The rows of the main panel of the settings menu that open a submenu. */
-type Row = "captions" | "words" | "speed" | "pauses" | "mix";
+type Row = "captions" | "words" | "speed" | "pauses" | "mix" | "mode";
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 export type Panel = "main" | Row;
@@ -83,7 +84,7 @@ export interface UiState {
    * narrator is the voice (#934). */
   settings: Choices;
   /** The video's value of each setting, from the theme of the video that the build said last
-   * (`videoValues`). */
+   * (`videoValues`); the mode's is the browser's mode (`prefers-color-scheme`, #1214). */
   videoValues: SettingValues;
   /** The sound is muted. */
   muted: boolean;
@@ -124,6 +125,9 @@ type PickId = "show:on" | "show:off" | `size:${CaptionSize}`;
 /** An item of the Spoken word submenu that sets the mark of the spoken word in the captions. */
 type WordsId = "words:off" | "words:on";
 
+/** An item of the Appearance submenu that sets the mode of the page (#1214). */
+type ModeId = `mode:${Mode}`;
+
 /** An item of the Speed submenu that sets the speed. */
 type SpeedId = `speed:${Speed}`;
 
@@ -143,11 +147,11 @@ export type FieldId =
   | "mix:release";
 
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId = "narrator" | Row | `back:${Row}` | ResetId | PickId | WordsId | SpeedId | FieldId;
+export type ItemId = "narrator" | Row | `back:${Row}` | ResetId | PickId | WordsId | SpeedId | FieldId | ModeId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions", "words", "speed", "pauses", "mix"],
+  main: ["narrator", "captions", "words", "speed", "pauses", "mix", "mode"],
   captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
   words: ["back:words", "reset:words", "words:off", "words:on"],
   speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
@@ -166,6 +170,7 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
     "mix:delay",
     "mix:release",
   ],
+  mode: ["back:mode", "reset:mode", "mode:light", "mode:dark"],
 };
 
 /** A number field: its setting, its lowest value (null: none), and its number in a value of the
@@ -251,6 +256,7 @@ export const ITEMS: readonly ItemId[] = [
   ...PANELS.speed,
   ...PANELS.pauses,
   ...PANELS.mix,
+  ...PANELS.mode,
 ];
 
 /** True when `id` is the id of an item. */
@@ -283,6 +289,8 @@ export type UiEvent =
   | { type: "use recommended click" }
   | { type: "keep click" }
   // The app.
+  /** The browser's mode (`prefers-color-scheme`), at the start and at each change. */
+  | { type: "scheme"; mode: Mode }
   /** The kept settings, read one time at the start, and the voices that this page can run. */
   | { type: "kept"; settings: Choices; runnable: readonly Voice[] }
   /** The build watches the video `name`, with the fields `theme` of its theme (null before the
@@ -374,8 +382,16 @@ export interface Step {
 export function start(): UiState {
   return {
     menu: { open: false },
-    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO },
-    videoValues: videoValues(null),
+    settings: {
+      narrator: VIDEO,
+      captions: VIDEO,
+      captionWords: VIDEO,
+      speed: VIDEO,
+      pauses: VIDEO,
+      mix: VIDEO,
+      mode: VIDEO,
+    },
+    videoValues: videoValues(null, SETTINGS.mode.default),
     muted: false,
     volume: 1,
     runnable: [],
@@ -414,6 +430,16 @@ export function controlsShown({ controls, menu, dialog }: UiState): boolean {
 export const setting = <K extends SettingName>(state: UiState, name: K): SettingValues[K] =>
   valueOf(state.settings[name], state.videoValues[name]);
 
+/** The mode that a video forces (#1214), or null: the viewer chooses. */
+const forcedMode = (state: UiState): Mode | null => {
+  const mode = state.video?.theme?.mode ?? "viewer";
+  return mode === "viewer" ? null : mode;
+};
+
+/** The mode of the page (#1214): the mode that the video forces, else the mode setting (Auto: the
+ * browser's mode). */
+export const pageMode = (state: UiState): Mode => forcedMode(state) ?? setting(state, "mode");
+
 /** The player's setting of the voice for the build, with the narrator `narrator`: the video's
  * value is "Use recommended" (null). */
 const choiceOf = (narrator: Choice<Voice>, runnable: readonly Voice[]): VoiceChoice => ({
@@ -442,11 +468,15 @@ export function banner({ video, answered, settings, runnable }: UiState): { reco
   return { recommended, picked: narrator.value };
 }
 
-/** The items of the menu panel that shows, in order; none while the menu is closed. The Narrator
- * row shows only when the page runs 2 voices or more. */
+/** True when the row `item` of the main panel shows: the Narrator row when the page runs 2 voices
+ * or more, the Appearance row when the video does not force a mode. */
+export const rowShown = (state: UiState, item: ItemId): boolean =>
+  (item !== "narrator" || state.runnable.length > 1) && (item !== "mode" || forcedMode(state) === null);
+
+/** The items of the menu panel that shows, in order; none while the menu is closed. */
 export function items(state: UiState): readonly ItemId[] {
   if (!state.menu.open) return [];
-  return PANELS[state.menu.panel].filter((item) => item !== "narrator" || state.runnable.length > 1);
+  return PANELS[state.menu.panel].filter((item) => rowShown(state, item));
 }
 
 /** The output level of `state`: 0 when muted. */
@@ -468,7 +498,7 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
 });
 
 /** The settings that a submenu changes. */
-type Changed = "captions" | "captionWords" | "speed" | "pauses" | "mix";
+type Changed = "captions" | "captionWords" | "speed" | "pauses" | "mix" | "mode";
 
 /** The effect of a change of each setting of a submenu, after it is kept: the player plays at a new
  * speed, and the build makes the video again with new pauses or a new mix. */
@@ -478,6 +508,7 @@ const AFTER: Record<Changed, readonly Effect[]> = {
   speed: [{ kind: "speed" }],
   pauses: [{ kind: "tune" }],
   mix: [{ kind: "tune" }],
+  mode: [],
 };
 
 /** The setting of a submenu after the viewer changes it (a pick: the viewer's value; the reset: the
@@ -529,6 +560,7 @@ const FOCUS: Record<Row, (state: UiState) => ItemId> = {
   speed: (state) => `speed:${setting(state, "speed")}`,
   pauses: () => "pause:paragraph",
   mix: () => "mix:level",
+  mode: (state) => `mode:${setting(state, "mode")}`,
 };
 
 /** The submenu of the row `row`, with the focus on its item of `FOCUS`. */
@@ -536,7 +568,7 @@ const submenu = (state: UiState, row: Row): Step => show(state, row, () => FOCUS
 
 /** True when `item` is a row of the main panel with a submenu. */
 const isRow = (item: ItemId | null): item is Row =>
-  item === "captions" || item === "words" || item === "speed" || item === "pauses" || item === "mix";
+  item === "captions" || item === "words" || item === "speed" || item === "pauses" || item === "mix" || item === "mode";
 
 /** The main panel, with the focus on the row of the submenu `row`. */
 const back = (state: UiState, row: Row): Step => show(state, "main", () => row);
@@ -591,6 +623,7 @@ function menuClick(state: UiState, item: ItemId): Step {
     case "speed":
     case "pauses":
     case "mix":
+    case "mode":
       return submenu(state, item);
     case "back:captions":
       return back(state, "captions");
@@ -602,6 +635,8 @@ function menuClick(state: UiState, item: ItemId): Step {
       return back(state, "pauses");
     case "back:mix":
       return back(state, "mix");
+    case "back:mode":
+      return back(state, "mode");
     case "reset:captions":
       return change(state, "captions", VIDEO);
     case "reset:words":
@@ -615,6 +650,11 @@ function menuClick(state: UiState, item: ItemId): Step {
       return change(state, "pauses", VIDEO);
     case "reset:mix":
       return change(state, "mix", VIDEO);
+    case "reset:mode":
+      return change(state, "mode", VIDEO);
+    case "mode:light":
+    case "mode:dark":
+      return change(state, "mode", viewer(item === "mode:dark" ? "dark" : "light"));
     case "speed:1":
     case "speed:1.25":
     case "speed:1.5":
@@ -883,11 +923,13 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return cancel(state);
     case "kept":
       return kept(state, event);
+    case "scheme":
+      return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
     case "video":
       // A video that the build has not loaded keeps the video's values of the last one.
       return same({
         ...state,
-        videoValues: event.theme === null ? state.videoValues : videoValues(event.theme),
+        videoValues: event.theme === null ? state.videoValues : videoValues(event.theme, state.videoValues.mode),
         video: { name: event.name, theme: event.theme },
       });
     case "prepared":

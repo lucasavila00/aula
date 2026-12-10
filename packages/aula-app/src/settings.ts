@@ -9,7 +9,7 @@
 // `NARRATORS`) is ignored: the setting is the video's value, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
-import { isVoice, type Voice } from "@beff/aula-core";
+import { isVoice, type Mode, type Theme, type Voice } from "@beff/aula-core";
 import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
 import type { Pauses } from "@beff/aula-video";
 
@@ -49,6 +49,9 @@ export interface SettingValues {
   speed: Speed;
   pauses: Pauses;
   mix: MusicMix;
+  /** The mode of the page (#1214). Its "video's value" is the browser's (`prefers-color-scheme`):
+   * Auto. */
+  mode: Mode;
 }
 
 /** The name of a setting. */
@@ -58,11 +61,13 @@ export type SettingName = keyof SettingValues;
 export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
 
 /** The fields of the theme of a video that give the video's value of a setting
- * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`). */
+ * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`), and its
+ * mode (`theme.mode`): a forced mode wins over the mode setting. */
 export interface VideoTheme {
   narrator: Voice;
   captions: KeptCaptions;
   pauses: Pauses;
+  mode: Theme["mode"];
 }
 
 /** The kept shape of a viewer's value that is the value itself (the captions, the speed). */
@@ -104,7 +109,8 @@ const times =
  * - `aula.mix`: `MusicMix` of `@beff/aula-narration`, as `MUSIC_MIX`: `{ "levelDb": -12.6,
  *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
- *   (#1115). A time under 0 is not valid here. */
+ *   (#1115). A time under 0 is not valid here.
+ * - `aula.mode`: `{ "mode": "dark" }` (#1214). No key is Auto: the browser's mode. */
 export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   narrator: {
     key: "aula.narrator",
@@ -155,20 +161,31 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     keep: (mix) => mix,
     parse: times(Parsers.KeptMix),
   },
+  mode: {
+    key: "aula.mode",
+    default: "light",
+    keep: (mode) => ({ mode }),
+    parse: (value) => {
+      const parsed = Parsers.KeptMode.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.mode) } : { success: false };
+    },
+  },
 };
 
 /** The speeds of the player, in the order of the menu (#1151). */
 export const SPEEDS: readonly Speed[] = [1, 1.25, 1.5, 1.75, 2];
 
 /** The video's value of each setting: the field of `theme`, else the default of the setting (the
- * speed and the mix, and each setting before the build loads the video). */
-export const videoValues = (theme: VideoTheme | null): SettingValues => ({
+ * speed and the mix, and each setting before the build loads the video). The mode's is `scheme`,
+ * the browser's mode (Auto). */
+export const videoValues = (theme: VideoTheme | null, scheme: Mode): SettingValues => ({
   narrator: theme?.narrator ?? SETTINGS.narrator.default,
   captions: theme?.captions ?? SETTINGS.captions.default,
   captionWords: SETTINGS.captionWords.default,
   speed: SETTINGS.speed.default,
   pauses: theme?.pauses ?? SETTINGS.pauses.default,
   mix: SETTINGS.mix.default,
+  mode: scheme,
 });
 
 /** The value of a setting with the choice `choice`, where the video's value is `video`. */
@@ -203,6 +220,7 @@ export const readSettings = (store: SettingStore): Choices => ({
   speed: readSetting(store, SETTINGS.speed),
   pauses: readSetting(store, SETTINGS.pauses),
   mix: readSetting(store, SETTINGS.mix),
+  mode: readSetting(store, SETTINGS.mode),
 });
 
 /** Keeps `choice` for `setting`: the video's value removes the key, and the viewer's value writes

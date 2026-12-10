@@ -50,13 +50,25 @@ export const SPLASH_STYLE = `
 #splash .splash-label{flex:none;width:3.6rem;font-weight:600}
 #splash li[data-mode="waiting"] .splash-label,#splash li[data-mode="waiting"] .splash-detail{color:#8e8e93}
 #splash .splash-detail{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;color:#6e6e73}
+:root[data-mode="dark"] #splash{background:#121417;color:#e8eaed}
+:root[data-mode="dark"] #splash .splash-name,:root[data-mode="dark"] #splash .splash-detail{color:#9aa0a6}
+:root[data-mode="dark"] #splash[data-failed] .splash-status{color:#f2b8b5}
+:root[data-mode="dark"] #splash .splash-bar{background:#2a2e35}
+:root[data-mode="dark"] #splash .splash-bar span{background:#8ab4f8}
+:root[data-mode="dark"] #splash .splash-mark{border-color:#5f6368}
+:root[data-mode="dark"] #splash li[data-mode="loading"] .splash-mark{border-color:#8ab4f8 #8ab4f8 #5f6368 #5f6368}
+:root[data-mode="dark"] #splash li[data-mode="done"] .splash-mark{border-color:#8ab4f8;background:#8ab4f8 radial-gradient(circle,#121417 28%,transparent 32%)}
+:root[data-mode="dark"] #splash li[data-mode="waiting"] .splash-label,:root[data-mode="dark"] #splash li[data-mode="waiting"] .splash-detail{color:#80868b}
 @keyframes splash-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#splash[data-state="done"]{transition:none}#splash .splash-bar span{transition:none}#splash li[data-mode="loading"] .splash-mark{animation:none}}
 `.trim();
 
-/** A classic inline script for the head, run before anything else: while the page's script has
- * not started (`data-live`), an error of the page (a file that did not load, or a script that
- * threw at once) says so on the splash, in place of a splash that waits for ever. A page that aula
- * loads again (`RELOAD_MARK`) says nothing: the reload stops its files. It is inline and classic,
- * because the page's own script is the file that can be missing. */
-export const SPLASH_SCRIPT = `addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent="The app did not load. Reload the page."},true);`;
+/** A classic inline script for the head, run before anything else. It sets the mode of the page
+ * (`data-mode` of the root, #1214) before the first paint, so a dark page has no white flash: the
+ * viewer's kept mode (`aula.mode`, as `SETTINGS.mode` of src/settings.ts reads it), else the
+ * browser's. The UI sets it again when it starts, with the mode that a video forces. And while the
+ * page's script has not started (`data-live`), an error of the page (a file that did not load, or a
+ * script that threw at once) says so on the splash, in place of a splash that waits for ever. A
+ * page that aula loads again (`RELOAD_MARK`) says nothing: the reload stops its files. It is
+ * inline and classic, because the page's own script is the file that can be missing. */
+export const SPLASH_SCRIPT = `(function(){var m;try{m=JSON.parse(localStorage.getItem("aula.mode")).mode}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-mode",m)})();addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent="The app did not load. Reload the page."},true);`;

@@ -13,6 +13,7 @@ import {
   type Effect,
   type ItemId,
   items,
+  pageMode,
   JUMP,
   reduce,
   setting,
@@ -55,7 +56,15 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
 const twoVoices = (): UiState =>
   reduce(start(), {
     type: "kept",
-    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO },
+    settings: {
+      narrator: VIDEO,
+      captions: VIDEO,
+      captionWords: VIDEO,
+      speed: VIDEO,
+      pauses: VIDEO,
+      mix: VIDEO,
+      mode: VIDEO,
+    },
     runnable: ["aula/aula", "phonon/hugh"],
   }).state;
 
@@ -63,7 +72,7 @@ const twoVoices = (): UiState =>
  * narrator `narrator` and the speed `speed`. */
 const kept = (narrator: Choice<Voice> = VIDEO, speed: Choice<Speed> = VIDEO): UiEvent => ({
   type: "kept",
-  settings: { narrator, captions: VIDEO, captionWords: VIDEO, speed, pauses: VIDEO, mix: VIDEO },
+  settings: { narrator, captions: VIDEO, captionWords: VIDEO, speed, pauses: VIDEO, mix: VIDEO, mode: VIDEO },
   runnable: allVoices,
 });
 
@@ -76,6 +85,7 @@ const themeOf = (narrator: Voice | null): VideoTheme | null =>
         narrator,
         captions: { on: true, size: "medium" },
         pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+        mode: "viewer",
       };
 
 /** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
@@ -98,7 +108,15 @@ const fail = (state: UiState): UiState => {
 test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1, aula-voice), the sound on at full volume, no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
   expect(start()).toEqual({
     menu: { open: false },
-    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO },
+    settings: {
+      narrator: VIDEO,
+      captions: VIDEO,
+      captionWords: VIDEO,
+      speed: VIDEO,
+      pauses: VIDEO,
+      mix: VIDEO,
+      mode: VIDEO,
+    },
     videoValues: {
       narrator: "aula/aula",
       captions: { on: true, size: "medium" },
@@ -106,6 +124,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       speed: 1,
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mix: MUSIC_MIX,
+      mode: "light",
     },
     muted: false,
     volume: 1,
@@ -223,9 +242,10 @@ test("items: none while the menu is closed; the rows of the main panel, with Nar
     "speed",
     "pauses",
     "mix",
+    "mode",
   ]);
   const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual(["narrator", "captions", "words", "speed", "pauses", "mix"]);
+  expect(items(open)).toEqual(["narrator", "captions", "words", "speed", "pauses", "mix", "mode"]);
   expect(items(reduce(open, { type: "menu click", item: "words" }).state)).toEqual([
     "back:words",
     "reset:words",
@@ -279,7 +299,7 @@ test("the settings button: a click opens the menu on its first row, Down on its 
     effects: focus("narrator"),
   });
   expect(reduce(state, { type: "settings key", key: "ArrowDown" }).effects).toEqual(focus("narrator"));
-  expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("mix"));
+  expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("mode"));
   const open = reduce(state, { type: "settings click" }).state;
   expect(reduce(open, { type: "settings click" })).toEqual({ state, effects: focus("settings") });
 });
@@ -290,8 +310,8 @@ test("Up, Down, Home and End move the focus in the panel that shows; Up and Down
   expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("words"));
   expect(reduce(main, key("ArrowDown", "words")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("pauses"));
-  expect(reduce(main, key("ArrowDown", "mix")).effects).toEqual(focus("narrator"));
-  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("mix"));
+  expect(reduce(main, key("ArrowDown", "mode")).effects).toEqual(focus("narrator"));
+  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("mode"));
   expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("narrator"));
   const sub = reduce(main, { type: "menu click", item: "captions" }).state;
   expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back:captions"));
@@ -344,6 +364,7 @@ test("each setting with no kept key is the video's value: the captions of the th
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    mode: "viewer",
   };
   const { state, effects } = after(start(), kept(), { type: "video", name: "quiet", theme });
   expect(effects).toEqual([[], []]);
@@ -367,6 +388,7 @@ test("'Use the video's value' of the Captions and the Speed submenus sets the vi
     narrator: "aula/aula",
     captions: { on: false, size: "small" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    mode: "viewer",
   };
   const state = after(
     start(),
@@ -439,6 +461,7 @@ test("the kept settings are the state, with no effect: the app read them from th
       speed: VIDEO,
       pauses: VIDEO,
       mix: VIDEO,
+      mode: VIDEO,
     },
     runnable: allVoices,
   });
@@ -461,6 +484,7 @@ test("a kept voice that the page cannot run: the setting is 'Use recommended', i
       speed: VIDEO,
       pauses: VIDEO,
       mix: VIDEO,
+      mode: VIDEO,
     },
     runnable: ["aula/aula"],
   });
@@ -642,6 +666,7 @@ test("no banner for the recommended voice, for a project with none, or for a rec
         speed: VIDEO,
         pauses: VIDEO,
         mix: VIDEO,
+        mode: VIDEO,
       },
       runnable: ["aula/aula"],
     },
@@ -897,6 +922,7 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
     narrator: "aula/aula",
     captions: { on: true, size: "medium" },
     pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
+    mode: "viewer",
   };
   const main = after(start(), kept(), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
   // The video's pauses go to the build as null: the build uses the pauses of each video's theme.
@@ -934,4 +960,38 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
   expect(setting(reset.state, "pauses")).toEqual(theme.pauses);
   expect(tuning(reset.state).pauses).toBeNull();
   expect(setting(reduce(reset.state, { type: "menu click", item: "reset:mix" }).state, "mix")).toEqual(MUSIC_MIX);
+});
+
+test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps the viewer's mode; the reset is Auto again, and its key goes", () => {
+  const { state } = after(start(), kept(), { type: "scheme", mode: "dark" });
+  expect(pageMode(state)).toBe("dark");
+  expect(pageMode(reduce(state, { type: "scheme", mode: "light" }).state)).toBe("light");
+  // A video keeps the browser's mode as the Auto of the mode.
+  const loaded = reduce(state, { type: "video", name: "v", theme: themeOf("aula/aula") }).state;
+  expect(pageMode(loaded)).toBe("dark");
+  const open = reduce(reduce(loaded, { type: "settings click" }).state, { type: "menu click", item: "mode" });
+  expect(open.effects).toEqual(focus("mode:dark"));
+  expect(items(open.state)).toEqual(["back:mode", "reset:mode", "mode:light", "mode:dark"]);
+  const light = reduce(open.state, { type: "menu click", item: "mode:light" });
+  expect(light.effects).toEqual([{ kind: "keep", setting: "mode" }]);
+  expect(light.state.settings.mode).toEqual(viewer("light"));
+  // The viewer's mode holds when the browser's mode changes.
+  expect(pageMode(reduce(light.state, { type: "scheme", mode: "dark" }).state)).toBe("light");
+  const reset = reduce(light.state, { type: "menu click", item: "reset:mode" });
+  expect(reset.effects).toEqual([{ kind: "keep", setting: "mode" }]);
+  expect(reset.state.settings.mode).toEqual(VIDEO);
+  expect(pageMode(reset.state)).toBe("dark");
+});
+
+test("a video that forces a mode wins over the viewer's mode, and the menu has no Appearance row", () => {
+  const dark = after(start(), kept(), { type: "menu click", item: "mode:dark" }).state;
+  const theme = themeOf("aula/aula");
+  const forced = reduce(dark, { type: "video", name: "paper", theme: theme && { ...theme, mode: "light" } }).state;
+  expect(pageMode(forced)).toBe("light");
+  expect(forced.settings.mode).toEqual(viewer("dark"));
+  expect(items(reduce(forced, { type: "settings click" }).state)).not.toContain("mode");
+  // The next video lets the viewer choose again.
+  const free = reduce(forced, { type: "video", name: "next", theme }).state;
+  expect(pageMode(free)).toBe("dark");
+  expect(items(reduce(free, { type: "settings click" }).state)).toContain("mode");
 });

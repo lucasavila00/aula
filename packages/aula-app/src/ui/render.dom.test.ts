@@ -43,6 +43,7 @@ const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState =
     narrator: "phonon/maeve",
     captions: { on: true, size: "medium" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    mode: "viewer",
   } as const;
   return choosing(
     { narrator: picked === null ? VIDEO : viewer(picked) },
@@ -75,7 +76,7 @@ const current = (): (string | null)[] =>
 test("the captions off, small: the button is not pressed, 'Off' and 'Small' are checked, and the row says 'Off'", () => {
   render(dom, captioned({ on: false, size: "small" }), new Writes());
   expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
-  expect(checked()).toEqual(["show:off", "size:small", "words:off", "speed:1"]);
+  expect(checked()).toEqual(["show:off", "size:small", "words:off", "speed:1", "mode:light"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("Off");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: Off");
   expect(item("captions").getAttribute("title")).toBe("Captions: Off");
@@ -87,7 +88,7 @@ test("the captions on, large: the button is pressed, 'On' and 'Large' are checke
   render(dom, captioned({ on: false, size: "small" }), writes);
   render(dom, captioned({ on: true, size: "large" }), writes);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("true");
-  expect(checked()).toEqual(["show:on", "size:large", "words:off", "speed:1"]);
+  expect(checked()).toEqual(["show:on", "size:large", "words:off", "speed:1", "mode:light"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("On · Large");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: On · Large");
   expect(dom.captionLine.getAttribute("data-size")).toBe("large");
@@ -95,7 +96,7 @@ test("the captions on, large: the button is pressed, 'On' and 'Large' are checke
 
 test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", () => {
   render(dom, sped(1.5), new Writes());
-  expect(checked()).toEqual(["show:on", "size:medium", "words:off", "speed:1.5"]);
+  expect(checked()).toEqual(["show:on", "size:medium", "words:off", "speed:1.5", "mode:light"]);
   expect(item("speed").querySelector(".value")?.textContent).toBe("1.5×");
   expect(item("speed").getAttribute("aria-label")).toBe("Speed: 1.5×");
 });
@@ -106,6 +107,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    mode: "viewer",
   } as const;
   const video = {
     runnable: allVoices,
@@ -121,7 +123,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
   expect(shown("captions")).toEqual({ value: "Auto · Off", label: "Captions: Auto · Off", choice: "video" });
   expect(shown("speed")).toEqual({ value: "Auto · 1×", label: "Speed: Auto · 1×", choice: "video" });
   // The video's value of the captions shows in their submenu, and on the caption line.
-  expect(checked()).toEqual(["show:off", "size:large", "words:off", "speed:1"]);
+  expect(checked()).toEqual(["show:off", "size:large", "words:off", "speed:1", "mode:light"]);
   expect(dom.captionLine.getAttribute("data-size")).toBe("large");
   expect(item("reset:captions").textContent).toBe("Use the video's value (Off)");
   expect(item("reset:speed").textContent).toBe("Use the video's value (1×)");
@@ -545,4 +547,29 @@ test("the keyboard focus in the controls is an event, and so is its exit", () =>
 test("a missing element of the UI is an error", () => {
   item("size:large").remove();
   expect(() => uiDom(document.body)).toThrow('the page has no [data-item="size:large"]');
+});
+
+test("the mode of the page is the `data-mode` of the root (#1214); the Appearance row says 'Auto · <mode>', and hides when the video forces a mode", () => {
+  const writes = new Writes();
+  const root = document.documentElement;
+  const dark = { videoValues: { ...start().videoValues, mode: "dark" as const } };
+  render(dom, choosing({}, dark), writes);
+  expect(root.getAttribute("data-mode")).toBe("dark");
+  expect(item("mode").querySelector(".value")?.textContent).toBe("Auto · Dark");
+  expect(item("mode").hidden).toBe(false);
+  expect(item("reset:mode").textContent).toBe("Use the browser's mode (Dark)");
+  expect(checked()).toContain("mode:dark");
+  render(dom, choosing({ mode: viewer("light") }, dark), writes);
+  expect(root.getAttribute("data-mode")).toBe("light");
+  expect(item("mode").querySelector(".value")?.textContent).toBe("Light");
+  expect(item("mode").getAttribute("data-choice")).toBe("viewer");
+  const theme = {
+    narrator: "aula/aula",
+    captions: { on: true, size: "medium" },
+    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    mode: "dark",
+  } as const;
+  render(dom, choosing({ mode: viewer("light") }, { ...dark, video: { name: "night", theme } }), writes);
+  expect(root.getAttribute("data-mode")).toBe("dark");
+  expect(item("mode").hidden).toBe(true);
 });

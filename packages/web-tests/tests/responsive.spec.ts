@@ -139,13 +139,18 @@ async function controlsOverPicture(page: Page, touch: boolean): Promise<void> {
 }
 
 /** Opens the settings menu and then the voice dialog with `press`, gives their boxes, and closes
- * the dialog (the menu closes when the dialog opens). */
+ * the dialog (the menu closes when the dialog opens). Each row of the menu can be reached: it shows
+ * inside the menu, after a scroll of the menu when it is higher than its room. */
 async function menus(page: Page, press: (target: Locator) => Promise<void>): Promise<{ menu: Box; dialog: Box }> {
   await press(page.getByRole("button", { name: "Settings" }));
   const menu = page.getByRole("menu", { name: "Settings" });
   await expect(menu).toBeVisible();
   const sheet = await box(menu);
-  for (const row of await menu.getByRole("menuitem").all()) expect(inside(await box(row), sheet)).toBe(true);
+  // A menu higher than its room scrolls: each row comes into view inside the sheet.
+  for (const row of await menu.getByRole("menuitem").all()) {
+    await row.scrollIntoViewIfNeeded();
+    expect(inside(await box(row), sheet), `${row.toString()} is inside the menu`).toBe(true);
+  }
   await noScroll(page, "with the menu open");
   await press(menu.getByRole("menuitem", { name: /^Narrator/ }));
   const dialog = page.getByRole("dialog", { name: "Narrator" });

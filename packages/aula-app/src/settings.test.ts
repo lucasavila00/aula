@@ -104,6 +104,13 @@ test("the pauses and the mix parsers take their shapes, and ignore the fields th
   expect(SETTINGS.mix.default).toEqual(MUSIC_MIX);
 });
 
+test("the mode parser takes light and dark; a value that does not parse is Auto, and its key stays", () => {
+  expect(read(SETTINGS.mode, '{"mode":"dark"}')).toEqual({ value: viewer("dark"), kept: true });
+  expect(read(SETTINGS.mode, '{"mode":"light","contrast":"high"}').value).toEqual(viewer("light"));
+  for (const text of ["{bad", '"dark"', '{"mode":"auto"}', '{"mode":"sepia"}', "{}"])
+    expect({ text, ...read(SETTINGS.mode, text) }).toEqual({ text, value: VIDEO, kept: true });
+});
+
 test("a pauses or mix value that does not parse here, or with a pause or a time under 0, is the video's value, and its key stays", () => {
   for (const text of [
     "{bad",
@@ -137,6 +144,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
     speed: VIDEO,
     pauses: VIDEO,
     mix: VIDEO,
+    mode: VIDEO,
   });
   writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "medium" }));
   expect(store.getItem(SETTINGS.captions.key)).toBe('{"on":false,"size":"medium"}');
@@ -153,6 +161,8 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.getItem(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
   writeSetting(store, SETTINGS.captionWords, viewer(true));
   expect(store.getItem(SETTINGS.captionWords.key)).toBe('{"on":true}');
+  writeSetting(store, SETTINGS.mode, viewer("dark"));
+  expect(store.getItem(SETTINGS.mode.key)).toBe('{"mode":"dark"}');
   expect(readSettings(store)).toEqual({
     narrator: viewer("phonon/hugh"),
     captions: VIDEO,
@@ -160,6 +170,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
     speed: viewer(1),
     pauses: VIDEO,
     mix: VIDEO,
+    mode: viewer("dark"),
   });
   // The pauses and the mix keep their value as it is.
   writeSetting(store, SETTINGS.pauses, viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }));
@@ -171,32 +182,40 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   writeSetting(store, SETTINGS.narrator, VIDEO);
   writeSetting(store, SETTINGS.captionWords, VIDEO);
   writeSetting(store, SETTINGS.speed, VIDEO);
+  writeSetting(store, SETTINGS.mode, VIDEO);
   expect(store.entries.size).toBe(0);
 });
 
-test("the video's value comes from the theme of the video: its narrator, its captions and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults", () => {
+test("the video's value comes from the theme of the video: its narrator, its captions and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
-  expect(videoValues(null)).toEqual({
+  expect(videoValues(null, "light")).toEqual({
     narrator: "aula/aula",
     captions: { on: true, size: "medium" },
     captionWords: false,
     speed: 1,
     pauses,
     mix: MUSIC_MIX,
+    mode: "light",
   });
   const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
-  const theme = { narrator: "phonon/maeve", captions: { on: false, size: "large" }, pauses: slow } as const;
-  expect(videoValues(theme)).toEqual({
+  const theme = {
+    narrator: "phonon/maeve",
+    captions: { on: false, size: "large" },
+    pauses: slow,
+    mode: "viewer",
+  } as const;
+  expect(videoValues(theme, "dark")).toEqual({
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
     captionWords: false,
     speed: 1,
     pauses: slow,
     mix: MUSIC_MIX,
+    mode: "dark",
   });
   // The value of a setting: the viewer's value, else the video's value.
-  expect(valueOf(VIDEO, videoValues(theme).captions)).toEqual({ on: false, size: "large" });
-  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme).captions)).toEqual({
+  expect(valueOf(VIDEO, videoValues(theme, "dark").captions)).toEqual({ on: false, size: "large" });
+  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark").captions)).toEqual({
     on: true,
     size: "small",
   });
