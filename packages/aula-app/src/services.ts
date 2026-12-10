@@ -22,6 +22,7 @@ import { keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
+import { RELOAD_MARK } from "./isolation/register.ts";
 import type { Router } from "./route.ts";
 import { phononFiles, readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
@@ -296,7 +297,11 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       void pool.close();
     },
     onError: (crash) => {
+      // A page that aula loads again (RELOAD_MARK) stops its work, and that work fails: those
+      // errors are not crashes (#1149). Each other error is.
+      const reloading = (): boolean => platform.document.documentElement.hasAttribute(RELOAD_MARK);
       platform.addEventListener("error", (event) => {
+        if (reloading()) return;
         // An error event with no Error: a script of another origin, or one that did not load.
         const error: unknown =
           event.error instanceof Error
@@ -305,6 +310,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
         crash(crashOf(error, frames));
       });
       platform.addEventListener("unhandledrejection", (event) => {
+        if (reloading()) return;
         crash(crashOf(event.reason, frames));
       });
     },

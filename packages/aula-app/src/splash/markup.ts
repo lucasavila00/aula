@@ -14,6 +14,8 @@
 // - `#splash[data-failed]`: a script of the page did not load;
 // - `li[data-stage][data-mode]`: a row, and `waiting`, `loading` or `done`.
 
+import { RELOAD_MARK } from "../isolation/register.ts";
+
 const STAGES: [name: string, label: string, detail: string, mode: string][] = [
   ["app", "App", "Loading…", "loading"],
   ["engine", "Engine", "Waiting", "waiting"],
@@ -54,6 +56,7 @@ export const SPLASH_STYLE = `
 
 /** A classic inline script for the head, run before anything else: while the page's script has
  * not started (`data-live`), an error of the page (a file that did not load, or a script that
- * threw at once) says so on the splash, in place of a splash that waits for ever. It is inline
- * and classic, because the page's own script is the file that can be missing. */
-export const SPLASH_SCRIPT = `addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent="The app did not load. Reload the page."},true);`;
+ * threw at once) says so on the splash, in place of a splash that waits for ever. A page that aula
+ * loads again (`RELOAD_MARK`) says nothing: the reload stops its files. It is inline and classic,
+ * because the page's own script is the file that can be missing. */
+export const SPLASH_SCRIPT = `addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent="The app did not load. Reload the page."},true);`;
