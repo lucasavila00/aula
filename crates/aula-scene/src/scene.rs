@@ -1122,7 +1122,7 @@ fn raw_shape(
     let one = |t: Track<[f32; 4]>| -> Track<f32> {
         t.into_iter().map(|k| Key { time: k.time, hold: k.hold, value: k.value[0] }).collect()
     };
-    let position = two(numbers(&|r| [r2(r.moved[2]), r2(r.moved[3]), 0.0, 0.0], POINT_ERROR, 1.0));
+    let position = two(numbers(&|r| [r3(r.moved[2]), r3(r.moved[3]), 0.0, 0.0], POINT_ERROR, 1.0));
     let scale = two(numbers(
         &|r| [r4(r.moved[0] * 100.0), r4(r.moved[1] * 100.0), 0.0, 0.0],
         SCALE_ERROR,
@@ -1143,7 +1143,7 @@ fn raw_shape(
                 100.0,
             )),
         },
-        width: one(numbers(&|r| [r2(r.stroke[4]), 0.0, 0.0, 0.0], POINT_ERROR, 1.0)),
+        width: one(numbers(&|r| [r3(r.stroke[4]), 0.0, 0.0, 0.0], POINT_ERROR, 1.0)),
     });
     let fill = any_fill.then(|| PaintTrack {
         color: three(numbers(
@@ -1255,7 +1255,7 @@ pub(crate) fn picture_layer(
     PictureLayer {
         picture,
         opacity: one(numbers(&|p| [r2(p.3 * 100.0), 0.0], OPACITY_ERROR, 100.0)),
-        position: numbers(&|p| [r2(p.0[0]), r2(p.0[1])], POINT_ERROR, 1.0),
+        position: numbers(&|p| [r3(p.0[0]), r3(p.0[1])], POINT_ERROR, 1.0),
         rotation: one(numbers(&|p| [r4(p.1), 0.0], SCALE_ERROR, 1.0)),
         scale: numbers(&|p| [r4(p.2[0] * 100.0), r4(p.2[1] * 100.0)], SCALE_ERROR, 100.0),
     }

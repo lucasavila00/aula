@@ -448,10 +448,11 @@ fn progress(scene: &SceneView, seg: &SegmentRef, t: f64, clocks: &mut Clocks) ->
 /// The commands of a shape: outline `path` placed by `m`, with paint `p`.
 /// The least opacity that a command draws, and the least width of a stroke in pixels. A segment
 /// of an animation draws a fill or a stroke as a key of the same value would: a key keeps an
-/// opacity to 0.0001 and a width to 0.01 px (`crate::keys::r2`), so less rounds to nothing. It
-/// also drops the float noise of a progress computed at another time than the engine's.
+/// opacity to 0.0001 (`crate::keys::r2` of a percent) and a width to 0.001 px (`crate::keys::r3`),
+/// so less rounds to nothing. It also drops the float noise of a progress computed at another
+/// time than the engine's.
 const SHOWN: f64 = 0.00005;
-const THINNEST: f64 = 0.005;
+const THINNEST: f64 = 0.0005;
 
 fn draw(layer: &LayerRef, path: [u32; 2], m: Affine, p: &Paint, commands: &mut Vec<u32>) {
     let bits = |x: f64| (x as f32).to_bits();
@@ -891,7 +892,7 @@ mod tests {
         assert_eq!(first[0].path, last[0].path);
         assert_ne!(first[0].path[0], 0);
         let x = |c: &[Command]| c[0].transform[4];
-        assert!((x(&last) - x(&first) - 60.05).abs() < 1e-3, "{} {}", x(&first), x(&last));
+        assert!((x(&last) - x(&first) - 60.047).abs() < 1e-3, "{} {}", x(&first), x(&last));
         // Halfway between frames 2 and 3.
         assert_eq!(x(&at(&mut s, 2)), x(&first));
     }
@@ -1444,6 +1445,43 @@ mod tests {
             play(c, transform(&m, &circle(0.5).set_fill(Color::hex("#0000FF"), 1.0)), 1.0);
         });
         assert_same_frames(&mut lines, &mut kept);
+    }
+
+    /// #1148: dots that an updater moves faster and faster (a curve in time, as a stream whose
+    /// speed a tracker animates) are drawn within the error of a point of every look: a pruned
+    /// key of the position is within `POINT_ERROR` of the line, and the rounding of its value
+    /// adds no more than the rounding of the outlines of every look.
+    #[test]
+    fn a_position_that_speeds_up_draws_the_frames_of_every_look() {
+        use aula_core::shapes::circle;
+        let (mut lines, mut kept) = both(|c| {
+            for k in 0..12 {
+                let dot = circle(0.05).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-6.0, 0.0]);
+                let speed = std::cell::Cell::new(0.0);
+                let gain = 0.3 + 0.07 * k as f64;
+                dot.add_updater(move |m, dt| {
+                    speed.set(speed.get() + gain * dt);
+                    m.shift([speed.get() * dt, 0.0]);
+                });
+                c.add(&dot);
+            }
+            c.hold(&here(), Some(4.0)).unwrap();
+        });
+        let frames = lines.scene().frames();
+        assert_eq!(frames, kept.scene().frames());
+        let mut most: f32 = 0.0;
+        for k in 0..frames {
+            let (a, b) = (drawn(&mut lines, k), drawn(&mut kept, k));
+            assert_eq!(a.len(), b.len(), "frame {k}");
+            for (x, y) in a.iter().zip(&b) {
+                assert_eq!((x.0, &x.2), (y.0, &y.2), "frame {k}");
+                most = x.3.iter().zip(&y.3).map(|(p, q)| (p - q).abs()).fold(most, f32::max);
+            }
+        }
+        // The pruned key, and the outlines of each side rounded to 0.001 px.
+        let error = (crate::keys::POINT_ERROR + 0.001) as f32;
+        assert!(most <= error, "the outlines differ by {most} px");
+        assert!(most > 0.0, "the scene keeps every key");
     }
 
     /// Two animations of one object in one play, and nested groups: a lagged start of a
