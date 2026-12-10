@@ -2059,8 +2059,9 @@ function mismatchMode(o: TransformMatchingOptions): "fade" | "transform" | "fade
   return o.fadeTransformMismatches === true ? "fade-transform" : "fade";
 }
 
-/** Parts with the same LaTeX morph into each other, the others fade; at the end
- * `targetMobject` takes the place of `mobject` (Manim `TransformMatchingTex`). */
+/** All the parts with one LaTeX morph, as one group, into the parts with that LaTeX; the
+ * others fade, and the source ones move toward the target ones; at the end `targetMobject`
+ * takes the place of `mobject` (Manim `TransformMatchingTex`). */
 export function TransformMatchingTex(
   mobject: MathTexMobject,
   targetMobject: MathTexMobject,
@@ -2082,8 +2083,8 @@ export function TransformMatchingTex(
   a.pathArc = rest.pathArc ?? 0;
   return a;
 }
-/** Parts with the same shape (the same points after each is centred and scaled to height 1)
- * morph into each other, the others fade; at the end `targetMobject` takes the place of
+/** All the parts with one shape (the same points after each is centred and scaled to height
+ * 1) morph, as one group, into the parts with that shape; the others fade; at the end `targetMobject` takes the place of
  * `mobject` (Manim `TransformMatchingShapes`). */
 export function TransformMatchingShapes(
   mobject: Mobject,
