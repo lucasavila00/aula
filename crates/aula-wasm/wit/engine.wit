@@ -182,7 +182,6 @@ interface engine {
     align-to: func(other: borrow<mobject>, direction: point) -> result<_, diagnostic>;
     align-to-point: func(p: point, direction: point) -> result<_, diagnostic>;
     replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
-    put-start-and-end-on: func(start: point, end: point) -> result<_, diagnostic>;
     arrange: func(direction: point, buff: f64, center: bool, aligned-edge: point) -> result<_, diagnostic>;
     /// The style setters change the family, or the node only (Manim's `family`).
     set-fill: func(color: option<color>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;

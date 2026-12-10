@@ -328,6 +328,18 @@ impl MobjectRes {
     fn m(&self) -> &Mob {
         &self.0
     }
+    /// Manim's `throw_error_if_no_points`: a method that reads the own points of a node with
+    /// none (a group, a `DashedLine`'s own path) is an error, not the origin.
+    fn points_of_its_own(&self, l: &str) -> Result<(), Diagnostic> {
+        if self.m().has_points() {
+            return Ok(());
+        }
+        Err(crate::convert::err_code(
+            format!("{l}: the {} has no points of its own", self.m().class_name()),
+            Some("call it on a part that has points, such as mob.submobjects[0]"),
+            "mobject-no-points",
+        ))
+    }
 }
 
 impl GuestMobject for MobjectRes {
@@ -403,9 +415,11 @@ impl GuestMobject for MobjectRes {
         self.m().bottom()
     }
     fn start(&self) -> Result<(f64, f64), Diagnostic> {
+        self.points_of_its_own(label!("getStart"))?;
         Ok(point(self.m().start()))
     }
     fn end(&self) -> Result<(f64, f64), Diagnostic> {
+        self.points_of_its_own(label!("getEnd"))?;
         Ok(point(self.m().end()))
     }
     fn is_closed(&self) -> bool {
@@ -419,11 +433,9 @@ impl GuestMobject for MobjectRes {
             .collect()
     }
     fn point_from_proportion(&self, alpha: f64) -> Result<(f64, f64), Diagnostic> {
-        Ok(point(self.m().point_from_proportion(num(
-            label!("pointFromProportion"),
-            "alpha",
-            alpha,
-        )?)))
+        let l = label!("pointFromProportion");
+        self.points_of_its_own(l)?;
+        Ok(point(self.m().point_from_proportion(num(l, "alpha", alpha)?)))
     }
     fn apply_points(&self, f: u32) -> Result<(), Diagnostic> {
         let cb = Callback(f);
@@ -539,11 +551,6 @@ impl GuestMobject for MobjectRes {
             };
             self.m().move_to_mob(&other);
         }
-        Ok(())
-    }
-    fn put_start_and_end_on(&self, s: (f64, f64), e: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("putStartAndEndOn");
-        self.m().put_start_and_end_on(pt(l, "start", s)?, pt(l, "end", e)?);
         Ok(())
     }
     fn arrange(

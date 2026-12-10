@@ -304,6 +304,7 @@ stills = {
     "RegularPolygram": lambda: RegularPolygram(5, color=WHITE),
     "Elbow": lambda: Elbow(color=WHITE),
     "DashedLine": lambda: DashedLine([-1, 0, 0], [1, 0, 0], color=WHITE),
+    "DashedArrow": lambda: DashedLine([-1, 0, 0], [1, 0, 0], color=WHITE).add_tip(),
     "ArcBetweenPoints": lambda: ArcBetweenPoints([-1, 0, 0], [1, 0, 0], color=WHITE),
     "CubicBezier": lambda: CubicBezier([0, 0, 0], [1, 1, 0], [2, -1, 0], [3, 0, 0], color=WHITE),
     "AnnotationDot": lambda: AnnotationDot(),
@@ -562,6 +563,62 @@ def cloud_numbers():
     }
 
 
+def tip_numbers():
+    """The ends, the handles, the angle and the tips of each line-like class with a tip at the
+    end and at the start. A DashedLine has no points of its own: its methods read its dashes.
+    A NumberLine has no count: aula keeps an empty group for its numbers."""
+    lines = {
+        "Line": lambda: Line([-2, 0, 0], [2, 0, 0]),
+        "DashedLine": lambda: DashedLine([-2, 0, 0], [2, 1, 0]),
+        "Arrow": lambda: Arrow([-2, 0, 0], [2, 0, 0]),
+        "DoubleArrow": lambda: DoubleArrow([-2, 0, 0], [2, 0, 0]),
+        "Vector": lambda: Vector([2, 1, 0]),
+        "TangentLine": lambda: TangentLine(Circle(), 0.25),
+        "Arc": lambda: Arc(angle=math.pi / 2),
+        "CurvedArrow": lambda: CurvedArrow([-1, 0, 0], [1, 0, 0]),
+        "NumberLine": lambda: NumberLine(x_range=[-2, 2, 1]),
+        "NumberLineTip": lambda: NumberLine(x_range=[-2, 2, 1], include_tip=True),
+    }
+
+    def ends(mob):
+        out = xy([mob.get_start(), mob.get_end(), mob.get_first_handle(), mob.get_last_handle()])
+        out.append(float(mob.angle if isinstance(mob, Arc) else mob.get_angle()))
+        if not isinstance(mob, NumberLine):
+            out.append(float(len(mob.submobjects)))
+        return out
+
+    def no_points(read):
+        try:
+            read()
+        except ValueError:
+            return 1.0
+        return 0.0
+
+    out = {}
+    for name, make in lines.items():
+        out[f"ends{name}"] = ends(make())
+        for side, at_start in (("End", False), ("Start", True)):
+            mob = make().add_tip(at_start=at_start)
+            tip = mob.start_tip if at_start else mob.tip
+            out[f"tip{side}{name}"] = ends(mob) + xy([tip.tip_point, tip.base])
+    dashed = DashedLine([0, 0, 0], [2, 0, 0]).put_start_and_end_on(P(0, 0), P(0, 3))
+    out["putStartAndEndOnDashedLine"] = xy([dashed.get_start(), dashed.get_end()])
+    popped = DashedLine([-2, 0, 0], [2, 0, 0]).add_tip()
+    tip_count = float(len(popped.pop_tips()))
+    out["popTipsDashedLine"] = xy([popped.get_start(), popped.get_end()]) + [tip_count]
+    group = VGroup(Square())
+    out["noPoints"] = [
+        no_points(group.get_start),
+        no_points(group.get_end),
+        no_points(lambda: group.point_from_proportion(0.5)),
+        no_points(lambda: DashedLine().point_from_proportion(0.5)),
+        no_points(lambda: DashedVMobject(Line()).get_start()),
+        no_points(Square().get_start),
+    ]
+    out["angleCircle"] = [float(Circle().angle), float(Sector(angle=1).angle)]
+    return out
+
+
 def more_helpers():
     cubic = np.array([[0, 0, 0], [1, 2, 0], [3, 1, 0], [4, 0, 0]], dtype=float)
     cubic_b = np.array([[4, 0, 0], [5, 2, 0], [6, -1, 0], [7, 0, 0]], dtype=float)
@@ -712,6 +769,7 @@ report = {
         "midpoint": [float(x) for x in midpoint([-1, 0, 0], [1, 2, 0])[:2]],
         "shoelace": float(shoelace(np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]]))),
         **more_helpers(),
+        **tip_numbers(),
     },
 }
 
@@ -729,6 +787,7 @@ PIXELS = [
     "RoundedRectangle",
     "Elbow",
     "DashedLine",
+    "DashedArrow",
     "ArcBetweenPoints",
     "CubicBezier",
     "ScreenRectangle",

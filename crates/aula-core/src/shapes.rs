@@ -333,7 +333,8 @@ impl Mob {
     /// Manim `TipableVMobject.add_tip(tip_length, tip_width, at_start)`: a filled triangle
     /// tip in the stroke colour, pointing along the last (or first) curve, and the path
     /// rescaled so that it ends at the tip's base. A tip at the end makes the node an arrow
-    /// ([`Kind::Arrow`]): the tip is its first child. False for a node without its own path.
+    /// ([`Kind::Arrow`]), or an axis for a number line ([`Kind::Axis`]): the tip is its first
+    /// child. False for a node without its own path.
     pub fn add_tip(&self, tip_length: f64, tip_width: f64, at_start: bool) -> bool {
         let tuples = self.bezier_tuples();
         let (Some(first), Some(last)) = (tuples.first(), tuples.last()) else { return false };
@@ -370,7 +371,8 @@ impl Mob {
             n.children_mut().push(tip);
         } else {
             n.children_mut().insert(0, tip);
-            n.kind = Kind::Arrow;
+            // A number line with a tip is an axis: its numbers sit on it by design.
+            n.kind = if n.name == "NumberLine" { Kind::Axis } else { Kind::Arrow };
         }
         true
     }

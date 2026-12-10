@@ -382,6 +382,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `mobject-bad-dim` | error | `stretch` or `replace`: `dim` is not 0 or 1. | Use 0 (x) or 1 (y). |
 | `mobject-bad-points` | error | `setPoints`: the count of points is not 1 or a multiple of 4. | Each curve is `[anchor, handle, handle, anchor]`. |
 | `mobject-no-tip-path` | error | `addTip`: the object has no path of its own. | Put the tip on a path object. |
+| `mobject-no-points` | error | `getStart`, `getEnd` or `pointFromProportion` on an object with no points of its own (a group), as in Manim. | Call it on a part that has points. |
 | `mobject-no-saved-state` | error | `restore` with no saved state. | Call `mob.saveState()` first. |
 | `mobject-not-number` | error | A number method on an object that is not a `DecimalNumber` or an `Integer`. | Call it on a number object. |
 | `number-line-bad-range` | error | The `xRange` of a `NumberLine` is not `[min, max, step]` with `min < max` and `step > 0`. | Give a valid range. |

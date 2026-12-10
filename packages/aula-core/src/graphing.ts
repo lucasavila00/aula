@@ -47,7 +47,19 @@ import {
 } from "./engine.ts";
 import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
-import { Arrow, Circle, DashedLine, Dot, Line, Polygon, Rectangle, Triangle, type TipShape } from "./geometry.ts";
+import {
+  Arrow,
+  ArrowTipMobject,
+  Circle,
+  DashedLine,
+  Dot,
+  Line,
+  LineMobject,
+  Polygon,
+  Rectangle,
+  Triangle,
+  type TipShape,
+} from "./geometry.ts";
 import { type ParsableManimColor, invertColor, interpolateColor } from "./colors.ts";
 import { insertCurves } from "./curves.ts";
 import { engine } from "./load.ts";
@@ -202,10 +214,10 @@ interface LineSettings {
 
 const defaultLabel: LabelConstructor = (t) => MathTex(t);
 
-/** A number line: Manim's `NumberLine`. Its own path is the line; its submobjects are the
- * tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in Manim,
- * the line stops at the base of the tip, and `getEnd()` is the tip point. */
-export class NumberLineMobject extends Mobject {
+/** A number line: Manim's `NumberLine`, a `Line`. Its own path is the line; its submobjects
+ * are the tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in
+ * Manim, the line stops at the base of the tip, and `getEnd()` is the tip point. */
+export class NumberLineMobject extends LineMobject {
   readonly #s: LineSettings;
   #labels: Mobject | undefined;
 
@@ -213,8 +225,10 @@ export class NumberLineMobject extends Mobject {
     super(handle);
     this.#s = settings;
   }
-  override copy(): NumberLineMobject {
-    const c = new NumberLineMobject(raw(this).copy(), this.#s);
+  override copy(): this {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a copy of this NumberLine
+    const c = new NumberLineMobject(raw(this).copy(), this.#s) as this;
+    c.takeSettings(this);
     if (this.#labels !== undefined) c.#labels = c.submobjects.at(-1);
     return c;
   }
@@ -271,22 +285,25 @@ export class NumberLineMobject extends Mobject {
   }
   /** The ticks (Manim `ticks`). */
   get ticks(): Mobject {
-    return this.#child(this.#s.includeTip ? 1 : 0);
+    return this.#child(0);
   }
   /** The numbers (Manim `numbers`); empty without numbers. */
   get numbers(): Mobject {
-    return this.#child(this.#s.includeTip ? 2 : 1);
+    return this.#child(1);
   }
-  /** The tip, or undefined without `includeTip`. */
+  /** The tip at the end, or undefined (Manim `tip`). */
   get tip(): Mobject | undefined {
-    return this.#s.includeTip ? this.submobjects[0] : undefined;
+    return this.hasTip() ? this.getTip() : undefined;
   }
   /** The labels of `addLabels`, or undefined. */
   get labels(): Mobject | undefined {
     return this.#labels;
   }
+  /** Part `i` of the submobjects that are not tips. */
   #child(i: number): Mobject {
-    return this.submobjects[i] ?? wrong("NumberLine", "the number line has lost its parts");
+    const tips = this.getTips().submobjects;
+    const parts = this.submobjects.filter((p) => !tips.includes(p));
+    return parts[i] ?? wrong("NumberLine", "the number line has lost its parts");
   }
   /** The values of the ticks (Manim `get_tick_range`), through the scale. */
   getTickRange(): number[] {
@@ -461,6 +478,9 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     ...(opts.numbersToInclude === undefined ? {} : { numbersToInclude: Float64Array.from(opts.numbersToInclude) }),
   });
   const line = new NumberLineMobject(handle, settings);
+  // The engine's tip is the first child: the end tip, as Manim's `add_tip` makes it.
+  const engineTip = settings.includeTip ? raw(line).children()[0] : undefined;
+  if (engineTip !== undefined) line.assignTipAttr(new ArrowTipMobject(engineTip), false);
   if (opts.tipShape !== undefined && settings.includeTip) {
     const [start, end, angle] = [line.getStart(), line.getEnd(), line.getAngle()];
     const old = line.tip;
@@ -473,6 +493,7 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     const k = norm(sub(tip.base, start)) / norm(sub(ps.at(-1) ?? end, start));
     line.setPoints(ps.map((p) => add(start, mul(sub(p, start), k))));
     line.insert(0, tip);
+    line.assignTipAttr(tip, false);
   }
   if (includeNumbers && !plain) {
     if (scaling.customLabels && scaling.getCustomLabels !== undefined) {
