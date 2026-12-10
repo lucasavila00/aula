@@ -196,6 +196,8 @@ function setup() {
   const clips: (Clip | null)[] = [];
   const loads: number[] = [];
   const removed: number[] = [];
+  /** The blocks of each `transcript` call, as "start-end text". */
+  const transcripts: string[][] = [];
   const errors: string[] = [];
   /** The title of the last fail call (above the diagnostics). */
   const fails: string[] = [];
@@ -326,6 +328,9 @@ function setup() {
     },
     build: () => undefined,
     caption: () => undefined,
+    transcript: (blocks) => {
+      transcripts.push(blocks.map((b) => `${String(b.start)}-${String(b.end)} ${b.text}`));
+    },
   };
   const player = createPlayer(capabilities, view);
   /** The build's next state. */
@@ -362,6 +367,7 @@ function setup() {
     clips,
     wake,
     bars,
+    transcripts,
   };
 }
 
@@ -388,6 +394,18 @@ const captioned = (text: string): Part => ({
 });
 
 describe("the player", () => {
+  test("the transcript is the caption blocks of the drawn chapters, in video seconds; a chapter that is not drawn has none", () => {
+    const { player, publish, timeline, transcripts } = setup();
+    player.choose("a", false);
+    publish(timeline([4, 4], [captioned("A"), null]));
+    expect(transcripts.at(-1)).toEqual(["0-1.5 A one", "2-4 A two"]);
+    publish(timeline([4, 4], [captioned("A"), captioned("B")]));
+    expect(transcripts.at(-1)).toEqual(["0-1.5 A one", "2-4 A two", "4-5.5 B one", "6-8 B two"]);
+    // The build drops the drawing of chapter 1: its blocks leave the transcript.
+    publish(timeline([4, 4], [null, captioned("B")]));
+    expect(transcripts.at(-1)).toEqual(["4-5.5 B one", "6-8 B two"]);
+  });
+
   test("at 2× a chapter plays in half its real time, and the picture, the caption and the sound stay on one clock", () => {
     const { player, publish, timeline, audio, at, shown, frames } = setup();
     player.speed(2);

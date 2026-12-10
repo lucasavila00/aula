@@ -12,7 +12,7 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import { NARRATORS, type Voice } from "@beff/aula-core";
-import { readyEnd, type Span, type TimelineChapter, type Video } from "@beff/aula-video";
+import { readyEnd, type Span, type Subtitle, type TimelineChapter, type Video } from "@beff/aula-video";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
@@ -132,6 +132,8 @@ export class Page implements View {
   readonly fullscreen: HTMLButtonElement;
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
+  /** The list of the Transcript panel: a row for each caption block of the drawn chapters. */
+  readonly transcriptList: HTMLElement;
   readonly nextButton: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the voices: the player's setting of the voice
@@ -165,6 +167,11 @@ export class Page implements View {
   private voiceTag: HTMLElement | null = null;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
+  /** The caption blocks of the transcript, in video seconds, and the button of each. */
+  private blocks: readonly Subtitle[] = [];
+  private blockButtons: HTMLButtonElement[] = [];
+  /** The block at the position on the last frame, or -1. */
+  private block = -1;
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
@@ -275,6 +282,7 @@ export class Page implements View {
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.alert = find(this.main, ".error", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
+    this.transcriptList = find(this.main, ".transcript", HTMLElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.menu = find(this.box, ".settings-menu", HTMLElement);
@@ -527,6 +535,7 @@ export class Page implements View {
     this.timeline = [];
     this.current = -1;
     this.panelCount(this.chapterList, "Chapters", "");
+    this.transcript([]);
     this.ticks.replaceChildren();
     this.readyShown = null;
     this.moment = null;
@@ -566,6 +575,49 @@ export class Page implements View {
     this.ticks.replaceChildren(...marks);
   }
 
+  /** The rows of the transcript: one for each caption block, in order, with its start and its
+   * text. A click on a row gives its start. The same blocks keep their rows. */
+  transcript(blocks: readonly Subtitle[]): void {
+    const same =
+      blocks.length === this.blocks.length &&
+      blocks.every(
+        (b, i) => b.start === this.blocks[i]?.start && b.end === this.blocks[i].end && b.text === this.blocks[i].text,
+      );
+    if (same) return;
+    this.blocks = blocks;
+    this.block = -1;
+    this.blockButtons = blocks.map((block) => {
+      const button = this.document.createElement("button");
+      button.className = "row";
+      const text = block.text.replaceAll("\n", " ");
+      button.append(this.span("lead", clock(block.start)), this.span("text", text));
+      button.setAttribute("aria-label", `${clock(block.start)} ${text}`);
+      button.addEventListener("click", () => {
+        this.onChapter(block.start);
+      });
+      return button;
+    });
+    this.transcriptList.replaceChildren(
+      ...this.blockButtons.map((button) => {
+        const item = this.document.createElement("li");
+        item.append(button);
+        return item;
+      }),
+    );
+  }
+
+  /** Marks the caption block at video second `now` as the current one (the block that the
+   * captions show), and scrolls the transcript to it. */
+  private paintBlock(now: number): void {
+    const index = this.blocks.findIndex((b) => b.start <= now && now < b.end);
+    if (index === this.block) return;
+    for (const [at, button] of this.blockButtons.entries())
+      this.writes.attribute(button, "aria-current", at === index ? "true" : null);
+    const row = this.blockButtons[index];
+    if (row) this.reveal(row, this.transcriptList);
+    this.block = index;
+  }
+
   /** A span with the class `className` and the text `text`. */
   private span(className: string, text: string): HTMLSpanElement {
     const made = this.document.createElement("span");
@@ -601,10 +653,9 @@ export class Page implements View {
     this.writes.text(this.videoMeta, meta.join(" · "));
   }
 
-  /** Scrolls a list with its own scroll (the side column of the wide layout) to show `row`. The
-   * page never scrolls for it. */
-  private reveal(row: HTMLElement): void {
-    const side = this.side;
+  /** Scrolls `side`, a box with its own scroll (the side column of the wide layout, or the
+   * transcript), to show `row`. The page never scrolls for it. */
+  private reveal(row: HTMLElement, side: HTMLElement = this.side): void {
     if (side.scrollHeight <= side.clientHeight) return;
     const shown = side.getBoundingClientRect();
     const at = row.getBoundingClientRect();
@@ -710,6 +761,7 @@ export class Page implements View {
     const playing = playback === "playing" && !moment.waiting && moment.error === null;
     if (playing !== this.ui.state.controls.playing) this.send({ type: "playing", playing });
     this.paintCurrent(moment.chapter);
+    this.paintBlock(now);
     this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] === undefined);
     this.caption(moment.caption);
   }

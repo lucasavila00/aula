@@ -1251,6 +1251,11 @@
   .chapters .at {
     color: var(--aula-accent);
   }
+  /* The transcript: its own scroll, so the Videos panel after it stays near. */
+  .transcript {
+    max-height: 50vh;
+    overflow-y: auto;
+  }
   /* Build tag: aula and aula-voice versions, and an optional Pages commit link. Outside
    * `.player`, so fullscreen hides it. */
   .build-tag {

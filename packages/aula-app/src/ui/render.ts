@@ -94,7 +94,7 @@ export function uiDom(root: ParentNode): UiDom {
     centerPlay: find(center, ".center-play", HTMLButtonElement),
     back: find(center, ".back10", HTMLButtonElement),
     forward: find(center, ".forward10", HTMLButtonElement),
-    lists: new Map([list("chapters"), list("videos")]),
+    lists: new Map([list("chapters"), list("transcript"), list("videos")]),
     captions: find(player, ".controls .captions", HTMLButtonElement),
     mute: find(player, ".controls .mute", HTMLButtonElement),
     volume: find(player, ".controls .volume", HTMLInputElement),

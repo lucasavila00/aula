@@ -17,7 +17,7 @@ export type Panel = "main" | "captions" | "speed";
 export type Input = "touch" | "mouse";
 
 /** The panels of the lists under the player: they fold in the narrow and medium layouts. */
-export type ListPanel = "chapters" | "videos";
+export type ListPanel = "chapters" | "transcript" | "videos";
 
 /** How long the controls show after the last move of a mouse, the last touch or a key. */
 export const AWAKE_MS = 3000;
@@ -96,7 +96,7 @@ export interface UiState {
   ids: number;
   /** The controls over the picture. */
   controls: Controls;
-  /** The panels of the lists that show their list. In the wide layout both lists show (app.css). */
+  /** The panels of the lists that show their list. In the wide layout every list shows (app.css). */
   panels: Record<ListPanel, boolean>;
   /** The browser has the full screen API: the full screen button shows, and F works. */
   canFullscreen: boolean;
@@ -279,7 +279,7 @@ export function start(): UiState {
       dragging: false,
       focused: false,
     },
-    panels: { chapters: true, videos: false },
+    panels: { chapters: true, transcript: false, videos: false },
     canFullscreen: false,
     chosen: false,
   };
