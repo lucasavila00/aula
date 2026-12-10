@@ -1,4 +1,4 @@
-error: show: called before the first say of its paragraph
+error[show-before-say]: show: called before the first say of its paragraph
  --> packages/aula-cli-src/src/fixtures/errors/show-first.ts:8:33
   |
 8 |   rows: () => [paragraph(), show`the sheet appears``25%`(() => {}), say`A bank owns loans.`],

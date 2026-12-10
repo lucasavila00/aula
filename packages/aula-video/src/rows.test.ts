@@ -186,15 +186,22 @@ test("a finding is under its row with no source block, and with its place only w
   const show = chapter.rows[2];
   if (show === undefined) throw new Error("no show row");
   show.findings.push(warning("on the show line", 12), warning("inside the move function", 14));
-  chapter.findings.push(error("AulaChapter: no metaphor", { location: { file: "chapter.ts", line: 1, col: 1 } }));
-  const video = { ...model([chapter]), findings: [error("the fonts are missing")], errors: 2, warnings: 2 };
+  chapter.findings.push(
+    error("AulaChapter: no metaphor", { code: "test", location: { file: "chapter.ts", line: 1, col: 1 } }),
+  );
+  const video = {
+    ...model([chapter]),
+    findings: [error("the fonts are missing", { code: "test" })],
+    errors: 2,
+    warnings: 2,
+  };
   const text = formatTimeline(video);
   expect(text).toContain(
     [
       "   12       -   show the sentence, then its phonemes under it (25%)",
-      "              warning: on the show line",
+      "              warning[test]: on the show line",
       "                = hint: a hint",
-      "              warning: inside the move function",
+      "              warning[test]: inside the move function",
       "                --> chapter.ts:14:3",
       "                 = hint: a hint",
       "   20       - paragraph",
@@ -202,8 +209,8 @@ test("a finding is under its row with no source block, and with its place only w
   );
   expect(text).not.toContain("the source line");
   // A finding of the chapter is under the chapter line, one of the video under the header.
-  expect(text).toContain("The teacher  chapter.ts\n              error: AulaChapter: no metaphor\n");
-  expect(text).toMatch(/^# How speech is made\n\nbars for phonemes\n {14}error: the fonts are missing\n/);
+  expect(text).toContain("The teacher  chapter.ts\n              error[test]: AulaChapter: no metaphor\n");
+  expect(text).toMatch(/^# How speech is made\n\nbars for phonemes\n {14}error\[test\]: the fonts are missing\n/);
   // With no timing there is no pace.
   expect(text).not.toContain("Pace");
   expect(text.endsWith("\nv: 2 errors, 2 warnings, 0 open moves\n")).toBe(true);

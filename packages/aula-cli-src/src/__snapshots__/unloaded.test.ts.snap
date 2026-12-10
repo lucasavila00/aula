@@ -4,7 +4,7 @@ exports[`check of a chapter by name: it prints the findings of that chapter, and
 {
   "ok": true,
   "out": [
-    "warning: the good chapter ran
+    "warning[fixture-good-ran]: the good chapter ran
   --> packages/aula-cli-src/src/fixtures/unloaded/good.ts:13:9
    |
 13 |       s.warn("fixture-good-ran", "the good chapter ran");
@@ -20,13 +20,13 @@ exports[`check of the whole video: it reports the chapter that does not load, an
 {
   "ok": false,
   "out": [
-    "warning: the good chapter ran
+    "warning[fixture-good-ran]: the good chapter ran
   --> packages/aula-cli-src/src/fixtures/unloaded/good.ts:13:9
    |
 13 |       s.warn("fixture-good-ran", "the good chapter ran");
    |         ^
 ",
-    "error: m.Nothing is not a function
+    "error[type-error]: m.Nothing is not a function
   --> packages/aula-cli-src/src/fixtures/unloaded/broken.ts:10:11
    |
 10 |     throw new TypeError("m.Nothing is not a function");

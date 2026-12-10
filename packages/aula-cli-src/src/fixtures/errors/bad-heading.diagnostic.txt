@@ -1,18 +1,18 @@
-error: pronounce: the written part must be one word: "lead pipes"
+error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
  --> packages/aula-cli-src/src/fixtures/errors/bad-heading.ts:5:15
   |
 5 |   heading: say`Why ${pronounce("lead pipes", { aula: { say: "led pipes" } })} and ${pronounce("GB", { aula: { phonemes: "ɡ/b" } })} ${pronounce("x", { aula: { say: "" } })}`,
   |               ^
   = hint: give one word with no space and no square bracket, and put a space or a mark between it and the words around it
 
-error: pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"
+error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"
  --> packages/aula-cli-src/src/fixtures/errors/bad-heading.ts:5:15
   |
 5 |   heading: say`Why ${pronounce("lead pipes", { aula: { say: "led pipes" } })} and ${pronounce("GB", { aula: { phonemes: "ɡ/b" } })} ${pronounce("x", { aula: { say: "" } })}`,
   |               ^
   = hint: write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: "…" }
 
-error: pronounce: the reading of "x" has no phonemes
+error[pronounce-empty]: pronounce: the reading of "x" has no phonemes
  --> packages/aula-cli-src/src/fixtures/errors/bad-heading.ts:5:15
   |
 5 |   heading: say`Why ${pronounce("lead pipes", { aula: { say: "led pipes" } })} and ${pronounce("GB", { aula: { phonemes: "ɡ/b" } })} ${pronounce("x", { aula: { say: "" } })}`,
