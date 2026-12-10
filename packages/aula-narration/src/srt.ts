@@ -1,7 +1,7 @@
 // Subtitle blocks for SRT export and for the web player: the written words of a delayed chapter
 // narration, grouped into short lines, with times on the picture clock.
 
-import { type Narration, type NarrationCue, type NarrationWait, type NarrationWord, words } from "@beff/aula-core/text";
+import { type Narration, type NarrationCue, type NarrationWait, type NarrationWord, words as wordsOf } from "@beff/aula-core/text";
 
 /** One subtitle block for SRT and for the web player. */
 export interface Subtitle {
@@ -134,7 +134,7 @@ export interface CaptionText {
  * words of its text. */
 export function captionTexts(cues: readonly { text: string }[]): CaptionText[] {
   return cues.flatMap((cue) =>
-    groupWords(words(cue.text).map((text) => ({ text }))).map((block) => {
+    groupWords(wordsOf(cue.text).map((text) => ({ text }))).map((block) => {
       const texts = block.map((w) => w.text);
       return { text: wrapLines(texts), words: texts };
     }),

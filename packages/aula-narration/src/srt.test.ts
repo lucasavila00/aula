@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { loadEngine } from "@beff/aula-core/run";
-import { type Narration, words } from "@beff/aula-core/text";
+import { type Narration, words as wordsOf } from "@beff/aula-core/text";
 
 import { captionTexts, delayNarration, formatSrtTime, srtText, subtitlesOf, type Subtitle } from "./srt.ts";
 
@@ -219,7 +219,7 @@ test("captionTexts gives the text and the words of the blocks of a narration of 
   let frame = 0;
   const cues = texts.map((text) => {
     const startFrame = frame;
-    const timed = words(text).map((word) => ({ text: word, startFrame: frame++ }));
+    const timed = wordsOf(text).map((word) => ({ text: word, startFrame: frame++ }));
     return { text, startFrame, speechStartFrame: startFrame, endFrame: frame, words: timed, sentences: [] };
   });
   const narration: Narration = { sampleRate: 10, endFrame: frame, cues };
