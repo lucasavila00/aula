@@ -169,30 +169,34 @@ test("the label of the seek bar names the place under the pointer: its chapter, 
 /** The texts of the parts of each row of `list`: its lead, its title and its trail. */
 const rowParts = (list: Element): string[][] =>
   [...list.querySelectorAll(".row")].map((row) =>
-    [".lead", ".title", ".trail"].flatMap((part) => {
+    [".lead", ".title", ".at", ".trail"].flatMap((part) => {
       const found = row.querySelector(part);
       return found ? [found.textContent] : [];
     }),
   );
 
-test("the chapters: a row for each, with its start, its title and its length, a tick for each but the first, and a click gives its start", () => {
+test("the chapters: a row for each, with its number (none on the title card), its title, its start and its length, a tick for each but the first, and a click gives its start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
   page.chapters([...CHAPTERS.slice(0, 3), { title: "Three", start: 35 }], 40);
   expect(rowParts(page.chapterList)).toEqual([
-    ["0:00", "Title", "0:10"],
-    ["0:10", "One", "0:10"],
-    ["0:20", "Two", "0:15"],
-    ["0:35", "Three", "0:05"],
+    ["", "Title", "0:00", "0:10"],
+    ["1.", "One", "0:10", "0:10"],
+    ["2.", "Two", "0:20", "0:15"],
+    ["3.", "Three", "0:35", "0:05"],
   ]);
   page.chapters(CHAPTERS, 40);
   const buttons = [...page.chapterList.querySelectorAll("button")];
   expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
     "0:00 Title",
-    "0:10 One",
-    "0:20 Two",
-    "0:30 Three",
+    "1. 0:10 One",
+    "2. 0:20 Two",
+    "3. 0:30 Three",
   ]);
+  // The current row keeps its number.
+  page.render(moment({ chapter: 2 }));
+  expect(buttons[2]?.getAttribute("aria-current")).toBe("true");
+  expect(buttons[2]?.querySelector(".lead")?.textContent).toBe("2.");
   expect([...page.ticks.querySelectorAll("span")].map((tick) => tick.style.left)).toEqual(["25%", "50%", "75%"]);
   buttons[2]?.click();
   expect(clicked).toEqual([20]);
