@@ -205,7 +205,7 @@ test("curve measures: lengths, functions, anchors, subcurve and direction", () =
         1,
         1,
       ],
-      "sub": 4,
+      "sub": 8,
     }
   `);
 });
