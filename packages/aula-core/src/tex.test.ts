@@ -73,7 +73,9 @@ test("TransformMatchingTex morphs the parts with the same LaTeX; the target take
   const a = m.MathTex("x", "+", "y");
   const b = m.MathTex("y", "=", "x").shift(m.UP);
   const left = b.submobjects[2]?.getCenter() ?? m.ORIGIN;
-  m.settle(m.TransformMatchingTex(a, b));
+  const match = m.TransformMatchingTex(a, b);
+  match.begin();
+  match.finish();
   const moved = a.submobjects[0]?.getCenter() ?? m.ORIGIN;
   expect(moved[0]).toBeCloseTo(left[0], 9);
   expect(moved[1]).toBeCloseTo(left[1], 9);

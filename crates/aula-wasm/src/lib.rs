@@ -1001,17 +1001,6 @@ impl Guest for Component {
     fn wait() -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::wait())
     }
-    fn settle(anims: Vec<AnimationBorrow<'_>>) -> Result<(), Diagnostic> {
-        run(|| {
-            let mut stage = aula_core::Stage::default();
-            for mut x in take_all("settle", &anims)? {
-                x.0.begin(&mut stage);
-                x.0.interpolate(1.0, &mut stage);
-                x.0.finish(&mut stage);
-            }
-            Ok(())
-        })
-    }
 
     fn constants() -> bindings::exports::aula::engine::engine::EngineConstants {
         mobject::constants()

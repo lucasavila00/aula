@@ -13,7 +13,7 @@ import {
   Mobject,
   ORIGIN,
   PI,
-  Polyline,
+  polyline,
   Tex,
   Text,
   UL,
@@ -163,7 +163,7 @@ export function Brace(mobject: Mobject, direction: Point = DOWN, opts: BraceOpti
   const targetWidth = turned.getCorner(DR)[0] - left[0];
   const linear = Math.max(0, (targetWidth * sharpness - MIN_WIDTH) / 2);
   const points = svgPoints(BRACE_PATH.replaceAll("{0}", String(linear)).replaceAll("{1}", String(-linear)));
-  const outline = Polyline([0, 0], [1, 0]).setPoints(points);
+  const outline = polyline([0, 0], [1, 0]).setPoints(points);
   const bottom = outline.getBottom();
   const tip = points.reduce(
     (best, p, i) => (norm(sub(p, bottom)) < norm(sub(points[best] ?? p, bottom)) ? i : best),

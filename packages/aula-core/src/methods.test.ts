@@ -20,7 +20,9 @@ const up = (d: m.Mobject, dt: number) => {
 test("TransformFromCopy leaves the source; MoveToTarget and Restore", () => {
   const source = m.Square({ sideLength: 1 });
   const target = m.Circle({ radius: 2 }).moveTo([3, 0]);
-  m.settle(m.TransformFromCopy(source, target));
+  const copy = m.TransformFromCopy(source, target);
+  copy.begin();
+  copy.finish();
   expect([source.width, target.width, target.getX()].map((x) => x.toFixed(3))).toMatchInlineSnapshot(`
     [
       "1.000",
@@ -33,14 +35,18 @@ test("TransformFromCopy leaves the source; MoveToTarget and Restore", () => {
   dot.saveState();
   dot.generateTarget();
   dot.target.shift(m.RIGHT).scale(2);
-  m.settle(m.MoveToTarget(dot));
+  const toTarget = m.MoveToTarget(dot);
+  toTarget.begin();
+  toTarget.finish();
   expect(round(dot.getCenter())).toMatchInlineSnapshot(`
     [
       1,
       0,
     ]
   `);
-  m.settle(m.Restore(dot));
+  const restore = m.Restore(dot);
+  restore.begin();
+  restore.finish();
   expect(round(dot.getCenter())).toMatchInlineSnapshot(`
     [
       0,
@@ -72,7 +78,9 @@ test("center, setX, setY, getCorner, getEdgeCenter and the Line getters", () => 
       -1,
     ]
   `);
-  m.settle(box.animate.center());
+  const center = box.animate.center();
+  center.begin();
+  center.finish();
   expect(round(box.getCenter())).toMatchInlineSnapshot(`
     [
       0,

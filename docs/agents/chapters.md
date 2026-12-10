@@ -94,7 +94,7 @@ Each `show` has its timing, also an open move and a hold. ``show`note` `` with n
 | `s.bringToFront(...mobjects)`, `s.bringToBack(...mobjects)` | Draws the objects over, or under, all the others, in their order. An object that is not on screen is added. `bringToFront` is the same as `add`, as in Manim. |
 | `s.wait(seconds)` | Holds the picture for one part of the move. Its Manim length is `seconds`, or 1 with no seconds. |
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. It is one part of the move, with a Manim length of 1. |
-| `s.canvas()` | Everything on screen except the docked heading, as one group. |
+| `s.getTopLevelMobjects()` | The objects on screen, except the docked heading, that no other object on screen holds. `m.VGroup(...s.getTopLevelMobjects())` is everything on screen as one group. |
 | `s.time` | The seconds since the chapter start. In a move, the clock of the move: the start of the move plus the Manim lengths of its parts so far. |
 | `s.warn(code, message, at)` | A kit finding on the picture: a warning with a stable `code` and a message that says the fix. `aula check` prints it. Assert on `code` in tests, never on `message`. Refer to [Kits](./kits.md#editorial-rules). |
 
@@ -294,7 +294,7 @@ The object of an updater on the real clock, and its members, are closed in a mov
 - An animation of it (`m.FadeOut(stream)`, or of a group that holds it) and an `s.fadeAll` that fades it are errors at the play: `s.play: this changes an object on the real clock in a move`. Keep it with `s.fadeAll({ keep })` when a fade of the canvas must leave it.
 - Both errors share the same fix: animate a `ValueTracker` that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.
 - `s.add` and `s.remove` of it work at each place in a move: it starts or stops on the next whole frame.
-- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another mobject gets the state of that mobject at the end of the move. A `ValueTracker` (or `ComplexValueTracker`) that the move changes is replayed frame by frame while real-clock updaters run, in every part of the move, also when the move animates other objects. A real-clock updater reads the value of the tracker at each output frame, and keeps its own trackers (such as a phase that only the real-clock updater changes).
+- A read of it from a group, from `s.getTopLevelMobjects()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another mobject gets the state of that mobject at the end of the move. A `ValueTracker` (or `ComplexValueTracker`) that the move changes is replayed frame by frame while real-clock updaters run, in every part of the move, also when the move animates other objects. A real-clock updater reads the value of the tracker at each output frame, and keeps its own trackers (such as a phase that only the real-clock updater changes).
 
 For continuous ambient motion (for example a flowing stream of dots), drive the phase from a real-clock `dt` updater on a `VGroup` of pooled dots, and animate `ValueTracker`s in moves for rate, density, or opacity:
 

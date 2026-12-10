@@ -21,7 +21,7 @@ import {
   Mobject,
   ORIGIN,
   PI,
-  Polyline,
+  polyline,
   RIGHT,
   SMALL_BUFF,
   TAU,
@@ -539,7 +539,7 @@ function curveThrough(point: (t: number) => Point, range: readonly [number, numb
   const ts = [...arange(range[0], range[1], range[2]), range[1]];
   const samples = ts.map(point).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
   if (samples.length < 2) return wrong("plot", "the function has fewer than two finite points in the range");
-  return Polyline(samples).setPointsSmoothly(samples);
+  return polyline(samples).setPointsSmoothly(samples);
 }
 
 /** The options of CoordinateSystem (Manim's keyword arguments). */
@@ -768,7 +768,7 @@ export abstract class CoordinateSystem extends Mobject {
     for (let i = 0; i + 3 < points.length; i += 4) {
       const x = xs[i / 4] ?? t[1];
       const value = axis === 0 ? x : graph.underlyingFunction(x);
-      const piece = Polyline(ORIGIN, ORIGIN).setPoints(points.slice(i, i + 4));
+      const piece = polyline(ORIGIN, ORIGIN).setPoints(points.slice(i, i + 4));
       graph.add(piece.setStroke(colorAt(value), { width }));
     }
     graph.setStroke({ opacity: 0 }).submobjects.forEach((p) => p.setStroke({ opacity: 1 }));
@@ -786,7 +786,7 @@ export abstract class CoordinateSystem extends Mobject {
     const segments = marchingSquares(func, [x0, x1], [y0, y1], side);
     const parts = joinSegments(segments).map((path) => {
       const pts = path.map(([x, y]) => this.c2p(x, y));
-      return Polyline(pts);
+      return polyline(pts);
     });
     return styled(VGroup(parts), style);
   }
@@ -1283,7 +1283,7 @@ export class AxesMobject extends CoordinateSystem {
     } = opts;
     if (xValues.length !== yValues.length) wrong("plotLineGraph", "xValues and yValues must have the same length");
     const vertices = xValues.map((x, i) => this.c2p(x, yValues[i] ?? 0));
-    const graph = styled(Polyline(vertices).setColor(lineColor), style);
+    const graph = styled(polyline(vertices).setColor(lineColor), style);
     const result = VDict([["line_graph", graph]]);
     if (addVertexDots)
       result.set("vertex_dots", VGroup(vertices.map((p) => Dot(p, { radius: vertexDotRadius, ...vertexDotStyle }))));

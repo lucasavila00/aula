@@ -297,10 +297,6 @@ impl GuestChapter for ChapterRes {
         self.row("fadeAll", |s| s.clear(&place(&at), &keep))
     }
 
-    fn canvas(&self) -> Result<Handle, Diagnostic> {
-        Ok(wrap(self.inner("canvas")?.canvas()))
-    }
-
     fn mobjects(&self) -> Result<Vec<Handle>, Diagnostic> {
         Ok(self.inner("mobjects")?.mobjects().into_iter().map(wrap).collect())
     }

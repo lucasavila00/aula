@@ -41,9 +41,9 @@ Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.su
 `mob.animate` chains the methods of a mobject that return the mobject. They change a copy, and the animation morphs `mob` into the copy:
 
 - Position: `shift`, `moveTo`, `nextTo`, `toEdge`, `toCorner`, `alignTo`, `alignOnBorder`, `shiftOntoScreen`, `center`, `setX`, `setY`, `setCoord`, `matchX`, `matchY`, `matchCoord`, `rotate`, `rotateAboutOrigin`, `flip`, `putStartAndEndOn`, `arrange`, `arrangeInGrid`, `spaceOutSubmobjects`, `applyFunctionToPosition`, `applyFunctionToSubmobjectPositions`.
-- Size: `scale`, `stretch`, `stretchAboutPoint`, `rescaleToFit`, `scaleToFitWidth`, `scaleToFitHeight`, `stretchToFitWidth`, `stretchToFitHeight`, `fitWidth`, `matchWidth`, `matchHeight`, `matchDimSize`, `replace`, `surround`.
+- Size: `scale`, `stretch`, `stretchAboutPoint`, `rescaleToFit`, `scaleToFitWidth`, `scaleToFitHeight`, `stretchToFitWidth`, `stretchToFitHeight`, `matchWidth`, `matchHeight`, `matchDimSize`, `replace`, `surround`.
 - Style: `setColor`, `setFill`, `setStroke`, `setOpacity`, `fade`, `fadeTo`, `matchColor`, `toOriginalColor`, `setColorByGradient`, `setSubmobjectColorsByGradient`, `setColorsByRadialGradient`, `setSubmobjectColorsByRadialGradient`, `interpolateColor`, `setZIndex`.
-- Shape: `become`, `becomePointsOf`, `matchPoints`, `applyFunction`, `applyMatrix`, `applyComplexFunction`, `applyPointsFunctionAboutPoint`, `reversePoints`, `repeat`, `pointwiseBecomePartial`, `interpolate`.
+- Shape: `become`, `matchPoints`, `applyFunction`, `applyMatrix`, `applyComplexFunction`, `applyPointsFunctionAboutPoint`, `reversePoints`, `repeat`, `pointwiseBecomePartial`, `interpolate`.
 - Children: `insert`, `addToBack`, `sort`, `shuffle`, `invert`, `addBackgroundRectangle`.
 
 There is no `setWidth` or `setHeight`: set `mob.width = 3` (Manim's setter, `scaleToFitWidth`), or use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
@@ -62,11 +62,13 @@ const steady = level.animate({ rateFunc: m.linear }).incrementValue(1);
 
 As in Manim, the animations of one `s.play` change their objects in order on each frame. When two of them change the same object, such as `group.animate` and `label.animate` of a member of `group`, the later one wins for it, and `aula check` gives a warning at the line of the play. Chain the methods on one `.animate`, play the animations in two plays, or animate the parts separately.
 
-`m.settle(...animations)` plays animations to their end at once, off stage. Use it to set up a state with the same code as a move. It is not in Manim.
+To set up a state with the same code as a move, call `begin()` and `finish()` of the animation, as in Manim: it goes to its end at once, off stage.
 
 ```ts
 const box = m.Square({ sideLength: 1 });
-m.settle(box.animate.moveTo([2, 0]));
+const move = box.animate.moveTo([2, 0]);
+move.begin();
+move.finish();
 ```
 
 ## Mobject methods
@@ -367,7 +369,7 @@ Write your own animation as in Manim: extend `m.Animation` and override `interpo
 ```ts
 class Spin extends m.Animation {
   override interpolateMobject(alpha: number) {
-    this.mobject?.becomePointsOf(this.startingMobject!).rotate(this.rateFunc(alpha) * m.PI);
+    this.mobject?.become(this.startingMobject!).rotate(this.rateFunc(alpha) * m.PI);
   }
 }
 const spin = new Spin(square, { runTime: 2 });
@@ -622,7 +624,6 @@ aula recognizes a value only by its tag. `isAulaVideo`, `isAulaSeries` and `isAu
 | Number helpers | `binarySearch`, `choose`, `clip`, `sigmoid` |
 | Space helpers | `rotateVector`, `rotationAboutZ`, `thickDiagonal`, `angleOfVector`, `angleBetweenVectors`, `normalize`, `compassDirections`, `regularVertices`, `complexToR3`, `R3ToComplex`, `complexFuncToR3Func`, `centerOfMass`, `midpoint`, `findIntersection`, `lineIntersection`, `getWindingNumber`, `shoelace`, `shoelaceDirection`, `cross2d`, `perpendicularBisector` |
 | Debug helpers | `indexLabels`, `printFamily` |
-| Not in Manim | `Polyline`, `settle` |
 
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
 
@@ -634,8 +635,8 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 | --- | --- | --- | --- | --- |
 | Depth of nested groups | 500 | `m.VGroup(...)` and `add` | `this VGroup is nested 501 levels deep; the limit is 500` | Add the objects to one group as a flat list; do not put the group in a new group at each step of a loop. |
 | Depth of nested animations | 100 | `m.AnimationGroup`, `m.Succession`, `m.LaggedStart` | `these animations are nested 101 levels deep; the limit is 100` | Give the animations to one `Succession` or one `AnimationGroup` as a flat list. |
-| Curves of one object | 100 000 | `m.Polyline`, `m.Polygon`, `setPoints`, `setPointsSmoothly` | `this Polyline has 100 001 curves; the limit is 100 000` | Draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show. |
-| Shapes in one frame | 20 000 (the chapter card and the docked heading do not count) | the `s.play`, `s.wait` or `s.fadeAll` that shows them | `this move shows 20 001 shapes at one time; the limit is 20 000` | Draw many small marks as one object: one `Polyline`, or one path with many parts. |
+| Curves of one object | 100 000 | `m.Polygon`, `setPoints`, `setPointsAsCorners`, `setPointsSmoothly` | `this VMobject has 100 001 curves; the limit is 100 000` | Draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show. |
+| Shapes in one frame | 20 000 (the chapter card and the docked heading do not count) | the `s.play`, `s.wait` or `s.fadeAll` that shows them | `this move shows 20 001 shapes at one time; the limit is 20 000` | Draw many small marks as one object: one path (`m.VMobject().setPointsAsCorners(points)`), or one path with many parts. |
 | Tokens of one narration text | 4 096 (words and marks, as the tagger splits them) | the `paragraph` (its longest `say` is named too), the `heading` or the title | `this paragraph is too long to narrate: "It starts here, word word word word word…" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time` | Split the paragraph into shorter ones: each paragraph is one narration cue. Make a heading or a title shorter. |
 | Recording of one chapter | 1 GiB of outlines | the `s.play`, `s.wait` or `s.fadeAll` that goes over | `the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of 1 200 frames` | Use fewer objects or fewer points in this move, or make the move shorter. A move that only shifts, scales or fades an object stores no outline for each frame. |
 
@@ -668,7 +669,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **`Arc.getArcCenter`** prints no warning when it gives the origin.
 - **`tip.length`** of a tip is the length of its vector, as in Manim. It is not the number of submobjects.
 - **`BackgroundRectangle.setStyle(fillOpacity)`** takes only the fill opacity, as Manim uses it.
-- **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
+- **Names that are not in Manim** are in [their own table](#names-that-are-not-in-manim).
 - **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
 - **`m.Mobject`** is the class of every node and also a function: `m.Mobject()` is an empty Mobject. Every Mobject is also a Manim `VMobject`, with its methods. `m.VMobject()` is an empty Mobject with the `VMobject` options.
@@ -692,6 +693,27 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **`Add(a, b)`** adds the mobjects as one group. `AddTextWordByWord` shows the parts of the text (the submobjects) one after another.
 - **The parameter `function`** of `ApplyFunction`, `ApplyPointwiseFunction`, `ApplyPointwiseFunctionToCenter`, `ApplyComplexFunction` and `PhaseFlow` is `func`: JavaScript reserves the word. It is the same positional argument.
 - **`Unwrite(mob, { reverse: false })`** removes the mobject at the end, as with `reverse: true`. In Manim, it stays on the scene with no points.
+
+## Names that are not in Manim
+
+The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapter also uses the chapter format (`AulaChapter`, `paragraph`, `say`, `show`, `embed`, `pronounce`, `asset`), which is not on `m` ([Chapters](./chapters.md#the-calls)). The names of this table are on `m`, on a mobject or on `s`, and are not in Manim CE on purpose. A test (`packages/aula-core/src/manim-ce.test.ts`) reads the names from the types of `m` and fails when a name is neither in Manim CE (`manim-ce.json`) nor in this table. A key is a name of `m` (`theme`), a member of every mobject (`Mobject.left`), a member of one class (`VDict.get`) or a member of the scene (`Scene.fadeAll`). A class that a Manim name makes (`CircleMobject`, which `m.Circle` returns) counts as that Manim name.
+
+| aula names | Reason |
+| --- | --- |
+| `card`, `chapterCard`, `dockedHeading`, `NUMBER_GAP`, `theme` | The presentation of every video: the chapter card, the docked heading and the theme ([Kits](./kits.md#replace-the-card)). |
+| `Scene.fadeAll` | The usual end of a section: fades everything except the docked heading ([Differences from Manim CE](#differences-from-manim-ce)). |
+| `Scene.warn`, `Scene.warnings` | The findings of a kit on the picture ([Kits](./kits.md#editorial-rules)). |
+| `Mobject.left`, `Mobject.right`, `Mobject.top`, `Mobject.bottom`, `Mobject.bounds` | The edges as numbers. They give what `getLeft()[0]`, `getTop()[1]` and `getCorner` give, and stay ([Known issues](./known-issues.md), #1129). |
+| `FRAME_WIDTH`, `FRAME_HEIGHT` | Manim's `config.frame_width` and `config.frame_height`. aula has no `config`. |
+| `easeInSine`, `easeOutSine`, `easeInOutSine`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`, `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeInQuart`, `easeOutQuart`, `easeInOutQuart`, `easeInQuint`, `easeOutQuint`, `easeInOutQuint`, `easeInExpo`, `easeOutExpo`, `easeInOutExpo`, `easeInCirc`, `easeOutCirc`, `easeInOutCirc`, `easeInBack`, `easeOutBack`, `easeInOutBack`, `easeInElastic`, `easeOutElastic`, `easeInOutElastic`, `easeInBounce`, `easeOutBounce`, `easeInOutBounce` | Manim's `rate_functions.ease_in_sine` and the other ease functions, which `from manim import *` does not import. |
+| `add`, `sub`, `mul`, `norm`, `lerp` | NumPy's `+`, `-`, `*` and `np.linalg.norm` on points: JavaScript has no operators on arrays. `lerp(a, b, t)` is `interpolate(a, b, t)` for two points. |
+| `Image` | The picture of an image file or an SVG file ([Images](#images)). Manim's `ImageMobject` is out of scope. |
+| `PlotMobject` | The class of what `plot` makes (Manim's `ParametricFunction` with `underlying_function`). |
+| `Mobject.getPoints` | Manim's `points` attribute: the points are in the engine, so a method reads them. |
+| `Mobject.id`, `Mobject.contains`, `Mobject.hasUpdaters` | Python's `id(mob)`, `x in mob.get_family()` and `bool(mob.updaters)`. |
+| `VDict.get`, `VDict.has` | Python's `vdict[key]` and `key in vdict`. `Graph` and `DiGraph` have `get` for `graph[vertex]`. |
+| `MathTex.getPartsByTex`, `MathTex.indexOfPartByTex` | All the parts that match, and the index of the first: Manim CE has `getPartByTex` and `indexOfPart`. |
+| `NumberLine.createLabelTex`, `BarChart.createBar`, `BarChart.addBars`, `Graph.init`, `ArrowVectorField.setUp` | Manim's private `_create_label_tex`, `_create_bar`, `_add_bars`, `GenericGraph.__init__` and `VectorField.__init__` steps. JavaScript has no private methods that the other classes of `m` can call. |
 
 ## Out of scope
 

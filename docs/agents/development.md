@@ -351,13 +351,13 @@ Each case makes a video at a size `n` and a length `t`: the seconds of the cue o
 
 | Case | What it builds | n: ×1, ×2, ×4 | t (s): ×1, ×2, ×4 | Memory order in n / in t | Outcome |
 | --- | --- | --- | --- | --- | --- |
-| `lines-to-path` | A `VGroup` of n `Line`s. `ReplacementTransform` into one `Polyline` of 600 points during `t`. Then a second `Transform` of the same group into a column of n ticks. (#861, chapter 02) | 300, 600, 1 200 | 5.5, 11, 22 | 1 / 0 | (a) |
-| `lines-to-long-path` | 300 `Line`s. `ReplacementTransform` into one `Polyline` of n points. | 600, 1 200, 2 400 | 5.5, 11, 22 | 1 / 0 | (a) |
+| `lines-to-path` | A `VGroup` of n `Line`s. `ReplacementTransform` into one path of 600 points (`setPointsAsCorners`) during `t`. Then a second `Transform` of the same group into a column of n ticks. (#861, chapter 02) | 300, 600, 1 200 | 5.5, 11, 22 | 1 / 0 | (a) |
+| `lines-to-long-path` | 300 `Line`s. `ReplacementTransform` into one path of n points (`setPointsAsCorners`). | 600, 1 200, 2 400 | 5.5, 11, 22 | 1 / 0 | (a) |
 | `group-to-group` | 2n short `Line`s. `ReplacementTransform` into n `Line`s, with `LaggedStart`. (#861: 514 to 257) | 250, 500, 1 000 | 3, 6, 12 | 1 / 0 | (a) |
 | `bins-as-lines` | n separate `Line`s (the bins of a frame) fade in, then all change their length 4 times with `animate`. (#861, chapter 08) | 300, 600, 1 200 | 4, 8, 16 | 1 / 0 | (a) |
 | `dots-grid` | A grid of n `Dot`s. `LaggedStart` of `FadeIn`, then the group moves and scales during `t`, then `FadeOut`. | 5 000, 10 000, 20 000 | 5, 10, 20 | 1 / 0 | (b) shapes in a frame |
 | `axes-bars` | `Axes` with n ticks and n labels, and a `BarChart` of n bars. The bars grow to new values 3 times. | 100, 200, 400 | 3, 6, 12 | 1 / 0 | (a) |
-| `waveform` | One `Polyline` of n points. `Create` during `t`. `Transform` into a second waveform of n points. A `Dot` does `MoveAlongPath`. | 25 000, 50 000, 100 000 | 5, 10, 20 | 1 / 0 | (b) curves of an object |
+| `waveform` | One path of n points (`setPointsAsCorners`). `Create` during `t`. `Transform` into a second waveform of n points. A `Dot` does `MoveAlongPath`. | 25 000, 50 000, 100 000 | 5, 10, 20 | 1 / 0 | (b) curves of an object |
 | `text-to-text` | A text of n glyphs (a `Paragraph` of lines of 40). `Write`, then `Transform` into another text of n glyphs, then `TransformMatchingShapes` back. | 500, 1 000, 2 000 | 2, 4, 8 | 1 / 0 | (a) |
 | `long-text` | A text of n words (one `Text` for each word, in lines of 20). `Write`, then the colour of one word changes at each spoken word. | 250, 500, 1 000 | none | 1 | (a) |
 | `big-table` | A `Table` of n rows and 8 columns (text, and `MathTex` in one column). The rows come in with `LaggedStart`. A frame moves from row to row. | 25, 50, 100 | none | 1 | (a) |

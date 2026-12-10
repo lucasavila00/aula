@@ -134,7 +134,12 @@ test("plot points stay on the smooth spline", () => {
 
 test("alignPoints and insertCurves match the engine insert", () => {
   const a = m.Line([0, 0], [1, 0]);
-  const b = m.Polyline([0, 1], [1, 1], [2, 1], [3, 1]);
+  const b = m.VMobject().setPointsAsCorners([
+    [0, 1],
+    [1, 1],
+    [2, 1],
+    [3, 1],
+  ]);
   const beforeA = a.getNumCurves();
   const beforeB = b.getNumCurves();
   expect(beforeA).toBe(1);

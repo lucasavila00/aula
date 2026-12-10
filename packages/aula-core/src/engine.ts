@@ -547,7 +547,7 @@ let redrawing: Mobject[] | undefined;
  * each wrapper that `make` made: it leaves `wrappers`, and its handle is dropped. A chapter
  * runs in one JS job, and a `WeakRef` keeps its target alive to the end of the job, so without
  * this each frame of a redraw keeps its objects (and the arguments of their handles, such as the
- * points of a `Polyline`) to the end of the chapter (#885). */
+ * points of a path) to the end of the chapter (#885). */
 function redraw(make: () => Mobject): void {
   const outer = redrawing;
   const made: Mobject[] = [];
@@ -1162,11 +1162,6 @@ class MobjectClass {
     raw(this).scaleToFitHeight(height);
     return this;
   }
-  /** Shrinks (never grows) to at most `width`. */
-  fitWidth(width: number): this {
-    raw(this).fitWidth(width);
-    return this;
-  }
   /** Rotates counter-clockwise by `angle` about `aboutPoint` or the critical point
    * `aboutEdge` (the center by default). */
   rotate(angle: number, opts: AboutOptions = {}): this {
@@ -1717,11 +1712,6 @@ class MobjectClass {
   }
 
   // copies
-  /** Takes the points and styles of `other`'s family, member by member (same tree shape). */
-  becomePointsOf(other: Mobject): this {
-    raw(this).becomePointsOf(raw(other));
-    return this;
-  }
   /** Becomes a copy of `mobject`: points, styles, children, kind and flags. `matchHeight`,
    * `matchWidth` and `stretch` first fit the copy to this size, and `matchCenter` moves it
    * here (Manim `become`). */
@@ -2456,7 +2446,7 @@ function familiesZipped(list: readonly Mobject[]): Mobject[][] {
  *
  *   class Spin extends m.Animation {
  *     interpolateMobject(alpha: number) {
- *       this.mobject?.becomePointsOf(this.startingMobject!).rotate(this.rateFunc(alpha) * m.TAU);
+ *       this.mobject?.become(this.startingMobject!).rotate(this.rateFunc(alpha) * m.TAU);
  *     }
  *   }
  *   s.play(new Spin(square, { runTime: 2 }));
@@ -3453,7 +3443,7 @@ export function VMobject(opts: VMobjectOptions = {}): Mobject {
   if (nPointsPerCubicCurve !== 4) {
     wrong("VMobject", `nPointsPerCubicCurve must be 4; got ${String(nPointsPerCubicCurve)}`, "aula draws cubic curves");
   }
-  const mob = shape(() => engine.vGroup([]), style);
+  const mob = shape(() => engine.polyline([]), style);
   if (jointType !== undefined) mob.jointType = jointType;
   if (capStyle !== undefined) mob.setCapStyle(capStyle);
   mob.closeNewPoints = closeNewPoints;
@@ -3479,8 +3469,9 @@ export function flatPoints(items: readonly Points[]): Point[] {
   return out;
 }
 
-/** An open polyline through `points` (not in Manim): `Polyline(...points, opts)`. */
-export function Polyline(...args: (Points | StyleOptions)[]): Mobject {
+/** An open polyline through `points`: the shapes of `m` use it. A chapter writes
+ * `m.VMobject().setPointsAsCorners(points)` (Manim). */
+export function polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
   return shape(() => engine.polyline(flatPoints(items)), style);
 }
@@ -4536,7 +4527,7 @@ export interface Heading {
   /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. */
   readonly end: number;
   /** Makes `mobjects` the chrome of the chapter: the card and the docked heading. `s.fadeAll`,
-   * `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave the chrome, and the reading
+   * `s.clear` and `s.getTopLevelMobjects()` leave the chrome, and the reading
    * checks skip it. The overlap checks see it as ordinary text. The camera of the camera mode does
    * not move it. Each call replaces the list. */
   chrome(...mobjects: Mobject[]): void;
@@ -4701,10 +4692,6 @@ export class Scene {
     const keep = mobjects([opts.keep ?? []]);
     this.#part();
     this.#raw.fadeAll(at, keep);
-  }
-  /** Everything on screen except the docked heading, as one group. */
-  canvas(): Mobject {
-    return wrap(this.#raw.canvas());
   }
   /** A kit finding on the picture: a warning with stable `code` and `message`, at the calling
    * line or at `at`. `aula check` reports it. Assert on `code` in tests, never on `message`. */

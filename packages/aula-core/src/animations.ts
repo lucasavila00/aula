@@ -1725,7 +1725,7 @@ class RotatingAnimation extends Animation {
     const m = this.mobject;
     const start = this.startingMobject;
     if (m === undefined || start === undefined) return;
-    m.becomePointsOf(start);
+    m.become(start);
     m.rotate(this.rateFunc(alpha) * this.angle, { aboutPoint: aboutOf(m, this.about) });
   }
 }
@@ -1999,11 +1999,6 @@ export function Add(...args: (Mobject | AnimationOptions)[]): Animation {
   const first = items[0];
   const mob = items.length === 1 && first !== undefined ? first : VGroup(items);
   return new Animation(mob, { runTime: 0, introducer: true, ...o });
-}
-
-/** Plays animations to their end at once, off stage (not in Manim). */
-export function settle(...items: Animations[]): void {
-  engine.settle(animations("settle", items));
 }
 
 // --- matching parts -------------------------------------------------------------------

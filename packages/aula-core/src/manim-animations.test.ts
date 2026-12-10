@@ -213,7 +213,7 @@ test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)",
     const cursor = m.Rectangle({ width: 0.05, height: 0.4, color: m.WHITE });
     s.add(text, cursor);
     s.play(m.UntypeWithCursor(text, cursor));
-    const stage = s.canvas().getFamily();
+    const stage = s.getMobjectFamilyMembers();
     log(
       `text ${String(stage.includes(text))}, cursor ${String(stage.includes(cursor))}, fill ${fix(cursor.getFillOpacity())}, stroke ${fix(cursor.getStrokeOpacity())}`,
     );
@@ -229,7 +229,7 @@ test("creation and text animations show the parts as in Manim CE", () => {
     s.play(anim);
     log(`AddTextLetterByLetter: ${word.submobjects.map((l) => fix(l.getFillOpacity())).join(" ")}`);
     s.play(m.RemoveTextLetterByLetter(word));
-    log(`RemoveTextLetterByLetter: on stage ${String(s.canvas().getFamily().includes(word))}`);
+    log(`RemoveTextLetterByLetter: on stage ${String(s.getMobjectFamilyMembers().includes(word))}`);
     const typed = m.Text("type");
     const cursor = m.Rectangle({ width: 0.05, height: 0.5 });
     s.play(m.TypeWithCursor(typed, cursor));
@@ -245,16 +245,16 @@ test("creation and text animations show the parts as in Manim CE", () => {
     log(`DrawBorderThenFill ends with the own style: ${box.getStrokeColor()} ${fix(box.getStrokeWidth())}`);
     s.play(m.Write(m.Text("gone"), { reverse: true }));
     s.play(m.Uncreate(box, { reverseRateFunction: false }));
-    log(`Write(reverse) and Uncreate remove: ${String(s.canvas().getFamily().includes(box))}`);
+    log(`Write(reverse) and Uncreate remove: ${String(s.getMobjectFamilyMembers().includes(box))}`);
     const flash = m.Line();
     s.play(m.ShowPassingFlash(flash, { timeWidth: 0.5 }));
     log(
-      `ShowPassingFlash restores the path: ${fix(flash.getLength())}, on stage ${String(s.canvas().getFamily().includes(flash))}`,
+      `ShowPassingFlash restores the path: ${fix(flash.getLength())}, on stage ${String(s.getMobjectFamilyMembers().includes(flash))}`,
     );
     const spun = m.Square();
     const added = m.Dot([3, 3]);
     s.play(m.SpinInFromNothing(spun, { pointColor: "#00FF00" }), m.Add(added));
-    const stage = s.canvas().getFamily();
+    const stage = s.getMobjectFamilyMembers();
     log(
       `SpinInFromNothing and Add: on stage ${String(stage.includes(spun))} ${String(stage.includes(added))}, width ${fix(spun.width)}`,
     );
@@ -409,7 +409,7 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
     override interpolateMobject(alpha: number): void {
       const start = this.startingMobject;
       if (start === undefined) return;
-      this.mobject?.becomePointsOf(start).rotate(this.rateFunc(alpha) * m.PI);
+      this.mobject?.become(start).rotate(this.rateFunc(alpha) * m.PI);
     }
   }
   class Double extends m.TransformAnimation {

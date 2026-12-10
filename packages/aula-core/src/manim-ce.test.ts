@@ -1,8 +1,10 @@
 // `m` covers Manim CE's 2D API. manim-ce.json lists every public class, function, constant and
 // option of Manim CE, with its CE signature (scripts/manim-ce.py makes it from the CE source).
 // Each name must be in `m`, with its options and members, or in the out-of-scope table of
-// docs/agents/api.md. The TypeScript compiler reads the types of `m`: an option is a parameter
-// name or a property of the last parameter, and a member is a property of the instance type.
+// docs/agents/api.md. The other way, each name of `m`, of a mobject and of the scene is a CE name or
+// in the table "Names that are not in Manim" of api.md. The TypeScript compiler reads the types of
+// `m`: an option is a parameter name or a property of the last parameter, and a member is a
+// property of the instance type.
 import { readFileSync } from "node:fs";
 
 import ts from "typescript";
@@ -16,6 +18,8 @@ interface Entry {
   signature: string;
   options?: string[];
   members?: Entry[];
+  bases?: string[];
+  attributes?: string[];
 }
 
 const here = new URL(".", import.meta.url);
@@ -143,4 +147,114 @@ test("every out-of-scope key names a CE name", () => {
     }
   }
   expect([...outOfScope()].filter((k) => !keys.has(k))).toEqual([]);
+});
+
+// The other way: each name of `m`, of a mobject and of the scene `s` is a Manim CE name, or is in
+// the table "Names that are not in Manim" of api.md, with its reason. The names come from the
+// types of `m`: the value exports of manim.ts and the public properties of the instance types.
+
+/** The keys of the table "Names that are not in Manim" of api.md. */
+function aulaOnly(): Set<string> {
+  const section = api.split("\n## Names that are not in Manim\n")[1]?.split("\n## ")[0] ?? "";
+  const keys = new Set<string>();
+  for (const line of section.split("\n")) {
+    const first = /^\| (.+?) \| .+ \|$/.exec(line)?.[1];
+    if (first === undefined || first === "aula names" || first.startsWith("---")) continue;
+    for (const k of first.matchAll(/`([^`]+)`/g)) keys.add(k[1] ?? "");
+  }
+  return keys;
+}
+
+const byName = new Map(list.names.map((e) => [e.name, e]));
+
+/** The CE member and attribute names of class `name` and of its CE base classes. */
+function ceMembers(name: string, seen = new Set<string>()): Set<string> {
+  const out = new Set<string>();
+  const e = byName.get(name);
+  if (e === undefined || seen.has(name)) return out;
+  seen.add(name);
+  for (const member of e.members ?? []) out.add(member.name);
+  for (const a of e.attributes ?? []) out.add(a);
+  for (const base of e.bases ?? []) for (const n of ceMembers(base, seen)) out.add(n);
+  return out;
+}
+
+/** The public property names of an instance type: no `#` field, no private or protected member,
+ * no symbol. */
+function publicProperties(t: ts.Type): string[] {
+  return t
+    .getProperties()
+    .filter((p) => !p.name.startsWith("__") && !p.name.startsWith("#"))
+    .filter((p) => {
+      const d = p.valueDeclaration ?? p.declarations?.[0];
+      const flags = d === undefined ? 0 : ts.getCombinedModifierFlags(d);
+      return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) === 0;
+    })
+    .map((p) => p.name);
+}
+
+/** The instance type of the value export `name` of `m`. */
+function instanceOf(name: string): ts.Type | undefined {
+  const symbol = exported.get(name);
+  return symbol === undefined ? undefined : instances(typeOf(symbol))[0];
+}
+
+/** The names of `m`, of a mobject and of `s` that are not CE names. Each is the list of the
+ * keys that name it: a member that several classes share is one name, and a key of the table
+ * names one of these classes. A value export of `m` that is the class of what a CE name of `m`
+ * makes (`m.Circle` makes a `CircleMobject`) counts as that CE name. */
+function notManim(): string[][] {
+  const out: string[][] = [];
+  const made = new Set(
+    [...exported.keys()]
+      .filter((n) => byName.has(n))
+      .flatMap((n) => {
+        const symbol = exported.get(n);
+        return symbol === undefined ? [] : instances(typeOf(symbol)).map((t) => t.getSymbol());
+      }),
+  );
+  for (const [name, symbol] of exported) {
+    const s = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    if (!(s.flags & ts.SymbolFlags.Value) || byName.has(name)) continue;
+    const own = s.flags & ts.SymbolFlags.Class ? instanceOf(name)?.getSymbol() : undefined;
+    if (own === undefined || !made.has(own)) out.push([name]);
+  }
+  const mobject = instanceOf("Mobject");
+  if (mobject === undefined) return [["Mobject"]];
+  // The CE classes of `m` that make a mobject. A member of one is a Manim name of a mobject:
+  // every aula mobject is also a VMobject, with its methods.
+  const classes = [...exported.keys()].filter((n) => {
+    const t = instanceOf(n);
+    return byName.get(n)?.kind === "class" && t !== undefined && checker.isTypeAssignableTo(t, mobject);
+  });
+  const ce = new Set(classes.flatMap((n) => [...ceMembers(n)]));
+  const base = new Set(publicProperties(mobject));
+  for (const p of base) if (!ce.has(p)) out.push([`Mobject.${p}`]);
+  const holders = new Map<string, string[]>();
+  for (const name of classes) {
+    const t = instanceOf(name);
+    if (t === undefined || name === "Mobject") continue;
+    for (const p of publicProperties(t)) {
+      if (!base.has(p) && !ce.has(p)) holders.set(p, [...(holders.get(p) ?? []), `${name}.${p}`]);
+    }
+  }
+  out.push(...holders.values());
+  const scene = instanceOf("Scene");
+  const ceScene = ceMembers("Scene");
+  for (const p of scene === undefined ? [] : publicProperties(scene)) if (!ceScene.has(p)) out.push([`Scene.${p}`]);
+  return out;
+}
+
+test("every name of m, of a mobject and of the scene is a Manim CE name or in the aula-only table of api.md", () => {
+  const allowed = aulaOnly();
+  expect(
+    notManim()
+      .filter((keys) => !keys.some((k) => allowed.has(k)))
+      .map((keys) => keys[0]),
+  ).toEqual([]);
+});
+
+test("every key of the aula-only table names a name that is not in Manim CE", () => {
+  const names = new Set(notManim().flat());
+  expect([...aulaOnly()].filter((k) => !names.has(k))).toEqual([]);
 });

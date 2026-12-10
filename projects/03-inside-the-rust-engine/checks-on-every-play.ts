@@ -268,7 +268,8 @@ export default AulaChapter({
       show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag``40%`((s) => {
         s.play(m.FadeIn(tag, { shift: m.mul(m.RIGHT, 0.3) }));
         blame = m
-          .Polyline([
+          .VMobject()
+          .setPointsAsCorners([
             [shown.left() + 0.1, shown.bottom()],
             [shown.left() + 0.1, -2.65],
             [tag.getCenter()[0], -2.65],

@@ -281,6 +281,17 @@
      "signature": "set_default(**kwargs)",
      "options": []
     }
+   ],
+   "attributes": [
+    "rateFunc",
+    "reverseRateFunction",
+    "name",
+    "remover",
+    "introducer",
+    "suspendMobjectUpdating",
+    "lagRatio",
+    "startingMobject",
+    "mobject"
    ]
   },
   {
@@ -340,6 +351,11 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "duration",
+    "stopCondition",
+    "isStaticWait"
    ]
   },
   {
@@ -396,7 +412,8 @@
       "alpha"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "overrideAnimation",
@@ -448,6 +465,17 @@
       "b"
      ]
     }
+   ],
+   "attributes": [
+    "colors",
+    "maxStrokeWidth",
+    "cycleRate",
+    "backAndForth",
+    "drawRateFunc",
+    "fadeRateFunc",
+    "vmobject",
+    "boundaryCopies",
+    "totalTime"
    ]
   },
   {
@@ -476,6 +504,11 @@
       "dt"
      ]
     }
+   ],
+   "attributes": [
+    "tracedPointFunc",
+    "dissipatingTime",
+    "time"
    ]
   },
   {
@@ -558,6 +591,17 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "animations",
+    "rateFunc",
+    "runTime",
+    "group",
+    "animGroupTime",
+    "maxEndTime",
+    "animsWithTimings",
+    "animsBegun",
+    "animsFinished"
    ]
   },
   {
@@ -621,6 +665,13 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "scene",
+    "activeIndex",
+    "activeAnimation",
+    "activeStartTime",
+    "activeEndTime"
    ]
   },
   {
@@ -635,7 +686,8 @@
    "options": [
     "lagRatio"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "LaggedStartMap",
@@ -653,7 +705,8 @@
     "runTime",
     "lagRatio"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Create",
@@ -669,7 +722,8 @@
     "lagRatio",
     "introducer"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Uncreate",
@@ -685,7 +739,8 @@
     "reverseRateFunction",
     "remover"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "DrawBorderThenFill",
@@ -747,6 +802,11 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "strokeWidth",
+    "strokeColor",
+    "outline"
    ]
   },
   {
@@ -785,6 +845,9 @@
      "signature": "finish()",
      "options": []
     }
+   ],
+   "attributes": [
+    "reverse"
    ]
   },
   {
@@ -801,7 +864,8 @@
     "rateFunc",
     "reverse"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ShowPartial",
@@ -827,7 +891,8 @@
       "alpha"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ShowIncreasingSubsets",
@@ -863,6 +928,10 @@
       "index"
      ]
     }
+   ],
+   "attributes": [
+    "allSubmobs",
+    "intFunc"
    ]
   },
   {
@@ -889,6 +958,12 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "shapes",
+    "scaleFactor",
+    "shapeCenter",
+    "fadeInFraction"
    ]
   },
   {
@@ -910,7 +985,10 @@
     "reverseRateFunction",
     "introducer"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "timePerChar"
+   ]
   },
   {
    "name": "RemoveTextLetterByLetter",
@@ -932,7 +1010,8 @@
     "introducer",
     "remover"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ShowSubmobjectsOneByOne",
@@ -957,7 +1036,8 @@
       "index"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "AddTextWordByWord",
@@ -973,7 +1053,10 @@
     "runTime",
     "timePerChar"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "timePerChar"
+   ]
   },
   {
    "name": "TypeWithCursor",
@@ -1027,6 +1110,13 @@
       "index"
      ]
     }
+   ],
+   "attributes": [
+    "cursor",
+    "buff",
+    "keepCursorY",
+    "leaveCursorOn",
+    "yCursor"
    ]
   },
   {
@@ -1046,7 +1136,8 @@
     "introducer",
     "remover"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "FadeOut",
@@ -1075,6 +1166,11 @@
       "scene"
      ]
     }
+   ],
+   "attributes": [
+    "pointTarget",
+    "shiftVector",
+    "scaleFactor"
    ]
   },
   {
@@ -1102,6 +1198,11 @@
      "signature": "create_starting_mobject()",
      "options": []
     }
+   ],
+   "attributes": [
+    "pointTarget",
+    "shiftVector",
+    "scaleFactor"
    ]
   },
   {
@@ -1133,6 +1234,10 @@
      "signature": "create_starting_mobject()",
      "options": []
     }
+   ],
+   "attributes": [
+    "point",
+    "pointColor"
    ]
   },
   {
@@ -1148,7 +1253,8 @@
     "mobject",
     "pointColor"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "GrowFromEdge",
@@ -1164,7 +1270,8 @@
     "edge",
     "pointColor"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "GrowArrow",
@@ -1187,7 +1294,8 @@
      "signature": "create_starting_mobject()",
      "options": []
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "SpinInFromNothing",
@@ -1203,7 +1311,10 @@
     "angle",
     "pointColor"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "angle"
+   ]
   },
   {
    "name": "FocusOn",
@@ -1228,6 +1339,11 @@
      "signature": "create_target()",
      "options": []
     }
+   ],
+   "attributes": [
+    "focusPoint",
+    "color",
+    "opacity"
    ]
   },
   {
@@ -1253,6 +1369,10 @@
      "signature": "create_target()",
      "options": []
     }
+   ],
+   "attributes": [
+    "color",
+    "scaleFactor"
    ]
   },
   {
@@ -1289,6 +1409,18 @@
      "signature": "create_line_anims()",
      "options": []
     }
+   ],
+   "attributes": [
+    "color",
+    "lineLength",
+    "numLines",
+    "flashRadius",
+    "lineStrokeWidth",
+    "runTime",
+    "timeWidth",
+    "animationConfig",
+    "lines",
+    "point"
    ]
   },
   {
@@ -1314,6 +1446,9 @@
       "scene"
      ]
     }
+   ],
+   "attributes": [
+    "timeWidth"
    ]
   },
   {
@@ -1331,7 +1466,12 @@
     "timeWidth",
     "remover"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "nSegments",
+    "timeWidth",
+    "remover"
+   ]
   },
   {
    "name": "ApplyWave",
@@ -1351,7 +1491,8 @@
     "ripples",
     "runTime"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Circumscribe",
@@ -1373,7 +1514,8 @@
     "runTime",
     "strokeWidth"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Wiggle",
@@ -1419,6 +1561,13 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "scaleValue",
+    "rotationAngle",
+    "nWiggles",
+    "scaleAboutPoint",
+    "rotateAboutPoint"
    ]
   },
   {
@@ -1437,7 +1586,8 @@
     "blinks",
     "hideAtEnd"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Homotopy",
@@ -1475,6 +1625,10 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "homotopy",
+    "applyFunctionKwargs"
    ]
   },
   {
@@ -1499,7 +1653,8 @@
       "alpha"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ComplexHomotopy",
@@ -1514,7 +1669,8 @@
     "complexHomotopy",
     "mobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "PhaseFlow",
@@ -1542,6 +1698,11 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "virtualTime",
+    "function",
+    "lastAlpha"
    ]
   },
   {
@@ -1568,6 +1729,9 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "path"
    ]
   },
   {
@@ -1603,6 +1767,9 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "numberUpdateFunc"
    ]
   },
   {
@@ -1618,7 +1785,8 @@
     "decimalMob",
     "targetNumber"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Rotating",
@@ -1648,6 +1816,12 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "angle",
+    "axis",
+    "aboutPoint",
+    "aboutEdge"
    ]
   },
   {
@@ -1674,6 +1848,12 @@
      "signature": "create_target()",
      "options": []
     }
+   ],
+   "attributes": [
+    "angle",
+    "axis",
+    "aboutEdge",
+    "aboutPoint"
    ]
   },
   {
@@ -1696,7 +1876,14 @@
     "lagRatio",
     "runTime"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "focalPoint",
+    "nMobs",
+    "initialOpacity",
+    "finalOpacity",
+    "initialWidth"
+   ]
   },
   {
    "name": "ChangeSpeed",
@@ -1783,6 +1970,19 @@
       "scene"
      ]
     }
+   ],
+   "attributes": [
+    "dt",
+    "isChangingDt",
+    "affectsSpeedUpdaters",
+    "rateFunc",
+    "speedModifier",
+    "fInv1",
+    "speedinfo",
+    "functions",
+    "conditions",
+    "anim",
+    "t"
    ]
   },
   {
@@ -1867,6 +2067,13 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "pathArcAxis",
+    "pathArcCenters",
+    "replaceMobjectWithTargetInScene",
+    "targetMobject",
+    "targetCopy"
    ]
   },
   {
@@ -1882,7 +2089,8 @@
     "mobject",
     "targetMobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "TransformFromCopy",
@@ -1907,7 +2115,8 @@
       "alpha"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ClockwiseTransform",
@@ -1923,7 +2132,8 @@
     "targetMobject",
     "pathArc"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "CounterclockwiseTransform",
@@ -1939,7 +2149,8 @@
     "targetMobject",
     "pathArc"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "MoveToTarget",
@@ -1963,7 +2174,8 @@
       "mobject"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ApplyMethod",
@@ -1994,6 +2206,10 @@
      "signature": "create_target()",
      "options": []
     }
+   ],
+   "attributes": [
+    "method",
+    "methodArgs"
    ]
   },
   {
@@ -2010,7 +2226,8 @@
     "mobject",
     "runTime"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ApplyPointwiseFunctionToCenter",
@@ -2033,6 +2250,10 @@
      "signature": "begin()",
      "options": []
     }
+   ],
+   "attributes": [
+    "function",
+    "methodArgs"
    ]
   },
   {
@@ -2048,7 +2269,8 @@
     "mobject",
     "color"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "FadeTransform",
@@ -2106,6 +2328,12 @@
       "scene"
      ]
     }
+   ],
+   "attributes": [
+    "toAddOnCompletion",
+    "stretch",
+    "dimToMatch",
+    "endingMobject"
    ]
   },
   {
@@ -2136,7 +2364,8 @@
       "target"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ScaleInPlace",
@@ -2151,7 +2380,8 @@
     "mobject",
     "scaleFactor"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ShrinkToCenter",
@@ -2165,7 +2395,8 @@
    "options": [
     "mobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Restore",
@@ -2179,7 +2410,8 @@
    "options": [
     "mobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ApplyFunction",
@@ -2202,6 +2434,9 @@
      "signature": "create_target()",
      "options": []
     }
+   ],
+   "attributes": [
+    "function"
    ]
   },
   {
@@ -2228,7 +2463,8 @@
       "matrix"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ApplyComplexFunction",
@@ -2243,7 +2479,11 @@
     "function",
     "mobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "function",
+    "pathArc"
+   ]
   },
   {
    "name": "CyclicReplace",
@@ -2265,6 +2505,9 @@
      "signature": "create_target()",
      "options": []
     }
+   ],
+   "attributes": [
+    "group"
    ]
   },
   {
@@ -2277,7 +2520,8 @@
    ],
    "signature": "Swap()",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "TransformAnimations",
@@ -2303,6 +2547,11 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "startAnim",
+    "endAnim",
+    "runTime"
    ]
   },
   {
@@ -2340,6 +2589,12 @@
       "mobject"
      ]
     }
+   ],
+   "attributes": [
+    "getShapeMap",
+    "cleanUpFromScene",
+    "toRemove",
+    "toAdd"
    ]
   },
   {
@@ -2377,6 +2632,12 @@
       "mobject"
      ]
     }
+   ],
+   "attributes": [
+    "getShapeMap",
+    "cleanUpFromScene",
+    "toRemove",
+    "toAdd"
    ]
   },
   {
@@ -2488,6 +2749,9 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "updateFunction"
    ]
   },
   {
@@ -2514,7 +2778,8 @@
       "alpha"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "MaintainPositionRelativeTo",
@@ -2539,6 +2804,10 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "trackedMobject",
+    "diff"
    ]
   },
   {
@@ -2978,7 +3247,11 @@
    ],
    "signature": "RendererType()",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "CAIRO",
+    "OPENGL"
+   ]
   },
   {
    "name": "LineJointType",
@@ -2990,7 +3263,13 @@
    ],
    "signature": "LineJointType()",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "AUTO",
+    "ROUND",
+    "BEVEL",
+    "MITER"
+   ]
   },
   {
    "name": "CapStyleType",
@@ -3002,7 +3281,13 @@
    ],
    "signature": "CapStyleType()",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "AUTO",
+    "ROUND",
+    "BUTT",
+    "SQUARE"
+   ]
   },
   {
    "name": "Manager",
@@ -3188,6 +3473,10 @@
       "gainToBackground"
      ]
     }
+   ],
+   "attributes": [
+    "scene",
+    "captureTimeline"
    ]
   },
   {
@@ -3198,7 +3487,13 @@
    "bases": [],
    "signature": "RenderedFrame()",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "image",
+    "requestedTime",
+    "time",
+    "frameIndex"
+   ]
   },
   {
    "name": "ScreenRectangle",
@@ -3221,7 +3516,8 @@
      "signature": "aspect_ratio",
      "options": []
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "FullScreenRectangle",
@@ -3233,7 +3529,10 @@
    ],
    "signature": "FullScreenRectangle(**kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "height"
+   ]
   },
   {
    "name": "TipableVMobject",
@@ -3393,6 +3692,13 @@
      "signature": "get_length()",
      "options": []
     }
+   ],
+   "attributes": [
+    "tipLength",
+    "normalVector",
+    "tipStyle",
+    "startTip",
+    "tip"
    ]
   },
   {
@@ -3451,6 +3757,13 @@
      "signature": "stop_angle()",
      "options": []
     }
+   ],
+   "attributes": [
+    "radius",
+    "numComponents",
+    "arcCenter",
+    "startAngle",
+    "angle"
    ]
   },
   {
@@ -3468,7 +3781,10 @@
     "angle",
     "radius"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "radius"
+   ]
   },
   {
    "name": "CurvedArrow",
@@ -3483,7 +3799,8 @@
     "startPoint",
     "endPoint"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "CurvedDoubleArrow",
@@ -3498,7 +3815,8 @@
     "startPoint",
     "endPoint"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Circle",
@@ -3546,6 +3864,9 @@
       "p3"
      ]
     }
+   ],
+   "attributes": [
+    "width"
    ]
   },
   {
@@ -3564,7 +3885,8 @@
     "fillOpacity",
     "color"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "AnnotationDot",
@@ -3581,7 +3903,8 @@
     "strokeColor",
     "fillColor"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "LabeledDot",
@@ -3597,7 +3920,8 @@
     "radius",
     "buff"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Ellipse",
@@ -3612,7 +3936,8 @@
     "width",
     "height"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "AnnularSector",
@@ -3647,6 +3972,10 @@
      "signature": "init_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "innerRadius",
+    "outerRadius"
    ]
   },
   {
@@ -3661,7 +3990,8 @@
    "options": [
     "radius"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Annulus",
@@ -3695,6 +4025,12 @@
      "signature": "init_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "markPathsClosed",
+    "innerRadius",
+    "outerRadius",
+    "radius"
    ]
   },
   {
@@ -3712,7 +4048,8 @@
     "endHandle",
     "endAnchor"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ArcPolygon",
@@ -3728,7 +4065,10 @@
     "radius",
     "arcConfig"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "arcs"
+   ]
   },
   {
    "name": "ArcPolygonFromArcs",
@@ -3740,7 +4080,10 @@
    ],
    "signature": "ArcPolygonFromArcs(*arcs, **kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "arcs"
+   ]
   },
   {
    "name": "TangentialArc",
@@ -3757,7 +4100,11 @@
     "radius",
     "corner"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "line1",
+    "line2"
+   ]
   },
   {
    "name": "Union",
@@ -3769,7 +4116,8 @@
    ],
    "signature": "Union(*vmobjects, **kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Intersection",
@@ -3781,7 +4129,8 @@
    ],
    "signature": "Intersection(*vmobjects, **kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Difference",
@@ -3796,7 +4145,8 @@
     "subject",
     "clip"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Exclusion",
@@ -3811,7 +4161,8 @@
     "subject",
     "clip"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Label",
@@ -3828,7 +4179,12 @@
     "boxConfig",
     "frameConfig"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "renderedLabel",
+    "backgroundRect",
+    "frame"
+   ]
   },
   {
    "name": "LabeledLine",
@@ -3846,7 +4202,10 @@
     "boxConfig",
     "frameConfig"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "label"
+   ]
   },
   {
    "name": "LabeledArrow",
@@ -3859,7 +4218,8 @@
    ],
    "signature": "LabeledArrow(*args, **kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "LabeledPolygram",
@@ -3877,7 +4237,12 @@
     "boxConfig",
     "frameConfig"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "label",
+    "pole",
+    "radius"
+   ]
   },
   {
    "name": "Line",
@@ -3996,6 +4361,13 @@
       "length"
      ]
     }
+   ],
+   "attributes": [
+    "dim",
+    "buff",
+    "pathArc",
+    "start",
+    "end"
    ]
   },
   {
@@ -4040,6 +4412,10 @@
      "signature": "get_last_handle()",
      "options": []
     }
+   ],
+   "attributes": [
+    "dashLength",
+    "dashedRatio"
    ]
   },
   {
@@ -4057,7 +4433,11 @@
     "length",
     "dAlpha"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "length",
+    "dAlpha"
+   ]
   },
   {
    "name": "Elbow",
@@ -4072,7 +4452,10 @@
     "width",
     "angle"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "angle"
+   ]
   },
   {
    "name": "Arrow",
@@ -4121,6 +4504,12 @@
      "signature": "get_default_tip_length()",
      "options": []
     }
+   ],
+   "attributes": [
+    "maxTipLengthToLengthRatio",
+    "maxStrokeWidthToLengthRatio",
+    "initialStrokeWidth",
+    "normalVector"
    ]
   },
   {
@@ -4148,6 +4537,9 @@
       "color"
      ]
     }
+   ],
+   "attributes": [
+    "buff"
    ]
   },
   {
@@ -4160,7 +4552,8 @@
    ],
    "signature": "DoubleArrow(*args, **kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Angle",
@@ -4211,6 +4604,15 @@
       "C"
      ]
     }
+   ],
+   "attributes": [
+    "lines",
+    "quadrant",
+    "dotDistance",
+    "elbow",
+    "radius",
+    "angleValue",
+    "dotRadius"
    ]
   },
   {
@@ -4227,7 +4629,8 @@
     "line2",
     "length"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Polygram",
@@ -4267,7 +4670,8 @@
       "componentsPerRoundedCorner"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "Polygon",
@@ -4279,7 +4683,8 @@
    ],
    "signature": "Polygon(*vertices, **kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "RegularPolygram",
@@ -4296,7 +4701,10 @@
     "radius",
     "startAngle"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "startAngle"
+   ]
   },
   {
    "name": "RegularPolygon",
@@ -4310,7 +4718,8 @@
    "options": [
     "n"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Star",
@@ -4328,7 +4737,10 @@
     "density",
     "startAngle"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "startAngle"
+   ]
   },
   {
    "name": "Triangle",
@@ -4340,7 +4752,8 @@
    ],
    "signature": "Triangle(**kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Rectangle",
@@ -4360,7 +4773,10 @@
     "markPathsClosed",
     "closeNewPoints"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "gridLines"
+   ]
   },
   {
    "name": "Square",
@@ -4382,7 +4798,8 @@
      "signature": "side_length",
      "options": []
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "RoundedRectangle",
@@ -4396,7 +4813,10 @@
    "options": [
     "cornerRadius"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "cornerRadius"
+   ]
   },
   {
    "name": "Cutout",
@@ -4410,7 +4830,8 @@
    "options": [
     "mainShape"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ConvexHull",
@@ -4424,7 +4845,8 @@
    "options": [
     "tolerance"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "SurroundingRectangle",
@@ -4440,7 +4862,10 @@
     "buff",
     "cornerRadius"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "buff"
+   ]
   },
   {
    "name": "BackgroundRectangle",
@@ -4479,6 +4904,9 @@
       "fillOpacity"
      ]
     }
+   ],
+   "attributes": [
+    "originalFillOpacity"
    ]
   },
   {
@@ -4496,7 +4924,8 @@
     "strokeWidth",
     "scaleFactor"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Underline",
@@ -4511,7 +4940,8 @@
     "mobject",
     "buff"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ArrowTip",
@@ -4559,7 +4989,8 @@
      "signature": "length",
      "options": []
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ArrowCircleFilledTip",
@@ -4574,7 +5005,8 @@
     "fillOpacity",
     "strokeWidth"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ArrowCircleTip",
@@ -4592,7 +5024,11 @@
     "length",
     "startAngle"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "startAngle",
+    "width"
+   ]
   },
   {
    "name": "ArrowSquareTip",
@@ -4610,7 +5046,11 @@
     "length",
     "startAngle"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "startAngle",
+    "width"
+   ]
   },
   {
    "name": "ArrowSquareFilledTip",
@@ -4625,7 +5065,8 @@
     "fillOpacity",
     "strokeWidth"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ArrowTriangleTip",
@@ -4644,7 +5085,10 @@
     "width",
     "startAngle"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "width"
+   ]
   },
   {
    "name": "ArrowTriangleFilledTip",
@@ -4659,7 +5103,8 @@
     "fillOpacity",
     "strokeWidth"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "StealthTip",
@@ -4684,6 +5129,9 @@
      "signature": "length",
      "options": []
     }
+   ],
+   "attributes": [
+    "startAngle"
    ]
   },
   {
@@ -4706,6 +5154,18 @@
       "graph"
      ]
     }
+   ],
+   "attributes": [
+    "edges",
+    "addVertices",
+    "removeVertices",
+    "addEdges",
+    "removeEdges",
+    "fromNetworkx",
+    "changeLayout",
+    "defaultVertexConfig",
+    "vertices",
+    "defaultEdgeConfig"
    ]
   },
   {
@@ -4728,6 +5188,18 @@
       "graph"
      ]
     }
+   ],
+   "attributes": [
+    "edges",
+    "addVertices",
+    "removeVertices",
+    "addEdges",
+    "removeEdges",
+    "fromNetworkx",
+    "changeLayout",
+    "defaultVertexConfig",
+    "vertices",
+    "defaultEdgeConfig"
    ]
   },
   {
@@ -5185,6 +5657,16 @@
       "lineColor"
      ]
     }
+   ],
+   "attributes": [
+    "dimension",
+    "xRange",
+    "yRange",
+    "xLength",
+    "yLength",
+    "numSampledGraphPointsPerTick",
+    "xAxis",
+    "coordinateLabels"
    ]
   },
   {
@@ -5256,6 +5738,15 @@
       "vertexDotStyle"
      ]
     }
+   ],
+   "attributes": [
+    "axisConfig",
+    "xAxisConfig",
+    "yAxisConfig",
+    "xAxis",
+    "yAxis",
+    "axes",
+    "axisLabels"
    ]
   },
   {
@@ -5321,6 +5812,17 @@
       "zLabel"
      ]
     }
+   ],
+   "attributes": [
+    "zRange",
+    "zLength",
+    "zAxisConfig",
+    "zNormal",
+    "numAxisPieces",
+    "lightSource",
+    "dimension",
+    "zAxis",
+    "axisLabels"
    ]
   },
   {
@@ -5361,6 +5863,18 @@
       "numInsertedCurves"
      ]
     }
+   ],
+   "attributes": [
+    "axisConfig",
+    "yAxisConfig",
+    "backgroundLineStyle",
+    "fadedLineStyle",
+    "fadedLineRatio",
+    "makeSmoothAfterApplyingFunctions",
+    "backgroundLines",
+    "fadedLines",
+    "xLines",
+    "yLines"
    ]
   },
   {
@@ -5445,6 +5959,23 @@
       "fontSize"
      ]
     }
+   ],
+   "attributes": [
+    "radiusConfig",
+    "backgroundLineStyle",
+    "azimuthStep",
+    "fadedLineStyle",
+    "fadedLineRatio",
+    "makeSmoothAfterApplyingFunctions",
+    "azimuthOffset",
+    "azimuthLabelBuff",
+    "azimuthLabelFontSize",
+    "azimuthCompactFraction",
+    "azimuthUnits",
+    "azimuthDirection",
+    "backgroundLines",
+    "fadedLines",
+    "coordinateLabels"
    ]
   },
   {
@@ -5508,6 +6039,9 @@
      "signature": "add_coordinates(*numbers, **kwargs)",
      "options": []
     }
+   ],
+   "attributes": [
+    "coordinateLabels"
    ]
   },
   {
@@ -5559,6 +6093,17 @@
      "signature": "init_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "function",
+    "scaling",
+    "dt",
+    "discontinuities",
+    "useSmoothing",
+    "useVectorized",
+    "tMin",
+    "tMax",
+    "tStep"
    ]
   },
   {
@@ -5592,6 +6137,11 @@
       "x"
      ]
     }
+   ],
+   "attributes": [
+    "xRange",
+    "parametricFunction",
+    "function"
    ]
   },
   {
@@ -5626,6 +6176,14 @@
      "signature": "init_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "function",
+    "minDepth",
+    "maxQuads",
+    "useSmoothing",
+    "xRange",
+    "yRange"
    ]
   },
   {
@@ -5817,6 +6375,35 @@
       "labelConstructor"
      ]
     }
+   ],
+   "attributes": [
+    "xRange",
+    "xMin",
+    "xMax",
+    "xStep",
+    "length",
+    "unitSize",
+    "includeTicks",
+    "tickSize",
+    "numbersWithElongatedTicks",
+    "longerTickMultiple",
+    "excludeOriginTick",
+    "rotation",
+    "includeTip",
+    "tipWidth",
+    "tipHeight",
+    "fontSize",
+    "includeNumbers",
+    "labelDirection",
+    "labelConstructor",
+    "lineToNumberBuff",
+    "decimalNumberConfig",
+    "numbersToExclude",
+    "numbersToInclude",
+    "scaling",
+    "ticks",
+    "numbers",
+    "labels"
    ]
   },
   {
@@ -5833,7 +6420,8 @@
     "numbersWithElongatedTicks",
     "decimalNumberConfig"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "SampleSpace",
@@ -5978,6 +6566,13 @@
      "signature": "add_braces_and_labels()",
      "options": []
     }
+   ],
+   "attributes": [
+    "defaultLabelScaleVal",
+    "title",
+    "label",
+    "horizontalParts",
+    "verticalParts"
    ]
   },
   {
@@ -6023,6 +6618,17 @@
       "updateColors"
      ]
     }
+   ],
+   "attributes": [
+    "values",
+    "barNames",
+    "barColors",
+    "barWidth",
+    "barFillOpacity",
+    "barStrokeWidth",
+    "bars",
+    "xLabels",
+    "barLabels"
    ]
   },
   {
@@ -6067,6 +6673,10 @@
       "unitDecimalPlaces"
      ]
     }
+   ],
+   "attributes": [
+    "base",
+    "customLabels"
    ]
   },
   {
@@ -6100,6 +6710,11 @@
       "value"
      ]
     }
+   ],
+   "attributes": [
+    "scaleFactor",
+    "getCustomLabels",
+    "customLabels"
    ]
   },
   {
@@ -6144,6 +6759,16 @@
       "direction"
      ]
     }
+   ],
+   "attributes": [
+    "fontColor",
+    "scaleFactor",
+    "M",
+    "circle",
+    "square",
+    "triangle",
+    "shapes",
+    "anim"
    ]
   },
   {
@@ -6228,6 +6853,23 @@
      "signature": "get_brackets()",
      "options": []
     }
+   ],
+   "attributes": [
+    "vBuff",
+    "hBuff",
+    "bracketHBuff",
+    "bracketVBuff",
+    "addBackgroundRectanglesToEntries",
+    "includeBackgroundRectangle",
+    "elementToMobject",
+    "elementToMobjectConfig",
+    "elementAlignmentCorner",
+    "leftBracket",
+    "rightBracket",
+    "stretchBrackets",
+    "elements",
+    "mobMatrix",
+    "brackets"
    ]
   },
   {
@@ -6244,7 +6886,8 @@
     "elementToMobject",
     "elementToMobjectConfig"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "IntegerMatrix",
@@ -6259,7 +6902,8 @@
     "matrix",
     "elementToMobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "MobjectMatrix",
@@ -6274,7 +6918,8 @@
     "matrix",
     "elementToMobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "matrixToTexString",
@@ -7741,6 +8386,22 @@
      "signature": "set_z_index_by_z_Point3D()",
      "options": []
     }
+   ],
+   "attributes": [
+    "originalId",
+    "animationOverrides",
+    "name",
+    "dim",
+    "target",
+    "zIndex",
+    "pointHash",
+    "submobjects",
+    "updaters",
+    "updatingSuspended",
+    "color",
+    "points",
+    "backgroundRectangle",
+    "savedState"
    ]
   },
   {
@@ -7753,7 +8414,8 @@
    ],
    "signature": "Group(*mobjects, **kwargs)",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "overrideAnimate",
@@ -7778,7 +8440,10 @@
     "center",
     "strokeWidth"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "radius"
+   ]
   },
   {
    "name": "DotCloud",
@@ -7813,6 +8478,11 @@
       "shadow"
      ]
     }
+   ],
+   "attributes": [
+    "radius",
+    "epsilon",
+    "points"
    ]
   },
   {
@@ -7963,6 +8633,15 @@
      "signature": "get_mobject_type_class()",
      "options": []
     }
+   ],
+   "attributes": [
+    "shaderFolder",
+    "OPENGL_POINT_RADIUS_SCALE_FACTOR",
+    "shaderDtype",
+    "pointRadius",
+    "strokeWidth",
+    "rgbas",
+    "points"
    ]
   },
   {
@@ -7987,7 +8666,8 @@
       "family"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "OpenGLPMPoint",
@@ -8010,6 +8690,10 @@
      "signature": "init_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "location",
+    "points"
    ]
   },
   {
@@ -8070,6 +8754,9 @@
      "signature": "get_direction()",
      "options": []
     }
+   ],
+   "attributes": [
+    "buff"
    ]
   },
   {
@@ -8126,6 +8813,12 @@
       "obj"
      ]
     }
+   ],
+   "attributes": [
+    "labelConstructor",
+    "braceDirection",
+    "brace",
+    "label"
    ]
   },
   {
@@ -8141,7 +8834,8 @@
     "arc",
     "direction"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "BraceText",
@@ -8157,7 +8851,8 @@
     "text",
     "labelConstructor"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "BraceBetweenPoints",
@@ -8173,7 +8868,8 @@
     "point2",
     "direction"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "SVGMobject",
@@ -8355,6 +9051,22 @@
      "signature": "move_into_position()",
      "options": []
     }
+   ],
+   "attributes": [
+    "fileName",
+    "shouldCenter",
+    "svgHeight",
+    "svgWidth",
+    "color",
+    "opacity",
+    "fillColor",
+    "fillOpacity",
+    "strokeColor",
+    "strokeOpacity",
+    "strokeWidth",
+    "idToVgroupDict",
+    "svgDefault",
+    "pathStringConfig"
    ]
   },
   {
@@ -8394,6 +9106,13 @@
      "signature": "handle_commands()",
      "options": []
     }
+   ],
+   "attributes": [
+    "pathObj",
+    "longLines",
+    "shouldSubdivideSharpCurves",
+    "shouldRemoveNullCurves",
+    "points"
    ]
   },
   {
@@ -8566,6 +9285,30 @@
       "scaleStroke"
      ]
     }
+   ],
+   "attributes": [
+    "rowLabels",
+    "colLabels",
+    "topLeftEntry",
+    "rowDim",
+    "colDim",
+    "vBuff",
+    "hBuff",
+    "includeOuterLines",
+    "includeInnerLines",
+    "addBackgroundRectanglesToEntries",
+    "entriesBackgroundColor",
+    "includeBackgroundRectangle",
+    "backgroundRectangleColor",
+    "elementToMobject",
+    "elementToMobjectConfig",
+    "arrangeInGridConfig",
+    "lineConfig",
+    "elementsWithoutLabels",
+    "elements",
+    "mobTable",
+    "horizontalLines",
+    "verticalLines"
    ]
   },
   {
@@ -8581,7 +9324,8 @@
     "table",
     "elementToMobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "MobjectTable",
@@ -8596,7 +9340,8 @@
     "table",
     "elementToMobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "IntegerTable",
@@ -8611,7 +9356,8 @@
     "table",
     "elementToMobject"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "DecimalTable",
@@ -8627,7 +9373,8 @@
     "elementToMobject",
     "elementToMobjectConfig"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Code",
@@ -8667,6 +9414,14 @@
      "signature": "get_styles_list()",
      "options": []
     }
+   ],
+   "attributes": [
+    "defaultBackgroundConfig",
+    "defaultParagraphConfig",
+    "code",
+    "codeLines",
+    "lineNumbers",
+    "background"
    ]
   },
   {
@@ -8727,6 +9482,24 @@
       "deltaT"
      ]
     }
+   ],
+   "attributes": [
+    "number",
+    "numDecimalPlaces",
+    "includeSign",
+    "mobClass",
+    "groupWithCommas",
+    "digitBuffPerFontUnit",
+    "showEllipsis",
+    "unit",
+    "unitBuffPerFontUnit",
+    "includeBackgroundRectangle",
+    "edgeToFix",
+    "fillOpacity",
+    "initialConfig",
+    "submobjects",
+    "initialHeight",
+    "unitSign"
    ]
   },
   {
@@ -8750,7 +9523,8 @@
      "signature": "get_value()",
      "options": []
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "Variable",
@@ -8767,7 +9541,12 @@
     "varType",
     "numDecimalPlaces"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "label",
+    "tracker",
+    "value"
+   ]
   },
   {
    "name": "SingleStringMathTex",
@@ -8813,6 +9592,13 @@
       "propagateColors"
      ]
     }
+   ],
+   "attributes": [
+    "organizeLeftToRight",
+    "texEnvironment",
+    "texTemplate",
+    "texString",
+    "initialHeight"
    ]
   },
   {
@@ -8886,6 +9672,18 @@
      "signature": "sort_alphabetically()",
      "options": []
     }
+   ],
+   "attributes": [
+    "texTemplate",
+    "argSeparator",
+    "substringsToIsolate",
+    "texEnvironment",
+    "braceNotationSplitOccurred",
+    "texStrings",
+    "matchedStringsAndIds",
+    "texToColorMap",
+    "texString",
+    "submobjects"
    ]
   },
   {
@@ -8901,7 +9699,8 @@
     "argSeparator",
     "texEnvironment"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "BulletedList",
@@ -8929,6 +9728,11 @@
       "opacity"
      ]
     }
+   ],
+   "attributes": [
+    "buff",
+    "dotScaleFactor",
+    "texEnvironment"
    ]
   },
   {
@@ -8945,7 +9749,13 @@
     "matchUnderlineWidthToText",
     "underlineBuff"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "includeUnderline",
+    "matchUnderlineWidthToText",
+    "underlineBuff",
+    "underline"
+   ]
   },
   {
    "name": "Text",
@@ -9004,6 +9814,25 @@
       "propagateColors"
      ]
     }
+   ],
+   "attributes": [
+    "lineSpacing",
+    "font",
+    "slant",
+    "weight",
+    "gradient",
+    "tabWidth",
+    "t2c",
+    "t2f",
+    "t2g",
+    "t2s",
+    "t2w",
+    "originalText",
+    "disableLigatures",
+    "text",
+    "chars",
+    "initialHeight",
+    "submobjects"
    ]
   },
   {
@@ -9019,7 +9848,17 @@
     "lineSpacing",
     "alignment"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "lineSpacing",
+    "alignment",
+    "considerSpacesAsChars",
+    "linesText",
+    "chars",
+    "linesChars",
+    "linesAlignments",
+    "linesInitialPositions"
+   ]
   },
   {
    "name": "MarkupText",
@@ -9064,6 +9903,20 @@
      "signature": "font_size",
      "options": []
     }
+   ],
+   "attributes": [
+    "text",
+    "lineSpacing",
+    "font",
+    "slant",
+    "weight",
+    "gradient",
+    "tabWidth",
+    "justify",
+    "originalText",
+    "disableLigatures",
+    "chars",
+    "initialHeight"
    ]
   },
   {
@@ -9175,6 +10028,12 @@
       "propagateColors"
      ]
     }
+   ],
+   "attributes": [
+    "typstCode",
+    "typstPreamble",
+    "trackBaselines",
+    "initialHeight"
    ]
   },
   {
@@ -9189,7 +10048,8 @@
    "options": [
     "mathExpression"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Polyhedron",
@@ -9241,6 +10101,18 @@
      "signature": "extract_face_coords()",
      "options": []
     }
+   ],
+   "attributes": [
+    "facesConfig",
+    "graphConfig",
+    "vertexCoords",
+    "vertexIndices",
+    "layout",
+    "facesList",
+    "faceCoords",
+    "edges",
+    "faces",
+    "graph"
    ]
   },
   {
@@ -9255,7 +10127,8 @@
    "options": [
     "edgeLength"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Octahedron",
@@ -9269,7 +10142,8 @@
    "options": [
     "edgeLength"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Icosahedron",
@@ -9283,7 +10157,8 @@
    "options": [
     "edgeLength"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Dodecahedron",
@@ -9297,7 +10172,8 @@
    "options": [
     "edgeLength"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "ConvexHull3D",
@@ -9311,7 +10187,8 @@
    "options": [
     "tolerance"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "get3dVmobGradientStartAndEndPoints",
@@ -9406,7 +10283,15 @@
    "options": [
     "shadeIn3d"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "uIndex",
+    "vIndex",
+    "u1",
+    "u2",
+    "v1",
+    "v2"
+   ]
   },
   {
    "name": "Surface",
@@ -9462,6 +10347,16 @@
       "axis"
      ]
     }
+   ],
+   "attributes": [
+    "uRange",
+    "vRange",
+    "resolution",
+    "surfacePieceConfig",
+    "checkerboardColors",
+    "shouldMakeJagged",
+    "preFunctionHandleToAnchorScaleFactor",
+    "listOfFaces"
    ]
   },
   {
@@ -9491,6 +10386,9 @@
       "v"
      ]
     }
+   ],
+   "attributes": [
+    "radius"
    ]
   },
   {
@@ -9508,7 +10406,8 @@
     "color",
     "resolution"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Cube",
@@ -9540,6 +10439,9 @@
      "signature": "init_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "sideLength"
    ]
   },
   {
@@ -9562,6 +10464,9 @@
      "signature": "generate_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "dimensions"
    ]
   },
   {
@@ -9623,6 +10528,14 @@
      "signature": "get_direction()",
      "options": []
     }
+   ],
+   "attributes": [
+    "direction",
+    "theta",
+    "newHeight",
+    "baseCircle",
+    "startPoint",
+    "endPoint"
    ]
   },
   {
@@ -9651,6 +10564,11 @@
      "signature": "get_end()",
      "options": []
     }
+   ],
+   "attributes": [
+    "length",
+    "cone",
+    "endPoint"
    ]
   },
   {
@@ -9704,6 +10622,12 @@
      "signature": "get_direction()",
      "options": []
     }
+   ],
+   "attributes": [
+    "radius",
+    "baseTop",
+    "baseBottom",
+    "direction"
    ]
   },
   {
@@ -9779,6 +10703,15 @@
       "length"
      ]
     }
+   ],
+   "attributes": [
+    "thickness",
+    "resolution",
+    "vect",
+    "length",
+    "direction",
+    "start",
+    "end"
    ]
   },
   {
@@ -9808,6 +10741,10 @@
       "v"
      ]
     }
+   ],
+   "attributes": [
+    "R",
+    "r"
    ]
   },
   {
@@ -9859,6 +10796,12 @@
      "signature": "reset_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "pixelArrayDtype",
+    "scaleToResolution",
+    "resamplingAlgorithm",
+    "points"
    ]
   },
   {
@@ -9932,6 +10875,17 @@
      "signature": "get_style()",
      "options": []
     }
+   ],
+   "attributes": [
+    "fillOpacity",
+    "strokeOpacity",
+    "invertImage",
+    "imageMode",
+    "pixelArrayDtype",
+    "pixelArray",
+    "origAlphaPixelArray",
+    "path",
+    "color"
    ]
   },
   {
@@ -9983,6 +10937,13 @@
       "alpha"
      ]
     }
+   ],
+   "attributes": [
+    "camera",
+    "defaultDisplayFrameConfig",
+    "points",
+    "resamplingAlgorithm",
+    "displayFrame"
    ]
   },
   {
@@ -10194,6 +11155,13 @@
       "b"
      ]
     }
+   ],
+   "attributes": [
+    "strokeWidth",
+    "rgbas",
+    "points",
+    "color",
+    "submobjects"
    ]
   },
   {
@@ -10220,6 +11188,10 @@
       "color"
      ]
     }
+   ],
+   "attributes": [
+    "density",
+    "epsilon"
    ]
   },
   {
@@ -10234,7 +11206,11 @@
    "options": [
     "density"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "density",
+    "epsilon"
+   ]
   },
   {
    "name": "PGroup",
@@ -10258,7 +11234,8 @@
       "family"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "PointCloudDot",
@@ -10291,6 +11268,10 @@
      "signature": "generate_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "radius",
+    "epsilon"
    ]
   },
   {
@@ -10321,6 +11302,9 @@
      "signature": "generate_points()",
      "options": []
     }
+   ],
+   "attributes": [
+    "location"
    ]
   },
   {
@@ -11278,6 +12262,34 @@
       "targetDirection"
      ]
     }
+   ],
+   "attributes": [
+    "sheenFactor",
+    "target",
+    "fillColor",
+    "strokeColor",
+    "color",
+    "fillOpacity",
+    "strokeOpacity",
+    "strokeWidth",
+    "backgroundStrokeOpacity",
+    "backgroundStrokeWidth",
+    "jointType",
+    "sheenDirection",
+    "closeNewPoints",
+    "preFunctionHandleToAnchorScaleFactor",
+    "makeSmoothAfterApplyingFunctions",
+    "backgroundImage",
+    "shadeIn3d",
+    "toleranceForPointEquality",
+    "nPointsPerCubicCurve",
+    "capStyle",
+    "submobjects",
+    "backgroundStrokeColor",
+    "fillRgbas",
+    "backgroundStrokeRgbas",
+    "strokeRgbas",
+    "points"
    ]
   },
   {
@@ -11298,7 +12310,8 @@
      "signature": "add(*vmobjects)",
      "options": []
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "VDict",
@@ -11349,6 +12362,10 @@
       "value"
      ]
     }
+   ],
+   "attributes": [
+    "showKeys",
+    "submobDict"
    ]
   },
   {
@@ -11399,6 +12416,11 @@
       "newLoc"
      ]
     }
+   ],
+   "attributes": [
+    "basecls",
+    "artificialWidth",
+    "artificialHeight"
    ]
   },
   {
@@ -11423,7 +12445,8 @@
       "alpha"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "DashedVMobject",
@@ -11442,7 +12465,11 @@
     "color",
     "equalLengths"
    ],
-   "members": []
+   "members": [],
+   "attributes": [
+    "dashedRatio",
+    "numDashes"
+   ]
   },
   {
    "name": "ValueTracker",
@@ -11494,7 +12521,8 @@
       "pathFunc"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ComplexValueTracker",
@@ -11523,7 +12551,8 @@
       "value"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "VectorField",
@@ -11642,6 +12671,16 @@
       "colors"
      ]
     }
+   ],
+   "attributes": [
+    "func",
+    "submobMovementUpdater",
+    "singleColor",
+    "colorScheme",
+    "rgbs",
+    "posToRgb",
+    "posToColor",
+    "color"
    ]
   },
   {
@@ -11678,6 +12717,16 @@
       "point"
      ]
     }
+   ],
+   "attributes": [
+    "ranges",
+    "xRange",
+    "yRange",
+    "zRange",
+    "lengthFunc",
+    "opacity",
+    "vectorConfig",
+    "func"
    ]
   },
   {
@@ -11740,6 +12789,24 @@
      "signature": "end_animation()",
      "options": []
     }
+   ],
+   "attributes": [
+    "ranges",
+    "xRange",
+    "yRange",
+    "zRange",
+    "noiseFactor",
+    "nRepeats",
+    "virtualTime",
+    "maxAnchorsPerLine",
+    "padding",
+    "strokeWidth",
+    "streamLines",
+    "backgroundImg",
+    "valuesToRgbas",
+    "flowAnimation",
+    "flowSpeed",
+    "timeWidth"
    ]
   },
   {
@@ -11789,7 +12856,8 @@
    "options": [
     "cameraClass"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "Scene",
@@ -12325,6 +13393,38 @@
       "modifiers"
      ]
     }
+   ],
+   "attributes": [
+    "cameraClass",
+    "alwaysUpdateMobjects",
+    "randomSeed",
+    "skipAnimations",
+    "animations",
+    "stopCondition",
+    "movingMobjects",
+    "staticMobjects",
+    "timeProgression",
+    "duration",
+    "lastT",
+    "queue",
+    "skipAnimationPreview",
+    "meshes",
+    "cameraTarget",
+    "widgets",
+    "dearpyguiImported",
+    "updaters",
+    "keyToFunctionMap",
+    "mousePressCallbacks",
+    "interactiveMode",
+    "manager",
+    "sessionSpec",
+    "outputPlan",
+    "fileWriterSettings",
+    "mobjects",
+    "foregroundMobjects",
+    "mousePoint",
+    "mouseDragPoint",
+    "quitInteraction"
    ]
   },
   {
@@ -12589,6 +13689,17 @@
       "filePath"
      ]
     }
+   ],
+   "attributes": [
+    "settings",
+    "outputSpec",
+    "outputPlan",
+    "videoEncoder",
+    "frameCount",
+    "partialMovieFiles",
+    "subcaptions",
+    "sections",
+    "finalFilePath"
    ]
   },
   {
@@ -12629,6 +13740,14 @@
       "sectionsDir"
      ]
     }
+   ],
+   "attributes": [
+    "type_",
+    "video",
+    "name",
+    "skipAnimations",
+    "partialMovieFiles",
+    "movieStart"
    ]
   },
   {
@@ -12641,7 +13760,10 @@
    ],
    "signature": "DefaultSectionType()",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "NORMAL"
+   ]
   },
   {
    "name": "ThreeDScene",
@@ -12759,6 +13881,10 @@
      "signature": "set_to_default_angled_camera_orientation(**kwargs)",
      "options": []
     }
+   ],
+   "attributes": [
+    "ambientCameraRotation",
+    "defaultAngledCameraOrientationKwargs"
    ]
   },
   {
@@ -12807,6 +13933,14 @@
      "signature": "set_camera_to_default_position()",
      "options": []
     }
+   ],
+   "attributes": [
+    "cutAxesAtRadius",
+    "cameraConfig",
+    "threeDAxesConfig",
+    "sphereConfig",
+    "defaultAngledCameraPosition",
+    "lowQualityConfig"
    ]
   },
   {
@@ -12976,6 +14110,9 @@
       "vector"
      ]
     }
+   ],
+   "attributes": [
+    "basisVectorStrokeWidth"
    ]
   },
   {
@@ -13234,6 +14371,33 @@
       "addedAnims"
      ]
     }
+   ],
+   "attributes": [
+    "includeBackgroundPlane",
+    "includeForegroundPlane",
+    "showCoordinates",
+    "showBasisVectors",
+    "basisVectorStrokeWidth",
+    "iHatColor",
+    "jHatColor",
+    "leaveGhostVectors",
+    "backgroundPlaneKwargs",
+    "ghostVectors",
+    "foregroundPlaneKwargs",
+    "hasAlreadySetup",
+    "backgroundMobjects",
+    "foregroundMobjects",
+    "transformableMobjects",
+    "movingVectors",
+    "transformableLabels",
+    "movingMobjects",
+    "backgroundPlane",
+    "plane",
+    "basisVectors",
+    "iHat",
+    "jHat",
+    "square",
+    "title"
    ]
   },
   {
@@ -13299,6 +14463,21 @@
      "signature": "get_zoom_factor()",
      "options": []
     }
+   ],
+   "attributes": [
+    "zoomedDisplayHeight",
+    "zoomedDisplayWidth",
+    "zoomedDisplayCenter",
+    "zoomedDisplayCorner",
+    "zoomedDisplayCornerBuff",
+    "zoomedCameraConfig",
+    "zoomedCameraImageMobjectConfig",
+    "zoomedCameraFrameStartingPosition",
+    "zoomFactor",
+    "imageFrameStrokeWidth",
+    "zoomActivated",
+    "zoomedCamera",
+    "zoomedDisplay"
    ]
   },
   {
@@ -13342,7 +14521,8 @@
       "path"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "bezier",
@@ -13727,7 +14907,8 @@
       "length"
      ]
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "ManimColorDType",
@@ -13901,6 +15082,10 @@
      "signature": "next()",
      "options": []
     }
+   ],
+   "attributes": [
+    "choice",
+    "colors"
    ]
   },
   {
@@ -13972,7 +15157,8 @@
      "signature": "v",
      "options": []
     }
-   ]
+   ],
+   "attributes": []
   },
   {
    "name": "RGBA",
@@ -27514,7 +28700,8 @@
    "options": [
     "dictin"
    ],
-   "members": []
+   "members": [],
+   "attributes": []
   },
   {
    "name": "printFamily",
@@ -28480,6 +29667,15 @@
      "signature": "copy()",
      "options": []
     }
+   ],
+   "attributes": [
+    "texCompiler",
+    "description",
+    "outputFormat",
+    "documentclass",
+    "preamble",
+    "placeholderText",
+    "postDocCommands"
    ]
   },
   {
@@ -28490,7 +29686,13 @@
    "bases": [],
    "signature": "TexTemplateLibrary()",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "default",
+    "threeb1b",
+    "ctex",
+    "simple"
+   ]
   },
   {
    "name": "TexFontTemplates",
@@ -28500,7 +29702,61 @@
    "bases": [],
    "signature": "TexFontTemplates()",
    "options": [],
-   "members": []
+   "members": [],
+   "attributes": [
+    "americanTypewriter",
+    "antykwa",
+    "appleChancery",
+    "auriocusKalligraphicus",
+    "baskervaldAdfFourier",
+    "baskervilleIt",
+    "biolinum",
+    "brushscriptx",
+    "chalkboardSe",
+    "chalkduster",
+    "comfortaa",
+    "comicSans",
+    "droidSans",
+    "droidSansIt",
+    "droidSerif",
+    "droidSerifPxIt",
+    "ecfAugie",
+    "ecfJd",
+    "ecfSkeetch",
+    "ecfTallPaul",
+    "ecfWebster",
+    "electrumAdf",
+    "epigrafica",
+    "fourierUtopia",
+    "frenchCursive",
+    "gfsBodoni",
+    "gfsDidot",
+    "gfsNeoHellenic",
+    "gnuFreesansTx",
+    "gnuFreeserifFreesans",
+    "helveticaFourierIt",
+    "latinModernTwIt",
+    "latinModernTw",
+    "libertine",
+    "librisAdfFourier",
+    "minionProMyriadPro",
+    "minionProTx",
+    "newCenturySchoolbook",
+    "newCenturySchoolbookPx",
+    "noteworthyLight",
+    "palatino",
+    "papyrus",
+    "romandeAdfFourierIt",
+    "slitex",
+    "timesFourierIt",
+    "urwAvantGarde",
+    "urwZapfChancery",
+    "venturisAdfFourierIt",
+    "verdanaIt",
+    "vollkornFourierIt",
+    "vollkorn",
+    "zapfChancery"
+   ]
   },
   {
    "name": "getPlugins",

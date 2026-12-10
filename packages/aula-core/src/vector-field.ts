@@ -11,7 +11,7 @@ import {
   FRAME_WIDTH,
   Mobject,
   ORIGIN,
-  Polyline,
+  polyline,
   add,
   easeOutSine,
   linear,
@@ -488,7 +488,7 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
         const every = Math.max(1, Math.floor(points.length / maxAnchorsPerLine));
         const anchors = points.filter((_, i) => i % every === 0);
         if (anchors.length < 2) continue;
-        const line = Polyline(anchors).setPointsSmoothly(anchors);
+        const line = polyline(anchors).setPointsSmoothly(anchors);
         const middle = anchors[Math.floor(anchors.length / 2)] ?? start;
         line.setStroke(s.posToColor(middle), { width: strokeWidth, opacity });
         s.addLine(line, steps * dt);

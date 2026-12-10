@@ -54,10 +54,9 @@ export function card(width: number, height: number, color: m.Color, fill: number
  * The text shrinks to fit `width - 0.4`. */
 export function box(text: string, color: m.Color, width: number, height: number, size: number): m.Mobject {
   const frame = card(width, height, color, 0.08, 0.14);
-  const label = m
-    .Text(text, { fontSize: size, color: INK })
-    .fitWidth(width - 0.4)
-    .moveTo(frame);
+  const label = m.Text(text, { fontSize: size, color: INK });
+  if (label.width > width - 0.4) label.scaleToFitWidth(width - 0.4);
+  label.moveTo(frame);
   return m.VGroup(frame, label);
 }
 
