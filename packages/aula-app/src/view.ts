@@ -85,6 +85,21 @@ const sameBlock = (b: Subtitle, old: Subtitle | undefined): boolean =>
   b.text === old.text &&
   b.words.every((w, j) => w.start === old.words[j]?.start);
 
+/** True when `chapter` has the title and the caption blocks of `old`. */
+const sameChapter = (chapter: Transcribed, old: Transcribed | undefined): boolean =>
+  chapter.title === old?.title &&
+  chapter.blocks.length === old.blocks.length &&
+  chapter.blocks.every((b, j) => sameBlock(b, old.blocks[j]));
+
+/** A drawn chapter of the transcript: its section, the paragraph of each block, and the span of
+ * each word of each block. */
+interface Drawn {
+  chapter: Transcribed;
+  section: HTMLElement;
+  rows: HTMLElement[];
+  words: HTMLSpanElement[][];
+}
+
 /** The kind of the input of `event`: a pen is a mouse. */
 const isTouch = (event: PointerEvent): boolean => event.pointerType === "touch";
 
@@ -172,9 +187,9 @@ export class Page implements View {
   private voiceTag: HTMLElement | null = null;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
-  /** The drawn chapters of the transcript, and their caption blocks in video seconds, in order,
-   * and the paragraph of each block. */
-  private transcribed: readonly Transcribed[] = [];
+  /** The drawn chapters of the transcript, with their elements, in order; and all their caption
+   * blocks in video seconds, in order, and the paragraph of each block. */
+  private drawn: Drawn[] = [];
   private blocks: readonly Subtitle[] = [];
   private blockRows: HTMLElement[] = [];
   /** The span of each word of each block of the transcript (#1198). */
@@ -620,57 +635,71 @@ export class Page implements View {
   /** The text of the transcript: for each drawn chapter, its title as a heading, then a paragraph
    * for each of its caption blocks, which starts with the start of the block as a button, then the
    * text of the block, a span for each word. A click on a word gives its start, and a click on the
-   * start the start of the block. The same chapters and blocks keep their text. */
+   * start the start of the block. The same chapters and blocks keep their text. A chapter whose
+   * title and blocks do not change keeps its elements, so the focus in it stays (#1231); only a new
+   * or changed chapter gets new ones. */
   transcript(chapters: readonly Transcribed[]): void {
     const same =
-      chapters.length === this.transcribed.length &&
-      chapters.every((chapter, i) => {
-        const old = this.transcribed[i];
-        return (
-          chapter.title === old?.title &&
-          chapter.blocks.length === old.blocks.length &&
-          chapter.blocks.every((b, j) => sameBlock(b, old.blocks[j]))
-        );
-      });
+      chapters.length === this.drawn.length &&
+      chapters.every((chapter, i) => sameChapter(chapter, this.drawn[i]?.chapter));
     if (same) return;
-    this.transcribed = chapters;
-    this.blocks = chapters.flatMap((chapter) => chapter.blocks);
+    // The block indexes change: the marks of the current block go, and the next frame marks it again.
+    const row = this.blockRows[this.block];
+    if (row) this.writes.attribute(row, "aria-current", null);
+    for (const mark of this.blockWords[this.block] ?? []) this.writes.attribute(mark, "aria-current", null);
+    const old = [...this.drawn];
+    this.drawn = chapters.map((chapter) => {
+      const at = old.findIndex((one) => sameChapter(chapter, one.chapter));
+      const kept = at === -1 ? undefined : old.splice(at, 1)[0];
+      return kept ?? this.drawChapter(chapter);
+    });
+    for (const gone of old) gone.section.remove();
+    // The kept sections stay in the DOM: a section is inserted only where it is not.
+    let next = this.transcriptText.firstChild;
+    for (const { section } of this.drawn) {
+      if (section === next) next = section.nextSibling;
+      else this.transcriptText.insertBefore(section, next);
+    }
+    this.blocks = this.drawn.flatMap((one) => one.chapter.blocks);
+    this.blockRows = this.drawn.flatMap((one) => one.rows);
+    this.blockWords = this.drawn.flatMap((one) => one.words);
     this.block = -1;
     this.word = -1;
-    this.blockWords = [];
-    this.blockRows = [];
-    const sections = chapters.map((chapter) => {
-      const section = this.document.createElement("section");
-      const heading = this.document.createElement("h3");
-      heading.textContent = chapter.title;
-      section.append(heading);
-      for (const block of chapter.blocks) {
-        const row = this.document.createElement("p");
-        row.className = "cue";
-        const at = this.document.createElement("button");
-        at.type = "button";
-        at.className = "at";
-        at.textContent = clock(block.start);
-        at.setAttribute("aria-label", `Play from ${clock(block.start)}`);
-        at.addEventListener("click", () => {
-          this.onChapter(block.start);
-        });
-        const text = this.span("text", "");
-        const words = this.words(block, text, " ");
-        text.addEventListener("click", (event) => {
-          const word = event.target instanceof Element ? event.target.closest(".word") : null;
-          const index = words.findIndex((one) => one === word);
-          const start = block.words[index]?.start;
-          if (start !== undefined) this.onChapter(start);
-        });
-        row.append(at, text);
-        section.append(row);
-        this.blockRows.push(row);
-        this.blockWords.push(words);
-      }
-      return section;
-    });
-    this.transcriptText.replaceChildren(...sections);
+  }
+
+  /** The section of the transcript for `chapter`: its heading, then a paragraph for each block. */
+  private drawChapter(chapter: Transcribed): Drawn {
+    const section = this.document.createElement("section");
+    const heading = this.document.createElement("h3");
+    heading.textContent = chapter.title;
+    section.append(heading);
+    const rows: HTMLElement[] = [];
+    const blockWords: HTMLSpanElement[][] = [];
+    for (const block of chapter.blocks) {
+      const row = this.document.createElement("p");
+      row.className = "cue";
+      const at = this.document.createElement("button");
+      at.type = "button";
+      at.className = "at";
+      at.textContent = clock(block.start);
+      at.setAttribute("aria-label", `Play from ${clock(block.start)}`);
+      at.addEventListener("click", () => {
+        this.onChapter(block.start);
+      });
+      const text = this.span("text", "");
+      const words = this.words(block, text, " ");
+      text.addEventListener("click", (event) => {
+        const word = event.target instanceof Element ? event.target.closest(".word") : null;
+        const index = words.findIndex((one) => one === word);
+        const start = block.words[index]?.start;
+        if (start !== undefined) this.onChapter(start);
+      });
+      row.append(at, text);
+      section.append(row);
+      rows.push(row);
+      blockWords.push(words);
+    }
+    return { chapter, section, rows, words: blockWords };
   }
 
   /** Puts a span for each word of `block` in `into`, with a space between two words, and

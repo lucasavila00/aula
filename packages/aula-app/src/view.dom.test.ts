@@ -301,6 +301,27 @@ test("the transcript marks the word at the position: the last one that starts at
   expect(clicked).toEqual([3, 64]);
 });
 
+test("a new chapter keeps the rows of the drawn chapters: the focused button keeps the focus, and the marks stay right", () => {
+  const [title, six] = TRANSCRIPT;
+  if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
+  page.transcript([six]);
+  const text = page.transcriptText;
+  page.render(moment({ now: 65, duration: 70 }));
+  const button = text.querySelector<HTMLElement>("button.at");
+  button?.focus();
+  expect(document.activeElement).toBe(button);
+  // The chapter before it is drawn: its rows come first, and the row of "Six" stays.
+  page.transcript([title, six]);
+  expect(document.activeElement).toBe(button);
+  expect([...text.querySelectorAll("h3")].map((heading) => heading.textContent)).toEqual(["Title", "Six"]);
+  expect(text.querySelectorAll("button.at")[2]).toBe(button);
+  page.render(moment({ now: 3.2, duration: 70 }));
+  expect(marked(text, "p")).toEqual(["0:02First line second line."]);
+  expect(marked(text, ".word")).toEqual(["second"]);
+  page.render(moment({ now: 65, duration: 70 }));
+  expect(marked(text, ".word")).toEqual(["Later."]);
+});
+
 /** A click on the item `id` of the settings menu. */
 const pick = (id: string): void => document.querySelector<HTMLElement>(`[data-item="${id}"]`)?.click();
 
