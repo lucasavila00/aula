@@ -199,7 +199,7 @@ fn a_say_with_misakis_inline_form_is_an_error() {
         "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes"
             .to_string(),
         Some(
-            r#"to give a word a reading, use pronounce: ${pronounce("word", { phonemes: "…" })} or ${pronounce("word", { say: "…" })}"#
+            r#"to give a word a reading, use pronounce: ${pronounce("word", { say: "…" })} or ${pronounce("word", { say: "…", phonemes: { aula: "…" } })}"#
                 .to_string(),
         ),
     );

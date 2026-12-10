@@ -77,7 +77,8 @@ const MARKS = /^[^\p{L}\p{N}]+|(?:['’]s)?[^\p{L}\p{N}]*$/gu;
 
 /** The notes of a run whose voice is of `provider` (#1071): one for each word that has a reading
  * (`pronounce` or the project lexicon) for another provider, but none for `provider`, at its
- * first use. The voice of the run says that word as written. */
+ * first use: a reading with phonemes and no say (#1132), for a provider that reads text. The
+ * voice of the run says that word as written. */
 export function providerNotes(
   script: readonly ScriptCue[][],
   only: readonly number[] | null,
@@ -101,16 +102,13 @@ export function providerNotes(
   return [...notes.values()];
 }
 
-/** `word` as a key of an object in the source: as it is when it is a name, else in quotes. */
-const key = (word: string): string => (/^[A-Za-z_$][\w$]*$/.test(word) ? word : JSON.stringify(word));
-
 /** The line of one note in `aula check`. */
 export function noteLine(note: WordNote): string {
   const why =
     note.kind === "ambiguous"
       ? `the context decides its reading, and the lexicon says "${note.reading}"`
       : note.kind === "provider"
-        ? `it has no ${note.reading} reading, so the voices of ${note.reading} say it as written. Give ${note.reading}: { ${key(note.word)}: { say: "…" } }`
+        ? `it has no reading for ${note.reading}, so the voices of ${note.reading} say it as written. Give its reading a say: { say: "…", phonemes: … }`
         : `no dictionary has it, and eSpeak NG says /${note.reading}/`;
   const place = note.place ?? "the title";
   const uses = note.uses === 1 ? `1 use, at ${place}` : `${String(note.uses)} uses, the first at ${place}`;

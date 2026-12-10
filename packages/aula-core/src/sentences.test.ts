@@ -29,7 +29,7 @@ test("each cue has the text of each word for a text voice, and the first word of
     camera: "off",
     rows: () => [
       paragraph(),
-      say`It takes 50 ms. Then the ${pronounce("GB", { aula: { say: "Gee Bee" }, phonon: { say: "Gee Bee" } })} drive and the ${pronounce("lead", { aula: { phonemes: "lˈɛd" } })} pipe end.`,
+      say`It takes 50 ms. Then the ${pronounce("GB", { say: "Gee Bee" })} drive and the ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} pipe end.`,
       show`a hold``25%`,
     ],
   });

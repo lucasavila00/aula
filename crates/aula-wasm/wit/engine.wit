@@ -34,7 +34,7 @@ interface types {
   /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
   /// in misaki's inline form `[word](/phonemes/)`.
   /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
-  /// the words of its `phonon` reading, else the written word. `readers` is, for each word of
+  /// the words of its `say`, else the written word. `readers` is, for each word of
   /// `spoken`, the providers that have a reading for it (`pronounce` or the project lexicon).
   record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<providers> }
   /// The providers of voices (#1071): `aula` reads phonemes, `phonon` reads text.
@@ -661,16 +661,13 @@ interface engine {
   /// clock of the picture, in the silence of its wait. `frames` is its length in frames.
   record played-embed { path: string, image: option<string>, kind: embed-kind, start: u32, frames: u32 }
 
-  /// How the voices of `aula` read a word: words, which misaki reads with aula's lexicon
-  /// (`{ say: "…" }`), or phonemes of Kokoro's token table (`{ phonemes: "…" }`).
-  variant pronunciation { words(string), phonemes(string) }
-  /// The readings of one word, one for each provider (#1071). `aula`: the reading of the voices
-  /// of `aula`. `phonon`: the words that the voices of Phonon say (they read text). A provider
-  /// with no reading reads the word as written.
-  record word-readings { aula: option<pronunciation>, phonon: option<string> }
-  /// One part of a `say` text: plain text (no readings), or one written word and its readings
+  /// The reading of one word (#1132). `say`: the words that every provider of voices says.
+  /// `phonemes`: the phonemes of Kokoro's token table that the voices of `aula` say (Phonon
+  /// reads only text). A provider says its phonemes, else the `say`, else the word as written.
+  record word-reading { say: option<string>, phonemes: option<string> }
+  /// One part of a `say` text: plain text (no reading), or one written word and its reading
   /// (`pronounce`).
-  record say-part { text: string, reading: option<word-readings> }
+  record say-part { text: string, reading: option<word-reading> }
   /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
   /// aula's lexicon gives it one reading. `unknown`: no dictionary has it, so eSpeak NG guesses
   /// its phonemes.
@@ -682,8 +679,8 @@ interface engine {
   /// One G2P pass of a text: its phonemes, and the words that went to eSpeak NG, in text order.
   record g2p-result { phonemes: string, unknowns: list<string> }
   /// One entry of the project lexicon (`AulaVideo({ lexicon })`): a written word and its
-  /// readings.
-  record lexicon-entry { word: string, reading: word-readings }
+  /// reading.
+  record lexicon-entry { word: string, reading: word-reading }
 
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
@@ -915,8 +912,8 @@ interface engine {
     gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
   ) -> result<_, diagnostic>;
   /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
-  /// not one word, a reading in words that is empty (of either provider), and an `aula` reading
-  /// in phonemes with a symbol that is not in Kokoro's token table or with no phonemes.
+  /// not one word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token
+  /// table, or a reading with no phonemes for `aula`.
   check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` row with the same parts gives.

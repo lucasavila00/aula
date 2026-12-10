@@ -89,7 +89,7 @@ test("an ambiguous word: the context decides its reading, and the lexicon gives 
 
 const withPronounce = () => [
   paragraph(),
-  say`${pronounce("Manim", { aula: { say: "man im" }, phonon: { say: "man im" } })} has ${pronounce("sin", { aula: { say: "sine" }, phonon: { say: "sine" } })} and 4 ${pronounce("GB", { aula: { phonemes: "ɡˈɪɡəbIts" } })}.`,
+  say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbIts" } })}.`,
   show`a hold``25%`,
   say`Then Manim is here.`,
 ];
@@ -104,13 +104,11 @@ test("a word that pronounce decides is not in the list", () => {
 test("a word that the video lexicon decides is not in the list", () => {
   expect(ofRows(plain)?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
   const lexicon: Lexicon = {
-    aula: {
-      Manim: { say: "man im" },
-      // An entry with the reading that the word has now says that the reading is correct.
-      Lottie: { phonemes: phonemize("Lottie") },
-      GB: { say: "gigabytes" },
-      sin: { say: "sine" },
-    },
+    Manim: { say: "man im" },
+    // An entry with the reading that the word has now says that the reading is correct.
+    Lottie: { phonemes: { aula: phonemize("Lottie") } },
+    GB: { say: "gigabytes" },
+    sin: { say: "sine" },
   };
   expect(ofRows(plain, lexicon)).toEqual([]);
 });
@@ -121,9 +119,7 @@ const titleWords = (lexicon: Lexicon) =>
 
 test("the title and the headings: the video lexicon decides their words too", () => {
   expect(titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
-  const lexicon: Lexicon = {
-    aula: { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } },
-  };
+  const lexicon: Lexicon = { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } };
   expect(titleWords(lexicon)).toEqual([[], [], []]);
 });
 

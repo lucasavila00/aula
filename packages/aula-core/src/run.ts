@@ -549,10 +549,10 @@ export function checkChapter(
 }
 
 /** The problems of the project lexicon (`AulaVideo({ lexicon })`), at the `AulaVideo`
- * call: a key that is not a provider (`aula`, `phonon`: the old flat lexicon is an error), a
- * word that is not one word, a reading with the wrong form for its provider (`phonon` takes
- * only `{ say }`), an empty `say` reading, and a phoneme that is not in Kokoro's token table. `aula check` gives them once for the project. A chapter leaves out an entry with a
- * problem. */
+ * call: a reading with the wrong shape (a key that is not `say` or `phonemes`, a provider in
+ * `phonemes` that does not read phonemes, no `say` and no phonemes), a key that is not one word,
+ * an empty `say`, and a phoneme that is not in Kokoro's token table. `aula check` gives them
+ * once for the project. A chapter leaves out an entry with a problem. */
 export function checkLexicon(project: Pick<AulaVideo, "lexicon" | "call">, options: ReadOptions = {}): Diagnostic[] {
   const host = options.host ?? NODE;
   const frame = definedAt(project, host);

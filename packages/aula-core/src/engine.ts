@@ -48,7 +48,7 @@ import {
   ownModule,
   type ResolvedAsset,
 } from "./asset.ts";
-import { type Lexicon, rawReading, rawText } from "./lexicon.ts";
+import { type Lexicon, READING_FORM, type Reading, rawReading, readingProblem } from "./lexicon.ts";
 import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
@@ -3803,7 +3803,7 @@ function spokenField(
   if (!isSay(value)) {
     fault(
       `${name}: the ${field} must be a string or a say`,
-      `${field}: "text" or ${field}: say\`text \${pronounce("word", { aula: { say: "words" } })}\``,
+      `${field}: "text" or ${field}: say\`text \${pronounce("word", { say: "words" })}\``,
     );
   }
   const data = value[ROW];
@@ -3904,11 +3904,11 @@ export interface AulaVideoFields {
   card?: Card;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly AulaChapter[];
-  /** The words that have one reading in all of the video, with one table for each provider of
-   * voices: `{ aula: { Felix: { phonemes: "fˈilɪks" } }, phonon: { Felix: { say: "fee-lix" } } }`.
-   * In each table, each key is a written word, and each value is the reading that the voices of
-   * that provider speak at each use of the word in a `say`, in the title and in a heading (the
-   * readings of `pronounce`). A provider with no reading for a word reads the word as written.
+  /** The words that have one reading in all of the video:
+   * `{ GB: { say: "Great Britain" }, Felix: { say: "Feelix", phonemes: { aula: "fˈilɪks" } } }`.
+   * Each key is a written word, and each value is the reading (as for `pronounce`) that the
+   * voices speak at each use of the word in a `say`, in the title and in a heading. A provider
+   * says its phonemes, else the `say`, else the word as written.
    * The match is the whole word, with marks around it and a possessive `'s`, in the same case; a
    * key that starts with a lowercase letter also matches the word with a capital first letter.
    * `pronounce` comes first, and aula's own lexicon and misaki come after it. The default is no
@@ -4322,54 +4322,29 @@ export function paragraph(notes: Notes = {}, check?: Check, options: ParagraphOp
 
 const PRONOUNCE = Symbol("aula.pronounce");
 
-/** How the voices of `aula` read a word: `{ say: "…" }` is plain text, which goes through the
- * normal front end (aula's lexicon, then misaki), and `{ phonemes: "…" }` is phonemes of
- * Kokoro's token table (misaki's symbols, as `aula tokens` shows them). */
-export type Reading = { readonly say: string } | { readonly phonemes: string };
-
-/** How the voices of Phonon read a word: they read text, so the reading is words only. */
-export type TextReading = { readonly say: string };
-
-/** The readings of one word, one for each provider of voices (#1071). Each voice uses the
- * reading of its provider. A provider with no reading reads the word as written. */
-export interface Readings {
-  readonly aula?: Reading;
-  readonly phonon?: TextReading;
-}
-
-/** What `pronounce` returns: one written word and its readings. Only a `say` takes it: a `say`
+/** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say`
  * row, or a `say` that is the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
 export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
-  readonly readings: Readings;
+  readonly reading: Reading;
 }
 
-/** ``say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })}.` ``:
- * one word that the screen, the word times and `aula timeline` show as `written`, and that each
- * voice reads with the reading of its provider (`aula` or `phonon`). A provider with no reading
- * reads the word as written. The written part is one word, and its word time covers all of the
- * reading. Use it only for a word whose reading changes with the context. It goes in a `say`: a
- * row, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. `aula check` gives an
- * error when the written part is not one word, or when a phoneme is not in Kokoro's token table. */
-export function pronounce(written: string, readings: Readings): Pronounce {
-  const usage = 'pronounce("word", { aula: { say: "words" } or { phonemes: "fˈQnimz" }, phonon: { say: "words" } })';
+/** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
+ * the word times and `aula timeline` show as `written`, and that the voices say with `reading`
+ * (#1132): `say` is text for every provider, and `phonemes` has the phonemes of each provider
+ * that reads phonemes (`{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`). A provider
+ * says its phonemes, else the `say`, else the word as written. The written part is one word, and
+ * its word time covers all of the reading. Use it only for a word whose reading changes with the
+ * context. It goes in a `say`: a row, the `title` of `AulaVideo` or the `heading` of
+ * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when a
+ * phoneme is not in Kokoro's token table. */
+export function pronounce(written: string, reading: Reading): Pronounce {
+  const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
-  const r: unknown = readings;
-  if (typeof r !== "object" || r === null || Object.keys(r).length === 0) {
-    fault("pronounce: give a reading for one provider or more: aula, phonon", usage);
-  }
-  for (const [key, value] of Object.entries(r)) {
-    if (key === "aula") {
-      if (rawReading(value) === undefined)
-        fault("pronounce: give the aula reading as { say: string } or { phonemes: string }", usage);
-    } else if (key === "phonon") {
-      if (rawText(value) === undefined) {
-        fault("pronounce: give the phonon reading as { say: string }: the voices of Phonon read text", usage);
-      }
-    } else fault(`pronounce: ${JSON.stringify(key)} is not a provider of voices (aula or phonon)`, usage);
-  }
-  return { [PRONOUNCE]: true, written, readings };
+  const problem = readingProblem(reading);
+  if (problem !== undefined) fault(`pronounce: the reading of ${JSON.stringify(written)}: ${problem}`, usage);
+  return { [PRONOUNCE]: true, written, reading };
 }
 
 /** True for a value that `pronounce` made. */
@@ -4396,16 +4371,12 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
     const value = values[i];
     if (!isPronounce(value)) {
       fault(
-        `${name}: write the text as it is; a \${…} can only be pronounce(written, readings)`,
+        `${name}: write the text as it is; a \${…} can only be pronounce(written, reading)`,
         "the text in the source is the text that is spoken",
       );
     }
-    const aula = rawReading(value.readings.aula);
-    const phonon = rawText(value.readings.phonon);
-    parts.push({
-      text: value.written,
-      reading: { ...(aula !== undefined && { aula }), ...(phonon !== undefined && { phonon }) },
-    });
+    const reading = rawReading(value.reading);
+    parts.push({ text: value.written, ...(reading !== undefined && { reading }) });
   });
   return parts;
 }
@@ -4434,7 +4405,7 @@ function isSay(v: unknown): v is SayRow {
 }
 
 /** ``say`text` ``: the next words of the narration. A `${…}` can only be
- * `pronounce(written, readings)`: ``say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" } })}.` ``.
+ * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``.
  * The written text is on the screen where aula shows the text (the cards, for a title or a
  * heading), in the word times and in `aula timeline`, and the narrator speaks the reading. A
  * `say` is a row, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */

@@ -43,9 +43,6 @@ export type {
   OpenMove,
   Leaf,
   Pronounce,
-  Reading,
-  Readings,
-  TextReading,
   SceneRun,
   Untimed,
   AulaVideoFields,
@@ -63,5 +60,5 @@ export type {
   Shown,
 } from "./engine.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
-export type { Lexicon } from "./lexicon.ts";
+export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
 export type { Theme } from "./theme.ts";

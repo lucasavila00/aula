@@ -9,6 +9,6 @@ export default AulaVideo({
   music: false,
   title: "Notes on Vello",
   theme,
-  lexicon: { aula: { Lottie: { phonemes: "lˈɒti" } } },
+  lexicon: { Lottie: { phonemes: { aula: "lˈɒti" } } },
   chapters: [words, decided],
 });

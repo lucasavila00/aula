@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "how-a-mobject-is-read",
-  heading: say`How a Mobject is ${pronounce("read", { aula: { say: "red" }, phonon: { say: "red" } })}`,
+  heading: say`How a Mobject is ${pronounce("read", { say: "red" })}`,
   metaphor: "a label that keeps its name.",
   camera: "push-in",
   rows: () => {
@@ -19,7 +19,7 @@ export default AulaChapter({
         s.play(m.Create(box));
       }),
       paragraph(),
-      say`GB is Great Britain. Pronounce comes first, and here the file is 4 ${pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })}.`,
+      say`GB is Great Britain. Pronounce comes first, and here the file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
       show`the box and the word fade out``25%`((s) => {
         s.play(m.FadeOut(label), m.FadeOut(box));
       }),
