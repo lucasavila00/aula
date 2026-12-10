@@ -7,7 +7,7 @@ import { isAsset } from "@beff/aula-core/asset";
 import { type Host, v8Frames } from "@beff/aula-core/run";
 import { expect, test } from "vitest";
 
-import photo from "../../../examples/image-scene/pictures/photo.png";
+import photo from "./fixtures/photo.png";
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "./index.ts";
 import { aulaFiles } from "./vite.ts";
 
