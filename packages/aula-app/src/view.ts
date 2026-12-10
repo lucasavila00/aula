@@ -247,6 +247,7 @@ export class Page implements View {
   /** The chapter and the frame shown last. */
   private shown: number | null = null;
   private frame = -1;
+  private camera = -1;
 
   /** The name of the video chosen last: it stays highlighted when the list changes. */
   private selected: string | null = null;
@@ -487,19 +488,22 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
   }
 
-  show(index: number | null, frame: number): void {
+  show(index: number | null, frame: number, camera: number): void {
     const shown = index !== null && this.loaded.has(index) ? index : null;
-    // The frame of the scene (60 a second) nearest to the clock, as the export draws it.
+    // The frame of the scene (60 a second) nearest to the clock, as the export draws it, and the
+    // frame of the camera nearest to its time (#1247): the camera is drawn as at 1×.
     const whole = shown === null ? 0 : Math.round(frame);
+    const view = shown === null ? 0 : Math.round(camera);
     if (shown !== this.shown) {
       this.canvas.hidden = shown === null;
       if (shown === null) delete this.canvas.dataset["index"];
       else this.canvas.dataset["index"] = String(shown);
     }
-    if (shown !== this.shown || whole !== this.frame) {
-      this.post({ kind: "show", index: shown, frame: whole });
+    if (shown !== this.shown || whole !== this.frame || view !== this.camera) {
+      this.post({ kind: "show", index: shown, frame: whole, camera: view });
       this.shown = shown;
       this.frame = whole;
+      this.camera = view;
     }
     if (shown !== null) this.onSettled();
   }

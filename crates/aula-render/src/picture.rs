@@ -501,7 +501,7 @@ mod tests {
             aula_scene::Sampler::new(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).unwrap();
         let mut most: f64 = 0.0;
         for k in 0..100 {
-            let c = sampler.frame(k).commands;
+            let c = sampler.frame(k, f64::from(k)).commands;
             if let Some(i) =
                 c.iter().position(|&w| w == aula_scene::sample::op::PICTURE).filter(|&i| i > 0)
             {

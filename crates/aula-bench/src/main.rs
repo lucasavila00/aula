@@ -74,10 +74,10 @@ fn main() {
         timed(runs, || recording.scene([0.0, 0.0, 0.0]).to_bytes());
     let frames = recording.frames() as u32;
     let mut sampler = aula_scene::Sampler::new(scene.clone()).expect("a scene");
-    sampler.frame(0);
+    sampler.frame(0, 0.0);
     let (sample_time, sample_used, ()) = timed(runs, || {
         for k in 1..frames {
-            sampler.frame(k);
+            sampler.frame(k, f64::from(k));
         }
     });
     // The draw of every 10th frame at the size of a video.

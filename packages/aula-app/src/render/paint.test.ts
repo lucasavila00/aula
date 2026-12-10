@@ -60,7 +60,7 @@ test("the painter clears the frame, then strokes a circle that fades in, and kee
   };
   const { ctx, painted } = context();
   const tools: Tools<Path, string> = { newPath, pick: () => 0, scratch: () => ({ context: ctx, image: "scratch" }) };
-  paint(ctx, sampler.frame(30), scene, fit, tools);
+  paint(ctx, sampler.frame(30, 30), scene, fit, tools);
   expect(painted[0]).toBe("clear rgb(0 0 0)");
   expect(painted[1]).toMatch(/^stroke rgb\(252 98 85\) butt 0\.[3-7]\d$/);
   // A circle: one closed path of cubics.
@@ -69,8 +69,8 @@ test("the painter clears the frame, then strokes a circle that fades in, and kee
   expect(path?.calls.at(-1)).toBe("Z");
   // The last frame: the circle is opaque, and its path is the kept one when it is the same key.
   const before = made.length;
-  paint(ctx, sampler.frame(59), scene, fit, tools);
-  paint(ctx, sampler.frame(59), scene, fit, tools);
+  paint(ctx, sampler.frame(59, 59), scene, fit, tools);
+  paint(ctx, sampler.frame(59, 59), scene, fit, tools);
   expect(painted.at(-1)).toMatch(/ 1\.00$/);
   expect(made.length - before).toBeLessThanOrEqual(1);
 });

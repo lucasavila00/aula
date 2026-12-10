@@ -15,8 +15,9 @@ export type ToRender =
   | { kind: "add"; index: number; id: number; scene: Uint8Array<ArrayBuffer> }
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
-  /** Shows frame `frame` of chapter `index`, or no picture (null). */
-  | { kind: "show"; index: number | null; frame: number }
+  /** Shows frame `frame` of chapter `index` with the camera at frame `camera` (#1247: `frame /
+   * speed`), or no picture (null). */
+  | { kind: "show"; index: number | null; frame: number; camera: number }
   /** Makes the next texture that a loaded chapter needs, if there is one. */
   | { kind: "texture" }
   /** Every chapter is gone. */

@@ -89,11 +89,12 @@
 // for a build that does nothing.
 //
 // The speed (#1151): at speed `k` the video time goes `k` times faster than the real time. The
-// build mixes the sound of each chapter at the speed (the engine stretches it to `1 / k` of its
-// length with the same pitch: crates/aula-engine/src/stretch.rs), and the worklet plays it with a
-// clock that moves `k` video seconds in each second. The picture, the caption, the seek bar and the
-// clip read the position on that clock, so they follow it. The timeline, the narration and the
-// frames do not change. A change of the speed is one wait at the position, as the pick of a voice:
+// build mixes the sound of each chapter at the speed (the engine stretches the speech to `1 / k` of
+// its length with the same pitch, crates/aula-engine/src/stretch.rs, and adds music that plays at
+// 1×, #1247), and the worklet plays it with a clock that moves `k` video seconds in each second.
+// The picture, the caption, the seek bar and the clip read the position on that clock, so they
+// follow it. The camera reads the frame divided by `k` (#1247): it keeps its 1× pace in real time.
+// The timeline, the narration and the frames do not change. A change of the speed is one wait at the position, as the pick of a voice:
 // the sound at the old speed stops at once, and no part is ready until the build's state has the
 // new speed (`refresh`). Then playback goes on by the rule of every start.
 //
@@ -157,8 +158,9 @@ export interface View {
   add(index: number, scene: Uint8Array): number;
   /** Removes chapter `index`'s scene, if loaded. */
   remove(index: number): void;
-  /** Shows frame `frame` of chapter `index`, or no picture (null). */
-  show(index: number | null, frame: number): void;
+  /** Shows frame `frame` of chapter `index` with the camera at frame `camera`, or no picture
+   * (null). At speed `k` the camera frame is `frame / k` (#1247): the camera keeps its 1× pace. */
+  show(index: number | null, frame: number, camera: number): void;
   /** Shows the clip of an `embed` row over the picture, or no clip (null). The player calls it at
    * each animation frame: the page follows the clip to `offset`. */
   embed(clip: Clip | null): void;
@@ -559,12 +561,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   };
 
   /** Shows the frame of video second `now`, or nothing while its chapter is not drawn. A clip plays
-   * at `clipRate`: the speed of the clock. */
+   * at `clipRate`: the speed of the clock. The camera reads the frame divided by that speed (#1247),
+   * so it moves at its 1× pace in real time, and the picture is a function of the position and the
+   * speed: the same after a seek or a pause. */
   const draw = (current: Video, now: number, running: boolean, clipRate: number): string | null => {
     const index = chapterAt(current.chapters, now);
     const chapter = current.loaded[index];
     if (!chapter) {
-      view.show(null, 0);
+      view.show(null, 0, 0);
       view.embed(null);
       view.caption(null);
       return null;
@@ -586,8 +590,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
           }
         : null,
     );
-    const frame = seconds * chapter.fps;
-    view.show(index, Math.min(Math.max(frame, 0), chapter.frames - 1));
+    const frame = Math.min(Math.max(seconds * chapter.fps, 0), chapter.frames - 1);
+    view.show(index, frame, frame / clipRate);
     const text = captionAt(chapter, seconds);
     view.caption(text);
     return text;
