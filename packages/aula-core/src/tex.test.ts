@@ -123,3 +123,24 @@ test("TransformMatchingTex morphs the parts with the same LaTeX; the target take
   expect(moved[1]).toBeCloseTo(left[1], 9);
   expect(a.submobjects[1]?.getFillOpacity()).toBe(0);
 });
+
+test("TransformMatchingTex morphs all the parts with one LaTeX as one group, and moves the other parts toward the parts with no match, as Manim CE", () => {
+  // Two "x" parts become three: Manim's align_submobjects sends the first part and its copy
+  // to the first two "x" of the target, and the second part to the third.
+  const a = m.MathTex("x", "+", "x");
+  const b = m.MathTex("x", "x", "=", "x").shift(m.UP);
+  const third = b.submobjects[3]?.getCenter() ?? m.ORIGIN;
+  const equals = b.submobjects[2]?.getCenter() ?? m.ORIGIN;
+  const match = m.TransformMatchingTex(a, b);
+  match.begin();
+  match.interpolate(1);
+  const second = a.submobjects[2]?.getCenter() ?? m.ORIGIN;
+  expect(second[0]).toBeCloseTo(third[0], 9);
+  expect(second[1]).toBeCloseTo(third[1], 9);
+  // "+" has no match: it moves to "=", the target part with no match, while it fades out.
+  const plus = a.submobjects[1]?.getCenter() ?? m.ORIGIN;
+  expect(plus[0]).toBeCloseTo(equals[0], 9);
+  expect(plus[1]).toBeCloseTo(equals[1], 9);
+  expect(a.submobjects[1]?.getFillOpacity()).toBe(0);
+  match.finish();
+});

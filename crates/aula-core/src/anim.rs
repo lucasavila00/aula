@@ -1322,14 +1322,20 @@ pub fn driven(
 // --- matching parts ------------------------------------------------------------------
 
 /// Manim `TransformMatchingTex` (and the base of `TransformMatchingShapes`): the parts
-/// (children) of `source` and `target` carry keys. Parts with the same key morph into each
-/// other, in order; the other source parts fade out and the other target parts fade in.
-/// At the end `target` takes the place of `source`.
+/// (children) of `source` and `target` carry keys. All the parts with one key make one
+/// group, and the source group morphs into the target group with the same key; the other
+/// source parts fade out toward the other target parts, which fade in. At the end `target`
+/// takes the place of `source`.
 pub(crate) struct TransformMatching {
     source: Mob,
     target: Mob,
     incoming: Mob,
     morphs: Vec<Morph>,
+    /// The groups that the animation made (Manim's `transform_source` and its key groups).
+    groups: HashSet<usize>,
+    /// The members that the morphs added to the groups to align them (Manim's
+    /// `add_n_more_submobjects`): Manim's scene draws them, so they are on the stage.
+    extras: Mob,
 }
 
 impl Animation for TransformMatching {
@@ -1338,6 +1344,25 @@ impl Animation for TransformMatching {
         for m in &mut self.morphs {
             m.begin(stage);
         }
+        let mut extras = Vec::new();
+        {
+            let ids = stage.ids();
+            let mut todo: Vec<Mob> = self.morphs.iter().map(|m| m.mob.clone()).collect();
+            while let Some(m) = todo.pop() {
+                for c in m.children() {
+                    if ids.contains_key(&c.id()) {
+                        continue;
+                    }
+                    if self.groups.contains(&c.id()) {
+                        todo.push(c);
+                    } else {
+                        extras.push(c);
+                    }
+                }
+            }
+        }
+        self.extras = Mob::group(extras);
+        stage.add(&self.extras);
     }
     fn interpolate(&mut self, alpha: f64, stage: &mut Stage) {
         for m in &mut self.morphs {
@@ -1350,6 +1375,7 @@ impl Animation for TransformMatching {
         }
         stage.remove(&self.source);
         stage.remove(&self.incoming);
+        stage.remove(&self.extras);
         stage.add(&self.target);
     }
     fn mobject(&self) -> Option<Mob> {
@@ -1389,7 +1415,8 @@ pub fn transform_matching(
 /// `transform_mismatches` and `fade_transform_mismatches`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mismatches {
-    /// They fade out and fade in.
+    /// The source parts move to the centre of the target parts while they fade out; the
+    /// target parts fade in where they are.
     Fade,
     /// The source parts, as one group, morph into the target parts.
     Transform,
@@ -1400,7 +1427,8 @@ pub enum Mismatches {
 
 /// Manim `TransformMatchingShapes(source, target)`: the members with points of `source` and
 /// `target` match when their points are the same after each is centred, scaled to height 1
-/// and rounded to 3 decimals. Matching members morph, in order; the others fade.
+/// and rounded to 3 decimals. The members with one shape morph, as one group, into the
+/// members with that shape; the others fade.
 pub fn transform_matching_shapes(
     source: &Mob,
     target: &Mob,
@@ -1436,6 +1464,20 @@ fn shape_key(m: &Mob) -> String {
         .join(";")
 }
 
+/// Manim's `get_shape_map`: the parts by key, in the order of the first part of each key.
+fn by_key(parts: &[Mob], keys: &[String]) -> Vec<(String, Vec<Mob>)> {
+    let mut groups: Vec<(String, Vec<Mob>)> = Vec::new();
+    let mut index: HashMap<&str, usize> = HashMap::new();
+    for (part, key) in parts.iter().zip(keys) {
+        let i = *index.entry(key).or_insert_with(|| {
+            groups.push((key.clone(), Vec::new()));
+            groups.len() - 1
+        });
+        groups[i].1.push(part.clone());
+    }
+    groups
+}
+
 fn matching(
     source: &Mob,
     target: &Mob,
@@ -1445,64 +1487,84 @@ fn matching(
     target_keys: &[String],
     mismatches: Mismatches,
 ) -> Anim {
-    let mut used = vec![false; targets.len()];
+    let (source_groups, target_groups) =
+        (by_key(sources, source_keys), by_key(targets, target_keys));
+    let in_target = |k: &String| target_groups.iter().find(|(t, _)| t == k);
+    let mut groups = HashSet::new();
+    let mut group = |parts: Vec<Mob>| {
+        let g = Mob::group(parts);
+        groups.insert(g.id());
+        g
+    };
     let mut morphs = Vec::new();
     let mut outgoing = Vec::new();
-    for (part, key) in sources.iter().zip(source_keys) {
-        let found = (0..targets.len()).find(|&j| !used[j] && target_keys.get(j) == Some(key));
-        match found {
-            Some(j) => {
-                used[j] = true;
-                let t = targets[j].clone();
-                morphs.push(Morph::new(part, Box::new(Mob::copy), Box::new(move |_| t.copy())));
+    for (key, parts) in &source_groups {
+        let from = group(parts.clone());
+        match in_target(key) {
+            Some((_, ts)) => {
+                let to = Mob::group(ts.iter().map(Mob::copy));
+                morphs.push(Morph::new(&from, Box::new(Mob::copy), Box::new(move |_| to.copy())));
             }
-            None => outgoing.push(part.clone()),
+            None => outgoing.push(from),
         }
     }
-    let incoming: Vec<Mob> =
-        targets.iter().zip(&used).filter(|(_, u)| !**u).map(|(t, _)| t.copy()).collect();
+    let incoming: Vec<Mob> = target_groups
+        .iter()
+        .filter(|(k, _)| !source_groups.iter().any(|(s, _)| s == k))
+        .map(|(_, ts)| Mob::group(ts.iter().map(Mob::copy)))
+        .collect();
     let both = !outgoing.is_empty() && !incoming.is_empty();
+    let incoming = Mob::group(incoming);
     match mismatches {
         Mismatches::Transform if both => {
-            let to = Mob::group(incoming.iter().map(Mob::copy));
+            let to = incoming.copy();
             morphs.push(Morph::new(
-                &Mob::group(outgoing),
+                &group(outgoing),
                 Box::new(Mob::copy),
                 Box::new(move |_| to.copy()),
             ));
         }
         Mismatches::FadeTransform if both => {
-            let (from, to) = (Mob::group(outgoing), Mob::group(incoming.iter().cloned()));
-            let (box_from, box_to) = (from.copy(), to.copy());
+            let from = group(outgoing);
+            let (box_from, box_to) = (from.copy(), incoming.copy());
             morphs.push(Morph::new(
                 &from,
                 Box::new(Mob::copy),
                 Box::new(move |m| m.copy().replace_stretched(&box_to).set_opacity(0.0)),
             ));
             morphs.push(Morph::new(
-                &to,
+                &incoming,
                 Box::new(move |m| m.copy().replace_stretched(&box_from).set_opacity(0.0)),
                 Box::new(Mob::copy),
             ));
         }
         _ => {
-            for part in &outgoing {
-                morphs.push(Morph::new(
-                    part,
-                    Box::new(Mob::copy),
-                    Box::new(|m| m.copy().fade(1.0)),
-                ));
-            }
-            for m in &incoming {
-                morphs.push(Morph::new(m, Box::new(|m| m.copy().fade(1.0)), Box::new(Mob::copy)));
-            }
+            // Manim's `FadeOut(fade_source, target_position=fade_target)`: the source parts
+            // move to the centre of the target parts (the origin when there are none).
+            // `FadeIn(fade_target_copy, target_position=fade_target)` starts at the centre
+            // of the copy itself: the target parts fade in where they are.
+            let from = group(outgoing);
+            let (a, b) = (from.get_center(), incoming.get_center());
+            let shift = [b[0] - a[0], b[1] - a[1]];
+            morphs.push(Morph::new(
+                &from,
+                Box::new(Mob::copy),
+                Box::new(move |m| m.copy().fade(1.0).shift(shift)),
+            ));
+            morphs.push(Morph::new(
+                &incoming,
+                Box::new(|m| m.copy().fade(1.0)),
+                Box::new(Mob::copy),
+            ));
         }
     }
     Anim::new(Box::new(TransformMatching {
         source: source.clone(),
         target: target.clone(),
-        incoming: Mob::group(incoming),
+        incoming,
         morphs,
+        groups,
+        extras: Mob::group([]),
     }))
 }
 
@@ -1729,6 +1791,125 @@ mod tests {
         assert!((a.child(0).width() - 3.0).abs() < 1e-9);
         assert!(a.child(1).fill_opacity() < 1e-9 && a.child(1).stroke_opacity() < 1e-9);
     }
+    fn keys(k: &[&str]) -> Vec<String> {
+        k.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// Begins `a` and plays it to its end, without its finish.
+    fn to_end(a: &mut Anim, stage: &mut Stage) {
+        stage.add(&a.0.mobject().expect("an object"));
+        a.0.begin(stage);
+        a.0.interpolate(1.0, stage);
+    }
+
+    fn centre_of(m: &Mob, p: P) -> bool {
+        let c = m.get_center();
+        (c[0] - p[0]).abs() < 1e-9 && (c[1] - p[1]).abs() < 1e-9
+    }
+
+    // Manim's `get_shape_map`: the two source parts with key "x" make one group, which morphs
+    // into the group of the three target parts with key "x". Manim's `align_submobjects`
+    // repeats the first part: it and its copy go to the first two targets, the second part to
+    // the third. The copy is drawn.
+    #[test]
+    fn matching_parts_morph_as_one_group_for_each_key() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 0.0])]);
+        let places = [[0.0, 2.0], [2.0, 2.0], [4.0, 2.0]];
+        let b = Mob::group(places.map(|p| rectangle(1.0, 1.0).move_to(p)));
+        let mut anim = transform_matching(
+            &a,
+            &b,
+            &keys(&["x", "x"]),
+            &keys(&["x", "x", "x"]),
+            Mismatches::Fade,
+        );
+        to_end(&mut anim, &mut stage);
+        assert!(centre_of(&a.child(0), places[0]));
+        assert!(centre_of(&a.child(1), places[2]));
+        let drawn: Vec<Mob> = stage.mobjects().iter().flat_map(Mob::family_with_points).collect();
+        assert!(drawn.iter().any(|m| centre_of(m, places[1]) && m.stroke_opacity() > 0.5));
+        anim.0.finish(&mut stage);
+        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
+    }
+
+    // Manim's `FadeOut(fade_source, target_position=fade_target)`: the part with no match moves
+    // to the centre of the target parts with no match while it fades. `FadeIn(fade_target_copy,
+    // target_position=fade_target)` starts at the copy's own centre: those parts fade in where
+    // they are.
+    #[test]
+    fn mismatches_fade_out_toward_the_other_mismatches() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 0.0])]);
+        let b = Mob::group([rectangle(1.0, 1.0), rectangle(2.0, 1.0).move_to([5.0, 3.0])]);
+        let mut anim =
+            transform_matching(&a, &b, &keys(&["x", "y"]), &keys(&["x", "z"]), Mismatches::Fade);
+        stage.add(&a);
+        anim.0.begin(&mut stage);
+        anim.0.interpolate(0.0, &mut stage);
+        let z: Vec<Mob> = stage
+            .mobjects()
+            .iter()
+            .flat_map(Mob::family_with_points)
+            .filter(|m| (m.width() - 2.0).abs() < 1e-9)
+            .collect();
+        assert_eq!(z.len(), 1);
+        assert!(centre_of(&z[0], [5.0, 3.0]) && z[0].stroke_opacity() < 1e-9);
+        anim.0.interpolate(1.0, &mut stage);
+        assert!(centre_of(&a.child(1), [5.0, 3.0]));
+        assert!(a.child(1).stroke_opacity() < 1e-9);
+        assert!(centre_of(&z[0], [5.0, 3.0]) && z[0].stroke_opacity() > 1.0 - 1e-9);
+    }
+
+    // With no target part without a match, Manim's `fade_target` is empty, and its centre is
+    // the origin.
+    #[test]
+    fn mismatches_with_nothing_to_go_to_fade_out_toward_the_origin() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 1.0])]);
+        let b = Mob::group([rectangle(1.0, 1.0).move_to([0.0, -2.0])]);
+        let mut anim =
+            transform_matching(&a, &b, &keys(&["x", "y"]), &keys(&["x"]), Mismatches::Fade);
+        to_end(&mut anim, &mut stage);
+        assert!(centre_of(&a.child(1), [0.0, 0.0]));
+        assert!(centre_of(&a.child(0), [0.0, -2.0]));
+    }
+
+    // Manim's `transform_mismatches`: the groups with no match morph, as one group, into the
+    // target groups with no match; the two "y" parts both become the "z" part.
+    #[test]
+    fn transform_mismatches_morphs_the_key_groups() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0).move_to([-2.0, 0.0]), rectangle(1.0, 1.0)]);
+        let b = Mob::group([rectangle(3.0, 1.0).move_to([4.0, 4.0])]);
+        let mut anim =
+            transform_matching(&a, &b, &keys(&["y", "y"]), &keys(&["z"]), Mismatches::Transform);
+        to_end(&mut anim, &mut stage);
+        for part in a.children() {
+            assert!(centre_of(&part, [4.0, 4.0]) && (part.width() - 3.0).abs() < 1e-9);
+        }
+    }
+
+    // Manim's `fade_transform_mismatches`: the source parts with no match stretch onto the
+    // target parts with no match while they fade out.
+    #[test]
+    fn fade_transform_mismatches_stretches_onto_the_other_mismatches() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 0.0])]);
+        let b = Mob::group([rectangle(1.0, 1.0), rectangle(2.0, 2.0).move_to([5.0, 3.0])]);
+        let mut anim = transform_matching(
+            &a,
+            &b,
+            &keys(&["x", "y"]),
+            &keys(&["x", "z"]),
+            Mismatches::FadeTransform,
+        );
+        to_end(&mut anim, &mut stage);
+        let y = a.child(1);
+        assert!(centre_of(&y, [5.0, 3.0]) && (y.width() - 2.0).abs() < 1e-9);
+        assert!(y.stroke_opacity() < 1e-9);
+    }
+
     #[test]
     fn shapes_match_at_any_place_and_size() {
         let mut stage = Stage::default();
