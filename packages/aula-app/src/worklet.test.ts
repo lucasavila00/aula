@@ -353,6 +353,10 @@ describe("the processor of the player's sound", () => {
     expect(() => {
       send(audio(2, [], 4, 0, [], 1));
     }).toThrow("Generation 2 of the sound went from speed 2 to 1.");
+    // Audio with no valid speed is an error, not a clock of NaN that plays silence.
+    expect(() => {
+      send(audio(3, [], 4, 0, [], Number.NaN));
+    }).toThrow("The sound has no valid speed: NaN.");
   });
 
   test("a play at another place: each segment of the play is at its place, also the stop of the fall before it", () => {

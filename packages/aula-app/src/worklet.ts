@@ -111,6 +111,8 @@ class Timeline {
   readonly speed: number;
   readonly perSecond: number;
   constructor(generation: number, rate: number, speed: number) {
+    // A message with no speed would make a clock of NaN: silence, with no error.
+    if (!(speed > 0 && Number.isFinite(speed))) throw new Error(`The sound has no valid speed: ${String(speed)}.`);
     this.generation = generation;
     this.speed = speed;
     this.perSecond = rate / speed;
