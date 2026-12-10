@@ -1,4 +1,4 @@
-// Every finding of `aula check --json` has a stable `code` (#640 item 4).
+// Every finding of `aula check --json` has a stable `code` (#640 item 4), and the text shows it (#1141).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -67,20 +67,35 @@ test("every finding of aula check --json has a code", async () => {
   }
 });
 
+test("the text of aula check shows the code of each finding: the first line is severity[code]: message (#1141)", async () => {
+  for (const project of [errors, unloaded, notes]) {
+    const fromJson = findingsOf(await checkJson(project)).map(
+      (finding) => `${String(finding.code)}: ${String(finding.message)}`,
+    );
+    const checked: string[] = [];
+    await check(capabilities(checked), ROOT, project, []);
+    const fromText = checked.flatMap((text) => {
+      const first = /^(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(text.split("\n")[0] ?? "");
+      return first === null ? [] : [`${first[1] ?? ""}: ${first[2] ?? ""}`];
+    });
+    expect(fromText.toSorted()).toEqual(fromJson.toSorted());
+  }
+});
+
 test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {
   for (const project of [errors, unloaded, notes]) {
     const checked: string[] = [];
     await check(capabilities(checked), ROOT, project, []);
     const fromCheck = checked.flatMap((text) => {
       const first = text.split("\n")[0] ?? "";
-      return /^(error|warning): /.test(first) ? [first] : [];
+      return /^(error|warning)\[[a-z0-9-]+\]: /.test(first) ? [first] : [];
     });
     const timed: string[] = [];
     await timeline(capabilities(timed), ROOT, project, []);
     const fromTimeline = timed
       .join("")
       .split("\n")
-      .flatMap((line) => (/^ {14}(error|warning): /.test(line) ? [line.trim()] : []));
+      .flatMap((line) => (/^ {14}(error|warning)\[[a-z0-9-]+\]: /.test(line) ? [line.trim()] : []));
     expect(fromTimeline).toEqual(fromCheck);
     // The same count line ends the two.
     expect(timed.join("").trimEnd().split("\n").at(-1)).toBe(checked.at(-1));

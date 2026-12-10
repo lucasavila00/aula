@@ -1,4 +1,4 @@
-error: the paragraph before has no say
+error[paragraph-no-say]: the paragraph before has no say
  --> packages/aula-cli-src/src/fixtures/errors/empty-paragraph.ts:8:16
   |
 8 |   rows: () => [paragraph(), paragraph(), say`Words.`],

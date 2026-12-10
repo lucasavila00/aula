@@ -1,4 +1,4 @@
-error: Circle: radius must be a finite number; got the number NaN
+error[bad-argument]: Circle: radius must be a finite number; got the number NaN
   --> packages/aula-cli-src/src/fixtures/errors/not-finite.ts:12:15
    |
 12 |       s.add(m.Circle({ radius: Number.NaN }));

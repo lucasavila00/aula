@@ -165,7 +165,13 @@ export async function loadBuiltVideos(
   if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported)) {
     return {
       _tag: "Left",
-      left: [error(notIndexMessage(INDEX), { location: { file: INDEX, line: 1, col: 0 }, hint: NOT_INDEX_HINT })],
+      left: [
+        error(notIndexMessage(INDEX), {
+          code: "not-index",
+          location: { file: INDEX, line: 1, col: 0 },
+          hint: NOT_INDEX_HINT,
+        }),
+      ],
     };
   }
   const listed = runUserCode(() => Engine.seriesVideos(exported));

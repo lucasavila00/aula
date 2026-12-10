@@ -254,7 +254,7 @@ A chapter of the bank video writes ``paragraph`mechanism`({ sources })`` with th
 A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system. The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
-warning: "notes/court.md": this path is not a file: correct the path or add the file
+warning[method-missing-source]: "notes/court.md": this path is not a file: correct the path or add the file
   --> projects/bank/the-court.ts:56:7
 ```
 

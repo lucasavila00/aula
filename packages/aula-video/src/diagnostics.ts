@@ -6,10 +6,10 @@ import type { Diagnostic, Location } from "@beff/aula-core/text";
 
 export type { Diagnostic };
 
-/** An error diagnostic. `code` defaults to `error` when the caller does not give one. */
-export function error(message: string, more: { location?: Location; hint?: string; code?: string } = {}): Diagnostic {
-  const { code = "error", ...rest } = more;
-  return { severity: "error", code, message, ...rest, stack: [], related: [] };
+/** An error diagnostic with its stable `code`: the text shows it as `error[<code>]:`, and
+ * docs/agents/findings.md lists each code. */
+export function error(message: string, more: { code: string; location?: Location; hint?: string }): Diagnostic {
+  return { severity: "error", message, ...more, stack: [], related: [] };
 }
 
 /** True for an error. */

@@ -1,5 +1,5 @@
-//! The one format in which the aula tools report a problem: the severity and its code, what is wrong, the place,
-//! the source line and a hint for the fix.
+//! The one format in which the aula tools report a problem: the severity and the code, what is
+//! wrong, the place, the source line and a hint for the fix.
 //!
 //! It is a separate crate so that every part of aula reports a problem in the same shape. Agents
 //! read these reports and act on them, so the format has one home.
@@ -265,12 +265,16 @@ mod tests {
     #[test]
     fn shows_the_code_after_the_severity() {
         let d =
-            Diagnostic::warning("the narration waits 2.1 s for this move").code("narration-wait");
+            Diagnostic::warning("the narration waits 2.1 s for this move").code("narration-waits");
         assert_eq!(
             d.render(),
-            "warning[narration-wait]: the narration waits 2.1 s for this move\n"
+            "warning[narration-waits]: the narration waits 2.1 s for this move\n"
         );
-        let e = Diagnostic::error("no chapter").code("no-chapter");
-        assert_eq!(e.render(), "error[no-chapter]: no chapter\n");
+        let e = Diagnostic::error("show: called before the first say of its paragraph")
+            .code("show-before-say");
+        assert_eq!(
+            e.render(),
+            "error[show-before-say]: show: called before the first say of its paragraph\n"
+        );
     }
 }
