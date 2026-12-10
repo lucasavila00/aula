@@ -45,6 +45,7 @@ import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
 import {
+  angleOfVector,
   getSmoothCubicBezierHandlePoints,
   shoelaceDirection,
   type CapStyleType,
@@ -1290,10 +1291,16 @@ class MobjectClass {
   matchY(mobject: Mobject, direction: Point = ORIGIN): this {
     return this.matchCoord(mobject, 1, direction);
   }
-  /** Rotates and scales the own straight path so it runs from `start` to `end`. */
+  /** Scales, turns and moves the whole family about `getStart()` so that `getStart()` and
+   * `getEnd()` go to `start` and `end` (Manim `put_start_and_end_on`). With no length it only
+   * moves. */
   putStartAndEndOn(start: Point, end: Point): this {
-    raw(this).putStartAndEndOn(start, end);
-    return this;
+    const [s0, e0] = this.getStartAndEnd();
+    const [v0, v1] = [sub(e0, s0), sub(end, start)];
+    if (v0[0] === 0 && v0[1] === 0) return this.shift(sub(start, s0));
+    return this.scale(norm(v1) / norm(v0), { aboutPoint: s0 })
+      .rotate(angleOfVector(v1) - angleOfVector(v0), { aboutPoint: s0 })
+      .shift(sub(start, s0));
   }
   /** Puts each submobject next to the one before it in `direction`. `center` (true) then
    * moves the group to the origin; `alignedEdge` lines up the edges of the submobjects. */

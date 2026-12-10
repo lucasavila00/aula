@@ -351,26 +351,24 @@ export class TipableVMobjectMobject extends Mobject {
   }
 
   /** Adds a tip (Manim `add_tip`): `tip` as it is, or a new tip of `tipShape`. The path is
-   * shortened to end at the base of the tip. A tip at the end makes the Mobject an arrow
-   * for the arrow checks. */
+   * shortened to end at the base of the tip. A tip at the end of a path of its own makes the
+   * Mobject an arrow for the arrow checks. */
   override addTip(opts: AddTipOptions = {}): this {
     const { tip: given, atStart = false, ...make } = opts;
     const t = given === undefined ? this.createTip({ ...make, atStart }) : this.positionTip(given, atStart);
-    if (atStart) {
-      this.resetEndpointsBasedOnTip(t, true);
-      this.add(t);
-    } else {
-      // The engine's tip marks the node as an arrow; the new tip takes its place, first.
-      const others = this.submobjects;
-      this.remove(others);
-      const ps = this.getPoints();
-      raw(this).addTip(t.length, t.length, false);
-      this.remove(this.submobjects);
-      this.setPoints(ps);
-      this.resetEndpointsBasedOnTip(t, false);
-      this.add(t, ...others);
-    }
-    return this.assignTipAttr(t, atStart);
+    this.resetEndpointsBasedOnTip(t, atStart);
+    this.assignTipAttr(t, atStart);
+    const ps = this.getPoints();
+    // A DashedLine has no path of its own (its dashes are its submobjects): the tip goes last,
+    // as in Manim.
+    if (atStart || ps.length === 0) return this.add(t);
+    // The engine's tip marks the node as an arrow; the new tip takes its place, first.
+    const others = this.submobjects;
+    this.remove(others);
+    raw(this).addTip(t.length, t.length, false);
+    this.remove(this.submobjects);
+    this.setPoints(ps);
+    return this.add(t, ...others);
   }
   /** A new tip, placed at the start or the end (Manim `create_tip`). */
   createTip(opts: Omit<AddTipOptions, "tip"> = {}): ArrowTipMobject {
@@ -394,11 +392,7 @@ export class TipableVMobjectMobject extends Mobject {
   /** Turns and moves `tip` so that its tip point is at the end (or the start) and it points
    * along the path (Manim `position_tip`). */
   positionTip(tip: ArrowTipMobject, atStart = false): ArrowTipMobject {
-    const ps = this.getPoints();
-    const anchor = atStart ? ps[0] : ps.at(-1);
-    if (anchor === undefined) return wrong("addTip", "the Mobject has no path of its own to put a tip on");
-    const inward = (atStart ? ps.slice(1) : ps.slice(0, -1).toReversed()).find((p) => !same(p, anchor));
-    const handle = inward ?? anchor;
+    const [anchor, handle] = atStart ? [this.getStart(), this.getFirstHandle()] : [this.getEnd(), this.getLastHandle()];
     tip.rotate(angleOf(sub(handle, anchor)) - PI - tip.tipAngle);
     tip.shift(sub(anchor, tip.tipPoint));
     return tip;
@@ -406,26 +400,8 @@ export class TipableVMobjectMobject extends Mobject {
   /** Moves the end of the path (or its start) to the base of `tip` (Manim
    * `reset_endpoints_based_on_tip`). */
   resetEndpointsBasedOnTip(tip: ArrowTipMobject, atStart: boolean): this {
-    if (!(this instanceof ArrowMobject)) {
-      // Manim's put_start_and_end_on: the whole family scales and turns about the start, so a
-      // tip that is already on keeps its tip point and turns with the path.
-      const [start, end] = [this.getStart(), this.getEnd()];
-      if (same(start, end, 0)) return this;
-      const [s1, e1] = atStart ? [tip.base, end] : [start, tip.base];
-      const [v0, v1] = [sub(end, start), sub(e1, s1)];
-      return this.scale(norm(v1) / norm(v0), { aboutPoint: start })
-        .rotate(angleOf(v1) - angleOf(v0), { aboutPoint: start })
-        .shift(sub(s1, start));
-    }
-    // An arrow's scale keeps its tips (Manim `Arrow.scale`): only the own path moves.
-    const ps = this.getPoints();
-    const [start, end] = [ps[0], ps.at(-1)];
-    if (start === undefined || end === undefined || same(start, end, 0)) return this;
-    const [s1, e1] = atStart ? [tip.base, end] : [start, tip.base];
-    const [v0, v1] = [sub(end, start), sub(e1, s1)];
-    const k = norm(v1) / norm(v0);
-    const turn = angleOf(v1) - angleOf(v0);
-    return this.setPoints(ps.map((p) => add(s1, rotated(mul(sub(p, start), k), turn))));
+    if (this.getLength() === 0) return this;
+    return atStart ? this.putStartAndEndOn(tip.base, this.getEnd()) : this.putStartAndEndOn(this.getStart(), tip.base);
   }
   /** Keeps `tip` as the tip at the end, or at the start (Manim `assign_tip_attr`). */
   assignTipAttr(tip: ArrowTipMobject, atStart: boolean): this {
@@ -472,15 +448,16 @@ export class TipableVMobjectMobject extends Mobject {
   getLastHandle(): Point {
     return this.getPoints().at(-2) ?? this.getEnd();
   }
-  /** The tip point of the end tip, else the end of the path. */
+  /** The tip point of the end tip, else the end of the path. No points is an error, as in
+   * Manim. */
   override getEnd(): Point {
     if (this.hasTip() && this.#tip) return this.#tip.tipPoint;
-    return this.getPoints().at(-1) ?? super.getEnd();
+    return this.getPoints().at(-1) ?? wrong("getEnd", "the Mobject has no points");
   }
   /** The tip point of the start tip, else the start of the path. */
   override getStart(): Point {
     if (this.hasStartTip() && this.#startTip) return this.#startTip.tipPoint;
-    return this.getPoints()[0] ?? super.getStart();
+    return this.getPoints()[0] ?? wrong("getStart", "the Mobject has no points");
   }
   /** The distance from `getStart()` to `getEnd()`. */
   override getLength(): number {

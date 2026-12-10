@@ -3,6 +3,7 @@
 import { expect, test } from "vitest";
 
 import { m } from "./index.ts";
+import { renderScene } from "./run.ts";
 
 /** Numbers rounded to 3 decimals, for snapshots. */
 function r<T>(v: T): T {
@@ -850,4 +851,35 @@ test("CurvedDoubleArrow turns and scales its end tip with the path, as Manim CE"
       true,
     ]
   `);
+});
+
+test("DashedLine.addTip puts a tip on the end and keeps the dashes, as Manim CE", () => {
+  // A DashedLine has no points of its own: getEnd and getLastHandle read its dashes (#1241).
+  const arrow = m.DashedLine([-2, 0], [2, 0]).addTip();
+  const tip = arrow.getTip();
+  expect(r([arrow.submobjects.length, arrow.submobjects.at(-1) === tip, tip.tipPoint, tip.base])).toEqual([
+    41,
+    true,
+    [2, 0],
+    [1.65, 0],
+  ]);
+  // The dashes now end at the base of the tip, and popTips gives back the whole line.
+  expect(r(arrow.submobjects.at(-2)?.getEnd())).toEqual([1.65, 0]);
+  expect(r([arrow.popTips().submobjects.length, arrow.getStart(), arrow.getEnd()])).toEqual([1, [-2, 0], [2, 0]]);
+  // A dashed arrow draws with Create: its last frame has the dashes and the tip.
+  const drawn = m.DashedLine([-2, 0], [2, 0]).addTip();
+  const trace = renderScene((s) => s.play(m.Create(drawn), { runTime: 1 })).trace;
+  expect(trace.at(-1)?.length).toBe(41);
+});
+
+test("putStartAndEndOn moves a DashedLine by its dashes, as Manim CE", () => {
+  const line = m.DashedLine([0, 0], [2, 0]).putStartAndEndOn([0, 0], [0, 3]);
+  expect(r([line.getStart(), line.getEnd()])).toEqual([
+    [0, 0],
+    [0, 3],
+  ]);
+});
+
+test("addTip on a TipableVMobject with no points is an error, as in Manim CE", () => {
+  expect(() => m.TipableVMobject().addTip()).toThrow("getEnd: the Mobject has no points");
 });

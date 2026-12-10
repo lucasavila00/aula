@@ -46,6 +46,7 @@ const PIXEL_NAMES = [
   "RoundedRectangle",
   "Elbow",
   "DashedLine",
+  "DashedArrow",
   "ArcBetweenPoints",
   "CubicBezier",
   "ScreenRectangle",
@@ -157,6 +158,7 @@ function stills(): Record<string, () => m.Mobject> {
     RegularPolygram: () => m.RegularPolygram(5, white),
     Elbow: () => m.Elbow(white),
     DashedLine: () => m.DashedLine([-1, 0], [1, 0], white),
+    DashedArrow: () => m.DashedLine([-1, 0], [1, 0], white).addTip(),
     ArcBetweenPoints: () => m.ArcBetweenPoints([-1, 0], [1, 0], white),
     CubicBezier: () => m.CubicBezier([0, 0], [1, 1], [2, -1], [3, 0], white),
     AnnotationDot: () => m.AnnotationDot(),
@@ -423,6 +425,51 @@ function squish(fn: m.RateFunc, a?: number, b?: number): number[] {
   return samples.map((t) =>
     a === undefined || b === undefined ? m.squishRateFunc(fn)(t) : m.squishRateFunc(fn, a, b)(t),
   );
+}
+
+function isTip(t: m.Mobject | undefined): t is m.ArrowTipMobject {
+  return t !== undefined && "tipPoint" in t && "base" in t;
+}
+
+/** The start, the end, the two handles and the number of submobjects. */
+function ends(mob: m.LineMobject | m.ArcMobject): number[] {
+  return [...[mob.getStart(), mob.getEnd(), mob.getFirstHandle(), mob.getLastHandle()].flat(), mob.submobjects.length];
+}
+
+/** The ends, the handles and the tips of each line-like class with a tip at the end and at
+ * the start. A DashedLine has no points of its own: its methods read its dashes. */
+function tipNumbers(): Record<string, number[]> {
+  const lines: Record<string, () => m.LineMobject | m.ArcMobject> = {
+    Line: () => m.Line([-2, 0], [2, 0]),
+    DashedLine: () => m.DashedLine([-2, 0], [2, 1]),
+    Arrow: () => m.Arrow([-2, 0], [2, 0]),
+    DoubleArrow: () => m.DoubleArrow([-2, 0], [2, 0]),
+    Vector: () => m.Vector([2, 1]),
+    TangentLine: () => m.TangentLine(m.Circle(), 0.25),
+    Arc: () => m.Arc({ angle: Math.PI / 2 }),
+    CurvedArrow: () => m.CurvedArrow([-1, 0], [1, 0]),
+  };
+  const out: Record<string, number[]> = {};
+  for (const [name, make] of Object.entries(lines)) {
+    out[`ends${name}`] = ends(make());
+    for (const [side, atStart] of [
+      ["End", false],
+      ["Start", true],
+    ] as const) {
+      const mob = make().addTip({ atStart });
+      // getTips() is [end tip, start tip]: the tip that was just added is the last one at the start.
+      const tips = mob.getTips().submobjects;
+      const tip = atStart ? tips.at(-1) : tips[0];
+      if (!isTip(tip)) throw new Error(`${name}: addTip gave no tip`);
+      out[`tip${side}${name}`] = [...ends(mob), ...tip.tipPoint, ...tip.base];
+    }
+  }
+  const dashed = m.DashedLine([0, 0], [2, 0]).putStartAndEndOn([0, 0], [0, 3]);
+  out["putStartAndEndOnDashedLine"] = [...dashed.getStart(), ...dashed.getEnd()];
+  const popped = m.DashedLine([-2, 0], [2, 0]).addTip();
+  const tipCount = popped.popTips().submobjects.length;
+  out["popTipsDashedLine"] = [...popped.getStart(), ...popped.getEnd(), tipCount];
+  return out;
 }
 
 /** Helpers compared outside the first batch. A point is two numbers. */
@@ -713,6 +760,7 @@ export function aulaReport(): ParityReport {
         [0, 1],
       ]),
       ...helperNumbers(),
+      ...tipNumbers(),
     },
   };
 }

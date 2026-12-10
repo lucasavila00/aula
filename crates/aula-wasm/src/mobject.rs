@@ -541,11 +541,6 @@ impl GuestMobject for MobjectRes {
         }
         Ok(())
     }
-    fn put_start_and_end_on(&self, s: (f64, f64), e: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("putStartAndEndOn");
-        self.m().put_start_and_end_on(pt(l, "start", s)?, pt(l, "end", e)?);
-        Ok(())
-    }
     fn arrange(
         &self,
         d: (f64, f64),
