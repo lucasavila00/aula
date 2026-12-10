@@ -77,9 +77,9 @@ test("FadeIn and FadeOut take several mobjects, which fade as one group", () => 
     const a = m.Square().shift(m.LEFT);
     const b = m.Circle().shift(m.RIGHT);
     s.play(m.FadeIn(a, b, { shift: m.UP }));
-    log(`after FadeIn: ${String(s.canvas().submobjects.length)} on stage, a at ${a.getY().toFixed(2)}`);
+    log(`after FadeIn: ${String(s.getTopLevelMobjects().length)} on stage, a at ${a.getY().toFixed(2)}`);
     s.play(m.FadeOut(a, b, { scale: 0.5 }));
-    log(`after FadeOut: ${String(s.canvas().submobjects.length)} on stage, a is ${a.width.toFixed(2)} wide`);
+    log(`after FadeOut: ${String(s.getTopLevelMobjects().length)} on stage, a is ${a.width.toFixed(2)} wide`);
   });
   expect(lines).toMatchInlineSnapshot(`
     [
@@ -91,7 +91,9 @@ test("FadeIn and FadeOut take several mobjects, which fade as one group", () => 
 
 test("Indicate takes scaleFactor and color", () => {
   const box = m.Square({ sideLength: 1 });
-  m.settle(m.Indicate(box, { scaleFactor: 2, color: m.BLACK, rateFunc: m.linear }));
+  const indicate = m.Indicate(box, { scaleFactor: 2, color: m.BLACK, rateFunc: m.linear });
+  indicate.begin();
+  indicate.finish();
   expect([box.width.toFixed(2), box.getStrokeColor()]).toMatchInlineSnapshot(`
     [
       "2.00",

@@ -489,10 +489,6 @@ impl GuestMobject for MobjectRes {
         self.m().scale_to_fit_height(num(label!("scaleToFitHeight"), "height", h)?);
         Ok(())
     }
-    fn fit_width(&self, w: f64) -> Result<(), Diagnostic> {
-        self.m().fit_width(num(label!("fitWidth"), "width", w)?);
-        Ok(())
-    }
     fn rotate(&self, angle: f64) -> Result<(), Diagnostic> {
         self.m().rotate(num(label!("rotate"), "angle", angle)?);
         Ok(())
@@ -702,10 +698,6 @@ impl GuestMobject for MobjectRes {
     }
     fn stroke_color(&self) -> String {
         hex(self.m().style().stroke)
-    }
-    fn become_points_of(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
-        self.m().become_points_of(&of(&other));
-        Ok(())
     }
     fn become_copy_of(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
         self.m().become_copy_of(&of(&other));

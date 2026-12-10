@@ -851,8 +851,6 @@ export type DashedLineOptions = LineOptions & {
   dashLength?: number;
   /** The share of each dash period that is drawn. */
   dashedRatio?: number;
-  /** The number of dashes, in place of `dashLength` (not in Manim). */
-  numDashes?: number;
 };
 
 /** A dashed line (Manim `DashedLine`): `max(2, ceil(length / dashLength * dashedRatio))` dashes. */
@@ -861,11 +859,11 @@ export function DashedLine(
   end: Point | Mobject = RIGHT,
   opts: DashedLineOptions = {},
 ): DashedLineMobject {
-  const { dashLength = 0.05, dashedRatio = 0.5, numDashes, buff = 0, pathArc = 0, ...rest } = opts;
+  const { dashLength = 0.05, dashedRatio = 0.5, buff = 0, pathArc = 0, ...rest } = opts;
   const [s, e] = ends(start, end);
   const line = engine.line(s, e, buff, pathArc);
   const length = norm(sub(e, s));
-  const n = numDashes ?? Math.max(2, Math.ceil((length / dashLength) * dashedRatio));
+  const n = Math.max(2, Math.ceil((length / dashLength) * dashedRatio));
   const m = new DashedLineMobject(engine.dashed(line, n, 0.5, 0, true));
   if (dashedRatio !== 0.5) {
     const whole = line.getPoints();

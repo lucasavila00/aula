@@ -115,7 +115,8 @@ export default AulaChapter({
       .setStroke(INK, { width: 2 })
       .moveTo([(col(1) + col(7)) / 2, laneY]);
     const link = m
-      .Polyline([
+      .VMobject()
+      .setPointsAsCorners([
         [col(1) - 0.68, laneY],
         [-3.95, laneY],
         [-3.95, -2.35],

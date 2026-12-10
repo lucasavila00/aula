@@ -53,7 +53,7 @@ export function pipe(start: m.Point, end: m.Point, color: m.Color, width: number
 
 /** A translucent pipe along a polyline (usual: CASH, width 10, opacity 0.25). */
 export function flowPipe(points: m.Point[], color: m.Color, width: number, opacity: number): m.Mobject {
-  return m.Polyline(...points).setStroke(color, { width, opacity });
+  return m.VMobject().setPointsAsCorners(points).setStroke(color, { width, opacity });
 }
 
 /** A stream of dots: the methods of `Stream`. */
@@ -79,7 +79,13 @@ export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamO
   const opts = { ...STREAM, ...given };
   const dots = Array.from({ length: opts.dots }, () => m.Dot(m.ORIGIN, { radius: opts.radius, color }));
   const group = m.VGroup(...dots);
-  const flow: Flow = { path: m.Polyline(...points), color, opts: { ...opts }, phase: 0.0, visible: true };
+  const flow: Flow = {
+    path: m.VMobject().setPointsAsCorners(points),
+    color,
+    opts: { ...opts },
+    phase: 0.0,
+    visible: true,
+  };
   group.addUpdater(
     (g, dt) => {
       flow.phase = remEuclid(flow.phase + (dt * flow.opts.rate) / flow.opts.period, 1.0);
@@ -132,5 +138,5 @@ export function rope(startFn: () => m.Point, endFn: () => m.Point, color: m.Colo
 
 /** Moves `mob` along a polyline (a chunk of money carried somewhere). Returns an Animation. */
 export function travel(mob: m.Mobject, points: m.Point[]): m.Animation {
-  return m.MoveAlongPath(mob, m.Polyline(...points));
+  return m.MoveAlongPath(mob, m.VMobject().setPointsAsCorners(points));
 }

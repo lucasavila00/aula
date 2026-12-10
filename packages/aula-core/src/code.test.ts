@@ -44,7 +44,9 @@ test("a line is a part that moves and fades alone", () => {
   const line = code.codeLines.submobjects[3];
   if (line === undefined) throw new Error("no line 4");
   const before = code.codeLines.submobjects[2]?.getCenter();
-  m.settle(line.animate.setOpacity(0.2).shift(m.RIGHT));
+  const dim = line.animate.setOpacity(0.2).shift(m.RIGHT);
+  dim.begin();
+  dim.finish();
   expect(line.getFillOpacity()).toBeCloseTo(0.2, 9);
   expect(code.codeLines.submobjects[2]?.getCenter()).toEqual(before);
 });
