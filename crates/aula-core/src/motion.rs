@@ -189,6 +189,17 @@ pub fn fade_transform_pieces(a: &Mob, b: &Mob, stretch: bool, dim: usize) -> Ani
 }
 
 fn fade(a: &Mob, b: &Mob, stretch: bool, dim: usize, pieces: bool) -> Anim {
+    let mut m = fade_morph(a, b, stretch, dim, pieces);
+    m.introducer = true;
+    m.remover = true;
+    m.restore_after_remove = true;
+    m.replace_with = Some(b.clone());
+    Anim::new(Box::new(m))
+}
+
+/// The morph of [`fade_transform`] and [`fade_transform_pieces`], without what they do to the
+/// stage: its object is the group of `a` and a copy of `b`.
+pub(crate) fn fade_morph(a: &Mob, b: &Mob, stretch: bool, dim: usize, pieces: bool) -> Morph {
     let ghost = b.copy();
     let group = Mob::group([a.clone(), ghost]);
     let to = move |source: &Mob, target: &Mob| {
@@ -216,12 +227,7 @@ fn fade(a: &Mob, b: &Mob, stretch: bool, dim: usize, pieces: bool) -> Anim {
         to(&from, &to_mob);
         e
     });
-    let mut m = Morph::new(&group, start, end);
-    m.introducer = true;
-    m.remover = true;
-    m.restore_after_remove = true;
-    m.replace_with = Some(b.clone());
-    Anim::new(Box::new(m))
+    Morph::new(&group, start, end)
 }
 
 /// Manim's `FadeTransform.ghost_to`: `source` takes the box of `target` (when it has points
