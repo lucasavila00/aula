@@ -30,6 +30,7 @@ import {
   UR,
   VGroup,
   WHITE,
+  ink,
   add,
   faceStyle,
   gradientColors,
@@ -446,7 +447,7 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     excludeOriginTick: settings.excludeOriginTick,
     rotation: opts.rotation ?? 0,
     strokeWidth: opts.strokeWidth ?? 2,
-    color: opts.color ?? WHITE,
+    color: opts.color ?? ink(),
     includeTip: settings.includeTip,
     tipWidth: opts.tipWidth ?? 0.35,
     tipHeight: opts.tipHeight ?? 0.35,
@@ -465,7 +466,7 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     const old = line.tip;
     if (old !== undefined) line.remove(old);
     const tip = opts.tipShape({ length: opts.tipHeight ?? 0.35, width: opts.tipWidth ?? 0.35 });
-    tip.setColor(opts.color ?? WHITE).setStroke(opts.color ?? WHITE, { width: opts.strokeWidth ?? 2 });
+    tip.setColor(opts.color ?? ink()).setStroke(opts.color ?? ink(), { width: opts.strokeWidth ?? 2 });
     tip.rotate(angle - tip.tipAngle).shift(sub(end, tip.tipPoint));
     // As Manim's add_tip: the line stops at the base of the tip, which is the first child.
     const ps = line.getPoints();
@@ -690,7 +691,7 @@ export abstract class CoordinateSystem extends Mobject {
     const {
       lineFunc = (a, b, style) => DashedLine(a, b, style),
       lineConfig = {},
-      color = WHITE,
+      color = ink(),
       strokeWidth = 2,
     } = opts;
     const axis = this.getAxis(index);
@@ -1088,7 +1089,7 @@ export abstract class CoordinateSystem extends Mobject {
       label,
       labelColor,
       triangleSize = MED_SMALL_BUFF,
-      triangleColor = WHITE,
+      triangleColor = ink(),
       lineFunc = (a, b, s) => Line(a, b, s),
       lineColor = PURE_YELLOW,
     } = opts;

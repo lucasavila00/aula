@@ -22,7 +22,7 @@ import {
   TAU,
   UP,
   VGroup,
-  WHITE,
+  ink,
   PURE_YELLOW,
   add,
   circleFrames,
@@ -634,11 +634,11 @@ circleFrames.add(Circle);
 /** A filled dot: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
 export function Dot(point: Point = ORIGIN, opts: StyleOptions & { radius?: number } = {}): CircleMobject {
   const { radius = 0.08, ...style } = opts;
-  return styled(new CircleMobject(engine.dot(point, radius, WHITE)), style);
+  return styled(new CircleMobject(engine.dot(point, radius, ink())), style);
 }
 /** A dot with a white ring (Manim `AnnotationDot`). */
 export function AnnotationDot(opts: StyleOptions & { radius?: number; point?: Point } = {}): CircleMobject {
-  const { radius = 0.08 * 1.3, strokeWidth = 5, strokeColor = WHITE, fillColor = BLUE, point, ...rest } = opts;
+  const { radius = 0.08 * 1.3, strokeWidth = 5, strokeColor = ink(), fillColor = BLUE, point, ...rest } = opts;
   return Dot(point ?? ORIGIN, { radius, strokeWidth, strokeColor, fillColor, ...rest });
 }
 /** A dot with a label in it (Manim `LabeledDot`). A string becomes a black `MathTex`. */
@@ -686,7 +686,7 @@ export function Annulus(
   const m = new CircleMobject(engine.circle(outerRadius));
   const inner = new CircleMobject(engine.circle(innerRadius)).getPoints().toReversed();
   m.setPoints([...m.getPoints(), ...inner]);
-  styled(m, { fillOpacity: 1, strokeWidth: 0, color: WHITE });
+  styled(m, { fillOpacity: 1, strokeWidth: 0, color: ink() });
   return styled(m, style).shift(arcCenter);
 }
 
@@ -964,7 +964,7 @@ function makeArrow<T extends ArrowMobject>(
   double: boolean,
 ): T {
   const {
-    color = WHITE,
+    color = ink(),
     strokeWidth = 6,
     buff = MED_SMALL_BUFF,
     tipLength = 0.35,
@@ -1099,7 +1099,7 @@ export function Angle(line1: Mobject, line2: Mobject, opts: AngleOptions = {}): 
     dot: withDot = false,
     dotRadius,
     dotDistance = 0.55,
-    dotColor = WHITE,
+    dotColor = ink(),
     elbow = false,
     ...style
   } = opts;
@@ -1532,12 +1532,12 @@ export interface LabelOptions {
 /** A label on a box with a frame (Manim `Label`): a string becomes a `MathTex`. Its
  * submobjects are the box, the label and the frame. */
 export function Label(label: string | Mobject, opts: LabelOptions = {}): Mobject {
-  const { color = WHITE, fontSize = 48 } = opts.labelConfig ?? {};
+  const { color = ink(), fontSize = 48 } = opts.labelConfig ?? {};
   const text = typeof label === "string" ? MathTex(label, { color, fontSize }) : label;
   const { buff: boxBuff = 0.05, fillOpacity = 1, strokeWidth = 0.5, ...box } = opts.boxConfig ?? {};
   const {
     buff: frameBuff = 0.05,
-    color: frameColor = WHITE,
+    color: frameColor = ink(),
     strokeWidth: frameWidth = 0.5,
     ...frame
   } = opts.frameConfig ?? {};

@@ -18,7 +18,7 @@ import {
   Text,
   UL,
   VGroup,
-  WHITE,
+  ink,
   add,
   mul,
   norm,
@@ -156,7 +156,7 @@ export interface BraceOptions extends StyleOptions {
 /** A curly brace `buff` from `mobject`, on its side in `direction` (any direction), as wide as
  * the mobject seen from there (Manim `Brace`, with Manim's outline). */
 export function Brace(mobject: Mobject, direction: Point = DOWN, opts: BraceOptions = {}): BraceMobject {
-  const { buff = 0.2, sharpness = 2, strokeWidth = 0, fillOpacity = 1, color = WHITE, ...style } = opts;
+  const { buff = 0.2, sharpness = 2, strokeWidth = 0, fillOpacity = 1, color = ink(), ...style } = opts;
   const angle = -Math.atan2(direction[0], direction[1]) + PI;
   const turned = mobject.copy().rotate(-angle, { aboutPoint: ORIGIN });
   const left = turned.getCorner(DL);
