@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { loadTex } from "../aula-core/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
-import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
+import { plainFrames } from "../aula-app/src/crash.ts";
 import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
 import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
@@ -179,7 +179,7 @@ async function sceneBuild(
   };
   log.out("\n== Scene build of the watch path");
   let start = performance.now();
-  const loaded = await loadVideos(files, workspaceHost(bundleFrames), loader, esbuild, player);
+  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player);
   await loadTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);

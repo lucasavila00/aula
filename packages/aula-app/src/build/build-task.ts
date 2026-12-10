@@ -6,24 +6,21 @@
 //
 // It makes the capabilities of the build from the worker's globals: Blob-URL modules for workspace
 // bundles. An error that no code handles goes to the handler of the pool worker, which
-// gives it to the page with its stack at the original places of the workspace's files.
+// gives it to the page with its stack as the browser gives it.
 
-import { SOURCE_PREFIX } from "@beff/aula-bundle";
 import { assetUrl, stemSamples } from "@beff/aula-narration";
 import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-video";
 
 import type { NarratorWorkers } from "../narrator/port.ts";
 
 import { assetResponse, keepAsset } from "../asset-cache.ts";
-import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
 
-/** Bundles as modules: a Blob URL each, its frames mapped through its source map. */
+/** Bundles as modules: a Blob URL each. */
 const modules: ModulesLike = {
-  load: async ({ code, map }) => {
+  load: async ({ code }) => {
     const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
-    registerSourceMap(url, map, SOURCE_PREFIX);
     return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
   },
 };

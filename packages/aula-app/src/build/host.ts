@@ -33,8 +33,8 @@ import {
   workspaceHost,
 } from "@beff/aula-video";
 
+import { plainFrames } from "../crash.ts";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
-import { frames } from "./frames.ts";
 import {
   type ChapterMessage,
   type FilesAnswer,
@@ -121,7 +121,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       return prebuilt;
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
-    const loaded = await loadBuiltVideos(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
+    const loaded = await loadBuiltVideos(prebuilt.right, workspaceHost(plainFrames, media), env.modules, env.player);
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     const listed = listedProjects(loaded.right.projects, { includeDrafts });

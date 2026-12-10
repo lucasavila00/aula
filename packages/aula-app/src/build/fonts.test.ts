@@ -16,13 +16,12 @@ import { expect, test } from "vitest";
 
 import { renderChapter } from "@beff/aula-core";
 import { narrationScript, type ScriptCue } from "@beff/aula-core/text";
-import { bundleWorkspace, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "@beff/aula-bundle";
+import { bundleWorkspace, type Tree, type WorkspaceBundle } from "@beff/aula-bundle";
 import { timeChapter, type Timing } from "@beff/aula-narration";
 import { texts } from "@beff/aula-video";
 import { type FsCapability, host, loadVideo } from "@beff/aula-video/node";
 
 import type { NarratorAnswer } from "../narrator/protocol.ts";
-import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
 
@@ -137,17 +136,14 @@ test(
             return;
         }
       },
-      // Each bundle is a module file; its frames map back through its source map, as in the app.
-      // The test runner maps the frames of a file through its inline source map: so the file has
-      // none, and `registerSourceMap` maps them, as in the app.
+      // Each bundle is a module file. The test runner maps the frames of a file through its
+      // inline source map: so the file has none, and its frames stay plain, as in the app.
       modules: {
-        load: async ({ code, map }) => {
+        load: async ({ code }) => {
           loads += 1;
           const file = path.join(scratch, `bundle-${String(loads)}.mjs`);
           await fs.writeFile(file, code.replace(/^\/\/# sourceMappingURL=.*$/m, ""));
           const url = pathToFileURL(file).href;
-          registerSourceMap(url, map, SOURCE_PREFIX);
-          registerSourceMap(file, map, SOURCE_PREFIX);
           return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
         },
       },

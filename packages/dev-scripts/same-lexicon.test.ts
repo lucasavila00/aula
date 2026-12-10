@@ -19,7 +19,7 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { narrationScript, phonemize, type ScriptCue, words } from "../aula-core/src/text.ts";
-import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
+import { plainFrames } from "../aula-app/src/crash.ts";
 import { checkProject } from "../aula-video/src/check.ts";
 import { wordNotes } from "../aula-video/src/notes.ts";
 import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
@@ -78,7 +78,7 @@ async function browser(): Promise<ScriptCue[][]> {
     "@beff/aula": source("packages/aula/src/index.ts"),
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
-  const loaded = await loadVideos(files, workspaceHost(bundleFrames), loader, esbuild, player);
+  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
   if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
