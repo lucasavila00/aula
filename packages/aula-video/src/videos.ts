@@ -389,7 +389,8 @@ class Build {
   }
 
   /** The player plays at `speed` now: the sound of each chapter goes, and `scored` mixes it again at
-   * that speed. */
+   * that speed. The mix starts before the new state, so the state says that the build works: a
+   * state with no sound and no work would say that the build stopped (#1219). */
   respeed(speed: number): void {
     if (speed === this.speed) return;
     this.speed = speed;
@@ -397,8 +398,8 @@ class Build {
       if (!drawing?.chapter.sound) return;
       this.drawings[index] = { ...drawing, chapter: { ...drawing.chapter, sound: undefined } };
     });
-    this.changed();
     if (this.musicBed() !== undefined && this.soundRate !== null) void this.scored();
+    this.changed();
   }
 
   /** Gives the new state to the watcher. */
