@@ -440,6 +440,27 @@ const at = (waiting: number, live: number, starting = 0, size = 8, room = Number
 const GB = 2 ** 30;
 const MB = 2 ** 20;
 
+/** A fake timer of the wait for memory: `tick` runs the callbacks that are due, as 5 s pass. */
+function fakeTimer(): {
+  after: (seconds: number, then: () => void) => Disposable;
+  tick: () => void;
+  due: () => number;
+} {
+  let pending: Array<() => void> = [];
+  return {
+    after(_seconds, then) {
+      pending.push(then);
+      return { [Symbol.dispose]: () => void (pending = pending.filter((f) => f !== then)) };
+    },
+    tick() {
+      const now = pending;
+      pending = [];
+      for (const then of now) then();
+    },
+    due: () => pending.length,
+  };
+}
+
 describe("the size and the growth of a pool", () => {
   test("one worker for each core, not more than the free memory holds, at least one", () => {
     expect(poolSize(8, 31 * GB, GB / 2)).toBe(8);
@@ -489,7 +510,11 @@ describe("the pool with a free memory", () => {
       reads += 1;
       return others - fake.started() * 384 * MB;
     };
-    const pool = createPool(fake.transport, { ...options, size: 8, memory: { free, worker: 384 * MB } });
+    const pool = createPool(fake.transport, {
+      ...options,
+      size: 8,
+      memory: { free, worker: 384 * MB, after: fakeTimer().after },
+    });
     expect(reads).toBe(0);
     const first = Array.from({ length: 6 }, (_, n) => pool.run(TASK, n));
     await settle();
@@ -519,7 +544,11 @@ describe("the pool with a free memory", () => {
     // Other programs leave room for 1 worker; each started worker takes its 384 MB.
     let others = GB + 384 * MB;
     const free = (): number => others - fake.started() * 384 * MB;
-    const pool = createPool(fake.transport, { ...options, size: 8, memory: { free, worker: 384 * MB } });
+    const pool = createPool(fake.transport, {
+      ...options,
+      size: 8,
+      memory: { free, worker: 384 * MB, after: fakeTimer().after },
+    });
     const results = [0, 1, 2, 3].map((n) => pool.run(TASK, n));
     await settle();
     expect(fake.started()).toBe(1);
@@ -541,17 +570,57 @@ describe("the pool with a free memory", () => {
     await pool.close();
   });
 
-  test("tasks, no worker and no room for one: the pool fails at once with the numbers", async () => {
+  test("tasks, no worker and no room: it waits; memory free at 15 s starts the worker (#1221)", async () => {
     const fake = fakeTransport();
-    const memory = { free: () => 0.9 * GB, worker: 384 * MB };
-    const pool = createPool(fake.transport, { ...options, size: 8, memory });
-    // Warm with no room starts no worker, and does not fail: no task waits.
+    const timer = fakeTimer();
+    let free = 0.9 * GB;
+    const lines: string[] = [];
+    const memory = { free: () => free, worker: 384 * MB, after: timer.after };
+    const pool = createPool(fake.transport, { ...options, size: 8, memory, log: (line) => lines.push(line) });
+    // Warm with no room starts no worker, and does not wait: no task waits.
     pool.warm(4);
-    expect(fake.started()).toBe(0);
-    const error = "cannot start a worker: 0.9 GB free, a worker needs 0.4 GB and the system keeps 1 GB";
+    expect(timer.due()).toBe(0);
     const results = [pool.run(TASK, 1), pool.run(TASK, 2)];
+    await settle();
+    // Another task while it waits: still one tick.
+    results.push(pool.run(TASK, 3));
+    expect(timer.due()).toBe(1);
+    timer.tick();
+    timer.tick();
+    expect(fake.started()).toBe(0);
+    free = 8 * GB;
+    timer.tick();
+    await settle();
+    expect(fake.started()).toBeGreaterThan(0);
+    expect(timer.due()).toBe(0);
+    const memoryNow = "0.9 GB free, a worker needs 0.4 GB and the system keeps 1 GB";
+    expect(lines).toEqual(
+      [0, 5, 10].map((s) => `aula: waiting for memory to start a worker: ${memoryNow} (${String(s)} s of 60 s)`),
+    );
+    while (fake.waiting().length > 0) {
+      for (const request of fake.waiting()) fake.finish(request, Number(request.arg) * 2);
+      await settle();
+    }
+    expect(await Promise.all(results)).toEqual([2, 4, 6]);
+    await pool.close();
+  });
+
+  test("tasks, no worker and no room for 60 s: the tasks fail with the numbers (#1221)", async () => {
+    const fake = fakeTransport();
+    const timer = fakeTimer();
+    const lines: string[] = [];
+    const memory = { free: () => 0.9 * GB, worker: 384 * MB, after: timer.after };
+    const pool = createPool(fake.transport, { ...options, size: 8, memory, log: (line) => lines.push(line) });
+    const results = [pool.run(TASK, 1), pool.run(TASK, 2)];
+    for (let i = 0; i < 12; i++) timer.tick();
+    const error =
+      "no memory for a worker after 60 s: 0.9 GB free, a worker needs 0.4 GB and the system keeps 1 GB. " +
+      "Other programs use the memory, often other aula commands of other agents on this machine. " +
+      "Run this command again later.";
     for (const result of results) await expect(result).rejects.toThrow(new PoolFailure(error));
-    await expect(pool.run(TASK, 3)).rejects.toThrow(PoolFailure);
+    expect(lines).toHaveLength(12);
+    expect(lines.at(-1)).toContain("(55 s of 60 s)");
+    expect(timer.due()).toBe(0);
     expect(fake.started()).toBe(0);
     await pool.close();
   });
@@ -559,7 +628,11 @@ describe("the pool with a free memory", () => {
   test("with a worker that runs and no room, the tasks wait for that worker", async () => {
     const fake = fakeTransport();
     let free = GB + 384 * MB;
-    const pool = createPool(fake.transport, { ...options, size: 8, memory: { free: () => free, worker: 384 * MB } });
+    const pool = createPool(fake.transport, {
+      ...options,
+      size: 8,
+      memory: { free: () => free, worker: 384 * MB, after: fakeTimer().after },
+    });
     const first = pool.run(TASK, 0);
     await settle();
     expect(fake.started()).toBe(1);

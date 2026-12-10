@@ -10,7 +10,7 @@ import { Capabilities } from "@beff/diy";
 import { PoolFailure, taskRef } from "@beff/aula-video/pool";
 import { describe, expect, test } from "vitest";
 
-import type { FreeMemoryCapability, LogCapability, ThreadCapability } from "./capabilities.ts";
+import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "./capabilities.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
@@ -135,21 +135,29 @@ parentPort.on("message", (message) => {
 
 const ANY = taskRef<(capabilities: unknown, arg: number) => Promise<string>>(new URL("file:///any.js"), "any");
 
+/** A timer whose seconds pass at once. */
+const soon = (_seconds: number, then: () => void): Disposable => {
+  queueMicrotask(then);
+  return { [Symbol.dispose]: () => undefined };
+};
+
 /** Capabilities whose threads start with `start` and whose free memory is `free`, whether each
  * started thread ended, and a promise of a line of the workers' output. */
 function threadsOf(
   start: (entry: URL, options: WorkerOptions) => Worker,
   free = Number.POSITIVE_INFINITY,
+  timer: (seconds: number, then: () => void) => Disposable = () => ({ [Symbol.dispose]: () => undefined }),
 ): {
-  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability>;
+  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>;
   ended: () => boolean[];
   heard: (line: string) => Promise<void>;
 } {
   const threads: { done: boolean }[] = [];
   const err: string[] = [];
   const listeners: Array<{ line: string; resolve: () => void }> = [];
-  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability>({
+  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
     freeMemory: () => free,
+    timer,
     log: {
       out: () => undefined,
       write: () => undefined,
@@ -212,12 +220,20 @@ describe("the pool with fake worker threads", () => {
     },
   );
 
-  test("no worker and no room for one: the task fails at once, and no thread starts (#1221)", async () => {
-    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options), 0.9 * 1024 ** 3);
-    const pool = nodePool(capabilities, 4);
-    await expect(pool.run(ANY, 1)).rejects.toThrow(
-      new PoolFailure("cannot start a worker: 0.9 GB free, a worker needs 0.4 GB and the system keeps 1 GB"),
+  test("no worker and no room for 60 s: 12 lines, then the task fails, and no thread starts (#1221)", async () => {
+    const { capabilities, ended, heard } = threadsOf(
+      (entry, options) => new Worker(entry, options),
+      0.9 * 1024 ** 3,
+      soon,
     );
+    const pool = nodePool(capabilities, 4);
+    const memory = "0.9 GB free, a worker needs 0.4 GB and the system keeps 1 GB";
+    await expect(pool.run(ANY, 1)).rejects.toThrow(
+      new PoolFailure(
+        `no memory for a worker after 60 s: ${memory}. Other programs use the memory, often other aula commands of other agents on this machine. Run this command again later.`,
+      ),
+    );
+    await heard(`aula: waiting for memory to start a worker: ${memory} (55 s of 60 s)`);
     await pool.close();
     expect(ended()).toEqual([]);
   });

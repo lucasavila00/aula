@@ -20,8 +20,10 @@
 //   worker takes `memory.worker`, and `MEMORY_RESERVE` stays free for the system and the other
 //   programs). The workers of other processes took their memory already, so a pool that starts
 //   later starts fewer workers. It reads the memory again at each event of the pool (a new task, a
-//   task that ends, a worker that ends), so it grows again when memory is free; no timer. A pool
-//   with tasks, no worker and no room fails at once (`noRoom`): it does not wait for memory.
+//   task that ends, a worker that ends), so it grows again when memory is free. A pool with tasks,
+//   no worker and no room waits for memory up to `MEMORY_WAIT` seconds: every `MEMORY_TICK`
+//   seconds (`memory.after`) it writes a line to the log and reads the memory again. Then it fails
+//   (`noMemory`), so the command stops with an error.
 // - A task goes to an idle worker that already ran a task of its module, if there is one: the
 //   parts of a kind of task (the engine, the model, the renderer) load once on each worker, on its
 //   first task of that kind.
@@ -184,7 +186,12 @@ export interface PoolOptions {
   log: (line: string) => void;
   /** The free memory now (`free`, read before workers start) and the memory of one worker, in
    * bytes (`memoryHolds`). With no `memory`, only `size` limits the workers. */
-  memory?: { readonly free: () => number; readonly worker: number };
+  memory?: {
+    readonly free: () => number;
+    readonly worker: number;
+    /** Calls `then` after `seconds`, unless it is disposed first: the ticks of the wait for memory. */
+    readonly after: (seconds: number, then: () => void) => Disposable;
+  };
 }
 
 /** The size of a pool: one worker for each core (the second hardware thread of a core gives
@@ -212,9 +219,27 @@ export function memoryAllows(room: number, starting: number): number {
 /** `bytes` in GB, with one decimal. */
 const gb = (bytes: number): string => `${(bytes / MEMORY_RESERVE).toFixed(1)} GB`;
 
-/** The error of a pool with tasks, no worker, and no room for one (#1221). */
-export function noRoom(freeMemory: number, workerMemory: number): string {
-  return `cannot start a worker: ${gb(freeMemory)} free, a worker needs ${gb(workerMemory)} and the system keeps 1 GB`;
+/** A pool with tasks, no worker and no room for one waits this many seconds for memory (#1221). */
+export const MEMORY_WAIT = 60;
+/** It reads the free memory again, and writes a line, every this many seconds. */
+export const MEMORY_TICK = 5;
+
+/** The memory of now, for the lines of the wait for memory. */
+const memoryNow = (freeMemory: number, workerMemory: number): string =>
+  `${gb(freeMemory)} free, a worker needs ${gb(workerMemory)} and the system keeps 1 GB`;
+
+/** The line of the log at `elapsed` seconds of the wait for memory. */
+export function waitingForMemory(freeMemory: number, workerMemory: number, elapsed: number): string {
+  return `aula: waiting for memory to start a worker: ${memoryNow(freeMemory, workerMemory)} (${String(elapsed)} s of ${String(MEMORY_WAIT)} s)`;
+}
+
+/** The error of a pool that waited `MEMORY_WAIT` seconds and found no memory for a worker. */
+export function noMemory(freeMemory: number, workerMemory: number): string {
+  return (
+    `no memory for a worker after ${String(MEMORY_WAIT)} s: ${memoryNow(freeMemory, workerMemory)}. ` +
+    "Other programs use the memory, often other aula commands of other agents on this machine. " +
+    "Run this command again later."
+  );
 }
 
 /** The workers of a pool, by state, and the tasks that wait. */
@@ -358,6 +383,31 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     const free = memory.free();
     return { free, workers: memoryHolds(free, memory.worker) };
   };
+  /** The wait for memory (tasks, no worker, no room): its seconds, and its next tick. */
+  let wait: { elapsed: number; tick: Disposable | undefined } | undefined;
+  const stopWait = (): void => {
+    wait?.tick?.[Symbol.dispose]();
+    wait = undefined;
+  };
+  /** One step of the wait for memory: a line and the next tick, or the failure after
+   * `MEMORY_WAIT` seconds. Nothing when a tick is already due. */
+  const waitForMemory = (free: number): void => {
+    if (memory === undefined) return;
+    wait ??= { elapsed: 0, tick: undefined };
+    const current = wait;
+    if (current.tick !== undefined) return;
+    if (current.elapsed >= MEMORY_WAIT) {
+      stopWait();
+      fail(noMemory(free, memory.worker));
+      return;
+    }
+    log(waitingForMemory(free, memory.worker, current.elapsed));
+    current.tick = memory.after(MEMORY_TICK, () => {
+      current.tick = undefined;
+      current.elapsed += MEMORY_TICK;
+      pump();
+    });
+  };
   const live = new Set<Slot>();
   /** The tasks that wait for a worker, first in, first out. */
   const queue: Job[] = [];
@@ -404,13 +454,11 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     // The workers of no affinity grow by need (`workersToStart`); an affinity worker is not counted.
     const { shared, starting } = counted();
     const waiting = queue.filter((job) => job.affinity === undefined).length;
-    if (waiting > 0) {
-      const now = room();
-      // Tasks, no worker, and no room for one: the pool fails now, and does not wait for memory.
-      if (shared === 0 && now.workers === 0) {
-        fail(noRoom(now.free, memory?.worker ?? 0));
-        return;
-      }
+    const now = waiting > 0 ? room() : undefined;
+    // Tasks, no worker, and no room for one: the pool waits for memory.
+    if (now !== undefined && shared === 0 && now.workers === 0) waitForMemory(now.free);
+    else stopWait();
+    if (now !== undefined && pool.kind === "open") {
       const count = workersToStart({ waiting, starting, live: shared, size, room: now.workers });
       for (let i = 0; i < count; i++) start(undefined);
     }
@@ -461,6 +509,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   };
 
   const fail = (reason: string): void => {
+    stopWait();
     pool = { kind: "failed", reason };
     for (const slot of live) dispatch(slot, { type: "retire" });
     failQueue();
@@ -510,6 +559,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   /** Stops every worker (`Pool.close`). */
   const close = async (): Promise<void> => {
     if (pool.kind === "open") pool = { kind: "closed" };
+    stopWait();
     const slots = [...live];
     for (const slot of slots) dispatch(slot, { type: "retire" });
     failQueue();

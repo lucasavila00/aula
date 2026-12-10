@@ -8,7 +8,7 @@ import { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula-core/errors";
 import { taskRef } from "@beff/aula-video/pool";
 
-import type { FreeMemoryCapability, LogCapability, ThreadCapability } from "../../capabilities.ts";
+import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "../../capabilities.ts";
 import { nodePool } from "../../pool-node.ts";
 
 /** A signal of `n` samples, and its sum: the same on any worker. */
@@ -34,10 +34,11 @@ export function fail(_worker: unknown, message: string): Promise<never> {
 
 /** Puts a task on a new pool, as a task must not: the code of the error. */
 export async function nested(): Promise<string> {
-  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability>({
+  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
+    timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
   await using pool = nodePool(capabilities, 1);
   try {

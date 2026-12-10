@@ -36,6 +36,9 @@ export type ThreadCapability = Capability<"thread", (entry: URL, options: Worker
 /** The free memory of the machine now, in bytes (`os.freemem`): the pool reads it before it starts
  * workers (#1221). */
 export type FreeMemoryCapability = Capability<"freeMemory", () => number>;
+/** Calls `then` after `seconds` (`setTimeout`), unless it is disposed first: the ticks of the pool's
+ * wait for memory (#1221). */
+export type TimerCapability = Capability<"timer", (seconds: number, then: () => void) => Disposable>;
 
 /** One job of the renderer: one contact sheet of a chapter (`picturePages` of @beff/aula-video),
  * with its scene file and the folder of the pictures of the chapter. */

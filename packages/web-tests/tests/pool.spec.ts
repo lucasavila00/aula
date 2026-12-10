@@ -15,7 +15,12 @@ import { VOICES } from "../../aula-narration/src/voices.ts";
 import { voiceFileName } from "../../aula-app/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-app/src/pool/phonon-wasm.ts";
 import { taskRef } from "../../aula-video/src/pool.ts";
-import type { FreeMemoryCapability, LogCapability, ThreadCapability } from "../../aula-cli-src/src/capabilities.ts";
+import type {
+  FreeMemoryCapability,
+  LogCapability,
+  ThreadCapability,
+  TimerCapability,
+} from "../../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../../aula-cli-src/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 
@@ -74,10 +79,11 @@ const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser
 
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
 async function nodeSpeech(voice: "aula/aula" | "phonon/maeve" = "aula/aula"): Promise<Hashed> {
-  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability>({
+  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
+    timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
   await using pool = nodePool(capabilities, 1);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };

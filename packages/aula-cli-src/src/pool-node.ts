@@ -13,7 +13,13 @@ import type { Capabilities } from "@beff/diy";
 import { engineModules } from "@beff/aula-core/run";
 import { createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "@beff/aula-video/pool";
 
-import type { FreeMemoryCapability, LogCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
+import type {
+  FreeMemoryCapability,
+  LogCapability,
+  TaskCapabilities,
+  ThreadCapability,
+  TimerCapability,
+} from "./capabilities.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
 const POOL_WORKER = new URL(import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js", import.meta.url);
@@ -84,7 +90,7 @@ function isPoolWorker(data: unknown): boolean {
  * when the free memory holds it now (`memoryHolds` of the pool). In a worker thread, its `run` throws
  * `task-in-task`. `entry` is the worker entry (a test passes its own). */
 export function nodePool(
-  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability>,
+  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>,
   size: number,
   entry: URL = POOL_WORKER,
 ): Pool {
@@ -128,7 +134,7 @@ export function nodePool(
       recycleAt: MEMORY_CAP,
       inWorker: isPoolWorker(workerData),
       log: (line) => capabilities.log.err(line),
-      memory: { free: () => capabilities.freeMemory(), worker: WORKER_MEMORY },
+      memory: { free: () => capabilities.freeMemory(), worker: WORKER_MEMORY, after: capabilities.timer },
     },
   );
 }

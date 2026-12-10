@@ -30,6 +30,7 @@ import type {
   RenderCapability,
   SpawnCapability,
   ThreadCapability,
+  TimerCapability,
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
@@ -98,9 +99,13 @@ const { checkOptions, folderArgs, run, siteOptions, webOptions } = await import(
 await using workerPool = nodePool(
   Capabilities.extend(
     base,
-    Capabilities.create<FreeMemoryCapability | ThreadCapability>({
+    Capabilities.create<FreeMemoryCapability | ThreadCapability | TimerCapability>({
       thread: (entry, options) => new Worker(entry, options),
       freeMemory: () => os.freemem(),
+      timer: (seconds, then) => {
+        const timeout = setTimeout(then, seconds * 1000);
+        return { [Symbol.dispose]: () => clearTimeout(timeout) };
+      },
     }),
   ),
   base.env.parallelism,
