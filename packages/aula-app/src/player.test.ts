@@ -183,7 +183,7 @@ function setup() {
       errors: [],
       voice: "aula/aula",
       speed,
-      recommended: "aula/aula",
+      theme: null,
       stems,
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null, speed)),

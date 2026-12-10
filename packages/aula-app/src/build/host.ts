@@ -213,7 +213,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       stems: state.stems,
       voice: state.voice,
       speed: state.speed,
-      recommended: state.recommended,
+      theme: state.theme,
       speeches: state.speeches,
     };
     env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);

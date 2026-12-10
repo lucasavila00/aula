@@ -5,7 +5,7 @@ import type { Capability } from "@beff/diy";
 
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic, ScriptCue } from "@beff/aula-core/text";
-import type { SeriesSection, Voice } from "@beff/aula-core";
+import type { SeriesSection, Theme, Voice } from "@beff/aula-core";
 import type { Speech, StemFile, Subtitle } from "@beff/aula-narration";
 
 export type { Subtitle };
@@ -117,9 +117,10 @@ export interface BuildState {
   /** The speed of the player that the build mixes the sound at (`localVideos`, #1151): each sound
    * of `chapters` is at it. */
   speed: number;
-  /** The narrator of the project's theme: the voice of "Use recommended" in the player. Null before
-   * the build loads the project. */
-  recommended: Voice | null;
+  /** The fields of the project's theme that give the video's value of a setting of the player
+   * (#1158): its narrator (the voice of "Use recommended") and its captions. Null before the build
+   * loads the project. */
+  theme: PlayerTheme | null;
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];
@@ -130,6 +131,12 @@ export interface BuildState {
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
    * for a drawn chapter. */
   speeches: ({ done: number; total: number } | null)[];
+}
+
+/** The fields of a theme that give the video's value of a setting of the player (#1158). */
+export interface PlayerTheme {
+  narrator: Voice;
+  captions: Theme["captions"];
 }
 
 /** What a watch of a build gets. */

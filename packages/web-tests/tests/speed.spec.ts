@@ -148,7 +148,7 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
   await test.step("the Speed row opens its submenu; a pick of 2× checks it, shows it in the row and keeps it", async () => {
     await press(page.getByRole("button", { name: "Settings" }));
     const menu = page.getByRole("menu", { name: "Settings" });
-    await menu.getByRole("menuitem", { name: "Speed: 1×" }).click();
+    await menu.getByRole("menuitem", { name: "Speed: Auto · 1×" }).click();
     const speeds = page.getByRole("menu", { name: "Speed" });
     await expect(speeds.getByRole("menuitemradio", { name: "1×", exact: true })).toHaveAttribute(
       "aria-checked",

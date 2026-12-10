@@ -124,6 +124,7 @@ import type {
   BuiltChapter,
   MusicCapability,
   Place,
+  PlayerTheme,
   VoiceCapability,
 } from "./video-types.ts";
 import type { LocalVideo } from "./workspace.ts";
@@ -292,8 +293,9 @@ class Build {
   voice: Voice = DEFAULT_VOICE;
   /** The workers of the voice (`VoiceLike.workers`), set at each load. */
   workers = 1;
-  /** The narrator of the project's theme, set at each load: null before the first load. */
-  recommended: Voice | null = null;
+  /** The fields of the project's theme for the player's settings, set at each load: null before
+   * the first load. */
+  theme: PlayerTheme | null = null;
   titles: string[] = [];
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
@@ -829,7 +831,7 @@ class Build {
       stems: this.musicBed() === undefined ? { ...this.stems } : null,
       voice: this.voice,
       speed: this.speed,
-      recommended: this.recommended,
+      theme: this.theme,
       warnings: this.warnings.flat(),
       chapters: this.drawings.map((drawing) => drawing?.chapter),
       speeches: this.script.map((cues, index) => {
@@ -964,7 +966,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     const [project, script] = result.right;
     build.project = project;
-    build.recommended = project.narrator;
+    build.theme = { narrator: project.narrator, captions: project.captions };
     const voice = capabilities.voice.effective(project.narrator);
     // Another voice: the sound of the old voice stops at once, and the player waits for the new
     // voice. The drawings of the old voice keep their picture until the chapters are drawn again.

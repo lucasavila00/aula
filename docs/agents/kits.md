@@ -311,7 +311,7 @@ An unknown group or field, or a value of the wrong kind, is an error at the call
 | `sentencePauseSeconds` | 1.0 | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. |
 | `lexicon` | no word | The readings of the words of the domain: refer to [Lexicon](#lexicon). |
 
-`captions` (`on`: `true`, `size`: `"medium"`, one of `"small"`, `"medium"` and `"large"`) and `page` (`accent`: `#0B57D0`, the brand colour of the site) are the defaults of the player. The player does not read them yet ([#1157](https://github.com/lucasavila00/aula/issues/1157)).
+`captions` (`on`: `true`, `size`: `"medium"`, one of `"small"`, `"medium"` and `"large"`) and `page` (`accent`: `#0B57D0`, the brand colour of the site) are the defaults of the player. The player reads `captions`: it is the video's value of the captions setting, which a viewer can change ([The settings](./web.md#the-settings)). It does not read `page` yet ([#1157](https://github.com/lucasavila00/aula/issues/1157)).
 
 A theme font is a family of the font files of the theme or a built-in family. A kit that has brand fonts gives the files and the role fonts in its part. The font files are in the kit package: refer to [Files of a kit](#files-of-a-kit).
 

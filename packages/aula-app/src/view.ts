@@ -22,7 +22,7 @@ import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { listen, uiDom } from "./ui/render.ts";
-import { level, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
+import { level, setting, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
@@ -649,7 +649,7 @@ export class Page implements View {
 
   /** Shows or hides the caption line from the latest text and the captions of the UI state. */
   private paintCaption(): void {
-    const text = this.ui.state.captions.on ? (this.captionText ?? "") : "";
+    const text = setting(this.ui.state, "captions").on ? (this.captionText ?? "") : "";
     this.writes.hidden(this.captionLine, text === "");
     this.writes.text(this.captionLine, text);
   }

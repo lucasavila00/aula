@@ -108,6 +108,7 @@ function setup(
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
     narrator: "aula/aula",
+    captions: { on: true, size: "medium" },
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
@@ -300,10 +301,12 @@ const START = [...(SCRIPT[0] ?? []), ...(SCRIPT[1] ?? []), ...(SCRIPT[2] ?? [])]
 
 describe("the app's build", () => {
   test("each cue goes to the narrator with the voice that the page picks for the narrator of the project's theme", async () => {
-    const { watch, voices } = setup();
+    const { watch, voices, state } = setup();
     watch("demo");
     await settle();
     expect(voices[0]).toBe("effective aula/aula");
+    // The state gives the player the fields of the theme for the video's value of its settings.
+    expect(state("demo").theme).toEqual({ narrator: "aula/aula", captions: { on: true, size: "medium" } });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
     expect(new Set(voices.slice(1))).toEqual(new Set(["speak aula/aula"]));
   });
