@@ -116,6 +116,7 @@ dependencies = [
  "aula-texture",
  "i_overlay",
  "jpeg-decoder",
+ "png",
  "vello_cpu",
  "wit-bindgen",
 ]

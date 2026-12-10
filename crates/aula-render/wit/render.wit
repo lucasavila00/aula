@@ -1,9 +1,15 @@
-// The renderer of aula as a WebAssembly component. The CLI (packages/aula-cli-src/src/render.ts)
+// The renderer of aula as a WebAssembly component. The CLI (packages/aula-cli-src/src/render-task.ts)
 // reads the scene files of the engine and writes the PNG files that it returns, or sends the raw
 // frames of a video to ffmpeg.
 package aula:render;
 
 interface render {
+  /// A drawn picture, kept in the renderer: a contact sheet tiles it with no PNG decode.
+  resource picture {
+    /// The picture as a PNG file.
+    png: func() -> list<u8>;
+  }
+
   /// A loaded scene (crates/aula-scene).
   resource player {
     /// Loads the bytes of a scene (`scene` of the engine's chapter); the error says why they are
@@ -15,24 +21,24 @@ interface render {
     frames: func() -> u32;
     /// Frame `frame` as a PNG file.
     png: func(frame: u32) -> list<u8>;
-    /// Frame `frame` as a review still (a PNG file): the frame of `png`, with the edge of the
-    /// safe area of the camera modes drawn as a thin dashed line.
-    still: func(frame: u32) -> list<u8>;
+    /// Frame `frame` as a review still: the frame of `png`, with the edge of the safe area of the
+    /// camera modes drawn as a thin dashed line.
+    still: func(frame: u32) -> picture;
     /// The RGBA pixels of frame `frame` at `width`×`height` (`width * height * 4` bytes, opaque):
     /// the picture is scaled to `height` from the top left corner, and cut at the right edge.
     rgba: func(frame: u32, width: u32, height: u32) -> list<u8>;
   }
 
   /// A review still and its name.
-  record tile { name: string, png: list<u8> }
+  record tile { name: string, picture: borrow<picture> }
 
   /// One contact sheet as a PNG file: `tiles` (at most `cols * rows`) tiled with their names.
   sheet: func(tiles: list<tile>, cols: u32, rows: u32) -> result<list<u8>, string>;
 
-  /// The review still of an `embed` as a PNG file, from `held` (a PNG file: the picture that
-  /// stays): with `picture` (a PNG or JPEG file) fitted 16:9 on its background; or with `lines`
-  /// as a card (the first line big); or `held` as it is when there is neither.
-  embed-still: func(held: list<u8>, picture: option<list<u8>>, lines: list<string>) -> result<list<u8>, string>;
+  /// The review still of an `embed`, from `held` (the picture that stays): with `picture` (a PNG
+  /// or JPEG file) fitted 16:9 on its background; or with `lines` as a card (the first line big);
+  /// or `held` as it is when there is neither.
+  embed-still: func(held: borrow<picture>, picture: option<list<u8>>, lines: list<string>) -> result<picture, string>;
 }
 
 world aula-render {

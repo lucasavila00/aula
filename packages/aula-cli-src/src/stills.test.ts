@@ -9,7 +9,7 @@ import { estimateNarration, type Narration, narrationScript, type Theme } from "
 
 import { render } from "./generated/aula-render.js";
 import { testRender } from "./fixtures/test-pool.ts";
-import { paragraphWindow, pictureGroups, stillsOf } from "@beff/aula-video";
+import { paragraphWindow, pictureGroups, picturePages, stillsOf } from "@beff/aula-video";
 
 const theme: Theme = {
   background: "#000000",
@@ -147,15 +147,15 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
   const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves);
-  await testRender().pictures({
-    scene,
-    out,
-    groups: pictureGroups([0, drawn.value.frames], stills),
-  });
-  const player = render.Player.load(await fs.readFile(scene));
+  const renderer = testRender();
+  for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
+    await renderer.pictures({ scene, out, page });
+  }
+  using player = render.Player.load(await fs.readFile(scene));
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);
   for (const still of stills) {
     const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));
-    expect(png).toEqual(player.still(still.frame));
+    using picture = player.still(still.frame);
+    expect(png).toEqual(picture.png());
   }
 });

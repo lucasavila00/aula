@@ -77,17 +77,16 @@ fn draw_fitted(out: &mut Pixmap, picture: &Picture) {
     }
 }
 
-/// The still: `held` (a PNG file, the picture that stays), with `picture` (a PNG or JPEG file)
-/// fitted over it on its background, or with `lines` as a card (the first line big), or `held`
-/// as it is when there is neither.
+/// The still: `held` (the picture that stays), with `picture` (a PNG or JPEG file) fitted over
+/// it on its background, or with `lines` as a card (the first line big), or `held` as it is when
+/// there is neither.
 pub(crate) fn still(
-    held: &[u8],
+    held: &Pixmap,
     picture: Option<&[u8]>,
     lines: &[&str],
-) -> Result<Vec<u8>, String> {
-    let held = Pixmap::from_png(std::io::Cursor::new(held)).map_err(|e| format!("held: {e}"))?;
+) -> Result<Pixmap, String> {
     if picture.is_none() && lines.is_empty() {
-        return Ok(held.into_png().expect("a PNG file encodes into memory"));
+        return Ok(held.clone());
     }
     let (w, h) = (held.width(), held.height());
     let background =
@@ -132,24 +131,23 @@ pub(crate) fn still(
             }
         }
     }
-    Ok(out.into_png().expect("a PNG file encodes into memory"))
+    Ok(out)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn solid(w: u16, h: u16, rgb: [u8; 3]) -> Vec<u8> {
+    fn solid(w: u16, h: u16, rgb: [u8; 3]) -> Pixmap {
         let mut pixmap = Pixmap::new(w, h);
         pixmap
             .data_as_u8_slice_mut()
             .chunks_mut(4)
             .for_each(|p| p.copy_from_slice(&[rgb[0], rgb[1], rgb[2], 255]));
-        pixmap.into_png().unwrap()
+        pixmap
     }
 
-    fn pixel(png: &[u8], x: usize, y: usize) -> [u8; 3] {
-        let pixmap = Pixmap::from_png(std::io::Cursor::new(png)).unwrap();
+    fn pixel(pixmap: &Pixmap, x: usize, y: usize) -> [u8; 3] {
         let at = (y * pixmap.width() as usize + x) * 4;
         let d = pixmap.data_as_u8_slice();
         [d[at], d[at + 1], d[at + 2]]
@@ -159,7 +157,8 @@ mod tests {
     fn a_picture_is_fitted_16_9_on_the_background_of_the_held_picture() {
         let held = solid(160, 90, [10, 20, 30]);
         // A square picture: it fills the height, and the sides stay background.
-        let out = still(&held, Some(&solid(10, 10, [200, 0, 0])), &[]).unwrap();
+        let picture = crate::encode::png(solid(10, 10, [200, 0, 0]));
+        let out = still(&held, Some(&picture), &[]).unwrap();
         assert_eq!(pixel(&out, 80, 45), [200, 0, 0]);
         assert_eq!(pixel(&out, 5, 45), [10, 20, 30]);
         assert_eq!(pixel(&out, 155, 45), [10, 20, 30]);
@@ -177,8 +176,7 @@ mod tests {
         let held = solid(854, 480, [10, 20, 30]);
         let out = still(&held, None, &["a test pattern", "clips/demo.mp4 · 1.6 s"]).unwrap();
         assert_eq!(pixel(&out, 2, 2), [10, 20, 30]);
-        let pixmap = Pixmap::from_png(std::io::Cursor::new(out)).unwrap();
-        let lit = pixmap.data_as_u8_slice().chunks(4).filter(|p| p[..3] != [10, 20, 30]).count();
+        let lit = out.data_as_u8_slice().chunks(4).filter(|p| p[..3] != [10, 20, 30]).count();
         assert!(lit > 500, "the text has pixels: {lit}");
     }
 

@@ -1,8 +1,8 @@
 // The render tasks of the worker pool: the frames of the scene of one chapter, drawn by the
 // renderer component (crates/aula-render, in ./generated): it samples the frames of the scene
 // (crates/aula-scene), vello_cpu draws them, and they are encoded as PNG files (`pictures`), or
-// ffmpeg encodes them as a video (`clip`). The main process gives one task for each chapter, so
-// the chapters render in parallel.
+// ffmpeg encodes them as a video (`clip`). The main process gives one `pictures` task for each
+// contact sheet and one `clip` task for each chapter, so they render in parallel.
 
 import path from "node:path";
 import type { Writable } from "node:stream";
@@ -33,42 +33,36 @@ async function player(capabilities: FileCapabilities, scene: string): Promise<re
   }
 }
 
-/** Writes the pictures of each group of `job`: each tile as `<out>/<folder>/<name>.png`, and the
- * sheets `<out>/<folder>/sheet-NN.png` that tile them `cols`×`rows` with their names. Returns the
- * sheet paths. */
-export async function pictures(capabilities: FileCapabilities, job: Pictures): Promise<string[]> {
+/** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the
+ * sheet `<out>/<folder>/<sheet>` that tiles them `cols`×`rows` with their names. Returns the sheet
+ * path. The sheet tiles the pictures that the renderer drew, with no PNG decode. */
+export async function pictures(capabilities: FileCapabilities, job: Pictures): Promise<string> {
   // The worker runs many tasks: `using` gives the scene's memory back to the renderer when the
-  // task ends, also after an error.
+  // task ends, also after an error. A `DisposableStack` does the same for the pictures.
   using scene = await player(capabilities, job.scene);
-  const sheets: string[] = [];
+  using drawn = new DisposableStack();
+  const { page } = job;
+  const { folder, cols, rows, sheet } = page;
+  const out = path.join(job.out, folder, sheet);
   try {
-    for (const group of job.groups) {
-      const folder = path.join(job.out, group.folder);
-      const tiles = await Promise.all(
-        group.tiles.map(async (t) => {
-          const held = scene.still(t.frame);
-          if (t.embed === undefined) return { name: t.name, png: held };
-          const picture =
-            t.embed.picture === undefined ? undefined : new Uint8Array(await capabilities.fs.readFile(t.embed.picture));
-          return { name: t.name, png: render.embedStill(held, picture, t.embed.lines) };
-        }),
-      );
-      await capabilities.fs.mkdir(folder, { recursive: true });
-      for (const tile of tiles) await capabilities.fs.writeFile(path.join(folder, `${tile.name}.png`), tile.png);
-      const per = group.cols * group.rows;
-      for (let page = 0; page * per < tiles.length; page++) {
-        const out = path.join(folder, `sheet-${String(page).padStart(2, "0")}.png`);
-        await capabilities.fs.writeFile(
-          out,
-          render.sheet(tiles.slice(page * per, (page + 1) * per), group.cols, group.rows),
-        );
-        sheets.push(out);
-      }
+    const tiles = await Promise.all(
+      page.tiles.map(async (t) => {
+        const held = drawn.use(scene.still(t.frame));
+        if (t.embed === undefined) return { name: t.name, picture: held };
+        const picture =
+          t.embed.picture === undefined ? undefined : new Uint8Array(await capabilities.fs.readFile(t.embed.picture));
+        return { name: t.name, picture: drawn.use(render.embedStill(held, picture, t.embed.lines)) };
+      }),
+    );
+    await capabilities.fs.mkdir(path.dirname(out), { recursive: true });
+    for (const tile of tiles) {
+      await capabilities.fs.writeFile(path.join(job.out, folder, `${tile.name}.png`), tile.picture.png());
     }
+    await capabilities.fs.writeFile(out, render.sheet(tiles, cols, rows));
   } catch (e) {
     throw payload(e);
   }
-  return sheets;
+  return out;
 }
 
 /** Writes `chunk`, waiting while the pipe is full: false when ffmpeg stopped reading. */

@@ -48,6 +48,7 @@ import {
   type Overlay,
   overlayPlan,
   pictureGroups,
+  picturePages,
   pictureStills,
   previewJobs,
   chapterTargets,
@@ -464,8 +465,11 @@ export async function preview(
       warnings += drawn.findings.filter((d) => !isError(d)).length;
       // The narration with its waits: the frames of the moves and paragraphs.
       const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
-      const groups = onDisk(capabilities, root, pictureGroups(window, stills));
-      job.written.push(...(await capabilities.render.pictures({ scene, out: job.out, groups })));
+      // One task for each contact sheet, so that the idle workers of the pool draw too.
+      const pages = picturePages(onDisk(capabilities, root, pictureGroups(window, stills)));
+      job.written.push(
+        ...(await Promise.all(pages.map((page) => capabilities.render.pictures({ scene, out: job.out, page })))),
+      );
     });
     if (stopped.length) {
       const errors = stopped.filter(isError);

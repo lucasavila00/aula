@@ -8,7 +8,7 @@ import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { PinnedFile, StemFile } from "@beff/aula-narration";
 import type { Narrators } from "@beff/aula-narration/node";
-import type { TileGroup } from "@beff/aula-video";
+import type { PicturePage } from "@beff/aula-video";
 import type { FsCapability } from "@beff/aula-video/node";
 
 /** The file operations the tools use (@beff/aula-video defines them, so the core and the CLI
@@ -31,12 +31,12 @@ export type SpawnCapability = Capability<"spawn", typeof spawn>;
 /** Starts a worker thread (`new Worker`): the Node transport of the worker pool. */
 export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
 
-/** One chapter job of the renderer: its scene file, the folder of its pictures, and the picture
- * folders in it (`pictureGroups` of @beff/aula-video). */
+/** One job of the renderer: one contact sheet of a chapter (`picturePages` of @beff/aula-video),
+ * with its scene file and the folder of the pictures of the chapter. */
 export interface Pictures {
   scene: string;
   out: string;
-  groups: readonly TileGroup[];
+  page: PicturePage;
 }
 
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the second of the
@@ -51,10 +51,10 @@ export interface Clip {
 /** The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG
  * files, or as a video. */
 export interface RenderLike {
-  /** Writes the review pictures of one chapter from its scene file, which it reads one time:
-   * `<out>/<folder>/<name>.png` at the frame of each tile of each group, and the contact sheets
-   * `sheet-NN.png` of each folder. Returns the sheet paths. */
-  pictures(job: Pictures): Promise<string[]>;
+  /** Writes the review pictures of one page of a chapter from its scene file:
+   * `<out>/<folder>/<name>.png` at the frame of each tile, and the contact sheet
+   * `<out>/<folder>/<sheet>` that tiles them. Returns the sheet path. */
+  pictures(job: Pictures): Promise<string>;
   /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 60 fps
    * (`ffmpeg`). */
   clip(job: Clip): Promise<void>;

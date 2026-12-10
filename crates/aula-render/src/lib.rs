@@ -7,6 +7,7 @@
 //! the browser does not download it.
 
 mod embed;
+mod encode;
 mod picture;
 mod player;
 mod sheet;
@@ -23,7 +24,10 @@ mod bindings {
     export!(Component with_types_in self);
 }
 
-use bindings::exports::aula::render::render::{Guest, GuestPlayer, Tile};
+use bindings::exports::aula::render::render::{
+    Guest, GuestPicture, GuestPlayer, Picture, PictureBorrow, Tile,
+};
+use vello_cpu::Pixmap;
 
 /// The component.
 pub(crate) struct Component;
@@ -31,22 +35,35 @@ pub(crate) struct Component;
 /// A [`Player`] behind the WIT resource.
 pub(crate) struct PlayerResource(RefCell<Player>);
 
+/// A drawn picture behind the WIT resource.
+pub(crate) struct PictureResource(Pixmap);
+
 impl Guest for Component {
     type Player = PlayerResource;
+    type Picture = PictureResource;
 
     fn sheet(tiles: Vec<Tile>, cols: u32, rows: u32) -> Result<Vec<u8>, String> {
-        let tiles: Vec<(&str, &[u8])> =
-            tiles.iter().map(|t| (t.name.as_str(), t.png.as_slice())).collect();
+        let tiles: Vec<(&str, &Pixmap)> = tiles
+            .iter()
+            .map(|t| (t.name.as_str(), &t.picture.get::<PictureResource>().0))
+            .collect();
         sheet::tile(&tiles, cols, rows)
     }
 
     fn embed_still(
-        held: Vec<u8>,
+        held: PictureBorrow<'_>,
         picture: Option<Vec<u8>>,
         lines: Vec<String>,
-    ) -> Result<Vec<u8>, String> {
+    ) -> Result<Picture, String> {
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        embed::still(&held, picture.as_deref(), &lines)
+        let still = embed::still(&held.get::<PictureResource>().0, picture.as_deref(), &lines)?;
+        Ok(Picture::new(PictureResource(still)))
+    }
+}
+
+impl GuestPicture for PictureResource {
+    fn png(&self) -> Vec<u8> {
+        encode::png(self.0.clone())
     }
 }
 
@@ -70,8 +87,8 @@ impl GuestPlayer for PlayerResource {
         self.0.borrow_mut().png(frame)
     }
 
-    fn still(&self, frame: u32) -> Vec<u8> {
-        self.0.borrow_mut().still(frame)
+    fn still(&self, frame: u32) -> Picture {
+        Picture::new(PictureResource(self.0.borrow_mut().still(frame)))
     }
 
     fn rgba(&self, frame: u32, width: u32, height: u32) -> Vec<u8> {

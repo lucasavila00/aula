@@ -115,8 +115,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     },
     narrator: oneNarrator(realPipelineNarrator(timed)),
     render: {
-      pictures: ({ out: folder, groups }) =>
-        Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
+      pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
       clip: () => Promise.resolve(),
     },
   });
@@ -221,8 +220,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       },
       narrator: oneNarrator(realPipelineNarrator(timed)),
       render: {
-        pictures: ({ out: folder, groups }) =>
-          Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
+        pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
         clip: () => Promise.resolve(),
       },
     });
