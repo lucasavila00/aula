@@ -310,7 +310,7 @@ A golden frame is a PNG file that aula made, committed, and compared pixel by pi
 - The player: `packages/web-tests/tests/golden.spec.ts` (Playwright) shows each frame in the web player, paused, with the fast narrator. `toHaveScreenshot` compares the canvas with the baseline of the browser in `tests/golden.spec.ts-snapshots/` (`<name>-site-<browser>-linux.png`), with no tolerance. Playwright and not Vitest: the player tests run in Playwright, and Vitest's `toMatchScreenshot` needs its browser mode.
 - The player against the export: the same test checks that the mean difference of a channel is less than 2.5, and that less than 1% of the pixels are more than 24 from each pixel of the export around them (3×3). The two renderers draw edges a little differently, and nothing else.
 
-A failed frame writes its actual picture, the expected one and a diff. CI keeps them as artifacts: `golden-frames-export` (Vitest) and `web-pictures-<browser>-<shard>` (Playwright). Download them and open each picture with your image tool before you update.
+A failed frame writes its actual picture, the expected one and a diff. CI keeps them as artifacts: `golden-frames-export` (Vitest) and `web-results-<browser>-<shard>` (Playwright, with the trace of each failed test). Download them and open each picture with your image tool before you update.
 
 Update the golden frames only when a change changes a frame on purpose (a new look, a fix of the renderer, a change of an example in the list). Push the branch, then run `pnpm golden:update`:
 
