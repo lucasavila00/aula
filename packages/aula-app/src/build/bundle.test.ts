@@ -12,7 +12,6 @@ import {
   type Tree,
 } from "@beff/aula-bundle";
 import { fileAsset, isAsset } from "@beff/aula-core/asset";
-import { original, registerSourceMap } from "./frames.ts";
 
 /** A checkout in memory. */
 const tree = (files: Record<string, string>, folders: Record<string, string[]> = {}): Tree => ({
@@ -57,15 +56,6 @@ describe("bundle", () => {
       expect(out.map).toContain(`"tree:${file}"`);
     }
     expect(out.inputs.toSorted()).toEqual(["shared/helper.ts", "videos/first.ts", "videos/index.ts"]);
-  });
-
-  test("maps a bundle place back to the original file, line and column", async () => {
-    const out = await bundled(tree(files), "videos/index.ts");
-    const lines = out.code.split("\n");
-    const line = lines.findIndex((l) => l.includes("throw new Error")) + 1;
-    const column = (lines[line - 1] ?? "").indexOf("throw") + 1;
-    registerSourceMap("blob:bundle", out.map, "tree:");
-    expect(original("blob:bundle", line, column)).toEqual({ file: "shared/helper.ts", line: 2, column: 3 });
   });
 
   test("a syntax error names the original place", async () => {

@@ -18,8 +18,8 @@ import { expect, test } from "vitest";
 import { m, renderChapter, seriesVideos } from "../aula-core/src/index.ts";
 import { sceneInfo } from "../aula-core/src/sampler.ts";
 import { estimateNarration, narrationScript } from "../aula-core/src/text.ts";
-import { bundleWorkspace, SOURCE_PREFIX } from "../aula-bundle/src/index.ts";
-import { frames as bundleFrames, registerSourceMap } from "../aula-app/src/build/frames.ts";
+import { bundleWorkspace } from "../aula-bundle/src/index.ts";
+import { plainFrames } from "../aula-app/src/crash.ts";
 import { texts } from "../aula-video/src/chapters.ts";
 import { loadBuiltVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import { createNodeBundler, nodeTree } from "../aula-cli-src/src/bundler.ts";
@@ -78,16 +78,12 @@ test(
     const modules = modulesFolder.path;
     let count = 0;
     const loader = {
-      load: async (bundle: { code: string; map: string }) => {
+      load: async (bundle: { code: string }) => {
         count += 1;
         const file = path.join(modules, `bundle-${String(count)}.mjs`);
-        // Without its inline source map: Node would map the frames itself, to paths in this folder.
+        // Without its inline source map: Node would map the frames itself. The web app maps none.
         await fs.writeFile(file, bundle.code.replace(/\n\/\/# sourceMappingURL=[^\n]*\s*$/, "\n"));
         const url = pathToFileURL(file).href;
-        // The page maps the frames of each bundle to the files of the project, as the web app does.
-        // Node names the frames of a file: URL by its path.
-        registerSourceMap(url, bundle.map, SOURCE_PREFIX);
-        registerSourceMap(file, bundle.map, SOURCE_PREFIX);
         return { url, exports: (await import(url)) as unknown };
       },
     };
@@ -102,7 +98,7 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
-    const loaded = await loadBuiltVideos(bundled.right.bundle, workspaceHost(bundleFrames, media), loader, player);
+    const loaded = await loadBuiltVideos(bundled.right.bundle, workspaceHost(plainFrames, media), loader, player);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const opened = loaded.right.projects.find((video) => video.id === VIDEO);
     if (opened === undefined) throw new Error("the bundle has no project");
