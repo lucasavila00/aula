@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { m } from "@beff/aula";
 import { kit } from "./index.ts";
 
-test("stream flows and hides", () => {
+test("stream reads its rate and opacity trackers", () => {
   const s = kit.Stream(
     [
       [0.0, 0.0],
@@ -14,10 +14,12 @@ test("stream flows and hides", () => {
   const before = s.submobjects[0]!.getX();
   s.update(0.4);
   expect(s.submobjects[0]!.getX() > before, "the first dot moves forward").toBe(true);
-  s.hide();
-  expect(!s.hasUpdaters() && s.submobjects[0]!.getFillOpacity() === 0.0, "a hidden stream stops and is invisible").toBe(
-    true,
-  );
+  s.rate.setValue(0.0);
+  s.opacity.setValue(0.0);
+  const stopped = s.submobjects[0]!.getX();
+  s.update(0.4);
+  expect(s.submobjects[0]!.getX(), "rate 0 stops the dots").toBeCloseTo(stopped, 9);
+  expect(s.submobjects[0]!.getFillOpacity(), "opacity 0 hides the dots").toBe(0.0);
   const branch = s.branch(
     [
       [0.0, 0.0],
@@ -26,6 +28,7 @@ test("stream flows and hides", () => {
     0.5,
   );
   expect(branch.submobjects.length).toBe(3);
+  expect(branch.rate !== s.rate && branch.opacity !== s.opacity, "a branch has its own trackers").toBe(true);
 });
 
 test("rope follows", () => {

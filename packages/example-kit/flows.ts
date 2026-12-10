@@ -27,21 +27,21 @@ const STREAM: StreamOptions = {
 
 interface Flow {
   path: m.Mobject;
-  color: m.Color;
   opts: typeof STREAM;
   phase: number;
-  visible: boolean;
+  opacity: m.ValueTracker;
 }
 
 // Places the dots of a stream along its path.
 const place = (group: m.Mobject, f: Flow): void => {
   const dots = group.submobjects;
   const n = dots.length;
+  const opacity = f.opacity.getValue();
   dots.forEach((dot, i) => {
     const t = (f.phase + i / n) % 1.0;
     dot.moveTo(f.path.pointFromProportion(t));
     const fade = Math.min(Math.min(t, 1.0 - t) / 0.12, 1.0);
-    dot.setOpacity(fade * (f.visible ? 1.0 : 0.0));
+    dot.setOpacity(fade * opacity);
   });
 };
 
@@ -56,67 +56,49 @@ export function flowPipe(points: m.Point[], color: m.Color, width: number, opaci
   return m.VMobject().setPointsAsCorners(points).setStroke(color, { width, opacity });
 }
 
-/** A stream of dots: the methods of `Stream`. */
+/** A stream of dots: the trackers and methods of `Stream`. */
 export type StreamComponent = m.Mobject & {
   /** The group of dots. */
   mob(): m.Mobject;
-  /** A new speed factor (0 stops the dots in place). */
-  setRate(rate: number): StreamComponent;
-  /** Removes the updater: the dots stay where they are. */
-  stop(): StreamComponent;
+  /** The speed factor that the updater reads (0: the dots stand still). Animate it in a move. */
+  rate: m.ValueTracker;
+  /** The opacity of the dots that the updater reads (0: hidden). Animate it in a move. */
+  opacity: m.ValueTracker;
   /** A stream along `points` that carries `share` of this one's flow: that share of the
-   * dots, at the same speed. */
+   * dots, at the same speed, with its own trackers. */
   branch(points: m.Point[], share: number): StreamComponent;
-  /** Stops and makes invisible (safe to leave in the chapter). */
-  hide(): StreamComponent;
 };
 
 /** Dots flowing continuously along a polyline while the chapter plays or holds. They fade in
- * and out at the ends. Methods: mob(), setRate(rate) (0 stops the dots in place),
- * stop() (removes the updater; fade the stream out after it), branch(points, share)
- * (a new Stream with that share of the dots), hide() (stops and hides it). */
+ * and out at the ends. The updater runs on the real clock and reads the `rate` and `opacity`
+ * trackers. To stop the stream, animate the trackers and remove it:
+ * `s.play(stream.rate.animate.setValue(0), stream.opacity.animate.setValue(0)); s.remove(stream);`.
+ * `branch(points, share)` gives a new Stream with that share of the dots. */
 export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
   const opts = { ...STREAM, ...given };
   const dots = Array.from({ length: opts.dots }, () => m.Dot(m.ORIGIN, { radius: opts.radius, color }));
   const group = m.VGroup(...dots);
-  const flow: Flow = {
-    path: m.VMobject().setPointsAsCorners(points),
-    color,
-    opts: { ...opts },
-    phase: 0.0,
-    visible: true,
-  };
+  const rate = m.ValueTracker(opts.rate);
+  const opacity = m.ValueTracker(1.0);
+  const flow: Flow = { path: m.VMobject().setPointsAsCorners(points), opts, phase: 0.0, opacity };
   group.addUpdater(
     (g, dt) => {
-      flow.phase = remEuclid(flow.phase + (dt * flow.opts.rate) / flow.opts.period, 1.0);
+      flow.phase = remEuclid(flow.phase + (dt * rate.getValue()) / opts.period, 1.0);
       place(g, flow);
     },
     { callUpdater: true },
   );
-  const self: StreamComponent = Object.assign(group, {
+  return Object.assign(group, {
     mob: () => group,
-    setRate(rate: number) {
-      flow.opts.rate = rate;
-      return self;
-    },
-    stop() {
-      group.clearUpdaters();
-      return self;
-    },
+    rate,
+    opacity,
     branch(along: m.Point[], share: number) {
-      const x = flow.opts.dots * share;
+      const x = opts.dots * share;
       const rounded = x >= 0 ? Math.round(x) : 0; // `as usize` saturates negatives to 0
       const n = Math.max(rounded, 1);
-      return Stream(along, flow.color, { ...flow.opts, dots: n });
-    },
-    hide() {
-      flow.visible = false;
-      group.clearUpdaters();
-      group.setOpacity(0.0);
-      return self;
+      return Stream(along, color, { ...opts, rate: rate.getValue(), dots: n });
     },
   });
-  return self;
 }
 
 /** A line that stays tight between two moving points (usual: LIAB, width 1.5): a depositor

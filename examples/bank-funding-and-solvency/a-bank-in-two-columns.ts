@@ -184,10 +184,9 @@ export default AulaChapter({
       ),
       say`The money flowing in becomes`,
       show`the pipe narrows and the incoming dots thin out``25%`((s) => {
-        // The stream runs on the real clock: change it before the first play of the move.
-        inflow.setRate(0.35);
+        // The stream runs on the real clock: scale its dots before the first play of the move.
         for (const d of inflow.submobjects) d.scale(0.6);
-        s.play(fund.animate.setStroke({ width: 5 }));
+        s.play(fund.animate.setStroke({ width: 5 }), inflow.rate.animate.setValue(0.35));
       }),
       say`harder or more expensive to raise and to keep.`,
       show`interest dots leave the cash slice back toward the pipe, bigger and more frequent; each one shaves the cash slice and the cushion by the same small amount``25%`(
@@ -228,18 +227,16 @@ export default AulaChapter({
             .moveTo([right + 2.6, qY]);
           due = m.Text("payments due", { fontSize: 19, color: kit.CASH }).nextTo(queue, m.UP, { buff: 0.15 });
           queue.shift(m.mul(m.RIGHT, 5));
-          inflow.hide();
-          interest.hide();
-          s.remove(inflow);
-          s.remove(interest);
           s.play(
             m.FadeOut(fund),
+            [inflow, interest].flatMap((flow) => [flow.rate.animate.setValue(0), flow.opacity.animate.setValue(0)]),
             m.FadeOut(fundLabel),
             m.FadeOut(interestLine),
             m.FadeOut(intLabel),
             queue.animate.shift(m.mul(m.LEFT, 5)),
             m.FadeIn(due),
           );
+          s.remove(inflow, interest);
         },
       ),
       say`the cash slice runs out, even though`,

@@ -456,8 +456,6 @@ export default AulaChapter({
       say`A strong capital figure does not settle this. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
       show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the rival boxes return without their names; the cushion is thick``25%`(
         (s) => {
-          flow.hide();
-          s.remove(flow);
           for (const [key, block] of gone) {
             sheet.attach(key, block);
           }
@@ -483,12 +481,15 @@ export default AulaChapter({
           const oldRope = need(ropes, "_r1");
           s.play(
             m.FadeOut(feed),
+            flow.rate.animate.setValue(0),
+            flow.opacity.animate.setValue(0),
             m.FadeOut(amount),
             m.FadeOut(view),
             m.FadeOut(oldRope),
             sheet.to({ assets: START_ASSETS, liabilities: START_LIAB }),
             returning,
           );
+          s.remove(flow);
           s.remove(oldRope);
           ropes = makeRopes(sheet);
           // The rival boxes return without their names: this paragraph does not name them, and the

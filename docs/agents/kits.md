@@ -67,64 +67,52 @@ Names follow Manim: functions and methods are camelCase. A component starts with
 
 ## Components with methods
 
-A component with methods is its group with the methods added: `Object.assign(group, methods)`. It works as a Mobject, and it has the `methods`. TypeScript checks the names. Type the methods with an exported type:
+A component with methods is its group with the methods added: `Object.assign(group, methods)`. It works as a Mobject, and it has the `methods`. TypeScript checks the names. Type the methods with an exported type. A component with ambient motion gives the `ValueTracker`s that its updater reads (here `rate` and `opacity`), and no methods that change the object: a chapter animates the trackers in a move, then removes the object ([Updaters in a move](./chapters.md#updaters-in-a-move)):
 
 ```ts
-/** A stream of dots: the methods of `Stream`. */
+/** A stream of dots: the trackers and methods of `Stream`. */
 export type StreamComponent = m.Mobject & {
   /** The group of dots. */
   mob(): m.Mobject;
-  /** A new speed factor (0 stops the dots in place). */
-  setRate(rate: number): StreamComponent;
-  /** Removes the updater: the dots stay where they are. */
-  stop(): StreamComponent;
+  /** The speed factor that the updater reads (0: the dots stand still). Animate it in a move. */
+  rate: m.ValueTracker;
+  /** The opacity of the dots that the updater reads (0: hidden). Animate it in a move. */
+  opacity: m.ValueTracker;
   /** A stream along `points` that carries `share` of this one's flow: that share of the
-   * dots, at the same speed. */
+   * dots, at the same speed, with its own trackers. */
   branch(points: m.Point[], share: number): StreamComponent;
-  /** Stops and makes invisible (safe to leave in the chapter). */
-  hide(): StreamComponent;
 };
 
 /** Dots flowing continuously along a polyline while the chapter plays or holds. They fade in
- * and out at the ends. Methods: mob(), setRate(rate) (0 stops the dots in place),
- * stop() (removes the updater; fade the stream out after it), branch(points, share)
- * (a new Stream with that share of the dots), hide() (stops and hides it). */
+ * and out at the ends. The updater runs on the real clock and reads the `rate` and `opacity`
+ * trackers. To stop the stream, animate the trackers and remove it:
+ * `s.play(stream.rate.animate.setValue(0), stream.opacity.animate.setValue(0)); s.remove(stream);`.
+ * `branch(points, share)` gives a new Stream with that share of the dots. */
 export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
   const opts = { ...STREAM, ...given };
   const dots = Array.from({ length: opts.dots }, () => m.Dot(m.ORIGIN, { radius: opts.radius, color }));
   const group = m.VGroup(...dots);
-  const flow: Flow = { path: m.VMobject().setPointsAsCorners(points), color, opts: { ...opts }, phase: 0.0, visible: true };
+  const rate = m.ValueTracker(opts.rate);
+  const opacity = m.ValueTracker(1.0);
+  const flow: Flow = { path: m.VMobject().setPointsAsCorners(points), opts, phase: 0.0, opacity };
   group.addUpdater(
     (g, dt) => {
-      flow.phase = remEuclid(flow.phase + (dt * flow.opts.rate) / flow.opts.period, 1.0);
+      flow.phase = remEuclid(flow.phase + (dt * rate.getValue()) / opts.period, 1.0);
       place(g, flow);
     },
     { callUpdater: true },
   );
-  const self: StreamComponent = Object.assign(group, {
+  return Object.assign(group, {
     mob: () => group,
-    setRate(rate: number) {
-      flow.opts.rate = rate;
-      return self;
-    },
-    stop() {
-      group.clearUpdaters();
-      return self;
-    },
+    rate,
+    opacity,
     branch(along: m.Point[], share: number) {
-      const x = flow.opts.dots * share;
+      const x = opts.dots * share;
       const rounded = x >= 0 ? Math.round(x) : 0; // `as usize` saturates negatives to 0
       const n = Math.max(rounded, 1);
-      return Stream(along, flow.color, { ...flow.opts, dots: n });
-    },
-    hide() {
-      flow.visible = false;
-      group.clearUpdaters();
-      group.setOpacity(0.0);
-      return self;
+      return Stream(along, color, { ...opts, rate: rate.getValue(), dots: n });
     },
   });
-  return self;
 }
 ```
 
