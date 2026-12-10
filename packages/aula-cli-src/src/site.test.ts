@@ -70,16 +70,16 @@ async function bundleJson(out: string): Promise<SiteBundle> {
   return json.right;
 }
 
-/** A project module that imports `lib` and puts `twice(1)` in its title. */
+/** A project module that imports `lib` and puts `twice(1)` in its title, as the written word of a pronounce. */
 const project = (id: string, lib: string, title: string): string =>
-  `import { AulaVideo } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ id: "${id}", music: false, title: "${title} " + String(twice(1)), chapters: [] });\n`;
+  `import { AulaVideo, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
 
 const emptyProject = (id: string, title: string, draft = false): string =>
-  `import { AulaVideo } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: false, title: ${JSON.stringify(title)},${draft ? " draft: true," : ""} chapters: [] });\n`;
+  `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 /** A project with the music bed of `seed`. */
 const music = (id: string, seed: string): string =>
-  `import { AulaVideo } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: "T", chapters: [] });\n`;
+  `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: say\`T\`, chapters: [] });\n`;
 
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
 const series = (id: string, title: string, folders: readonly string[], more = ""): string =>
@@ -559,7 +559,7 @@ test(
 
 /** A video that imports the linked kit `kit`. */
 const kitVideo = (id: string): string =>
-  `import { AulaVideo } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ id: "${id}", music: false, title: "Video " + String(logo !== undefined), chapters: [] });\n`;
+  `import { AulaVideo, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
 
 // A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
 test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in bundle.json", async () => {
@@ -591,7 +591,7 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
 // that one video go through the same code path, so their sites have the same `bundle.json` shape,
 // the same videos and the same media.
 test("a root that exports a video and a root that is a series of that video give the same bundle.json shape and media", async () => {
-  const video = `import { AulaVideo } from "@beff/aula";\nexport default AulaVideo({ id: "solo", music: false, title: "Solo", chapters: [] });\n`;
+  const video = `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
   await using videoRoot = await temp();
   await write(videoRoot.path, { "index.ts": video, "pictures/a.svg": picture });

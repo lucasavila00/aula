@@ -3689,9 +3689,9 @@ export interface AulaChapterFields {
    * its project, and not `title` (the name of the title card). It is the chapter name of the
    * commands. aula never makes or changes an id. */
   id: string;
-  /** The `##` heading, spoken first: a plain string (the usual form), or a ``say`…` `` when a word
-   * needs `pronounce`. The cards show the written text, and the narrator speaks the reading. */
-  heading: string | SayRow;
+  /** The `##` heading, spoken first: a ``say`…` ``, like each text that the narrator speaks. The
+   * cards show the written text, and the narrator speaks the reading of each `pronounce`. */
+  heading: SayRow;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
   /** How the camera moves the picture while the chapter plays. Each chapter chooses one: `"off"` is a
@@ -3708,9 +3708,9 @@ export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">
   readonly _tag: "AulaChapter";
   /** The heading as written: the cards, the chapter names and `aula timeline` show it. */
   readonly heading: string;
-  /** The parts of the heading's `say`: a plain string is one part with no reading. */
+  /** The parts of the heading's `say`. */
   readonly headingParts: readonly SayPart[];
-  /** The call of the heading's `say` (its line), or the AulaChapter call for a plain string. */
+  /** The call of the heading's `say` (its line). */
   readonly headingCall: Error;
   /** The AulaChapter call: its second frame is the chapter file (`definedAt` in
    * the run helpers). */
@@ -3758,20 +3758,25 @@ export function isAulaChapter(v: unknown): v is AulaChapter {
   return hasTag(v, "AulaChapter");
 }
 
-/** The written text, the parts and the call of a `title` or a `heading` (`field`): a plain
- * string (one part with no reading, at `call`), or a `say` (its parts, at its own call). Any
- * other value is a fault. */
+/** The written text, the parts and the call of a `title` or a `heading` (`field`): a `say` (its
+ * parts, at its own call). Any other value is an error at the define call `call`. */
 function spokenField(
   name: string,
   field: string,
   value: unknown,
   call: Error,
 ): { text: string; parts: readonly SayPart[]; call: Error } {
-  if (typeof value === "string") return { text: value, parts: [{ text: value }], call };
   if (!isSay(value)) {
-    fault(
-      `${name}: the ${field} must be a string or a say`,
-      `${field}: "text" or ${field}: say\`text \${pronounce("word", { say: "words" })}\``,
+    throw new AulaError(
+      {
+        severity: "error",
+        code: "api-error",
+        message: `${name}: write ${field}: say\`…\`${typeof value === "string" ? ", not a string" : ""}`,
+        hint: `${field}: say\`${typeof value === "string" ? value : "text"}\``,
+        stack: [],
+        related: [],
+      },
+      call,
     );
   }
   const data = value[ROW];
@@ -3857,11 +3862,10 @@ export interface AulaVideoFields {
    * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
    * makes or changes an id. */
   id: string;
-  /** The project title: the title card (chapter 0). Only a display string for people: aula derives
-   * nothing from it.
-   * A plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card
-   * shows the written text, and the narrator speaks the reading. */
-  title: string | SayRow;
+  /** The project title: the title card (chapter 0), spoken first. A ``say`…` ``, like each text
+   * that the narrator speaks. aula derives nothing from it. The title card shows the written
+   * text, and the narrator speaks the reading of each `pronounce`. */
+  title: SayRow;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
   /** The colours and text sizes of the chrome (title card, chapter cards, docked heading) and
@@ -3940,9 +3944,9 @@ export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music">
 export interface AulaVideo extends Required<Omit<AulaVideoFields, "card" | "theme" | "title">> {
   /** The title as written: the title card, the list of videos and `aula timeline` show it. */
   readonly title: string;
-  /** The parts of the title's `say`: a plain string is one part with no reading. */
+  /** The parts of the title's `say`. */
   readonly titleParts: readonly SayPart[];
-  /** The call of the title's `say` (its line), or the AulaVideo call for a plain string. */
+  /** The call of the title's `say` (its line). */
   readonly titleCall: Error;
   /** The theme that the project gives, if any. */
   readonly theme?: Theme;

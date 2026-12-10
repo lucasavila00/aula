@@ -21,12 +21,12 @@ test("shuffle gives the same order in each run of a chapter", () => {
   const project = AulaVideo({
     id: "shuffle",
     music: false,
-    title: "Shuffle",
+    title: say`Shuffle`,
     theme,
     chapters: [
       AulaChapter({
         id: "shuffle",
-        heading: "Shuffle",
+        heading: say`Shuffle`,
         metaphor: "a deck",
         camera: "off",
         rows: () => [

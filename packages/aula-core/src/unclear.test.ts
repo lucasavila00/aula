@@ -23,7 +23,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 
 /** The unclear words of each cue of a one-chapter project with these rows: the title, the
  * heading and the first paragraph. */
-const ofProject = (rows: () => Row[], lexicon: Lexicon, title = "Words", heading = "Words") => {
+const ofProject = (rows: () => Row[], lexicon: Lexicon, title = say`Words`, heading = say`Words`) => {
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", rows });
   const project = AulaVideo({ id: "video", music: false, title, theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
@@ -115,7 +115,7 @@ test("a word that the video lexicon decides is not in the list", () => {
 
 /** The words of each cue of a project with unclear words in its title and its heading. */
 const titleWords = (lexicon: Lexicon) =>
-  ofProject(short, lexicon, "The lexicon of Manim", "Lottie in GB").map((cue) => cue.map((u) => u.word));
+  ofProject(short, lexicon, say`The lexicon of Manim`, say`Lottie in GB`).map((cue) => cue.map((u) => u.word));
 
 test("the title and the headings: the video lexicon decides their words too", () => {
   expect(titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);

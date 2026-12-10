@@ -503,7 +503,7 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 | --- | --- |
 | `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. Lowercase letters and digits, in words joined by one `-`, such as `"first-video"`. A missing or bad id is an error at the `AulaVideo` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
 | `music` | Required. The music bed under the narration: `{ seed: "…" }` for aula's music, or `false` for no music. Refer to [Narration](./narration.md#the-music-bed). |
-| `title` | A display string only: aula derives no name from it, and titles can repeat. The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
+| `title` | The title card (chapter 0), spoken first: a ``say`…` ``, as each text that the narrator speaks ([ADR 07](../adr/07-spoken-text-is-say.md)). A plain string is a type error, and an error at the line of the call with the fix: ``AulaVideo: write title: say`…`, not a string``. aula derives no name from it, and titles can repeat. The title card shows the written text, and the narrator speaks the reading of each `pronounce`. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
@@ -518,7 +518,7 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 ```ts
 export default AulaVideo({
   id: "inside-the-rust-engine",
-  title: "Inside the Rust Engine",
+  title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
   theme,
   lexicon: {
@@ -551,7 +551,7 @@ The theme sets the font and the weight of each role. A text that gives no `font`
 ```ts
 export default AulaVideo({
   id: "brand-video",
-  title: "Brand Video",
+  title: say`Brand Video`,
   music: false,
   theme: { ...theme, headingFont: "Poppins", headingWeight: 600, bodyFont: "Inter", monoFont: "JetBrains Mono NL" },
   fonts: [

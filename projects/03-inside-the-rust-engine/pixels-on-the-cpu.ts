@@ -40,7 +40,7 @@ function frameTag(n: number): m.Mobject {
 
 export default AulaChapter({
   id: "pixels-on-the-cpu",
-  heading: "Pixels on the CPU",
+  heading: say`Pixels on the CPU`,
   metaphor:
     "the renderer as a press: the layers of a scene go into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
   camera: "drift",

@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, DEFAULT_VOICE } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, DEFAULT_VOICE, say } from "@beff/aula-core";
 import {
   chapterNarration,
   narrationScript,
@@ -91,9 +91,10 @@ function sampleText(): ChapterText {
 /** Narration of `text` with one start every 0.5 s per word. */
 function narrate(projectTitle: string, text: ChapterText): Narration {
   const cues =
-    narrationScript({ title: projectTitle, pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-      text,
-    ])[1] ?? [];
+    narrationScript(
+      { titleParts: [{ text: projectTitle }], pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 },
+      [text],
+    )[1] ?? [];
   const spoken = cues.map((cue) => ({
     samples: Math.max(cue.words.length, 1) * 1000,
     starts: Float64Array.from(cue.words, (_, i) => i * 0.5),
@@ -239,8 +240,8 @@ test("title is not a chapter argument", () => {
   const video = AulaVideo({
     id: "t",
     music: false,
-    title: "T",
-    chapters: [AulaChapter({ id: "a", heading: "A", metaphor: "m", camera: "off", rows: () => [] })],
+    title: say`T`,
+    chapters: [AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", rows: () => [] })],
   });
   expect(() => chapterIndexes(video, ["title"])).toThrow(
     "title is not a chapter: give a chapter id such as double-the-side",

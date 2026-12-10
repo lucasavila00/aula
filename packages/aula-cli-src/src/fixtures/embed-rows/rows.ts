@@ -2,7 +2,7 @@ import { AulaChapter, embed, paragraph, say } from "@beff/aula";
 
 export default AulaChapter({
   id: "embed-rows",
-  heading: "Embed rows",
+  heading: say`Embed rows`,
   metaphor: "clips between says",
   camera: "off",
   rows: () => [

@@ -33,12 +33,12 @@ function slowProject() {
   return AulaVideo({
     id: "slow",
     music: false,
-    title: "Slow",
+    title: say`Slow`,
     theme,
     chapters: [
       AulaChapter({
         id: "slow",
-        heading: "Slow",
+        heading: say`Slow`,
         metaphor: "a clock",
         camera: "off",
         rows: () => [

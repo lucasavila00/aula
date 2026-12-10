@@ -1,4 +1,4 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import everyText from "./every-text.ts";
 import fontsOnScreen from "./fonts-on-screen.ts";
@@ -6,7 +6,7 @@ import fontsOnScreen from "./fonts-on-screen.ts";
 export default AulaVideo({
   id: "video-fonts",
   music: false,
-  title: "Project Fonts",
+  title: say`Project Fonts`,
   theme: { ...theme, headingFont: "Noto Serif", bodyFont: "Noto Serif", monoFont: "Noto Sans Mono" },
   fonts: [
     { family: "Noto Serif", path: "fonts/NotoSerif-Regular.ttf" },

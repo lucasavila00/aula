@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { AulaVideo, AulaSeries } from "@beff/aula-core";
+import { AulaVideo, AulaSeries, say } from "@beff/aula-core";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import {
@@ -63,7 +63,7 @@ describe("loadBuiltVideos", () => {
   test("loads a prebuilt WorkspaceBundle without invoking any bundler and links player imports", async () => {
     const bundle: WorkspaceBundle = {
       name: "course",
-      code: `import { AulaVideo } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "intro", music: false, title: "Intro", chapters: [] });\n`,
+      code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "intro", music: false, title: say\`Intro\`, chapters: [] });\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
       packages: [],
     };
@@ -85,7 +85,7 @@ describe("loadBuiltVideos", () => {
                   AulaSeries({
                     id: "basics",
                     title: "Basics",
-                    videos: [AulaVideo({ id: "intro", music: false, title: "Intro", chapters: [] })],
+                    videos: [AulaVideo({ id: "intro", music: false, title: say`Intro`, chapters: [] })],
                   }),
                 ],
               }),
@@ -113,7 +113,7 @@ describe("loadBuiltVideos", () => {
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
     const bundle: WorkspaceBundle = {
       name: "course",
-      code: `import { AulaVideo } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "wip", music: false, title: "WIP", draft: true, chapters: [] });\n`,
+      code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "wip", music: false, title: say\`WIP\`, draft: true, chapters: [] });\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
       packages: [],
     };
@@ -124,7 +124,7 @@ describe("loadBuiltVideos", () => {
         load: () =>
           Promise.resolve({
             url: "blob:test",
-            exports: { default: AulaVideo({ id: "wip", music: false, title: "WIP", draft: true, chapters: [] }) },
+            exports: { default: AulaVideo({ id: "wip", music: false, title: say`WIP`, draft: true, chapters: [] }) },
           }),
       },
       PROVIDED_IMPORTS,

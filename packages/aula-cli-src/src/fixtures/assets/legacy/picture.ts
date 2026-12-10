@@ -3,7 +3,7 @@ import { shot } from "./helpers/shot.ts";
 
 export default AulaChapter({
   id: "an-old-picture-path",
-  heading: "An old picture path",
+  heading: say`An old picture path`,
   metaphor: "a key to an old lock.",
   camera: "off",
   rows: () => [

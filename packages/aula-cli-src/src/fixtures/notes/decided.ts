@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "decided",
-  heading: "Decided",
+  heading: say`Decided`,
   metaphor: "a circle",
   camera: "off",
   rows: () => [

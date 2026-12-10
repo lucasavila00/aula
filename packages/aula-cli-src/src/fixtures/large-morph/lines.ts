@@ -23,7 +23,7 @@ const wave = () =>
 
 export default AulaChapter({
   id: "lines-into-a-wave",
-  heading: "Lines into a wave",
+  heading: say`Lines into a wave`,
   metaphor: "a column of lines",
   camera: "off",
   rows: () => {

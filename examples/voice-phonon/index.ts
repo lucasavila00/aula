@@ -1,11 +1,11 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import twoVoices from "./two-voices.ts";
 
 export default AulaVideo({
   id: "voice-phonon",
   music: false,
-  title: "Another Voice",
+  title: say`Another Voice`,
   theme,
   // The voice of a run that gives none (`--voice`, or the player's setting). `aula/aula` is the
   // reference of the word times, and the voice of a page that cannot run Phonon.

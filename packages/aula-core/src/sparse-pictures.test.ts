@@ -22,8 +22,8 @@ const theme: Theme = {
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 const codesOf = (rows: () => Row[]): string[] => {
-  const chapter = AulaChapter({ id: "sparse", heading: "Sparse", metaphor: "a sheet", camera: "off", rows });
-  const project = AulaVideo({ id: "sparse", music: false, title: "Sparse", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "sparse", music: false, title: say`Sparse`, theme, chapters: [chapter] });
   const text = readChapter(project, 1, { host }).value;
   expect(text).toBeDefined();
   return check(text!).map((d) => d.code ?? "");

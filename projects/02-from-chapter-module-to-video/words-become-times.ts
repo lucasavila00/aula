@@ -178,7 +178,7 @@ const SPEAK_CALL = [
 
 export default AulaChapter({
   id: "words-become-times",
-  heading: "Words become times",
+  heading: say`Words become times`,
   metaphor:
     "the time line: a horizontal line where each cue is a green segment of audio with gaps of silence, and each word gets a white tick where it starts.",
   camera: "drift",

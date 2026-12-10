@@ -2,7 +2,7 @@ import { m, AulaChapter, say, show, paragraph } from "@beff/aula";
 
 export default AulaChapter({
   id: "a-formula",
-  heading: "A formula",
+  heading: say`A formula`,
   metaphor: "one line of algebra",
   camera: "off",
   rows: () => [

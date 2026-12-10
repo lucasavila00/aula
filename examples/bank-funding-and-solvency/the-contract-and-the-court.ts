@@ -10,7 +10,7 @@ const fadedShift = (mo: m.Mobject, v: m.Point) => mo.animate.shift(v).setOpacity
 
 export default AulaChapter({
   id: "the-contract-and-the-court",
-  heading: "The contract and the court",
+  heading: say`The contract and the court`,
   metaphor:
     "the erased AT1 rung with its contract sheet on the left, and two routes away from it: the contract route, which ends at the erased rung, and a separate court track with appeal tokens and two empty outcome slots.",
   camera: "drift",

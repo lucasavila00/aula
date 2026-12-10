@@ -31,8 +31,8 @@ const LEXICON: Lexicon = {
 
 /** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
 const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
-  const chapter = AulaChapter({ id: "words", heading: "Words", metaphor: "a sheet", camera: "off", rows });
-  const project = AulaVideo({ id: "words", music: false, title: "Words", theme, lexicon, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "words", heading: say`Words`, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "words", music: false, title: say`Words`, theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
@@ -108,7 +108,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   const project = AulaVideo({
     id: "words",
     music: false,
-    title: "Words",
+    title: say`Words`,
     chapters: [],
     lexicon: {
       "two words": { say: "two" },
@@ -154,7 +154,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   const lexicon = project.lexicon;
   expect(phonemize("aula Mobject GB Felix", lexicon)).toBe(phonemize("owla Mobject GB [Felix](/fˈilɪks/)"));
   expect(
-    checkLexicon(AulaVideo({ id: "words", music: false, title: "Words", chapters: [], lexicon: LEXICON })),
+    checkLexicon(AulaVideo({ id: "words", music: false, title: say`Words`, chapters: [], lexicon: LEXICON })),
   ).toEqual([]);
 });
 
@@ -162,7 +162,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   const rows = one`In aula, a Mobject is a thing.`;
   const chapter = AulaChapter({
     id: "what-aula-s-mobject-draws",
-    heading: "What aula's Mobject draws",
+    heading: say`What aula's Mobject draws`,
     metaphor: "a sheet",
     camera: "off",
     rows,
@@ -170,7 +170,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   const project = AulaVideo({
     id: "aula-and-gb",
     music: false,
-    title: "Aula and GB",
+    title: say`Aula and GB`,
     theme,
     lexicon: LEXICON,
     chapters: [chapter],
@@ -204,7 +204,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   // With no lexicon, the title is spoken as it is written. The heading has its readings in the
   // chapter text, as each say has (#499).
   const plain = narrationScript(
-    { title: project.title, pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 },
+    { titleParts: project.titleParts, pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 },
     [text],
   );
   expect(plain[0]?.[0]?.words).toEqual(["Aula", "and", "GB."]);
@@ -214,7 +214,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
 test("the provider tables of before #1132 are an error at AulaVideo", () => {
   // A lexicon from JavaScript with no types, in the shape of #1071.
   const tables: unknown = { aula: { Felix: { say: "fee-lix" } } };
-  const project = AulaVideo({ id: "words", music: false, title: "Words", chapters: [] });
+  const project = AulaVideo({ id: "words", music: false, title: say`Words`, chapters: [] });
   Reflect.set(project, "lexicon", tables);
   expect(checkLexicon(project, { host }).map((d) => d.message)).toEqual([
     'lexicon: the reading of "aula": "Felix" is not a key of a reading (say or phonemes)',

@@ -104,7 +104,7 @@ say`The base class is ${pronounce("Mobject", { say: "M object", phonemes: { aula
 - The written part is one word: no space, no square bracket, and no letter or digit joined to it. A mark before or after it is correct (`(GB)`, `GB,`). Its word time covers all of the reading.
 - `aula check` gives an error when the written part is not one word, when a symbol of `phonemes` is not in Kokoro's token table, or when the reading of `aula` has no phonemes. A reading takes only the keys `say` and `phonemes`, it has one of them or both, and `phonemes` takes only the providers that read phonemes (`phonon` is an error). A `say` takes no other `${…}`: the source still shows the words that the narrator speaks.
 
-Use `pronounce` only for a word whose reading changes with the context. `pronounce` goes in a `say`, and a `say` can be a row, the `title` of `AulaVideo` or the `heading` of `AulaChapter` ([#499](https://github.com/lucasavila00/aula/issues/499)). A plain string is the usual form of a title and of a heading. Use a `say` there only when a word needs `pronounce`:
+Use `pronounce` only for a word whose reading changes with the context. `pronounce` goes in a `say`. Each text that the narrator speaks is a `say`: a row, the `title` of `AulaVideo` and the `heading` of `AulaChapter` ([ADR 07](../adr/07-spoken-text-is-say.md)). So a `pronounce` goes in a title or a heading as in a row:
 
 ```ts
 import { AulaChapter, AulaVideo, paragraph, pronounce, say } from "@beff/aula";
@@ -137,12 +137,12 @@ Only `pronounce` and the video lexicon make the inline form. A `say` whose writt
 Some words have one reading in all of one video, but a different reading in another video: the name `aula`, an API name (`Mobject`, `addUpdater`), a person's name, or an abbreviation that means one thing in this video (`GB` for Great Britain). Put these words in the `lexicon` of `AulaVideo`. Each key is a written word, and each value is its reading, as for `pronounce` ([#1132](https://github.com/lucasavila00/aula/issues/1132)): a `say` (plain text for every provider, which goes through aula's lexicon and misaki for `aula`), `phonemes` (for `aula`: phonemes of Kokoro's token table, as `aula tokens` shows them), or both. A provider says its phonemes, else the `say`, else the word as written.
 
 ```ts
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { lexicon, theme } from "example-kit";
 
 export default AulaVideo({
   id: "inside-the-rust-engine",
-  title: "Inside the Rust Engine",
+  title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
   theme,
   lexicon: {

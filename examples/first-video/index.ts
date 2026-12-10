@@ -1,11 +1,11 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import doubleTheSide from "./double-the-side.ts";
 
 export default AulaVideo({
   id: "first-video",
   music: false,
-  title: "First Video",
+  title: say`First Video`,
   theme,
   storyboard: `A first example: one chapter that uses only m and the chapter calls. Yellow unit squares on the default background.`,
   chapters: [doubleTheSide],

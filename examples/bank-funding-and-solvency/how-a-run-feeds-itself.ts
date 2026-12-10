@@ -70,7 +70,7 @@ const rivalPipes = (sheet: kit.BalanceSheet, boxes: m.Mobject[], width: number, 
 
 export default AulaChapter({
   id: "how-a-run-feeds-itself",
-  heading: "How a run feeds itself",
+  heading: say`How a run feeds itself`,
   metaphor:
     "a bank's two-column balance sheet with its funders tied on: large depositor figures roped to deposit slabs, rival banks piped into the right column, and a market box beside the loans where forced sales happen. Every funder who leaves detaches its slab and takes the same amount of cash. The sheet carries the Credit Suisse tag only where the narration speaks about Credit Suisse (cues 1, 4, 5, 6); the general mechanism (cues 2 and 3) plays on the same sheet untagged.",
   camera: "breathe",

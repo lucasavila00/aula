@@ -1,4 +1,4 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
 import howARunFeedsItself from "./how-a-run-feeds-itself.ts";
@@ -9,7 +9,7 @@ import theContractAndTheCourt from "./the-contract-and-the-court.ts";
 export default AulaVideo({
   id: "bank-funding-and-solvency",
   music: false,
-  title: "Bank Funding and Solvency",
+  title: say`Bank Funding and Solvency`,
   theme,
   storyboard: `Script: \`scripts/bank-funding-and-solvency.md\`. Block sizes, the +15 deposit and every bar height are schematic units and carry the "schematic units" note; only the dates and figures the narration speaks are data. Colours keep their kit meanings: assets teal, liabilities blue, equity gold, cash light green, losses red, outside actors violet.
 

@@ -109,7 +109,7 @@ const playhead = (x: number): m.Mobject => m.Line([x, LINE_Y - 0.35], [x, LINE_Y
 
 export default AulaChapter({
   id: "words-set-the-clock",
-  heading: "Words set the clock",
+  heading: say`Words set the clock`,
   metaphor:
     "the time line: green narration audio with a white tick at the start of each word, and amber move blocks that hang from the ticks of their words.",
   camera: "drift",

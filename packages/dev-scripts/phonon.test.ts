@@ -125,12 +125,12 @@ test(
     const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
     const chapter = AulaChapter({
       id: "units",
-      heading: "Units",
+      heading: say`Units`,
       metaphor: "a pipe",
       camera: "off",
       rows: () => [paragraph(), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
-    const project = AulaVideo({ id: "pipes", music: false, title: "Pipes", chapters: [chapter] });
+    const project = AulaVideo({ id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] });
     const read = readChapter(project, 1, { host });
     if (read.value === undefined) throw new Error("the chapter did not read");
     const cue = narrationScript(project, [read.value])[1]?.[1];
@@ -144,8 +144,8 @@ test(
 const cueOf = (row: Row, lexicon: Lexicon = {}) => {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
   const rows = () => [paragraph(), row, show`a hold``25%`];
-  const chapter = AulaChapter({ id: "names", heading: "Names", metaphor: "a card", camera: "off", rows });
-  const project = AulaVideo({ id: "names", music: false, title: "Names", lexicon, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", rows });
+  const project = AulaVideo({ id: "names", music: false, title: say`Names`, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   if (read.value === undefined) throw new Error("the chapter did not read");
   const cue = narrationScript(project, [read.value])[1]?.[1];

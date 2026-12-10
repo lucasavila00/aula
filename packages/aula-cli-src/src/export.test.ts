@@ -70,7 +70,7 @@ const tones = (i: number): number =>
 
 const chapter = AulaChapter({
   id: "one-square",
-  heading: "One square",
+  heading: say`One square`,
   metaphor: "a tile",
   camera: "off",
   rows: () => [
@@ -81,7 +81,7 @@ const chapter = AulaChapter({
     }),
   ],
 });
-const project = AulaVideo({ id: "export", music: false, title: "Export", theme, chapters: [chapter] });
+const project = AulaVideo({ id: "export", music: false, title: say`Export`, theme, chapters: [chapter] });
 
 /** `spawn` with an empty PATH: no program is on it. */
 const noPath = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
@@ -538,7 +538,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
 test("export stops at check on an open move", async () => {
   const open = AulaChapter({
     id: "open",
-    heading: "Open",
+    heading: say`Open`,
     metaphor: "a gap",
     camera: "off",
     rows: () => [
@@ -572,7 +572,7 @@ test("export stops at check on an open move", async () => {
   const ok = await exportVideo(
     capabilities,
     ROOT,
-    AulaVideo({ id: "open", music: false, title: "Open", theme, chapters: [open] }),
+    AulaVideo({ id: "open", music: false, title: say`Open`, theme, chapters: [open] }),
     "x.mp4",
   );
   expect(ok).toBe(false);
