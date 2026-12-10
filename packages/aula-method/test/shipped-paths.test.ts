@@ -72,6 +72,7 @@ test("each skill of the packed method is a folder with SKILL.md, and each local 
     "skills/aula-video-edit/SKILL.md",
     "skills/aula-video-new/SKILL.md",
     "skills/aula-video-polish/SKILL.md",
+    "skills/aula-video-research/SKILL.md",
   ]);
   for (const skill of skills) {
     const name = /^---\nname: (\S+)\n/.exec(readFileSync(join(METHOD, skill), "utf8"))?.[1];

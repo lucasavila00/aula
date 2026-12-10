@@ -8,7 +8,7 @@ aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
 - `@beff/aula-cli` is the `aula` command. It checks, writes review pictures, serves the web player (which narrates in the browser).
-- `@beff/aula-method` is the production method: the skills `aula-video-new`, `aula-video-edit` and `aula-video-polish` (with their shared steps in `METHOD.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
+- `@beff/aula-method` is the production method: the skills `aula-video-research`, `aula-video-new`, `aula-video-edit` and `aula-video-polish` (with their shared steps in `METHOD.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
 
 ```bash
 pnpm add @beff/aula @beff/aula-cli @beff/aula-method
@@ -21,7 +21,7 @@ TypeScript checks the names of `m` in the chapters. Put a `tsconfig.json` next t
 { "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }
 ```
 
-To make a video, follow the skill [`aula-video-new`](../../packages/aula-method/skills/aula-video-new/SKILL.md). To change a video, follow the skill [`aula-video-edit`](../../packages/aula-method/skills/aula-video-edit/SKILL.md). To polish or continue a video, follow the skill [`aula-video-polish`](../../packages/aula-method/skills/aula-video-polish/SKILL.md). This page gives the setup and the first commands.
+To find the sources for a video, follow the skill [`aula-video-research`](../../packages/aula-method/skills/aula-video-research/SKILL.md). To make a video, follow the skill [`aula-video-new`](../../packages/aula-method/skills/aula-video-new/SKILL.md). To change a video, follow the skill [`aula-video-edit`](../../packages/aula-method/skills/aula-video-edit/SKILL.md). To polish or continue a video, follow the skill [`aula-video-polish`](../../packages/aula-method/skills/aula-video-polish/SKILL.md). This page gives the setup and the first commands.
 
 The CLI runs on each platform that has Node. You do not need Rust.
 
@@ -149,7 +149,7 @@ To host the videos, make a website of the folder of a video or of a series: `pnp
 
 ## A project skill
 
-A repository can have its own short skill. It names the skill that it wraps (`aula-video-new`, `aula-video-edit`, `aula-video-polish`, or more than one), and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank video's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
+A repository can have its own short skill. It names the skill that it wraps (`aula-video-new`, `aula-video-edit`, `aula-video-polish`, `aula-video-research`, or more than one), and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank video's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

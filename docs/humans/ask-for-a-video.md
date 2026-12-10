@@ -1,10 +1,22 @@
 # Ask for a video
 
-Ask your agent in plain words. Give the subject and the sources. For example:
+Ask your agent in plain words. There are three ways to ask.
 
-> Make an aula video that explains how a bank run starts. Use the notes in `notes/banks/`.
+- **With your sources.** Give the subject and the sources: files, a folder, a repository, links or a text.
+
+  > Make an aula video that explains how a bank run starts. Use the notes in `notes/banks/`.
+
+- **With a subject only.** The agent researches first: it finds the sources and saves them in `notes/<video>/`. Then it makes the video, and it lists its sources and the questions that it found no source for.
+
+  > Make an aula video that explains how a bank run starts.
+
+- **Research first.** Ask for the research alone, read the files in `notes/<video>/`, then ask for the video.
+
+  > Research how a bank run starts, for an aula video.
 
 You can also say who watches the video, what they know before, and how long the video can be.
+
+You can ask for a fast video ("a quick video"). A `fast` video has fewer picture reviews, and the same facts.
 
 The agent writes the script, has it reviewed, narrates it and makes the pictures. It can take some time. When the video is ready, the agent gives you the address of `aula web`.
 

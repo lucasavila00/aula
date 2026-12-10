@@ -1,6 +1,6 @@
 # The aula method: the shared steps
 
-The three skills of `@beff/aula-method` use this file. [aula-video-new](skills/aula-video-new/SKILL.md) makes a new video. [aula-video-edit](skills/aula-video-edit/SKILL.md) makes the changes that the person asks for in a video that exists. [aula-video-polish](skills/aula-video-polish/SKILL.md) raises the quality of a video that exists, with no specific request. Each skill gives its step 0 and the order of the steps. This file gives the words, the roles, the effort levels, the commands, steps 1 to 9, the briefs, the loop limits and the rewrites. [RULES.md](RULES.md) has the rules for scripts, storyboards and pictures. [REVIEW.md](REVIEW.md) has the review rubric.
+The four skills of `@beff/aula-method` use this file. [aula-video-research](skills/aula-video-research/SKILL.md) finds and saves the sources for a video. [aula-video-new](skills/aula-video-new/SKILL.md) makes a new video. [aula-video-edit](skills/aula-video-edit/SKILL.md) makes the changes that the person asks for in a video that exists. [aula-video-polish](skills/aula-video-polish/SKILL.md) raises the quality of a video that exists, with no specific request. Each skill gives its step 0 and the order of the steps. This file gives the words, the roles, the effort levels, the commands, steps 1 to 9, the briefs, the loop limits and the rewrites. [RULES.md](RULES.md) has the rules for scripts, storyboards and pictures. [REVIEW.md](REVIEW.md) has the review rubric.
 
 The skills keep no state. `aula check` tells where a video is.
 
@@ -36,11 +36,17 @@ The rule of the reviewer does not change: one new reviewer for each chapter, bec
 
 The effort level sets the number of review rounds. Each round starts a new reviewer, so the rounds take most of the time and cost of a video. A round is the same at each level. After the last round, step 3 or step 7 applies its findings, and no review follows.
 
+- A level sets the review rounds, the review of the whole video and the polish fixes. Nothing more.
+- These are the same at each level: the research (when there is one), step 1, each rule of RULES.md (Scripts 2 to 4 included), and one text review of the full video against the sources. `thorough` only adds rounds after it. No level has less.
+- A `fast` video has the same claims and the same sources as a `thorough` video. It has fewer picture reviews, and its open polish findings are listed for the person.
+- A level never makes the research smaller or larger. A person who wants less content names a smaller subject or gives the sources.
+- The research skill and the writer of step 1 do the same work at each level. The brief of a research gives no level.
+
 | Level | Text review (step 2) | Picture review (step 6) | Polish findings (step 7) |
 | --- | --- | --- | --- |
-| `draft` | 1 round. | 1 round on each chapter. No review of the whole video. | Not fixed. |
-| `normal` (default) | 1 round. | 1 round on each chapter, then the review of the whole video. | Fixed with the blocking findings. |
-| `full` | 3 failed rounds at most. | 3 rounds at most on each chapter, then the review of the whole video. | Fixed with the blocking findings. |
+| `fast` | 1 round. | 1 round on each chapter. No review of the whole video. | Not fixed. |
+| `standard` (default) | 1 round. | 1 round on each chapter, then the review of the whole video. | Fixed with the blocking findings. |
+| `thorough` | 3 failed rounds at most. | 3 rounds at most on each chapter, then the review of the whole video. | Fixed with the blocking findings. |
 
 [Loop limits](#loop-limits) tells what to do after the last round. The warnings of `aula check` are not review rounds (refer to [The warnings](#the-warnings)).
 
@@ -105,7 +111,7 @@ Each step gives its role, its goal, the reason and its exit. The exit is the res
 
 **Role**: writer. **Edits**: the video module and the chapter modules, with no functions. **Goal**: a script and a storyboard that the sources support, for the ear, that obey RULES.md and the project guide.
 
-1. Read the sources. List the claims, numbers and examples that the video can use.
+1. Read the sources. List the claims, numbers and examples that the video can use. Do not search: only the skill [aula-video-research](skills/aula-video-research/SKILL.md) adds a source.
 2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
 3. Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
 4. For each chapter, write the `heading`, the `metaphor`, the `camera` (Storyboards 8) and the rows. Write the `say` rows and the notes together (Scripts 6), for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8).
@@ -161,7 +167,7 @@ When each chapter ended this step, and the [Effort](#effort) level has a review 
 - A polish fix adds no object, does not change what a move shows, and adds no ideas. Report a polish finding that needs more, and do not fix it.
 - Do not change the narration, other chapters or the kit. When no word of the narration changes, step 2 does not run again.
 
-**Exit**: as step 5, after one more preview of the chapter, because the checks do not find each collision: no findings other than the reported narration waits, each finding fixed or reported, and one line for each sheet opened after the last preview. Then step 6 again for the chapter, with a new reviewer and the earlier blocking findings, only when there were blocking findings and the [Effort](#effort) level has a round left (only `full`).
+**Exit**: as step 5, after one more preview of the chapter, because the checks do not find each collision: no findings other than the reported narration waits, each finding fixed or reported, and one line for each sheet opened after the last preview. Then step 6 again for the chapter, with a new reviewer and the earlier blocking findings, only when there were blocking findings and the [Effort](#effort) level has a round left (only `thorough`).
 
 ## Step 8: polish
 
@@ -177,7 +183,7 @@ Step 8 is now part of step 7: the animator fixes the polish findings with the bl
 
 The coordinator writes each brief. Each brief has:
 
-- the effort level, and the step to do, by its number in METHOD.md;
+- the name of the effort level (`fast`, `standard` or `thorough`), and the step to do, by its number in METHOD.md. Do not copy the words of the person about speed into a brief;
 - the path of each file of the method (in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`), and, with a project skill, its guide, its kit and its extra rubric items;
 - the video, the chapter and its file, and the sources;
 - the last line of `aula check <video>`;
@@ -226,9 +232,9 @@ An agent that another agent started does not ask the person and does not file. I
 
 The [Effort](#effort) table gives the number of rounds.
 
-- **Step 2**: the first round reads the full video. A later round (only `full`) reviews only the paragraphs that step 3 changed. With `draft` and `normal`, step 3 applies the findings of the one round, and no review follows. With `full`, a round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
-- **Step 6**: with `draft` and `normal`, step 7 applies the findings of the one round on a chapter, and no review follows. With `full`, when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that writes the sound-off sentences, checks the fixes and finds no new blocking finding is a pass.
-- **Open findings**: a finding that step 3 or step 7 did not fix, and a polish finding at `draft`, are open. The coordinator gives the open findings to the person with the video. It does not hide them.
+- **Step 2**: the first round reads the full video. A later round (only `thorough`) reviews only the paragraphs that step 3 changed. With `fast` and `standard`, step 3 applies the findings of the one round, and no review follows. With `thorough`, a round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
+- **Step 6**: with `fast` and `standard`, step 7 applies the findings of the one round on a chapter, and no review follows. With `thorough`, when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that writes the sound-off sentences, checks the fixes and finds no new blocking finding is a pass.
+- **Open findings**: a finding that step 3 or step 7 did not fix, and a polish finding at `fast`, are open. The coordinator gives the open findings to the person with the video. It does not hide them.
 
 ## Rewrites
 
@@ -249,10 +255,10 @@ A rewrite uses the same steps. The size of the change selects the first step.
 
 ## How a project adds to the skills
 
-A project writes its own short skill. It names the skill that it wraps: "follow the skill `aula-video-new`" (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`), `aula-video-edit` or `aula-video-polish`. A project skill for more than one job names each of these skills, and says which request goes to which skill. It adds only what is about the project:
+A project writes its own short skill. It names the skill that it wraps: "follow the skill `aula-video-new`" (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`), `aula-video-edit`, `aula-video-polish` or `aula-video-research`. A project skill for more than one job names each of these skills, and says which request goes to which skill. It adds only what is about the project:
 
 - **Where things are**: the folders of the videos, the kit, the project guide.
-- **Sources**: what a source is and how a paragraph names it. `aula check` checks that a path is a file, not the reviewer.
+- **Sources**: what a source is, how a paragraph names it, and the place of the source files (with no place, `notes/<video>/`). `aula check` checks that a path is a file, not the reviewer.
 - **Rules**: the project guide adds rules. A rule that replaces a rule of RULES.md names it.
 - **Rubric**: extra review items. Each item is blocking or polish.
 - **Pipeline**: extra inputs, commands or gates for a step, by the number of the step. The order of the steps does not change.
@@ -264,7 +270,7 @@ The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`
 
 aula needs Node 24 or later. aula does not install Node. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`. Add the `tsconfig.json` of [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md#install-the-packages).
 
-The skills are the folders `skills/aula-video-new/`, `skills/aula-video-edit/` and `skills/aula-video-polish/` of `@beff/aula-method`. To let the agent find them, link each folder into the skills folder of the agent, for example `ln -s ../../node_modules/@beff/aula-method/skills/aula-video-new .claude/skills/aula-video-new`. A skill reads METHOD.md, RULES.md and REVIEW.md from the package, so keep the folders in the package: a link, not a copy.
+The skills are the four folders `skills/aula-video-research/`, `skills/aula-video-new/`, `skills/aula-video-edit/` and `skills/aula-video-polish/` of `@beff/aula-method`. To let the agent find them, link each folder into the skills folder of the agent, for example `ln -s ../../node_modules/@beff/aula-method/skills/aula-video-new .claude/skills/aula-video-new`. A skill reads METHOD.md, RULES.md and REVIEW.md from the package, so keep the folders in the package: a link, not a copy.
 
 A repository has these files:
 
@@ -276,6 +282,6 @@ A repository has these files:
 | `<slug>/index.ts` | The video module of the video folder `<slug>/`, with `theme` from the kit. |
 | `index.ts` | In a set of videos (a course): the series. The order of its `videos` is the order of the list. The web app numbers the videos: do not write a number in the `title`. Refer to [The order of the videos](https://github.com/lucasavila00/aula/blob/main/docs/agents/web.md#the-order-of-the-videos). |
 | `<slug>/<chapter>.ts` | One chapter module for each chapter. |
-| `notes/` | The sources, if the project skill gives no other place. |
+| `notes/<video>/` | The sources of the video `<video>`, if the project skill gives no other place. |
 
 For the setup, read [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md).
