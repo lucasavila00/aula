@@ -187,12 +187,13 @@ The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says
 
 ### The skills of the method
 
-The framework package `@beff/aula-method` has two skills. They share the steps of [METHOD.md](../../packages/aula-method/METHOD.md) and [its rules](../../packages/aula-method/RULES.md):
+The framework package `@beff/aula-method` has three skills. They share the steps of [METHOD.md](../../packages/aula-method/METHOD.md) and [its rules](../../packages/aula-method/RULES.md):
 
 - [`aula-video-new`](../../packages/aula-method/skills/aula-video-new/SKILL.md) makes a new video, from step 0 to step 9, at the effort level of the request.
-- [`aula-video-improve`](../../packages/aula-method/skills/aula-video-improve/SKILL.md) continues, changes or polishes a video that exists.
+- [`aula-video-edit`](../../packages/aula-method/skills/aula-video-edit/SKILL.md) makes the changes that the person asks for in a video that exists, then does only the checks that these changes need.
+- [`aula-video-polish`](../../packages/aula-method/skills/aula-video-polish/SKILL.md) raises the quality of a video that exists, with no specific request.
 
-A project skill names the skill that it wraps, by its name and its path, for example "follow the skill `aula-video-new` (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`)". A project skill for both jobs names both skills and says which request goes to which skill. It adds only the rules of the project: refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../examples/skills/example-video/SKILL.md) is a model.
+A project skill names the skill that it wraps, by its name and its path, for example "follow the skill `aula-video-new` (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`)". A project skill for more than one job names each of these skills and says which request goes to which skill. It adds only the rules of the project: refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../examples/skills/example-video/SKILL.md) is a model.
 
 ### The paragraph of the method
 

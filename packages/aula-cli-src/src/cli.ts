@@ -22,6 +22,7 @@ import type {
   CueGroupCapability,
   CueTimesCapability,
   EnvCapability,
+  FreeMemoryCapability,
   FsCapability,
   HostedFilesCapability,
   LogCapability,
@@ -31,6 +32,7 @@ import type {
   RenderCapability,
   SpawnCapability,
   ThreadCapability,
+  TimerCapability,
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
@@ -47,7 +49,12 @@ module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
 const { Capabilities } = await import("@beff/diy");
 const { assetCache, keptCueTimes, timeEachCue } = await import("@beff/aula-narration/node");
 const { poolSize } = await import("@beff/aula-video/pool");
-const { nodePool, physicalCores, WORKER_MEMORY } = await import("./pool-node.ts");
+const { LOW_PRIORITY, nodePool, physicalCores, WORKER_MEMORY } = await import("./pool-node.ts");
+
+// aula runs at a low priority (nice 10, #1221), so the desktop and the other programs stay
+// responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
+// process that already runs at a lower priority keeps it.
+if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 const { createRender } = await import("./render.ts");
 const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } =
   await import("./aula-voice.ts");
@@ -88,12 +95,20 @@ const { host, loadIndex } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
 const { checkOptions, folderArgs, run, siteOptions, webOptions } = await import("./run.ts");
 
-// The worker pool of this process: up to one worker thread for each core, started by need.
+// The worker pool of this process: up to one worker thread for each core, started by need, each
+// one only when the free memory holds it now.
 // The cues of the narration and the chapters of a render are its tasks. It closes when the command ends, also after an error (`await using`).
 await using workerPool = nodePool(
   Capabilities.extend(
     base,
-    Capabilities.create<ThreadCapability>({ thread: (entry, options) => new Worker(entry, options) }),
+    Capabilities.create<FreeMemoryCapability | ThreadCapability | TimerCapability>({
+      thread: (entry, options) => new Worker(entry, options),
+      freeMemory: () => os.freemem(),
+      timer: (seconds, then) => {
+        const timeout = setTimeout(then, seconds * 1000);
+        return { [Symbol.dispose]: () => clearTimeout(timeout) };
+      },
+    }),
   ),
   base.env.parallelism,
 );

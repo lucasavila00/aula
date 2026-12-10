@@ -1,6 +1,6 @@
 # The aula method: the shared steps
 
-The two skills of `@beff/aula-method` use this file. [aula-video-new](skills/aula-video-new/SKILL.md) makes a new video. [aula-video-improve](skills/aula-video-improve/SKILL.md) continues, changes or polishes a video that exists. Each skill gives its step 0 and the order of the steps. This file gives the words, the roles, the effort levels, the commands, steps 1 to 9, the briefs, the loop limits and the rewrites. [RULES.md](RULES.md) has the rules for scripts, storyboards and pictures. [REVIEW.md](REVIEW.md) has the review rubric.
+The three skills of `@beff/aula-method` use this file. [aula-video-new](skills/aula-video-new/SKILL.md) makes a new video. [aula-video-edit](skills/aula-video-edit/SKILL.md) makes the changes that the person asks for in a video that exists. [aula-video-polish](skills/aula-video-polish/SKILL.md) raises the quality of a video that exists, with no specific request. Each skill gives its step 0 and the order of the steps. This file gives the words, the roles, the effort levels, the commands, steps 1 to 9, the briefs, the loop limits and the rewrites. [RULES.md](RULES.md) has the rules for scripts, storyboards and pictures. [REVIEW.md](REVIEW.md) has the review rubric.
 
 The skills keep no state. `aula check` tells where a video is.
 
@@ -169,7 +169,7 @@ Step 8 is now part of step 7: the animator fixes the polish findings with the bl
 
 ## Step 9: watch
 
-**Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 7 is done.
+**Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)): the skill aula-video-edit makes it. The project skill can give a different watch gate. With no person and no gate, the video is done when step 7 is done.
 
 **Share, only when the person asks**: after the person approved the video in `aula web`, run `aula export <video> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video: step 9 is the check of the narration and the whole video.
 
@@ -249,7 +249,7 @@ A rewrite uses the same steps. The size of the change selects the first step.
 
 ## How a project adds to the skills
 
-A project writes its own short skill. It names the skill that it wraps: "follow the skill `aula-video-new`" (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`), or `aula-video-improve`. A project skill for both jobs names both skills, and says which request goes to which skill. It adds only what is about the project:
+A project writes its own short skill. It names the skill that it wraps: "follow the skill `aula-video-new`" (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`), `aula-video-edit` or `aula-video-polish`. A project skill for more than one job names each of these skills, and says which request goes to which skill. It adds only what is about the project:
 
 - **Where things are**: the folders of the videos, the kit, the project guide.
 - **Sources**: what a source is and how a paragraph names it. `aula check` checks that a path is a file, not the reviewer.
@@ -264,7 +264,7 @@ The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`
 
 aula needs Node 24 or later. aula does not install Node. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`. Add the `tsconfig.json` of [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md#install-the-packages).
 
-The skills are the folders `skills/aula-video-new/` and `skills/aula-video-improve/` of `@beff/aula-method`. To let the agent find them, link each folder into the skills folder of the agent, for example `ln -s ../../node_modules/@beff/aula-method/skills/aula-video-new .claude/skills/aula-video-new`. A skill reads METHOD.md, RULES.md and REVIEW.md from the package, so keep the folders in the package: a link, not a copy.
+The skills are the folders `skills/aula-video-new/`, `skills/aula-video-edit/` and `skills/aula-video-polish/` of `@beff/aula-method`. To let the agent find them, link each folder into the skills folder of the agent, for example `ln -s ../../node_modules/@beff/aula-method/skills/aula-video-new .claude/skills/aula-video-new`. A skill reads METHOD.md, RULES.md and REVIEW.md from the package, so keep the folders in the package: a link, not a copy.
 
 A repository has these files:
 

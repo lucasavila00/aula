@@ -6,7 +6,7 @@ Watching the video is the goal. The agent starts `aula web` and gives you its ad
 
 While the page loads, a splash shows what it waits for (the engine, the list of videos and the narrator download) until the first picture. When the page opens, the first video is ready, paused at 0:00: the page builds it while you look at the list. Click play to watch it. A click on another video stops the video that plays and starts the new one at once. While a video plays, the screen does not dim or lock.
 
-The page works on a phone, a tablet and a computer. Under the video (at its right on a computer) three tabs show the chapters, the transcript and the list of videos, one at a time. Turn a phone to landscape to fill the screen with the video.
+The page works on a phone, a tablet and a computer. Under the video (at its right on a computer) three tabs show the chapters, the transcript and the list of videos, one at a time. Each chapter row shows the number on its chapter card, its title, its start and its length. Turn a phone to landscape to fill the screen with the video.
 
 The transcript is the text of the parts that are ready, under the title of each chapter, with the time of each caption. The caption that plays is marked, and so is the word that is spoken. Click a time to play from there, or a word to play from that word. To mark the spoken word in the captions on the video too, open Settings, then Spoken word, and pick On.
 

@@ -68,7 +68,11 @@ test("each node_modules/@beff/aula path in the method is in the packed @beff/aul
 test("each skill of the packed method is a folder with SKILL.md, and each local link of its Markdown files names a packed file", () => {
   const files = packList(METHOD);
   const skills = [...files].filter((f) => /^skills\/[^/]+\/SKILL\.md$/.test(f)).toSorted();
-  expect(skills).toEqual(["skills/aula-video-improve/SKILL.md", "skills/aula-video-new/SKILL.md"]);
+  expect(skills).toEqual([
+    "skills/aula-video-edit/SKILL.md",
+    "skills/aula-video-new/SKILL.md",
+    "skills/aula-video-polish/SKILL.md",
+  ]);
   for (const skill of skills) {
     const name = /^---\nname: (\S+)\n/.exec(readFileSync(join(METHOD, skill), "utf8"))?.[1];
     expect(name).toBe(skill.split("/")[1]);
