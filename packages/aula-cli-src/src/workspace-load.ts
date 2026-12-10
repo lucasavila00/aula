@@ -8,19 +8,10 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
-import { framePath } from "@beff/aula-core/run";
+import { v8Frames } from "@beff/aula-core/run";
+import { bundleWorkspace, type ImportMap, INDEX, noIndexMessage, type WorkspaceBundle } from "@beff/aula-bundle";
 import {
-  bundleWorkspace,
-  type ImportMap,
-  INDEX,
-  noIndexMessage,
-  SOURCE_PREFIX,
-  type WorkspaceBundle,
-} from "@beff/aula-bundle";
-import {
-  bundleFrames,
   draftSkipMessage,
   listedProjects,
   loadBuiltVideos,
@@ -48,16 +39,6 @@ async function loadWorkspaceProjects(
 ): Promise<LoadedWorkspace> {
   await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
   let count = 0;
-  /** The source map of each bundle file, by its path: the frames of the user's code map through it
-   * to the files of the tree (paths from the root), as in the app (aula-app's frames.ts). */
-  const maps = new Map<string, TraceMap>();
-  const original = (url: string, line: number, column: number): { file: string; line: number; column: number } => {
-    const map = maps.get(framePath(url));
-    const found = map === undefined ? undefined : originalPositionFor(map, { line, column: column - 1 });
-    if (found?.source == null || found.line === null || found.column === null) return { file: url, line, column };
-    const file = found.source.startsWith(SOURCE_PREFIX) ? found.source.slice(SOURCE_PREFIX.length) : found.source;
-    return { file, line: found.line, column: found.column + 1 };
-  };
   const method = path.join(scratch.path, "aula-method.mjs");
   await capabilities.fs.writeFile(method, METHOD_STUB);
   // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
@@ -68,18 +49,15 @@ async function loadWorkspaceProjects(
     "@beff/aula-method": pathToFileURL(method).href,
   };
   const modules: ModulesLike = {
-    load: async ({ code, map }) => {
+    load: async ({ code }) => {
       count += 1;
       const file = path.join(scratch.path, `bundle-${String(count)}.mjs`);
-      // The file has no map of its own: `original` maps its frames, and a runner that maps stacks
-      // by the file's map (Vitest) would give other names.
-      await capabilities.fs.writeFile(file, code.replace(/\n\/\/# sourceMappingURL=\S*\s*$/, "\n"));
+      await capabilities.fs.writeFile(file, code);
       const url = pathToFileURL(file).href;
-      maps.set(file, new TraceMap(map));
       return { url, exports: (await import(url)) as unknown };
     },
   };
-  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(bundleFrames(original)), modules, player);
+  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(v8Frames), modules, player);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return loaded.right;
 }
