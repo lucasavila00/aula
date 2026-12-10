@@ -2,11 +2,11 @@ import { type Voice, voices as allVoices } from "@beff/aula-core";
 import { beforeEach, expect, test } from "vitest";
 
 import { AULA_LINK_NAME, AULA_URL, MARKUP } from "../markup.ts";
-import type { KeptCaptions, Speed } from "../parsers.ts";
-import { type Choices, VIDEO, viewer } from "../settings.ts";
+import type { KeptCaptions } from "../parsers.ts";
+import { type Choices, MENU_ROWS, type Speed, VIDEO, viewer } from "../settings.ts";
 import { Writes } from "../writes.ts";
 import { listen, render, type UiDom, uiDom } from "./render.ts";
-import { type ItemId, ITEMS, type Panel, start, type UiEvent, type UiState } from "./state.ts";
+import { isItem, type ItemId, ITEMS, type Panel, start, type UiEvent, type UiState } from "./state.ts";
 
 let dom: UiDom;
 beforeEach(() => {
@@ -738,4 +738,15 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   expect([root.getAttribute("data-mode"), accent(), stage()]).toEqual(["dark", "#F0A080", "#F6F1E7"]);
   render(dom, choosing({}), writes);
   expect([accent(), stage()]).toEqual(["", ""]);
+});
+
+test("each setting of the table of settings has one row in its panel, with its label", () => {
+  for (const [id, { label, panel: panelId }] of Object.entries(MENU_ROWS)) {
+    expect(isItem(id)).toBe(true);
+    if (!isItem(id)) continue;
+    const element = dom.items.get(id);
+    expect(element).toBeDefined();
+    expect(element?.querySelector(".name")?.textContent).toBe(label);
+    expect(element?.closest("[data-panel]")?.getAttribute("data-panel")).toBe(panelId);
+  }
 });

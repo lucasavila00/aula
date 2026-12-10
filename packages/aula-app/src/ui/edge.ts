@@ -5,8 +5,7 @@ import type { Voice } from "@beff/aula-core";
 import type { Tuning, VoiceChoice } from "@beff/aula-video";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";
-import type { Speed } from "../parsers.ts";
-import type { SettingStore } from "../settings.ts";
+import type { SettingStore, Speed } from "../settings.ts";
 import type { UiDom } from "./render.ts";
 import { type FocusTarget, isItem } from "./state.ts";
 

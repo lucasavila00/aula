@@ -7,13 +7,18 @@ import { type Mode, NARRATORS, type Voice } from "@beff/aula-core";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
 
-import type { CaptionColors, CaptionPosition, CaptionSize, KeptCaptions, Speed } from "../parsers.ts";
+import type { CaptionColors, CaptionPosition, CaptionSize, KeptCaptions } from "../parsers.ts";
 import {
   type Choice,
   type Choices,
+  MENU_OPTIONS,
+  MENU_ROWS,
+  type MenuRowId,
   type SettingName,
   SETTINGS,
   type SettingValues,
+  type Speed,
+  SPEED_OPTIONS,
   VIDEO,
   type VideoTheme,
   valueOf,
@@ -21,11 +26,11 @@ import {
   viewer,
 } from "../settings.ts";
 
-/** The rows of the settings menu that open the submenu of a setting. */
-type SettingRow = "captions" | "position" | "colors" | "words" | "speed" | "pauses" | "mix" | "mode";
+/** A row of the settings menu that opens a submenu: a setting's, or the Advanced submenu (#1245). */
+type Row = Exclude<MenuRowId, "narrator">;
 
-/** The rows of the settings menu that open a submenu: a setting's, or the Advanced submenu (#1245). */
-type Row = SettingRow | "advanced";
+/** A row that opens the submenu of a setting. */
+type SettingRow = Exclude<Row, "advanced">;
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 export type Panel = "main" | Row;
@@ -190,16 +195,29 @@ export type ItemId =
   | FieldId
   | ModeId;
 
+/** True when `id` is a row of the menu. */
+const isMenuRow = (id: string): id is MenuRowId => id in MENU_ROWS;
+
+/** The rows of the panel `panel`, in the order of the menu. */
+const rowsIn = (panel: "main" | "advanced"): MenuRowId[] =>
+  Object.keys(MENU_ROWS)
+    .filter(isMenuRow)
+    .filter((row) => MENU_ROWS[row].panel === panel);
+
+/** The items of the submenu of the row `row`: the options of its groups, in order. */
+const optionItems = (row: keyof typeof MENU_OPTIONS): ItemId[] =>
+  MENU_OPTIONS[row].flatMap((group) => group.options.map((option) => option.id));
+
 /** The items of each panel, in the order of the menu. The main panel has the rows that a viewer
  * uses; the Advanced submenu has the others (#1245). Info is last. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["captions", "narrator", "speed", "advanced", "info"],
-  advanced: ["back:advanced", "words", "position", "colors", "pauses", "mix", "mode"],
-  captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
-  position: ["back:position", "reset:position", "position:bottom", "position:top"],
-  colors: ["back:colors", "reset:colors", "colors:white-on-dark", "colors:yellow-on-dark"],
-  words: ["back:words", "reset:words", "words:off", "words:on"],
-  speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
+  main: [...rowsIn("main"), "info"],
+  advanced: ["back:advanced", ...rowsIn("advanced")],
+  captions: ["back:captions", "reset:captions", ...optionItems("captions")],
+  position: ["back:position", "reset:position", ...optionItems("position")],
+  colors: ["back:colors", "reset:colors", ...optionItems("colors")],
+  words: ["back:words", "reset:words", ...optionItems("words")],
+  speed: ["back:speed", "reset:speed", ...optionItems("speed")],
   pauses: ["back:pauses", "reset:pauses", "pause:paragraph", "pause:sentence"],
   mix: [
     "back:mix",
@@ -215,8 +233,14 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
     "mix:delay",
     "mix:release",
   ],
-  mode: ["back:mode", "reset:mode", "mode:light", "mode:dark"],
+  mode: ["back:mode", "reset:mode", ...optionItems("mode")],
 };
+
+/** True when `id` is a panel of the menu. */
+const isPanel = (id: string): id is Panel => id in PANELS;
+
+/** The panels of the menu, in the order of the markup. */
+export const PANEL_IDS: readonly Panel[] = Object.keys(PANELS).filter(isPanel);
 
 /** A number field: its setting, its lowest value (null: none), and its number in a value of the
  * setting. */
@@ -276,13 +300,10 @@ export function fieldValue(state: UiState, id: FieldId): number {
 }
 
 /** The speed of each item of the Speed submenu. */
-const SPEED_PICKS: Record<SpeedId, Speed> = {
-  "speed:1": 1,
-  "speed:1.25": 1.25,
-  "speed:1.5": 1.5,
-  "speed:1.75": 1.75,
-  "speed:2": 2,
-};
+const SPEED_PICKS = new Map(SPEED_OPTIONS.map((option) => [option.id, option.value] as const));
+
+/** True when `item` is an item of the Speed submenu. */
+const isSpeedId = (item: ItemId): item is SpeedId => SPEED_OPTIONS.some((option) => option.id === item);
 
 /** The captions after a click on each item of the Captions submenu: a pick of a size shows them. */
 const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
@@ -292,6 +313,9 @@ const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
   "size:medium": () => ({ on: true, size: "medium" }),
   "size:large": () => ({ on: true, size: "large" }),
 };
+
+/** True when `item` is an item of the Captions submenu. */
+const isPickId = (item: ItemId): item is PickId => item in PICKS;
 
 /** The ids of the items, in the order of the menu. */
 export const ITEMS: readonly ItemId[] = [
@@ -719,6 +743,8 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
  * does (`field change`). */
 function menuClick(state: UiState, item: ItemId): Step {
   if (isField(item)) return same(state);
+  const speed = isSpeedId(item) ? SPEED_PICKS.get(item) : undefined;
+  if (speed !== undefined) return change(state, "speed", viewer(speed));
   switch (item) {
     case "narrator":
       return {
@@ -787,14 +813,8 @@ function menuClick(state: UiState, item: ItemId): Step {
     case "mode:light":
     case "mode:dark":
       return change(state, "mode", viewer(item === "mode:dark" ? "dark" : "light"));
-    case "speed:1":
-    case "speed:1.25":
-    case "speed:1.5":
-    case "speed:1.75":
-    case "speed:2":
-      return change(state, "speed", viewer(SPEED_PICKS[item]));
     default:
-      return captions(state, PICKS[item](setting(state, "captions")));
+      return isPickId(item) ? captions(state, PICKS[item](setting(state, "captions"))) : same(state);
   }
 }
 

@@ -7,7 +7,7 @@ import type { MusicMix } from "@beff/aula-narration";
 import type { Pauses } from "@beff/aula-video";
 
 import type { KeptCaptions } from "../parsers.ts";
-import type { SettingName, SettingValues } from "../settings.ts";
+import { MENU_OPTIONS, MENU_ROWS, type MenuOption, type SettingName, type SettingValues } from "../settings.ts";
 import type { Writes } from "../writes.ts";
 import {
   banner,
@@ -26,6 +26,7 @@ import {
   MENU_KEYS,
   type MenuKey,
   type Panel,
+  PANEL_IDS,
   type ResetId,
   rowShown,
   setting,
@@ -85,19 +86,11 @@ export interface UiDom {
   cancel: HTMLButtonElement;
 }
 
-/** The name of the menu with each panel. */
-const PANEL_NAMES: Record<Panel, string> = {
-  main: "Settings",
-  captions: "Captions",
-  position: "Caption position",
-  colors: "Caption colours",
-  words: "Spoken word",
-  speed: "Speed",
-  pauses: "Pauses",
-  mix: "Music",
-  mode: "Appearance",
-  advanced: "Advanced",
-};
+/** The name of the menu with each panel: the label of its row, or "Settings" for the main panel. */
+const panelName = (panel: Panel): string => (panel === "main" ? "Settings" : MENU_ROWS[panel].label);
+
+/** True when `id` is a row of the menu. */
+const isRow = (id: string): id is keyof typeof MENU_ROWS => id in MENU_ROWS;
 
 /** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
@@ -117,18 +110,6 @@ export function uiDom(root: ParentNode): UiDom {
     const panel = find(root, `#${tab.getAttribute("aria-controls") ?? ""}`, HTMLElement);
     return [id, { tab, panel }] as const;
   };
-  const panels: Panel[] = [
-    "main",
-    "advanced",
-    "captions",
-    "position",
-    "colors",
-    "words",
-    "speed",
-    "pauses",
-    "mix",
-    "mode",
-  ];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   const context = find(player, ".context-menu", HTMLElement);
@@ -154,7 +135,7 @@ export function uiDom(root: ParentNode): UiDom {
     fullscreen: find(player, ".controls .fullscreen", HTMLButtonElement),
     settings: find(player, ".controls .settings-button", HTMLButtonElement),
     menu,
-    panels: new Map(panels.map((panel) => [panel, find(menu, `[data-panel=${panel}]`, HTMLElement)])),
+    panels: new Map(PANEL_IDS.map((panel) => [panel, find(menu, `[data-panel=${panel}]`, HTMLElement)])),
     items: new Map(ITEMS.map((item) => [item, find(menu, `[data-item="${item}"]`, HTMLElement)])),
     captionLine: find(player, ".stage .caption", HTMLElement),
     dialog,
@@ -191,12 +172,15 @@ const checked = (state: UiState, item: ItemId): boolean | null => {
   return null;
 };
 
-/** The text of a speed: "1×", "1.25×". */
-const speedText = (speed: number): string => `${String(speed)}×`;
+/** The label of the option of `options` whose value is `value`. */
+const labelOf = <T>(options: readonly MenuOption<T>[], value: T): string =>
+  options.find((option) => option.value === value)?.label ?? String(value);
 
 /** The text of the captions: "On · Medium" or "Off". */
 const captionsText = ({ on, size }: KeptCaptions): string =>
-  on ? `On · ${size.charAt(0).toUpperCase()}${size.slice(1)}` : "Off";
+  on
+    ? `${labelOf(MENU_OPTIONS.captions[0].options, on)} · ${labelOf(MENU_OPTIONS.captions[1].options, size)}`
+    : labelOf(MENU_OPTIONS.captions[0].options, on);
 
 /** The text of the pauses: "2 s · 1 s" (between paragraphs, then between sentences). */
 const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): string =>
@@ -205,17 +189,18 @@ const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): st
 /** The text of the mix: its level, "Level -12.6 dB". */
 const mixText = ({ levelDb }: MusicMix): string => `Level ${String(levelDb)} dB`;
 
-/** The text of the value of each setting in the menu. */
+/** The text of the value of each setting in the menu: the label of its option in the table of the
+ * settings, or its own text (the captions, the pauses, the mix and the narrator). */
 const TEXTS: { [K in SettingName]: (value: SettingValues[K]) => string } = {
   narrator: (voice) => NARRATORS[voice].name,
   captions: captionsText,
-  captionPosition: (position) => (position === "top" ? "Top" : "Bottom"),
-  captionColors: (colors) => (colors === "yellow-on-dark" ? "Yellow on dark" : "White on dark"),
-  captionWords: (on) => (on ? "On" : "Off"),
-  speed: speedText,
+  captionPosition: (position) => labelOf(MENU_OPTIONS.position[0].options, position),
+  captionColors: (colors) => labelOf(MENU_OPTIONS.colors[0].options, colors),
+  captionWords: (on) => labelOf(MENU_OPTIONS.words[0].options, on),
+  speed: (speed) => labelOf(MENU_OPTIONS.speed[0].options, speed),
   pauses: pausesText,
   mix: mixText,
-  mode: (mode) => (mode === "dark" ? "Dark" : "Light"),
+  mode: (mode) => labelOf(MENU_OPTIONS.mode[0].options, mode),
 };
 
 /** The text of the value `value` of the setting `name`. */
@@ -224,18 +209,19 @@ const valueText = <K extends SettingName>(name: K, value: SettingValues[K]): str
 /** The text of the video's value of the setting `name`. */
 const videoText = (state: UiState, name: SettingName): string => valueText(name, state.videoValues[name]);
 
+/** True when the row `id` has a submenu with a reset: every row but Advanced (its submenu has no
+ * setting) and the narrator (its dialog has "Use recommended"). */
+const isResetRow = (id: string): id is Exclude<keyof typeof MENU_ROWS, "advanced" | "narrator"> =>
+  id in MENU_ROWS && id !== "advanced" && id !== "narrator";
+
 /** The reset item of the submenu of each row that has one, and the words of its value: the mode's
  * Auto is the browser's mode (#1214). */
-const RESETS: readonly (readonly [ResetId, Exclude<SettingName, "narrator">, string])[] = [
-  ["reset:captions", "captions", "the video's value"],
-  ["reset:position", "captionPosition", "the video's value"],
-  ["reset:colors", "captionColors", "the video's value"],
-  ["reset:words", "captionWords", "the video's value"],
-  ["reset:speed", "speed", "the video's value"],
-  ["reset:pauses", "pauses", "the video's value"],
-  ["reset:mix", "mix", "the video's value"],
-  ["reset:mode", "mode", "the browser's mode"],
-];
+const RESETS: readonly (readonly [ResetId, Exclude<SettingName, "narrator">, string])[] = Object.keys(MENU_ROWS)
+  .filter(isResetRow)
+  .map(
+    (row) =>
+      [`reset:${row}`, MENU_ROWS[row].setting, row === "mode" ? "the browser's mode" : "the video's value"] as const,
+  );
 
 /** Shows the setting `name` in its row of the main panel of the menu (#1158): "Auto · <value>" for
  * the video's value, else the viewer's value alone, with a mark (`data-choice="viewer"`,
@@ -358,7 +344,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   const { menu } = state;
   const panel = menu.open ? menu.panel : "main";
   writes.attribute(dom.settings, "aria-expanded", String(menu.open));
-  writes.attribute(dom.menu, "aria-label", PANEL_NAMES[panel]);
+  writes.attribute(dom.menu, "aria-label", panelName(panel));
   for (const [id, element] of dom.panels) writes.hidden(element, id !== panel);
   // A page that runs one voice has no setting to show: the menu has no Narrator row. Its reset is
   // "Use recommended" in the dialog of the voices, where there is room for the word.
@@ -374,15 +360,10 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   const colors = pageColors(state);
   writes.style(root, "--aula-accent", colors?.accent ?? "");
   writes.style(dom.player, "--aula-stage", colors?.stage ?? "");
-  rowValue(writes, item(dom, "narrator"), state, "narrator");
-  rowValue(writes, item(dom, "captions"), state, "captions");
-  rowValue(writes, item(dom, "position"), state, "captionPosition");
-  rowValue(writes, item(dom, "colors"), state, "captionColors");
-  rowValue(writes, item(dom, "words"), state, "captionWords");
-  rowValue(writes, item(dom, "speed"), state, "speed");
-  rowValue(writes, item(dom, "pauses"), state, "pauses");
-  rowValue(writes, item(dom, "mix"), state, "mix");
-  rowValue(writes, item(dom, "mode"), state, "mode");
+  for (const row of Object.keys(MENU_ROWS).filter(isRow)) {
+    const entry = MENU_ROWS[row];
+    if ("setting" in entry) rowValue(writes, item(dom, row), state, entry.setting);
+  }
   // The number of each field of the Pauses and the Music submenus. A field with the focus is the
   // viewer's while they type: its change sets it (`field change`).
   for (const id of ITEMS) {
