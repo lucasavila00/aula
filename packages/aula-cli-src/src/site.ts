@@ -215,10 +215,16 @@ const stylesOf = (html: string): string[] =>
     href === undefined ? [] : [href],
   );
 
-/** `<video>/article/index.html` of the video at `index` of `projects` (#1261), with the base path
- * `base` (null: `../../`). The text of a chapter that the engine cannot read stops it with the
+/** `<video>/article/index.html` of the video at `index` of `projects` (#1261) of the site with
+ * the title `siteTitle`, with the base path `base` (null: `../../`). The text of a chapter that the engine cannot read stops it with the
  * diagnostics. */
-function articlePage(html: string, projects: readonly LocalVideo[], index: number, base: string | null): string {
+function articlePage(
+  html: string,
+  siteTitle: string,
+  projects: readonly LocalVideo[],
+  index: number,
+  base: string | null,
+): string {
   const project = projects[index];
   if (project === undefined) return fault(`no video ${String(index)}`);
   const texts = project.texts();
@@ -227,7 +233,8 @@ function articlePage(html: string, projects: readonly LocalVideo[], index: numbe
     videos: projects.map(listedVideo),
     index,
     view: "article",
-    chapters: project.titles.slice(1),
+    site: siteTitle,
+    chapters: project.titles,
     mode: project.mode,
     page: project.page,
     styles: stylesOf(html),
@@ -296,7 +303,7 @@ export async function siteFiles(
   }
   for (const [at, project] of projects.entries()) {
     if (!project.page.article) continue;
-    files.set(`${project.id}/article/index.html`, () => text(articlePage(built, projects, at, options.base))());
+    files.set(`${project.id}/article/index.html`, () => text(articlePage(built, title, projects, at, options.base))());
   }
   // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
   // the package.

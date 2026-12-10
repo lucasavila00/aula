@@ -270,77 +270,33 @@
       background: var(--aula-page-hover);
     }
   }
-  /* A static view (#1260): the title block and the list of the chapters, then the view, in one
-   * column of text; in the wide layout, the view in the column of the player and a side column of
-   * 360 px with the title block and the list. The page scrolls as a normal page. */
-  .static-page {
-    box-sizing: border-box;
-    padding: 0 var(--aula-gutter-right) calc(var(--aula-space-6) + var(--aula-inset-bottom)) var(--aula-gutter-left);
-  }
-  .static-side,
+  /* A static view (#1260): the player page with the view in the place of the player. The same
+   * side column (the same parts and rules) is in the column of the player page: the view is in the
+   * column of the player in the wide layout, and under the side column in the other layouts, where
+   * the side column does not grow. The page scrolls as a normal page. */
   .static-view {
+    box-sizing: border-box;
+    padding-bottom: calc(var(--aula-space-6) + var(--aula-inset-bottom));
+  }
+  .static-view > * {
     max-width: 70ch;
-    margin: 0 auto;
+    margin-left: auto;
+    margin-right: auto;
   }
-  .static-chapters {
-    margin-top: var(--aula-space-2);
-    border-bottom: 1px solid var(--aula-page-line);
-  }
-  .static-chapters summary {
-    display: flex;
-    align-items: center;
-    min-height: var(--aula-control);
-    color: var(--aula-page-fg-2);
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-  .static-chapters ol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .static-chapters .row {
-    text-decoration: none;
+  @media (width < 1100px) {
+    .static-page > .side {
+      flex: none;
+      order: -1;
+    }
   }
   @media (width >= 1100px) {
-    .static-page {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 360px;
-      padding: 0;
-    }
-    .static-view {
+    main > .static-view {
       grid-column: 1;
       grid-row: 1;
-      box-sizing: border-box;
       width: 100%;
       padding: var(--aula-space-6) var(--aula-space-6) calc(var(--aula-space-6) + var(--aula-inset-bottom))
         calc(var(--aula-space-6) + var(--aula-inset-left));
-    }
-    .static-side {
-      grid-column: 2;
-      grid-row: 1;
-      position: sticky;
-      top: 0;
-      box-sizing: border-box;
-      max-width: none;
-      height: 100dvh;
-      margin: 0;
-      padding: var(--aula-space-2) calc(var(--aula-space-2) + var(--aula-inset-right)) var(--aula-space-4)
-        var(--aula-space-2);
-      overflow-y: auto;
-      border-left: 1px solid var(--aula-page-line);
-    }
-    .static-side .title-block {
-      padding: 0 var(--aula-space-3);
-    }
-    .static-chapters {
-      border-bottom: 0;
-    }
-    .static-chapters summary {
-      display: none;
+      background: var(--aula-page-bg);
     }
   }
   /* The article (#1261): a column of text of about 70 characters a line. */
@@ -361,29 +317,16 @@
   .article p {
     margin: 0 0 var(--aula-space-4);
   }
-  .next-link a {
-    color: var(--aula-accent);
-  }
-  .next-link {
-    margin: var(--aula-space-6) 0 0;
-    font-weight: 600;
-  }
   /* A print of a static view has its text only. */
   @media print {
-    .views,
-    .static-chapters,
-    .next-link {
+    .static-page > .side {
       display: none !important;
     }
     .static-page {
       display: block;
     }
-    .static-side {
-      position: static;
-      height: auto;
-      border: 0;
-    }
   }
+
   /* The side column: the title block, the tab bar and the panel of the selected tab, which fills
    * the height that is left. */
   .side {
@@ -486,6 +429,7 @@
     /* After the font, which sets it too. */
     line-height: 1.25;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
   }
   .row .lead {

@@ -34,7 +34,7 @@ import {
   wrongArgument,
 } from "@beff/aula-video";
 
-import type { Host, MediaSource } from "@beff/aula-core/run";
+import { type Host, loadTex, type MediaSource } from "@beff/aula-core/run";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
 import type { FsCapability, LogCapability } from "./capabilities.ts";
@@ -74,6 +74,9 @@ async function loadWorkspaceProjects(
       return { url, exports: (await import(url)) as unknown };
     },
   };
+  // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): MathJax
+  // loads before it, as in the app's build.
+  await loadTex();
   const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(bundleFrames(original), media), modules, player);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return loaded.right;

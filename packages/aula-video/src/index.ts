@@ -21,5 +21,6 @@ export * from "./voice.ts";
 export * from "./timelines.ts";
 export * from "./site.ts";
 export * from "./views.ts";
+export * from "./side.ts";
 export * from "./static-view.ts";
 export * from "./article.ts";

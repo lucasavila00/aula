@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 
-import type { Subtitle, Video } from "@beff/aula-video";
+import { staticViewPage, type Subtitle, type Video, type ViewName } from "@beff/aula-video";
 import { MARKUP } from "./markup.ts";
 import type { Wait } from "./playback.ts";
 import type { Moment, Transcribed } from "./player.ts";
@@ -736,4 +736,65 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
   page.clear();
   page.videos(VIDEOS);
   expect(series().getAttribute("aria-expanded")).toBe("true");
+});
+
+test("a static view renders the side column from the same parts as the player page: the series button, the title block, the switch, the chapter rows (with no times) and the rows of the list of videos (#1260)", () => {
+  const videos = VIDEOS.map((video) => ({ ...video, views: ["video", "article"] as ViewName[] }));
+  page.videos(videos);
+  page.pick("banks");
+  page.chapters(CHAPTERS, 40);
+  page.render(moment());
+  const html = staticViewPage({
+    videos,
+    index: 2,
+    view: "article",
+    site: "",
+    chapters: CHAPTERS.map((chapter) => chapter.title),
+    mode: "viewer",
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    styles: [],
+    base: "../../",
+    content: "",
+  });
+  const article = new DOMParser().parseFromString(html, "text/html");
+  const player = document;
+  const both = <T>(read: (root: Document) => T): T[] => [read(player), read(article)];
+  // The series button: the same element.
+  const [button, buttonThere] = both((root) => root.querySelector(".title-block > .series")?.outerHTML);
+  expect(buttonThere).toBe(button);
+  // The title block: the same parts in the same order; the title is the h1 of the player page, and a
+  // `p` in the article, whose h1 is at the top of the view.
+  expect(
+    both((root) => [...(root.querySelector(".title-block")?.children ?? [])].map((child) => child.className)),
+  ).toEqual([
+    ["series", "video-title", "views"],
+    ["series", "video-title", "views"],
+  ]);
+  expect(both((root) => root.querySelector(".title-block .video-title")?.textContent)).toEqual([
+    "3. Banks",
+    "3. Banks",
+  ]);
+  expect(both((root) => [...root.querySelectorAll(".views a")].map((a) => a.getAttribute("href")))).toEqual([
+    ["banks/", "banks/article/"],
+    ["banks/", "banks/article/"],
+  ]);
+  // The chapter rows: the same lead and title; the player adds the times.
+  const rows = both((root) =>
+    [...root.querySelectorAll("ol.chapters .row")].map((row) => [
+      row.querySelector(".lead")?.outerHTML,
+      row.querySelector(".title")?.outerHTML,
+    ]),
+  );
+  expect(rows[1]).toEqual(rows[0]);
+  expect(rows[0]).toHaveLength(4);
+  // The list of videos: the same headings, and the same rows (a button in the player, a link here).
+  const list = both((root) =>
+    [...root.querySelectorAll('ol[aria-label="Videos"] :is(h3, h4, .row)')].map((row) => [
+      row.tagName === "A" || row.tagName === "BUTTON" ? "row" : row.outerHTML,
+      row.innerHTML,
+      row.getAttribute("aria-label"),
+      row.getAttribute("aria-current"),
+    ]),
+  );
+  expect(list[1]).toEqual(list[0]);
 });

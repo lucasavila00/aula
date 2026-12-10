@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { ChapterText } from "@beff/aula-core/text";
 
 import { articleHtml } from "./article.ts";
-import { applyLook, type Look, staticViewPage, type StaticView } from "./static-view.ts";
+import { applyLook, type Look, staticViewPage, type StaticView, wireSeries } from "./static-view.ts";
 import type { Video } from "./video-types.ts";
 
 // The article of a video (#1261) and the page of a static view (#1260), parsed as a browser parses
@@ -92,7 +92,8 @@ const view = (changes: Partial<StaticView>): StaticView => ({
   videos: VIDEOS,
   index: 0,
   view: "article",
-  chapters: ["A dot appears", "A dot moves"],
+  site: "Course",
+  chapters: ["Start Here", "A dot appears", "A dot moves"],
   mode: "viewer",
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
   styles: ["./assets/index.css"],
@@ -101,51 +102,76 @@ const view = (changes: Partial<StaticView>): StaticView => ({
   ...changes,
 });
 
-test("the page of a static view: the title block with the switch, the list of the chapters, the view and the next video", () => {
+test("the page of a static view: the side column of the player page (the series button, the title, the switch, the chapters, the list of videos), then the view", () => {
   const page = parse(staticViewPage(view({})));
   expect(page.querySelector("title")?.textContent).toBe("Start Here · Article");
   expect(page.querySelector("base")?.getAttribute("href")).toBe("../../");
   expect(page.querySelector('link[rel="stylesheet"]')?.getAttribute("href")).toBe("./assets/index.css");
   // The title block names the video; the one h1 is the title at the top of the view.
   expect(page.querySelector(".title-block .video-title")?.textContent).toBe("1. Start Here");
-  expect([...page.querySelectorAll("h1")].map((h) => h.textContent)).toEqual(["Start Here"]);
-  expect(page.querySelector('[role="main"] h1')?.textContent).toBe("Start Here");
-  expect(page.querySelector(".video-meta")?.textContent).toBe("Series · Video 1 of 3");
+  expect([...page.querySelectorAll("h1")].map((h) => [h.id, h.textContent])).toEqual([["c0", "Start Here"]]);
+  expect(page.querySelector("main > .static-view h1")?.textContent).toBe("Start Here");
+  // The title block goes from the series down: the series button, the title, then the switch.
+  const block = page.querySelector("main > aside.side > .title-block");
+  expect([...(block?.children ?? [])].map((child) => child.className)).toEqual(["series", "video-title", "views"]);
+  expect(page.querySelector(".series")?.textContent).toBe("Series · Video 1 of 3");
+  expect(page.querySelector(".series")?.getAttribute("aria-expanded")).toBe("false");
   const links = [...page.querySelectorAll('nav[aria-label="Views"] a')];
   expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([
     ["Video", "start-here/", null],
     ["Article", "start-here/article/", "page"],
   ]);
-  // The title block goes from the series down: the place, the title, then the switch.
-  expect([...(page.querySelector(".title-block")?.children ?? [])].map((child) => child.className)).toEqual([
-    "video-meta",
-    "video-title",
-    "views",
+  // The rows of the chapters of the player, with no times, each a link to its place.
+  const rows = [...page.querySelectorAll('#panel-chapters ol[aria-label="Chapters"] a.row')];
+  expect(rows.map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
+    ["Start Here", "start-here/article/#c0"],
+    ["1. A dot appears", "start-here/article/#c1"],
+    ["2. A dot moves", "start-here/article/#c2"],
   ]);
-  const rows = [...page.querySelectorAll('details ol[aria-label="Chapters"] a')];
-  expect(rows.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-    ["1.A dot appears", "start-here/article/#c1"],
-    ["2.A dot moves", "start-here/article/#c2"],
+  expect(page.querySelector(".row .at, .row .trail")).toBeNull();
+  // The list of videos: each row a link to the same view of the video, else to its player.
+  const videos = page.querySelector("#panel-videos");
+  expect(videos?.hasAttribute("hidden")).toBe(true);
+  expect(videos?.querySelector("h2")?.textContent).toBe("Course");
+  const rowsOfVideos = [...(videos?.querySelectorAll('ol[aria-label="Videos"] a.row') ?? [])];
+  expect(
+    rowsOfVideos.map((a) => [a.getAttribute("aria-label"), a.getAttribute("href"), a.getAttribute("aria-current")]),
+  ).toEqual([
+    ["1. Start Here", "start-here/article/", "true"],
+    ["2. Next Steps", "next-steps/", null],
+    ["3. Last <One>", "last/article/", null],
   ]);
-  expect(page.querySelector("details summary")?.textContent).toBe("Chapters");
-  expect(page.querySelector('[role="main"] h2')?.id).toBe("c1");
-  // The next video has no article: the link opens its player.
-  expect(page.querySelector(".next-link a")?.getAttribute("href")).toBe("next-steps/");
-  expect(page.querySelector(".next-link a")?.textContent).toBe("Next: 2. Next Steps");
+  // No link to the next video at the end: the list of videos has it.
+  expect(page.querySelector(".static-view a")).toBeNull();
 });
 
-test("the next video with an article opens its article; the last video has no next link", () => {
-  const second = parse(staticViewPage(view({ videos: [START, LAST] })));
-  expect(second.querySelector(".next-link a")?.getAttribute("href")).toBe("last/article/");
-  expect(second.querySelector(".next-link a")?.textContent).toBe("Next: 2. Last <One>");
-  expect(parse(staticViewPage(view({ index: 2 }))).querySelector(".next-link")).toBeNull();
+test("the series button of a static view opens the list of videos in the place of the chapters, and closes it", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = staticViewPage(view({}));
+  wireSeries(document);
+  const series = document.querySelector(".series");
+  const click = (): void => {
+    series?.dispatchEvent(new window.MouseEvent("click"));
+  };
+  const hidden = () => [
+    document.querySelector("#panel-chapters")?.hasAttribute("hidden"),
+    document.querySelector("#panel-videos")?.hasAttribute("hidden"),
+  ];
+  expect(hidden()).toEqual([false, true]);
+  click();
+  expect(series?.getAttribute("aria-expanded")).toBe("true");
+  expect(hidden()).toEqual([true, false]);
+  click();
+  expect(series?.getAttribute("aria-expanded")).toBe("false");
+  expect(hidden()).toEqual([false, true]);
 });
 
-test("a video alone in its list has no number and no place, and one view has no switch", () => {
+test("a video alone in its list has no number and no series button, and one view has no switch", () => {
   const alone = parse(staticViewPage(view({ videos: [{ ...START, sections: [], views: ["video"] }] })));
   expect(alone.querySelector(".video-title")?.textContent).toBe("Start Here");
-  expect(alone.querySelector(".video-meta")).toBeNull();
-  expect(alone.querySelector("nav")).toBeNull();
+  expect(alone.querySelector(".series")?.hasAttribute("hidden")).toBe(true);
+  expect(alone.querySelector('nav[aria-label="Views"]')).toBeNull();
 });
 
 /** The mode and the accent that `applyLook` sets with the look `look`, the kept Appearance `kept`

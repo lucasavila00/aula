@@ -34,6 +34,8 @@ test("the build makes about 180 s after the position, stops while the position d
   await press(page.getByRole("button", { name: "Pause" }).first());
   // The Transcript tab before the first sound (#1252): the heading of each chapter, and the rows of
   // the chapters that are not narrated are grey, with no times.
+  // The series button closes the list of videos, and the tabs of the video show again (#1260).
+  await page.locator(".series").click();
   await page.getByRole("tab", { name: "Transcript" }).click();
   // The rows of the Chapters panel, which does not show now.
   const chapters = page.locator("ol.chapters li");

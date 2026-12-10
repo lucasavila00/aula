@@ -2,21 +2,18 @@
 // views share. `aula site` writes it as plain HTML, and `aula web` serves the same bytes. It needs no
 // engine and no narrator, so it shows at once.
 //
-// The page has the title block of the player page (the title, the sections and "Video 3 of 5",
-// then the view switch), the list of the chapters (each row a link to `#c<n>`), then the view, and
-// at its end the link to the same view of the next video. It uses the style sheet of the player
-// page: in the wide layout the title block and the list are in a side column of 360 px; in the other
-// layouts they are above the view, and the list is in a closed `details`. Two small scripts: one in
-// the head sets the mode and the accent of the page before it paints (the mode of the theme, else
-// the kept Appearance of the player, else the mode of the browser), and one at the end puts the
-// place in view (the first element with a `c<n>` or `c<n>p<m>` id in view) in the fragment of the
-// page and of the links of the switch. Without scripts the page works, and the switch opens the
-// other views at their start.
+// The page is the player page with the view in the place of the player: the same side column from
+// the same functions (side.ts) and the same style sheet (app.css). Only its panel differs: the list
+// of the chapters, each row a link to its place in the view, in the place of the tabs. Two small
+// scripts: one in the head sets the mode and the accent of the page before it paints (the mode of
+// the theme, else the kept Appearance of the player, else the mode of the browser), and one at the
+// end makes the series button open the list of videos.
 
 import type { Theme } from "@beff/aula-core";
 
 import type { Video } from "./video-types.ts";
-import { escapeHtml, nextOf, titleOf, type ViewName, viewHref, VIEWS, viewSwitch } from "./views.ts";
+import { chapterLabel, chapterRowHtml, titleBlockHtml, videoRowsHtml, videosPanelHtml } from "./side.ts";
+import { escapeHtml, titleOf, type ViewName, viewHref, VIEWS, viewSwitch } from "./views.ts";
 
 /** The key of the player's Appearance setting in `localStorage`: `{ "mode": "dark" }` (#1214). */
 export const MODE_KEY = "aula.mode";
@@ -26,7 +23,9 @@ export interface StaticView {
   videos: readonly Video[];
   index: number;
   view: ViewName;
-  /** The title of each chapter, chapter 1 first. */
+  /** The title of the site: the heading of the list of videos. */
+  site: string;
+  /** The title of each chapter, the title card (0) first. */
   chapters: readonly string[];
   /** The mode and the page group of the theme of the video. */
   mode: Theme["mode"];
@@ -72,47 +71,55 @@ export function applyLook(
 const lookScript = (look: Look): string =>
   `(${applyLook.toString()})(${scriptJson(look)}, localStorage.getItem(${scriptJson(MODE_KEY)}), matchMedia("(prefers-color-scheme: dark)").matches, document.documentElement);`;
 
-/** The script after the list of the chapters: the list is closed but in the wide layout, before
- * the view loads, so the scroll to a fragment sees the final layout. */
-const LIST_SCRIPT = `(() => {
-  const list = document.querySelector(".static-chapters");
-  const wide = matchMedia("(width >= 1100px)");
-  const fit = () => { list.open = wide.matches; };
-  fit();
-  wide.addEventListener("change", fit);
-})();`;
-
-/** The title block of a static view, as in the player: its sections and its place in the series
- * (text: the page has no list of videos), the title of the video (not a heading: the view has the
- * `h1`), then the view switch. */
-function titleBlock(page: StaticView, video: Video): string {
-  const { title, meta } = titleOf(page.videos, page.index);
-  return [
-    `<div class="title-block">`,
-    meta === "" ? "" : `<p class="video-meta">${escapeHtml(meta)}</p>`,
-    `<p class="video-title">${escapeHtml(title)}</p>`,
-    viewSwitch(video.id, video.views, page.view),
-    `</div>`,
-  ].join("");
+/** A part of the page, as `wireSeries` uses it. */
+interface Part {
+  getAttribute(name: string): string | null;
+  setAttribute(name: string, value: string): void;
+  toggleAttribute(name: string, force: boolean): boolean;
+  addEventListener(type: "click", listener: () => void): void;
 }
 
-/** The list of the chapters: a row for each, with its number and its title, a link to its place in
- * the view. */
-function chapterList(page: StaticView, video: Video): string {
-  const rows = page.chapters.map((title, at) => {
-    const href = `${viewHref(video.id, page.view)}#c${String(at + 1)}`;
-    const number = `${String(at + 1)}.`;
-    return `<li><a class="row" href="${escapeHtml(href)}"><span class="lead"><span class="number">${number}</span></span><span class="text"><span class="title">${escapeHtml(title)}</span></span></a></li>`;
+/** Makes the series button of the page `root` work as in the player: a click opens the list of
+ * videos in the place of the list of the chapters, and a second click closes it. The page runs it
+ * at its end: it uses only its argument. */
+export function wireSeries(root: { querySelector(selector: string): Part | null }): void {
+  const button = root.querySelector(".series");
+  const videos = root.querySelector("#panel-videos");
+  const chapters = root.querySelector("#panel-chapters");
+  if (button === null || videos === null || chapters === null) return;
+  button.addEventListener("click", () => {
+    const open = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(open));
+    videos.toggleAttribute("hidden", !open);
+    chapters.toggleAttribute("hidden", open);
   });
-  return `<details class="static-chapters" open><summary>Chapters</summary><ol class="chapters" aria-label="Chapters">${rows.join("")}</ol></details>`;
 }
 
-/** The link to the next video: to its view `view` when it has it, else to its player. */
-function nextLink(page: StaticView): string {
-  const next = nextOf(page.videos, page.index);
-  if (next === null) return "";
-  const view = next.video.views.includes(page.view) ? page.view : "video";
-  return `<p class="next-link"><a href="${escapeHtml(viewHref(next.video.id, view))}">${escapeHtml(next.label)}</a></p>`;
+/** The side column of a static view, from the parts of the player page: the title block (the
+ * series button, the title, the view switch), the list of the chapters (the rows of the player,
+ * with no times, each a link to its place in the view), and the list of videos (each row a link to
+ * the same view of the video, else to its player). */
+function side(page: StaticView, video: Video): string {
+  const { title, meta } = titleOf(page.videos, page.index);
+  const block = titleBlockHtml({
+    meta,
+    title,
+    many: page.videos.length > 1,
+    heading: "p",
+    views: viewSwitch(video.id, video.views, page.view),
+  });
+  const rows = page.chapters.map((chapter, at) => {
+    const href = `${viewHref(video.id, page.view)}#c${String(at)}`;
+    return `<li><a class="row" href="${escapeHtml(href)}" aria-label="${escapeHtml(chapterLabel(at, chapter, null))}">${chapterRowHtml(at, chapter, null)}</a></li>`;
+  });
+  const chapters = `<div class="panel" id="panel-chapters" tabindex="0"><ol class="chapters" aria-label="Chapters">${rows.join("")}</ol></div>`;
+  const videos = videosPanelHtml(
+    page.site,
+    videoRowsHtml(page.videos, video.id, (one) =>
+      viewHref(one.id, one.views.includes(page.view) ? page.view : "video"),
+    ),
+  );
+  return `<aside class="side">${block}${chapters}${videos}</aside>`;
 }
 
 /** The HTML of the page of a static view. */
@@ -132,10 +139,11 @@ export function staticViewPage(page: StaticView): string {
     <script>${lookScript({ mode: page.mode, accent: page.page.accent })}</script>
   </head>
   <body>
-    <div class="static-page">
-      <aside class="static-side">${titleBlock(page, video)}${chapterList(page, video)}<script>${LIST_SCRIPT}</script></aside>
-      <div class="static-view" role="main">${page.content}${nextLink(page)}</div>
-    </div>
+    <main class="static-page">
+      <div class="static-view">${page.content}</div>
+      ${side(page, video)}
+    </main>
+    <script>(${wireSeries.toString()})(document);</script>
   </body>
 </html>
 `;

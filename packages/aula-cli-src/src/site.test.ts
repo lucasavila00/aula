@@ -192,16 +192,23 @@ test(
     expect(styles.every((href) => existsSync(path.join(out, href)))).toBe(true);
     expect(page.querySelector(".title-block .video-title")?.textContent).toBe("1. Start Here");
     expect([...page.querySelectorAll("h1")].map((h) => h.textContent)).toEqual(["Start Here"]);
-    expect([...page.querySelectorAll("nav a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+    expect(
+      [...page.querySelectorAll('nav[aria-label="Views"] a')].map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
       ["Video", "start-here/"],
       ["Article", "start-here/article/"],
     ]);
-    expect([...page.querySelectorAll("h2")].map((h) => [h.id, h.textContent])).toEqual([["c1", "1. A dot appears"]]);
+    expect([...page.querySelectorAll(".static-view h2")].map((h) => [h.id, h.textContent])).toEqual([
+      ["c1", "1. A dot appears"],
+    ]);
     expect([...page.querySelectorAll("p[id]")].map((p) => [p.id, p.textContent.trim()])).toEqual([
       ["c1p1", "A dot appears."],
     ]);
-    // The next video has no article: its link opens its player.
-    expect(page.querySelector(".next-link a")?.getAttribute("href")).toBe("next-steps/");
+    // In the list of videos, the video with no article opens its player.
+    expect([...page.querySelectorAll('ol[aria-label="Videos"] a.row')].map((a) => a.getAttribute("href"))).toEqual([
+      "start-here/article/",
+      "next-steps/",
+    ]);
     expect(existsSync(path.join(out, "next-steps/article"))).toBe(false);
     // With a base path, the base of the article is the base path.
     await using baseFolder = await temp();
@@ -233,6 +240,9 @@ test(
     expect(start).toContain('<meta property="og:title" content="Start Here" />');
     expect(start).toContain('<meta property="og:description" content="A dot appears." />');
     expect(start).toContain('<base href="../" />');
+    // The article of a video whose chapters make formulas.
+    const formula = await fs.readFile(path.join(out, "equity-formula/article/index.html"), "utf8");
+    expect(formula).toContain('<h1 id="c0">');
     const { name, title, code, map, videos, media } = await bundleJson(out);
     expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
     expect(code.length).toBeGreaterThan(0);

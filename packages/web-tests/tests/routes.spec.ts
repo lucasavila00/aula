@@ -76,6 +76,22 @@ test("the switch opens the article of the video, and back returns to the player;
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
 });
 
+test("the article has the series button of the player: it opens the list of videos in the place of the chapters, and a video with no article opens its player", async ({
+  page,
+}) => {
+  await page.goto("start-here/article/");
+  const series = page.locator(".series");
+  await expect(series).toHaveText("Video 1 of 2");
+  await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
+  await series.click();
+  await expect(series).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("list", { name: "Chapters" })).toBeHidden();
+  const list = page.getByRole("list", { name: "Videos" });
+  await expect(list.getByRole("link", { name: "1. Start Here" })).toHaveAttribute("aria-current", "true");
+  await list.getByRole("link", { name: "2. Next Steps" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
+});
+
 test("a link into the article shows that paragraph", async ({ page }) => {
   await page.goto("start-here/article/#c1p1");
   await expect(page.locator("#c1p1")).toBeInViewport();
