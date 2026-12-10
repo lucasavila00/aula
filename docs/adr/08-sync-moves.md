@@ -18,7 +18,7 @@ Measured on the real videos, cold, as in one CLI command (milliseconds):
 
 1. **A move is a synchronous function, as Manim's `construct` is.** `s.play` and `s.wait` return nothing. A move, an updater, `alwaysRedraw` and a check are all plain functions. There is one way to write a move.
 
-2. **The engine yields, not the move.** The rows are data, and the engine runs the moves in its own loop. The order pass yields between chapters ([#1178](https://github.com/lucasavila00/aula/pull/1178)). When a chapter of a real video blocks the main thread for more than 200 ms, and its time is spread over its moves, the engine also yields between moves. It then runs one order pass at a time in a process, because the state of a run is in the engine's module values.
+2. **The engine yields, not the move.** The rows are data, and the engine runs the moves in its own loop. The order pass yields between chapters ([#1178](https://github.com/lucasavila00/aula/pull/1178)). When a chapter of a real video blocks the main thread for more than 200 ms, and its time is spread over its moves, the engine also yields between moves ([#1185](https://github.com/lucasavila00/aula/issues/1185)). The 200 ms only says when to make this change. The yield itself does not depend on time: the engine yields after each move, always, so it yields at the same places on each machine and a test can check it with a fake `pause`. It then runs one order pass at a time in a process, because the state of a run is in the engine's module values.
 
 3. **No yield inside a move.** At most 14 ms runs between two plays in projects 01 and 03. A yield there gains about 1 ms over a yield between moves.
 
