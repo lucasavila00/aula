@@ -165,3 +165,21 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   expect(await pageMode(page)).toEqual(DARK);
   expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBeNull();
 });
+
+// The splash paints in the mode of the page before the app's script runs (#1214): the browser's
+// mode, else the viewer's kept mode. The scripts of the app do not load here, so only the inline
+// script of the HTML sets the mode.
+test("the splash shows in the viewer's mode before the app's script runs", async ({ page }) => {
+  await page.route("**/*.js", (route) => route.abort());
+  await page.emulateMedia({ colorScheme: "dark" });
+  const splash = (): Promise<{ mode: string | null; background: string }> =>
+    page.evaluate(() => ({
+      mode: document.documentElement.getAttribute("data-mode"),
+      background: getComputedStyle(document.getElementById("splash") ?? document.body).backgroundColor,
+    }));
+  await page.goto("/");
+  expect(await splash()).toEqual({ mode: "dark", background: "rgb(18, 20, 23)" });
+  await page.evaluate(() => localStorage.setItem("aula.mode", '{"mode":"light"}'));
+  await page.reload();
+  expect(await splash()).toEqual({ mode: "light", background: "rgb(255, 255, 255)" });
+});
