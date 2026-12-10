@@ -7,11 +7,11 @@ import { NARRATORS, type Voice } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type VoiceChoice } from "@beff/aula-video";
 
-import type { CaptionSize, KeptCaptions } from "../parsers.ts";
+import type { CaptionSize, KeptCaptions, Speed } from "../parsers.ts";
 import { type KeptNarrator, SETTINGS } from "../settings.ts";
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
-export type Panel = "main" | "captions";
+export type Panel = "main" | "captions" | "speed";
 
 /** The kind of the last pointer on the player (#1039): a pen is a mouse. */
 export type Input = "touch" | "mouse";
@@ -67,6 +67,8 @@ export interface UiState {
   menu: { open: false } | { open: true; panel: Panel };
   /** The captions: shown or not, and their size. */
   captions: KeptCaptions;
+  /** The speed of the player (#1151). */
+  speed: Speed;
   /** The sound is muted. */
   muted: boolean;
   /** The value of the volume slider, from 0 to 1. */
@@ -105,13 +107,26 @@ export interface UiState {
 /** An item of the Captions submenu that sets the captions. */
 type PickId = "show:on" | "show:off" | `size:${CaptionSize}`;
 
+/** An item of the Speed submenu that sets the speed. */
+type SpeedId = `speed:${Speed}`;
+
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId = "narrator" | "captions" | "back" | PickId;
+export type ItemId = "narrator" | "captions" | "speed" | "back:captions" | "back:speed" | PickId | SpeedId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions"],
-  captions: ["back", "show:off", "show:on", "size:small", "size:medium", "size:large"],
+  main: ["narrator", "captions", "speed"],
+  captions: ["back:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
+  speed: ["back:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
+};
+
+/** The speed of each item of the Speed submenu. */
+const SPEED_PICKS: Record<SpeedId, Speed> = {
+  "speed:1": 1,
+  "speed:1.25": 1.25,
+  "speed:1.5": 1.5,
+  "speed:1.75": 1.75,
+  "speed:2": 2,
 };
 
 /** The captions after a click on each item of the Captions submenu: a pick of a size shows them. */
@@ -124,7 +139,7 @@ const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
 };
 
 /** The ids of the items, in the order of the menu. */
-export const ITEMS: readonly ItemId[] = [...PANELS.main, ...PANELS.captions];
+export const ITEMS: readonly ItemId[] = [...PANELS.main, ...PANELS.captions, ...PANELS.speed];
 
 /** True when `id` is the id of an item. */
 export const isItem = (id: string): id is ItemId => ITEMS.some((item) => item === id);
@@ -155,7 +170,7 @@ export type UiEvent =
   | { type: "keep click" }
   // The app.
   /** The kept settings, read one time at the start, and the voices that this page can run. */
-  | { type: "kept"; captions: KeptCaptions; narrator: KeptNarrator; runnable: readonly Voice[] }
+  | { type: "kept"; captions: KeptCaptions; speed: Speed; narrator: KeptNarrator; runnable: readonly Voice[] }
   /** The build watches the video `name`, whose project recommends `recommended`. */
   | { type: "video"; name: string; recommended: Voice | null }
   /** The files of the pick `id` are here, or did not load. */
@@ -202,7 +217,9 @@ export type FocusTarget = "settings" | "current voice" | ItemId;
 
 export type Effect =
   /** Keep the state's value of the setting (`writeSetting`). */
-  | { kind: "keep"; setting: "captions" | "narrator" }
+  | { kind: "keep"; setting: "captions" | "narrator" | "speed" }
+  /** The player plays at the state's speed. */
+  | { kind: "speed" }
   /** Move the focus to `target`. */
   | { kind: "focus"; target: FocusTarget }
   /** Set the output volume. */
@@ -241,6 +258,7 @@ export function start(): UiState {
   return {
     menu: { open: false },
     captions: SETTINGS.captions.default,
+    speed: SETTINGS.speed.default.speed,
     muted: false,
     volume: 1,
     voices: { picked: null, runnable: [] },
@@ -310,6 +328,12 @@ const captions = (state: UiState, value: KeptCaptions): Step => ({
   effects: [{ kind: "keep", setting: "captions" }],
 });
 
+/** The speed after the viewer changes it: the new state, keep it, and the player plays at it. */
+const speed = (state: UiState, value: Speed): Step => ({
+  state: { ...state, speed: value },
+  effects: [{ kind: "keep", setting: "speed" }, { kind: "speed" }],
+});
+
 /** The sound after the viewer changes it: the new state, and its output level. */
 const sound = (state: UiState): Step => ({ state, effects: [{ kind: "volume", level: level(state) }] });
 
@@ -331,14 +355,17 @@ const close = (state: UiState, focus: boolean): Step => ({
 const first = (shown: readonly ItemId[]): ItemId | undefined => shown[0];
 const last = (shown: readonly ItemId[]): ItemId | undefined => shown.at(-1);
 
-/** The Captions submenu, with the focus on the checked item of "Show". */
-const submenu = (state: UiState): Step => show(state, "captions", () => (state.captions.on ? "show:on" : "show:off"));
+/** The submenu of the row `row`, with the focus on its checked item: of "Show" for the captions. */
+const submenu = (state: UiState, row: "captions" | "speed"): Step =>
+  row === "captions"
+    ? show(state, "captions", () => (state.captions.on ? "show:on" : "show:off"))
+    : show(state, "speed", () => `speed:${state.speed}`);
 
-/** The main panel, with the focus on the row of the submenu. */
-const back = (state: UiState): Step => show(state, "main", () => "captions");
+/** The main panel, with the focus on the row of the submenu `row`. */
+const back = (state: UiState, row: "captions" | "speed"): Step => show(state, "main", () => row);
 
 /** The menu button rules of WAI-ARIA (APG) for a key in the open menu: Up, Down, Home and End move
- * the focus, and Up and Down wrap; Right on the Captions row opens its submenu; Left goes back to
+ * the focus, and Up and Down wrap; Right on the Captions or Speed row opens its submenu; Left goes back to
  * the main panel; Escape closes the menu and gives the focus back to the settings button; Tab
  * closes it. `at` is the item with the focus. */
 function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
@@ -357,9 +384,9 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
     case "End":
       return move(-1);
     case "ArrowRight":
-      return at === "captions" ? submenu(state) : same(state);
+      return at === "captions" || at === "speed" ? submenu(state, at) : same(state);
     case "ArrowLeft":
-      return panel === "main" ? same(state) : back(state);
+      return panel === "main" ? same(state) : back(state, panel);
     case "Escape":
       return close(state, true);
     case "Tab":
@@ -370,8 +397,8 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
 }
 
 /** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices (the
- * menu closes), the Captions row opens its submenu, "Back" goes back to the main panel, and the
- * items of the submenu set the captions. */
+ * menu closes), the Captions and Speed rows open their submenus, "Back" goes back to the main
+ * panel, and the items of a submenu set the captions or the speed. */
 function menuClick(state: UiState, item: ItemId): Step {
   switch (item) {
     case "narrator":
@@ -380,9 +407,18 @@ function menuClick(state: UiState, item: ItemId): Step {
         effects: [{ kind: "focus", target: "current voice" }],
       };
     case "captions":
-      return submenu(state);
-    case "back":
-      return back(state);
+    case "speed":
+      return submenu(state, item);
+    case "back:captions":
+      return back(state, "captions");
+    case "back:speed":
+      return back(state, "speed");
+    case "speed:1":
+    case "speed:1.25":
+    case "speed:1.5":
+    case "speed:1.75":
+    case "speed:2":
+      return speed(state, SPEED_PICKS[item]);
     default:
       return captions(state, PICKS[item](state.captions));
   }
@@ -578,7 +614,7 @@ function cancel(state: UiState): Step {
  * (its key goes), and a toast says so. */
 function kept(state: UiState, event: Extract<UiEvent, { type: "kept" }>): Step {
   const { narrator, runnable } = event;
-  const read = { ...state, captions: event.captions, voices: { picked: null, runnable } };
+  const read = { ...state, captions: event.captions, speed: event.speed, voices: { picked: null, runnable } };
   if (narrator._tag === "recommended") return same(read);
   const picked = runnable.find((voice) => voice === narrator.narrator);
   if (picked !== undefined) return same({ ...read, voices: { picked, runnable } });

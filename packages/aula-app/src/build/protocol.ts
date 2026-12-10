@@ -51,6 +51,8 @@ export type ToBuild =
   | { kind: "voices"; voices: VoiceChoice; place: Place }
   /** The rate of the player's sound (its first play): the build mixes each chapter at it. */
   | { kind: "rate"; rate: number }
+  /** The speed of the player (#1151): the build mixes each chapter at it. */
+  | { kind: "speed"; speed: number }
   | { kind: "files"; id: number; answer: FilesAnswer };
 
 /** The state of a build without its chapters (they come apart, only when they change) and without

@@ -238,13 +238,15 @@ export type { MixSound };
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter.
  * `[Symbol.dispose]` frees the music in the engine (`using`): the mixer does not mix after this. */
 export interface ChapterMixer extends Disposable {
-  /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place.
-   * It has the samples of the chapter, and 2 seconds more when its music has a tail. */
-  mix(sounds: readonly MixSound[]): Float32Array<ArrayBuffer>;
-  /** `mix` in steps: `start` takes the sounds, each `step` resamples up to `samples` samples of
-   * the audio and gives how many (fewer when the mix is done), and `finish` gives the audio. A new
-   * `start` drops a mix that is not finished. */
-  start(sounds: readonly MixSound[]): void;
+  /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place,
+   * stretched to `speed` with the same pitch (the player's speed, #1151: `1 / speed` as long; the
+   * export is at 1, the audio as it is). At speed 1 it has the samples of the chapter, and 2
+   * seconds more when its music has a tail. */
+  mix(sounds: readonly MixSound[], speed: number): Float32Array<ArrayBuffer>;
+  /** `mix` in steps: `start` takes the sounds and the speed, each `step` resamples and stretches
+   * up to `samples` samples of the audio and gives how many (fewer when the mix is done), and
+   * `finish` gives the audio. A new `start` drops a mix that is not finished. */
+  start(sounds: readonly MixSound[], speed: number): void;
   step(samples: number): number;
   finish(): Float32Array<ArrayBuffer>;
 }
@@ -282,9 +284,9 @@ export const chapterLength = (timeline: ChapterTimeline): number =>
 /** The engine's mixer as a `ChapterMixer`. */
 function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixer {
   return {
-    mix: (sounds) => new Float32Array(mixer.mix([...sounds])),
-    start: (sounds) => {
-      mixer.start([...sounds]);
+    mix: (sounds, speed) => new Float32Array(mixer.mix([...sounds], speed)),
+    start: (sounds, speed) => {
+      mixer.start([...sounds], speed);
     },
     step: (samples) => mixer.step(samples),
     finish: () => new Float32Array(mixer.finish()),

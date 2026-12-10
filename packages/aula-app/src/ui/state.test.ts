@@ -1,6 +1,7 @@
 import { voices as allVoices } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
+import type { Speed } from "../parsers.ts";
 import type { KeptNarrator } from "../settings.ts";
 import {
   AWAKE_MS,
@@ -50,15 +51,17 @@ const twoVoices = (): UiState =>
   reduce(start(), {
     type: "kept",
     captions: { on: true, size: "medium" },
+    speed: 1,
     narrator: { _tag: "recommended" },
     runnable: ["aula/aula", "phonon/hugh"],
   }).state;
 
 /** The kept settings of an isolated page (each voice runs): the captions at their default, and the
  * narrator `narrator`. */
-const kept = (narrator: KeptNarrator = { _tag: "recommended" }): UiEvent => ({
+const kept = (narrator: KeptNarrator = { _tag: "recommended" }, speed: Speed = 1): UiEvent => ({
   type: "kept",
   captions: { on: true, size: "medium" },
+  speed,
   narrator,
   runnable: allVoices,
 });
@@ -80,10 +83,11 @@ const fail = (state: UiState): UiState => {
   return reduce(picked, { type: "prepare failed", id: pickId(picked), message: "x" }).state;
 };
 
-test("the start state: the menu closed, the captions on at medium size, the sound on at full volume, 'Use recommended' with no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
+test("the start state: the menu closed, the captions on at medium size, the speed 1, the sound on at full volume, 'Use recommended' with no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
   expect(start()).toEqual({
     menu: { open: false },
     captions: { on: true, size: "medium" },
+    speed: 1,
     muted: false,
     volume: 1,
     voices: { picked: null, runnable: [] },
@@ -143,8 +147,8 @@ test("the keyboard alone opens the menu, turns the captions off there and closes
     twoVoices(),
     // Enter on the settings button (a click): the menu opens on its first row.
     { type: "settings click" },
-    // End: the last row, Captions. Enter: its submenu, with the focus on the checked item.
-    key("End", "narrator"),
+    // Down: the Captions row. Enter: its submenu, with the focus on the checked item.
+    key("ArrowDown", "narrator"),
     { type: "menu click", item: "captions" },
     // Up: "Off". Enter: it is checked, and kept.
     key("ArrowUp", "show:on"),
@@ -168,16 +172,24 @@ test("the keyboard alone opens the menu, turns the captions off there and closes
 
 test("items: none while the menu is closed; the rows of the main panel, with Narrator only for 2 voices or more; the submenu", () => {
   expect(items(start())).toEqual([]);
-  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual(["captions"]);
+  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual(["captions", "speed"]);
   const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual(["narrator", "captions"]);
+  expect(items(open)).toEqual(["narrator", "captions", "speed"]);
   expect(items(reduce(open, { type: "menu click", item: "captions" }).state)).toEqual([
-    "back",
+    "back:captions",
     "show:off",
     "show:on",
     "size:small",
     "size:medium",
     "size:large",
+  ]);
+  expect(items(reduce(open, { type: "menu click", item: "speed" }).state)).toEqual([
+    "back:speed",
+    "speed:1",
+    "speed:1.25",
+    "speed:1.5",
+    "speed:1.75",
+    "speed:2",
   ]);
 });
 
@@ -188,7 +200,7 @@ test("the settings button: a click opens the menu on its first row, Down on its 
     effects: focus("narrator"),
   });
   expect(reduce(state, { type: "settings key", key: "ArrowDown" }).effects).toEqual(focus("narrator"));
-  expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("captions"));
+  expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("speed"));
   const open = reduce(state, { type: "settings click" }).state;
   expect(reduce(open, { type: "settings click" })).toEqual({ state, effects: focus("settings") });
 });
@@ -196,19 +208,20 @@ test("the settings button: a click opens the menu on its first row, Down on its 
 test("Up, Down, Home and End move the focus in the panel that shows; Up and Down wrap", () => {
   const main = reduce(twoVoices(), { type: "settings click" }).state;
   expect(reduce(main, key("ArrowDown", "narrator")).effects).toEqual(focus("captions"));
-  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("narrator"));
-  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("captions"));
+  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("speed"));
+  expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("narrator"));
+  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("narrator"));
   const sub = reduce(main, { type: "menu click", item: "captions" }).state;
-  expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back"));
-  expect(reduce(sub, key("End", "back")).effects).toEqual(focus("size:large"));
+  expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back:captions"));
+  expect(reduce(sub, key("End", "back:captions")).effects).toEqual(focus("size:large"));
   expect(reduce(sub, key("ArrowDown", "show:on")).effects).toEqual(focus("size:small"));
-  expect(reduce(sub, key("ArrowDown", "size:large")).effects).toEqual(focus("back"));
+  expect(reduce(sub, key("ArrowDown", "size:large")).effects).toEqual(focus("back:captions"));
   // No item with the focus: Down goes to the first item, Up to the last.
-  expect(reduce(sub, key("ArrowDown", null)).effects).toEqual(focus("back"));
+  expect(reduce(sub, key("ArrowDown", null)).effects).toEqual(focus("back:captions"));
   expect(reduce(sub, key("ArrowUp", null)).effects).toEqual(focus("size:large"));
   // A move keeps the panel and the menu open.
-  expect(reduce(sub, key("ArrowDown", "back")).state).toEqual(sub);
+  expect(reduce(sub, key("ArrowDown", "back:captions")).state).toEqual(sub);
 });
 
 test("Right on the Captions row opens its submenu on the checked item; Left and 'Back' go back to the Captions row", () => {
@@ -222,8 +235,30 @@ test("Right on the Captions row opens its submenu on the checked item; Left and 
   // Right on another row, and Left on the main panel, do nothing.
   expect(reduce(main, key("ArrowRight", "narrator"))).toEqual({ state: main, effects: [] });
   expect(reduce(main, key("ArrowLeft", "captions"))).toEqual({ state: main, effects: [] });
-  for (const back of [key("ArrowLeft", "size:small"), { type: "menu click", item: "back" } as const])
+  for (const back of [key("ArrowLeft", "size:small"), { type: "menu click", item: "back:captions" } as const])
     expect(reduce(right.state, back)).toEqual({ state: main, effects: focus("captions") });
+});
+
+test("the Speed row: Right and a click open its submenu on the checked speed; a pick sets the speed, keeps it and plays at it; Left and 'Back' go back to the Speed row", () => {
+  const main = reduce(twoVoices(), { type: "settings click" }).state;
+  const right = reduce(main, key("ArrowRight", "speed"));
+  expect(right.state.menu).toEqual({ open: true, panel: "speed" });
+  expect(right.effects).toEqual(focus("speed:1"));
+  expect(reduce(main, { type: "menu click", item: "speed" })).toEqual(right);
+  const picked = reduce(right.state, { type: "menu click", item: "speed:1.5" });
+  expect(picked.state).toEqual({ ...right.state, speed: 1.5 });
+  expect(picked.effects).toEqual([{ kind: "keep", setting: "speed" }, { kind: "speed" }]);
+  // The submenu opens on the checked speed.
+  const again = reduce(reduce(picked.state, key("ArrowLeft", "speed:1.5")).state, key("ArrowRight", "speed"));
+  expect(again.effects).toEqual(focus("speed:1.5"));
+  for (const back of [key("ArrowLeft", "speed:2"), { type: "menu click", item: "back:speed" } as const])
+    expect(reduce(picked.state, back)).toEqual({ state: { ...main, speed: 1.5 }, effects: focus("speed") });
+});
+
+test("the kept speed is the speed of the state, with no effect", () => {
+  const read = reduce(start(), kept(undefined, 1.75));
+  expect(read.state.speed).toBe(1.75);
+  expect(read.effects).toEqual([]);
 });
 
 test("Tab and a click out of the menu close it, with no move of the focus; Escape gives the focus to the settings button", () => {
@@ -264,6 +299,7 @@ test("the kept settings are the state, with no effect: the app read them from th
   const { state, effects } = after(start(), {
     type: "kept",
     captions: { on: false, size: "small" },
+    speed: 1,
     narrator: { _tag: "picked", narrator: "phonon/hugh" },
     runnable: allVoices,
   });
@@ -279,6 +315,7 @@ test("a kept voice that the page cannot run: the setting is 'Use recommended', i
   const { state, effects } = after(start(), {
     type: "kept",
     captions: { on: true, size: "medium" },
+    speed: 1,
     narrator: { _tag: "picked", narrator: "phonon/hugh" },
     runnable: ["aula/aula"],
   });
@@ -452,6 +489,7 @@ test("no banner for the recommended voice, for a project with none, or for a rec
     {
       type: "kept",
       captions: { on: true, size: "medium" },
+      speed: 1,
       narrator: { _tag: "picked", narrator: "aula/aula" },
       runnable: ["aula/aula"],
     },

@@ -22,7 +22,8 @@ const offline = 8769;
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
 //   narrator that the test controls; isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
 //   a page with no isolation. seek-bar.spec.ts checks the ready parts of the seek bar;
-//   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047).
+//   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
+//   plays a video at 2× (#1151).
 // - "base": the site of examples/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
@@ -87,6 +88,7 @@ const GROUPS = [
       "seek-bar.spec.ts",
       "no-dispose.spec.ts",
       "audio-render.spec.ts",
+      "speed.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },

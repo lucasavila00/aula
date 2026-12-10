@@ -18,7 +18,14 @@ const store: SettingStore = { getItem: () => null, setItem: () => undefined, rem
 const noVoice = (): never => {
   throw new Error("view.dom.test: the page used a voice");
 };
-const outside: Outside = { settings: store, prepare: noVoice, cancelLoad: noVoice, expect: noVoice, useVoice: noVoice };
+const outside: Outside = {
+  settings: store,
+  prepare: noVoice,
+  cancelLoad: noVoice,
+  expect: noVoice,
+  useVoice: noVoice,
+  useSpeed: noVoice,
+};
 
 let page: Page;
 beforeEach(() => {
@@ -193,7 +200,15 @@ test("the chapters: a row for each, with its start, its title and its length, a 
 test("clear empties the stage, the chapters and the indicator of the video before", () => {
   page.chapters(CHAPTERS, 40);
   page.render(waiting({ kind: "draw", chapter: 2 }, 2));
-  page.embed({ key: "a", kind: "video", path: "clips/a.mp4", background: "#000000", offset: 0, playing: false });
+  page.embed({
+    key: "a",
+    kind: "video",
+    path: "clips/a.mp4",
+    background: "#000000",
+    offset: 0,
+    playing: false,
+    speed: 1,
+  });
   page.fail("The video could not be built.");
   expect(page.stage.querySelector(".embed")).not.toBeNull();
   page.clear();

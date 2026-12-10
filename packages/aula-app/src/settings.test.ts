@@ -1,7 +1,7 @@
 import { voices } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
-import { readSetting, type Setting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
+import { readSetting, type Setting, SETTINGS, type SettingStore, SPEEDS, writeSetting } from "./settings.ts";
 
 /** A store in memory, as `localStorage`. */
 const memory = (entries: Record<string, string> = {}): SettingStore & { entries: Map<string, string> } => {
@@ -75,6 +75,13 @@ test("a captions value that does not parse here is the default, and its key stay
       value: { on: true, size: "medium" },
       kept: true,
     });
+});
+
+test("the speed parser takes each speed of the menu, and nothing else; a value that does not parse is the default, and its key stays", () => {
+  for (const speed of SPEEDS)
+    expect(read(SETTINGS.speed, JSON.stringify({ speed }))).toEqual({ value: { speed }, kept: true });
+  for (const text of ["{bad", "1.5", '{"speed":3}', '{"speed":"2"}', '{"speed":0.5}', "{}"])
+    expect({ text, ...read(SETTINGS.speed, text) }).toEqual({ text, value: { speed: 1 }, kept: true });
 });
 
 test("a setting with no key is its default; a write keeps it, and the default removes the key", () => {

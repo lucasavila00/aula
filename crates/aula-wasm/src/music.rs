@@ -67,19 +67,19 @@ impl GuestChapterMix for ChapterMixRes {
         })
     }
 
-    fn mix(&self, sounds: Vec<MixSound>) -> Result<Vec<f32>, Diagnostic> {
+    fn mix(&self, sounds: Vec<MixSound>, speed: f64) -> Result<Vec<f32>, Diagnostic> {
         run(|| {
             let sounds: Vec<Sound> =
                 sounds.iter().map(|s| Sound { at: s.at, samples: &s.samples }).collect();
-            self.0.mix(&sounds).map_err(fail)
+            self.0.mix(&sounds, speed).map_err(fail)
         })
     }
 
-    fn start(&self, sounds: Vec<MixSound>) -> Result<(), Diagnostic> {
+    fn start(&self, sounds: Vec<MixSound>, speed: f64) -> Result<(), Diagnostic> {
         run(|| {
             let sounds: Vec<Sound> =
                 sounds.iter().map(|s| Sound { at: s.at, samples: &s.samples }).collect();
-            self.0.start(&sounds).map_err(fail)
+            self.0.start(&sounds, speed).map_err(fail)
         })
     }
 

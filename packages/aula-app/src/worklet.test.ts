@@ -73,11 +73,20 @@ function join(parts: { samples: Float32Array; length: number }[]): Float32Array 
   return out;
 }
 
-/** Audio of generation `generation`: the chapters, from their first sample, and the limit. */
-const audio = (generation: number, chapters: Patch[], limit: number, shift = 0, drop: number[] = []): ToProcessor => ({
+/** Audio of generation `generation` at `speed`: the chapters, from their first sample, and the
+ * limit. */
+const audio = (
+  generation: number,
+  chapters: Patch[],
+  limit: number,
+  shift = 0,
+  drop: number[] = [],
+  speed = 1,
+): ToProcessor => ({
   kind: "audio",
   generation,
   rate: RATE,
+  speed,
   shift,
   chapters,
   drop,
@@ -237,7 +246,9 @@ describe("the processor of the player's sound", () => {
     expect(out.slice(200 + C)).toEqual(Array.from({ length: 200 - C }, () => 0.5));
     // The clock goes on with no new segment: the page moves the segments of a generation by its
     // shift (feed.ts).
-    expect(segments(received)).toEqual([{ kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true }]);
+    expect(segments(received)).toEqual([
+      { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true, speed: 1 },
+    ]);
   });
 
   test("a new generation that moves the timeline: the position moves with it", () => {
@@ -282,6 +293,66 @@ describe("the processor of the player's sound", () => {
       expect(Math.round(gain * F)).toBeCloseTo(gain * F, 6);
     }
     expect(checked).toBeGreaterThan(900);
+  });
+
+  test("at speed 2 a chapter plays in half its real time: the clock moves 2 video seconds a second, at the sample of the position", () => {
+    // A chapter of 4 video seconds at speed 2: its stretched sound has 2000 samples, whose value
+    // says their index. Its next chapter starts at video second 4: sample 2000.
+    const { send, run, out, received } = processor();
+    const stretched = 2000;
+    send(
+      audio(
+        1,
+        [
+          { index: 0, start: 0, from: 0, samples: chapterOf(stretched, 0, (i) => i / 4096) },
+          { index: 1, start: stretched, from: 0, samples: chapterOf(1000, 0, () => -1) },
+        ],
+        5,
+        0,
+        [],
+        2,
+      ),
+    );
+    send({ kind: "play", id: 1, at: 1, limit: 5 });
+    run(3000);
+    const clock = segments(received);
+    expect(clock[0]).toMatchObject({ at: 1, moving: true, speed: 2, time: 0 });
+    // Video second 1 is sample 500 of the stretched sound: the processor starts there, and plays a
+    // sample of it for each output sample.
+    for (let frame = F; frame < 1000; frame++) expect(out[frame]).toBeCloseTo((500 + frame) / 4096, 6);
+    // The rest of the first chapter (video seconds 1 to 4) took 1.5 s; the second chapter starts at
+    // output frame 1500.
+    expect(out[1499]).toBeCloseTo(1999 / 4096, 6);
+    expect(out[1500]).toBe(-1);
+    // The limit (video second 5) is sample 2500: the sound stops there, 2 s after the start.
+    const stall = received.find((m) => m.kind === "stalled");
+    expect(stall).toMatchObject({ at: 5 });
+    expect(out[1999]).toBeCloseTo(-1 / F, 6);
+    expect(out[2000]).toBe(0);
+  });
+
+  test("a new speed is a new generation: a cross-fade at the same video second", () => {
+    const { send, run, out, received } = processor();
+    // The same sound at speed 1 (4000 samples of value 0.5) and at speed 2 (2000 samples of 0.5).
+    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(4000, 0, () => 0.5) }], 4));
+    send({ kind: "play", id: 1, at: 0, limit: 4 });
+    run(1000);
+    send(audio(2, [{ index: 0, start: 0, from: 0, samples: chapterOf(2000, 0, () => 0.5) }], 4, 0, [], 2));
+    run(500);
+    // The same level through the cross-fade: no gap and no step.
+    for (let i = F; i < 1500; i++) expect(out[i]).toBeCloseTo(0.5, 6);
+    // The new generation is at video second 1, and its clock moves 2 seconds a second: 1 s at 1×
+    // and 0.5 s at 2× is video second 2, at output frame 1500.
+    const position = (frame: number): number => {
+      const segment = segments(received).findLast((s) => s.time <= frame / RATE);
+      if (!segment) throw new Error("no segment");
+      return segment.at + (frame / RATE - segment.time) * segment.speed;
+    };
+    expect(position(1500)).toBeCloseTo(2, 2);
+    // A generation keeps its speed: audio of the same generation at another speed is an error.
+    expect(() => {
+      send(audio(2, [], 4, 0, [], 1));
+    }).toThrow("Generation 2 of the sound went from speed 2 to 1.");
   });
 
   test("a play at another place: each segment of the play is at its place, also the stop of the fall before it", () => {

@@ -37,6 +37,7 @@ function setup() {
       errors: [],
       stems: null,
       voice: "aula/aula" as const,
+      speed: 1,
       recommended: "aula/aula" as const,
       speeches: [],
     };

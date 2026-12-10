@@ -99,9 +99,11 @@ function setup() {
   const built = new Map<string, BuiltChapter>();
   const sounds = new Map<string, Float32Array<ArrayBuffer>>();
   const scenes = new Map<string, Uint8Array<ArrayBuffer>>();
-  const chapterOf = (index: number, part: Part | null): BuiltChapter | undefined => {
+  /** Chapter `index` drawn as `part`, with its sound at `speed`: the fake stretch of the build
+   * takes every `speed`-th sample of the sound at 1× (each cue has one level). */
+  const chapterOf = (index: number, part: Part | null, speed = 1): BuiltChapter | undefined => {
     if (part === null) return undefined;
-    const key = JSON.stringify([index, part]);
+    const key = JSON.stringify([index, part, speed]);
     const old = built.get(key);
     if (old) return old;
     const picture = `${String(index)}:${String(part.picture ?? 0)}`;
@@ -130,13 +132,18 @@ function setup() {
       }
       sounds.set(heard, sound);
     }
+    const plain = sound;
+    const stretched =
+      speed === 1
+        ? sound
+        : Float32Array.from({ length: Math.ceil(sound.length / speed) }, (_, i) => plain[Math.floor(i * speed)] ?? 0);
     const chapter: BuiltChapter = {
       scene,
       rate: MIX,
       soundRate: MIX,
       length: Math.round(MIX * part.length),
       cues,
-      sound: part.audio === false || part.stale ? undefined : sound,
+      sound: part.audio === false || part.stale ? undefined : stretched,
       embeds: (part.clips ?? []).map(({ at, seconds, path }) => ({
         path,
         kind: "video" as const,
@@ -157,6 +164,7 @@ function setup() {
     parts: (Part | null)[],
     building = true,
     stems: BuildState["stems"] = null,
+    speed = 1,
   ): BuildState => {
     let at = 0;
     const chapters = lengths.map((length, index) => {
@@ -172,10 +180,11 @@ function setup() {
       duration: at,
       errors: [],
       voice: "aula/aula",
+      speed,
       recommended: "aula/aula",
       stems,
       warnings: [],
-      chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
+      chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null, speed)),
       speeches: lengths.map(() => null),
     };
   };
@@ -373,6 +382,71 @@ const captioned = (text: string): Part => ({
 });
 
 describe("the player", () => {
+  test("at 2× a chapter plays in half its real time, and the picture, the caption and the sound stay on one clock", () => {
+    const { player, publish, timeline, audio, at, shown, frames } = setup();
+    player.speed(2);
+    player.choose("a", true);
+    // Two chapters of 4 s: the cue of the first has level 0.1, and the cue of the second 0.15.
+    publish(
+      timeline(
+        [4, 4],
+        [captioned("A"), { ...captioned("B"), cues: [{ at: 0, length: 4, spoken: true, version: 5 }] }],
+        false,
+        null,
+        2,
+      ),
+    );
+    audio.advance(0.5);
+    let moment = player.tick();
+    // 0.5 s of real time is 1 video second: the picture of chapter 1 at its second 1, the caption
+    // there, and the sound of its cue.
+    expect(moment?.now).toBeCloseTo(1, 2);
+    expect(moment?.caption).toBe("A one");
+    expect(shown.at(-1)).toBe(0);
+    expect(frames.at(-1)).toBeCloseTo(60, 0);
+    expect(at(0.49)).toBeCloseTo(0.1, 6);
+    // 2.5 s of real time is video second 5: chapter 2, its second 1, and its sound.
+    audio.advance(2);
+    moment = player.tick();
+    expect(moment?.now).toBeCloseTo(5, 2);
+    expect(moment?.caption).toBe("B one");
+    expect(shown.at(-1)).toBe(1);
+    expect(frames.at(-1)).toBeCloseTo(60, 0);
+    expect(at(2.49)).toBeCloseTo(0.15, 6);
+    // The video of 8 s ends after 4 s of real time.
+    audio.advance(1.6);
+    expect(player.tick()?.playback).toBe("ended");
+  });
+
+  test("a change of the speed waits at the position until the build's state has it, then plays on from the same place", () => {
+    const { player, publish, timeline, audio, plays } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), done(4, 5)], false));
+    audio.advance(1);
+    expect(player.tick()?.now).toBeCloseTo(1, 2);
+    player.speed(1.5);
+    // The sound at 1× stops at once: the player waits at video second 1.
+    audio.advance(0.5);
+    let moment = player.tick();
+    expect(moment?.waiting).toBe(true);
+    expect(moment?.now).toBeCloseTo(1, 1);
+    // A state of the build at the old speed that stopped is not a build that does nothing: the
+    // player waits for the new speed.
+    publish(timeline([4, 4], [done(4), done(4, 5)], false));
+    audio.advance(0.1);
+    expect(player.tick()?.waiting).toBe(true);
+    // The build's state at 1.5×: it plays from the same place, 1.5 video seconds a second.
+    publish(timeline([4, 4], [done(4), done(4, 5)], false, null, 1.5));
+    audio.advance(0.1);
+    moment = player.tick();
+    expect(moment?.waiting).toBe(false);
+    const start = plays().at(-1) ?? NaN;
+    expect(start).toBeCloseTo(1, 1);
+    // The play started with the state, 0.1 s before: 1.1 s of real time is 1.65 video seconds.
+    audio.advance(1);
+    expect(player.tick()?.now).toBeCloseTo(start + 1.65, 1);
+  });
+
   test("the caption of a frame is the text of the caption at the position, in its chapter; none between two", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);

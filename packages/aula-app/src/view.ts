@@ -494,6 +494,8 @@ export class Page implements View {
     }
     const { media } = this.clip;
     if (media.readyState === 0) return;
+    // The clip follows the speed of the player (#1151): the browser keeps the pitch of its sound.
+    if (media.playbackRate !== clip.speed) media.playbackRate = clip.speed;
     const drift = Math.abs(media.currentTime - clip.offset);
     if (clip.playing) {
       if (media.paused || drift > DRIFT) media.currentTime = clip.offset;
