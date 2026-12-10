@@ -1,5 +1,106 @@
 # @beff/aula-method
 
+## 0.21.0
+
+### Minor Changes
+
+- a034342: A file is an import, as in Vite (#1127). A video or a kit imports each picture, clip and font file
+  (`import logo from "./brand/logo.svg"`) and gives the default export, an `Asset`, to `m.Image`,
+  `embed` (the file and `image`) and `theme.picture.fonts` (`{ family, file }`). `asset("…")` and
+  string paths are gone: a string is an error with the fix (`asset-path`), and a font entry has
+  `file`, not `path`. `@beff/aula` declares the modules of `mp4`, `webm`, `wav`, `mp3`, `png`,
+  `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf` and `otf` for TypeScript. The new entry
+  `@beff/aula/vite` exports `aulaFiles()`, the Vite plugin for the Vitest of a kit
+  (`plugins: [aulaFiles()]` next to `setupFiles: ["@beff/aula/vitest"]`), so an imported file is
+  an `Asset` in kit tests too. Every loader of aula (the CLI in Node, the bundle of `aula web` and
+  `aula site`, and `aulaFiles()` in Vitest) loads an
+  import of a file with one rule, and stops at the line of an import whose file is not there
+  (`import-missing`) or that is neither a module nor a file that aula loads (`import-kind`), with
+  the fix. `aula site` carries exactly the imported files. The owner-root rule and `asset-outside`
+  are gone.
+- 61ba4f7: Breaking: a reading has `say` and `phonemes` at the same level (#1132). `say` is text that every provider of voices reads; `phonemes` has the phonemes of each provider that reads phonemes, keyed by the provider (only `aula`). A provider says its phonemes, else the `say`, else the word as written. The provider tables of #1071 are gone:
+
+  - `pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })` is now `pronounce("GB", { say: "gigabytes" })`.
+  - `pronounce("Mobject", { aula: { phonemes: "ˈɛm ˈɒbʤɪkt" }, phonon: { say: "M object" } })` is now `pronounce("Mobject", { say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })`.
+  - `lexicon: { aula: { GB: { say: "Great Britain" } }, phonon: { GB: { say: "Great Britain" } } }` is now `lexicon: { GB: { say: "Great Britain" } }`, and a kit's lexicon is spread as `lexicon: { ...lexicon, … }`.
+
+  `aula check` gives an error for a reading with no `say` and no phonemes, a key of a reading that is not `say` or `phonemes` (the old tables too), and phonemes for a provider that reads text (`phonon`). The types `Readings` and `TextReading` are gone; `Reading` is the new form, and `ProviderPhonemes` is the type of its `phonemes`. The skill's rule "Said right" shows the new form.
+
+- b9ecf86: Breaking: the API of `m`, the mobjects and the scene `s` has only Manim CE's names (#1133). These aula names are gone; use the Manim way:
+
+  - `mob.becomePointsOf(other)`: `mob.become(other)` with an object of the same shape.
+  - `s.canvas()`: `s.getTopLevelMobjects()`, or `m.VGroup(...s.getTopLevelMobjects())` for one group.
+  - `mob.fitWidth(w)`: `if (mob.width > w) mob.scaleToFitWidth(w)`.
+  - the `numDashes` option of `m.DashedLine`: `dashLength`, or `m.DashedVMobject(m.Line(a, b), { numDashes })` for an exact count.
+  - `m.Polyline(...points)`: `m.VMobject().setPointsAsCorners(points)`.
+  - `m.settle(anim)`: `anim.begin(); anim.finish();`.
+
+  `m.VMobject()` is now named `VMobject` in errors (it was `VGroup`). The few names that are not in Manim on purpose are in the table "Names that are not in Manim" of the API docs, and a test fails on a new one.
+
+- 36d8265: Breaking: `@beff/aula` no longer exports `phonemize`. Test a reading with the CLI: `aula tokens <folder>` reads JSON lines `{"text"}` on stdin and prints the phonemes that the narrator reads, with the lexicon of the video of the folder (#1131). The skill and the docs name only this way.
+- 1e66fea: Breaking: the `title` of `AulaVideo` and the `heading` of `AulaChapter` take only `` say`…`  `` (#1128). Each text that the narrator speaks is a `say`; a plain string is only for text that is never spoken (ids, the `title` of `AulaSeries`, the `metaphor`). A plain string there is a type error, and at run time an error at the line of the call with the fix: `` AulaChapter: write heading: say`…`, not a string ``.
+
+  - `heading: "Double the side"` is now `` heading: say`Double the side`  ``.
+  - `title: "Inside the Rust Engine"` is now `` title: say`Inside the Rust Engine`  ``; import `say` in the video module.
+
+  `narrationScript` takes the `titleParts` of the title, not its `title` string. ADR 07 has the decision and the rule for a new field of the API: a field that the narrator speaks is a `SayRow`, any other text is a string. The skill's rule "Said right" shows only the `say` form.
+
+- 063e36e: `aula timeline` is the one text view of a video (#1130). It prints each finding of `aula check` under its row, the notes, the pace and the count line of `check`, and it exits with code 1 on an error. With an error, the rows have `-` in place of a second. `aula timeline <video> <chapter>:<line>` prints only the paragraph of that line. `aula timeline --json` prints the whole model of the video: the keys of before stay, with the counts of `check --json`, the findings and the notes, and each row with its line, second, text, findings and the name of its still.
+
+  Breaking changes:
+
+  - `aula script` is removed. The agent reads `aula timeline`; the person reads and hears the video in `aula web`.
+  - `aula preview` writes only pictures: no `moves.md` (#1124). It prints no warnings: the errors that stop it, the paths of the contact sheets, and the count line.
+  - `aula check` prints its findings in the order of `aula timeline`.
+
+  The skill says "run `aula timeline`" in place of "read `moves.md`", and the `[preview]` tag of RULES.md is now `[core]`.
+
+### Patch Changes
+
+- 21d71ff: The `aula` command has one table of its commands: the parser, the list of the commands and the help of each command come from it (#1142).
+
+  - `aula <command> --help` and `aula help <command>` print the usage of that command: its line, its arguments, its options and its description. `aula help` and `aula --help` print the list of the commands.
+  - `aula --version` (or `-V`) prints the version of `@beff/aula-cli`.
+  - Breaking: `aula` with no command prints the list of the commands on stderr and exits with code 1.
+  - Each argument error has one form, with the hint `` run `aula <command> --help`  ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
+  - `--port N` and `--host H` are now written `--port <port>` and `--host <host>`.
+  - METHOD.md links to the command table of docs/agents/cli.md and does not copy it.
+
+- afc8a03: `aula export` is only to give a file to a person. The method, the docs and `aula --help` now say so, and give a table of the command for each check: `aula check`, `aula timeline` and `aula script`, `aula preview`, and the person in `aula web`.
+- 5adce21: Breaking: the style of a video is one field, `theme` (#1157). A theme has four groups: `picture` (the colours, sizes and fonts of today's theme, and the font files `fonts` and the `card`), `narration` (`narrator`, `paragraphPauseSeconds`, `sentencePauseSeconds` and the `lexicon`), `captions` (`on`, `size`) and `page` (`accent`). `m.theme` is the complete default theme. `AulaVideo` and `AulaSeries` take a part of a theme (`m.ThemePart`): the parts are laid over `m.theme`, from the root series down to the video, and for each field the nearest part wins; the font files and the words of the lexicon add up. `m.mergeTheme(...parts)` lays parts over each other in code, for a kit with a video.
+
+  `aula check` (and each define call) reports a group, a field or a value that a theme does not have, at its line.
+
+  To upgrade:
+
+  - `AulaVideo({ theme, card, fonts, lexicon, recommendedNarrator, pauseBetweenParagraphsSeconds, pauseBetweenSentencesSeconds })` becomes `AulaVideo({ theme: { picture: { ...theme, card, fonts }, narration: { lexicon, narrator, paragraphPauseSeconds, sentencePauseSeconds } } })`; the same in `AulaSeries`.
+  - A kit exports one part of a theme: `export const theme: m.ThemePart = { picture: { … }, narration: { lexicon } }`. A video that adds to it: `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`.
+  - `Heading.theme` is the complete theme of the video: read `heading.theme.picture.accent`, not `heading.theme.accent`.
+
+- 8a0d692: The skill says each thing in one place: METHOD.md, RULES.md, REVIEW.md and the two skills link to the one place, and to the docs, in place of copies. The steps, the roles, the review rounds, the effort levels and the rules do not change (#1122).
+- 820f3fb: The skill names each command one time, with one job: `aula timeline` is the view of the agent (the rows, their times and their findings), `aula check` is the gate (the same findings, with no rows), `aula preview` makes the pictures for the image tool, and `aula web` is only for the person, who watches and listens. Each step uses them the same way (#1121).
+- 5b76215: The skill: a report gives one line for each contact sheet that the agent opened, with what the sheet shows or the defect on it, not only the file name. The line proves that the agent read the pixels of the picture.
+- 552e2bc: The skill says the tool action and the files: open each contact sheet with the image tool, list the opened files in the report, and check the readings of the words as text. It no longer tells the agent to "look at" the sheets or to "listen".
+- 0b22438: The skill gives goals and exits, not rituals (#1121). Each step ends on the results of its tools: `aula check`, `aula preview` with no warning, and one line for each opened sheet. At `normal`, each review has one round: one text review, one picture review for each chapter, then the review of the whole video. The polish of step 8 is now part of step 7. The coordinator gives the chapters to agents by the context that each chapter needs, not by a fixed number. The briefs are a short list of what each brief must have. The skill tells the real limit: the commands are fast and free, and only what the agent reads (each sheet, each long output) uses its context.
+- Updated dependencies [dfa6a06]
+- Updated dependencies [a034342]
+- Updated dependencies [8260945]
+- Updated dependencies [550b7f5]
+- Updated dependencies [7a9fa11]
+- Updated dependencies [b336d1f]
+- Updated dependencies [61ba4f7]
+- Updated dependencies [5adce21]
+- Updated dependencies [b9ecf86]
+- Updated dependencies [c6fe957]
+- Updated dependencies [36d8265]
+- Updated dependencies [3cacc89]
+- Updated dependencies [1e66fea]
+- Updated dependencies [498e050]
+- Updated dependencies [3c7e7ba]
+- Updated dependencies [f4e6f2d]
+- Updated dependencies [7412fad]
+  - @beff/aula@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes
