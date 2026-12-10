@@ -17,8 +17,7 @@
 //   seconds (reload.ts).
 // - After each change, it prints on stdout what it saw, one line for each fact (#1230): a video
 //   added or removed, a new order or new titles in the list of videos, the changed files of each
-//   video folder (the folder of an `index.ts` below the root, by its name), and each changed file
-//   in no video folder.
+//   video (relative to the folder of its `index.ts`), and each changed file in no video folder.
 // - Each answer has `Cache-Control: no-cache`, because the files change, and the headers of
 //   cross-origin isolation, which a static host cannot send.
 //
@@ -169,18 +168,16 @@ async function watchWorkspaceFolders(
   }
 }
 
-/** The list of the page, as `aula web` compares it from one change to the next: the id and the
- * title of each video, in order, and the folders on disk of the `index.ts` files below the root
- * that the bundle read (the folders of the videos). */
+/** A video of the list of the page, as `aula web` compares it from one change to the next. */
 interface Listed {
-  videos: readonly { id: string; title: string }[];
-  folders: readonly string[];
+  id: string;
+  title: string;
+  /** The folder of the file of its `AulaVideo` call, on disk. */
+  folder: string;
 }
 
-const listedOf = (root: string, projects: readonly LocalVideo[], inputs: readonly string[]): Listed => ({
-  videos: projects.map(({ id, title }) => ({ id, title })),
-  folders: inputs.filter((input) => input.endsWith("/index.ts")).map((input) => dirname(join(root, input))),
-});
+const listedOf = (root: string, projects: readonly LocalVideo[]): Listed[] =>
+  projects.map((project) => ({ id: project.id, title: project.title, folder: dirname(join(root, project.file)) }));
 
 /** `path` relative to `folder` (`.` for the folder itself), or null when it is not in `folder`. */
 function within(folder: string, path: string): string | null {
@@ -189,35 +186,45 @@ function within(folder: string, path: string): string | null {
   return inner.startsWith("..") || isAbsolute(inner) ? null : inner;
 }
 
-/** What `aula web` saw in one change, one line for each fact: the list `before` and `after` it,
- * and the `paths` that changed. A path belongs to the deepest folder of a video that holds it, in
- * either list; the folder itself (added or removed) has the line of its video. */
-function changeLines(root: string, before: Listed, after: Listed, paths: readonly string[]): string[] {
+/** What `aula web` saw in one change, one line for each fact: the list of videos `before` and
+ * `after` it, and the `paths` that changed. A path belongs to the video with the deepest folder
+ * that holds it; a video that was added or removed has no line for its files. */
+function changeLines(
+  root: string,
+  before: readonly Listed[],
+  after: readonly Listed[],
+  paths: readonly string[],
+): string[] {
   const lines: string[] = [];
-  const added = after.videos.filter((video) => !before.videos.some((old) => old.id === video.id));
-  const removed = before.videos.filter((old) => !after.videos.some((video) => video.id === old.id));
+  const added = after.filter((video) => !before.some((old) => old.id === video.id));
+  const removed = before.filter((old) => !after.some((video) => video.id === old.id));
   for (const video of added) lines.push(`video added: ${video.id}`);
   for (const video of removed) lines.push(`video removed: ${video.id}`);
-  const kept = after.videos.filter((video) => !added.includes(video));
-  const keptBefore = before.videos.filter((old) => !removed.includes(old));
+  const kept = after.filter((video) => !added.includes(video));
+  const keptBefore = before.filter((old) => !removed.includes(old));
   if (kept.some((video, i) => keptBefore[i]?.id !== video.id)) lines.push("the list of videos changed: order");
   if (kept.some((video) => keptBefore.find((old) => old.id === video.id)?.title !== video.title)) {
     lines.push("the list of videos changed: titles");
   }
-  const folders = [...new Set([...after.folders, ...before.folders])];
-  const files = new Map<string, string[]>();
+  const files = new Map<Listed, string[]>();
   const unused: string[] = [];
   for (const path of paths) {
-    const owner = folders
-      .filter((folder) => within(folder, path) !== null)
-      .reduce<string | undefined>(
-        (deepest, folder) => (deepest === undefined || folder.length > deepest.length ? folder : deepest),
-        undefined,
-      );
+    let owner: { video: Listed; file: string } | undefined;
+    for (const video of [...after, ...removed]) {
+      const file = within(video.folder, path);
+      if (file !== null && (owner === undefined || video.folder.length > owner.video.folder.length)) {
+        owner = { video, file };
+      }
+    }
     if (owner === undefined) unused.push(within(root, path) ?? path);
-    else if (owner !== path) files.set(owner, [...(files.get(owner) ?? []), within(owner, path) ?? path]);
+    else if (!added.includes(owner.video) && !removed.includes(owner.video)) {
+      files.set(owner.video, [...(files.get(owner.video) ?? []), owner.file]);
+    }
   }
-  for (const [folder, changed] of files) lines.push(`${within(root, folder) ?? folder} changed: ${changed.join(", ")}`);
+  for (const video of after) {
+    const changed = files.get(video);
+    if (changed !== undefined) lines.push(`${video.id} changed: ${changed.join(", ")}`);
+  }
   for (const file of unused) lines.push(`changed, no video uses it: ${file}`);
   return lines;
 }
@@ -263,14 +270,14 @@ export async function serve(
     }
   };
   /** The list of videos of the last build that had no diagnostics. */
-  let listed: Listed = { videos: [], folders: [] };
+  let listed: Listed[] = [];
   /** The files of the site (`siteFiles`), as `aula site <folder>` makes them, with the hosts of
    * the page at the site's `aula-assets/`. Its media files are inputs of the bundle: `resolve`
    * watches them. After a change of `paths` (null at the start), it prints what changed. */
   const make = async (paths: readonly string[] | null): Promise<SiteFiles> => {
     const resolved = await resolve();
     const before = listed;
-    if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects, resolved.right.inputs);
+    if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects);
     for (const line of paths === null ? [] : changeLines(options.root, before, listed, paths)) {
       capabilities.log.out(`aula web: ${line}`);
     }

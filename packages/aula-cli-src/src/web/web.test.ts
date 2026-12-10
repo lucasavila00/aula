@@ -192,7 +192,7 @@ describe("aula web", () => {
     }
   });
 
-  test("prints each change that it sees: the files of a video folder, a video added, a new order, a video removed", async () => {
+  test("prints each change that it sees: the files of a video, a video added, a new order, a video removed", async () => {
     await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-changes-"));
     const root = rootFolder.path;
     /** Writes the video `id` in the folder `folder`; its `index.ts` imports `intro.ts`. */
@@ -266,7 +266,7 @@ describe("aula web", () => {
     };
     try {
       await fs.writeFile(path.join(root, "01-one", "intro.ts"), 'export const intro = "one, again";\n');
-      expect(await change("01-one/intro.ts", "01-one/intro.ts")).toEqual(["aula web: 01-one changed: intro.ts"]);
+      expect(await change("01-one/intro.ts", "01-one/intro.ts")).toEqual(["aula web: one changed: intro.ts"]);
 
       await video("03-three", "three");
       await series(["01-one", "02-two", "03-three"]);
