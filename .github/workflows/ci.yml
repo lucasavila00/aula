@@ -18,38 +18,36 @@ concurrency:
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
-# Jobs in parallel: the suites of `pnpm test` (Rust, Vitest, and the narration tests), the lint
-# and `aula check`, the npm packages from their tarballs, and the web player in Chromium and Firefox in 2 shards each, and in WebKit in 3 shards.
+# Jobs in parallel: the suites of `pnpm test` (Rust, Vitest, and the narration tests) in one job,
+# the lint and `aula check` with the npm packages from their tarballs, and the web player in
+# Chromium, Firefox and WebKit in 2 shards each. Each job pays a fixed cost before its work (the
+# runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short suite
+# is a step of a job, not a job of its own (#1177).
 # Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
 # aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
 # of 10 or less, its setup included, and each long step has a smaller limit. A test that needs
 # more time is a bad test: make it faster, and do not raise a limit. A hang fails at its limit.
 jobs:
-  # `pnpm test` runs its 3 suites one after the other. CI runs each suite in its own job, so the
-  # run takes the time of the longest suite, not of the sum.
-  rust:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
-        timeout-minutes: 7
-        with:
-          rust: "true"
-      - run: pnpm test rust
-        timeout-minutes: 5
-
-  vitest:
+  # The suites of `pnpm test`, one after the other on one runner, with one setup. Each step after
+  # the first runs also when a suite before it failed (`!cancelled()`), so each suite reports.
+  unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         timeout-minutes: 7
+        with:
+          rust: "true"
       - uses: ./.github/actions/test-tools
         timeout-minutes: 5
-      - run: pnpm test vitest
+      - name: Rust
+        run: pnpm test rust
+        timeout-minutes: 5
+      - name: Vitest
+        if: ${{ !cancelled() }}
+        run: pnpm test vitest
         timeout-minutes: 8
       # A golden frame of the export that changed (golden-frames.test.ts) writes its actual
       # picture, the expected one and their diff.
@@ -59,25 +57,17 @@ jobs:
           name: golden-frames-export
           path: test-results/golden-frames/
           if-no-files-found: ignore
-
-  # The narration tests: reproducibility, the same word times in the CLI and in the browser, the
-  # clock of each cue, the rate of the estimate, the music level and the true peak.
-  narration:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 7
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
-        timeout-minutes: 7
-      - uses: ./.github/actions/test-tools
-        timeout-minutes: 5
-      - run: pnpm test narration
+      # The narration tests: reproducibility, the same word times in the CLI and in the browser,
+      # the clock of each cue, the rate of the estimate, the music level and the true peak.
+      - name: Narration
+        if: ${{ !cancelled() }}
+        run: pnpm test narration
         timeout-minutes: 5
 
-  # One result for all the suites of `pnpm test`: it fails when one of them fails or is cancelled.
+  # One result for all the suites of `pnpm test`: it fails when the unit job fails or is cancelled.
   checks:
     if: always()
-    needs: [rust, vitest, narration]
+    needs: [unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -88,17 +78,19 @@ jobs:
           echo "$RESULTS"
           for result in $RESULTS; do [ "$result" = success ] || exit 1; done
 
-  # The formatting, the lint, the crate READMEs and `aula check`. The benchmark is bench.yml.
+  # The formatting, the lint, the crate READMEs, `aula check` and the npm packages. The benchmark
+  # is bench.yml.
   lint:
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         timeout-minutes: 7
         with:
           rust: "true"
-      # `aula check` can narrate, and narration downloads aula-voice's weight file on first use.
+      # `aula check` and `aula timeline` narrate, and narration downloads aula-voice's weight file
+      # on first use.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/assets
@@ -124,31 +116,23 @@ jobs:
           pnpm aula check projects
           pnpm aula check examples
         timeout-minutes: 3
-
-  # The three npm packages as npm gets them: build, pack, and check the tarballs, the install of
-  # the CLI in an empty folder with `aula check` and `aula timeline`, the consumer check and the
-  # types of the tarball (packages/dev-scripts/pack-check.sh). publish.yml runs the same script
-  # before it publishes, so a defect in a package shows here first.
-  pack:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
-        timeout-minutes: 7
-      # `aula timeline` narrates, and narration downloads aula-voice's weight file on first use.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.cache/aula/assets
-          key: aula-assets-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/dev-scripts/assets.ts') }}
+      # The three npm packages as npm gets them: build, pack, and check the tarballs, the install
+      # of the CLI in an empty folder with `aula check` and `aula timeline`, the consumer check and
+      # the types of the tarball (packages/dev-scripts/pack-check.sh). publish.yml runs the same
+      # script before it publishes, so a defect in a package shows here first. It runs also when a
+      # lint step failed.
       - name: Pack the npm packages and check the tarballs
+        if: ${{ !cancelled() }}
         run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
         timeout-minutes: 6
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
   # time, so the tests of a browser are in shards, each on its own runner with its own servers.
-  # Chromium and Firefox have 2 shards. WebKit is the slowest browser, so it has 3.
+  # Each browser has 2 shards. Chromium and Firefox split their tests by count (`--shard`). WebKit
+  # has a few much slower files, so its shards split by measured time: the first runs the files of
+  # packages/web-tests/webkit-shard-1.txt (`--test-list`), the second every other file
+  # (`--test-list-invert`), so a new file runs too, and no file runs twice.
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ubuntu-24.04
@@ -157,13 +141,12 @@ jobs:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         include:
-          - { browser: chromium, shard: 1, shards: 2 }
-          - { browser: chromium, shard: 2, shards: 2 }
-          - { browser: firefox, shard: 1, shards: 2 }
-          - { browser: firefox, shard: 2, shards: 2 }
-          - { browser: webkit, shard: 1, shards: 3 }
-          - { browser: webkit, shard: 2, shards: 3 }
-          - { browser: webkit, shard: 3, shards: 3 }
+          - { browser: chromium, shard: 1, shards: 2, select: --shard=1/2 }
+          - { browser: chromium, shard: 2, shards: 2, select: --shard=2/2 }
+          - { browser: firefox, shard: 1, shards: 2, select: --shard=1/2 }
+          - { browser: firefox, shard: 2, shards: 2, select: --shard=2/2 }
+          - { browser: webkit, shard: 1, shards: 2, select: --test-list=webkit-shard-1.txt }
+          - { browser: webkit, shard: 2, shards: 2, select: --test-list-invert=webkit-shard-1.txt }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -186,7 +169,7 @@ jobs:
       - run: pnpm --filter web-tests sites
         timeout-minutes: 2
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
-      - run: pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/${{ matrix.shards }} --update-snapshots=none
+      - run: pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' ${{ matrix.select }} --update-snapshots=none
         timeout-minutes: 9
         env:
           PLAYWRIGHT_TRANSFORM_CACHE_DIR: ${{ runner.temp }}/playwright-transform-cache

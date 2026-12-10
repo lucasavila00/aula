@@ -41,7 +41,7 @@ This file gives the rules. Each rule says what it protects, what it costs and wh
 7. **Use the `Allocator` trait only for `Vec` and `Box` buffers cut from a model arena.** Today: `Arena`, `GemmScratch`, the duration model `Scratch` and `TaggerScratch`. Do not push it into `String`, maps or the lexicon, and do not add a crate to do it. See [#714](https://github.com/lucasavila00/aula/issues/714).
    - Why: std gives it only for `Vec` and `Box`. Elsewhere rule 6 applies.
 
-8. **Each allocation check is its own test target with `harness = false`, in the crate that it checks.** It uses the counting allocator of `crates/aula-bench/src/alloc.rs`. `cargo test --workspace` (the `rust` job of CI) runs it.
+8. **Each allocation check is its own test target with `harness = false`, in the crate that it checks.** It uses the counting allocator of `crates/aula-bench/src/alloc.rs`. `cargo test --workspace` (the `unit` job of CI) runs it.
    - Why: the counter is global. A test on another thread changes the count. See [#616](https://github.com/lucasavila00/aula/issues/616).
 
 ## Decision rule
