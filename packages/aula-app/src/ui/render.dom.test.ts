@@ -53,7 +53,7 @@ const current = (): (string | null)[] =>
 test("the captions off, small: the button is not pressed, 'Off' and 'Small' are checked, and the row says 'Off'", () => {
   render(dom, state({ captions: { on: false, size: "small" } }), new Writes());
   expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
-  expect(checked()).toEqual(["show:off", "size:small"]);
+  expect(checked()).toEqual(["show:off", "size:small", "speed:1"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("Off");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: Off");
   expect(item("captions").getAttribute("title")).toBe("Captions: Off");
@@ -65,10 +65,17 @@ test("the captions on, large: the button is pressed, 'On' and 'Large' are checke
   render(dom, state({ captions: { on: false, size: "small" } }), writes);
   render(dom, state({ captions: { on: true, size: "large" } }), writes);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("true");
-  expect(checked()).toEqual(["show:on", "size:large"]);
+  expect(checked()).toEqual(["show:on", "size:large", "speed:1"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("On · Large");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: On · Large");
   expect(dom.captionLine.getAttribute("data-size")).toBe("large");
+});
+
+test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", () => {
+  render(dom, state({ speed: 1.5 }), new Writes());
+  expect(checked()).toEqual(["show:on", "size:medium", "speed:1.5"]);
+  expect(item("speed").querySelector(".value")?.textContent).toBe("1.5×");
+  expect(item("speed").getAttribute("aria-label")).toBe("Speed: 1.5×");
 });
 
 test("the menu closed, open on its main panel, open on the Captions submenu, closed again", () => {
@@ -98,7 +105,8 @@ test("the Narrator row shows only when the page runs 2 voices or more; the radio
   expect(item("narrator").hidden).toBe(false);
   render(dom, state({ voices: { picked: null, runnable: ["aula/aula"] } }), writes);
   expect(item("narrator").hidden).toBe(true);
-  for (const id of ["narrator", "captions", "back"] as const) expect(item(id).hasAttribute("aria-checked")).toBe(false);
+  for (const id of ["narrator", "captions", "back:captions"] as const)
+    expect(item(id).hasAttribute("aria-checked")).toBe(false);
 });
 
 test("the mute button is pressed while muted, and the slider shows the volume", () => {
@@ -121,7 +129,7 @@ test("a click on a control or an item of the menu is an event; a click out of th
   dom.settings.click();
   item("captions").click();
   item("size:large").click();
-  item("back").click();
+  item("back:captions").click();
   item("narrator").click();
   dom.captions.click();
   dom.mute.click();
@@ -130,7 +138,7 @@ test("a click on a control or an item of the menu is an event; a click out of th
     { type: "settings click" },
     { type: "menu click", item: "captions" },
     { type: "menu click", item: "size:large" },
-    { type: "menu click", item: "back" },
+    { type: "menu click", item: "back:captions" },
     { type: "menu click", item: "narrator" },
     { type: "captions click" },
     { type: "outside click" },

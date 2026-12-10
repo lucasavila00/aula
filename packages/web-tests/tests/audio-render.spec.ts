@@ -91,6 +91,7 @@ test("the player's processor plays the mix as it is, at the browser's default ra
           kind: "audio",
           generation: 1,
           rate: context.sampleRate,
+          speed: 1,
           shift: 0,
           chapters,
           drop: [],

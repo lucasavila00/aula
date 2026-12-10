@@ -56,8 +56,9 @@ export function exportAudio(
     const timeline = chapterTimeline(narrated.narration, waits, embeds);
     // At the rate of the narration: the export resamples the video's audio once (media.ts).
     using mixer = chapterMixer(bed, timeline, index, chapters.length, narrated.narration.sampleRate);
+    // The export is at 1×: the player's speed (#1151) is for the page only.
     return {
-      samples: mixer.mix([{ at: 0, samples: withWaits(narrated.samples, waits) }]),
+      samples: mixer.mix([{ at: 0, samples: withWaits(narrated.samples, waits) }], 1),
       length: chapterLength(timeline),
     };
   });

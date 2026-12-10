@@ -173,9 +173,9 @@ test("the mix of a chapter is its music with each sound at its place", () => {
   const music = bed.chapter(timeline, 1, 3);
   using mixer = chapterMixer(bed, timeline, 1, 3, 24_000);
   const sound = new Float32Array(RATE).fill(0.25);
-  const out = mixer.mix([{ at: RATE, samples: sound }]);
+  const out = mixer.mix([{ at: RATE, samples: sound }], 1);
   // With no music: the sounds in silence, at the gain of the mix, and no tail.
-  const silent = chapterMixer(null, timeline, 1, 3, 24_000).mix([{ at: 1, samples: new Float32Array([0.5, 1]) }]);
+  const silent = chapterMixer(null, timeline, 1, 3, 24_000).mix([{ at: 1, samples: new Float32Array([0.5, 1]) }], 1);
   expect(silent.length).toBe(narration.endFrame);
   const gain = silent[2] ?? 0;
   // The gain of the mix is -2 dB (crates/aula-engine/src/mix.rs).
@@ -207,10 +207,10 @@ test("an error in the scope of a mixer frees its music in the engine", () => {
     expect(() => {
       using mixer = chapterMixer(bed, timeline, 1, 3, 24_000);
       kept = mixer;
-      mixer.mix(sound);
+      mixer.mix(sound, 1);
       throw new Error("stopped");
     }).toThrow("stopped");
     // The engine has no music for a freed mixer.
-    expect(() => kept?.mix(sound)).toThrow('Not a valid "ChapterMix" resource');
+    expect(() => kept?.mix(sound, 1)).toThrow('Not a valid "ChapterMix" resource');
   }
 });

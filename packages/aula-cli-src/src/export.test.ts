@@ -247,7 +247,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const at = RATE / 2;
     const mixOf = (rate: number): Float32Array => {
       using mixer = music.ChapterMix.silent(length, rate);
-      return mixer.mix([{ at, samples: sound }]);
+      return mixer.mix([{ at, samples: sound }], 1);
     };
     const base = mixOf(RATE);
     const input = path.join(dir, "mix.f32");

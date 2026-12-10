@@ -8,7 +8,7 @@
 
 import { isVoice, type Voice } from "@beff/aula-core";
 
-import { type KeptCaptions, Parsers } from "./parsers.ts";
+import { type KeptCaptions, type KeptSpeed, Parsers, type Speed } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -49,7 +49,15 @@ export const SETTINGS = {
     default: { on: true, size: "medium" },
     parse: (value) => Parsers.KeptCaptions.safeParse(value),
   } satisfies Setting<KeptCaptions>,
+  speed: {
+    key: "aula.speed",
+    default: { speed: 1 },
+    parse: (value) => Parsers.KeptSpeed.safeParse(value),
+  } satisfies Setting<KeptSpeed>,
 };
+
+/** The speeds of the player, in the order of the menu (#1151). */
+export const SPEEDS: readonly Speed[] = [1, 1.25, 1.5, 1.75, 2];
 
 /** The value of `text` as JSON, or undefined when it is not JSON (#1024: a kept value that is not
  * valid). `JSON.parse` reports bad JSON only by a throw: this is its one adapter. */

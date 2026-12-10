@@ -208,6 +208,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       errors: shown(state.errors),
       stems: state.stems,
       voice: state.voice,
+      speed: state.speed,
       recommended: state.recommended,
       speeches: state.speeches,
     };
@@ -242,6 +243,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       case "rate":
         built.rate(message.rate);
+        return;
+      case "speed":
+        built.speed(message.speed);
         return;
       case "files": {
         const answer = answers.get(message.id);

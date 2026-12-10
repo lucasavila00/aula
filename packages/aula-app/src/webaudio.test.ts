@@ -204,7 +204,10 @@ describe("webAudio", () => {
     const heard: unknown[] = [];
     audio.listen((message) => heard.push(message));
     const samples = new Float32Array(4);
-    audio.send({ kind: "audio", generation: 1, rate: 24_000, shift: 0, chapters: [], drop: [], limit: 2 }, []);
+    audio.send(
+      { kind: "audio", generation: 1, rate: 24_000, speed: 1, shift: 0, chapters: [], drop: [], limit: 2 },
+      [],
+    );
     audio.send({ kind: "play", id: 1, at: 0, limit: 2 }, [samples.buffer]);
     expect(fake.modules.map((m) => m.url)).toEqual(["/assets/player-worklet.js"]);
     expect(nodes).toEqual([]);
@@ -220,7 +223,7 @@ describe("webAudio", () => {
     // After the load, a message goes at once; the messages of the worklet go to the listener.
     audio.send({ kind: "pause", id: 2 }, []);
     expect(node?.posted).toHaveLength(3);
-    const segment = { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true };
+    const segment = { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true, speed: 1 };
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listener reads only `data`
     for (const listener of node?.port.listeners ?? []) listener({ data: segment } as MessageEvent);
     expect(heard).toEqual([segment]);

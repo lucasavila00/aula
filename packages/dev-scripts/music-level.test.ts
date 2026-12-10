@@ -117,7 +117,7 @@ test(
     );
 
     using mixer = bed.mixer(timeline, 1, 3, 24_000);
-    const mixed = mixer.mix([{ at: 0, samples }]);
+    const mixed = mixer.mix([{ at: 0, samples }], 1);
     const peak = truePeak(mixed);
     console.log(`music-level: true peak ${peak.toFixed(2)} dBTP`);
 

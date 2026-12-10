@@ -88,6 +88,15 @@
 // defect: the player throws it, and the page shows the error screen (`stopped`). It never waits
 // for a build that does nothing.
 //
+// The speed (#1151): at speed `k` the video time goes `k` times faster than the real time. The
+// build mixes the sound of each chapter at the speed (the engine stretches it to `1 / k` of its
+// length with the same pitch: crates/aula-engine/src/stretch.rs), and the worklet plays it with a
+// clock that moves `k` video seconds in each second. The picture, the caption, the seek bar and the
+// clip read the position on that clock, so they follow it. The timeline, the narration and the
+// frames do not change. A change of the speed is one wait at the position, as the pick of a voice:
+// the sound at the old speed stops at once, and no part is ready until the build's state has the
+// new speed (`refresh`). Then playback goes on by the rule of every start.
+//
 // While the viewer wants playback, the page holds a screen wake lock (wake.ts, #931): the sound
 // plays with Web Audio and the picture on a canvas, so the system does not know that a video
 // plays, and it can dim or lock the screen.
@@ -169,6 +178,8 @@ export interface Clip {
   offset: number;
   /** True while the clock runs: the clip plays. Else it holds the frame at `offset`. */
   playing: boolean;
+  /** The speed of the clock (#1151): the clip plays this many times faster. */
+  speed: number;
 }
 
 /** The state of the player at one animation frame. */
@@ -235,6 +246,8 @@ interface Video {
   stems: Progress | null;
   /** The voice of the build's last state, or null before its first state. */
   voice: Voice | null;
+  /** The speed of the sound of the build's last state, or null before its first state. */
+  speed: number | null;
   /** The voice that the viewer picked while the build's state has another one (`Player.expect`),
    * else null. Until the build's state has it, no chapter is ready: they have the old voice. */
   expected: Voice | null;
@@ -248,14 +261,15 @@ interface Video {
   parts: Span[];
 }
 
-/** Makes the ready parts of `current` again, after a change of its timeline, its drawn chapters or
- * its pick of a voice: until the build's state has the picked voice, no part is ready. */
-const refresh = (current: Video): void => {
+/** Makes the ready parts of `current` again, after a change of its timeline, its drawn chapters,
+ * its pick of a voice or the speed: until the build's state has the picked voice and the speed
+ * `speed`, no part is ready. */
+const refresh = (current: Video, speed: number): void => {
   current.parts = readyParts(
     current.chapters,
     current.loaded.map((loaded) => loaded?.source),
     current.duration,
-    current.expected !== null,
+    current.expected !== null || current.speed !== speed,
   );
 };
 
@@ -284,6 +298,10 @@ export interface Player {
    * voice of the build, after a pick that stopped). Until the build's state has that voice, the
    * player waits at the position: the sound of the old voice stops at once. */
   expect(voice: Voice | null): void;
+  /** The video plays at `speed` from now (#1151), 1 at the start: the build mixes the sound at it.
+   * Until the build's state has that speed, the player waits at the position: the sound at the old
+   * speed stops at once. */
+  speed(speed: number): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null;
 }
@@ -342,11 +360,12 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
 const CLICKS: ReadonlySet<Event["type"]> = new Set(["choose", "play", "toggle", "seek", "chapter"]);
 
 /** A segment of the clock of the sound (worklet.ts): from audio time `time`, the position is `at`
- * (on the page's timeline), and it moves or it stops. */
+ * (on the page's timeline), and it moves `speed` video seconds in each second, or it stops. */
 interface Segment {
   time: number;
   at: number;
   moving: boolean;
+  speed: number;
 }
 
 export function createPlayer(capabilities: PlayerCapabilities, view: View): Player {
@@ -359,6 +378,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   let segments: Segment[] = [];
   /** The load of a voice that the page does now (`voice`). */
   let voiceLoad: VoiceLoad | null = null;
+  /** The speed of the player (`speed`). */
+  let speed = 1;
 
   /** The position of the sound at audio time `time`: from the last segment before it. Before the
    * first segment of the last command (on its way to the worklet), the position of the state. */
@@ -366,8 +387,11 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const at = state.kind === "idle" ? 0 : state.at;
     const segment = segments.findLast((s) => s.time <= time);
     if (!segment) return at;
-    return segment.at + (segment.moving ? time - segment.time : 0);
+    return segment.at + (segment.moving ? (time - segment.time) * segment.speed : 0);
   };
+
+  /** The speed of the clock at audio time `time`: of the last segment before it. */
+  const pace = (time: number): number => segments.findLast((s) => s.time <= time)?.speed ?? speed;
 
   /** The position now, in video seconds. */
   const position = (): number => positionOf(state, played(capabilities.audio.now()));
@@ -396,6 +420,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     sound.sync(
       current.chapters,
       current.loaded.map((loaded) => loaded?.source),
+      current.speed ?? speed,
       from,
       readyAt(current, from),
     );
@@ -458,7 +483,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (message.id !== command) return;
     const at = message.at + sound.offset(message.generation);
     if (message.kind === "segment") {
-      segments.push({ time: message.time, at, moving: message.moving });
+      segments.push({ time: message.time, at, moving: message.moving, speed: message.speed });
       // The page reads the position at the speaker, a little before now: keep a few segments.
       if (segments.length > 8) segments = segments.slice(-8);
       return;
@@ -478,8 +503,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (video) dispatch(video, event(facts(video)));
   };
 
-  /** Shows the frame of video second `now`, or nothing while its chapter is not drawn. */
-  const draw = (current: Video, now: number, running: boolean): string | null => {
+  /** Shows the frame of video second `now`, or nothing while its chapter is not drawn. A clip plays
+   * at `clipRate`: the speed of the clock. */
+  const draw = (current: Video, now: number, running: boolean, clipRate: number): string | null => {
     const index = chapterAt(current.chapters, now);
     const chapter = current.loaded[index];
     if (!chapter) {
@@ -501,6 +527,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
             background: embed.background,
             offset: seconds - embed.at / rate,
             playing: running,
+            speed: clipRate,
           }
         : null,
     );
@@ -532,8 +559,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
    * of the same state: a state that left the build before a seek does not count. */
   const stopped = (current: Video, build: BuildState): void => {
     if (state.kind !== "waiting" || build.building || build.errors.length > 0 || build.stems !== null) return;
-    // The state of the build has the old voice: its chapters are not ready yet.
-    if (current.expected !== null) return;
+    // The state of the build has the old voice or the old speed: its chapters are not ready yet.
+    if (current.expected !== null || build.speed !== speed) return;
     const chapter = current.chapters[build.place.chapter];
     if (!chapter) return;
     const end = current.chapters[build.place.chapter + 1]?.start ?? current.duration;
@@ -553,6 +580,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.duration = build.duration;
     current.stems = build.stems;
     current.voice = build.voice;
+    current.speed = build.speed;
     current.speeches = build.speeches;
     current.building = build.building;
     if (current.expected === build.voice) current.expected = null;
@@ -578,7 +606,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       const chapter = build.chapters[index];
       if (chapter !== current.loaded[index]?.source) take(current, index, chapter);
     }
-    refresh(current);
+    refresh(current, speed);
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
       current.error = missing ? "This video is not in the list." : "The video could not be built.";
@@ -604,6 +632,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         error: null,
         stems: null,
         voice: null,
+        speed: null,
         // A pick of a voice whose files still load goes on in the next video: its chapters with
         // the voice before the pick are not ready either.
         expected: pending,
@@ -647,8 +676,17 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (!video) return;
       const current = video;
       current.expected = voice === null || voice === current.voice ? null : voice;
-      refresh(current);
+      refresh(current, speed);
       dispatch(current, { type: "voice", facts: facts(current) });
+      sync(current);
+    },
+    speed: (value) => {
+      if (value === speed) return;
+      speed = value;
+      if (!video) return;
+      const current = video;
+      refresh(current, speed);
+      dispatch(current, { type: "speed", facts: facts(current) });
       sync(current);
     },
     tick: () => {
@@ -659,9 +697,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       dispatch(current, { type: "frame", facts: facts(current) });
       // The picture, the caption and the time follow the sound that the viewer hears: the audio
       // time at the speaker. They read it at each frame, so a late frame skips to it.
-      const now = positionOf(state, played(capabilities.audio.heard()));
+      const heard = capabilities.audio.heard();
+      const now = positionOf(state, played(heard));
       const show = shown(state, capabilities.audio.now());
-      const caption = draw(current, now, show.running);
+      const caption = draw(current, now, show.running, pace(heard));
       const part =
         current.building && current.error === null
           ? makingAt(current.chapters, current.parts, current.duration, now)

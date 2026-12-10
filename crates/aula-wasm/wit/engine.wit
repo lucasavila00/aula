@@ -1019,16 +1019,17 @@ interface music {
     /// samples per second. An error when it cannot resample to `rate`.
     silent: static func(length: u32, rate: u32) -> result<chapter-mix, diagnostic>;
     /// The audio of the chapter at the mixer's rate: its music (or silence), with each sound
-    /// added at its place. `at` and the samples of a sound are at the rate of the narration. It
-    /// is 2 seconds longer than the chapter when the music has a tail. An error when a sound ends
-    /// after the chapter.
-    mix: func(sounds: list<mix-sound>) -> result<list<f32>, diagnostic>;
-    /// The mix of `mix` in steps: `start` takes the sounds, each `step` resamples up to `samples`
-    /// output samples and gives how many (fewer when the mix is done), and `finish` gives the
-    /// audio. A started mix
-    /// that a new `start` replaces is dropped. The web app's worker takes its messages between
-    /// two steps.
-    start: func(sounds: list<mix-sound>) -> result<_, diagnostic>;
+    /// added at its place, stretched to `speed` with the same pitch (crates/aula-engine/src/
+    /// stretch.rs: 1 / speed as long; speed 1 is the audio as it is). `at` and the samples of a
+    /// sound are at the rate of the narration. At speed 1 it is 2 seconds longer than the chapter
+    /// when the music has a tail. An error when a sound ends after the chapter, or when the speed
+    /// is not above 0.
+    mix: func(sounds: list<mix-sound>, speed: f64) -> result<list<f32>, diagnostic>;
+    /// The mix of `mix` in steps: `start` takes the sounds and the speed, each `step` resamples
+    /// and stretches up to `samples` output samples and gives how many (fewer when the mix is
+    /// done), and `finish` gives the audio. A started mix that a new `start` replaces is dropped.
+    /// The web app's worker takes its messages between two steps.
+    start: func(sounds: list<mix-sound>, speed: f64) -> result<_, diagnostic>;
     step: func(samples: u32) -> result<u32, diagnostic>;
     finish: func() -> result<list<f32>, diagnostic>;
   }

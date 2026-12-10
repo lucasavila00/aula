@@ -15,6 +15,7 @@ pub mod narration;
 pub mod pace;
 pub mod resample;
 pub mod screen;
+pub mod stretch;
 pub mod text;
 pub mod trace;
 

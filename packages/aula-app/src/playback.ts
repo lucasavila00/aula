@@ -155,6 +155,8 @@ export type Event =
   /** The viewer picked another voice: the sound of the old voice stops, and a wanted playback
    * waits at the position for the new voice. */
   | { type: "voice"; facts: Facts }
+  /** The viewer picked another speed (#1151): the same, for the sound at the new speed. */
+  | { type: "speed"; facts: Facts }
   /** The sound came to the end of the ready part, video second `at`, while it plays: it is 0. */
   | { type: "stalled"; at: number; facts: Facts }
   /** An animation frame. */
@@ -284,6 +286,7 @@ function step(state: State, event: Event): State {
         return { kind: "held", at: position(state, played), asked: state.asked, sounded: sounded(state) };
       return state.kind === "playing" ? state : settle(stopAt(state, state.at), facts);
     case "voice":
+    case "speed":
       if (!wants(state)) return state;
       return settle(stopAt(state, position(state, played)), facts);
     case "built":

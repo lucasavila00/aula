@@ -28,7 +28,11 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
     switch (effect.kind) {
       case "keep":
         if (effect.setting === "captions") writeSetting(edge.settings, SETTINGS.captions, shown.captions);
+        else if (effect.setting === "speed") writeSetting(edge.settings, SETTINGS.speed, { speed: shown.speed });
         else writeSetting(edge.settings, SETTINGS.narrator, keptNarrator(shown));
+        return;
+      case "speed":
+        edge.useSpeed(shown.speed);
         return;
       case "focus":
         edge.focus(effect.target);
