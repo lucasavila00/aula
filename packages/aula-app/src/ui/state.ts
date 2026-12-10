@@ -21,8 +21,11 @@ import {
   viewer,
 } from "../settings.ts";
 
-/** The rows of the main panel of the settings menu that open a submenu. */
-type Row = "captions" | "words" | "speed" | "pauses" | "mix" | "mode";
+/** The rows of the settings menu that open the submenu of a setting. */
+type SettingRow = "captions" | "words" | "speed" | "pauses" | "mix" | "mode";
+
+/** The rows of the settings menu that open a submenu: a setting's, or the Advanced submenu (#1245). */
+type Row = SettingRow | "advanced";
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 export type Panel = "main" | Row;
@@ -146,7 +149,7 @@ type ModeId = `mode:${Mode}`;
 type SpeedId = `speed:${Speed}`;
 
 /** The item of a submenu that sets its setting to the video's value: "Use the video's value". */
-export type ResetId = `reset:${Row}`;
+export type ResetId = `reset:${SettingRow}`;
 
 /** A number field of the Pauses or the Music submenu (#1115): an input in the markup. */
 export type FieldId =
@@ -173,9 +176,11 @@ export type ItemId =
   | FieldId
   | ModeId;
 
-/** The items of each panel, in the order of the menu. */
+/** The items of each panel, in the order of the menu. The main panel has the rows that a viewer
+ * uses; the Advanced submenu has the others (#1245). Info is last. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions", "words", "speed", "pauses", "mix", "mode", "info"],
+  main: ["captions", "speed", "mode", "advanced", "info"],
+  advanced: ["back:advanced", "narrator", "words", "pauses", "mix"],
   captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
   words: ["back:words", "reset:words", "words:off", "words:on"],
   speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
@@ -275,6 +280,7 @@ const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
 /** The ids of the items, in the order of the menu. */
 export const ITEMS: readonly ItemId[] = [
   ...PANELS.main,
+  ...PANELS.advanced,
   ...PANELS.captions,
   ...PANELS.words,
   ...PANELS.speed,
@@ -515,7 +521,7 @@ export function banner({ video, answered, settings, runnable }: UiState): { reco
   return { recommended, picked: narrator.value };
 }
 
-/** True when the row `item` of the main panel shows: the Narrator row when the page runs 2 voices
+/** True when the row `item` of the menu shows: the Narrator row when the page runs 2 voices
  * or more, the Appearance row when the video does not force a mode. */
 export const rowShown = (state: UiState, item: ItemId): boolean =>
   (item !== "narrator" || state.runnable.length > 1) && (item !== "mode" || forcedMode(state) === null);
@@ -600,7 +606,7 @@ const first = (shown: readonly ItemId[]): ItemId | undefined => shown[0];
 const last = (shown: readonly ItemId[]): ItemId | undefined => shown.at(-1);
 
 /** The item of each submenu that gets the focus when it opens: its checked item (of "Show" for the
- * captions), or its first field. */
+ * captions), its first field, or the first row after Back (Advanced). */
 const FOCUS: Record<Row, (state: UiState) => ItemId> = {
   captions: (state) => (setting(state, "captions").on ? "show:on" : "show:off"),
   words: (state) => (setting(state, "captionWords") ? "words:on" : "words:off"),
@@ -608,21 +614,32 @@ const FOCUS: Record<Row, (state: UiState) => ItemId> = {
   pauses: () => "pause:paragraph",
   mix: () => "mix:level",
   mode: (state) => `mode:${setting(state, "mode")}`,
+  advanced: (state) => (rowShown(state, "narrator") ? "narrator" : "words"),
 };
 
 /** The submenu of the row `row`, with the focus on its item of `FOCUS`. */
 const submenu = (state: UiState, row: Row): Step => show(state, row, () => FOCUS[row](state));
 
-/** True when `item` is a row of the main panel with a submenu. */
-const isRow = (item: ItemId | null): item is Row =>
-  item === "captions" || item === "words" || item === "speed" || item === "pauses" || item === "mix" || item === "mode";
+/** The panel of the row of each submenu: Back and Left go to it. */
+const PARENT: Record<Row, Panel> = {
+  captions: "main",
+  speed: "main",
+  mode: "main",
+  advanced: "main",
+  words: "advanced",
+  pauses: "advanced",
+  mix: "advanced",
+};
 
-/** The main panel, with the focus on the row of the submenu `row`. */
-const back = (state: UiState, row: Row): Step => show(state, "main", () => row);
+/** True when `item` is a row with a submenu. */
+const isRow = (item: ItemId | null): item is Row => item !== null && item in PARENT;
+
+/** The panel of the row of the submenu `row`, with the focus on that row. */
+const back = (state: UiState, row: Row): Step => show(state, PARENT[row], () => row);
 
 /** The menu button rules of WAI-ARIA (APG) for a key in the open menu: Up, Down, Home and End move
  * the focus, and Up and Down wrap; Right on a row with a submenu opens it; Left goes back to
- * the main panel; Escape closes the menu and gives the focus back to the settings button; Tab
+ * the panel of the submenu's row; Escape closes the menu and gives the focus back to the settings button; Tab
  * closes it. `at` is the item with the focus. */
 function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
   if (!state.menu.open) return same(state);
@@ -653,7 +670,7 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
 }
 
 /** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices and the
- * Info row the Info dialog (the menu closes), the other rows open their submenus, "Back" goes back to the main panel, "Use the
+ * Info row the Info dialog (the menu closes), the other rows open their submenus, "Back" goes back to the panel of its row, "Use the
  * video's value" sets the setting of its submenu to the video's value, and the other items of a
  * submenu set the captions or the speed. A click in a number field changes nothing: its change
  * does (`field change`). */
@@ -673,6 +690,7 @@ function menuClick(state: UiState, item: ItemId): Step {
     case "pauses":
     case "mix":
     case "mode":
+    case "advanced":
       return submenu(state, item);
     case "back:captions":
       return back(state, "captions");
@@ -686,6 +704,8 @@ function menuClick(state: UiState, item: ItemId): Step {
       return back(state, "mix");
     case "back:mode":
       return back(state, "mode");
+    case "back:advanced":
+      return back(state, "advanced");
     case "reset:captions":
       return change(state, "captions", VIDEO);
     case "reset:words":

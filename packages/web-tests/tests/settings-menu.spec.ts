@@ -18,7 +18,7 @@ const WIDTHS = [
   { name: "a desktop width", viewport: { width: 1280, height: 800 } },
 ];
 
-/** The Narrator row of the open settings menu `menu`. */
+/** The Narrator row of the open Advanced submenu `menu`. */
 const narrator = (menu: Locator): Locator => menu.getByRole("menuitem", { name: /^Narrator/ });
 
 /** Waits for the splash to go: the player is ready. */
@@ -30,6 +30,15 @@ const ready = async (page: Page): Promise<void> => {
 const openMenu = async (page: Page): Promise<Locator> => {
   await press(page.getByRole("button", { name: "Settings" }));
   const menu = page.getByRole("menu", { name: "Settings" });
+  await expect(menu).toBeVisible();
+  return menu;
+};
+
+/** Opens the settings menu with a click, then its Advanced submenu (#1245): the Narrator row is
+ * there. */
+const openAdvanced = async (page: Page): Promise<Locator> => {
+  await (await openMenu(page)).getByRole("menuitem", { name: "Advanced" }).click();
+  const menu = page.getByRole("menu", { name: "Advanced" });
   await expect(menu).toBeVisible();
   return menu;
 };
@@ -47,12 +56,12 @@ const lines = (page: Page, selector: string): Promise<[string, boolean][]> =>
       }),
   );
 
-/** Checks that each row of the open settings menu is one line: its name and its value, with the
- * same height for each row. */
-const oneLine = async (page: Page, menu: Locator): Promise<void> => {
+/** Checks that each row of the panel `panel` of the open settings menu is one line: its name and
+ * its value, with the same height for each row. */
+const oneLine = async (page: Page, menu: Locator, panel: "main" | "advanced"): Promise<void> => {
   for (const [text, single] of await lines(
     page,
-    "#settings-menu [data-panel=main] .name, #settings-menu [data-panel=main] .value",
+    `#settings-menu [data-panel=${panel}] .name, #settings-menu [data-panel=${panel}] .value`,
   ))
     expect(single, `"${text}" is one line`).toBe(true);
   const heights = await menu
@@ -63,15 +72,17 @@ const oneLine = async (page: Page, menu: Locator): Promise<void> => {
   expect(new Set(heights).size).toBe(1);
 };
 
-/** At each width, each row of the settings menu is one line, with the value `value` in the
- * Narrator row. */
+/** At each width, each row of the settings menu and of its Advanced submenu is one line, with the
+ * value `value` in the Narrator row. */
 const eachWidth = async (page: Page, value: string): Promise<void> => {
   for (const { name, viewport } of WIDTHS) {
     await test.step(`at ${name}, each row of the settings menu is one line, with "${value}" in the Narrator row`, async () => {
       await page.setViewportSize(viewport);
-      const menu = await openMenu(page);
+      await oneLine(page, await openMenu(page), "main");
+      await page.keyboard.press("Escape");
+      const menu = await openAdvanced(page);
       await expect(narrator(menu).locator(".value")).toHaveText(value);
-      await oneLine(page, menu);
+      await oneLine(page, menu, "advanced");
       await page.keyboard.press("Escape");
     });
   }
@@ -92,7 +103,7 @@ test("each row of the settings menu is one line at each width, and a value too l
   // "Use recommended": "Auto · <name>".
   await eachWidth(page, "Auto · aula-voice");
   await test.step("the name of each voice in the dialog of the voices is one line; its description can wrap", async () => {
-    const menu = await openMenu(page);
+    const menu = await openAdvanced(page);
     await narrator(menu).click();
     await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
     for (const [text, single] of await lines(page, ".voices .voice-name"))
@@ -103,7 +114,7 @@ test("each row of the settings menu is one line at each width, and a value too l
   await test.step("a value too long for its row ends with an ellipsis, and the name of the row has its full text", async () => {
     // A menu narrower than its rows: the value of the Narrator row does not fit.
     await page.addStyleTag({ content: ".settings-menu { max-width: 150px !important; min-width: 0 !important; }" });
-    const menu = await openMenu(page);
+    const menu = await openAdvanced(page);
     const row = narrator(menu);
     const value = row.locator(".value");
     await expect(value).toHaveText("Auto · aula-voice");
@@ -114,7 +125,7 @@ test("each row of the settings menu is one line at each width, and a value too l
       })),
     ).toEqual({ cut: true, overflow: "ellipsis" });
     await expect(row).toHaveAccessibleName("Narrator: Auto · aula-voice");
-    await oneLine(page, menu);
+    await oneLine(page, menu, "advanced");
   });
   // A kept voice: its name.
   await page.evaluate(() => localStorage.setItem("aula.narrator", '{"_tag":"picked","narrator":"phonon/elodie-rose"}'));

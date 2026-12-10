@@ -419,7 +419,7 @@ test("the banner: 'Keep' hides it and keeps the setting; a new page shows it aga
 /** The fake edge of a `Page` on the store `settings`. */
 const pageOn = (settings: SettingStore): Page => new Page(document, fakeEdge(settings).outside);
 
-test("the keys: the menu opens on the Narrator row; it opens the dialog on the voice of the setting; Escape gives the focus back", () => {
+test("the keys: the Advanced submenu opens on the Narrator row; it opens the dialog on the voice of the setting; Escape gives the focus back", () => {
   const store = memory();
   const page = pageOn(store);
   page.send({
@@ -428,8 +428,9 @@ test("the keys: the menu opens on the Narrator row; it opens the dialog on the v
     runnable: allVoices,
   });
   page.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
-  // Enter on the settings button is a click on it.
+  // Enter on the settings button is a click on it; Enter on the Advanced row opens its submenu.
   page.settings.click();
+  document.body.querySelector<HTMLElement>("[data-open=advanced]")?.click();
   const row = document.body.querySelector<HTMLElement>("[data-open=narrator]");
   expect(document.activeElement).toBe(row);
   expect(row?.getAttribute("aria-label")).toBe("Narrator: Auto · Maeve");
@@ -518,8 +519,6 @@ test("the keyboard alone opens the settings menu, turns the captions off there a
   // Enter on a button is a click: the menu opens on its first row.
   settingsButton().click();
   expect(settingsButton().getAttribute("aria-expanded")).toBe("true");
-  expect(focused()).toBe("narrator");
-  press("ArrowDown");
   expect(focused()).toBe("captions");
   expect(menuItem("captions").getAttribute("aria-haspopup")).toBe("menu");
   menuItem("captions").click();
@@ -538,19 +537,42 @@ test("the keyboard alone opens the settings menu, turns the captions off there a
   expect(button().getAttribute("aria-pressed")).toBe("false");
 });
 
-test("Left goes back to the Captions row; Up on the settings button opens the menu on its last row; a click out of the menu closes it", () => {
+/** The name of the settings menu: the name of the panel that shows. */
+const menuName = (): string | null | undefined =>
+  document.body.querySelector(".settings-menu")?.getAttribute("aria-label");
+/** True when the panel `name` of the settings menu is hidden. */
+const panelHidden = (name: string): boolean | undefined =>
+  document.body.querySelector<HTMLElement>(`[data-panel=${name}]`)?.hidden;
+
+test("Left goes back to the row of the submenu; Up on the settings button opens the menu on its last row; a click out of the menu closes it", () => {
   const ui = open(fakeEdge(memory()));
   settingsButton().focus();
   press("ArrowUp");
   expect(focused()).toBe("info");
   press("ArrowUp");
+  expect(focused()).toBe("advanced");
+  // Right on Advanced: its submenu, on its first row; the rows that most viewers do not use are here.
+  press("ArrowRight");
+  expect(menuName()).toBe("Advanced");
+  expect([panelHidden("main"), panelHidden("advanced")]).toEqual([true, false]);
+  expect(focused()).toBe("narrator");
+  press("ArrowDown");
+  expect(focused()).toBe("words");
+  press("ArrowRight");
+  expect(menuName()).toBe("Spoken word");
+  expect(focused()).toBe("words:off");
+  // Left: back to Advanced, on the Spoken word row; Left again: back to the main panel, on Advanced.
+  press("ArrowLeft");
+  expect(menuName()).toBe("Advanced");
+  expect(focused()).toBe("words");
+  press("ArrowLeft");
+  expect(menuName()).toBe("Settings");
+  expect([panelHidden("main"), panelHidden("advanced")]).toEqual([false, true]);
+  expect(focused()).toBe("advanced");
+  press("ArrowUp");
   expect(focused()).toBe("mode");
   press("ArrowUp");
-  expect(focused()).toBe("mix");
-  press("ArrowUp");
-  press("ArrowUp");
-  press("ArrowUp");
-  expect(focused()).toBe("words");
+  expect(focused()).toBe("speed");
   press("ArrowUp");
   expect(focused()).toBe("captions");
   press("ArrowRight");
@@ -568,6 +590,7 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
   open(fakeEdge(store), TWO);
   settingsButton().click();
+  menuItem("advanced").click();
   menuItem("narrator").click();
   expect(document.body.querySelector("dialog")?.open).toBe(true);
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
@@ -737,6 +760,7 @@ test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value 
   expect(row.querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
   expect(row.getAttribute("data-choice")).toBe("video");
   settingsButton().click();
+  menuItem("advanced").click();
   row.click();
   expect(focused()).toBe("pause:paragraph");
   const field = menuItem("pause:sentence");
@@ -769,6 +793,7 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   const row = menuItem("mix");
   expect(row.querySelector(".value")?.textContent).toBe("Auto · Level -12.6 dB");
   settingsButton().click();
+  menuItem("advanced").click();
   row.click();
   const level = menuItem("mix:level");
   const bass = menuItem("mix:bass");
@@ -782,6 +807,7 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   const again = open(fakeEdge(store));
   expect(setting(again.state, "mix")).toEqual(mix);
   settingsButton().click();
+  menuItem("advanced").click();
   menuItem("mix").click();
   expect(menuItem("mix:bass")).toHaveProperty("value", "-9");
   menuItem("reset:mix").click();

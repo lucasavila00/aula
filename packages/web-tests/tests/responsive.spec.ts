@@ -225,28 +225,38 @@ async function controlsOverPicture(page: Page, touch: boolean): Promise<void> {
   }
 }
 
-/** Opens the settings menu and then the voice dialog with `press`, gives their boxes, and closes
- * the dialog (the menu closes when the dialog opens). Each row of the menu can be reached: it shows
- * inside the menu, after a scroll of the menu when it is higher than its room. */
-async function menus(page: Page, press: (target: Locator) => Promise<void>): Promise<{ menu: Box; dialog: Box }> {
-  await press(page.getByRole("button", { name: "Settings" }));
-  const menu = page.getByRole("menu", { name: "Settings" });
+/** Checks that each row of the open menu `menu` can be reached: it shows inside the menu, after a
+ * scroll of the menu when it is higher than its room. Gives the box of the menu. */
+async function rowsInside(menu: Locator): Promise<Box> {
   await expect(menu).toBeVisible();
   const sheet = await box(menu);
-  // A menu higher than its room scrolls: each row comes into view inside the sheet.
   for (const row of await menu.getByRole("menuitem").all()) {
     await row.scrollIntoViewIfNeeded();
     expect(inside(await box(row), sheet), `${row.toString()} is inside the menu`).toBe(true);
   }
+  return sheet;
+}
+
+/** Opens the settings menu, its Advanced submenu and then the voice dialog with `press`, gives the
+ * boxes of the menu and of the dialog, and closes the dialog (the menu closes when the dialog
+ * opens). Each row of the menu and of the Advanced submenu can be reached. */
+async function menus(page: Page, press: (target: Locator) => Promise<void>): Promise<{ menu: Box; dialog: Box }> {
+  await press(page.getByRole("button", { name: "Settings" }));
+  const main = page.getByRole("menu", { name: "Settings" });
+  const sheet = await rowsInside(main);
   await noScroll(page, "with the menu open");
-  await press(menu.getByRole("menuitem", { name: /^Narrator/ }));
+  await press(main.getByRole("menuitem", { name: "Advanced" }));
+  const advanced = page.getByRole("menu", { name: "Advanced" });
+  await rowsInside(advanced);
+  await noScroll(page, "with the Advanced submenu open");
+  await press(advanced.getByRole("menuitem", { name: /^Narrator/ }));
   const dialog = page.getByRole("dialog", { name: "Narrator" });
   await expect(dialog).toBeVisible();
   const covered = await box(dialog);
   await noScroll(page, "with the voice dialog open");
   await press(dialog.getByRole("button", { name: "Close" }));
   await expect(dialog).toBeHidden();
-  await expect(menu).toBeHidden();
+  await expect(page.locator("#settings-menu")).toBeHidden();
   return { menu: sheet, dialog: covered };
 }
 
