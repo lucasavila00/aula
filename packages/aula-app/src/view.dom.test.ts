@@ -197,6 +197,42 @@ test("the chapters: a row for each, with its start, its title and its length, a 
   expect(clicked).toEqual([20]);
 });
 
+test("the transcript: a row for each caption block with its start and text, the block at the position is the current one, and a click gives its start", () => {
+  const clicked: number[] = [];
+  page.onChapter = (start) => clicked.push(start);
+  const blocks = [
+    { start: 0, end: 1.5, text: "The title." },
+    { start: 2, end: 4, text: "First line\nsecond line." },
+    { start: 64, end: 66, text: "Later." },
+  ];
+  page.transcript(blocks);
+  const rows = [...page.transcriptList.querySelectorAll("button")];
+  expect(rows.map((row) => row.textContent)).toEqual(["0:00The title.", "0:02First line second line.", "1:04Later."]);
+  expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+    "0:00 The title.",
+    "0:02 First line second line.",
+    "1:04 Later.",
+  ]);
+  const current = (): number[] =>
+    [...page.transcriptList.querySelectorAll("button")].flatMap((row, index) =>
+      row.getAttribute("aria-current") === "true" ? [index] : [],
+    );
+  page.render(moment({ now: 3, duration: 70 }));
+  expect(current()).toEqual([1]);
+  // Between two blocks no caption shows, and no row is current.
+  page.render(moment({ now: 1.8, duration: 70 }));
+  expect(current()).toEqual([]);
+  page.render(moment({ now: 65, duration: 70 }));
+  expect(current()).toEqual([2]);
+  // The same blocks again keep their rows and the current one.
+  page.transcript(blocks.map((b) => ({ ...b })));
+  expect(current()).toEqual([2]);
+  page.transcriptList.querySelectorAll("button")[1]?.click();
+  expect(clicked).toEqual([2]);
+  page.clear();
+  expect(page.transcriptList.children).toHaveLength(0);
+});
+
 test("clear empties the stage, the chapters and the indicator of the video before", () => {
   page.chapters(CHAPTERS, 40);
   page.render(waiting({ kind: "draw", chapter: 2 }, 2));

@@ -352,14 +352,16 @@ test("the center buttons work once a video is chosen; the full screen button sho
 
 test("the head of a panel says if its list shows, and the panel folds", () => {
   const writes = new Writes();
-  const head = (list: "chapters" | "videos") => dom.lists.get(list);
+  const head = (list: "chapters" | "transcript" | "videos") => dom.lists.get(list);
   render(dom, start(), writes);
   expect(head("chapters")?.toggle.getAttribute("aria-expanded")).toBe("true");
   expect(head("chapters")?.panel.getAttribute("data-open")).toBe("true");
+  expect(head("transcript")?.panel.getAttribute("data-open")).toBe("false");
   expect(head("videos")?.toggle.getAttribute("aria-expanded")).toBe("false");
   expect(head("videos")?.panel.getAttribute("data-open")).toBe("false");
-  render(dom, state({ panels: { chapters: false, videos: true } }), writes);
+  render(dom, state({ panels: { chapters: false, transcript: true, videos: true } }), writes);
   expect(head("chapters")?.panel.getAttribute("data-open")).toBe("false");
+  expect(head("transcript")?.toggle.getAttribute("aria-expanded")).toBe("true");
   expect(head("videos")?.toggle.getAttribute("aria-expanded")).toBe("true");
 });
 

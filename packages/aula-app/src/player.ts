@@ -113,7 +113,7 @@ import type { Voice } from "@beff/aula-core";
 import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-video";
+import type { BuildCapability, BuildState, BuiltChapter, Place, Subtitle, TimelineChapter } from "@beff/aula-video";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
@@ -163,6 +163,8 @@ export interface View {
   build(state: "running" | "failed" | "done"): void;
   /** Shows the active caption text, or hides it (null). */
   caption(text: string | null): void;
+  /** Lists the caption blocks of the drawn chapters, in video seconds, in order (the transcript). */
+  transcript(blocks: readonly Subtitle[]): void;
 }
 
 /** The clip of an `embed` row that the page shows at one animation frame. */
@@ -231,6 +233,14 @@ const captionAt = (chapter: Loaded, seconds: number): string | null => {
   const hit = chapter.source.captions.find((c) => c.start <= seconds && seconds < c.end);
   return hit?.text ?? null;
 };
+
+/** The caption blocks of the drawn chapters of `current`, in video seconds: the transcript. A
+ * chapter that is not drawn has none. */
+const transcriptOf = (current: Video): Subtitle[] =>
+  current.loaded.flatMap((chapter, index) => {
+    const start = current.chapters[index]?.start ?? 0;
+    return (chapter?.source.captions ?? []).map((c) => ({ ...c, start: c.start + start, end: c.end + start }));
+  });
 
 /** The video being watched: its name, the build's timeline and, per drawn chapter (by index), its
  * picture and its sounds. */
@@ -609,6 +619,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       const chapter = build.chapters[index];
       if (chapter !== current.loaded[index]?.source) take(current, index, chapter);
     }
+    view.transcript(transcriptOf(current));
     refresh(current, speed);
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);

@@ -108,7 +108,7 @@ test("the start state: the menu closed, the captions on at medium size, the spee
       dragging: false,
       focused: false,
     },
-    panels: { chapters: true, videos: false },
+    panels: { chapters: true, transcript: false, videos: false },
     canFullscreen: false,
     chosen: false,
   });
@@ -722,9 +722,10 @@ test("the heads of the panels fold and open their lists: Chapters starts open, V
     { type: "panel click", panel: "chapters" },
     { type: "panel click", panel: "videos" },
   );
-  expect(state.panels).toEqual({ chapters: false, videos: true });
+  expect(state.panels).toEqual({ chapters: false, transcript: false, videos: true });
   expect(reduce(state, { type: "panel click", panel: "videos" }).state.panels).toEqual({
     chapters: false,
+    transcript: false,
     videos: false,
   });
 });
