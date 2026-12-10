@@ -26,6 +26,9 @@
               sessionStorage.removeItem(FLAG);
             } else if (sessionStorage.getItem(FLAG) === null) {
               sessionStorage.setItem(FLAG, "1");
+              // RELOAD_MARK of aula-app: the errors of the work that the reload stops are not
+              // crashes, so they show no error screen (#1149).
+              document.documentElement.setAttribute("data-aula-reload", "");
               location.reload();
             }
           })

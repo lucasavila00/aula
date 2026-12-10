@@ -100,6 +100,80 @@ test("on a host with no isolation headers, the page is isolated after one load a
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 });
 
+/** The key of `sessionStorage` where the init script of `crashScreens` writes the message of each
+ * error screen. */
+const CRASHES = "aula-test-crash-screens";
+
+/** Writes the message of each error screen of `page` in `sessionStorage`, which keeps it over the
+ * load again, and gives the messages. The error screen of a page that loads again shows only until
+ * the new page comes. */
+async function crashScreens(page: Page): Promise<() => Promise<string | null>> {
+  await page.addInitScript((key) => {
+    new MutationObserver(() => {
+      const screen = document.querySelector<HTMLElement>(".crash:not([data-test-seen])");
+      if (screen === null) return;
+      screen.dataset["testSeen"] = "";
+      const message = screen.querySelector(".message")?.textContent ?? "";
+      sessionStorage.setItem(key, `${sessionStorage.getItem(key) ?? ""}${message}\n`);
+    }).observe(document, { childList: true, subtree: true });
+  }, CRASHES);
+  return () => page.evaluate((key) => sessionStorage.getItem(key), CRASHES);
+}
+
+test("the load again of the first visit shows no error screen, also when it stops a fetch of the app (#1149)", async ({
+  page,
+}) => {
+  const crashes = await crashScreens(page);
+  // On the first load, the reload of the worker waits until the app fetches bundle.json, and then
+  // comes at once after the fetch starts: the reload stops it. Firefox and WebKit fail the fetch
+  // at once, while the page still shows, and the app gets the error.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("aula-isolation-reload") !== null) return;
+    let reload: (() => void) | undefined;
+    const change = Promise.withResolvers<void>();
+    const container = navigator.serviceWorker;
+    const add = container.addEventListener.bind(container);
+    container.addEventListener = (
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ): void => {
+      if (type !== "controllerchange" || typeof listener !== "function") {
+        add(type, listener, options);
+        return;
+      }
+      reload = () => {
+        listener.call(container, new Event(type));
+      };
+      add(
+        type,
+        () => {
+          change.resolve();
+        },
+        options,
+      );
+    };
+    const original = window.fetch.bind(window);
+    window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
+      if (!url.endsWith("/bundle.json")) return original(input, init);
+      return change.promise.then(() => {
+        const answer = original(input, init);
+        if (reload === undefined) throw new Error("the page has no listener of controllerchange");
+        reload();
+        return answer;
+      });
+    };
+  });
+  const documents = loads(page);
+  await page.goto("first-video/");
+  await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
+  await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
+  expect(documents.count).toBe(2);
+  expect(await crashes()).toBeNull();
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
 test("with service workers blocked, the page is not isolated, loads one time, downloads the weight file, and plays", async ({
   browser,
   baseURL,

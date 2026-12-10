@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  RELOAD_MARK,
   registerIsolation,
   type IsolationContainer,
   type IsolationPage,
@@ -47,6 +48,7 @@ class FakeContainer implements IsolationContainer {
 function fakePage(container: FakeContainer | undefined, options: { isolated?: boolean; frame?: boolean } = {}) {
   const storage = new Map<string, string>();
   const done = { reloads: 0, downloads: 0 };
+  const attributes = new Map<string, string>();
   const self = {};
   const page: IsolationPage = {
     crossOriginIsolated: options.isolated === true,
@@ -60,7 +62,14 @@ function fakePage(container: FakeContainer | undefined, options: { isolated?: bo
         storage.set(key, value);
       },
     },
-    document: { baseURI: "https://example.org/videos/next-steps/" },
+    document: {
+      baseURI: "https://example.org/videos/next-steps/",
+      documentElement: {
+        setAttribute: (name, value) => {
+          attributes.set(name, value);
+        },
+      },
+    },
     location: {
       reload: () => {
         done.reloads += 1;
@@ -70,7 +79,7 @@ function fakePage(container: FakeContainer | undefined, options: { isolated?: bo
   const download = (): void => {
     done.downloads += 1;
   };
-  return { page, done, download, storage };
+  return { page, done, download, storage, attributes };
 }
 
 /** Lets the promise callbacks of the page run. */
@@ -101,14 +110,17 @@ test("a page with no service workers, or in a frame, downloads at once and never
 test("a first visit registers the worker at the site root, does not download, and loads again when the worker controls it", async () => {
   const worker = new FakeWorker();
   const container = new FakeContainer({ installing: worker, waiting: null });
-  const { page, done, download, storage } = fakePage(container);
+  const { page, done, download, storage, attributes } = fakePage(container);
   registerIsolation(page, download);
   await settled();
   expect(container.registered).toEqual(["https://example.org/videos/next-steps/isolation.js"]);
+  expect(attributes.has(RELOAD_MARK)).toBe(false);
   container.control();
   worker.move("activated");
   expect(done).toEqual({ reloads: 1, downloads: 0 });
   expect(storage.get("aula-isolation-reload")).toBe("1");
+  // The errors of the work that the reload stops show no error screen (#1149).
+  expect(attributes.has(RELOAD_MARK)).toBe(true);
 });
 
 test("after one load again, the page never loads again: it downloads, isolated or not", () => {
