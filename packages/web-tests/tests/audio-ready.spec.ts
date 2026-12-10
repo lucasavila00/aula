@@ -1,5 +1,5 @@
 import { MUSIC_HOST, MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
-import { expect, test } from "../test.ts";
+import { expect, test, videosTab } from "../test.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -30,6 +30,7 @@ test("a video does not play before the stems of its music are loaded; the indica
     },
   );
   await page.goto("/");
+  await videosTab(page);
   const video = page.getByRole("list", { name: "Videos" }).getByRole("button", { name: "From Request to Video" });
   await expect(video).toBeVisible({ timeout: 60_000 });
   await video.click();

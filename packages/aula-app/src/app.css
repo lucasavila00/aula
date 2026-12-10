@@ -76,33 +76,25 @@
     outline-color: var(--aula-focus);
   }
 
-  /* The page (#1039): no header (#1204); main has the player, then the side column with the title
-   * of the site, the title block, the error and the Transcript, Chapters and Videos panels. Only
+  /* The page (#1039, #1202, #1204): no header; each layout has four parts in this order: the
+   * player, the title block (and the error), the tab bar, and the panel of the selected tab. Only
    * the layout changes with the width:
    * - narrow (< 600 px): one column, edge to edge; the player sticks to the top in portrait;
    * - medium (600 px to 1099 px): one column, centered, as wide as the player;
    * - wide (1100 px or more): the player alone in its column, as high as the viewport, and a side
-   *   column of 360 px with the title of the site, the title block and the panels;
+   *   column of 360 px, as high as the viewport, with the other parts;
    * - short (landscape, 500 px high or less): the player fills the viewport, on top of the layout
    *   of the width.
-   * The page scrolls as one document; the side column of the wide layout and the transcript have
-   * their own scroll. The player takes all the height that it can: `--aula-ratio` (view.ts: the
-   * size of the scene) gives its width. */
+   * The panel is the one box with its own scroll: it fills the height that is left, 240 px or
+   * more, so the page scrolls only when the viewport is too short for that. The player takes all
+   * the height that it can: `--aula-ratio` (view.ts: the size of the scene) gives its width. */
   main {
     --aula-ratio: 16 / 9;
     --aula-column: min(100% - 48px, (100dvh - var(--aula-space-4)) * var(--aula-ratio));
-  }
-  /* The title of the site: at the top of the side column in the wide layout; in the narrow and
-   * medium layouts it names the Videos panel (view.ts). */
-  .site-title {
-    display: none;
-    margin: 0;
-    padding: var(--aula-space-2) var(--aula-space-3);
-    overflow: hidden;
-    font-size: 1rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 100dvh;
   }
   main > :not(.player) {
     box-sizing: border-box;
@@ -136,7 +128,8 @@
       min-height: 100dvh;
       padding-top: 0;
     }
-    /* The player alone in its column, centred, with the page around it. */
+    /* The player alone in its column, centred, with the page around it. The page does not
+     * scroll: only the panel does. */
     main > .player {
       grid-column: 1;
       grid-row: 1;
@@ -148,9 +141,9 @@
       position: sticky;
       top: 0;
       width: auto;
-      max-height: 100dvh;
+      height: 100dvh;
       box-sizing: border-box;
-      overflow-y: auto;
+      overflow: hidden;
       padding: var(--aula-space-2) calc(var(--aula-space-2) + var(--aula-inset-right)) var(--aula-space-4)
         var(--aula-space-2);
       margin: 0;
@@ -158,9 +151,6 @@
     }
   }
   @media (width >= 1100px) {
-    .site-title {
-      display: block;
-    }
     .side .title-block {
       padding: 0 var(--aula-space-3);
     }
@@ -180,69 +170,66 @@
   .video-meta:empty {
     display: none;
   }
-  /* A panel: a head with its name and a count, and its list. In the narrow and medium layouts the
-   * head is a button that folds the list; in the wide layout both lists show, and the head is
-   * text. */
+  /* The side column: the title block, the tab bar and the panel of the selected tab, which fills
+   * the height that is left. */
   .side {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
     margin-top: var(--aula-space-2);
   }
-  .panel-head {
+  /* The tab bar (the WAI-ARIA tabs pattern): three tabs of equal width, a line in the accent color
+   * under the selected tab. */
+  .tabs {
     display: flex;
-    align-items: center;
+    margin-top: var(--aula-space-2);
+    border-bottom: 1px solid var(--aula-page-line);
+  }
+  .tabs [role="tab"] {
+    flex: 1 1 0;
+    min-width: 0;
     min-height: var(--aula-control);
-    margin: var(--aula-space-2) 0 0;
+    padding: 0 var(--aula-space-2);
+    border: 0;
+    border-radius: var(--aula-radius-m) var(--aula-radius-m) 0 0;
+    background: none;
     color: var(--aula-page-fg-2);
+    font: inherit;
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-  .panel-name {
-    display: none;
-    padding: 0 var(--aula-space-3);
-  }
-  .panel-toggle {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    min-height: var(--aula-control);
-    padding: 0 var(--aula-space-3);
-    border: 0;
-    border-radius: var(--aula-radius-m);
-    background: none;
-    color: inherit;
-    font: inherit;
-    letter-spacing: inherit;
-    text-align: left;
-    text-transform: inherit;
     cursor: pointer;
   }
-  /* The fold mark: down when the list shows, right when it is folded. */
-  .panel-toggle::after {
-    content: "";
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-left: auto;
-    border-right: 2px solid;
-    border-bottom: 2px solid;
-    transform: rotate(45deg);
+  .tabs [role="tab"][aria-selected="true"] {
+    color: var(--aula-accent);
+    box-shadow: inset 0 -2px 0 var(--aula-accent);
   }
-  .panel-toggle[aria-expanded="false"]::after {
-    transform: rotate(-45deg);
+  .tabs [role="tab"]:focus-visible {
+    outline-offset: -2px;
   }
-  .panel[data-open="false"] > :not(.panel-head) {
+  /* The panel: the one box with its own scroll. */
+  .side [role="tabpanel"] {
+    flex: 1 1 0;
+    min-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: calc(var(--aula-space-2) + var(--aula-inset-bottom));
+  }
+  .side [role="tabpanel"]:focus-visible {
+    outline-offset: -2px;
+  }
+  /* The title of the site: the heading of the Videos panel, the name of the list. */
+  .site-title {
+    margin: var(--aula-space-3) var(--aula-space-3) var(--aula-space-1);
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .site-title:empty {
     display: none;
-  }
-  @media (width >= 1100px) {
-    .panel-name {
-      display: block;
-    }
-    .panel-toggle {
-      display: none;
-    }
-    .panel[data-open="false"] > :not(.panel-head) {
-      display: block;
-    }
   }
   /* The lists: an ordered list each, with no markers: the rows write their own numbers. */
   .side ol {
@@ -323,7 +310,7 @@
   }
   @media (hover: hover) {
     .row:hover,
-    .panel-toggle:hover {
+    .tabs [role="tab"]:hover {
       background: var(--aula-page-hover);
     }
     .row[aria-current="true"]:hover {
@@ -1296,21 +1283,10 @@
   .chapters .at {
     color: var(--aula-accent);
   }
-  /* The transcript (#1202): text in a box of its own height, with its own scroll, so the page
-   * never moves for it. For each drawn chapter its heading, then its caption blocks as running
+  /* The transcript (#1202): for each drawn chapter its heading, then its caption blocks as running
    * text: each block starts with its time, a small button in the accent color. */
-  .transcript {
-    position: relative;
-    height: min(46dvh, 420px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 0 var(--aula-space-2) calc(var(--aula-space-6) * 2);
-    border-top: 1px solid var(--aula-page-line);
-  }
-  @media (width < 600px) {
-    .transcript {
-      height: min(52dvh, 460px);
-    }
+  .side .transcript {
+    padding: 0 var(--aula-space-2) calc(var(--aula-space-6) * 2 + var(--aula-inset-bottom));
   }
   .side .transcript h3 {
     margin: var(--aula-space-4) 0 6px;

@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import type { Page, Route } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
@@ -112,8 +112,10 @@ test("one click plays; a seek into an unbuilt chapter builds and plays it", asyn
   weightsHeld.resolve();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
   // The first picture shows; the rest of the video is not narrated yet, and the seek comes first.
+  await videosTab(page);
   await page.locator("nav ol button", { hasText: title }).first().click();
   // The chapters show at once, with estimated times; seek into the last one.
+  await chaptersTab(page);
   await expect(chapters()).not.toHaveCount(0);
   const target = (await chapters().count()) - 1;
   expect(target).toBeGreaterThan(0);

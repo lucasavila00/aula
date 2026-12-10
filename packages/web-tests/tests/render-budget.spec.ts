@@ -1,4 +1,4 @@
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -47,11 +47,13 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   test.setTimeout(4 * 60_000);
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
   await page.goto("/");
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.locator(".controls .captions")).toHaveAttribute("aria-pressed", "true");
   // Chapter 1, with its words: a caption shows.
+  await chaptersTab(page);
   await main.locator(".chapters button").nth(1).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.locator("main .caption")).toBeVisible({ timeout: 60_000 });

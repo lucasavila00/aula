@@ -1,8 +1,8 @@
 // The page's markup, the same in `aula web` and on a site (#1039). `main` has the player, then the
-// side column: the title of the site (shown in the wide layout; in the narrow and medium layouts it
-// heads the Videos panel, #1204), the title block of the chosen video, the errors, and the panels:
-// Transcript (the caption blocks of the drawn chapters as text, under the heading of each chapter,
-// #1202), Chapters and Videos. app.css lays them out for each width.
+// side column (#1202): the title block of the chosen video, the errors, the tab list (Chapters,
+// Transcript, Videos) and the panel of each tab. The Transcript panel has the caption blocks of the
+// drawn chapters as text, under the heading of each chapter; the Videos panel has the title of the
+// site as its heading. app.css lays them out for each width.
 //
 // The player is the banner of a picked voice that is not the voice that the video recommends
 // (#1038), then the picture with the controls over it: the stage (with the loading indicator,
@@ -196,34 +196,28 @@ export const MARKUP = `
         <button class="next" hidden></button>
       </div>
       <aside class="side">
-        <p class="site-title"></p>
         <div class="title-block">
           <h1 class="video-title"></h1>
           <p class="video-meta"></p>
         </div>
         <div class="error" role="alert" hidden></div>
-        <section class="panel" data-list="transcript" data-open="true" aria-labelledby="transcript-name">
-          <h2 class="panel-head">
-            <span class="panel-name" id="transcript-name">Transcript</span><button type="button" class="panel-toggle" aria-expanded="true" aria-controls="transcript-text">Transcript</button>
-          </h2>
-          <div class="transcript" id="transcript-text" role="region" aria-label="Transcript text" tabindex="0"></div>
-        </section>
-        <section class="panel" data-list="chapters" data-open="true" aria-labelledby="chapters-name">
-          <h2 class="panel-head">
-            <span class="panel-name" id="chapters-name">Chapters</span><button type="button" class="panel-toggle" aria-expanded="true" aria-controls="chapter-list">Chapters</button>
-          </h2>
-          <ol class="chapters" id="chapter-list" aria-label="Chapters"></ol>
-        </section>
-        <nav class="panel" data-list="videos" data-open="false" aria-labelledby="videos-name">
-          <h2 class="panel-head">
-            <span class="panel-name" id="videos-name">Videos</span><button type="button" class="panel-toggle" aria-expanded="false" aria-controls="video-list">Videos</button>
-          </h2>
-          <div class="panel-body" id="video-list">
+        <div class="tabs" role="tablist" aria-label="Lists">
+          <button type="button" role="tab" id="tab-chapters" data-tab="chapters" aria-controls="panel-chapters" aria-selected="true" tabindex="0">Chapters</button>
+          <button type="button" role="tab" id="tab-transcript" data-tab="transcript" aria-controls="panel-transcript" aria-selected="false" tabindex="-1">Transcript</button>
+          <button type="button" role="tab" id="tab-videos" data-tab="videos" aria-controls="panel-videos" aria-selected="false" tabindex="-1">Videos</button>
+        </div>
+        <div class="panel" role="tabpanel" id="panel-chapters" aria-labelledby="tab-chapters" tabindex="0">
+          <ol class="chapters" aria-label="Chapters"></ol>
+        </div>
+        <div class="panel transcript" role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" tabindex="0" hidden></div>
+        <div class="panel" role="tabpanel" id="panel-videos" aria-labelledby="tab-videos" tabindex="0" hidden>
+          <nav aria-labelledby="site-title">
+            <h2 class="site-title" id="site-title"></h2>
             <p class="loading muted" role="status" aria-live="polite" hidden>Loading videos…</p>
             <p class="empty muted" hidden>No videos yet.</p>
             <ol aria-label="Videos"></ol>
-          </div>
-        </nav>
+          </nav>
+        </div>
       </aside>
     </main>
 `;

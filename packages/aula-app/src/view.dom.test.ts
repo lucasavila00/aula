@@ -354,16 +354,40 @@ test("clear empties the stage, the chapters and the indicator of the video befor
   expect(page.alert.hidden).toBe(true);
 });
 
+/** The tab of `name`. */
+const tab = (name: string): HTMLElement => {
+  const found = [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((one) => one.textContent === name);
+  if (!found) throw new Error(`the page has no tab ${name}`);
+  return found;
+};
+
+/** The names of the tabs that show, and the name of the selected one. */
+const tabs = (): { shown: string[]; selected: string | undefined } => {
+  const all = [...document.querySelectorAll<HTMLElement>("[role=tab]")];
+  return {
+    shown: all.filter((one) => !one.hidden).map((one) => one.textContent),
+    selected: all.find((one) => one.getAttribute("aria-selected") === "true")?.textContent,
+  };
+};
+
+/** For each panel, Chapters, Transcript and Videos: true when it is hidden. */
+const panels = (): boolean[] =>
+  ["chapters", "transcript", "videos"].map((id) => document.getElementById(`panel-${id}`)?.hidden ?? true);
+
+/** A keydown of `key` on the element with the focus. */
+const pressKey = (key: string): void => {
+  document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+};
+
 /** The Videos panel. */
 const nav = () => {
-  const root = document.querySelector<HTMLElement>("nav.panel");
+  const root = document.querySelector<HTMLElement>("#panel-videos nav");
   if (!root) throw new Error("the page has no Videos panel");
   return {
     root,
-    loading: root.querySelector<HTMLElement>(".panel-body > .loading"),
-    empty: root.querySelector<HTMLElement>(".panel-body > .empty"),
-    buttons: [...root.querySelectorAll<HTMLButtonElement>(".panel-body > ol button")],
-    head: root.querySelector(".panel-toggle")?.textContent,
+    loading: root.querySelector<HTMLElement>(":scope > .loading"),
+    empty: root.querySelector<HTMLElement>(":scope > .empty"),
+    buttons: [...root.querySelectorAll<HTMLButtonElement>(":scope > ol button")],
   };
 };
 
@@ -430,11 +454,11 @@ test("the list: each video once, numbered across the sections, under the heading
     buttons[2]?.closest("li.section")?.parentElement?.closest("li.section")?.querySelector("h3")?.textContent,
   ).toBe("Money");
   expect(buttons[3]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
-  // A list of one video shows no number, and its panel does not show.
-  expect(nav().root.hidden).toBe(false);
+  // A list of one video shows no number, and has no Videos tab: two tabs.
+  expect(tabs().shown).toEqual(["Chapters", "Transcript", "Videos"]);
   page.videos([{ id: "only", title: "Only", sections: [] }]);
   expect(nav().buttons[0]?.querySelector(".number")).toBeNull();
-  expect(nav().root.hidden).toBe(true);
+  expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
 });
 
 test("a click on a video gives its id; the chosen video is the one marked, and Next names the video after it", () => {
@@ -467,13 +491,12 @@ test("a click on a video gives its id; the chosen video is the one marked, and N
   expect(page.nextButton.hidden).toBe(true);
 });
 
-test("the title block names the chosen video, with its number, its sections and its place; the head of the Videos panel counts", () => {
+test("the title block names the chosen video, with its number, its sections and its place; the tabs have no counts", () => {
   page.videos(VIDEOS);
-  expect(nav().head).toBe("Videos · 4");
   page.pick("banks");
   expect(page.videoTitle.textContent).toBe("3. Banks");
   expect(page.videoMeta.textContent).toBe("Money · Credit · Video 3 of 4");
-  expect(nav().head).toBe("Videos · 3 / 4");
+  expect(tabs().shown).toEqual(["Chapters", "Transcript", "Videos"]);
   // A list of one video: no number and no place.
   page.videos([{ id: "only", title: "Only", sections: [] }]);
   page.pick("only");
@@ -481,22 +504,16 @@ test("the title block names the chosen video, with its number, its sections and 
   expect(page.videoMeta.textContent).toBe("");
 });
 
-test("the chapter at the position is the current one, and the head of the Chapters panel counts", () => {
+test("the chapter at the position is the current one", () => {
   page.chapters(CHAPTERS, 40);
   const current = (): number[] =>
     [...page.chapterList.querySelectorAll("button")].flatMap((button, index) =>
       button.getAttribute("aria-current") === "true" ? [index] : [],
     );
-  const head = (): string | null | undefined =>
-    page.chapterList.closest(".panel")?.querySelector(".panel-toggle")?.textContent;
   page.render(moment({ chapter: 1 }));
   expect(current()).toEqual([1]);
-  expect(head()).toBe("Chapters · 2 / 4");
   page.render(moment({ chapter: 3, now: 31 }));
   expect(current()).toEqual([3]);
-  expect(head()).toBe("Chapters · 4 / 4");
-  page.clear();
-  expect(head()).toBe("Chapters");
 });
 
 test("the controls hide while the video plays, and show when it does not; the center buttons hide while the indicator shows", () => {
@@ -515,10 +532,39 @@ test("the controls hide while the video plays, and show when it does not; the ce
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Play");
 });
 
-test("the title of the site: at the top of the side column, and the name of the Videos panel's button (the narrow and medium layouts)", () => {
+test("the title of the site is the heading of the Videos panel; the tab stays Videos", () => {
   page.siteTitle("Examples");
-  expect(document.querySelector(".side > .site-title")?.textContent).toBe("Examples");
-  const videos = document.querySelector("nav.panel");
-  expect(videos?.querySelector(".panel-toggle")?.textContent).toBe("Examples");
-  expect(videos?.querySelector(".panel-name")?.textContent).toBe("Videos");
+  const title = nav().root.querySelector("h2");
+  expect(title?.textContent).toBe("Examples");
+  expect(nav().root.getAttribute("aria-labelledby")).toBe(title?.id);
+  expect(tab("Videos").textContent).toBe("Videos");
+});
+
+test("the tabs: Chapters at the start; a click selects a tab and shows only its panel; Left, Right, Home and End select and move the focus, and do not seek; the tab stays after a change of video", () => {
+  page.videos(VIDEOS);
+  page.pick("intro");
+  expect(tabs().selected).toBe("Chapters");
+  expect(panels()).toEqual([false, true, true]);
+  tab("Videos").click();
+  expect(tabs().selected).toBe("Videos");
+  expect(panels()).toEqual([true, true, false]);
+  tab("Videos").focus();
+  pressKey("ArrowRight");
+  expect(tabs().selected).toBe("Chapters");
+  expect(document.activeElement).toBe(tab("Chapters"));
+  pressKey("ArrowLeft");
+  expect(tabs().selected).toBe("Videos");
+  pressKey("Home");
+  expect(tabs().selected).toBe("Chapters");
+  pressKey("End");
+  expect(tabs().selected).toBe("Videos");
+  expect(document.activeElement).toBe(tab("Videos"));
+  // No key reached the shortcuts of the player: a shortcut (Left, Right: a jump) shows the
+  // controls for their time.
+  expect(page.uiState.controls.awake).toBe(false);
+  // Another video: the tab stays.
+  page.pick("rates");
+  page.clear();
+  page.videos(VIDEOS);
+  expect(tabs().selected).toBe("Videos");
 });

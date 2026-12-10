@@ -8,7 +8,7 @@ import { fillScreen, type LockWindow } from "../fill-screen.ts";
 import type { Speed } from "../parsers.ts";
 import type { SettingStore } from "../settings.ts";
 import type { UiDom } from "./render.ts";
-import type { FocusTarget } from "./state.ts";
+import { type FocusTarget, isItem } from "./state.ts";
 
 /** The voice of the app: the player, the build and the downloads of the voices (app.ts). */
 interface VoiceEdge {
@@ -70,14 +70,13 @@ export function browserEdge(
   return {
     settings: outside.settings,
     focus: (target) => {
-      const element =
-        target === "settings"
-          ? dom.settings
-          : target === "current voice"
-            ? dom.voiceList.querySelector<HTMLElement>("[aria-current=true]")
-            : target === "context"
-              ? dom.contextInfo
-              : dom.items.get(target);
+      const element = ((): HTMLElement | null | undefined => {
+        if (target === "settings") return dom.settings;
+        if (target === "current voice") return dom.voiceList.querySelector<HTMLElement>("[aria-current=true]");
+        if (target === "context") return dom.contextInfo;
+        for (const [id, { tab }] of dom.tabs) if (target === `tab:${id}`) return tab;
+        return isItem(target) ? dom.items.get(target) : undefined;
+      })();
       if (!element) throw new Error(`the page has no element for the focus target ${target}`);
       element.focus();
     },

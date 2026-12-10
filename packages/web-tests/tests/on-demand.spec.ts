@@ -1,4 +1,4 @@
-import { expect, test } from "../test.ts";
+import { expect, test, videosTab } from "../test.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
@@ -29,6 +29,7 @@ test("the build makes about 180 s after the position, stops while the position d
   const main = page.locator("main");
   const seek = page.getByRole("slider", { name: "Seek" });
   const sum = (): number => asked.reduce((total, seconds) => total + seconds, 0);
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await press(page.getByRole("button", { name: "Pause" }).first());
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });

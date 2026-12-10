@@ -1,4 +1,4 @@
-import { expect, test } from "../test.ts";
+import { expect, test, videosTab } from "../test.ts";
 import { narratorSwap } from "../narrator-swap.ts";
 
 // The player never plays up to a gap (#1022). When fewer than 2 s of ready sound are ahead of the
@@ -169,6 +169,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
   }, NARRATOR);
   await page.goto("/");
   const main = page.locator("main");
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const seek = page.locator(".seek");

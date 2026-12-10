@@ -1,4 +1,4 @@
-import { expect, test } from "../test.ts";
+import { expect, test, videosTab } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
@@ -27,6 +27,7 @@ test("the list page lists the videos in the order and the sections of the layout
   await fakeNarrator(page, idleNarrators);
   await page.goto("/");
   await expect(page).toHaveTitle(SITE_TITLE);
+  await videosTab(page);
   // examples/series is a series in the series of examples/index.ts: its videos come under its
   // heading. Its draft (wip) is not in the list.
   await expect(page.getByRole("heading", { name: "Series" })).toBeVisible();
@@ -63,6 +64,7 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   await page.goto("/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
   // The title card of examples/kit-logo/talk draws the logo file of its kit.
+  await videosTab(page);
   await page
     .getByRole("list", { name: "Kit logo" })
     .getByRole("button", { name: /A Kit Logo/ })
@@ -99,6 +101,7 @@ test.describe("cross-origin isolation (#933)", () => {
       if (request.resourceType() === "document") documents += 1;
     });
     await page.goto("/");
+    await videosTab(page);
     await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
     await expect.poll(() => page.evaluate(() => crossOriginIsolated), { timeout: 60_000 }).toBe(true);
     // `aula web` sends the headers (web.test.ts checks them): no service worker, and no load again.

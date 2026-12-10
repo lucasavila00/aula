@@ -23,7 +23,7 @@ import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { listen, uiDom } from "./ui/render.ts";
-import { level, setting, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
+import { level, type ListPanel, setting, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
@@ -151,7 +151,7 @@ export class Page implements View {
   /** The title of the chosen video, and its sections and its place in the list. */
   readonly videoTitle: HTMLElement;
   readonly videoMeta: HTMLElement;
-  /** The side column, with the title block and the panels. */
+  /** The side column, with the title block, the tabs and their panels. */
   readonly side: HTMLElement;
   readonly videoPanel: HTMLElement;
   /** The chapters of the video, for the label of the seek bar. */
@@ -168,8 +168,6 @@ export class Page implements View {
   /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
    * the voice setting and its dialog, the banner and the toast. */
   private readonly ui: Ui;
-  /** The title of the site: it heads the Videos panel in the narrow and medium layouts. */
-  private site = "";
   /** The voice that speaks the video, in the build tag of the Info dialog. */
   private voiceTag: HTMLElement | null = null;
   /** The buttons of the chapters, by index. */
@@ -250,10 +248,24 @@ export class Page implements View {
     return this.ui.state;
   }
 
-  /** Gives `event` to the UI, and shows the caption line of its new state. */
+  /** Gives `event` to the UI, and shows the caption line of its new state. A tab that becomes
+   * selected scrolls its panel at once to the current chapter or block. */
   send(event: UiEvent): void {
+    const { tab } = this.ui.state;
     this.ui.send(event);
     this.paintCaption();
+    if (this.ui.state.tab !== tab) this.revealCurrent();
+  }
+
+  /** Scrolls the selected panel to the current chapter, block or video. */
+  private revealCurrent(): void {
+    const rows: Record<ListPanel, HTMLElement | undefined> = {
+      chapters: this.chapterButtons[this.current],
+      transcript: this.blockRows[this.block],
+      videos: this.videoList().querySelector<HTMLElement>("[aria-current=true]") ?? undefined,
+    };
+    const row = rows[this.ui.state.tab];
+    if (row) this.reveal(row);
   }
 
   /** True when the viewer wants playback now. */
@@ -550,7 +562,6 @@ export class Page implements View {
     this.chapterButtons = [];
     this.timeline = [];
     this.current = -1;
-    this.panelCount(this.chapterList, "Chapters", "");
     this.transcript([]);
     this.ticks.replaceChildren();
     this.readyShown = null;
@@ -673,7 +684,7 @@ export class Page implements View {
     for (const [at, mark] of (this.blockWords[index] ?? []).entries())
       this.writes.attribute(mark, "aria-current", at === word ? "true" : null);
     const row = this.blockRows[index];
-    if (row && index !== this.block) this.reveal(row, this.transcriptText);
+    if (row && index !== this.block) this.reveal(row);
     this.block = index;
     this.word = word;
   }
@@ -686,23 +697,9 @@ export class Page implements View {
     return made;
   }
 
-  /** Writes the head of the panel of `list`: its name and `place` ("2 / 7"). The button of the
-   * head (the narrow and medium layouts) can have another name: `toggle`. */
-  private panelCount(list: HTMLElement, name: string, place: string, toggle = name): void {
-    const panel = list.closest(".panel");
-    if (!panel) return;
-    const text = (named: string): string => (place === "" ? named : `${named} · ${place}`);
-    this.writes.text(find(panel, ".panel-name", HTMLElement), text(name));
-    this.writes.text(find(panel, ".panel-toggle", HTMLElement), text(toggle));
-  }
-
-  /** Shows the title of the site: at the top of the side column in the wide layout, and as the
-   * name of the Videos panel in the narrow and medium layouts (#1204). */
+  /** Shows the title of the site: the heading of the Videos panel, the name of the list. */
   siteTitle(title: string): void {
-    this.site = title;
     this.writes.text(find(this.document, ".site-title", HTMLElement), title);
-    if (this.listed.length > 0) this.paintVideoCount();
-    else this.panelCount(this.videoList(), "Videos", "", title === "" ? "Videos" : title);
   }
 
   /** Shows the chosen video in the title block: "3. Its title", then its sections and "Video 3 of
@@ -719,10 +716,11 @@ export class Page implements View {
     this.writes.text(this.videoMeta, meta.join(" · "));
   }
 
-  /** Scrolls `side`, a box with its own scroll (the side column of the wide layout, or the
-   * transcript), to show `row`. The page never scrolls for it. */
-  private reveal(row: HTMLElement, side: HTMLElement = this.side): void {
-    if (side.scrollHeight <= side.clientHeight) return;
+  /** Scrolls the tab panel of `row`, the one box with its own scroll, to show `row`. The page
+   * never scrolls for it. A panel that does not show does not scroll. */
+  private reveal(row: HTMLElement): void {
+    const side = row.closest<HTMLElement>("[role=tabpanel]");
+    if (!side || side.scrollHeight <= side.clientHeight) return;
     const shown = side.getBoundingClientRect();
     const at = row.getBoundingClientRect();
     if (at.top < shown.top) side.scrollTop -= shown.top - at.top;
@@ -851,13 +849,11 @@ export class Page implements View {
     this.caption(moment.caption);
   }
 
-  /** Marks the chapter `index` (the one at the position) as the current one, and shows it in the
-   * side column. */
+  /** Marks the chapter `index` (the one at the position) as the current one, and shows it in its
+   * panel. */
   private paintCurrent(index: number): void {
     for (const [at, button] of this.chapterButtons.entries())
       this.writes.attribute(button, "aria-current", at === index ? "true" : null);
-    const total = this.chapterButtons.length;
-    this.panelCount(this.chapterList, "Chapters", total > 0 ? `${String(index + 1)} / ${String(total)}` : "");
     const row = this.chapterButtons[index];
     if (index !== this.current && row) this.reveal(row);
     this.current = index;
@@ -948,14 +944,14 @@ export class Page implements View {
 
   /** The list of the Videos panel. */
   private videoList(): HTMLElement {
-    return find(this.videoPanel, ".panel-body > ol", HTMLElement);
+    return find(this.videoPanel, ":scope > ol", HTMLElement);
   }
 
   /** Shows or hides the loading state in the Videos panel while the video list is being loaded. */
   listing(loading: boolean): void {
     find(this.videoPanel, ".loading", HTMLElement).hidden = !loading;
     if (loading) {
-      this.videoPanel.hidden = false;
+      this.send({ type: "videos", many: true });
       find(this.videoPanel, ".empty", HTMLElement).hidden = true;
       this.videoList().replaceChildren();
     }
@@ -965,11 +961,11 @@ export class Page implements View {
    * shows its number (its place in the list, across the sections; the chosen one has a "playing"
    * mark in its place), its title and, under it, its id; a list of one video shows no number. The
    * videos of a section come under its heading, and a section in a section is indented a little
-   * more. The panel does not show for a list of one video. */
+   * more. A list of one video has no Videos tab. */
   videos(videos: readonly Video[]): void {
     find(this.videoPanel, ".loading", HTMLElement).hidden = true;
     find(this.videoPanel, ".empty", HTMLElement).hidden = videos.length > 0;
-    this.videoPanel.hidden = videos.length === 1;
+    this.send({ type: "videos", many: videos.length !== 1 });
     this.listed = videos;
     const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ""): HTMLElementTagNameMap[K] => {
       const made = this.document.createElement(tag);
@@ -1033,20 +1029,7 @@ export class Page implements View {
     const items = [...top.children];
     this.videoList().replaceChildren(...items);
     this.nextVideo();
-    this.paintVideoCount();
     this.paintTitle();
-  }
-
-  /** The count of the Videos panel: "3 / 5", with the place of the chosen video. */
-  private paintVideoCount(): void {
-    const at = this.listed.findIndex((video) => video.id === this.selected);
-    const total = String(this.listed.length);
-    this.panelCount(
-      this.videoList(),
-      "Videos",
-      at < 0 ? total : `${String(at + 1)} / ${total}`,
-      this.site === "" ? "Videos" : this.site,
-    );
   }
 
   /** Shows the video `name` as the chosen one: its row in the list is marked, the controls work,
@@ -1061,7 +1044,6 @@ export class Page implements View {
     this.seekBar.disabled = false;
     if (!this.ui.state.chosen) this.send({ type: "chosen" });
     this.nextVideo();
-    this.paintVideoCount();
     this.paintTitle();
   }
 
