@@ -24,7 +24,7 @@ import { texts } from "../aula-video/src/chapters.ts";
 import { host, loadVideo } from "../aula-video/src/node.ts";
 import type { Pool, PoolCapability } from "../aula-video/src/pool.ts";
 import { pooledNarrators } from "../aula-cli-src/src/aula-voice.ts";
-import type { LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
+import type { FreeMemoryCapability, LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../aula-cli-src/src/pool-node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
 
@@ -41,7 +41,8 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[] } {
   const threads: { done: boolean }[] = [];
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<ThreadCapability>({
+    Capabilities.create<FreeMemoryCapability | ThreadCapability>({
+      freeMemory: () => Number.POSITIVE_INFINITY,
       thread: (entry, options) => {
         const worker = new Worker(entry, options);
         const thread = { done: false };

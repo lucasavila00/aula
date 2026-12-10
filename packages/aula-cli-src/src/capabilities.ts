@@ -33,6 +33,9 @@ export type WatchCapability = Capability<"watch", WatchLike>;
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
 /** Starts a worker thread (`new Worker`): the Node transport of the worker pool. */
 export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
+/** The free memory of the machine now, in bytes (`os.freemem`): the pool reads it before it starts
+ * workers (#1221). */
+export type FreeMemoryCapability = Capability<"freeMemory", () => number>;
 
 /** One job of the renderer: one contact sheet of a chapter (`picturePages` of @beff/aula-video),
  * with its scene file and the folder of the pictures of the chapter. */

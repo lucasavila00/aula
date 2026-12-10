@@ -13,7 +13,7 @@ import type { Capabilities } from "@beff/diy";
 import { engineModules } from "@beff/aula-core/run";
 import { createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "@beff/aula-video/pool";
 
-import type { LogCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
+import type { FreeMemoryCapability, LogCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
 const POOL_WORKER = new URL(import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js", import.meta.url);
@@ -26,10 +26,14 @@ const POOL_WORKER_MARK = "aulaPoolWorker";
  * aula-voice holds about 300 MB. */
 const MEMORY_CAP = 1024 * 1024 * 1024;
 
-/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`): in
+/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`) and before
+ * each worker starts (`memoryHolds`): in
  * `aula export` of examples/bank-funding-and-solvency, 8 worker threads that narrate and render
  * added about 3.0 GB to the process, about 380 MB each. */
 export const WORKER_MEMORY = 384 * 1024 * 1024;
+
+/** The priority of aula's threads (#1221): nice 10, below the desktop and the other programs. */
+export const LOW_PRIORITY = 10;
 
 /** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
  * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list
@@ -76,10 +80,11 @@ function isPoolWorker(data: unknown): boolean {
   return typeof data === "object" && data !== null && Reflect.get(data, POOL_WORKER_MARK) === true;
 }
 
-/** The pool of this process: at most `size` worker threads (`poolSize` in the CLI). In a worker
- * thread, its `run` throws `task-in-task`. `entry` is the worker entry (a test passes its own). */
+/** The pool of this process: at most `size` worker threads (`poolSize` in the CLI), each one only
+ * when the free memory holds it now (`memoryHolds` of the pool). In a worker thread, its `run` throws
+ * `task-in-task`. `entry` is the worker entry (a test passes its own). */
 export function nodePool(
-  capabilities: Capabilities<LogCapability | ThreadCapability>,
+  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability>,
   size: number,
   entry: URL = POOL_WORKER,
 ): Pool {
@@ -123,6 +128,7 @@ export function nodePool(
       recycleAt: MEMORY_CAP,
       inWorker: isPoolWorker(workerData),
       log: (line) => capabilities.log.err(line),
+      memory: { free: () => capabilities.freeMemory(), worker: WORKER_MEMORY },
     },
   );
 }

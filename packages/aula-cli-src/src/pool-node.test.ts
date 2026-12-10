@@ -10,12 +10,12 @@ import { Capabilities } from "@beff/diy";
 import { PoolFailure, taskRef } from "@beff/aula-video/pool";
 import { describe, expect, test } from "vitest";
 
-import type { LogCapability, ThreadCapability } from "./capabilities.ts";
+import type { FreeMemoryCapability, LogCapability, ThreadCapability } from "./capabilities.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { testPool } from "./fixtures/test-pool.ts";
-import { nodePool, nodeTask, physicalCores } from "./pool-node.ts";
+import { LOW_PRIORITY, nodePool, nodeTask, physicalCores } from "./pool-node.ts";
 
 const tasks = (name: string): URL => new URL(`fixtures/pool-tasks/${name}.ts`, import.meta.url);
 const MEET = nodeTask<typeof barrier.meet>(tasks("barrier"), "meet");
@@ -23,6 +23,7 @@ const WHERE = nodeTask<typeof counter.where>(tasks("counter"), "where");
 const SIGNAL = nodeTask<typeof kinds.signal>(tasks("kinds"), "signal");
 const FAIL = nodeTask<typeof kinds.fail>(tasks("kinds"), "fail");
 const NESTED = nodeTask<typeof kinds.nested>(tasks("kinds"), "nested");
+const PRIORITY = nodeTask<typeof kinds.priority>(tasks("kinds"), "priority");
 
 /** One CPU of /proc/cpuinfo. */
 const cpu = (processor: number, chip: number, core: number): string =>
@@ -89,6 +90,10 @@ describe("tasks on worker processes", () => {
     },
   );
 
+  test("a worker thread runs at nice 10, below the other programs (#1221)", { timeout: 60_000 }, async () => {
+    expect(await testPool(1).run(PRIORITY, undefined)).toBe(LOW_PRIORITY);
+  });
+
   test("a task that puts a task on the pool gets task-in-task", { timeout: 60_000 }, async () => {
     expect(await testPool(1).run(NESTED, undefined)).toBe("task-in-task");
   });
@@ -130,17 +135,21 @@ parentPort.on("message", (message) => {
 
 const ANY = taskRef<(capabilities: unknown, arg: number) => Promise<string>>(new URL("file:///any.js"), "any");
 
-/** Capabilities whose threads start with `start`, whether each started thread ended, and a promise
- * of a line of the workers' output. */
-function threadsOf(start: (entry: URL, options: WorkerOptions) => Worker): {
-  capabilities: Capabilities<LogCapability | ThreadCapability>;
+/** Capabilities whose threads start with `start` and whose free memory is `free`, whether each
+ * started thread ended, and a promise of a line of the workers' output. */
+function threadsOf(
+  start: (entry: URL, options: WorkerOptions) => Worker,
+  free = Number.POSITIVE_INFINITY,
+): {
+  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability>;
   ended: () => boolean[];
   heard: (line: string) => Promise<void>;
 } {
   const threads: { done: boolean }[] = [];
   const err: string[] = [];
   const listeners: Array<{ line: string; resolve: () => void }> = [];
-  const capabilities = Capabilities.create<LogCapability | ThreadCapability>({
+  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability>({
+    freeMemory: () => free,
     log: {
       out: () => undefined,
       write: () => undefined,
@@ -202,6 +211,16 @@ describe("the pool with fake worker threads", () => {
       expect(ended()).toEqual([true, true, true]);
     },
   );
+
+  test("no worker and no room for one: the task fails at once, and no thread starts (#1221)", async () => {
+    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options), 0.9 * 1024 ** 3);
+    const pool = nodePool(capabilities, 4);
+    await expect(pool.run(ANY, 1)).rejects.toThrow(
+      new PoolFailure("cannot start a worker: 0.9 GB free, a worker needs 0.4 GB and the system keeps 1 GB"),
+    );
+    await pool.close();
+    expect(ended()).toEqual([]);
+  });
 
   test("close during a task: the task fails, and no thread is left or started", { timeout: 10_000 }, async () => {
     const { capabilities, ended, heard } = fakeWorkers([HANG]);

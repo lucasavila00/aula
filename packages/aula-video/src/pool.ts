@@ -15,6 +15,13 @@
 //   #1171). A caller that does not need all its work now puts in the pool only the tasks that it
 //   needs now (the player's build, videos.ts). The pool never shrinks: a command with no task
 //   starts no worker.
+// - The free memory can hold back a worker (#1221): with `PoolOptions.memory`, the pool reads it
+//   before it starts workers, and starts only the workers that it holds now (`memoryHolds`: each
+//   worker takes `memory.worker`, and `MEMORY_RESERVE` stays free for the system and the other
+//   programs). The workers of other processes took their memory already, so a pool that starts
+//   later starts fewer workers. It reads the memory again at each event of the pool (a new task, a
+//   task that ends, a worker that ends), so it grows again when memory is free; no timer. A pool
+//   with tasks, no worker and no room fails at once (`noRoom`): it does not wait for memory.
 // - A task goes to an idle worker that already ran a task of its module, if there is one: the
 //   parts of a kind of task (the engine, the model, the renderer) load once on each worker, on its
 //   first task of that kind.
@@ -175,6 +182,9 @@ export interface PoolOptions {
   inWorker: boolean;
   /** Writes a line about the pool (a bad message of a worker). */
   log: (line: string) => void;
+  /** The free memory now (`free`, read before workers start) and the memory of one worker, in
+   * bytes (`memoryHolds`). With no `memory`, only `size` limits the workers. */
+  memory?: { readonly free: () => number; readonly worker: number };
 }
 
 /** The size of a pool: one worker for each core (the second hardware thread of a core gives
@@ -182,6 +192,29 @@ export interface PoolOptions {
  * each. At least 1. */
 export function poolSize(cores: number, freeMemory: number, workerMemory: number): number {
   return Math.max(1, Math.min(cores, Math.floor(freeMemory / workerMemory)));
+}
+
+/** The memory that a pool leaves free for the system and the other programs: 1 GiB (#1221). */
+export const MEMORY_RESERVE = 1024 * 1024 * 1024;
+
+/** How many more workers of `workerMemory` bytes the free memory holds now: each one only when the
+ * free memory, less its memory, leaves `MEMORY_RESERVE`. */
+export function memoryHolds(freeMemory: number, workerMemory: number): number {
+  return Math.max(0, Math.floor((freeMemory - MEMORY_RESERVE) / workerMemory));
+}
+
+/** How many more workers the memory lets a pool start now: `room` (`memoryHolds`) less the workers
+ * that still load (`starting`: their memory is not taken yet). */
+export function memoryAllows(room: number, starting: number): number {
+  return Math.max(0, room - starting);
+}
+
+/** `bytes` in GB, with one decimal. */
+const gb = (bytes: number): string => `${(bytes / MEMORY_RESERVE).toFixed(1)} GB`;
+
+/** The error of a pool with tasks, no worker, and no room for one (#1221). */
+export function noRoom(freeMemory: number, workerMemory: number): string {
+  return `cannot start a worker: ${gb(freeMemory)} free, a worker needs ${gb(workerMemory)} and the system keeps 1 GB`;
 }
 
 /** The workers of a pool, by state, and the tasks that wait. */
@@ -194,14 +227,17 @@ export interface Counts {
   readonly live: number;
   /** The most workers. */
   readonly size: number;
+  /** The workers that the free memory holds now (`memoryHolds`). */
+  readonly room: number;
 }
 
 /** How many workers the pool starts now, on counts only: a worker for each task that waits and that
- * no loading worker will take, up to `size`. The pool gives a task to an idle worker before it
- * counts, so a task that waits has no idle worker. The pool never stops a worker to shrink. */
-export function workersToStart({ waiting, starting, live, size }: Counts): number {
+ * no loading worker will take, up to `size`, and only the workers that the memory allows
+ * (`memoryAllows`). The pool gives a task to an idle worker before it counts, so a task that waits
+ * has no idle worker. The pool never stops a worker to shrink. */
+export function workersToStart({ waiting, starting, live, size, room }: Counts): number {
   if (waiting === 0) return 0;
-  return Math.max(0, Math.min(waiting - starting, workersNeeded([NOW], size) - live));
+  return Math.max(0, Math.min(waiting - starting, workersNeeded([NOW], size) - live, memoryAllows(room, starting)));
 }
 
 /** The state of one worker. */
@@ -315,7 +351,13 @@ interface Slot {
 
 /** The pool of `options.size` workers of `transport`. */
 export function createPool(transport: Transport, options: PoolOptions): Pool {
-  const { size, recycleAt, inWorker, log } = options;
+  const { size, recycleAt, inWorker, log, memory } = options;
+  /** The free memory now and the workers that it holds now. */
+  const room = (): { free: number; workers: number } => {
+    if (memory === undefined) return { free: Number.POSITIVE_INFINITY, workers: Number.POSITIVE_INFINITY };
+    const free = memory.free();
+    return { free, workers: memoryHolds(free, memory.worker) };
+  };
   const live = new Set<Slot>();
   /** The tasks that wait for a worker, first in, first out. */
   const queue: Job[] = [];
@@ -360,16 +402,18 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
       slot.link.send(job.request);
     }
     // The workers of no affinity grow by need (`workersToStart`); an affinity worker is not counted.
-    let starting = 0;
-    let shared = 0;
-    for (const slot of live) {
-      if (slot.affinity !== undefined) continue;
-      shared += 1;
-      if (slot.state.kind === "warming") starting += 1;
-    }
+    const { shared, starting } = counted();
     const waiting = queue.filter((job) => job.affinity === undefined).length;
-    const count = workersToStart({ waiting, starting, live: shared, size });
-    for (let i = 0; i < count; i++) start(undefined);
+    if (waiting > 0) {
+      const now = room();
+      // Tasks, no worker, and no room for one: the pool fails now, and does not wait for memory.
+      if (shared === 0 && now.workers === 0) {
+        fail(noRoom(now.free, memory?.worker ?? 0));
+        return;
+      }
+      const count = workersToStart({ waiting, starting, live: shared, size, room: now.workers });
+      for (let i = 0; i < count; i++) start(undefined);
+    }
     // An affinity with a task that waits and no worker: its worker starts.
     for (const job of queue) {
       const { affinity } = job;
@@ -379,8 +423,17 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     }
   };
 
-  /** The live workers with no affinity: the ones that `size` counts. */
-  const free = (): number => [...live].filter((slot) => slot.affinity === undefined).length;
+  /** The live workers with no affinity (the ones that `size` counts), and the ones of them that load. */
+  const counted = (): { shared: number; starting: number } => {
+    let starting = 0;
+    let shared = 0;
+    for (const slot of live) {
+      if (slot.affinity !== undefined) continue;
+      shared += 1;
+      if (slot.state.kind === "warming") starting += 1;
+    }
+    return { shared, starting };
+  };
 
   const dispatch = (slot: Slot, event: WorkerEvent): void => {
     const before = slot.state;
@@ -514,10 +567,11 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     },
     warm(count, prepare) {
       if (inWorker || pool.kind !== "open") return;
-      const before = free();
-      while (free() < Math.min(count, size)) start(undefined);
+      const { shared: before, starting } = counted();
+      const more = Math.min(Math.min(count, size) - before, memoryAllows(room().workers, starting));
+      for (let i = 0; i < more; i++) start(undefined);
       if (prepare !== undefined) {
-        for (let i = before; i < free(); i++) {
+        for (let i = 0; i < more; i++) {
           const id = nextJob++;
           queue.push({
             id,
