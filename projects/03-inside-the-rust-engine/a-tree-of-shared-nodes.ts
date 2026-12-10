@@ -11,7 +11,7 @@ const ANIM = "crates/aula-core/src/anim.rs";
 const SIBLING = "projects/02-from-chapter-module-to-video/index.ts";
 
 /** The struct line of crates/aula-core/src/mobject.rs. */
-const MOB = "pub struct Mob(Rc<RefCell<Node>>);";
+const MOB = "pub struct Mob(Rc<Shared>);";
 
 /** A small handle tag: a name in a grey outline. */
 function handleTag(name: string, center: m.Point): m.Mobject {
