@@ -6,8 +6,8 @@ use aula_engine::music::{Bed, Chapter, Mix, Span, SpanKind, Stem};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
-    ChapterMix as ChapterMixHandle, Guest, GuestChapterMix, GuestMusicBed, MixPart, MixSound,
-    MusicBed, MusicChapter, MusicMix, MusicSpanKind, MusicStem,
+    BedMix, ChapterMix as ChapterMixHandle, Guest, GuestChapterMix, GuestMusicBed, MixPart,
+    MixSound, MusicBed, MusicChapter, MusicSpanKind, MusicStem,
 };
 use crate::{Component, run};
 
@@ -93,11 +93,7 @@ impl GuestChapterMix for ChapterMixRes {
 }
 
 impl GuestMusicBed for MusicBedRes {
-    fn load(
-        stems: Vec<MusicStem>,
-        sample_rate: f64,
-        mix: MusicMix,
-    ) -> Result<MusicBed, Diagnostic> {
+    fn load(stems: Vec<MusicStem>, sample_rate: f64, mix: BedMix) -> Result<MusicBed, Diagnostic> {
         run(|| {
             let stems = stems
                 .into_iter()
