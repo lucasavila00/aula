@@ -156,7 +156,8 @@ const currentInView = (page: Page, selector: string, scrolled: boolean): Promise
  * Transcript tab shows the current block, and the Chapters tab the current chapter, with no scroll by the
  * user and no scroll of the page; then pauses. */
 async function showsCurrent(page: Page, press: (target: Locator) => Promise<void>): Promise<void> {
-  const cues = page.locator(".transcript .cue");
+  // The rows with times: a chapter that is not narrated yet has grey rows with no time (#1252).
+  const cues = page.locator(".transcript .cue:not(.untimed)");
   await expect(cues.first()).toBeAttached({ timeout: 60_000 });
   // A click event on the time of the last block: the panel of the transcript does not show.
   await cues.last().locator(".at").dispatchEvent("click");

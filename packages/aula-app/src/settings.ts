@@ -65,13 +65,16 @@ export type SettingName = keyof SettingValues;
 export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
 
 /** The fields of the theme of a video that give the video's value of a setting
- * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`), and its
- * mode (`theme.mode`): a forced mode wins over the mode setting. */
+ * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`), its
+ * mode (`theme.mode`): a forced mode wins over the mode setting, and the colours of the page
+ * (#1157): its accent (`theme.page`) and the colour of the player box (`theme.picture.background`). */
 export interface VideoTheme {
   narrator: Voice;
   captions: Theme["captions"];
   pauses: Pauses;
   mode: Theme["mode"];
+  page: Theme["page"];
+  background: Theme["picture"]["background"];
 }
 
 /** The kept shape of a viewer's value that is the value itself (the captions, the speed). */

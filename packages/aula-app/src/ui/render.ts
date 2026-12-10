@@ -21,6 +21,7 @@ import {
   ITEMS,
   JUMP,
   type ListPanel,
+  pageColors,
   pageMode,
   MENU_KEYS,
   type MenuKey,
@@ -358,7 +359,14 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.hidden(item(dom, "narrator"), !rowShown(state, "narrator"));
   // A video that forces a mode has no Appearance row (#1214).
   writes.hidden(item(dom, "mode"), !rowShown(state, "mode"));
-  writes.attribute(dom.player.ownerDocument.documentElement, "data-mode", pageMode(state));
+  const root = dom.player.ownerDocument.documentElement;
+  writes.attribute(root, "data-mode", pageMode(state));
+  // The colours of the theme of the video (#1157): the accent of the page in its mode, and the
+  // player box in the background of the picture, which does not change with the mode. Before the
+  // build loads a video, app.css has them.
+  const colors = pageColors(state);
+  writes.style(root, "--aula-accent", colors?.accent ?? "");
+  writes.style(dom.player, "--aula-stage", colors?.stage ?? "");
   rowValue(writes, item(dom, "narrator"), state, "narrator");
   rowValue(writes, item(dom, "captions"), state, "captions");
   rowValue(writes, item(dom, "position"), state, "captionPosition");

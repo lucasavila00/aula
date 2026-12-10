@@ -2,7 +2,15 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place, Subtitle } from "@beff/aula-video";
+import type {
+  BuildCapability,
+  BuildState,
+  BuildWatcher,
+  BuiltChapter,
+  CaptionText,
+  Place,
+  Subtitle,
+} from "@beff/aula-video";
 import { NOT_LISTED_CODE } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "./player.ts";
@@ -188,6 +196,7 @@ function setup() {
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null, speed)),
       speeches: lengths.map(() => null),
+      texts: lengths.map(() => []),
     };
   };
   const shown: (number | null)[] = [];
@@ -331,11 +340,14 @@ function setup() {
     caption: () => undefined,
     transcript: (chapters) => {
       transcripts.push(
-        chapters.flatMap(({ title, blocks }) => [
-          `# ${title}`,
-          ...blocks.map(
-            (b) => `${String(b.start)}-${String(b.end)} ${b.text} @${b.words.map((w) => String(w.start)).join(",")}`,
-          ),
+        chapters.flatMap(({ title, start, texts, blocks }) => [
+          `# ${title} @${String(start)}`,
+          ...(blocks === null
+            ? texts.map((t) => `untimed ${t.text}`)
+            : blocks.map(
+                (b) =>
+                  `${String(b.start)}-${String(b.end)} ${b.text} @${b.words.map((w) => String(w.start)).join(",")}`,
+              )),
         ]),
       );
     },
@@ -417,24 +429,58 @@ const captioned = (text: string): Part => ({
   ],
 });
 
+/** The text of the blocks of `captioned(text)`. */
+const texts = (text: string): CaptionText[] => [
+  { text: `${text} one`, words: [text, "one"] },
+  { text: `${text} two`, words: [text, "two"] },
+];
+
 describe("the player", () => {
-  test("the transcript is the drawn chapters, each with its title and its caption blocks and their words in video seconds; a chapter that is not drawn is not in it", () => {
+  test("the transcript is every chapter with its title, its start and the text of its blocks; a drawn chapter has its blocks and their words in video seconds, else no times", () => {
     const { player, publish, timeline, transcripts } = setup();
+    const state = (parts: (Part | null)[]): BuildState => ({
+      ...timeline([4, 4], parts),
+      texts: [texts("A"), texts("B")],
+    });
     player.choose("a", false);
-    publish(timeline([4, 4], [captioned("A"), null]));
-    expect(transcripts.at(-1)).toEqual(["# S0", "0-1.5 A one @0,1", "2-4 A two @2,3"]);
-    publish(timeline([4, 4], [captioned("A"), captioned("B")]));
+    // Before any drawing, each chapter has its text and no times.
+    publish(state([null, null]));
     expect(transcripts.at(-1)).toEqual([
-      "# S0",
+      "# S0 @0",
+      "untimed A one",
+      "untimed A two",
+      "# S1 @4",
+      "untimed B one",
+      "untimed B two",
+    ]);
+    publish(state([captioned("A"), null]));
+    expect(transcripts.at(-1)).toEqual([
+      "# S0 @0",
       "0-1.5 A one @0,1",
       "2-4 A two @2,3",
-      "# S1",
+      "# S1 @4",
+      "untimed B one",
+      "untimed B two",
+    ]);
+    publish(state([captioned("A"), captioned("B")]));
+    expect(transcripts.at(-1)).toEqual([
+      "# S0 @0",
+      "0-1.5 A one @0,1",
+      "2-4 A two @2,3",
+      "# S1 @4",
       "4-5.5 B one @4,5",
       "6-8 B two @6,7",
     ]);
-    // The build drops the drawing of chapter 1: it leaves the transcript.
-    publish(timeline([4, 4], [null, captioned("B")]));
-    expect(transcripts.at(-1)).toEqual(["# S1", "4-5.5 B one @4,5", "6-8 B two @6,7"]);
+    // The build drops the drawing of chapter 0: its text stays, with no times.
+    publish(state([null, captioned("B")]));
+    expect(transcripts.at(-1)).toEqual([
+      "# S0 @0",
+      "untimed A one",
+      "untimed A two",
+      "# S1 @4",
+      "4-5.5 B one @4,5",
+      "6-8 B two @6,7",
+    ]);
   });
 
   test("at 2× a chapter plays in half its real time, and the picture, the caption and the sound stay on one clock", () => {
