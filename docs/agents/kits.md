@@ -411,20 +411,20 @@ aula calls the card after the header of each chapter, and on the title card, onl
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). Point Vitest at `@beff/aula/vitest` so the engine is loaded once before any test constructs a Mobject (`m.Rectangle`, a kit component, …):
+Kit tests use [Vitest](https://vitest.dev). Point Vitest at `@beff/aula/vitest` so the engine is loaded once before any test constructs a Mobject (`m.Rectangle`, a kit component, …), and give it the plugin `aulaFiles()` of `@beff/aula/vite` so an imported file (`import logo from "./brand/logo.svg"`) is an `Asset`, as in `aula check`:
 
 ```ts
 // vitest.config.ts
+import { aulaFiles } from "@beff/aula/vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  plugins: [aulaFiles()],
   test: {
     setupFiles: ["@beff/aula/vitest"],
   },
 });
 ```
-
-Vitest loads an imported file (`import logo from "./logo.svg"`) with Vite's own rule, not as an `Asset`. A test that draws a file of the kit runs `aula check` on a fixture video instead, as a test of a paragraph check does (below).
 
 ### Why a setup file
 

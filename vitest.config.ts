@@ -1,6 +1,6 @@
-import { defineConfig, type Plugin } from "vitest/config";
+import { defineConfig } from "vitest/config";
 
-import { assetModule, isAssetFile } from "./packages/aula-core/src/asset.ts";
+import { aulaFiles } from "./packages/aula/src/vite.ts";
 
 // One Vitest run from the workspace root over every aula package. Mocks are forbidden
 // (.oxlintrc.json): tests pass plain fake DIY capabilities.
@@ -26,19 +26,10 @@ const NARRATION_TESTS = [
 ];
 const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**"];
 
-/** An import of a file that a scene loads (`import logo from "./logo.svg"`) is its asset module, as
- * in every module loader of aula (`assetModule`): a test imports a chapter as the CLI does. */
-const aulaFiles: Plugin = {
-  name: "aula-files",
-  enforce: "pre",
-  load(id) {
-    const file = id.split("?")[0] ?? id;
-    return isAssetFile(file) ? assetModule(file) : null;
-  },
-};
-
 export default defineConfig({
-  plugins: [aulaFiles],
+  // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in
+  // a kit's Vitest (`@beff/aula/vite`): a test imports a chapter as the CLI does.
+  plugins: [aulaFiles()],
   test: {
     exclude: EXCLUDE,
     // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger

@@ -1,4 +1,4 @@
-// Bundles the public entries of @beff/aula (`.` and `./vitest`) with @beff/aula-core inlined
+// Bundles the public entries of @beff/aula (`.`, `./vitest` and `./vite`) with @beff/aula-core inlined
 // (Rolldown), and emits rolled-up types that do not import the private package. Copies the
 // engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
@@ -34,6 +34,7 @@ cpSync(join(CORE, "src/generated"), join(CORE, "dist/generated"), { recursive: t
 const entries = {
   index: join(PACKAGE, "src/index.ts"),
   vitest: join(PACKAGE, "src/vitest.ts"),
+  vite: join(PACKAGE, "src/vite.ts"),
 };
 
 {
@@ -52,6 +53,20 @@ const entries = {
 }
 
 const dtsBin = require.resolve("dts-bundle-generator/dist/bin/dts-bundle-generator.js");
+// The plugin of the imported files: its types are its own (no type of the engine).
+execFileSync(
+  process.execPath,
+  [
+    dtsBin,
+    join(PACKAGE, "src/vite.ts"),
+    "-o",
+    join(DIST, "vite.d.ts"),
+    "--no-check",
+    "--project",
+    join(PACKAGE, "tsconfig.types.json"),
+  ],
+  { cwd: PACKAGE, stdio: "inherit" },
+);
 execFileSync(
   process.execPath,
   [
@@ -119,6 +134,7 @@ const published = {
   exports: {
     ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
     "./vitest": { types: "./dist/vitest.d.ts", default: "./dist/vitest.js" },
+    "./vite": { types: "./dist/vite.d.ts", default: "./dist/vite.js" },
   },
   engines: pkg.engines,
   dependencies: {
