@@ -48,6 +48,7 @@ const moment = (changes: Partial<Moment> = {}): Moment => ({
   ready: [{ start: 0, end: 10 }],
   readyEnd: 10,
   making: null,
+  mark: { chapter: 0, paragraph: null },
   ...changes,
 });
 
@@ -512,8 +513,8 @@ const nav = () => {
 };
 
 const VIDEOS: Video[] = [
-  { id: "intro", title: "Intro", sections: [] },
-  { id: "rates", title: "Rates", sections: [{ id: "money", title: "Money" }] },
+  { id: "intro", title: "Intro", sections: [], views: ["video"] },
+  { id: "rates", title: "Rates", sections: [{ id: "money", title: "Money" }], views: ["video"] },
   {
     id: "banks",
     title: "Banks",
@@ -521,8 +522,9 @@ const VIDEOS: Video[] = [
       { id: "money", title: "Money" },
       { id: "credit", title: "Credit" },
     ],
+    views: ["video"],
   },
-  { id: "intro-2", title: "Intro", sections: [] },
+  { id: "intro-2", title: "Intro", sections: [], views: ["video"] },
 ];
 
 test("while the list loads, the Videos panel says so and shows no list; the list hides it", () => {
@@ -576,7 +578,7 @@ test("the list: each video once, numbered across the sections, under the heading
   expect(buttons[3]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
   // A list of one video shows no number, and has no Videos tab: two tabs.
   expect(tabs().shown).toEqual(["Chapters", "Transcript", "Videos"]);
-  page.videos([{ id: "only", title: "Only", sections: [] }]);
+  page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
   expect(nav().buttons[0]?.querySelector(".number")).toBeNull();
   expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
 });
@@ -618,7 +620,7 @@ test("the title block names the chosen video, with its number, its sections and 
   expect(page.videoMeta.textContent).toBe("Money · Credit · Video 3 of 4");
   expect(tabs().shown).toEqual(["Chapters", "Transcript", "Videos"]);
   // A list of one video: no number and no place.
-  page.videos([{ id: "only", title: "Only", sections: [] }]);
+  page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
   page.pick("only");
   expect(page.videoTitle.textContent).toBe("Only");
   expect(page.videoMeta.textContent).toBe("");

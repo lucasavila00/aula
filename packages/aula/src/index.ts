@@ -22,6 +22,7 @@ export {
   isAulaChapter,
   isAulaSeries,
   isAulaVideo,
+  isPath,
   loadEngine,
   paragraph,
   pronounce,

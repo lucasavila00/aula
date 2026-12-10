@@ -37,7 +37,8 @@ import {
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 import { error, wrongArgument } from "./diagnostics.ts";
-import type { Pauses } from "./video-types.ts";
+import type { Pauses, Video } from "./video-types.ts";
+import { viewsOf } from "./views.ts";
 
 /** True for the error of a title, heading or paragraph that is longer than the narrator reads at
  * one time. */
@@ -100,6 +101,9 @@ export interface LocalVideo {
   /** The narration script of the engine, from the chapters' texts, with the pauses `pauses` (the
    * pauses of the theme by default); a Left has the diagnostics. */
   script(pauses?: Pauses): Either<Diagnostic[], { script: ScriptCue[][] }>;
+  /** The text of each chapter (chapter 1 first): its heading and its paragraphs, with their notes;
+   * a Left has the diagnostics. */
+  texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
 }
@@ -202,6 +206,14 @@ export async function loadVideos(
   return loadBuiltVideos(bundled.right.bundle, host, modules, player);
 }
 
+/** The entry of `project` in the list of videos: its id, its title, its sections and its views. */
+export const listedVideo = ({ id, title, sections, page }: LocalVideo): Video => ({
+  id,
+  title,
+  sections: [...sections],
+  views: viewsOf(page),
+});
+
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
 export function listedProjects(
   projects: readonly LocalVideo[],
@@ -223,6 +235,17 @@ export function localProject(
   host: Host,
 ): LocalVideo {
   const count = definition.chapters.length + 1;
+  /** The run of each chapter that the engine reads, or the diagnostics of the first that it
+   * cannot read. */
+  const reads = (): Either<Diagnostic[], { value: ChapterText; diagnostics: Diagnostic[] }[]> => {
+    const runs: { value: ChapterText; diagnostics: Diagnostic[] }[] = [];
+    for (const i of definition.chapters.keys()) {
+      const { value, diagnostics } = Engine.readChapter(definition, i + 1, { host });
+      if (value === undefined) return { _tag: "Left", left: diagnostics };
+      runs.push({ value, diagnostics });
+    }
+    return { _tag: "Right", right: runs };
+  };
   return {
     id: definition.id,
     file: definedAt(definition, host).file,
@@ -242,19 +265,22 @@ export function localProject(
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
+    texts: () => {
+      const read = reads();
+      return read._tag === "Left" ? read : { _tag: "Right", right: read.right.map((run) => run.value) };
+    },
     script: (pauses) => {
       // A text that the narrator cannot read (`limit-narration-text`) stops the script here,
       // at its place: the narrator would fail on it with no place.
       const limits = Engine.checkTitle(definition, { host }).filter(isNarrationLimit);
       if (limits.length > 0) return { _tag: "Left", left: limits };
-      const chapters: ChapterText[] = [];
-      for (const i of definition.chapters.keys()) {
-        const run = Engine.readChapter(definition, i + 1, { host });
-        if (run.value === undefined) return { _tag: "Left", left: run.diagnostics };
+      const read = reads();
+      if (read._tag === "Left") return read;
+      for (const run of read.right) {
         const over = run.diagnostics.filter(isNarrationLimit);
         if (over.length > 0) return { _tag: "Left", left: over };
-        chapters.push(run.value);
       }
+      const chapters = read.right.map((run) => run.value);
       const { theme } = definition;
       const narration = pauses === undefined ? theme.narration : { ...theme.narration, ...pauses };
       const script = narrationScript({ titleParts: definition.titleParts, theme: { narration } }, chapters);

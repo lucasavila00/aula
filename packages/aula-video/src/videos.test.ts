@@ -112,7 +112,7 @@ function setup(
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
-    page: { accent: { light: "#B4432C", dark: "#F0A080" } },
+    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true },
     background: "#F6F1E7",
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
@@ -121,6 +121,7 @@ function setup(
       if (name === "demo") events.push("script");
       return { _tag: "Right", right: { script: cues().map((c) => [...c]) } };
     },
+    texts: () => ({ _tag: "Right", right: [] }),
     readScript: () => {
       if (name === "demo") events.push("read script");
       return Promise.resolve({ _tag: "Right", right: { script: cues().map((c) => [...c]) } });

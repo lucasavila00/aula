@@ -13,7 +13,18 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import { NARRATORS, type Voice } from "@beff/aula-core";
-import { readyEnd, type Span, type Subtitle, type TimelineChapter, type Video } from "@beff/aula-video";
+import {
+  nextOf,
+  readyEnd,
+  type Span,
+  type Subtitle,
+  type TimelineChapter,
+  titleOf,
+  type Video,
+  viewHref,
+  VIEWS,
+  viewSwitch,
+} from "@beff/aula-video";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
@@ -251,6 +262,9 @@ export class Page implements View {
 
   /** The name of the video chosen last: it stays highlighted when the list changes. */
   private selected: string | null = null;
+  /** The view switch of the chosen video in the title block (#1260), and its HTML; null when the
+   * video has one view. */
+  private switch: { html: string; nav: HTMLElement } | null = null;
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
   /** The clip of the `embed` row that shows now. */
@@ -803,12 +817,27 @@ export class Page implements View {
     const at = this.listed.findIndex((video) => video.id === this.selected);
     const video = this.listed[at];
     if (video === undefined) return;
-    const many = this.listed.length > 1;
-    const place = String(at + 1);
-    this.writes.text(this.videoTitle, many ? `${place}. ${video.title}` : video.title);
-    const meta = video.sections.map((section) => section.title);
-    if (many) meta.push(`Video ${place} of ${String(this.listed.length)}`);
-    this.writes.text(this.videoMeta, meta.join(" · "));
+    const { title, meta } = titleOf(this.listed, at);
+    this.writes.text(this.videoTitle, title);
+    this.writes.text(this.videoMeta, meta);
+    // The view switch (#1260), under the title and the place: the links of the views of the video.
+    const html = viewSwitch(video.id, video.views, "video", this.moment?.mark ?? null);
+    if (html === this.switch?.html) return;
+    this.switch?.nav.remove();
+    this.switch = null;
+    if (html === "") return;
+    this.videoMeta.insertAdjacentHTML("afterend", html);
+    const nav = this.videoMeta.nextElementSibling;
+    if (nav instanceof HTMLElement) this.switch = { html, nav };
+  }
+
+  /** Puts the place at the position in the links of the view switch: a link opens its view there. */
+  private paintSwitch(moment: Moment): void {
+    if (this.switch === null || this.selected === null) return;
+    for (const link of this.switch.nav.querySelectorAll<HTMLAnchorElement>("a[data-view]")) {
+      const view = VIEWS.find((one) => one.name === link.dataset["view"]);
+      if (view) this.writes.attribute(link, "href", viewHref(this.selected, view.name, moment.mark));
+    }
   }
 
   /** Scrolls the tab panel of `row`, the one box with its own scroll, to show `row`. The page
@@ -944,6 +973,7 @@ export class Page implements View {
     const playing = playback === "playing" && !moment.waiting && moment.error === null;
     if (playing !== this.ui.state.controls.playing) this.send({ type: "playing", playing });
     this.paintCurrent(moment.chapter);
+    this.paintSwitch(moment);
     this.paintBlock(now);
     this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] === undefined);
     this.caption(moment.caption);
@@ -1031,15 +1061,17 @@ export class Page implements View {
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
   private nextVideo(): void {
-    const at = this.listed.findIndex((video) => video.id === this.selected);
-    const next = at < 0 ? undefined : this.listed[at + 1];
-    if (next === undefined) {
+    const next = nextOf(
+      this.listed,
+      this.listed.findIndex((video) => video.id === this.selected),
+    );
+    if (next === null) {
       this.nextButton.removeAttribute("data-id");
       this.writes.hidden(this.nextButton, true);
       return;
     }
-    this.nextButton.dataset["id"] = next.id;
-    this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
+    this.nextButton.dataset["id"] = next.video.id;
+    this.nextButton.textContent = next.label;
   }
 
   /** The list of the Videos panel. */

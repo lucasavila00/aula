@@ -33,7 +33,7 @@ const themeOf = (narrator: Voice): VideoTheme => ({
   captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   mode: "viewer",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
   background: "#0F1318",
 });
 
@@ -210,7 +210,7 @@ test("the captions with no key are the video's value: the captions of its theme,
       captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
       background: "#0F1318",
     },
   });
@@ -229,7 +229,7 @@ test("the captions with no key are the video's value: the captions of its theme,
       captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
       background: "#0F1318",
     },
   });
@@ -250,7 +250,7 @@ test("the caption position and colours (#1159): the theme's with no key, on the 
       captions: { on: true, size: "medium", position: "top", colors: "yellow-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
       background: "#0F1318",
     },
   } as const;
@@ -555,6 +555,7 @@ test("the indicator names the load of a voice, with its share, and 'Cancel' show
     ready: [],
     readyEnd: 0,
     making: null,
+    mark: { chapter: 0, paragraph: null },
   } as const;
   const busy = document.body.querySelector(".waits .busy");
   const cancel = document.body.querySelector<HTMLElement>(".voice-cancel");

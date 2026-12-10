@@ -6,6 +6,7 @@ import type { Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic, ScriptCue } from "@beff/aula-core/text";
 import type { SeriesSection, Theme, Voice } from "@beff/aula-core";
+import type { ViewName } from "./views.ts";
 import type { CaptionText, MusicMix, Speech, StemFile, Subtitle } from "@beff/aula-narration";
 
 export type { CaptionText, Subtitle };
@@ -17,6 +18,8 @@ export interface Video {
   title: string;
   /** The nested series that hold it, from the root down: the headings of its sections. */
   sections: SeriesSection[];
+  /** Its views (`viewsOf`): the player, and each static page that its theme leaves on. */
+  views: ViewName[];
 }
 
 /** One chapter of the player's timeline: the title card or a chapter. */
