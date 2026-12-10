@@ -34,11 +34,14 @@ test("{{ }} groups and isolated substrings become parts", () => {
 
 test("parts are found, indexed and coloured by their LaTeX", () => {
   const f = m.MathTex("E", "=", "m", "c^2");
-  expect(f.getPartsByTex("c").submobjects.length).toBe(1);
-  expect(f.indexOfPartByTex("c^2")).toBe(3);
+  // As in Manim CE: a part matches when its LaTeX is the text, case and all.
+  expect(f.getPartByTex("c^2")).toBe(f.submobjects[3]);
+  expect(f.indexOfPart(f.getPartByTex("c^2") ?? f)).toBe(3);
+  expect(f.getPartByTex("c")).toBeUndefined();
+  expect(f.getPartByTex("C^2")).toBeUndefined();
   expect(f.getPartByTex("q")).toBeUndefined();
-  expect(f.getPartsByTex("C", { caseSensitive: false }).submobjects.length).toBe(1);
-  expect(f.getPartsByTex("c", { substring: false }).submobjects.length).toBe(0);
+  f.setColorByTex("c", m.YELLOW);
+  expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.WHITE, m.WHITE, m.WHITE, m.WHITE]);
   f.setColorByTex("m", m.YELLOW);
   expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.WHITE, m.WHITE, m.YELLOW, m.WHITE]);
   const mapped = m.MathTex("a", "+", "b", { texToColorMap: { b: m.YELLOW } });
@@ -46,6 +49,17 @@ test("parts are found, indexed and coloured by their LaTeX", () => {
   expect(() => f.indexOfPart(m.Dot())).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: indexOfPart: the Mobject is not a part of this formula]`,
   );
+});
+
+test("every part with the LaTeX changes, and the first one is found, as in Manim CE", () => {
+  const f = m.MathTex("x", "+", "x", "=", "2x");
+  expect(f.getPartByTex("x")).toBe(f.submobjects[0]);
+  f.setColorByTex("x", m.YELLOW);
+  expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.YELLOW, m.WHITE, m.YELLOW, m.WHITE, m.WHITE]);
+  f.setOpacityByTex("x", 0.25, 0.75);
+  expect(f.submobjects.map((p) => p.submobjects[0]?.getFillOpacity())).toEqual([0.25, 0.75, 0.25, 0.75, 0.75]);
+  const isolated = m.MathTex("x + y = z", { substringsToIsolate: ["x"] });
+  expect(isolated.getPartByTex("x")).toBe(isolated.submobjects[0]);
 });
 
 test("Tex reads text mode, with math between $ signs", () => {

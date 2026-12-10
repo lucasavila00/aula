@@ -725,10 +725,6 @@ class MobjectClass {
   getMobjectTypeClass(): typeof VMobject {
     return VMobject;
   }
-  /** True when `m` is this node or inside it. */
-  contains(m: Mobject): boolean {
-    return raw(this).contains(raw(m));
-  }
   /** True when the node has points of its own. */
   hasPoints(): boolean {
     return raw(this).hasPoints() || (pendingOf.get(this)?.length ?? 0) > 0;
@@ -769,10 +765,6 @@ class MobjectClass {
     const boundary = this.getPointsDefiningBoundary();
     if (boundary.length === 0) return 0;
     return reduceFunc(boundary.map((p) => p[dim === 0 ? 0 : 1]));
-  }
-  /** A number for the node while it lives. `a === b` also compares nodes. */
-  id(): number {
-    return raw(this).id();
   }
   copy(): Mobject {
     const c = wrap(raw(this).copy());
@@ -2311,9 +2303,6 @@ class MobjectClass {
     for (const m of recursive ? this.getFamily() : [this]) updatersOf.delete(m);
     return this;
   }
-  hasUpdaters(): boolean {
-    return raw(this).hasUpdaters();
-  }
   /** The updaters of this node, in order (Manim `get_updaters`). */
   getUpdaters(): ((m: Mobject, dt: number) => void)[] {
     return (updatersOf.get(this) ?? []).map((e) => e.f);
@@ -3270,13 +3259,6 @@ export interface TexOptions {
   texToColorMap?: Readonly<Record<string, Color>>;
 }
 
-/** How getPartsByTex and setColorByTex compare a part with `tex`. */
-export interface TexMatch {
-  /** True (the default): the part contains `tex`. False: the part is `tex`. */
-  substring?: boolean;
-  caseSensitive?: boolean;
-}
-
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -3315,9 +3297,9 @@ export class MathTexMobject extends Mobject {
   }
   /** Sets the opacity of the parts that match `tex`; with `remainingOpacity`, the other parts
    * take that opacity first (Manim `set_opacity_by_tex`). */
-  setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number, opts: TexMatch = {}): this {
+  setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number): this {
     if (remainingOpacity !== undefined) this.setOpacity(remainingOpacity);
-    for (const part of this.getPartsByTex(tex, opts).submobjects) part.setOpacity(opacity);
+    for (const part of partsByTex(this, tex)) part.setOpacity(opacity);
     return this;
   }
   /** Sorts the parts by their LaTeX (Manim `sort_alphabetically`). */
@@ -3333,26 +3315,17 @@ export class MathTexMobject extends Mobject {
   override copy(): MathTexMobject {
     return new MathTexMobject(raw(this).copy(), this.texStrings, this.texString);
   }
-  /** The parts whose LaTeX contains `tex` (or is `tex`), as a VGroup. */
-  getPartsByTex(tex: string, opts: TexMatch = {}): Mobject {
-    const { substring = true, caseSensitive = true } = opts;
-    const fold = (s: string): string => (caseSensitive ? s : s.toLowerCase());
-    const parts = this.submobjects.filter((_, i) => {
-      const own = fold(this.texStrings[i] ?? "");
-      return substring ? own.includes(fold(tex)) : own === fold(tex);
-    });
-    return VGroup(parts);
+  /** The first part whose LaTeX is `tex`, or undefined (Manim `get_part_by_tex`, which gives `None`). */
+  getPartByTex(tex: string): Mobject | undefined {
+    return partsByTex(this, tex)[0];
   }
-  /** The first part whose LaTeX contains `tex`, or undefined (Manim `None`). */
-  getPartByTex(tex: string, opts: TexMatch = {}): Mobject | undefined {
-    return this.getPartsByTex(tex, opts).submobjects[0];
-  }
-  setColorByTex(tex: string, color: Color, opts: TexMatch = {}): this {
-    for (const part of this.getPartsByTex(tex, opts).submobjects) part.setColor(color);
+  /** Colours every part whose LaTeX is `tex` (Manim `set_color_by_tex`). */
+  setColorByTex(tex: string, color: Color): this {
+    for (const part of partsByTex(this, tex)) part.setColor(color);
     return this;
   }
-  setColorByTexToColorMap(texsToColorMap: Readonly<Record<string, Color>>, opts: TexMatch = {}): this {
-    for (const [tex, color] of Object.entries(texsToColorMap)) this.setColorByTex(tex, color, opts);
+  setColorByTexToColorMap(texsToColorMap: Readonly<Record<string, Color>>): this {
+    for (const [tex, color] of Object.entries(texsToColorMap)) this.setColorByTex(tex, color);
     return this;
   }
   /** The index of `part` among the parts. */
@@ -3361,17 +3334,12 @@ export class MathTexMobject extends Mobject {
     if (i < 0) wrong("indexOfPart", "the Mobject is not a part of this formula");
     return i;
   }
-  indexOfPartByTex(tex: string, opts: TexMatch = {}): number {
-    const part = this.getPartByTex(tex, opts);
-    if (part === undefined) {
-      return wrong(
-        "indexOfPartByTex",
-        `no part has ${JSON.stringify(tex)}`,
-        `the parts are: ${this.texStrings.map((t) => JSON.stringify(t)).join(", ")}`,
-      );
-    }
-    return this.indexOfPart(part);
-  }
+}
+
+/** The parts of `f` whose LaTeX is `tex`: Manim's `tex_str == tex` of `get_part_by_tex`,
+ * `set_color_by_tex` and `set_opacity_by_tex`. */
+function partsByTex(f: MathTexMobject, tex: string): Mobject[] {
+  return f.submobjects.filter((_, i) => f.texStrings[i] === tex);
 }
 
 /** A formula as a type: what MathTex and Tex return. */

@@ -348,9 +348,6 @@ impl GuestMobject for MobjectRes {
     fn family(&self) -> Vec<Handle> {
         self.m().family().into_iter().map(wrap).collect()
     }
-    fn contains(&self, m: Borrow<'_>) -> bool {
-        self.m().contains(&of(&m))
-    }
     fn has_points(&self) -> bool {
         self.m().has_points()
     }
@@ -727,9 +724,6 @@ impl GuestMobject for MobjectRes {
     }
     fn clear_updaters(&self, recursive: bool) {
         self.m().clear_updaters_of(recursive);
-    }
-    fn has_updaters(&self) -> bool {
-        self.m().has_updaters()
     }
     fn update(&self, dt: f64, recursive: bool) -> Result<(), Diagnostic> {
         let dt = num(label!("update"), "dt", dt)?;

@@ -17,7 +17,7 @@ test("calls: no new, positional arguments, then one options object", () => {
 test("points are pairs, and vector helpers replace operators", () => {
   const a: m.Point = [1, 2];
   const b = m.add(a, m.mul(m.RIGHT, 3)); // [4, 2]
-  const middle = m.lerp(a, b, 0.5); // [2.5, 2]
+  const middle = m.interpolate(a, b, 0.5); // [2.5, 2]
   const length = m.norm(m.sub(b, a)); // 3
   expect(b).toEqual([4, 2]);
   expect(middle).toEqual([2.5, 2]);
