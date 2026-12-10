@@ -65,6 +65,8 @@ export interface LocalVideo {
   music: Engine.Music;
   /** The narrator of the theme of the video: the voice of a run that gives none. */
   narrator: Engine.Voice;
+  /** The captions of the theme of the video: the video's value of the player's captions setting. */
+  captions: Engine.Theme["captions"];
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -215,6 +217,7 @@ export function localProject(
     draft: definition.draft,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
+    captions: definition.theme.captions,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),

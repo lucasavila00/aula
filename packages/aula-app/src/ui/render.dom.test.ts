@@ -1,7 +1,9 @@
-import { voices as allVoices } from "@beff/aula-core";
+import { type Voice, voices as allVoices } from "@beff/aula-core";
 import { beforeEach, expect, test } from "vitest";
 
 import { MARKUP } from "../markup.ts";
+import type { KeptCaptions, Speed } from "../parsers.ts";
+import { type Choices, VIDEO, viewer } from "../settings.ts";
 import { Writes } from "../writes.ts";
 import { listen, render, type UiDom, uiDom } from "./render.ts";
 import { type ItemId, ITEMS, type Panel, start, type UiEvent, type UiState } from "./state.ts";
@@ -24,14 +26,30 @@ const checked = (): ItemId[] => ITEMS.filter((id) => item(id).getAttribute("aria
 /** The start state with `change`. */
 const state = (change: Partial<UiState>): UiState => ({ ...start(), ...change });
 
-/** An isolated page on a video that recommends Maeve, with the voice `picked`. */
-const onMaeve = (picked: UiState["voices"]["picked"], change: Partial<UiState> = {}): UiState =>
-  state({
-    voices: { picked, runnable: allVoices },
-    recommended: "phonon/maeve",
-    video: { name: "voice-phonon", recommended: "phonon/maeve" },
-    ...change,
-  });
+/** The start state with the choices `choices`. */
+const choosing = (choices: Partial<Choices>, change: Partial<UiState> = {}): UiState =>
+  state({ settings: { ...start().settings, ...choices }, ...change });
+
+/** The start state with the viewer's captions `captions`. */
+const captioned = (captions: KeptCaptions): UiState => choosing({ captions: viewer(captions) });
+
+/** The start state with the viewer's speed `speed`. */
+const sped = (speed: Speed): UiState => choosing({ speed: viewer(speed) });
+
+/** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
+ * recommended"). */
+const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState => {
+  const theme = { narrator: "phonon/maeve", captions: { on: true, size: "medium" } } as const;
+  return choosing(
+    { narrator: picked === null ? VIDEO : viewer(picked) },
+    {
+      runnable: allVoices,
+      videoValues: { ...start().videoValues, narrator: "phonon/maeve" },
+      video: { name: "voice-phonon", theme },
+      ...change,
+    },
+  );
+};
 
 /** The rows of the dialog of the voices. */
 const rows = (): HTMLElement[] => [...dom.voiceList.querySelectorAll<HTMLElement>("button")];
@@ -51,7 +69,7 @@ const current = (): (string | null)[] =>
     .map((button) => button.getAttribute("aria-label"));
 
 test("the captions off, small: the button is not pressed, 'Off' and 'Small' are checked, and the row says 'Off'", () => {
-  render(dom, state({ captions: { on: false, size: "small" } }), new Writes());
+  render(dom, captioned({ on: false, size: "small" }), new Writes());
   expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
   expect(checked()).toEqual(["show:off", "size:small", "speed:1"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("Off");
@@ -62,8 +80,8 @@ test("the captions off, small: the button is not pressed, 'Off' and 'Small' are 
 
 test("the captions on, large: the button is pressed, 'On' and 'Large' are checked, and the row says 'On · Large'", () => {
   const writes = new Writes();
-  render(dom, state({ captions: { on: false, size: "small" } }), writes);
-  render(dom, state({ captions: { on: true, size: "large" } }), writes);
+  render(dom, captioned({ on: false, size: "small" }), writes);
+  render(dom, captioned({ on: true, size: "large" }), writes);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("true");
   expect(checked()).toEqual(["show:on", "size:large", "speed:1"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("On · Large");
@@ -72,10 +90,62 @@ test("the captions on, large: the button is pressed, 'On' and 'Large' are checke
 });
 
 test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", () => {
-  render(dom, state({ speed: 1.5 }), new Writes());
+  render(dom, sped(1.5), new Writes());
   expect(checked()).toEqual(["show:on", "size:medium", "speed:1.5"]);
   expect(item("speed").querySelector(".value")?.textContent).toBe("1.5×");
   expect(item("speed").getAttribute("aria-label")).toBe("Speed: 1.5×");
+});
+
+test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Use the video's value'", () => {
+  const writes = new Writes();
+  const theme = { narrator: "phonon/maeve", captions: { on: false, size: "large" } } as const;
+  const video = {
+    runnable: allVoices,
+    videoValues: { narrator: theme.narrator, captions: theme.captions, speed: 1 as const },
+  };
+  render(dom, choosing({}, video), writes);
+  const shown = (id: "narrator" | "captions" | "speed") => ({
+    value: item(id).querySelector(".value")?.textContent,
+    label: item(id).getAttribute("aria-label"),
+    choice: item(id).getAttribute("data-choice"),
+  });
+  expect(shown("narrator")).toEqual({ value: "Auto · Maeve", label: "Narrator: Auto · Maeve", choice: "video" });
+  expect(shown("captions")).toEqual({ value: "Auto · Off", label: "Captions: Auto · Off", choice: "video" });
+  expect(shown("speed")).toEqual({ value: "Auto · 1×", label: "Speed: Auto · 1×", choice: "video" });
+  // The video's value of the captions shows in their submenu, and on the caption line.
+  expect(checked()).toEqual(["show:off", "size:large", "speed:1"]);
+  expect(dom.captionLine.getAttribute("data-size")).toBe("large");
+  expect(item("reset:captions").textContent).toBe("Use the video's value (Off)");
+  expect(item("reset:speed").textContent).toBe("Use the video's value (1×)");
+  // The viewer's values: the value alone, with the mark.
+  render(
+    dom,
+    choosing(
+      { narrator: viewer("phonon/hugh"), captions: viewer({ on: true, size: "small" }), speed: viewer(1) },
+      video,
+    ),
+    writes,
+  );
+  expect(shown("narrator")).toEqual({ value: "Hugh", label: "Narrator: Hugh", choice: "viewer" });
+  expect(shown("captions")).toEqual({ value: "On · Small", label: "Captions: On · Small", choice: "viewer" });
+  expect(shown("speed")).toEqual({ value: "1×", label: "Speed: 1×", choice: "viewer" });
+  // The reset still names the video's value.
+  expect(item("reset:captions").textContent).toBe("Use the video's value (Off)");
+});
+
+test("a click on 'Use the video's value' of a submenu is an event", () => {
+  const events: UiEvent[] = [];
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 0,
+  );
+  item("reset:captions").click();
+  item("reset:speed").click();
+  expect(events.filter((event) => event.type === "menu click")).toEqual([
+    { type: "menu click", item: "reset:captions" },
+    { type: "menu click", item: "reset:speed" },
+  ]);
 });
 
 test("the menu closed, open on its main panel, open on the Captions submenu, closed again", () => {
@@ -101,9 +171,9 @@ test("the Narrator row shows only when the page runs 2 voices or more; the radio
   const writes = new Writes();
   render(dom, start(), writes);
   expect(item("narrator").hidden).toBe(true);
-  render(dom, state({ voices: { picked: null, runnable: ["aula/aula", "phonon/hugh"] } }), writes);
+  render(dom, state({ runnable: ["aula/aula", "phonon/hugh"] }), writes);
   expect(item("narrator").hidden).toBe(false);
-  render(dom, state({ voices: { picked: null, runnable: ["aula/aula"] } }), writes);
+  render(dom, state({ runnable: ["aula/aula"] }), writes);
   expect(item("narrator").hidden).toBe(true);
   for (const id of ["narrator", "captions", "back:captions"] as const)
     expect(item(id).hasAttribute("aria-checked")).toBe(false);
@@ -223,7 +293,7 @@ test("the Narrator row shows the setting: 'Auto · <recommended>', or the name o
   render(dom, onMaeve("phonon/elodie-rose"), writes);
   expect(item("narrator").querySelector(".value")?.textContent).toBe("Elodie-Rose");
   expect(item("narrator").getAttribute("title")).toBe("Narrator: Elodie-Rose");
-  render(dom, state({ voices: { picked: null, runnable: allVoices } }), writes);
+  render(dom, state({ runnable: allVoices }), writes);
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · aula-voice");
 });
 

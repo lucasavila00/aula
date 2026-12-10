@@ -162,6 +162,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   sections: [],
   music: false,
   narrator: "aula/aula",
+  captions: { on: true, size: "medium" },
   title: name,
   draft,
   chapters: 1,

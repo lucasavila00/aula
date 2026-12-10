@@ -38,7 +38,7 @@ function setup() {
       stems: null,
       voice: "aula/aula" as const,
       speed: 1,
-      recommended: "aula/aula" as const,
+      theme: null,
       speeches: [],
     };
     const data: FromBuild = { kind: "state", watch: 1, state, count: 1, chapters };
