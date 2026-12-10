@@ -217,7 +217,11 @@ export async function loadIndex(
   if (!isAulaVideo(exported) && !isAulaSeries(exported)) {
     const rel = path.relative(root, file);
     throw new Problems([
-      error(notIndexMessage(rel), { location: { file: rel, line: 1, col: 0 }, hint: NOT_INDEX_HINT }),
+      error(notIndexMessage(rel), {
+        code: "not-index",
+        location: { file: rel, line: 1, col: 0 },
+        hint: NOT_INDEX_HINT,
+      }),
     ]);
   }
   return exported;

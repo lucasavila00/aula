@@ -1,6 +1,6 @@
 # CLI
 
-The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnpm aula help` prints the usage.
+The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aula help` (or `aula --help`) prints the list of the commands, and `aula <command> --help` (or `aula help <command>`) prints the arguments and the options of one command. `aula --version` prints the version of `@beff/aula-cli`. `aula` with no command prints the list on stderr and exits with code 1.
 
 ## Arguments
 
@@ -12,19 +12,30 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnp
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 
+The CLI reads the arguments of each command from one table in the code (`packages/aula-cli-src/src/args.ts`), so each argument error has one form, with the hint ``run `aula <command> --help` ``:
+
+| Error | Example |
+| --- | --- |
+| A missing argument | `error[wrong-argument]: missing <out>` |
+| An extra argument | `error[wrong-argument]: unexpected argument extra` |
+| An unknown option, long or short | `error[wrong-argument]: unknown option -j` |
+| An option two times | `error[wrong-argument]: --json is given two times` |
+| An option of another command | `error[wrong-argument]: aula check takes no --video` |
+| An option with no value | `error[wrong-argument]: missing <port> after --port` |
+
 Each command reads the video's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings do not change the exit code. An error stops `preview`; a warning is advice.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
-| [`check <folder> [<chapter> …] [--json] [--include-drafts] [--voice <voice>]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
-| [`timeline <folder> [<chapter>[:<line>] …] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
-| [`preview <folder> <out> [<chapter>[:<line>] …] [--video <id>] [--include-drafts] [--voice <voice>]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
-| [`export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
-| [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
-| [`site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
-| [`tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
+| [`aula check <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
+| [`aula timeline <folder> [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
+| [`aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--voice <voice>]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
+| [`aula export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
+| [`aula web <folder> [--port <port>] [--host <host>] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
+| [`aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
+| [`aula tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
 `check`, `timeline` and `preview` do not narrate: they time the moves on the clock of the narrator (`time`). `export` narrates in its run, and `aula web` in the browser. aula keeps no narration on disk. A `check` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
 
@@ -67,7 +78,7 @@ The text rules:
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning: …`) is the same in the two commands: search for it in the output of `timeline` to see its row.
+`check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning[<code>]: …`) is the same in the two commands: search for it in the output of `timeline` to see its row.
 
 After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `timeline` prints each note under the row of its first use. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
 
@@ -168,7 +179,7 @@ A bank in two columns (9.0 s)  examples/two-columns/a-bank-in-two-columns.ts
               note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (1 use, at examples/two-columns/a-bank-in-two-columns.ts:22)
    23    3.0s   say  A bank owns loans. On the other side,
    24    3.0s   show the loans block rises on the left, matched by gold equity on the right (25%)
-              warning: this move runs 6.0 s, 3.0 times its 2.0 s in Manim: it moves slowly
+              warning[slow-move]: this move runs 6.0 s, 3.0 times its 2.0 s in Manim: it moves slowly
                 --> examples/two-columns/a-bank-in-two-columns.ts:26:9
    28    5.6s   say  it owes deposits.
 ```
@@ -307,7 +318,7 @@ export default AulaChapter({
 The diagnostic:
 
 ```text
-error: say: called before the first paragraph()
+error[before-first-paragraph]: say: called before the first paragraph()
  --> packages/aula-cli-src/src/fixtures/errors/say-first.ts:6:19
   |
 6 |   rows: () => [say`Words before the paragraph.`],
@@ -315,10 +326,167 @@ error: say: called before the first paragraph()
   = hint: start the paragraph first: paragraph()
 ```
 
-- The first line is `<severity>: <message>`. The severity is `error` or `warning`. The message says what is wrong and how to fix it.
+- The first line is `<severity>[<code>]: <message>`, the same in `check`, `timeline` and `preview`. The severity is `error` or `warning`. The code is stable: search for it in [Finding codes](#finding-codes). The message says what is wrong and how to fix it, and its text can change in a release. A problem with no code, such as a file that a command cannot write, has the first line `error: <message>`.
 - The place (`-->`) is the chapter line, with the source line and a caret under the called name (for a row, under the opening backtick of its text). When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
 - Other places follow as `= <label>: <file>:<line>:<col>`.
 - The hint (`= hint:`) gives the near name or the fix.
 - A `check` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
 
 Fix the first error first: a later error can come from it. An error stops the chapter; a warning does not stop it.
+
+### Finding codes
+
+This is the one list of the codes of aula. `check --json` and `timeline --json` give the code in the `code` field of each finding. Tests assert on the code, never on the message ([Kits](./kits.md#tests)). A kit gives its own codes (`s.warn(code, …)` and the `code` of a finding of a paragraph check: [Kits](./kits.md#editorial-rules)): a code that is not in this list comes from a kit of the video. The numbers in the messages (seconds, words, sizes) are the limits of this release.
+
+**Chapter rows and the author API**
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `before-first-paragraph` | error | A `say`, `show` or `embed` comes before the first `paragraph()`. | Start the paragraph first: `paragraph()`. |
+| `paragraph-no-say` | error | The paragraph before has no `say`. | Give each paragraph at least one `say`: a paragraph is one narration cue. |
+| `last-paragraph-no-say` | error | The last paragraph has no `say`. | Give it at least one `say`. |
+| `chapter-no-paragraph` | error | The chapter has no paragraph. | Add `paragraph()` and its `say` rows. |
+| `paragraph-bad-lead` | error | The lead of the paragraph is not a number of 0 or more. | Give seconds, for example `0.1`, or `0`. |
+| `empty-say` | error | A `say` has no text. | Give the next words, or delete the row. |
+| `say-latex` | error | A `say` has LaTeX. | Write the math as words, and draw the formula with `m.MathTex`. |
+| `say-spaces` | error | A `say` has spaces at its start or end. | Remove the outer spaces. |
+| `say-inline-form` | error | A `say` has misaki's inline form `[…](/…/)`. | Use `pronounce("word", { phonemes })` or `pronounce("word", { say })`. |
+| `show-no-timing` | error | A `show` has no timing. | Give a share of the say (`25%`) or seconds (`3s`) after the note ([Chapters](./chapters.md#how-long-a-move-takes)). |
+| `show-bad-timing` | error | The timing of a `show` is not a timing. | A share above 0 and at most 100%, or seconds above 0, with no space: `` `12.5%` ``, `` `0.8s` ``. |
+| `show-empty-note` | error | The note of a `show` is empty. | Say what changes on screen, in one line. |
+| `show-before-say` | error | A `show` comes before the first `say` of its paragraph. | Put the `show` below the first `say`. |
+| `show-after-embed` | error | The `say` above the `show` has an `embed`. | Put the `show` below the next `say`. |
+| `show-duplicate-move` | error | The `say` above already has a move. | A `say` has one move: split the `say` at the second word, or join the moves. |
+| `embed-empty-note` | error | The note of an `embed` is empty. | Say what the clip shows, in one line. |
+| `embed-file` | error | aula cannot read the clip file. | Give an MP4 or WebM, or a WAV or MP3 with a PNG or JPEG image. |
+| `embed-before-say` | error | An `embed` comes before the first `say`. | Put the `embed` below a `say`. |
+| `embed-duplicate` | error | The `say` above already has an `embed`. | Put the second `embed` after another `say`. |
+| `chapter-no-camera` | error | The chapter has no `camera`. | Give `camera: "push-in"`, `"drift"`, `"breathe"` or `"off"` ([Chapters](./chapters.md#camera-modes)). |
+| `chapter-bad-camera` | error | The `camera` is not a camera mode. | Use one of the modes above. |
+| `empty-heading` | error | The chapter heading is empty. | The heading is spoken first: give it a few words. |
+| `real-clock-change` | error | `s.play` or `s.add` changes an object on the real clock in a move. | Animate a `ValueTracker` that its updater reads, then `s.remove` the object, or give an updater with no `dt`. |
+| `wait-bad-duration` | error | The duration of `s.wait` is wrong: above 0 in a move, 0 or more outside one. | `s.wait(0.5)`, or `s.wait()` for 1 second. |
+| `play-bad-runtime` | error | `runTime` is not above 0. | `{ runTime: 2 }`, or leave out `runTime`. |
+| `chapter-reentrant` | error | A call of `s` comes from inside an updater or an animation function. | Make the call in the move. |
+| `chapter-replace-not-on-stage` | error | `s.replace`: the old object is not on the stage. | `s.add` it first. |
+| `text-outside-chapter` | error | A text was made outside the chapter, before the fonts were set. | Make the text in the rows, or in a function that the rows call. |
+| `heading-cue-no-narration` | error | `headingCue`: the chapter has no narration. | The card runs only when the chapter is drawn. |
+| `bad-argument` | error | A parameter has the wrong value or type. | Give the value that the message names. |
+| `api-error` | error | A call of the API is wrong. The message names the call and the fix. | Follow the message and the hint. |
+| `animation-consumed` | error | The animation was already played, or used in another animation. | Make a new animation for each play. |
+| `move-to-target-no-target` | error | `MoveToTarget`: the object has no target. | Call `mob.generateTarget()` first. |
+| `path-boolean-empty` | error | A path boolean (`Union`, `Intersection`, …) has no result. | Change the shapes. |
+| `cubic-partial-bad-curve` | error | `cubicPartial`: the curve does not have 4 points. | `[anchor, handle, handle, anchor]`. |
+| `mobject-bad-dim` | error | `stretch` or `replace`: `dim` is not 0 or 1. | Use 0 (x) or 1 (y). |
+| `mobject-bad-points` | error | `setPoints`: the count of points is not 1 or a multiple of 4. | Each curve is `[anchor, handle, handle, anchor]`. |
+| `mobject-no-tip-path` | error | `addTip`: the object has no path of its own. | Put the tip on a path object. |
+| `mobject-no-saved-state` | error | `restore` with no saved state. | Call `mob.saveState()` first. |
+| `mobject-not-number` | error | A number method on an object that is not a `DecimalNumber` or an `Integer`. | Call it on a number object. |
+| `number-line-bad-range` | error | The `xRange` of a `NumberLine` is not `[min, max, step]` with `min < max` and `step > 0`. | Give a valid range. |
+| `image-no-size` | error | The image has no size. | Give a valid image file. |
+| `image-svg` | error | aula cannot draw the SVG. | Simplify or fix the SVG. |
+| `code-no-grammar` | error | `m.Code`: no grammar for the `language`. | Use a grammar that the message lists, or no `language`. |
+| `tex-bad-transform`, `tex-bad-path` | error | A glyph of a formula does not draw. | Change the formula. |
+
+**Errors that JavaScript throws** (in a chapter, a kit or a theme: the error is at the chapter line)
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `thrown` | error | The code threw an `Error`, or a value that is not an `Error`. | Fix the error that the message names. Throw `new Error(message)`, not other values. |
+| `syntax-error` | error | A module does not parse, or imports a name that its module does not export. | Run `tsc`, and fix the syntax or the import. |
+| `reference-error` | error | A name is not defined. | Run `tsc`: it finds wrong names before aula runs. |
+| `type-error` | error | A value is not a function, or the value before a dot is `undefined` or `null`. | Run `tsc`, and check that the value was made. |
+| `range-error` | error | A `RangeError`, for example a call stack that is too deep. | Look for recursion with no end, or a loop that never ends. |
+
+**Limits of the engine**
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `limit-group-depth` | error | Groups are nested more than 500 levels deep. | Add the objects to one group as a flat list. |
+| `limit-animation-depth` | error | Animations are nested more than 100 levels deep. | Use one `Succession` or `AnimationGroup` with a flat list. |
+| `limit-curves` | error | An object has more than 100,000 curves. | Draw fewer points. |
+| `limit-shapes` | error | A move shows more than 20,000 shapes at one time. | Draw many small marks as one object: one `Polyline`, or one path with many parts. |
+| `limit-recording` | error | The recording of the chapter is above 1 GiB. | Use fewer objects or points, or a shorter move. |
+| `limit-narration-text` | error | A title, a heading or a paragraph is above the token limit of the narrator. | Make the title or the heading shorter, or split the paragraph. |
+| `sentence-too-long` | error | A sentence has more than 22 words. | Split it into shorter sentences ([Narration](./narration.md)). |
+
+**Layout of the frame** (after each move)
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `layout-frame` | warning | A text or a shape is out of the safe area, or nearer to the docked heading than the margin. | Move it into the [safe area](./chapters.md#safe-area). |
+| `layout-overlap` | warning | Two texts overlap, or are too near. | Move one of the texts. |
+| `layout-shape` | warning | A text touches the edge of a box or a shape. | Move the text clear of the box, or fade the box first. |
+| `layout-arrow` | warning | An arrow crosses a text. | Move the arrow or the text. |
+| `layout-tiny` | warning | The font size is below 14. | Make the font size larger. |
+| `layout-glyph` | warning | No font has a glyph for a character, so it shows as a box. | Use characters that the font has, or draw the symbol as a shape. |
+| `layout-brief` | warning | A text leaves in the move that shows it, so it is never on screen at the end of a move. | Keep the text until a later move, or do not show it. |
+| `picture-too-large` | warning | A picture needs more than 8192 pixels for a side in the export. | Show the picture smaller ([Images](./api.md#images)). |
+| `shared-object-play` | warning | Two animations of one `play` change the same object, so the change of the first is lost. | Use two plays, or animate the parts apart. |
+
+**Storyboard**
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `no-metaphor` | warning | The chapter has no `metaphor`. | Name the one picture that recurs in the chapter. |
+| `paragraph-no-move` | warning | The paragraph has no move. | Add a `` show`…` ``. |
+| `sparse-pictures` | warning | The chapter has more than two spoken lines for each picture change. | About one line for each change: split long holds. |
+| `held-picture-says` | warning | Two or more spoken lines in a row have no new picture. | Add a `show`, or join the lines. |
+| `embed-no-sentence` | warning | The `say` above an `embed` does not end a sentence. | End it with `.`, `!` or `?`, or move the `embed`. |
+
+**Narration and timing**
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `narration-waits` | warning | The narration waits 1 s or more for a move. | Give the `say` more words, or the move fewer parts or a smaller share. |
+| `slow-move` | warning | A move runs 3 or more times its length in Manim. | Use a smaller share. For slow motion on purpose, give `{ runTime }`. |
+| `long-paragraph` | warning | A paragraph has more than 45 words with no pause. | Split it: 2 to 4 sentences, one idea. |
+| `fast-chapter` | warning | The chapter is faster than 185 words a minute. | Cut words, not pauses. |
+| `held-picture-speech` | warning | One picture holds more than 14 s of speech over two or more lines. | Add a `show` for a later line, or say fewer words. |
+| `empty-title` | error | The video title is empty. | Give the title a few words. |
+| `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken` | error | The title, a heading, a paragraph or a cue has no words that the narrator can say. | Give it words that the narrator can say. |
+| `pronounce-word` | error | The written part of `pronounce` is not one word. | One word, with no space and no `[ ]`, apart from the words around it. |
+| `pronounce-symbols`, `lexicon-symbols` | error | A reading has symbols that are not in Kokoro's token table. | Use misaki's symbols ([`aula tokens`](#tokens)), or `{ say: "…" }`. |
+| `pronounce-empty`, `lexicon-no-phonemes` | error | A reading has no phonemes. | Give the phonemes or the words. |
+| `pronounce-error`, `lexicon-reading` | error | aula cannot read a reading. | Fix the reading that the message names. |
+| `lexicon-shape` | error | The `lexicon` of the video is not a table for each provider (`aula`, `phonon`) of words and their readings. | Fix the entry that the message names ([Narration](./narration.md)). |
+| `lexicon-key` | error | A word of the lexicon is not one word. | One word, with no space and no `[ ]`. |
+| `lexicon-empty-reading` | error | A reading of the lexicon is empty. | Give `{ say: "…" }` or the phonemes. |
+| `misaki-read-error` | error | The reader cannot read the text. | Change the text, or `pronounce` the word. |
+| `music-same-seed` | warning | Two videos of the folder have the same music seed. | Change one seed. |
+| `music-same-bed` | warning | Two videos get the same music bed. | Change one seed ([Narration](./narration.md#the-music-bed)). |
+
+**The video, its files and its fonts**
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `id-invalid` | error | An `id` is missing, is not lowercase letters and digits joined by `-`, or is the id of the title card. | Give an id such as `bank-funding`. |
+| `id-duplicate` | error | Two chapters or two videos have the same id, or a series has a video two times. | Give each one its own id. |
+| `voice-unknown` | error | `recommendedNarrator` or `--voice` is not a voice of aula. | Use a voice that the message lists, or leave it out ([Narration](./narration.md#voices)). |
+| `voice-download` | error | aula cannot download the voice model. | Check the network, and run the command again. |
+| `pause-invalid` | error | A `pauseBetween…Seconds` is not a number of 0 or more. | Give a number, or leave it out. |
+| `not-index` | error | The default export of `index.ts` is not an `AulaVideo` or an `AulaSeries`. | `export default AulaVideo(...)` or `AulaSeries(...)` ([API](./api.md#a-series-aulaseries)). |
+| `no-chapter` | error | The video has no chapter with that number. | Use a chapter of the video. |
+| `asset-path`, `asset-outside`, `asset-kind`, `asset-missing`, `asset-file` | error | A file of an `m.Image`, an `embed` or a font is wrong. | Refer to [Files](./api.md#files). |
+| `font-file` | error | A font file is not TTF or OTF, is too large, or does not load. | Give one TTF or OTF file for each face ([Fonts](./api.md#fonts)). |
+| `unknown-font` | error | No font family has that name. | Use a family that the message lists, or give its files in `AulaVideo({ fonts })`. |
+| `missing-font-weight` | error | The family has no face of that weight. | Use a weight that it has, or add the file. |
+| `missing-font-italic` | error | The family has no italic face. | Give the italic file. |
+
+**Commands**
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `wrong-argument` | error | An argument of the command is wrong: a missing argument, an unknown option, a chapter or a video that is not there. | Follow the message, or run `aula <command> --help` ([Arguments](#arguments)). |
+| `show-open-move` | error | `aula export`: a `show` has no move function yet. | Give the `show` its function, or make it a hold: `(() => {})`. |
+| `bundle-error` | error | A file of the video does not bundle. | Fix the source at the place of the error. |
+| `not-listed` | error | The web app: the video is not in the list (a draft, renamed or removed). | Choose a video of the list, or pass `--include-drafts`. |
+
+**aula-method** (the paragraph check of `@beff/aula-method`: [Kits](./kits.md#editorial-rules))
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `method-no-mechanism` | warning | The paragraph names no mechanism. | Name the one mechanism that the viewer must understand. |
+| `method-missing-source` | warning | A path of `sources` is not a file. | Correct the path, or add the file ([Kits](./kits.md#check-the-sources)). |
+
+**Bugs of aula.** These codes mean a bug of aula, not of the video: report them with the chapter line. `engine-error`, `engine-part-tape`, `unreachable`, `js-callback-threw`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

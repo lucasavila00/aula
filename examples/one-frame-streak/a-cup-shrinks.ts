@@ -2,7 +2,15 @@ import { m, AulaChapter, say, show, paragraph } from "@beff/aula";
 
 /** An open cup, `w` wide and `h` high, with its bottom centre at the origin. */
 const cup = (w: number, h = 1.1): m.Mobject =>
-  m.Polyline([-w / 2, h], [-w / 2, 0], [w / 2, 0], [w / 2, h]).setStroke("#EBB24C", { width: 4 });
+  m
+    .VMobject()
+    .setPointsAsCorners([
+      [-w / 2, h],
+      [-w / 2, 0],
+      [w / 2, 0],
+      [w / 2, h],
+    ])
+    .setStroke("#EBB24C", { width: 4 });
 
 // #338: GrowFromCenter is a pure scale, which the engine writes as a layer transform. The
 // ReplacementTransform into a cup of another shape is not, so the layer goes back to path

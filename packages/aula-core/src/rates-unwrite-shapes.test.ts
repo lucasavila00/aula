@@ -214,7 +214,9 @@ test("TransformMatchingShapes: parts with the same shape morph, at any place and
     .VGroup(m.Rectangle({ width: 4, height: 2 }), m.Triangle(), m.Square({ sideLength: 3 }))
     .arrange(m.DOWN);
   const [square, rectangle, circle] = source.submobjects;
-  m.settle(m.TransformMatchingShapes(source, target));
+  const match = m.TransformMatchingShapes(source, target);
+  match.begin();
+  match.finish();
   expect(
     [square, rectangle, circle].map((p) =>
       p === undefined

@@ -60,7 +60,8 @@ export default AulaChapter({
     // The callback: a call that starts in the engine, over the door, down to the host.
     const callback = m.VGroup(
       m
-        .Polyline([
+        .VMobject()
+        .setPointsAsCorners([
           [engineDoor.left() - 0.08, engineDoor.top()],
           [engineDoor.left() - 0.08, 1.4],
           [host.getCenter()[0], 1.4],
@@ -74,7 +75,8 @@ export default AulaChapter({
     const rx = 4.0;
     const toRenderer = m.VGroup(
       m
-        .Polyline([
+        .VMobject()
+        .setPointsAsCorners([
           [host.getCenter()[0] + 0.2, host.bottom()],
           [host.getCenter()[0] + 0.2, under],
           [rx - 0.25, under],
@@ -84,7 +86,8 @@ export default AulaChapter({
     );
     const fromRenderer = m.VGroup(
       m
-        .Polyline([
+        .VMobject()
+        .setPointsAsCorners([
           [rx + 0.25, rendererDoor.bottom()],
           [rx + 0.25, under - 0.35],
           [host.getCenter()[0] - 0.2, under - 0.35],
@@ -117,7 +120,8 @@ export default AulaChapter({
     // The panic report is a call out: it takes the path of the callback, over the door, down to the host.
     const report = m.VGroup(
       m
-        .Polyline([
+        .VMobject()
+        .setPointsAsCorners([
           [engineDoor.left() - 0.08, engineDoor.top()],
           [engineDoor.left() - 0.08, 1.4],
           [host.getCenter()[0], 1.4],

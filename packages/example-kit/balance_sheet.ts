@@ -107,10 +107,9 @@ function makeBlock(
     .moveTo(rect);
   const text = name.replace(/^_+/, "");
   const content = st.values ? `${text}  ${fmtG(value)}` : text;
-  const label = m
-    .Text(content, { fontSize: st.labelSize, color: filled ? INK : edge })
-    .fitWidth(st.colW - 0.2)
-    .moveTo(rect);
+  const label = m.Text(content, { fontSize: st.labelSize, color: filled ? INK : edge });
+  if (label.width > st.colW - 0.2) label.scaleToFitWidth(st.colW - 0.2);
+  label.moveTo(rect);
   if (h < label.height + 0.12 || name.startsWith("_") || value <= 0.0) {
     // Too thin to hold its name: the label stays inside and hides.
     label.setOpacity(0.0);

@@ -92,6 +92,6 @@ export function recap(items: readonly m.Mobject[], given: Partial<RecapOptions> 
  * Same options as `recap`. */
 export function placeRecap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): void {
   targets("placeRecap", items, given).forEach((t, i) => {
-    items[i]!.becomePointsOf(t);
+    items[i]!.become(t);
   });
 }

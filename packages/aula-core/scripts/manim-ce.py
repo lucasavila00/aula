@@ -48,7 +48,7 @@ def sig(name, ps):
 def options(ps):
     return [camel(n) for n, _, k in ps if k in ("positional", "keyword") and not n.startswith("_")]
 
-def klass(node, mod):
+def klass(node, mod, tree):
     init = next((b for b in node.body if isinstance(b, ast.FunctionDef) and b.name == "__init__"), None)
     ps = params(init, True) if init else []
     methods = []
@@ -65,12 +65,47 @@ def klass(node, mod):
     for m_ in methods:
         if m_["name"] not in seen: seen.add(m_["name"]); uniq.append(m_)
     return {"kind": "class", "bases": [ast.unparse(b) for b in node.bases],
-            "signature": sig(node.name, ps), "options": options(ps), "members": uniq}
+            "signature": sig(node.name, ps), "options": options(ps), "members": uniq,
+            "attributes": attributes(node, {m_["name"] for m_ in uniq}, tree)}
+
+def attributes(node, members, tree, out=None):
+    """The other public names of an instance: the names that the class body assigns, the
+    `self.<name>` that its methods assign, and the names of its base classes in the same
+    module that the module does not export (Graph has the methods of GenericGraph)."""
+    out = [] if out is None else out
+    exported = all_of(tree) or []
+    def add(n):
+        c = camel(n)
+        if not n.startswith("_") and c not in members and c not in out:
+            out.append(c)
+    for b in node.body:
+        tg = [b.target] if isinstance(b, ast.AnnAssign) else b.targets if isinstance(b, ast.Assign) else []
+        for t in tg:
+            if isinstance(t, ast.Name):
+                add(t.id)
+    for f in node.body:
+        if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for n in ast.walk(f):
+            tg = [n.target] if isinstance(n, (ast.AnnAssign, ast.AugAssign)) else n.targets if isinstance(n, ast.Assign) else []
+            for t in tg:
+                for e in (t.elts if isinstance(t, ast.Tuple) else [t]):
+                    if isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name) and e.value.id == "self":
+                        add(e.attr)
+    for b in node.bases:
+        base = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == ast.unparse(b)), None)
+        if base is None or base.name in exported:
+            continue
+        for f in base.body:
+            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and not deprecated(f):
+                add(f.name)
+        attributes(base, members, tree, out)
+    return out
 
 def entry(name, tree, mod):
     for n in tree.body:
         if isinstance(n, ast.ClassDef) and n.name == name:
-            return klass(n, mod)
+            return klass(n, mod, tree)
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name:
             ps = params(n, False)
             return {"kind": "function", "signature": sig(name, ps), "options": options(ps)}

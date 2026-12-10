@@ -41,7 +41,13 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
   const left = x - o.width / 2.0;
   const right = x + o.width / 2.0;
   const walls = m
-    .Polyline([left, floor + depth], [left, floor], [right, floor], [right, floor + depth])
+    .VMobject()
+    .setPointsAsCorners([
+      [left, floor + depth],
+      [left, floor],
+      [right, floor],
+      [right, floor + depth],
+    ])
     .setStroke(o.color, { width: o.wall, opacity: 1.0 });
   const y = floor + cap * unit;
   const capLine = m.Line([left - 0.12, y], [right + 0.12, y]).setStroke(EQUITY, { width: 3.0, opacity: 1.0 });

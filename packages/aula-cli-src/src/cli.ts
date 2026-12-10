@@ -36,7 +36,7 @@ import type {
 import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
 import { createRender } from "./render.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
-import type { Args } from "./run.ts";
+import type { Args } from "./args.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -67,8 +67,8 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
 const { host, loadIndex } = await import("./video.ts");
-const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } =
-  await import("./run.ts");
+const { commandLine } = await import("./args.ts");
+const { checkOptions, folderArgs, run, siteOptions, webOptions } = await import("./run.ts");
 
 // The worker pool of this process: up to one worker thread for each core, started by need.
 // The cues of the narration and the chapters of a render are its tasks. It closes when the command ends, also after an error (`await using`).
@@ -106,12 +106,19 @@ const NARRATES = new Set(["check", "site", "preview", "export", "timeline"]);
 const cwd = process.cwd();
 
 async function main(argv: readonly string[]): Promise<number> {
-  const [command, ...rest] = argv;
-  if (command === undefined || isHelp(command)) {
-    capabilities.log.out(USAGE);
+  const line = commandLine(argv);
+  if (line.kind === "print") {
+    // With no command, the list of the commands is an error: a call with nothing to do.
+    if (line.error) capabilities.log.err(line.text);
+    else capabilities.log.out(line.text);
+    return line.error ? 1 : 0;
+  }
+  if (line.kind === "version") {
+    const { cliVersion } = await import("./package.ts");
+    capabilities.log.out(await cliVersion(capabilities));
     return 0;
   }
-  const args = parse(rest, optionsOf(command));
+  const { command, args } = line;
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
   if (NARRATES.has(command)) narrator.warm();
   if (command === "web") {
@@ -160,9 +167,9 @@ async function main(argv: readonly string[]): Promise<number> {
       : 1;
   }
   if (command === "tokens") {
-    const { tokens, tokensFolder } = await import("./commands.ts");
+    const { tokens } = await import("./commands.ts");
     // With a folder, the texts are read with the lexicon of its video: a test of a reading.
-    const folder = tokensFolder(args.positional);
+    const [folder] = args.positional;
     const lexicon =
       folder === undefined ? {} : ((await pickVideo(args, command, resolve(cwd, folder), [])).lexicon ?? {});
     const tokensOf = createTokens(lexicon);
@@ -171,7 +178,7 @@ async function main(argv: readonly string[]): Promise<number> {
       : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
-  const { folder: root, rest: after } = folderArgs(cwd, command, args);
+  const { folder: root, rest: after } = folderArgs(cwd, args);
   const only = command === "preview" ? after.slice(1) : command === "timeline" ? after : [];
   const picked = await pickVideo(args, command, root, only);
   return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;

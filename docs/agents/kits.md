@@ -94,7 +94,7 @@ export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamO
   const group = m.VGroup(...dots);
   const rate = m.ValueTracker(opts.rate);
   const opacity = m.ValueTracker(1.0);
-  const flow: Flow = { path: m.Polyline(...points), opts, phase: 0.0, opacity };
+  const flow: Flow = { path: m.VMobject().setPointsAsCorners(points), opts, phase: 0.0, opacity };
   group.addUpdater(
     (g, dt) => {
       flow.phase = remEuclid(flow.phase + (dt * rate.getValue()) / opts.period, 1.0);
@@ -242,7 +242,7 @@ A chapter of the bank video writes ``paragraph`mechanism`({ sources })`` with th
 A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system. The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
-warning: "notes/court.md": this path is not a file: correct the path or add the file
+warning[method-missing-source]: "notes/court.md": this path is not a file: correct the path or add the file
   --> projects/bank/the-court.ts:56:7
 ```
 
@@ -360,7 +360,7 @@ The `Heading` has:
 - `chapter`: the number of the chapter, from 1, or 0 for the title card. `count`: the number of chapters.
 - `theme`: the `theme` of the video.
 - `start` and `end`: the seconds where the speech of the heading starts and ends.
-- `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The camera of the chapter ([Camera modes](./chapters.md#camera-modes)) does not move them. The overlap checks (text–text and text–shape) see them. Each call replaces the list. Call it before the first play that shows them.
+- `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The camera of the chapter ([Camera modes](./chapters.md#camera-modes)) does not move them. The overlap checks (text–text and text–shape) see them. Each call replaces the list. Call it before the first play that shows them.
 
 A card that draws on the title card only tests `heading.chapter === 0`, as the card of [Files of a kit](#files-of-a-kit) does with its logo. A file of a card follows the rule of [Files](./api.md#files): the path starts at the file of the card, not at the chapter that runs.
 

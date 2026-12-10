@@ -735,11 +735,6 @@ impl Mob {
         if w > 0.0 { self.scale(width / w) } else { self.clone() }
     }
 
-    /// Shrinks uniformly to at most `width`; never grows.
-    pub fn fit_width(&self, width: f64) -> Mob {
-        if self.width() > width { self.scale_to_fit_width(width) } else { self.clone() }
-    }
-
     /// Scales uniformly to `height`.
     pub fn scale_to_fit_height(&self, height: f64) -> Mob {
         let h = self.height();

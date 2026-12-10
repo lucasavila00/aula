@@ -165,10 +165,10 @@ function stringOf(e: unknown, key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
-/** An error diagnostic. `code` defaults to `error` when the caller does not give one. */
-export function error(message: string, more: { location?: Location; hint?: string; code?: string } = {}): Diagnostic {
-  const { code = "error", ...rest } = more;
-  return { severity: "error", code, message, ...rest, stack: [], related: [] };
+/** An error diagnostic with its stable `code`: the text shows it as `error[<code>]:`, and
+ * docs/agents/cli.md#finding-codes lists each code. */
+export function error(message: string, more: { code: string; location?: Location; hint?: string }): Diagnostic {
+  return { severity: "error", message, ...more, stack: [], related: [] };
 }
 
 function isDiagnostic(v: unknown): v is Diagnostic {
@@ -287,7 +287,9 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Ho
 function chapterOf(project: Pick<AulaVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
   return (
     project.chapters[index - 1] ??
-    error(`the video has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`)
+    error(`the video has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`, {
+      code: "no-chapter",
+    })
   );
 }
 
@@ -555,7 +557,9 @@ export function checkLexicon(project: Pick<AulaVideo, "lexicon" | "call">, optio
   const host = options.host ?? NODE;
   const frame = definedAt(project, host);
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-  const shapes = badReadings(project.lexicon).map(({ message, hint }) => error(message, { location, hint }));
+  const shapes = badReadings(project.lexicon).map(({ message, hint }) =>
+    error(message, { code: "lexicon-shape", location, hint }),
+  );
   return [...shapes, ...engine.checkLexicon(location, lexiconEntries(project.lexicon))];
 }
 

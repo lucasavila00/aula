@@ -115,7 +115,7 @@ const wave = (count: number, phase: number): m.Mobject => {
     const x = -6 + (12 * i) / Math.max(count - 1, 1);
     return [x, Math.sin(x * 3 + phase) * Math.cos(x * 0.7 + phase) * 1.5];
   });
-  return m.Polyline(points).setStroke(m.BLUE, { width: 2 });
+  return m.VMobject().setPointsAsCorners(points).setStroke(m.BLUE, { width: 2 });
 };
 
 /** A text of `count` glyphs: lines of 40 letters. */
@@ -198,7 +198,7 @@ export const CASES: readonly StressCase[] = [
   {
     name: "lines-to-path",
     builds:
-      "A `VGroup` of n `Line`s. `ReplacementTransform` into one `Polyline` of 600 points during `t`. Then a second `Transform` of the same group into a column of n ticks. (#861, chapter 02)",
+      "A `VGroup` of n `Line`s. `ReplacementTransform` into one path of 600 points (`setPointsAsCorners`) during `t`. Then a second `Transform` of the same group into a column of n ticks. (#861, chapter 02)",
     sizes: [300, 600, 1200],
     lengths: [5.5, 11, 22],
     order: { n: 1, t: 0 },
@@ -226,7 +226,7 @@ export const CASES: readonly StressCase[] = [
   },
   {
     name: "lines-to-long-path",
-    builds: "300 `Line`s. `ReplacementTransform` into one `Polyline` of n points.",
+    builds: "300 `Line`s. `ReplacementTransform` into one path of n points (`setPointsAsCorners`).",
     sizes: [600, 1200, 2400],
     lengths: [5.5, 11, 22],
     order: { n: 1, t: 0 },
@@ -368,7 +368,7 @@ export const CASES: readonly StressCase[] = [
   {
     name: "waveform",
     builds:
-      "One `Polyline` of n points. `Create` during `t`. `Transform` into a second waveform of n points. A `Dot` does `MoveAlongPath`.",
+      "One path of n points (`setPointsAsCorners`). `Create` during `t`. `Transform` into a second waveform of n points. A `Dot` does `MoveAlongPath`.",
     sizes: [25000, 50000, 100000],
     lengths: [5, 10, 20],
     order: { n: 1, t: 0 },
@@ -377,7 +377,7 @@ export const CASES: readonly StressCase[] = [
       name: "curves of an object",
       n: 100002,
       t: 5,
-      message: "this Polyline has 100 001 curves; the limit is 100 000",
+      message: "this VMobject has 100 001 curves; the limit is 100 000",
     },
     build: (n) =>
       one("A waveform", [1], () => {

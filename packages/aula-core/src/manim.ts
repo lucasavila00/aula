@@ -119,7 +119,6 @@ export {
   DecimalNumber,
   DashedVMobject,
   Integer,
-  Polyline,
   Tex,
   Text,
   Image,

@@ -1,4 +1,4 @@
-error: say: called while a move runs
+error[api-error]: say: called while a move runs
   --> packages/aula-cli-src/src/fixtures/errors/row-in-move.ts:13:10
    |
 13 |       say`More words.`;

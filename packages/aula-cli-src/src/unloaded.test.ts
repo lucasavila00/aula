@@ -162,7 +162,7 @@ test("timeline of the whole video prints the chapter that does not load with its
   const broken = text.slice(text.indexOf("## broken"));
   expect(broken.split("\n").slice(0, 3)).toEqual([
     "## broken",
-    "              error: m.Nothing is not a function",
+    "              error[type-error]: m.Nothing is not a function",
     "                --> packages/aula-cli-src/src/fixtures/unloaded/broken.ts:10:11",
   ]);
   // With an error, nothing is timed: the rows of the good chapter have no second, and there is no pace.
@@ -276,7 +276,7 @@ test("when a module-level error in another chapter stops loading the project, th
   const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
   const ran = spawnSync("node", [cli, "check", work, "good-chapter"], { cwd: work, encoding: "utf8" });
   expect(ran.status).toBe(1);
-  expect(ran.stderr).toContain("error: stopped by an error in cafe-resume: syntax error:");
+  expect(ran.stderr).toContain("error[syntax-error]: stopped by an error in cafe-resume: syntax error:");
   expect(ran.stderr).toContain("--> editing.ts:1");
 });
 
@@ -301,6 +301,6 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   const rows = lines.filter((line) => /^ +\d+ +- /.test(line));
   expect(rows.map((line) => line.replace(/^ +\d+ +- +/, ""))).toEqual(["paragraph", "say  ...", "open box (25%)"]);
   const open = lines.indexOf(rows[2] ?? "");
-  expect(lines[open + 1]).toBe('              error: paragraph "..." has no spoken words');
+  expect(lines[open + 1]).toBe('              error[paragraph-no-spoken]: paragraph "..." has no spoken words');
   expect(lines.at(-2)).toMatch(/^silent: 1 errors, \d+ warnings, 1 open moves$/);
 });
