@@ -197,7 +197,10 @@
    * Its header is the button that opens it: the name of the series in bold, the sections and the
    * place muted, and a chevron that turns while it is open. Open, the list of videos is in the
    * box under the header, with its own scroll. */
+  /* It keeps its height in the side column, a flex column: the list scrolls in it, and the panel
+   * of the tabs takes the height that is left. */
   .playlist {
+    flex: none;
     margin-top: var(--aula-space-3);
     overflow: hidden;
     border: 1px solid var(--aula-page-line);
@@ -250,7 +253,7 @@
     outline-offset: -2px;
   }
   .playlist-list {
-    max-height: min(50dvh, 420px);
+    max-height: min(40dvh, 420px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: var(--aula-space-1) 0;
