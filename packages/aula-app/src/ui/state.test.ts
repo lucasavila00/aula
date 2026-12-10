@@ -13,6 +13,7 @@ import {
   type Effect,
   type ItemId,
   items,
+  pageColors,
   pageMode,
   JUMP,
   type ListPanel,
@@ -101,6 +102,8 @@ const themeOf = (narrator: Voice | null): VideoTheme | null =>
         captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
         pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
         mode: "viewer",
+        page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+        background: "#0F1318",
       };
 
 /** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
@@ -152,6 +155,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     info: false,
     context: null,
     video: null,
+    look: null,
     answered: [],
     picking: null,
     toast: null,
@@ -454,6 +458,8 @@ test("each setting with no kept key is the video's value: the captions of the th
     captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+    background: "#0F1318",
   };
   const { state, effects } = after(start(), kept(), { type: "video", name: "quiet", theme });
   expect(effects).toEqual([[], []]);
@@ -478,6 +484,8 @@ test("'Use the video's value' of the Captions and the Speed submenus sets the vi
     captions: { on: false, size: "small", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+    background: "#0F1318",
   };
   const state = after(
     start(),
@@ -1072,6 +1080,8 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
     mode: "viewer",
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+    background: "#0F1318",
   };
   const main = after(start(), kept(), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
   // The video's pauses go to the build as null: the build uses the pauses of each video's theme.
@@ -1146,4 +1156,21 @@ test("a video that forces a mode wins over the viewer's mode, and the menu has n
   const free = reduce(forced, { type: "video", name: "next", theme }).state;
   expect(pageMode(free)).toBe("dark");
   expect(advanced(free)).toContain("mode");
+});
+
+test("the colours of the page follow the theme of the video: the accent of its mode, and the background of its picture (#1157)", () => {
+  const loaded = after(start(), kept());
+  expect(pageColors(loaded.state)).toBeNull();
+  const base = themeOf("aula/aula");
+  if (base === null) throw new Error("no theme");
+  const paper: VideoTheme = { ...base, page: { accent: { light: "#B4432C", dark: "#F0A080" } }, background: "#F6F1E7" };
+  const shown = after(loaded.state, { type: "video", name: "paper", theme: paper }).state;
+  expect(pageColors(shown)).toEqual({ accent: "#B4432C", stage: "#F6F1E7" });
+  const dark = reduce(shown, { type: "scheme", mode: "dark" }).state;
+  expect(pageColors(dark)).toEqual({ accent: "#F0A080", stage: "#F6F1E7" });
+  // The next video keeps the colours while it loads, then takes its own.
+  const loading = reduce(dark, { type: "video", name: "next", theme: null }).state;
+  expect(pageColors(loading)).toEqual({ accent: "#F0A080", stage: "#F6F1E7" });
+  const next = reduce(loading, { type: "video", name: "next", theme: base }).state;
+  expect(pageColors(next)).toEqual({ accent: "#8AB4F8", stage: "#0F1318" });
 });

@@ -467,6 +467,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `id-duplicate` | error | Two chapters or two videos have the same id, or a series has a video two times. | Give each one its own id. |
 | `voice-unknown` | error | `theme.narration.narrator` or `--voice` is not a voice of aula. | Use a voice that the message lists, or leave it out ([Narration](./narration.md#voices)). |
 | `voice-download` | error | aula cannot download the voice model. | Check the network, and run the command again. |
+| `accent-contrast` | error | A colour of `theme.page.accent` is less than 4.5:1 on the page of its mode, or on its chosen row. | Give a darker colour for the light mode, a lighter one for the dark mode ([Kits](./kits.md#themes)). |
 | `pause-invalid` | error | A `…PauseSeconds` of `theme.narration` is not a number of 0 or more. | Give a number, or leave it out. |
 | `not-index` | error | The default export of `index.ts` is not an `AulaVideo` or an `AulaSeries`. | `export default AulaVideo(...)` or `AulaSeries(...)` ([API](./api.md#a-series-aulaseries)). |
 | `no-chapter` | error | The video has no chapter with that number. | Use a chapter of the video. |

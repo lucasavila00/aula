@@ -122,7 +122,9 @@ export interface Theme {
   };
   /** The page of the player. */
   page: {
-    /** The brand colour of the site: the links, the chosen row and the fill of the seek bar. */
+    /** The brand colour of the site, "#RRGGBB" in each mode: the selected tab, the chosen row, the
+     * times of the transcript and the focus ring. It needs 4.5:1 on the page of its mode
+     * (`accent-contrast`). */
     accent: ColorPair;
   };
 }
@@ -182,14 +184,78 @@ const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
 };
 
+/** The background of the page in each mode: `--aula-page-bg` of the player's `app.css`. */
+const PAGE_BACKGROUND: ColorPair = { light: "#FFFFFF", dark: "#121417" };
+
+/** The share of the accent in the soft accent of the page (the chosen row): `--aula-accent-soft` of
+ * `app.css` mixes the accent with the page background in sRGB. */
+const SOFT_SHARE = 0.12;
+
+/** The contrast that the accent needs on the page: it is the colour of text (WCAG 2.2 AA). */
+const ACCENT_CONTRAST = 4.5;
+
+/** The channels of a colour "#RRGGBB", from 0 to 255. */
+const channels = (hex: Color): number[] => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+
+/** The relative luminance of the channels `rgb` (WCAG 2.2). */
+const luminance = (rgb: readonly number[]): number => {
+  const [r = 0, g = 0, b = 0] = rgb.map((c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** The contrast ratio of two luminances (WCAG 2.2). */
+const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/** The least contrast of the accent `accent` on the page of the mode `mode`: on the page background
+ * and on the soft accent (the chosen row), where the accent is the colour of text. */
+function accentContrast(accent: Color, mode: Mode): number {
+  const rgb = channels(accent);
+  const page = channels(PAGE_BACKGROUND[mode]);
+  const soft = page.map((c, i) => (rgb[i] ?? 0) * SOFT_SHARE + c * (1 - SOFT_SHARE));
+  const own = luminance(rgb);
+  return Math.min(ratio(own, luminance(page)), ratio(own, luminance(soft)));
+}
+
+const hexColor: FieldCheck = (at, value) => {
+  if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
+    fault(`${at} must be a colour "#RRGGBB"; it is ${JSON.stringify(value)}`, 'a colour such as "#1E2630"');
+  }
+};
+
+/** The check of the accent `value` ("#RRGGBB") of the page in the mode `mode`: an error when its
+ * contrast on the page is under 4.5:1 (`accent-contrast`). */
+const accentOn = (mode: Mode, at: string, value: unknown, call: Error): void => {
+  hexColor(at, value, call);
+  const found = accentContrast(String(value), mode);
+  if (found >= ACCENT_CONTRAST) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "accent-contrast",
+      message: `${at}: ${String(value)} is ${found.toFixed(2)}:1 on the ${mode} page; the text of the page needs ${String(ACCENT_CONTRAST)}:1`,
+      hint: mode === "light" ? "give a darker colour for the light page" : "give a lighter colour for the dark page",
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+};
+
 /** The check of a colour of the page in a part: a pair of one or both modes, or a plain colour in
- * a part that forces a mode. `mode` is the mode of the part. */
+ * a part that forces a mode. `mode` is the mode of the part. Each colour has the contrast that
+ * the page needs in its mode. */
 const pageColor =
   (mode: unknown): FieldCheck =>
   (at, value, call) => {
     const pair = '{ light: "#0B57D0", dark: "#8AB4F8" }';
     if (typeof value === "string") {
-      if (mode === "light" || mode === "dark") return;
+      if (mode === "light" || mode === "dark") {
+        accentOn(mode, at, value, call);
+        return;
+      }
       fault(
         `${at}: a plain colour needs a forced mode; give the colour of each mode`,
         `${pair}, or mode: "light" or "dark" in the same part`,
@@ -198,15 +264,9 @@ const pageColor =
     if (!isObject(value)) fault(`${at} must be a colour string or a pair of colours`, pair);
     for (const [key, one] of Object.entries(value)) {
       if (key !== "light" && key !== "dark") fault(`${at}: a colour has no mode ${key}`, pair);
-      color(`${at}.${key}`, one, call);
+      accentOn(key, `${at}.${key}`, one, call);
     }
   };
-
-const hexColor: FieldCheck = (at, value) => {
-  if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
-    fault(`${at} must be a colour "#RRGGBB"; it is ${JSON.stringify(value)}`, 'a colour such as "#1E2630"');
-  }
-};
 
 const fontSize: FieldCheck = (at, value) => {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {

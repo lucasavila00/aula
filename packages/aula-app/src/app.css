@@ -16,9 +16,14 @@
     --aula-page-fg-2: #5f6368; /* 6.05:1: labels, numbers, build tag */
     --aula-page-line: #e5e5ea;
     --aula-page-hover: #f2f2f7;
-    --aula-accent: #0b57d0; /* 6.39:1 */
-    --aula-accent-soft: #e8f0fe;
+    /* The accent: the default of `theme.page.accent`; the UI sets the accent of the theme of the
+     * video in the mode of the page (#1157). The soft accent (the chosen row) is 12% of the accent
+     * on the page: `aula check` (`accent-contrast`) asks 4.5:1 for the accent on both. */
+    --aula-accent: #0b57d0; /* 6.39:1; 5.3:1 on accent-soft */
+    --aula-accent-soft: color-mix(in srgb, var(--aula-accent) 12%, var(--aula-page-bg));
     /* player */
+    /* The player box: the default `theme.picture.background`; the UI sets the one of the theme of
+     * the video (#1157), so the bars around the picture have its colour. */
     --aula-stage: #0f1318;
     --aula-bar: #000;
     --aula-fg: #fff; /* 21:1 on the bar */
@@ -69,8 +74,7 @@
     --aula-page-fg-2: #9aa0a6; /* 6.99:1: labels, numbers, build tag */
     --aula-page-line: #2a2e35;
     --aula-page-hover: #1e2228;
-    --aula-accent: #8ab4f8; /* 8.76:1; 6.85:1 on accent-soft */
-    --aula-accent-soft: #1e2a3d;
+    --aula-accent: #8ab4f8; /* 8.76:1; 7.1:1 on accent-soft */
     --aula-error: #f2b8b5; /* 10.8:1: #b3261e is 2.8:1 here */
     color-scheme: dark;
   }
