@@ -579,7 +579,8 @@ export class Page implements View {
   }
 
   /** The rows of the chapters, and their gaps on the seek bar: each chapter is a segment of the
-   * bar. A row has the start of its chapter, its title and its length (the next start less its
+   * bar. A row has the number of its chapter (the number of its card: the title card is first and
+   * has none), its title, its start under the title and its length (the next start less its
    * start). */
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
     this.timeline = chapters;
@@ -588,10 +589,17 @@ export class Page implements View {
       const button = this.document.createElement("button");
       button.className = "row";
       const end = chapters[index + 1]?.start ?? duration;
+      // Chapter 0 is the title card.
+      const number = index > 0 ? `${String(index)}.` : "";
+      const lead = this.span("lead", "");
+      if (index > 0) lead.append(this.span("number", number));
       const text = this.span("text", "");
-      text.append(this.span("title", chapter.title));
-      button.append(this.span("lead at", clock(chapter.start)), text, this.span("trail", clock(end - chapter.start)));
-      button.setAttribute("aria-label", `${clock(chapter.start)} ${chapter.title}`);
+      text.append(this.span("title", chapter.title), this.span("sub at", clock(chapter.start)));
+      button.append(lead, text, this.span("trail", clock(end - chapter.start)));
+      button.setAttribute(
+        "aria-label",
+        [number, clock(chapter.start), chapter.title].filter((part) => part !== "").join(" "),
+      );
       button.addEventListener("click", () => {
         this.onChapter(chapter.start);
       });
