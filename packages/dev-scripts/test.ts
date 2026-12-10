@@ -1,12 +1,13 @@
 // `pnpm test`: the release files that the tests read (fetch-assets.ts: it downloads only the
-// missing ones), the Rust tests, Vitest, then the narration tests (reproducibility, the series
-// check on the pool, the same word times of aula-voice in the CLI and in the browser, and the clock of each cue is the clock of
-// its speech, and the rate of the estimate), with one summary. The tests never download:
-// fetch-assets.ts runs before any Vitest suite.
+// missing ones), the Rust tests, then Vitest, with one summary. Vitest runs its three projects in
+// one run: "node", "dom" and "narration" (reproducibility, the series check on the pool, the same
+// word times of aula-voice in the CLI and in the browser, the clock of each cue is the clock of
+// its speech, and the rate of the estimate). The tests never download: fetch-assets.ts runs
+// before Vitest.
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust, vitest or narration), with the args added to
-// its command: CI runs each suite in its own job. The narration tests are the "narration" project
-// of vitest.config.ts; the vitest suite runs the "node" and "dom" projects.
+// `pnpm test <suite> [args]` runs one suite (rust or vitest), with the args added to its command:
+// CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
+// narration tests.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -22,14 +23,7 @@ const all: { id: string; name: string; command: string; args: string[]; cwd: str
     id: "vitest",
     name: "Vitest",
     command: "pnpm",
-    args: ["exec", "vitest", "run", "--project", "node", "--project", "dom"],
-    cwd: root,
-  },
-  {
-    id: "narration",
-    name: "Vitest (narration)",
-    command: "pnpm",
-    args: ["exec", "vitest", "run", "--project", "narration"],
+    args: ["exec", "vitest", "run"],
     cwd: root,
   },
 ];

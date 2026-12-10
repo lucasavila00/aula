@@ -6,9 +6,10 @@ import { defineConfig } from "vitest/config";
 // Three projects. "node": every test in Node, with the engine loaded before each file. "dom": the
 // render tests of the app (`*.dom.test.ts`, #1049) in happy-dom, a DOM with no browser; they do
 // not use the engine, so they do not load it. "narration": the long tests that run the voice
-// model; CI runs them in their own job (`pnpm test narration`), and `pnpm test vitest` runs the
-// other two projects. The list is here, not in a CLI `--exclude`: a project keeps its own
-// `exclude`, so the CLI flag does not remove a file from a project.
+// model. `pnpm test vitest` runs the three projects in one run, so the long narration files share
+// the workers with the other files; `--project narration` runs only them. The list is here, not
+// in a CLI `--exclude`: a project keeps its own `exclude`, so the CLI flag does not remove a file
+// from a project.
 const DOM_TESTS = "packages/*/**/*.dom.test.ts";
 const NARRATION_TESTS = [
   "packages/aula-cli-src/src/reproducibility.test.ts",

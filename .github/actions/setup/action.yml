@@ -28,15 +28,8 @@ runs:
       with:
         path: ${{ steps.components-cache.outputs.paths }}
         key: ${{ steps.components-cache.outputs.key }}
-    # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
     - if: inputs.rust == 'true' || steps.components.outputs.cache-hit != 'true'
-      shell: bash
-      run: rustup show active-toolchain || rustup toolchain install
-    # Only main saves: pull requests restore main's cache and do not push it out of the cache limit.
-    - if: inputs.rust == 'true' || steps.components.outputs.cache-hit != 'true'
-      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      with:
-        save-if: ${{ github.ref == 'refs/heads/main' }}
+      uses: ./.github/actions/rust
     # The same as `pnpm install`, but the engine build runs only without cached components. The
     # prepare script of @beff/aula-core is the engine build, so the last line skips it. Then the
     # components must be in their folders: a wrong path fails the job.
