@@ -96,6 +96,17 @@ export const MARKUP = `
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="mix" data-item="mix">
                   <span class="name">Music</span><span class="value">Auto · Level -12.6 dB</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="mode" data-item="mode">
+                  <span class="name">Appearance</span><span class="value">Auto · Light</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+              </div>
+              <div class="panel" data-panel="mode" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:mode" aria-label="Back: Appearance"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Appearance</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:mode">Use the browser's mode (Light)</button>
+                <div role="group" aria-label="Appearance">
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="mode:light">Light</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="mode:dark">Dark</button>
+                </div>
               </div>
               <div class="panel" data-panel="captions" hidden>
                 <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:captions" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>

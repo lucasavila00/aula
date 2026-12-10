@@ -137,11 +137,13 @@ export interface BuildState {
  * two sentences of a paragraph. */
 export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentencePauseSeconds">;
 
-/** The fields of a theme that give the video's value of a setting of the player (#1158). */
+/** The fields of a theme that give the video's value of a setting of the player (#1158), and the
+ * mode of the video (#1214): a forced mode wins over the player's mode setting. */
 export interface PlayerTheme {
   narrator: Voice;
   captions: Theme["captions"];
   pauses: Pauses;
+  mode: Theme["mode"];
 }
 
 /** The player's settings that change what the build makes (#1115): the pauses of the narration

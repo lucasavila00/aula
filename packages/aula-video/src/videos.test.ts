@@ -110,6 +110,7 @@ function setup(
     narrator: "aula/aula",
     captions: { on: true, size: "medium" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    mode: "dark",
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
@@ -306,11 +307,13 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     expect(voices[0]).toBe("effective aula/aula");
-    // The state gives the player the fields of the theme for the video's value of its settings.
+    // The state gives the player the fields of the theme for the video's value of its settings, and
+    // the mode that the video forces.
     expect(state("demo").theme).toEqual({
       narrator: "aula/aula",
       captions: { on: true, size: "medium" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+      mode: "dark",
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
     expect(new Set(voices.slice(1))).toEqual(new Set(["speak aula/aula"]));

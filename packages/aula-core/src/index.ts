@@ -49,4 +49,4 @@ export type {
 } from "./engine.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
-export type { Theme, ThemePart } from "./theme.ts";
+export type { ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";
