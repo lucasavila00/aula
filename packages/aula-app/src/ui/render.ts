@@ -28,6 +28,9 @@ import {
   type ResetId,
   rowShown,
   setting,
+  TAB_KEYS,
+  type TabKey,
+  TABS,
   type UiEvent,
   type UiState,
 } from "./state.ts";
@@ -46,8 +49,9 @@ export interface UiDom {
   centerPlay: HTMLButtonElement;
   back: HTMLButtonElement;
   forward: HTMLButtonElement;
-  /** The panels of the lists, and the button of the head of each. */
-  lists: ReadonlyMap<ListPanel, { panel: HTMLElement; toggle: HTMLButtonElement }>;
+  /** The tab list, and the tab and the panel of each list. */
+  tabList: HTMLElement;
+  tabs: ReadonlyMap<ListPanel, { tab: HTMLButtonElement; panel: HTMLElement }>;
   /** The captions button. */
   captions: HTMLButtonElement;
   /** The mute button, the volume slider and the full screen button. */
@@ -66,6 +70,11 @@ export interface UiDom {
   /** The dialog of the voices, and its list of voices. */
   dialog: HTMLDialogElement;
   voiceList: HTMLElement;
+  /** The Info dialog (#1203). */
+  info: HTMLDialogElement;
+  /** The player's own context menu, and its one item: "Info". */
+  context: HTMLElement;
+  contextInfo: HTMLButtonElement;
   /** The banner of a picked voice that is not the voice that the video recommends (#1038). */
   banner: { box: HTMLElement; text: HTMLElement; use: HTMLButtonElement; keep: HTMLButtonElement };
   /** The toast of a voice that did not load, and the "Cancel" of the load of a voice. */
@@ -96,13 +105,16 @@ export function uiDom(root: ParentNode): UiDom {
   const player = find(root, ".player", HTMLElement);
   const menu = find(player, ".settings-menu", HTMLElement);
   const center = find(player, ".center", HTMLElement);
-  const list = (panel: ListPanel) => {
-    const box = find(root, `.panel[data-list=${panel}]`, HTMLElement);
-    return [panel, { panel: box, toggle: find(box, ".panel-toggle", HTMLButtonElement) }] as const;
+  const tabList = find(root, "[role=tablist]", HTMLElement);
+  const list = (id: ListPanel) => {
+    const tab = find(tabList, `[role=tab][data-tab=${id}]`, HTMLButtonElement);
+    const panel = find(root, `#${tab.getAttribute("aria-controls") ?? ""}`, HTMLElement);
+    return [id, { tab, panel }] as const;
   };
   const panels: Panel[] = ["main", "captions", "words", "speed", "pauses", "mix", "mode"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
+  const context = find(player, ".context-menu", HTMLElement);
   return {
     player,
     stage: find(player, ".stage", HTMLElement),
@@ -112,7 +124,8 @@ export function uiDom(root: ParentNode): UiDom {
     centerPlay: find(center, ".center-play", HTMLButtonElement),
     back: find(center, ".back10", HTMLButtonElement),
     forward: find(center, ".forward10", HTMLButtonElement),
-    lists: new Map([list("chapters"), list("transcript"), list("videos")]),
+    tabList,
+    tabs: new Map(TABS.map(list)),
     captions: find(player, ".controls .captions", HTMLButtonElement),
     mute: find(player, ".controls .mute", HTMLButtonElement),
     volume: find(player, ".controls .volume", HTMLInputElement),
@@ -124,6 +137,9 @@ export function uiDom(root: ParentNode): UiDom {
     captionLine: find(player, ".stage .caption", HTMLElement),
     dialog,
     voiceList: find(dialog, ".voices-list", HTMLElement),
+    info: find(player, "dialog.info", HTMLDialogElement),
+    context,
+    contextInfo: find(context, "[role=menuitem]", HTMLButtonElement),
     banner: {
       box,
       text: find(box, ".recommend-text", HTMLElement),
@@ -356,6 +372,14 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   // The dialog is modal: the rest of the page is inert while it shows.
   if (state.dialog && !dom.dialog.open) dom.dialog.showModal();
   if (!state.dialog && dom.dialog.open) dom.dialog.close();
+  if (state.info && !dom.info.open) dom.info.showModal();
+  if (!state.info && dom.info.open) dom.info.close();
+  // The context menu at the point of the click; app.css keeps it in the player.
+  writes.hidden(dom.context, state.context === null);
+  if (state.context !== null) {
+    writes.style(dom.context, "--aula-context-x", `${String(state.context.x)}px`);
+    writes.style(dom.context, "--aula-context-y", `${String(state.context.y)}px`);
+  }
   paintBanner(writes, dom.banner, banner(state));
   writes.text(dom.toast, state.toast?.text ?? "");
   paintControls(dom, state, writes);
@@ -363,7 +387,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
 
 /** The controls over the picture: shown or hidden (one attribute, written only when it changes, so
  * a move of the mouse writes nothing), the kind of the input, the center buttons, the full screen
- * button, and the panels of the lists. */
+ * button, and the tabs of the lists: the selected tab (the only one in the order of Tab) and its
+ * panel show; a list of one video has no Videos tab. */
 function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.player, "data-controls", controlsShown(state) ? "shown" : "hidden");
   writes.attribute(dom.player, "data-input", state.controls.input);
@@ -371,10 +396,12 @@ function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
     writes.attribute(button, "disabled", state.chosen ? null : "");
   // A browser that does not allow full screen (an iPhone) has no button.
   writes.hidden(dom.fullscreen, !state.canFullscreen);
-  for (const [id, { panel, toggle }] of dom.lists) {
-    const open = String(state.panels[id]);
-    writes.attribute(toggle, "aria-expanded", open);
-    writes.attribute(panel, "data-open", open);
+  for (const [id, { tab, panel }] of dom.tabs) {
+    const selected = id === state.tab;
+    writes.attribute(tab, "aria-selected", String(selected));
+    writes.attribute(tab, "tabindex", selected ? "0" : "-1");
+    writes.hidden(tab, id === "videos" && !state.manyVideos);
+    writes.hidden(panel, !selected);
   }
 }
 
@@ -385,6 +412,9 @@ const voiceOf = (id: string): Voice | null => {
   if (found === undefined) throw new Error(`the dialog has a voice that the UI does not know: ${id}`);
   return found;
 };
+
+/** True when `key` is a key of the tab list that the state handles. */
+const isTabKey = (key: string): key is TabKey => TAB_KEYS.some((known) => known === key);
 
 /** True when `key` is a key of the open menu that the state handles. */
 const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
@@ -482,6 +512,30 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
   dom.dialog.addEventListener("close", () => {
     send({ type: "dialog closed" });
   });
+  // A right-click or a long press on the player opens its own context menu in place of the
+  // browser's; in a dialog it is the browser's (to copy a text or a link).
+  dom.player.addEventListener("contextmenu", (event) => {
+    if (event.target instanceof Element && event.target.closest("dialog") !== null) return;
+    event.preventDefault();
+    const box = dom.player.getBoundingClientRect();
+    send({ type: "context menu", x: event.clientX - box.left, y: event.clientY - box.top });
+  });
+  dom.contextInfo.addEventListener("click", () => {
+    send({ type: "info click" });
+  });
+  dom.context.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    send({ type: "context closed" });
+  });
+  // "Close" or a click on the backdrop closes the Info dialog; Escape: the browser closes it.
+  dom.info.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (event.target === dom.info || button?.classList.contains("info-close") === true) send({ type: "info closed" });
+  });
+  dom.info.addEventListener("close", () => {
+    send({ type: "info closed" });
+  });
   dom.banner.use.addEventListener("click", () => {
     send({ type: "use recommended click" });
   });
@@ -550,9 +604,16 @@ function listenControls(dom: UiDom, send: (event: UiEvent) => void, now: () => n
     event.preventDefault();
     send({ type: "shortcut", key, at: now() });
   });
-  for (const [panel, { toggle }] of dom.lists) {
-    toggle.addEventListener("click", () => {
-      send({ type: "panel click", panel });
+  for (const [id, { tab }] of dom.tabs) {
+    tab.addEventListener("click", () => {
+      send({ type: "tab click", tab: id });
+    });
+    tab.addEventListener("keydown", (event) => {
+      const { key } = event;
+      if (!isTabKey(key)) return;
+      // A tab is a button: the shortcut keys of the player (`ownsKeys`) do not see the key.
+      event.preventDefault();
+      send({ type: "tab key", key, at: id });
     });
   }
 }

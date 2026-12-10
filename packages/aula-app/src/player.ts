@@ -163,8 +163,15 @@ export interface View {
   build(state: "running" | "failed" | "done"): void;
   /** Shows the active caption text, or hides it (null). */
   caption(text: string | null): void;
-  /** Lists the caption blocks of the drawn chapters, in video seconds, in order (the transcript). */
-  transcript(blocks: readonly Subtitle[]): void;
+  /** Shows the drawn chapters, each with its caption blocks in video seconds, in order (the
+   * transcript). */
+  transcript(chapters: readonly Transcribed[]): void;
+}
+
+/** A drawn chapter in the transcript: its title, and its caption blocks in video seconds. */
+export interface Transcribed {
+  title: string;
+  blocks: readonly Subtitle[];
 }
 
 /** The clip of an `embed` row that the page shows at one animation frame. */
@@ -234,17 +241,19 @@ const captionAt = (chapter: Loaded, seconds: number): string | null => {
   return hit?.text ?? null;
 };
 
-/** The caption blocks of the drawn chapters of `current`, in video seconds: the transcript. A
- * chapter that is not drawn has none. */
-const transcriptOf = (current: Video): Subtitle[] =>
+/** The drawn chapters of `current`, with their titles and their caption blocks in video seconds:
+ * the transcript. A chapter that is not drawn is not in it. */
+const transcriptOf = (current: Video): Transcribed[] =>
   current.loaded.flatMap((chapter, index) => {
+    if (!chapter) return [];
     const start = current.chapters[index]?.start ?? 0;
-    return (chapter?.source.captions ?? []).map((c) => ({
+    const blocks = chapter.source.captions.map((c) => ({
       ...c,
       start: c.start + start,
       end: c.end + start,
       words: c.words.map((w) => ({ ...w, start: w.start + start })),
     }));
+    return [{ title: current.chapters[index]?.title ?? "", blocks }];
   });
 
 /** The video being watched: its name, the build's timeline and, per drawn chapter (by index), its

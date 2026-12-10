@@ -30,8 +30,14 @@ export type Panel = "main" | Row;
 /** The kind of the last pointer on the player (#1039): a pen is a mouse. */
 export type Input = "touch" | "mouse";
 
-/** The panels of the lists under the player: they fold in the narrow and medium layouts. */
+/** The tabs of the lists under the player (at its side in the wide layout), in order: one panel
+ * shows at a time (#1202). */
 export type ListPanel = "chapters" | "transcript" | "videos";
+export const TABS: readonly ListPanel[] = ["chapters", "transcript", "videos"];
+
+/** The keys of the tab list that move the selection (the WAI-ARIA tabs pattern). */
+export const TAB_KEYS = ["ArrowLeft", "ArrowRight", "Home", "End"] as const;
+export type TabKey = (typeof TAB_KEYS)[number];
 
 /** How long the controls show after the last move of a mouse, the last touch or a key. */
 export const AWAKE_MS = 3000;
@@ -95,6 +101,11 @@ export interface UiState {
   runnable: readonly Voice[];
   /** The dialog of the voices shows. */
   dialog: boolean;
+  /** The Info dialog shows: the versions of aula and aula-voice, and the commit (#1203). */
+  info: boolean;
+  /** The player's own context menu (a right-click or a long press on the player), at its point
+   * in the player, in CSS pixels; null when it is closed. */
+  context: { x: number; y: number } | null;
   /** The video that the build watches, and the fields of its theme that give the video's value of
    * a setting: null before the build loads it. */
   video: { name: string; theme: VideoTheme | null } | null;
@@ -111,8 +122,11 @@ export interface UiState {
   ids: number;
   /** The controls over the picture. */
   controls: Controls;
-  /** The panels of the lists that show their list. In the wide layout every list shows (app.css). */
-  panels: Record<ListPanel, boolean>;
+  /** The selected tab: its panel is the one that shows. It is not kept: a page starts on
+   * Chapters. */
+  tab: ListPanel;
+  /** The list has more than one video: the Videos tab shows. */
+  manyVideos: boolean;
   /** The browser has the full screen API: the full screen button shows, and F works. */
   canFullscreen: boolean;
   /** A video is chosen: the center buttons and the shortcut keys work. */
@@ -147,11 +161,21 @@ export type FieldId =
   | "mix:release";
 
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId = "narrator" | Row | `back:${Row}` | ResetId | PickId | WordsId | SpeedId | FieldId | ModeId;
+export type ItemId =
+  | "narrator"
+  | "info"
+  | Row
+  | `back:${Row}`
+  | ResetId
+  | PickId
+  | WordsId
+  | SpeedId
+  | FieldId
+  | ModeId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions", "words", "speed", "pauses", "mix", "mode"],
+  main: ["narrator", "captions", "words", "speed", "pauses", "mix", "mode", "info"],
   captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
   words: ["back:words", "reset:words", "words:off", "words:on"],
   speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
@@ -283,6 +307,14 @@ export type UiEvent =
   | { type: "voice click"; picked: Voice | null }
   /** Escape, "Close" or the backdrop closed the dialog of the voices. */
   | { type: "dialog closed" }
+  /** A right-click or a long press on the player, at the point `x`, `y` of the player. */
+  | { type: "context menu"; x: number; y: number }
+  /** Escape in the context menu closed it. */
+  | { type: "context closed" }
+  /** "Info" of the context menu. */
+  | { type: "info click" }
+  /** Escape, "Close" or the backdrop closed the Info dialog. */
+  | { type: "info closed" }
   /** "Cancel" of the load of a voice. */
   | { type: "cancel click" }
   /** "Use <recommended>" and "Keep <picked>" of the banner. */
@@ -329,14 +361,18 @@ export type UiEvent =
   | { type: "jump click"; seconds: number }
   /** A shortcut key, when the focus is not in a control, the menu or a dialog. */
   | { type: "shortcut"; key: Shortcut; at: number }
-  /** The head of a panel of a list. */
-  | { type: "panel click"; panel: ListPanel }
+  /** A click on a tab. */
+  | { type: "tab click"; tab: ListPanel }
+  /** A key of the tab list on the tab `at`. */
+  | { type: "tab key"; key: TabKey; at: ListPanel }
+  /** The list of videos has more than one video, or not. */
+  | { type: "videos"; many: boolean }
   /** Full screen started, but the screen did not turn to landscape. */
   | { type: "lock failed" };
 
 /** What can get the focus: the settings button, an item of the menu, or the row of the voice of the
  * setting in the dialog of the voices. */
-export type FocusTarget = "settings" | "current voice" | ItemId;
+export type FocusTarget = "settings" | "current voice" | "context" | `tab:${ListPanel}` | ItemId;
 
 export type Effect =
   /** Keep the state's choice of the setting (`writeSetting`). */
@@ -396,6 +432,8 @@ export function start(): UiState {
     volume: 1,
     runnable: [],
     dialog: false,
+    info: false,
+    context: null,
     video: null,
     answered: [],
     picking: null,
@@ -411,18 +449,27 @@ export function start(): UiState {
       dragging: false,
       focused: false,
     },
-    panels: { chapters: true, transcript: false, videos: false },
+    tab: "chapters",
+    manyVideos: true,
     canFullscreen: false,
     chosen: false,
   };
 }
 
-/** True when the controls show: while the video does not play, while the menu or the dialog is
- * open, during a drag of the seek bar, while the mouse is over the bar or the keyboard focus is in
+/** True when the controls show: while the video does not play, while the menu, a dialog or the
+ * context menu is open, during a drag of the seek bar, while the mouse is over the bar or the keyboard focus is in
  * the controls, and in their time after a move, a touch or a key. */
-export function controlsShown({ controls, menu, dialog }: UiState): boolean {
+export function controlsShown({ controls, menu, dialog, info, context }: UiState): boolean {
   return (
-    !controls.playing || menu.open || dialog || controls.dragging || controls.over || controls.focused || controls.awake
+    !controls.playing ||
+    menu.open ||
+    dialog ||
+    info ||
+    context !== null ||
+    controls.dragging ||
+    controls.over ||
+    controls.focused ||
+    controls.awake
   );
 }
 
@@ -605,8 +652,8 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
   }
 }
 
-/** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices (the
- * menu closes), the other rows open their submenus, "Back" goes back to the main panel, "Use the
+/** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices and the
+ * Info row the Info dialog (the menu closes), the other rows open their submenus, "Back" goes back to the main panel, "Use the
  * video's value" sets the setting of its submenu to the video's value, and the other items of a
  * submenu set the captions or the speed. A click in a number field changes nothing: its change
  * does (`field change`). */
@@ -618,6 +665,8 @@ function menuClick(state: UiState, item: ItemId): Step {
         state: { ...state, menu: { open: false }, dialog: true },
         effects: [{ kind: "focus", target: "current voice" }],
       };
+    case "info":
+      return same({ ...state, menu: { open: false }, info: true });
     case "captions":
     case "words":
     case "speed":
@@ -739,6 +788,32 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
   return { state: woken.state, effects: [...acted.effects, ...woken.effects] };
 }
 
+/** The tabs that show: no Videos tab for a list of one video. */
+const shownTabs = (state: UiState): readonly ListPanel[] => TABS.filter((tab) => tab !== "videos" || state.manyVideos);
+
+/** A key on the tab `at`, with automatic activation: Left and Right select the tab before and
+ * after it, and wrap; Home and End the first and the last tab. The focus goes to the selected tab. */
+function tabKey(state: UiState, key: TabKey, at: ListPanel): Step {
+  const shown = shownTabs(state);
+  const index = shown.indexOf(at);
+  const to = ((): number => {
+    switch (key) {
+      case "ArrowLeft":
+        return (index - 1 + shown.length) % shown.length;
+      case "ArrowRight":
+        return (index + 1) % shown.length;
+      case "Home":
+        return 0;
+      case "End":
+        return shown.length - 1;
+      default:
+        return key satisfies never;
+    }
+  })();
+  const tab = shown[to] ?? "chapters";
+  return { state: { ...state, tab }, effects: [{ kind: "focus", target: `tab:${tab}` }] };
+}
+
 /** The events of the controls over the picture. */
 function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsEventType }>): Step {
   switch (event.type) {
@@ -776,8 +851,16 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
       return { state, effects: [{ kind: "jump", seconds: event.seconds }] };
     case "shortcut":
       return shortcut(state, event.key, event.at);
-    case "panel click":
-      return same({ ...state, panels: { ...state.panels, [event.panel]: !state.panels[event.panel] } });
+    case "tab click":
+      return same({ ...state, tab: event.tab });
+    case "tab key":
+      return tabKey(state, event.key, event.at);
+    case "videos":
+      return same({
+        ...state,
+        manyVideos: event.many,
+        tab: !event.many && state.tab === "videos" ? "chapters" : state.tab,
+      });
     case "lock failed":
       return toast(state, TURN_TEXT, TURN_MS);
     default:
@@ -801,7 +884,9 @@ type ControlsEventType =
   | "center play click"
   | "jump click"
   | "shortcut"
-  | "panel click"
+  | "tab click"
+  | "tab key"
+  | "videos"
   | "lock failed";
 
 /** The setting is `picked` now: the browser keeps it, and the build uses it. */
@@ -898,6 +983,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "field change":
       return fieldChange(state, event.field, event.value);
     case "outside click":
+      if (state.context !== null) return same({ ...state, context: null });
       return state.menu.open ? close(state, false) : same(state);
     case "captions click":
       return captions(state, toggled(state));
@@ -910,6 +996,21 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "dialog closed":
       return state.dialog
         ? { state: { ...state, dialog: false }, effects: [{ kind: "focus", target: "settings" }] }
+        : same(state);
+    case "context menu":
+      return {
+        state: { ...state, menu: { open: false }, context: { x: event.x, y: event.y } },
+        effects: [{ kind: "focus", target: "context" }],
+      };
+    case "context closed":
+      return state.context === null
+        ? same(state)
+        : { state: { ...state, context: null }, effects: [{ kind: "focus", target: "settings" }] };
+    case "info click":
+      return same({ ...state, context: null, info: true });
+    case "info closed":
+      return state.info
+        ? { state: { ...state, info: false }, effects: [{ kind: "focus", target: "settings" }] }
         : same(state);
     case "voice click": {
       const picked = pick(answer({ ...state, dialog: false }), event.picked === null ? VIDEO : viewer(event.picked));
@@ -952,7 +1053,9 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "center play click":
     case "jump click":
     case "shortcut":
-    case "panel click":
+    case "tab click":
+    case "tab key":
+    case "videos":
     case "lock failed":
       return controlsEvent(state, event);
     default:

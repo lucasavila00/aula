@@ -15,9 +15,12 @@ import {
   items,
   pageMode,
   JUMP,
+  type ListPanel,
   reduce,
   setting,
   start,
+  type Step,
+  type TabKey,
   TOAST_MS,
   TURN_MS,
   TURN_TEXT,
@@ -105,7 +108,7 @@ const fail = (state: UiState): UiState => {
   return reduce(picked, { type: "prepare failed", id: pickId(picked), message: "x" }).state;
 };
 
-test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1, aula-voice), the sound on at full volume, no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
+test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1, aula-voice), the sound on at full volume, no runnable voice, no dialog and no context menu, the controls shown, the Chapters tab selected", () => {
   expect(start()).toEqual({
     menu: { open: false },
     settings: {
@@ -130,6 +133,8 @@ test("the start state: the menu closed, each setting at the video's value (the c
     volume: 1,
     runnable: [],
     dialog: false,
+    info: false,
+    context: null,
     video: null,
     answered: [],
     picking: null,
@@ -145,7 +150,8 @@ test("the start state: the menu closed, each setting at the video's value (the c
       dragging: false,
       focused: false,
     },
-    panels: { chapters: true, transcript: false, videos: false },
+    tab: "chapters",
+    manyVideos: true,
     canFullscreen: false,
     chosen: false,
   });
@@ -243,9 +249,10 @@ test("items: none while the menu is closed; the rows of the main panel, with Nar
     "pauses",
     "mix",
     "mode",
+    "info",
   ]);
   const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual(["narrator", "captions", "words", "speed", "pauses", "mix", "mode"]);
+  expect(items(open)).toEqual(["narrator", "captions", "words", "speed", "pauses", "mix", "mode", "info"]);
   expect(items(reduce(open, { type: "menu click", item: "words" }).state)).toEqual([
     "back:words",
     "reset:words",
@@ -299,7 +306,7 @@ test("the settings button: a click opens the menu on its first row, Down on its 
     effects: focus("narrator"),
   });
   expect(reduce(state, { type: "settings key", key: "ArrowDown" }).effects).toEqual(focus("narrator"));
-  expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("mode"));
+  expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("info"));
   const open = reduce(state, { type: "settings click" }).state;
   expect(reduce(open, { type: "settings click" })).toEqual({ state, effects: focus("settings") });
 });
@@ -310,8 +317,10 @@ test("Up, Down, Home and End move the focus in the panel that shows; Up and Down
   expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("words"));
   expect(reduce(main, key("ArrowDown", "words")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("pauses"));
-  expect(reduce(main, key("ArrowDown", "mode")).effects).toEqual(focus("narrator"));
-  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("mode"));
+  expect(reduce(main, key("ArrowDown", "mix")).effects).toEqual(focus("mode"));
+  expect(reduce(main, key("ArrowDown", "mode")).effects).toEqual(focus("info"));
+  expect(reduce(main, key("ArrowDown", "info")).effects).toEqual(focus("narrator"));
+  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("info"));
   expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("narrator"));
   const sub = reduce(main, { type: "menu click", item: "captions" }).state;
   expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back:captions"));
@@ -895,18 +904,72 @@ test("the shortcut keys do nothing before a video is chosen; F does nothing wher
   expect(noScreen.state.canFullscreen).toBe(false);
 });
 
-test("the heads of the panels fold and open their lists: Chapters starts open, Videos folded", () => {
-  const { state } = after(
-    start(),
-    { type: "panel click", panel: "chapters" },
-    { type: "panel click", panel: "videos" },
-  );
-  expect(state.panels).toEqual({ chapters: false, transcript: false, videos: true });
-  expect(reduce(state, { type: "panel click", panel: "videos" }).state.panels).toEqual({
-    chapters: false,
-    transcript: false,
-    videos: false,
+test("the tabs: Chapters is selected at the start; a click selects a tab; the tab stays when the video changes", () => {
+  expect(start().tab).toBe("chapters");
+  const { state } = after(start(), { type: "tab click", tab: "transcript" });
+  expect(state.tab).toBe("transcript");
+  expect(reduce(state, { type: "video", name: "other", theme: null }).state.tab).toBe("transcript");
+  expect(reduce(state, { type: "chosen" }).state.tab).toBe("transcript");
+});
+
+/** The step of the key `pressed` on the tab `at`. */
+const tabKey = (at: ListPanel, pressed: TabKey, state = start()): Step =>
+  reduce(state, { type: "tab key", key: pressed, at });
+
+/** The tab that the key `pressed` on the tab `at` selects, and the effects. */
+const tabStep = (at: ListPanel, pressed: TabKey): [ListPanel, readonly Effect[]] => {
+  const { state, effects } = tabKey(at, pressed);
+  return [state.tab, effects];
+};
+
+test("the keys of the tab list select at once and move the focus: Left and Right wrap, Home and End go to the ends", () => {
+  expect(tabStep("chapters", "ArrowRight")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
+  expect(tabStep("videos", "ArrowRight")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
+  expect(tabStep("chapters", "ArrowLeft")).toEqual(["videos", [{ kind: "focus", target: "tab:videos" }]]);
+  expect(tabStep("transcript", "Home")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
+  expect(tabStep("transcript", "End")).toEqual(["videos", [{ kind: "focus", target: "tab:videos" }]]);
+  // A list of one video has no Videos tab: the keys move between two tabs.
+  const one = reduce(start(), { type: "videos", many: false }).state;
+  expect(tabKey("transcript", "ArrowRight", one).state.tab).toBe("chapters");
+  expect(tabKey("chapters", "End", one).state.tab).toBe("transcript");
+});
+
+test("a list of one video has no Videos tab: when the Videos tab was selected, Chapters is", () => {
+  const onVideos = reduce(start(), { type: "tab click", tab: "videos" }).state;
+  const one = reduce(onVideos, { type: "videos", many: false }).state;
+  expect(one.manyVideos).toBe(false);
+  expect(one.tab).toBe("chapters");
+  const onTranscript = reduce(start(), { type: "tab click", tab: "transcript" }).state;
+  expect(reduce(onTranscript, { type: "videos", many: false }).state.tab).toBe("transcript");
+});
+
+test("the context menu opens at its point with the focus on Info, and closes with a click out of it or Escape; Info opens the Info dialog", () => {
+  const opened = reduce(reduce(start(), { type: "settings click" }).state, { type: "context menu", x: 40, y: 30 });
+  // The settings menu closes: one menu at a time.
+  expect(opened.state.menu).toEqual({ open: false });
+  expect(opened.state.context).toEqual({ x: 40, y: 30 });
+  expect(opened.effects).toEqual([{ kind: "focus", target: "context" }]);
+  expect(reduce(opened.state, { type: "outside click" }).state.context).toBeNull();
+  const escaped = reduce(opened.state, { type: "context closed" });
+  expect(escaped).toEqual({
+    state: { ...opened.state, context: null },
+    effects: [{ kind: "focus", target: "settings" }],
   });
+  const info = reduce(opened.state, { type: "info click" });
+  expect(info.state.context).toBeNull();
+  expect(info.state.info).toBe(true);
+});
+
+test("the Info row of the settings menu closes the menu and opens the Info dialog; Escape closes it, and the focus goes back", () => {
+  const { state } = after(start(), { type: "settings click" }, { type: "menu click", item: "info" });
+  expect(state.menu).toEqual({ open: false });
+  expect(state.info).toBe(true);
+  // During play the controls stay while the dialog shows.
+  expect(controlsShown({ ...state, controls: { ...state.controls, playing: true } })).toBe(true);
+  const closed = reduce(state, { type: "info closed" });
+  expect(closed).toEqual({ state: { ...state, info: false }, effects: [{ kind: "focus", target: "settings" }] });
+  // The browser's "close" after the dialog closed changes nothing.
+  expect(reduce(closed.state, { type: "info closed" })).toEqual({ state: closed.state, effects: [] });
 });
 
 test("full screen with no turn of the screen: a toast says to turn the device, for 4 s", () => {

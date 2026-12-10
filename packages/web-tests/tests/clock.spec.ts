@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { serveHosts } from "../hosts.ts";
 import { narratorSwap } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
@@ -169,6 +169,7 @@ async function recorded(page: Page): Promise<void> {
 
 /** Plays the video until its sound plays. */
 async function play(page: Page): Promise<void> {
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
 }
@@ -277,7 +278,8 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   await expect(main).toHaveAttribute("data-playback", "playing");
   await hear(page, 0.5);
   // Jumps to other chapters while words play: a few cues of the chapter arrive one at a time and
-  // join.
+  // join. The rows are in the Chapters tab.
+  await chaptersTab(page);
   for (const index of [3, 2]) {
     await mark(`jump to chapter ${String(index)}`);
     await main.locator(".chapters button").nth(index).click();

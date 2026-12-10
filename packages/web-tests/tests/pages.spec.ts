@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
@@ -285,7 +285,7 @@ test.afterAll(async () => {
   await page.close();
 });
 
-/** The list of videos in the sidebar. */
+/** The list of videos in the Videos tab. */
 const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
 
 /** The real videos of projects/, in the order of `videos` in projects/index.ts: the name of each
@@ -298,6 +298,7 @@ const LISTED = [
 
 /** The list shows the real videos of projects/ in the order of the code, each with its id. */
 const expectListed = async () => {
+  await videosTab(page);
   await expect(videos()).toHaveCount(LISTED.length);
   for (const [index, { name, id }] of LISTED.entries()) {
     await expect(videos().nth(index)).toHaveAccessibleName(name);
@@ -314,6 +315,7 @@ test("the page lists the real videos; one click narrates a video and plays it wi
     // checks that the list needs no MathJax (#626), with the engine held.)
     expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   });
+  await videosTab(page);
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await videos().filter({ hasText: VIDEO.title }).click();
   // The video is the same entry of the list, highlighted: it shows one time.
@@ -343,6 +345,7 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     // The narrator answers the first speech (the title), and holds the next ones: the build fills
     // its window fast, so it must not be done before the seek.
     allowance = { left: 1, ...holding() };
+    await videosTab(page);
     await videos().filter({ hasText: SEEK_VIDEO }).click();
     const main = page.locator("main");
     await expect(page.locator("nav ol button[aria-current=true]")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
@@ -358,6 +361,7 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     await expect.poll(() => gate?.waiting ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(main).toHaveAttribute("data-build", "running");
     // The start of the last chapter, in whole seconds, from its button.
+    await chaptersTab(page);
     const last = main.locator(".chapters button").last();
     const [minutes = 0, seconds = 0] = ((await last.locator(".at").textContent()) ?? "").split(":").map(Number);
     const { at, to, max } = await page.evaluate(
@@ -396,6 +400,7 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     // A click on another video while the narrator holds each speech: the player waits, and the
     // loading indicator shows inside the stage (#992). This step has no time limit.
     gate = holding();
+    await videosTab(page);
     await videos().filter({ hasText: VIDEO.title }).click();
     await expect(page.locator("main .player .busy")).toHaveText(/…/, { timeout: 30_000 });
     await indicatorOnStage(page);
@@ -415,19 +420,22 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   // The site root: a test before this one chose a video, and the URL is now the video's.
   await page.goto("/");
   const main = page.locator("main");
-  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. From Request to Video");
   await expect(main).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main button.play")).toBeEnabled();
   // The title card shows, with no click and no sound.
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   expect(await page.evaluate(() => window.fakeAudio.starts)).toBe(0);
+  // The first video is the chosen one (a click on the Videos tab shows the list).
+  await videosTab(page);
+  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. From Request to Video");
   await press(page.locator("main button.play"));
   await expect(main).toHaveAttribute("data-playback", "playing");
 });
 
 test("the time from a click on another video to its sound", async () => {
   const main = page.locator("main");
+  await videosTab(page);
   await videos().first().click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   // The click comes when the build of this video is done. A build that runs can be in the middle
@@ -472,6 +480,7 @@ test("one click plays a video while it narrates, stops where the narration is la
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   // A slow narrator: it speaks the first 3 cues, and holds the next one until the test releases it.
   allowance = { left: 3, ...holding() };
+  await videosTab(page);
   await videos().filter({ hasText: LATE_VIDEO }).click();
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   // Playback starts before the late cue is narrated.
@@ -507,6 +516,7 @@ const playFromTheStart = async (): Promise<void> => {
     bar.value = "0";
     bar.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  await videosTab(page);
   await videos().first().click();
 };
 
@@ -649,12 +659,14 @@ test("an error thrown in a build step stops the app with the error screen and it
   await expect(other.locator("main")).toHaveCount(0);
   // The button loads the page again: the app is back.
   await screen.getByRole("button", { name: "Reload" }).click();
+  await videosTab(other);
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
 });
 
 test("a sound that does not start stops the app with the error screen", async () => {
   // The app stopped in the test before: load the page again and play the first video.
   await page.reload();
+  await videosTab(page);
   await videos().first().click();
   const main = page.locator("main");
   const play = page.locator("main button.play");
@@ -738,6 +750,7 @@ test("an old page from the cache loads the page again one time", async ({ browse
     return route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() });
   });
   await other.goto("/");
+  await videosTab(other);
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
   expect(documents).toHaveLength(2);
 });
@@ -762,6 +775,7 @@ test("a current page does not load again", async ({ browser }) => {
   await using opened = other;
   await other.goto("/");
   await expect.poll(() => checks.length).toBe(1);
+  await videosTab(other);
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
   await other.waitForTimeout(1_000);
   expect(documents).toHaveLength(1);
@@ -826,6 +840,7 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
   });
   await other.goto("/");
   // Each button is named by its number and its title; its id is its description.
+  await videosTab(other);
   const list = other.getByRole("list", { name: "Videos" }).getByRole("button");
   await expect(list).toHaveCount(LISTED.length);
   for (const [index, { name, id }] of LISTED.entries()) {
@@ -926,19 +941,20 @@ test("the splash paints from index.html before any script, and goes when the fir
   await expect(page.locator('#splash li[data-stage="app"]')).toHaveAttribute("data-mode", "done");
   await expect(page.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
   await expect(page.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
-  // The page behind the splash is laid out already: the header, the player and the side column do
-  // not move when the splash goes. (In the side column the chapters come above the videos while
-  // the splash shows, and the first scene gives the player its height: #1039.)
-  const laidOut = page.locator(".site-header, main .player, main .side");
+  // The page behind the splash is laid out already: the player and the side column do not move
+  // when the splash goes. (The side column is as high as the viewport, #1202, and the first scene
+  // gives the player its height: #1039. The player is centred in its column, #1204: its middle
+  // stays.)
+  const laidOut = page.locator("main .player, main .side");
   const boxes = () =>
     laidOut.evaluateAll((all) =>
       all.map((element) => {
-        const { x, y, width } = element.getBoundingClientRect();
-        return { x, y, width };
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, middle: y + height / 2, width };
       }),
     );
   const before = await boxes();
-  expect(before).toHaveLength(3);
+  expect(before).toHaveLength(2);
   await expect(splash).not.toHaveAttribute("data-state", "done");
 
   wasm.release();

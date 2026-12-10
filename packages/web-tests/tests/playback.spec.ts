@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -132,7 +132,10 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promis
  * narrator answers. */
 const firstPlay = async (): Promise<void> => {
   const before = await sounds();
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  // The rings are on the rows of the Chapters tab.
+  await chaptersTab(page);
   await soundPlays(before);
   await expect(indicator()).toHaveText(WAITS, { timeout: 15_000 });
   await waitsThenPlays(1, () => Promise.resolve());
@@ -141,6 +144,7 @@ const firstPlay = async (): Promise<void> => {
 test("the first play from the start: no indicator while paused; the title card plays at once; the indicator and the ring show chapter 1 while the build waits, and goes when the sound starts", async () => {
   // The narrator holds every speech but the title from the start (`beforeAll`): only the title card
   // is ready.
+  await videosTab(page);
   await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO })).toBeVisible({
     timeout: 60_000,
   });
@@ -219,6 +223,7 @@ test("a slow network: every file comes 300 ms late; the video plays, and the ind
     await route.continue();
   });
   await slow.goto("/");
+  await videosTab(slow);
   const button = slow.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
   await expect(button).toBeVisible({ timeout: 60_000 });
   await button.click();

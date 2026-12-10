@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -25,6 +25,7 @@ test.skip(
 async function open(page: Page): Promise<void> {
   await fakeNarrator(page, fastNarrators, 50);
   await page.goto("/");
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
@@ -121,7 +122,8 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     },
     { name: "seek track", fg: [".controls .bar", "background-color"], bg: ".controls", least: shape },
     { name: "chapter gap", fg: [".controls .ticks span", "background-color"], bg: ".controls .bar", least: shape },
-    { name: "panel head", fg: ["nav .panel-name", "color"], bg: "nav", least: text },
+    { name: "tab", fg: ['[role=tab][aria-selected="false"]', "color"], bg: "[role=tablist]", least: text },
+    { name: "selected tab", fg: ['[role=tab][aria-selected="true"]', "color"], bg: "[role=tablist]", least: text },
     {
       name: "video list: video",
       fg: ["nav .row:not([aria-current])", "color"],
@@ -180,6 +182,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   await ring("#settings-menu [data-open=captions]", "#settings-menu", "focus ring: menu");
   await page.keyboard.press("Escape");
   await ring("nav .row:not([aria-current])", "nav", "focus ring: video list");
+  await chaptersTab(page);
   await ring(".chapters button", ".chapters", "focus ring: chapter list");
 
   console.log(found.map(({ name, ratio }) => `${name}: ${String(ratio)}:1`).join("\n"));

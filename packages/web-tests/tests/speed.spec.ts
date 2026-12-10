@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { expect, test, videosTab } from "../test.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
@@ -160,6 +160,7 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
   await page.goto("/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await press(main.locator("button.play"));

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -27,6 +27,7 @@ test("a click in the list changes the URL, back returns to the list, and forward
   page,
 }) => {
   await page.goto("");
+  await videosTab(page);
   await expect(chosen(page)).toHaveAccessibleName(/Start Here$/);
   await button(page, "Next Steps").click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
@@ -34,10 +35,12 @@ test("a click in the list changes the URL, back returns to the list, and forward
   await expect(page).toHaveTitle("Next Steps");
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await page.goBack();
+  await videosTab(page);
   await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
   await expect(chosen(page)).toHaveAccessibleName(/Start Here$/);
   await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
   await page.goForward();
+  await videosTab(page);
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
   await expect(chosen(page)).toHaveAccessibleName(/Next Steps$/);
   // The files of the site still come from its root after the URL changed.

@@ -46,8 +46,7 @@
     /* The height of the row that takes the pointers of the seek bar, and of its head. */
     --aula-seek-row: 32px;
     --aula-seek-head: 16px;
-    /* The height of the header, and of the control bar over the picture. */
-    --aula-header: 48px;
+    /* The height of the control bar over the picture. */
     --aula-bar-height: calc(var(--aula-seek-row) + var(--aula-control) + var(--aula-space-2));
     /* The space at the sides of the text of the page, with the safe areas of a phone. */
     --aula-inset-left: env(safe-area-inset-left, 0px);
@@ -92,36 +91,25 @@
     outline-color: var(--aula-focus);
   }
 
-  /* The page (#1039): one set of components, from the top: the header, then in main the player,
-   * the title block, the error, the side column with the Chapters and the Videos panels, and the
-   * build tag. Only the layout changes with the width:
+  /* The page (#1039, #1202, #1204): no header; each layout has four parts in this order: the
+   * player, the title block (and the error), the tab bar, and the panel of the selected tab. Only
+   * the layout changes with the width:
    * - narrow (< 600 px): one column, edge to edge; the player sticks to the top in portrait;
    * - medium (600 px to 1099 px): one column, centered, as wide as the player;
-   * - wide (1100 px or more): the player column, and a side column of 360 px with the panels;
+   * - wide (1100 px or more): the player alone in its column, as high as the viewport, and a side
+   *   column of 360 px, as high as the viewport, with the other parts;
    * - short (landscape, 500 px high or less): the player fills the viewport, on top of the layout
    *   of the width.
-   * The page scrolls as one document; only the side column of the wide layout has its own scroll.
-   * The player is never higher than the viewport less the header and 96 px, so the title shows
-   * under it: `--aula-ratio` (view.ts: the size of the scene) gives its width. */
-  .site-header {
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    height: var(--aula-header);
-    padding: 0 var(--aula-gutter-right) 0 var(--aula-gutter-left);
-    border-bottom: 1px solid var(--aula-page-line);
-  }
-  .site-title {
-    margin: 0;
-    overflow: hidden;
-    font-size: 1rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+   * The panel is the one box with its own scroll: it fills the height that is left, 240 px or
+   * more, so the page scrolls only when the viewport is too short for that. The player takes all
+   * the height that it can: `--aula-ratio` (view.ts: the size of the scene) gives its width. */
   main {
     --aula-ratio: 16 / 9;
-    --aula-column: min(100% - 48px, (100dvh - var(--aula-header) - 96px) * var(--aula-ratio));
+    --aula-column: min(100% - 48px, (100dvh - var(--aula-space-4)) * var(--aula-ratio));
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 100dvh;
   }
   main > :not(.player) {
     box-sizing: border-box;
@@ -149,31 +137,37 @@
       --aula-seek-head: 12px;
     }
     main {
-      --aula-column: min(100% - 24px, (100dvh - var(--aula-header) - 96px) * var(--aula-ratio));
+      --aula-column: min(100% - 24px, 100dvh * var(--aula-ratio));
       display: grid;
       grid-template-columns: minmax(0, 1fr) 360px;
-      grid-template-rows: auto auto auto auto 1fr;
-      align-items: start;
+      min-height: 100dvh;
       padding-top: 0;
     }
-    main > :not(.side) {
-      grid-column: 1;
-    }
+    /* The player alone in its column, centred, with the page around it. The page does not
+     * scroll: only the panel does. */
     main > .player {
-      margin-top: var(--aula-space-4);
+      grid-column: 1;
+      grid-row: 1;
+      align-self: center;
     }
     main > .side {
       grid-column: 2;
-      grid-row: 1 / -1;
+      grid-row: 1;
       position: sticky;
       top: 0;
       width: auto;
-      max-height: calc(100dvh - var(--aula-header));
-      overflow-y: auto;
+      height: 100dvh;
+      box-sizing: border-box;
+      overflow: hidden;
       padding: var(--aula-space-2) calc(var(--aula-space-2) + var(--aula-inset-right)) var(--aula-space-4)
         var(--aula-space-2);
       margin: 0;
       border-left: 1px solid var(--aula-page-line);
+    }
+  }
+  @media (width >= 1100px) {
+    .side .title-block {
+      padding: 0 var(--aula-space-3);
     }
   }
   /* The title block: the title of the chosen video, then its sections and its place in the list. */
@@ -191,69 +185,66 @@
   .video-meta:empty {
     display: none;
   }
-  /* A panel: a head with its name and a count, and its list. In the narrow and medium layouts the
-   * head is a button that folds the list; in the wide layout both lists show, and the head is
-   * text. */
+  /* The side column: the title block, the tab bar and the panel of the selected tab, which fills
+   * the height that is left. */
   .side {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
     margin-top: var(--aula-space-2);
   }
-  .panel-head {
+  /* The tab bar (the WAI-ARIA tabs pattern): three tabs of equal width, a line in the accent color
+   * under the selected tab. */
+  .tabs {
     display: flex;
-    align-items: center;
+    margin-top: var(--aula-space-2);
+    border-bottom: 1px solid var(--aula-page-line);
+  }
+  .tabs [role="tab"] {
+    flex: 1 1 0;
+    min-width: 0;
     min-height: var(--aula-control);
-    margin: var(--aula-space-2) 0 0;
+    padding: 0 var(--aula-space-2);
+    border: 0;
+    border-radius: var(--aula-radius-m) var(--aula-radius-m) 0 0;
+    background: none;
     color: var(--aula-page-fg-2);
+    font: inherit;
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-  .panel-name {
-    display: none;
-    padding: 0 var(--aula-space-3);
-  }
-  .panel-toggle {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    min-height: var(--aula-control);
-    padding: 0 var(--aula-space-3);
-    border: 0;
-    border-radius: var(--aula-radius-m);
-    background: none;
-    color: inherit;
-    font: inherit;
-    letter-spacing: inherit;
-    text-align: left;
-    text-transform: inherit;
     cursor: pointer;
   }
-  /* The fold mark: down when the list shows, right when it is folded. */
-  .panel-toggle::after {
-    content: "";
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-left: auto;
-    border-right: 2px solid;
-    border-bottom: 2px solid;
-    transform: rotate(45deg);
+  .tabs [role="tab"][aria-selected="true"] {
+    color: var(--aula-accent);
+    box-shadow: inset 0 -2px 0 var(--aula-accent);
   }
-  .panel-toggle[aria-expanded="false"]::after {
-    transform: rotate(-45deg);
+  .tabs [role="tab"]:focus-visible {
+    outline-offset: -2px;
   }
-  .panel[data-open="false"] > :not(.panel-head) {
+  /* The panel: the one box with its own scroll. */
+  .side [role="tabpanel"] {
+    flex: 1 1 0;
+    min-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: calc(var(--aula-space-2) + var(--aula-inset-bottom));
+  }
+  .side [role="tabpanel"]:focus-visible {
+    outline-offset: -2px;
+  }
+  /* The title of the site: the heading of the Videos panel, the name of the list. */
+  .site-title {
+    margin: var(--aula-space-3) var(--aula-space-3) var(--aula-space-1);
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .site-title:empty {
     display: none;
-  }
-  @media (width >= 1100px) {
-    .panel-name {
-      display: block;
-    }
-    .panel-toggle {
-      display: none;
-    }
-    .panel[data-open="false"] > :not(.panel-head) {
-      display: block;
-    }
   }
   /* The lists: an ordered list each, with no markers: the rows write their own numbers. */
   .side ol {
@@ -332,27 +323,9 @@
   .row[aria-current="true"] :is(.lead, .sub, .trail) {
     color: inherit;
   }
-  /* The "playing" mark of the chosen video takes the place of its number. The number stays in the
-   * name of the row. */
-  .row .playing {
-    display: none;
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-  }
-  .row[aria-current="true"] .playing {
-    display: block;
-  }
-  .row[aria-current="true"] .number {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   @media (hover: hover) {
     .row:hover,
-    .panel-toggle:hover {
+    .tabs [role="tab"]:hover {
       background: var(--aula-page-hover);
     }
     .row[aria-current="true"]:hover {
@@ -392,9 +365,6 @@
     }
   }
   @media (orientation: landscape) and (height <= 500px) {
-    .site-header {
-      display: none;
-    }
     main {
       display: block;
       padding-top: 0;
@@ -1087,7 +1057,8 @@
 
   /* The dialog of the voices (#987): modal, in the colors of the menu. A section for each group,
    * and a row for each voice with its name, its gender and its description. */
-  .voices {
+  .voices,
+  .info {
     margin: auto;
     width: min(480px, calc(100vw - var(--aula-space-4) * 2));
     max-height: min(640px, calc(100vh - var(--aula-space-4) * 2));
@@ -1098,13 +1069,15 @@
     color: var(--aula-fg);
     font-size: 14px;
   }
-  .voices[open] {
+  .voices[open],
+  .info[open] {
     display: flex;
     flex-direction: column;
   }
   /* In the narrow and short layouts the dialog covers the viewport. */
   @media (width < 600px), (orientation: landscape) and (height <= 500px) {
-    .voices {
+    .voices,
+    .info {
       width: 100vw;
       max-width: 100vw;
       height: 100dvh;
@@ -1114,16 +1087,19 @@
       border-radius: 0;
     }
   }
-  .voices::backdrop {
+  .voices::backdrop,
+  .info::backdrop {
     background: var(--aula-caption-bg);
   }
-  .voices-head {
+  .voices-head,
+  .info-head {
     display: flex;
     align-items: center;
     padding: var(--aula-space-2) var(--aula-space-2) var(--aula-space-2) var(--aula-space-4);
     border-bottom: 1px solid var(--aula-menu-hover);
   }
-  .voices h2 {
+  .voices h2,
+  .info h2 {
     flex: 1;
     margin: 0;
     font-size: 16px;
@@ -1187,14 +1163,31 @@
     color: var(--aula-fg-2);
     font-size: 12px;
   }
-  .voices .voices-close {
+  .info-close {
+    min-height: var(--aula-control);
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .info-close:focus-visible {
+    background: var(--aula-menu-hover);
+  }
+  @media (hover: hover) {
+    .info-close:hover {
+      background: var(--aula-menu-hover);
+    }
+  }
+  .voices .voices-close,
+  .info-close {
     display: grid;
     place-items: center;
     width: var(--aula-control);
     padding: 0;
     border-radius: var(--aula-radius-m);
   }
-  .voices-close svg {
+  .voices-close svg,
+  .info-close svg {
     width: 20px;
     height: 20px;
     fill: none;
@@ -1305,28 +1298,111 @@
   .chapters .at {
     color: var(--aula-accent);
   }
-  /* The transcript: its own scroll, so the Videos panel after it stays near. */
-  .transcript {
-    max-height: 50vh;
-    overflow-y: auto;
+  /* The transcript (#1202): for each drawn chapter its heading, then its caption blocks as running
+   * text: each block starts with its time, a small button in the accent color. */
+  .side .transcript {
+    padding: 0 var(--aula-space-2) calc(var(--aula-space-6) * 2 + var(--aula-inset-bottom));
+  }
+  .side .transcript h3 {
+    margin: var(--aula-space-4) 0 6px;
+    color: var(--aula-page-fg);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    line-height: 1.35;
+    text-transform: none;
+  }
+  .transcript .cue {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    column-gap: 6px;
+    margin: 0 0 10px;
+    border-radius: var(--aula-radius-s);
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+  /* The block at the position. */
+  .transcript .cue[aria-current="true"] {
+    background: var(--aula-accent-soft);
+  }
+  .transcript .at {
+    align-self: start;
+    min-height: 28px;
+    margin-top: -1px;
+    padding: 0 var(--aula-space-1);
+    border: 0;
+    border-radius: var(--aula-radius-s);
+    background: none;
+    color: var(--aula-accent);
+    font: inherit;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    cursor: pointer;
+  }
+  /* Each word is a box of its own: the mark of the spoken word then changes only its paint, with
+   * no layout of the text (an inline span gets a box only when it gets a background). */
+  .transcript .word {
+    display: inline-block;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .transcript .at:hover {
+      background: var(--aula-accent-soft);
+    }
+    .transcript .word:hover {
+      text-decoration: underline;
+    }
   }
   /* The word that is spoken (#1198). */
   .transcript .word[aria-current="true"] {
-    border-radius: var(--aula-radius-s);
     background: var(--aula-accent);
     color: var(--aula-page-bg);
   }
-  /* Build tag: aula and aula-voice versions, and an optional Pages commit link. Outside
-   * `.player`, so fullscreen hides it. */
-  .build-tag {
-    margin-top: calc(var(--aula-space-4) + var(--aula-space-1));
-    margin-bottom: var(--aula-space-4);
-    font-size: 0.75rem;
-    line-height: 1.2;
-    color: var(--aula-page-fg-2);
+  /* The player's own context menu (#1203), at the point of the right-click, in the player. */
+  .context-menu {
+    position: absolute;
+    z-index: 10;
+    left: clamp(var(--aula-space-2), var(--aula-context-x, 0px), 100% - 168px);
+    top: clamp(var(--aula-space-2), var(--aula-context-y, 0px), 100% - 60px);
+    width: 160px;
+    padding: var(--aula-space-2) 0;
+    border-radius: var(--aula-radius-l);
+    background: var(--aula-menu);
+    color: var(--aula-fg);
+    font-size: 14px;
+  }
+  .context-menu button {
+    display: block;
+    width: 100%;
+    min-height: var(--aula-control);
+    padding: 0 var(--aula-space-4);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .context-menu button:focus-visible {
+    background: var(--aula-menu-hover);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .context-menu button:hover {
+      background: var(--aula-menu-hover);
+    }
+  }
+  /* The Info dialog: the build tag, the aula and aula-voice versions and the commit link of a
+   * Pages build. */
+  .info .build-tag {
+    margin: 0;
+    padding: var(--aula-space-4);
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
-  .build-tag a {
+  .info .build-tag a {
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 0.12em;

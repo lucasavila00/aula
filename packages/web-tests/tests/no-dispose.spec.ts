@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { expect, test, videosTab } from "../test.ts";
 import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -54,6 +54,7 @@ test("with no Symbol.dispose, as in Safari, the page builds a video", async ({ b
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await open(page);
+  await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();

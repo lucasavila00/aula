@@ -542,8 +542,11 @@ test("Left goes back to the Captions row; Up on the settings button opens the me
   const ui = open(fakeEdge(memory()));
   settingsButton().focus();
   press("ArrowUp");
+  expect(focused()).toBe("info");
+  press("ArrowUp");
   expect(focused()).toBe("mode");
   press("ArrowUp");
+  expect(focused()).toBe("mix");
   press("ArrowUp");
   press("ArrowUp");
   press("ArrowUp");
@@ -569,6 +572,41 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
   expect(document.body.querySelector("dialog")?.open).toBe(true);
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Hugh (male)");
+});
+
+test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the build tag; Close and Escape close it", () => {
+  const ui = open(fakeEdge(memory()));
+  const info = document.body.querySelector<HTMLDialogElement>("dialog.info");
+  if (!info) throw new Error("no Info dialog");
+  settingsButton().click();
+  expect(menuItem("info").textContent.trim()).toBe("Info");
+  menuItem("info").click();
+  expect(info.open).toBe(true);
+  expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
+  expect(info.querySelector(".build-tag")).not.toBeNull();
+  info.querySelector<HTMLElement>(".info-close")?.click();
+  expect(info.open).toBe(false);
+  expect(focused()).toBe("settings");
+  // A right-click on the picture: the player's menu, with the focus on its one item.
+  const right = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 10 });
+  document.body.querySelector(".stage")?.dispatchEvent(right);
+  expect(right.defaultPrevented).toBe(true);
+  const context = document.body.querySelector<HTMLElement>(".context-menu");
+  expect(context?.hidden).toBe(false);
+  expect(document.activeElement?.textContent).toBe("Info");
+  // A click out of it closes it.
+  document.body.querySelector<HTMLElement>(".chapters")?.click();
+  expect(context?.hidden).toBe(true);
+  document.body
+    .querySelector(".stage")
+    ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  context?.querySelector("button")?.click();
+  expect(context?.hidden).toBe(true);
+  expect(info.open).toBe(true);
+  // Escape: the browser closes the dialog.
+  info.close();
+  expect(ui.state.info).toBe(false);
+  expect(info.open).toBe(false);
 });
 
 test("the mute button and the volume slider set the output level; the mute button shows the state", () => {

@@ -430,19 +430,40 @@ test("the center buttons work once a video is chosen; the full screen button sho
   expect(dom.fullscreen.hidden).toBe(false);
 });
 
-test("the head of a panel says if its list shows, and the panel folds", () => {
+test("the tabs: Chapters, Transcript and Videos, in this order, with the ARIA of the tabs pattern; only the panel of the selected tab shows, and only the selected tab is in the order of Tab", () => {
+  const tabs = [...dom.tabList.querySelectorAll<HTMLElement>("[role=tab]")];
+  expect(dom.tabList.getAttribute("role")).toBe("tablist");
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["Chapters", "Transcript", "Videos"]);
+  for (const tab of tabs) {
+    const controlled = document.getElementById(tab.getAttribute("aria-controls") ?? "");
+    expect(controlled?.getAttribute("role")).toBe("tabpanel");
+    expect(controlled?.getAttribute("aria-labelledby")).toBe(tab.id);
+    expect(controlled?.getAttribute("tabindex")).toBe("0");
+  }
+  // The panels follow the tab list, in the order of the tabs.
+  const order = [...document.querySelectorAll(".side > [role=tablist], .side > [role=tabpanel]")].map((one) => one.id);
+  expect(order).toEqual(["", "panel-chapters", "panel-transcript", "panel-videos"]);
   const writes = new Writes();
-  const head = (list: "chapters" | "transcript" | "videos") => dom.lists.get(list);
+  const shown = () => ({
+    selected: tabs.map((tab) => tab.getAttribute("aria-selected")),
+    tabindex: tabs.map((tab) => tab.getAttribute("tabindex")),
+    panels: [...dom.tabs.values()].map((one) => one.panel.hidden),
+  });
   render(dom, start(), writes);
-  expect(head("chapters")?.toggle.getAttribute("aria-expanded")).toBe("true");
-  expect(head("chapters")?.panel.getAttribute("data-open")).toBe("true");
-  expect(head("transcript")?.panel.getAttribute("data-open")).toBe("false");
-  expect(head("videos")?.toggle.getAttribute("aria-expanded")).toBe("false");
-  expect(head("videos")?.panel.getAttribute("data-open")).toBe("false");
-  render(dom, state({ panels: { chapters: false, transcript: true, videos: true } }), writes);
-  expect(head("chapters")?.panel.getAttribute("data-open")).toBe("false");
-  expect(head("transcript")?.toggle.getAttribute("aria-expanded")).toBe("true");
-  expect(head("videos")?.toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(shown()).toEqual({
+    selected: ["true", "false", "false"],
+    tabindex: ["0", "-1", "-1"],
+    panels: [false, true, true],
+  });
+  render(dom, state({ tab: "transcript" }), writes);
+  expect(shown()).toEqual({
+    selected: ["false", "true", "false"],
+    tabindex: ["-1", "0", "-1"],
+    panels: [true, false, true],
+  });
+  // A list of one video: two tabs.
+  render(dom, state({ manyVideos: false }), writes);
+  expect(tabs.map((tab) => tab.hidden)).toEqual([false, false, true]);
 });
 
 /** A pointer event `type` of the kind `pointerType`. */
@@ -480,7 +501,7 @@ test("the pointers on the player are events: a mouse moves, hovers the bar and l
   ]);
 });
 
-test("a click on the picture, on a center button or on the head of a panel is an event", () => {
+test("a click on the picture, on a center button or on a tab is an event", () => {
   render(dom, state({ chosen: true }), new Writes());
   const events: UiEvent[] = [];
   listen(
@@ -492,15 +513,15 @@ test("a click on the picture, on a center button or on the head of a panel is an
   dom.centerPlay.click();
   dom.back.click();
   dom.forward.click();
-  dom.lists.get("videos")?.toggle.click();
-  dom.lists.get("chapters")?.toggle.click();
+  dom.tabs.get("videos")?.tab.click();
+  dom.tabs.get("chapters")?.tab.click();
   expect(events.filter((event) => event.type !== "outside click")).toEqual([
     { type: "stage click", at: 7 },
     { type: "center play click" },
     { type: "jump click", seconds: -10 },
     { type: "jump click", seconds: 10 },
-    { type: "panel click", panel: "videos" },
-    { type: "panel click", panel: "chapters" },
+    { type: "tab click", tab: "videos" },
+    { type: "tab click", tab: "chapters" },
   ]);
 });
 
@@ -526,6 +547,21 @@ test("a shortcut key on the page is an event, with no default action; in a contr
   expect(control.defaultPrevented).toBe(false);
   expect(events).toEqual(
     [" ", "k", "arrowleft", "arrowright", "f", "m", "c"].map((key) => ({ type: "shortcut", key, at: 7 })),
+  );
+});
+
+test("Left, Right, Home and End on a tab are events with no default action, and no shortcut of the player; other keys are not", () => {
+  const events: UiEvent[] = [];
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 7,
+  );
+  const transcript = dom.tabs.get("transcript")?.tab ?? document.body;
+  for (const key of ["ArrowLeft", "ArrowRight", "Home", "End"]) expect(press(transcript, key)).toBe(true);
+  expect(press(transcript, "k")).toBe(false);
+  expect(events).toEqual(
+    ["ArrowLeft", "ArrowRight", "Home", "End"].map((key) => ({ type: "tab key", key, at: "transcript" })),
   );
 });
 
