@@ -3,12 +3,6 @@
 // a page for each video, with a `<base href>` at the site root, in `aula site` and in `aula web`
 // (ADR 04). The page reads the video name from its path, and a click on a video puts the URL of
 // that video in the browser's history.
-//
-// The fragment of the URL is a place in the video (#1260): `#c2p3` is paragraph 3 of chapter 2
-// (`markOf` of @beff/aula-video). The player opens paused there, and a new fragment is a seek. The
-// player never writes the fragment: the links of the view switch carry the place.
-
-import { type Mark, markOf } from "@beff/aula-video";
 
 /** The URL of the page, in the history of the browser. */
 export interface Router {
@@ -18,10 +12,6 @@ export interface Router {
   push(name: string): void;
   /** Calls `changed` after each move back or forward in the history. */
   changed(changed: () => void): void;
-  /** The place of the fragment of the URL of the page, or null when it names none. */
-  mark(): Mark | null;
-  /** Calls `marked` after each change of the fragment: a link to a place, back or forward. */
-  marked(marked: () => void): void;
 }
 
 /** The video of `url` on the site at `root`: the one folder of its path below the root (with an
@@ -50,7 +40,7 @@ const videoUrl = (root: URL, name: string): URL => new URL(`${encodeURIComponent
 export interface RouterPlatform {
   location: { href: string };
   history: { pushState(data: unknown, unused: string, url: string): void };
-  addEventListener(type: "popstate" | "hashchange", listener: () => void): void;
+  addEventListener(type: "popstate", listener: () => void): void;
 }
 
 /** The router of a site page at the site root `root` (`siteRoot`). */
@@ -64,10 +54,6 @@ export function siteRouter(platform: RouterPlatform, root: URL): Router {
     },
     changed: (changed) => {
       platform.addEventListener("popstate", changed);
-    },
-    mark: () => markOf(here().hash),
-    marked: (marked) => {
-      platform.addEventListener("hashchange", marked);
     },
   };
 }

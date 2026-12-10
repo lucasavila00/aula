@@ -21,8 +21,6 @@ import {
   type TimelineChapter,
   titleOf,
   type Video,
-  viewHref,
-  VIEWS,
   viewSwitch,
 } from "@beff/aula-video";
 import type { RenderLike } from "./render/client.ts";
@@ -821,7 +819,7 @@ export class Page implements View {
     this.writes.text(this.videoTitle, title);
     this.writes.text(this.videoMeta, meta);
     // The view switch (#1260), under the title and the place: the links of the views of the video.
-    const html = viewSwitch(video.id, video.views, "video", this.moment?.mark ?? null);
+    const html = viewSwitch(video.id, video.views, "video");
     if (html === this.switch?.html) return;
     this.switch?.nav.remove();
     this.switch = null;
@@ -829,15 +827,6 @@ export class Page implements View {
     this.videoMeta.insertAdjacentHTML("afterend", html);
     const nav = this.videoMeta.nextElementSibling;
     if (nav instanceof HTMLElement) this.switch = { html, nav };
-  }
-
-  /** Puts the place at the position in the links of the view switch: a link opens its view there. */
-  private paintSwitch(moment: Moment): void {
-    if (this.switch === null || this.selected === null) return;
-    for (const link of this.switch.nav.querySelectorAll<HTMLAnchorElement>("a[data-view]")) {
-      const view = VIEWS.find((one) => one.name === link.dataset["view"]);
-      if (view) this.writes.attribute(link, "href", viewHref(this.selected, view.name, moment.mark));
-    }
   }
 
   /** Scrolls the tab panel of `row`, the one box with its own scroll, to show `row`. The page
@@ -973,7 +962,6 @@ export class Page implements View {
     const playing = playback === "playing" && !moment.waiting && moment.error === null;
     if (playing !== this.ui.state.controls.playing) this.send({ type: "playing", playing });
     this.paintCurrent(moment.chapter);
-    this.paintSwitch(moment);
     this.paintBlock(now);
     this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] === undefined);
     this.caption(moment.caption);

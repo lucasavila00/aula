@@ -232,7 +232,7 @@ function articlePage(html: string, projects: readonly LocalVideo[], index: numbe
     page: project.page,
     styles: stylesOf(html),
     base: base ?? "../../",
-    content: articleHtml(project.id, texts.right),
+    content: articleHtml(project.title, texts.right),
   });
 }
 

@@ -179,7 +179,7 @@
     }
   }
   /* The title block: the title of the chosen video, then its sections and its place in the list. */
-  .title-block h1 {
+  .title-block .video-title {
     margin: var(--aula-space-3) 0 0;
     font-size: 1.25rem;
     font-weight: 600;
@@ -304,6 +304,11 @@
     font-size: 1.0625rem;
     line-height: 1.6;
   }
+  .article h1 {
+    margin: var(--aula-space-6) 0 0;
+    font-size: 1.75rem;
+    line-height: 1.25;
+  }
   .article h2 {
     margin: var(--aula-space-6) 0 var(--aula-space-2);
     font-size: 1.375rem;
@@ -312,23 +317,8 @@
   .article p {
     margin: 0 0 var(--aula-space-4);
   }
-  .article a,
   .next-link a {
     color: var(--aula-accent);
-  }
-  .article .play-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    vertical-align: text-bottom;
-    border-radius: var(--aula-radius-round);
-  }
-  .play-link svg {
-    width: 18px;
-    height: 18px;
-    fill: currentColor;
   }
   .next-link {
     margin: var(--aula-space-6) 0 0;
@@ -338,7 +328,6 @@
   @media print {
     .views,
     .static-chapters,
-    .play-link,
     .next-link {
       display: none !important;
     }

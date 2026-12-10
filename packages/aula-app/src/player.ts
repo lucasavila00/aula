@@ -123,7 +123,7 @@ import type {
   Subtitle,
   TimelineChapter,
 } from "@beff/aula-video";
-import { type Mark, NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-video";
+import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
@@ -233,9 +233,6 @@ export interface Moment {
   readyEnd: number;
   /** The part that the build makes now, and what it makes there, while the build runs; else null. */
   making: Making | null;
-  /** The place at the position (#1260): its chapter, and its paragraph when the chapter is drawn.
-   * While the player goes to a place (`goTo`), that place. The links of the view switch carry it. */
-  mark: Mark;
 }
 
 /** The part that the build makes now (`makingAt` from the position), and the first step that it
@@ -316,35 +313,6 @@ interface Video {
   /** The ready parts (`readyParts`), from the timeline, the drawn chapters and the pick of a voice.
    * `refresh` makes them again after each change of those. */
   parts: Span[];
-  /** The place that the player goes to (`goTo`) until it knows its second, else null; `sought`
-   * is true when the player went to the start of its chapter, to wait there for the drawing. */
-  target: { mark: Mark; sought: boolean } | null;
-}
-
-/** The second of the place `mark` in `current`: the start of its chapter, or of the speech of its
- * paragraph (cue 0 of a chapter is its heading, so cue `p` is paragraph `p`); 0, the start of the
- * video, for a place that the video does not have. Null while the chapter of its paragraph is not
- * drawn. */
-function secondOf(current: Video, mark: Mark): number | null {
-  const chapter = current.chapters[mark.chapter];
-  if (chapter === undefined) return 0;
-  if (mark.paragraph === null) return chapter.start;
-  const loaded = current.loaded[mark.chapter];
-  if (loaded === undefined) return null;
-  const cue = loaded.source.cues[mark.paragraph];
-  return cue === undefined ? 0 : chapter.start + cue.at / loaded.source.rate;
-}
-
-/** The place at video second `now` of `current`: its chapter, and the last paragraph of a drawn
- * chapter whose speech starts at or before it. */
-function markAt(current: Video, now: number): Mark {
-  if (current.target !== null) return current.target.mark;
-  const chapter = chapterAt(current.chapters, now);
-  const loaded = current.loaded[chapter];
-  const start = current.chapters[chapter]?.start ?? 0;
-  const paragraph =
-    loaded?.source.cues.findLastIndex((cue, i) => i > 0 && start + cue.at / loaded.source.rate <= now + 1e-6) ?? -1;
-  return { chapter, paragraph: paragraph > 0 ? paragraph : null };
 }
 
 /** Makes the ready parts of `current` again, after a change of its timeline, its drawn chapters,
@@ -371,11 +339,6 @@ export interface Player {
   seek(seconds: number): void;
   /** Seeks to a chapter's start and plays. */
   chapter(start: number): void;
-  /** Goes to the place `mark` of the fragment of the URL (#1260), or to the start for null, as a
-   * seek: a paused player stays paused. The second of a paragraph is known when its chapter is
-   * drawn: until then the player waits at the start of its chapter, and the build makes it first.
-   * A seek of the viewer before that wins. */
-  goTo(mark: Mark | null): void;
   /** The position now, in video seconds: 0 before a video is chosen. */
   position(): number;
   /** The position now, as a place on the player's timeline: the build uses it as it is. */
@@ -649,18 +612,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.loaded[index] = { source: chapter, frames, fps: FPS };
   };
 
-  /** Seeks to the place that the player goes to, when it knows its second; else to the start of
-   * its chapter, one time. */
-  const aim = (current: Video): void => {
-    const { target } = current;
-    if (target === null || current.chapters.length === 0) return;
-    const at = secondOf(current, target.mark);
-    if (at === null && target.sought) return;
-    current.target = at === null ? { mark: target.mark, sought: true } : null;
-    const to = at ?? current.chapters[target.mark.chapter]?.start ?? 0;
-    dispatch(current, { type: "seek", to, facts: facts(current) });
-  };
-
   /** Throws when the build stopped (no errors, no files that load) with less than `BUFFER` seconds
    * ready after its place, while the player waits: the build would never make the rest, and the
    * player would wait for it with no end. The check is at the place of the build, on the timeline
@@ -727,7 +678,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     }
     view.build(build.errors.length > 0 ? "failed" : build.building ? "running" : "done");
     dispatch(current, { type: "built", facts: facts(current) });
-    aim(current);
     sync(current);
     stopped(current, build);
   };
@@ -751,7 +701,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         texts: [],
         building: true,
         parts: [],
-        target: null,
       };
       video = current;
       view.clear();
@@ -774,17 +723,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       click((known) => ({ type: "pause", facts: known }));
     },
     seek: (to) => {
-      if (video) video.target = null;
       click((known) => ({ type: "seek", to, facts: known }));
     },
     chapter: (to) => {
-      if (video) video.target = null;
       click((known) => ({ type: "chapter", to, facts: known }));
-    },
-    goTo: (mark) => {
-      if (!video) return;
-      video.target = { mark: mark ?? { chapter: 0, paragraph: null }, sought: false };
-      aim(video);
     },
     position,
     place: () => placeAt(video?.chapters ?? [], position()),
@@ -840,7 +782,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         ready: current.parts,
         readyEnd: readyAt(current, now),
         making: part ? { ...part, wait: waitAt(current, part.start, voiceLoad) } : null,
-        mark: markAt(current, now),
       };
     },
   };

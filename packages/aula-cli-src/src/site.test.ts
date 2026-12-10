@@ -190,7 +190,8 @@ test(
     const styles = [...page.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.getAttribute("href") ?? "");
     expect(styles).toHaveLength(1);
     expect(styles.every((href) => existsSync(path.join(out, href)))).toBe(true);
-    expect(page.querySelector("h1")?.textContent).toBe("1. Start Here");
+    expect(page.querySelector(".title-block .video-title")?.textContent).toBe("1. Start Here");
+    expect([...page.querySelectorAll("h1")].map((h) => h.textContent)).toEqual(["Start Here"]);
     expect([...page.querySelectorAll("nav a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
       ["Video", "start-here/"],
       ["Article", "start-here/article/"],

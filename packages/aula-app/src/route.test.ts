@@ -53,28 +53,3 @@ test("the router puts each new video URL in the history one time, and tells of b
   expect(changes).toBe(1);
   expect(router.current()).toBeNull();
 });
-
-test("the place of the URL is its fragment; the router tells of each change of the fragment", () => {
-  const listeners: { type: string; listener: () => void }[] = [];
-  const location = { href: "https://host.example/site/start-here/#c2p3" };
-  const router = siteRouter(
-    {
-      location,
-      history: { pushState: () => undefined },
-      addEventListener: (type, listener) => listeners.push({ type, listener }),
-    },
-    root,
-  );
-  expect(router.mark()).toEqual({ chapter: 2, paragraph: 3 });
-  let marks = 0;
-  router.marked(() => marks++);
-  location.href = "https://host.example/site/start-here/#c4";
-  for (const { type, listener } of listeners) if (type === "hashchange") listener();
-  expect(marks).toBe(1);
-  expect(router.mark()).toEqual({ chapter: 4, paragraph: null });
-  // A fragment that names no place, and none.
-  location.href = "https://host.example/site/start-here/#intro";
-  expect(router.mark()).toBeNull();
-  location.href = "https://host.example/site/start-here/";
-  expect(router.mark()).toBeNull();
-});

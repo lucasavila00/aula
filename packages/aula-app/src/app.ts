@@ -221,15 +221,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       case "show":
         show(effect.list);
         return;
-      case "choose": {
+      case "choose":
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
-        // The video opens at the place of the fragment of its URL (#1260): a click on a video put
-        // its URL, with no fragment, in the history before.
-        const mark = router.mark();
-        if (mark !== null) player.goTo(mark);
         return;
-      }
       case "play":
         player.play();
         return;
@@ -285,10 +280,6 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   };
   router.changed(() => {
     send({ type: "url changed", name: router.current() });
-  });
-  // A new fragment is a seek to its place (#1260); a URL with none, to the start.
-  router.marked(() => {
-    player.goTo(router.mark());
   });
   page.wire(player, (level) => {
     all.audio.volume(level);

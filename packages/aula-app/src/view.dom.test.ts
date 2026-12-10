@@ -48,7 +48,6 @@ const moment = (changes: Partial<Moment> = {}): Moment => ({
   ready: [{ start: 0, end: 10 }],
   readyEnd: 10,
   making: null,
-  mark: { chapter: 0, paragraph: null },
   ...changes,
 });
 
@@ -634,7 +633,7 @@ const views = (): { name: string; href: string | null; current: string | null }[
     current: a.getAttribute("aria-current"),
   }));
 
-test("the view switch: under the title and the place, above the tabs, a link for each view of the chosen video at the place of the position; none for a video with one view", () => {
+test("the view switch: under the title and the place, above the tabs, a link for each view of the chosen video; none for a video with one view", () => {
   page.videos([
     { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
     { id: "rates", title: "Rates", sections: [], views: ["video"] },
@@ -647,16 +646,12 @@ test("the view switch: under the title and the place, above the tabs, a link for
     "Lists",
   ]);
   expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(page.videoMeta);
-  page.render(moment({ mark: { chapter: 2, paragraph: 3 } }));
   expect(views()).toEqual([
-    { name: "Video", href: "intro/#c2p3", current: "page" },
-    { name: "Article", href: "intro/article/#c2p3", current: null },
+    { name: "Video", href: "intro/", current: "page" },
+    { name: "Article", href: "intro/article/", current: null },
   ]);
-  page.render(moment({ mark: { chapter: 1, paragraph: null } }));
-  expect(views().map((view) => view.href)).toEqual(["intro/#c1", "intro/article/#c1"]);
   // A video whose theme turns the article off has no switch.
   page.pick("rates");
-  page.render(moment({ mark: { chapter: 1, paragraph: null } }));
   expect(views()).toEqual([]);
   page.pick("intro");
   expect(views().map((view) => view.name)).toEqual(["Video", "Article"]);

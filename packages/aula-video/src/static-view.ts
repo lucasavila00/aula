@@ -82,46 +82,15 @@ const LIST_SCRIPT = `(() => {
   wide.addEventListener("change", fit);
 })();`;
 
-/** The script that keeps the place in view in the fragment of the page and of the links of the
- * switch: the element of the fragment while it is in view, else the first one in view. It replaces
- * the fragment, so a scroll adds no entry to the history. */
-const PLACE_SCRIPT = `(() => {
-  const links = [...document.querySelectorAll(".views a")];
-  const places = [...document.querySelectorAll(".static-view [id]")].filter((el) => /^c\\d+(p\\d+)?$/.test(el.id));
-  const show = (hash) => {
-    for (const link of links) link.href = link.href.split("#")[0] + hash;
-  };
-  const named = () => places.find((el) => "#" + el.id === location.hash);
-  const inView = (el) => {
-    const box = el.getBoundingClientRect();
-    return box.bottom > 0 && box.top < innerHeight;
-  };
-  show(named() ? location.hash : "");
-  addEventListener("hashchange", () => show(named() ? location.hash : ""));
-  let queued = false;
-  addEventListener("scroll", () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      const kept = named();
-      const first = kept && inView(kept) ? kept : places.find(inView);
-      const hash = first ? "#" + first.id : "";
-      show(hash);
-      if (hash !== location.hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
-    });
-  }, { passive: true });
-})();`;
-
-/** The title block of a static view: the title of the video as the `h1`, its sections and its
- * place, then the view switch. */
+/** The title block of a static view: the title of the video (not a heading: the view has the
+ * `h1`), its sections and its place, then the view switch. */
 function titleBlock(page: StaticView, video: Video): string {
   const { title, meta } = titleOf(page.videos, page.index);
   return [
     `<div class="title-block">`,
-    `<h1 class="video-title">${escapeHtml(title)}</h1>`,
+    `<p class="video-title">${escapeHtml(title)}</p>`,
     meta === "" ? "" : `<p class="video-meta">${escapeHtml(meta)}</p>`,
-    viewSwitch(video.id, video.views, page.view, null),
+    viewSwitch(video.id, video.views, page.view),
     `</div>`,
   ].join("");
 }
@@ -130,7 +99,7 @@ function titleBlock(page: StaticView, video: Video): string {
  * the view. */
 function chapterList(page: StaticView, video: Video): string {
   const rows = page.chapters.map((title, at) => {
-    const href = viewHref(video.id, page.view, { chapter: at + 1, paragraph: null });
+    const href = `${viewHref(video.id, page.view)}#c${String(at + 1)}`;
     const number = `${String(at + 1)}.`;
     return `<li><a class="row" href="${escapeHtml(href)}"><span class="lead"><span class="number">${number}</span></span><span class="text"><span class="title">${escapeHtml(title)}</span></span></a></li>`;
   });
@@ -142,7 +111,7 @@ function nextLink(page: StaticView): string {
   const next = nextOf(page.videos, page.index);
   if (next === null) return "";
   const view = next.video.views.includes(page.view) ? page.view : "video";
-  return `<p class="next-link"><a href="${escapeHtml(viewHref(next.video.id, view, null))}">${escapeHtml(next.label)}</a></p>`;
+  return `<p class="next-link"><a href="${escapeHtml(viewHref(next.video.id, view))}">${escapeHtml(next.label)}</a></p>`;
 }
 
 /** The HTML of the page of a static view. */
@@ -166,7 +135,6 @@ export function staticViewPage(page: StaticView): string {
       <aside class="static-side">${titleBlock(page, video)}${chapterList(page, video)}<script>${LIST_SCRIPT}</script></aside>
       <div class="static-view" role="main">${page.content}${nextLink(page)}</div>
     </div>
-    <script>${PLACE_SCRIPT}</script>
   </body>
 </html>
 `;

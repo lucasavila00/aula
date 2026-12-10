@@ -555,7 +555,6 @@ test("the indicator names the load of a voice, with its share, and 'Cancel' show
     ready: [],
     readyEnd: 0,
     making: null,
-    mark: { chapter: 0, paragraph: null },
   } as const;
   const busy = document.body.querySelector(".waits .busy");
   const cancel = document.body.querySelector<HTMLElement>(".voice-cancel");

@@ -39,12 +39,13 @@ function parse(html: string) {
   return template.content;
 }
 
-test("the article: a heading for each chapter with its number and id, then a paragraph for each paragraph with its id, its written words and a link that plays it", () => {
-  const html = articleHtml("start-here", [
+test("the article: the title of the video as its one h1, a heading h2 for each chapter with its number and id, then a paragraph for each paragraph with its id and its written words, and no links", () => {
+  const html = articleHtml("Start <Here>", [
     chapter("The <bundle>", [paragraph(["A dot", "appears & stays."]), paragraph(["Then it moves."])]),
     chapter("Empty", []),
   ]);
   const page = parse(html);
+  expect([...page.querySelectorAll("h1")].map((h) => h.textContent)).toEqual(["Start <Here>"]);
   expect([...page.querySelectorAll("h2")].map((h) => [h.id, h.textContent])).toEqual([
     ["c1", "1. The <bundle>"],
     ["c2", "2. Empty"],
@@ -54,18 +55,15 @@ test("the article: a heading for each chapter with its number and id, then a par
     ["c1p1", "A dot appears & stays."],
     ["c1p2", "Then it moves."],
   ]);
-  const play = [...page.querySelectorAll("a")];
-  expect(play.map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
-    ["Play this paragraph in the video", "start-here/#c1p1"],
-    ["Play this paragraph in the video", "start-here/#c1p2"],
-  ]);
+  // No link into the video: the view switch has the place.
+  expect(page.querySelectorAll("a")).toHaveLength(0);
   // The heading names its section; a chapter with no paragraph has its heading only.
   expect(page.querySelector("section:nth-of-type(2)")?.children.length).toBe(1);
 });
 
 test("the notes for the author are not on the page: no sources and no mechanism", () => {
   const page = parse(
-    articleHtml("v", [
+    articleHtml("V", [
       chapter("One", [
         paragraph(["Rates rise."], {
           mechanism: ["the bank sells bonds"],
@@ -99,7 +97,7 @@ const view = (changes: Partial<StaticView>): StaticView => ({
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
   styles: ["./assets/index.css"],
   base: "../../",
-  content: `<article class="article"><h2 id="c1">1. A dot appears</h2></article>`,
+  content: articleHtml("Start Here", [chapter("A dot appears", [])]),
   ...changes,
 });
 
@@ -108,7 +106,10 @@ test("the page of a static view: the title block with the switch, the list of th
   expect(page.querySelector("title")?.textContent).toBe("Start Here · Article");
   expect(page.querySelector("base")?.getAttribute("href")).toBe("../../");
   expect(page.querySelector('link[rel="stylesheet"]')?.getAttribute("href")).toBe("./assets/index.css");
-  expect(page.querySelector("h1")?.textContent).toBe("1. Start Here");
+  // The title block names the video; the one h1 is the title at the top of the view.
+  expect(page.querySelector(".title-block .video-title")?.textContent).toBe("1. Start Here");
+  expect([...page.querySelectorAll("h1")].map((h) => h.textContent)).toEqual(["Start Here"]);
+  expect(page.querySelector('[role="main"] h1')?.textContent).toBe("Start Here");
   expect(page.querySelector(".video-meta")?.textContent).toBe("Series · Video 1 of 3");
   const links = [...page.querySelectorAll('nav[aria-label="Views"] a')];
   expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([
@@ -138,7 +139,7 @@ test("the next video with an article opens its article; the last video has no ne
 
 test("a video alone in its list has no number and no place, and one view has no switch", () => {
   const alone = parse(staticViewPage(view({ videos: [{ ...START, sections: [], views: ["video"] }] })));
-  expect(alone.querySelector("h1")?.textContent).toBe("Start Here");
+  expect(alone.querySelector(".video-title")?.textContent).toBe("Start Here");
   expect(alone.querySelector(".video-meta")).toBeNull();
   expect(alone.querySelector("nav")).toBeNull();
 });
