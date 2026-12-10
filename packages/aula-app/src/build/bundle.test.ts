@@ -21,9 +21,9 @@ const tree = (files: Record<string, string>, folders: Record<string, string[]> =
 
 const files = {
   "videos/index.ts": [
-    `import { AulaVideo } from "@beff/aula";`,
+    `import { AulaVideo, say } from "@beff/aula";`,
     `import first from "./first.ts";`,
-    `export default AulaVideo({ id: "t", music: false, title: "T", chapters: [first] });`,
+    `export default AulaVideo({ id: "t", music: false, title: say\`T\`, chapters: [first] });`,
   ].join("\n"),
   "videos/first.ts": [
     `import { kit } from "example-kit";`,

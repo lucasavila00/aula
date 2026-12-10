@@ -65,7 +65,7 @@ const first = (i: number): Look => ({ dx: 0, bright: i >= 3, bend: 0 });
 
 export default AulaChapter({
   id: "layers-that-change",
-  heading: "Layers that change",
+  heading: say`Layers that change`,
   metaphor:
     "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node, with amber keyframe dots only where its look changes.",
   camera: "breathe",

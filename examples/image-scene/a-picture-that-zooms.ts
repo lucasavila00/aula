@@ -5,7 +5,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 // 2 seconds, with the push-in camera.
 export default AulaChapter({
   id: "a-picture-that-zooms",
-  heading: "A picture that zooms",
+  heading: say`A picture that zooms`,
   metaphor: "a magnifying glass over a logo.",
   camera: "push-in",
   rows: () => {

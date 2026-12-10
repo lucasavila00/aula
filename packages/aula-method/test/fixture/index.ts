@@ -1,4 +1,4 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 
 import chapter from "./chapter.ts";
 
@@ -6,7 +6,7 @@ import chapter from "./chapter.ts";
 export default AulaVideo({
   id: "fixture",
   music: false,
-  title: "Method fixture",
+  title: say`Method fixture`,
   storyboard: `One yellow square. The paragraph has no mechanism, so aula check warns.`,
   chapters: [chapter],
 });

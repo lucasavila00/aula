@@ -10,7 +10,7 @@ const RECORDER = "crates/aula-scene/src/record.rs";
 
 export default AulaChapter({
   id: "whole-frames",
-  heading: "Whole frames",
+  heading: say`Whole frames`,
   metaphor:
     "the frame grid: a ruler of grey ticks, one tick for each frame, under the green narration strip with its white word ticks.",
   camera: "drift",

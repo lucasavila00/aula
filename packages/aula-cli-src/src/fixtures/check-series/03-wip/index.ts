@@ -1,10 +1,10 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "../theme.ts";
 
 export default AulaVideo({
   id: "wip",
   music: false,
-  title: "Wip",
+  title: say`Wip`,
   theme,
   draft: true,
   lexicon: { "also bad": { say: "no" } },

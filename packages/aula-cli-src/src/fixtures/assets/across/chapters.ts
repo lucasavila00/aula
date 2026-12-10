@@ -1,7 +1,7 @@
-import { asset, AulaChapter, m, paragraph, say, show, type AssetPath } from "@beff/aula";
+import { asset, AulaChapter, m, paragraph, say, show, type AssetPath, type SayRow } from "@beff/aula";
 import { framed } from "./helpers/framed.ts";
 
-const chapter = (id: string, heading: string, file: () => AssetPath) =>
+const chapter = (id: string, heading: SayRow, file: () => AssetPath) =>
   AulaChapter({
     id,
     heading,
@@ -16,7 +16,7 @@ const chapter = (id: string, heading: string, file: () => AssetPath) =>
     ],
   });
 
-export const asAsset = chapter("an-asset", "An asset", () => asset("./pictures/p.png"));
-export const asString = chapter("a-string", "A string", () => "pictures/p.png");
+export const asAsset = chapter("an-asset", say`An asset`, () => asset("./pictures/p.png"));
+export const asString = chapter("a-string", say`A string`, () => "pictures/p.png");
 const missing = asset("./pictures/missing.png");
-export const madeElsewhere = chapter("made-elsewhere", "Made elsewhere", () => missing);
+export const madeElsewhere = chapter("made-elsewhere", say`Made elsewhere`, () => missing);

@@ -17,7 +17,7 @@ const reveal = (mob: m.Mobject) => mob.animate.setOpacity(1);
 
 export default AulaChapter({
   id: "a-bank-in-two-columns",
-  heading: "A bank in two columns",
+  heading: say`A bank in two columns`,
   metaphor:
     "the bank as a balance sheet — loans with a cash slice on top at the left, deposits and the gold equity cushion at the right — with a funding pipe into the deposits and payments leaving from the cash slice.",
   camera: "push-in",

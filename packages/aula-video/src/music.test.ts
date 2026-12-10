@@ -1,4 +1,5 @@
-import { AulaVideo } from "@beff/aula-core";
+import { AulaVideo, say } from "@beff/aula-core";
+import type { SayRow } from "@beff/aula-core";
 import { type Host, loadEngine } from "@beff/aula-core/run";
 import { bedName, pickBed } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
@@ -20,17 +21,17 @@ const host: Host = {
 };
 
 const video = (
-  label: string,
+  title: SayRow,
   music: false | { seed: string },
-): { label: string; video: ReturnType<typeof AulaVideo> } => ({
-  label,
-  video: AulaVideo({ id: "video", title: label, music, chapters: [] }),
-});
+): { label: string; video: ReturnType<typeof AulaVideo> } => {
+  const made = AulaVideo({ id: "video", title, music, chapters: [] });
+  return { label: made.title, video: made };
+};
 
 test("two seeds that pick the same bed give a warning that names both projects", () => {
   // These two seeds pick the same take of each instrument of the pinned library.
   expect(bedName(pickBed("video-22"))).toBe(bedName(pickBed("video-30")));
-  const warnings = musicCollisions([video("a", { seed: "video-22" }), video("b", { seed: "video-30" })], host);
+  const warnings = musicCollisions([video(say`a`, { seed: "video-22" }), video(say`b`, { seed: "video-30" })], host);
   expect(warnings.map((w) => [w.severity, w.code, w.message])).toEqual([
     [
       "warning",
@@ -43,7 +44,7 @@ test("two seeds that pick the same bed give a warning that names both projects",
 });
 
 test("two projects with the same seed give a warning", () => {
-  const warnings = musicCollisions([video("a", { seed: "same" }), video("b", { seed: "same" })], host);
+  const warnings = musicCollisions([video(say`a`, { seed: "same" }), video(say`b`, { seed: "same" })], host);
   expect(warnings.map((w) => [w.code, w.message])).toEqual([
     ["music-same-seed", 'the videos a, b have the same music seed "same"'],
   ]);
@@ -52,10 +53,10 @@ test("two projects with the same seed give a warning", () => {
 test("projects with other beds, or with no music, give no warning", () => {
   expect(bedName(pickBed("video-22"))).not.toBe(bedName(pickBed("video-23")));
   const projects = [
-    video("a", { seed: "video-22" }),
-    video("b", { seed: "video-23" }),
-    video("c", false),
-    video("d", false),
+    video(say`a`, { seed: "video-22" }),
+    video(say`b`, { seed: "video-23" }),
+    video(say`c`, false),
+    video(say`d`, false),
   ];
   expect(musicCollisions(projects, host)).toEqual([]);
 });

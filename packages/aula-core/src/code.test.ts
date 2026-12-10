@@ -70,7 +70,7 @@ test("a language with no grammar is an error at the Code call", () => {
   let call: Error | undefined;
   const chapter = AulaChapter({
     id: "code",
-    heading: "Code",
+    heading: say`Code`,
     metaphor: "a listing",
     camera: "off",
     rows: () => {
@@ -84,7 +84,7 @@ test("a language with no grammar is an error at the Code call", () => {
   const project = AulaVideo({
     id: "code",
     music: false,
-    title: "Code",
+    title: say`Code`,
     theme: { ...theme, ...sizes },
     chapters: [chapter],
   });

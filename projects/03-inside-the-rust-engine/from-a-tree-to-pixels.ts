@@ -11,7 +11,7 @@ const labelPixel = (c: number, r: number): boolean => r === 4 && c >= 5 && c <= 
 
 export default AulaChapter({
   id: "from-a-tree-to-pixels",
-  heading: "From a tree to pixels",
+  heading: say`From a tree to pixels`,
   metaphor: "the three core objects side by side: the scene tree, the frame grid and the pixel grid.",
   camera: "breathe",
   rows: () => {

@@ -50,8 +50,8 @@ const clipRows = (given: string, options?: { image: string }) => () => [
 
 /** Reads a one-chapter project with these rows: its diagnostics as `severity line: message`. */
 function diagnostics(rows: () => Row[]): string[] {
-  const chapter = AulaChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", camera: "off", rows });
-  const project = AulaVideo({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);
 }

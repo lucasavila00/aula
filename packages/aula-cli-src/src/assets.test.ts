@@ -145,9 +145,9 @@ const projectOf = (rows: () => Row[]): AulaVideo =>
   AulaVideo({
     id: "errors",
     music: false,
-    title: "Errors",
+    title: say`Errors`,
     theme,
-    chapters: [AulaChapter({ id: "errors", heading: "Errors", metaphor: "a list of faults.", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "errors", heading: say`Errors`, metaphor: "a list of faults.", camera: "off", rows })],
   });
 
 /** A project whose one move runs `move`. */

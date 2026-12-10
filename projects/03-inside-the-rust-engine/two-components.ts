@@ -41,7 +41,7 @@ const y = (dy: number): number => -0.5 + dy;
 
 export default AulaChapter({
   id: "two-components",
-  heading: "Two components",
+  heading: say`Two components`,
   metaphor:
     "two sealed boxes, the violet engine and the blue renderer, each with a WIT tag on its edge as the only door; calls go in and out only through that door.",
   camera: "push-in",

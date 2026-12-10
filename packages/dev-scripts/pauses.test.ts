@@ -59,7 +59,7 @@ async function paragraphs() {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
   const chapter = AulaChapter({
     id: "banks",
-    heading: "Banks",
+    heading: say`Banks`,
     metaphor: "a vault",
     camera: "off",
     rows: () => [
@@ -69,7 +69,7 @@ async function paragraphs() {
       say`A loan becomes a new deposit. So the money supply grows.`,
     ],
   });
-  const project = AulaVideo({ id: "banks", music: false, title: "Banks", chapters: [chapter] });
+  const project = AulaVideo({ id: "banks", music: false, title: say`Banks`, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   if (read.value === undefined) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between

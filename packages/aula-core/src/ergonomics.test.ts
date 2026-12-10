@@ -2,7 +2,7 @@
 // iteration, `tracker.animate(opts)`, and `s.bringToFront` / `s.bringToBack`.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -22,7 +22,7 @@ function runMove(move: (s: m.Scene) => void): void {
   const project = AulaVideo({
     id: "ergonomics",
     music: false,
-    title: "Ergonomics",
+    title: say`Ergonomics`,
     theme,
     chapters: [],
     card: move,

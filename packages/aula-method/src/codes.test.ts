@@ -20,12 +20,12 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
   const project = AulaVideo({
     id: "a-project",
     music: false,
-    title: "A project",
+    title: say`A project`,
     theme,
     chapters: [
       AulaChapter({
         id: "two-squares",
-        heading: "Two squares",
+        heading: say`Two squares`,
         metaphor: "a square",
         camera: "off",
         rows: () => [
@@ -47,12 +47,12 @@ test("a missing source path has code method-missing-source", () => {
   const project = AulaVideo({
     id: "a-project",
     music: false,
-    title: "A project",
+    title: say`A project`,
     theme,
     chapters: [
       AulaChapter({
         id: "two-squares",
-        heading: "Two squares",
+        heading: say`Two squares`,
         metaphor: "a square",
         camera: "off",
         rows: () => [

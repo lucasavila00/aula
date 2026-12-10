@@ -9,7 +9,7 @@ import type { FilesAnswer, FromBuild, ToBuild } from "./protocol.ts";
 
 const BUNDLE: WorkspaceBundle = {
   name: "site",
-  code: `import { AulaVideo } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [] });\n`,
+  code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "demo", music: false, title: say\`Demo\`, chapters: [] });\n`,
   map: '{"version":3,"sources":[],"mappings":""}',
   packages: [],
 };
@@ -37,7 +37,7 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [] }) },
+            exports: { default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }) },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
@@ -103,7 +103,7 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [] }) },
+            exports: { default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }) },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
@@ -124,12 +124,12 @@ describe("buildHost", () => {
   ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
     const chapter = AulaChapter({
       id: "many",
-      heading: "Many",
+      heading: say`Many`,
       metaphor: "a list",
       camera: "off",
       rows: () => [paragraph(), say`One goes.`, paragraph(), say`Two goes.`, paragraph(), say`Three goes.`],
     });
-    const project = AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [chapter] });
+    const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
     const narrator = new MessageChannel();
     /** The requests that the narrator got: each one stays in work until the test answers it. */
     const requests: { id: number; words: string[] }[] = [];

@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "fonts-on-screen",
-  heading: "Fonts on screen",
+  heading: say`Fonts on screen`,
   metaphor: "a page set in two faces.",
   camera: "off",
   rows: () => {

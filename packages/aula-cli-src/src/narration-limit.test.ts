@@ -79,12 +79,12 @@ function codesOfSay(count: number): (string | undefined)[] {
   const text = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
   const chapter = AulaChapter({
     id: "edge",
-    heading: "Edge",
+    heading: say`Edge`,
     metaphor: "a page",
     camera: "off",
     rows: () => [paragraph(), say(text)],
   });
-  const project = AulaVideo({ id: "edge", music: false, title: "Edge", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "edge", music: false, title: say`Edge`, theme, chapters: [chapter] });
   return readChapter(project, 1).diagnostics.map((d) => d.code);
 }
 

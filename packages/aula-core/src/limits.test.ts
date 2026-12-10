@@ -30,9 +30,9 @@ function firstError(rows: () => Row[], seconds = 1) {
   const project = AulaVideo({
     id: "limits",
     music: false,
-    title: "Limits",
+    title: say`Limits`,
     theme,
-    chapters: [AulaChapter({ id: "limits", heading: "Limits", metaphor: "a wall", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", rows })],
   });
   const read = readChapter(project, 1);
   const errors = read.diagnostics.filter((d) => d.severity === "error");
