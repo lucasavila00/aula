@@ -76,6 +76,12 @@ execFileSync(
 );
 // Side-effect Vitest setup: no value exports (oxlint forbids an empty `export {}` in sources).
 writeFileSync(join(DIST, "vitest.d.ts"), "export {};\n");
+// The modules of the imported files (`import logo from "./logo.svg"`): the rolled-up types do not
+// keep the reference of src/index.ts, so the index of dist references its copy.
+cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
+const reference = '/// <reference path="./files.d.ts" />\n';
+const types = readFileSync(join(DIST, "index.d.ts"), "utf8");
+if (!types.startsWith(reference)) writeFileSync(join(DIST, "index.d.ts"), reference + types);
 
 cpSync(join(CORE, "src/generated"), join(DIST, "generated"), { recursive: true });
 

@@ -416,9 +416,6 @@ impl Guest for Component {
     fn fonts_id() -> u64 {
         aula_core::fonts::fonts_id()
     }
-    fn font_file_problem(head: Vec<u8>) -> Option<String> {
-        aula_core::fonts::sfnt(&head).err()
-    }
     fn shape_text(
         content: String,
         face: bindings::exports::aula::engine::engine::FaceStyle,

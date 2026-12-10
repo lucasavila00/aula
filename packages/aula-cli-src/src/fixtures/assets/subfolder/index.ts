@@ -1,4 +1,4 @@
-// A chapter in a subfolder: its paths start at its own folder.
+// A chapter in a subfolder: its imports start at its own folder.
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "../../errors/theme.ts";
 import one from "./chapters/one.ts";

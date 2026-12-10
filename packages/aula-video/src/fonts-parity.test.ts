@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { checkChapter, checkFonts, m, type AulaVideo, renderChapter } from "@beff/aula-core";
 import { type Host, loadTex, withProjectFonts } from "@beff/aula-core/run";
+import { fileAsset } from "@beff/aula-core/asset";
 import { estimateNarration, type Narration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
@@ -140,12 +141,13 @@ test("examples/video-fonts: no kind of text has a glyph of a built-in face", { t
 
   // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of
   // a built-in face.
-  const mono = "fonts/NotoSansMono-Regular.ttf";
+  // The asset of the file, as its import gives it.
+  const mono = fileAsset(path.join(EXAMPLE, "fonts/NotoSansMono-Regular.ttf"));
   const third = withPicture(project, {
     fonts: [
-      { family: "Third", path: mono },
-      { family: "Third", weight: 700, path: mono },
-      { family: "Third", style: "italic", path: mono },
+      { family: "Third", file: mono },
+      { family: "Third", weight: 700, file: mono },
+      { family: "Third", style: "italic", file: mono },
     ],
     headingFont: "Third",
     bodyFont: "Third",

@@ -75,6 +75,7 @@
         // installs kit-src/ in node_modules of the fixture first).
         "src/fixtures/assets/*/index.ts",
         "src/fixtures/assets/kit-src/card.js",
+        "src/fixtures/assets/kit-src/missing.js",
         // The site of the web tests' offline.spec.ts: `aula site` builds it by its folder path.
         "src/fixtures/offline-site/index.ts"
       ],

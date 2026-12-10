@@ -11,7 +11,6 @@ const BUNDLE: WorkspaceBundle = {
   name: "site",
   code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "demo", music: false, title: say\`Demo\`, chapters: [] });\n`,
   map: '{"version":3,"sources":[],"mappings":""}',
-  packages: [],
 };
 
 describe("buildHost", () => {

@@ -32,18 +32,10 @@ import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
 import type { MediaSource } from "./media.ts";
 import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
-import {
-  type AssetPlace,
-  type AssetUse,
-  isAsset,
-  isDiagnostic as isUnresolved,
-  ownModule,
-  resolveAsset,
-} from "./asset.ts";
+import { assetName, type AssetPlace, isDiagnostic as isUnresolved, ownModule, resolveAsset } from "./asset.ts";
 
 export { importUserModule, runUserCode } from "./user-code.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
-export { ASSET_EXTENSIONS, isAssetFile } from "./asset.ts";
 /** The mixer's types of the `music` interface: the sound of a cue, and the timeline of a chapter. */
 export type { MixSound, MusicChapter } from "./generated/interfaces/aula-engine-music.js";
 
@@ -63,20 +55,13 @@ export interface Host {
    * file. The paragraph checks get it (`CheckedChapter.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
-  /** The owner root of the source file `file` (a frame's file): the folder of its package, as a
-   * path from the root of the run ("" for the root), and `file` from the root of the run (as
-   * `name` gives it). A file has its real path from the root, after the links; a file of a package
-   * whose real folder is outside the root or in `node_modules` is `node_modules/<name>/…`.
-   * Undefined for aula's own files. A host that leaves it out has each file in the root. The
-   * project folder is the owner root of the project's own files (`resolveAsset`). */
-  owner?(file: string): { root: string; file: string } | undefined;
   /** The file at `path` (from the root of the run, as `name` gives the paths, with
    * `node_modules/<name>/…` for a file of a package outside the root), or undefined when there is none: a picture,
    * a clip or a font (`resolveAsset`). A host with no files gives none. */
   media?(path: string): MediaSource | undefined;
 }
 
-// The frames of this module are never the file that gives a path.
+// The frames of this module are never the line of a use of a file.
 ownModule(new Error("run.ts"));
 
 /** Frames per second of the scenes: the engine's rate (`engine.fps()`, which
@@ -111,8 +96,9 @@ export function chapterNames(project: Pick<AulaVideo, "chapters">): string[] {
 /** The hint of a wrong name: `tsc` names the name and its line. */
 const TSC = "run tsc: it finds wrong names before aula runs";
 
-/** A frame's file: a `file:` URL as its path. */
-function framePath(at: string): string {
+/** A frame's file: a `file:` URL as its path. A module loader names a file of an import with it, as
+ * the frames name it. */
+export function framePath(at: string): string {
   return at.startsWith("file:") ? decodeURIComponent(new URL(at).pathname) : at;
 }
 
@@ -200,7 +186,9 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
   const primary = all.findIndex((f) => f.file === chapterFile);
   const own = engineDiagnostic(thrown);
   // An error of a define call with no place of its own is at the caller of that call.
-  const defined = thrown instanceof AulaError && thrown.call !== undefined ? host.frames(thrown.call)[1] : undefined;
+  // An error that a module loader found is at its place (`AulaError.at`).
+  const defined =
+    thrown instanceof AulaError ? (thrown.call !== undefined ? host.frames(thrown.call)[1] : thrown.at) : undefined;
   const at = primary >= 0 ? all[primary] : own !== undefined ? defined : all[0];
   const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
     function: f.function,
@@ -300,37 +288,19 @@ export interface ReadOptions {
   host?: Host | undefined;
 }
 
-/** The folder of a path from the root of the run ("" for the root). */
-const folderOf = (name: string): string => {
-  const at = name.lastIndexOf("/");
-  return at < 0 ? "" : name.slice(0, at);
-};
-
 /** The place of the define call of `definition` as diagnostics name it. */
 function placeOf(definition: { readonly call: Error }, host: Host): Location {
   const frame = definedAt(definition, host);
   return { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
 }
 
-/** Where the files of a run of `project` are found: the video folder (the folder of its
- * `index.ts`), and for chapter `index` (0 is the title card, which runs with the project file)
- * the places that the errors name and the folders of the old rule (before 0.18) for the note of a
- * missing file. */
+/** Where the files of a run of `project` are used: for chapter `index` (0 is the title card,
+ * which runs with the project file) the places that the errors name. */
 function assetPlace(project: Pick<AulaVideo, "call">, host: Host, index: number, chapterFrame: StackFrame): AssetPlace {
-  const at = placeOf(project, host);
-  const folder = folderOf(at.file);
-  const chapterFolder = folderOf(host.name(chapterFrame.file) ?? chapterFrame.file);
   return {
     host,
-    project: folder,
-    related: index === 0 ? [{ label: "title card of", location: at }] : [],
+    related: index === 0 ? [{ label: "title card of", location: placeOf(project, host) }] : [],
     fallback: chapterFrame,
-    legacy: (use: AssetUse) =>
-      use === "m.Image" && index > 0
-        ? { root: folder, from: chapterFolder }
-        : use === "embed" || use === "embed image"
-          ? { root: folder, from: folder }
-          : undefined,
   };
 }
 
@@ -347,17 +317,17 @@ function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; pro
   const place = assetPlace(project, host, -1, definedAt(project, host));
   const problems: Diagnostic[] = [];
   const files = project.theme.picture.fonts.map((font): LoadedFont => {
-    const found = resolveAsset(place, font.path, project.call, "fonts");
-    // A project in plain JavaScript can give any value: the engine names it as a string.
-    const given: unknown = font.path;
-    const written = typeof given === "string" ? given : isAsset(given) ? given.path : String(given);
+    const found = resolveAsset(place, font.file, project.call, "fonts");
+    const written = assetName(host, font.file);
     const fail = (d: Diagnostic): LoadedFont["bytes"] => {
       problems.push({
         ...d,
         code: "font-file",
-        hint: `give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]. ${d.hint ?? ""}`.trim(),
+        hint: `give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]. ${d.hint ?? ""}`.trim(),
       });
-      return { tag: "err", val: d.message.replace(/^fonts: /, "").replace(`${JSON.stringify(written)} `, "") };
+      // The engine names the file before the problem.
+      const problem = d.message.replace(/^fonts: /, "").replace(JSON.stringify(written), "");
+      return { tag: "err", val: problem.replace(/\s+/g, " ").trim() };
     };
     let bytes: LoadedFont["bytes"];
     if (isUnresolved(found)) {
@@ -366,7 +336,7 @@ function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; pro
       bytes = fail(
         found.fail(
           "font-file",
-          `fonts: ${JSON.stringify(found.given)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`,
+          `fonts: ${JSON.stringify(found.path)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`,
         ),
       );
     } else {
@@ -404,12 +374,6 @@ function setFonts(project: FontProject, host: Host): { engine: string[]; files: 
   );
   const found = engine.setFonts(files, roleFonts(project.theme));
   return { engine: found.filter((p) => !said.has(p)), files: problems };
-}
-
-/** The problem of a file that is not a TrueType or OpenType font, by its first bytes: the check
- * that the engine makes of each font file. Undefined for a font file. */
-export function fontFileProblem(bytes: Uint8Array): string | undefined {
-  return engine.fontFileProblem(bytes.subarray(0, 4));
 }
 
 /** The fonts of a run with no project: the roles of the default theme, with no font file. */
@@ -479,16 +443,16 @@ export function projectSlot(
     frames: (e) => host.frames(e),
     lexicon: chapter === undefined ? [] : lexiconEntries(project.theme.narration.lexicon),
     asset: (file, used, use) => resolveAsset(place, file, used, use),
+    assetName: (file) => assetName(host, file),
   };
 }
 
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
- * second, on a black background. There is no project, no narration and no heading. A path of
- * `m.Image` starts at the folder of the file that has the call, inside its package (the host
- * gives the files: by default, the file system of Node). */
+ * second, on a black background. There is no project, no narration and no heading. The host
+ * reads the files of `m.Image` (by default, the file system of Node). */
 export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {}): SceneRun {
   const host = options.host ?? NODE;
-  const place: AssetPlace = { host, project: undefined, related: [], fallback: undefined };
+  const place: AssetPlace = { host, related: [], fallback: undefined };
   return drawScene(draw, {
     number: 0,
     count: 1,
@@ -497,6 +461,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {})
     frames: (e) => host.frames(e),
     lexicon: [],
     asset: (file, used, use) => resolveAsset(place, file, used, use),
+    assetName: (file) => assetName(host, file),
   });
 }
 

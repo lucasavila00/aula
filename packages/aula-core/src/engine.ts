@@ -39,7 +39,7 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { AulaError, fault } from "./errors.ts";
-import { type AssetPath, type AssetUse, isAsset, isDiagnostic, ownModule, type ResolvedAsset } from "./asset.ts";
+import { type Asset, type AssetUse, isAsset, isDiagnostic, notAsset, ownModule, type ResolvedAsset } from "./asset.ts";
 import { READING_FORM, type Reading, rawReading, readingProblem } from "./lexicon.ts";
 import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
@@ -3112,29 +3112,27 @@ export interface ImageOptions {
   width?: number;
 }
 
-/** A picture from a file of the project or of a kit (`m.Image("shot.png")`), an object of the
- * scene like a shape: it moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame
- * crops it. A path starts at the folder of the file that has this call, and stays inside its
- * owner root (the video folder, or the folder of a kit package). `file` can also be an
- * `asset("…")` from another file. PNG, JPEG and WebP are shown as they are, a GIF shows its first
- * frame, and an SVG is a picture. It is 2 units high, as wide as the file's ratio gives. `aula
- * check` reports a missing file, an unknown format and a file that is too large, at the line that
- * gave the path. Make it in a move, in the rows or in a card (the title card too). A picture has
- * no stroke. */
-export function Image(file: AssetPath, opts: ImageOptions = {}): Mobject {
+/** A picture from a file of the video or of a kit, an object of the scene like a shape: it
+ * moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame crops it. `file` is an
+ * imported file: `import shot from "./pictures/shot.png"`, then `m.Image(shot)`. PNG, JPEG and
+ * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
+ * high, as wide as the file's ratio gives. `aula check` reports a file that is not a picture or
+ * that is too large at the line of this call. Make it in a move, in the rows or in a card (the
+ * title card too). A picture has no stroke. */
+export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const used = new Error("m.Image");
   const { height, width } = opts;
   if (placing === undefined) {
     fault(
-      `m.Image(${JSON.stringify(isAsset(file) ? file.path : file)}): called outside a chapter`,
-      "make the picture in the rows, in a move or in a card, which run in a chapter; asset() can be called anywhere",
+      `m.Image(${JSON.stringify(isAsset(file) ? file.file : file)}): called outside a chapter`,
+      "make the picture in the rows, in a move or in a card, which run in a chapter",
     );
   }
   const found = placing.asset(file, used, "m.Image");
   if (isDiagnostic(found)) throw new AulaError(found);
   const probed = probePicture(found);
   if (typeof probed === "string") {
-    throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.given)} ${probed}`));
+    throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.path)} ${probed}`));
   }
   const mob = wrap(engine.image(found.path, probed.mime, probed.width, probed.height, probed.bytes));
   if (height !== undefined) mob.scaleToFitHeight(height);
@@ -3630,9 +3628,9 @@ type RowData =
       readonly kind: "embed";
       readonly call: Call;
       readonly note: string;
-      /** The file, as written: a path from the chapter file, or an asset. */
-      readonly path: AssetPath;
-      readonly image: AssetPath | undefined;
+      /** The file: an imported file, as the call got it. */
+      readonly path: Asset;
+      readonly image: Asset | undefined;
     }
   | {
       readonly kind: "show";
@@ -4000,28 +3998,31 @@ function timingText(strings: TemplateStringsArray): string {
   return strings.raw.join("${…}");
 }
 
-/** The options of ``embed`note`(path, options)``. */
+/** The options of ``embed`note`(file, options)``. */
 export interface EmbedOptions {
-  /** The picture that stays on screen while a sound plays: a PNG or JPEG file, a path from the
-   * file of the call or an asset. Without it, the picture before the clip stays. */
-  readonly image?: AssetPath;
+  /** The picture that stays on screen while a sound plays: an imported PNG or JPEG file. Without
+   * it, the picture before the clip stays. */
+  readonly image?: Asset;
 }
 
-/** ``embed`note`(path)``: a prepared clip that plays between two `say` rows, while the
- * narration is silent. The note says what the clip shows. The `path` starts at the folder of the
- * file that has the call (or it is an `asset`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills the
- * picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
- * picture that stays (or over `{ image }`, a PNG or JPEG file). The clip plays after the `say`
- * above it, and the next `say` starts 0.25 s after it ends: the narration waits for it, and no
- * move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the line
- * that gave the path for a file that is missing or too big (50 MB), with a format that aula does not play or a
- * header with no length. */
-export function embed(strings: TemplateStringsArray): (path: AssetPath, options?: EmbedOptions) => Row {
+/** ``embed`note`(file)``: a prepared clip that plays between two `say` rows, while the narration
+ * is silent. The note says what the clip shows. `file` is an imported file (`import demo from
+ * "./clips/demo.mp4"`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills
+ * the picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
+ * picture that stays (or over `{ image }`, an imported PNG or JPEG file). The clip plays after the
+ * `say` above it, and the next `say` starts 0.25 s after it ends: the narration waits for it, and
+ * no move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the
+ * line of the `embed` for a file that is too big (50 MB), with a format that aula does not play or
+ * a header with no length. */
+export function embed(strings: TemplateStringsArray): (file: Asset, options?: EmbedOptions) => Row {
   const note = tagText("embed", strings);
-  const usage = 'embed`note`("samples/a.wav", { image: "samples/a.png" })';
-  return (path, options) => {
-    if (typeof path !== "string" && !isAsset(path))
-      fault("embed: give the path of the file after the note", 'embed`note`("clips/demo.mp4")');
+  const usage =
+    'import tone from "./samples/tone.wav"; import shot from "./samples/tone.png"; embed`note`(tone, { image: shot })';
+  return (file, options) => {
+    if (!isAsset(file)) {
+      const { message, hint } = notAsset("embed", file);
+      fault(message, hint);
+    }
     const given: unknown = options;
     if (given !== undefined && (typeof given !== "object" || given === null)) {
       fault("embed: the options are an object", usage);
@@ -4030,9 +4031,11 @@ export function embed(strings: TemplateStringsArray): (path: AssetPath, options?
     if (unknown !== undefined)
       fault(`embed: the options have ${JSON.stringify(unknown)}; the only option is image`, usage);
     const image: unknown = options?.image;
-    if (image !== undefined && typeof image !== "string" && !isAsset(image))
-      fault("embed: image is the path of a PNG or JPEG file", usage);
-    return row("embed", (call) => ({ kind: "embed", call, note, path, image }));
+    if (image !== undefined && !isAsset(image)) {
+      const { message, hint } = notAsset("embed image", image);
+      fault(message, hint);
+    }
+    return row("embed", (call) => ({ kind: "embed", call, note, path: file, image }));
   };
 }
 
@@ -4253,48 +4256,44 @@ export interface ChapterSlot {
   frames(error: Error): readonly StackFrame[];
   /** The project lexicon in the engine's form. */
   lexicon: readonly LexiconEntry[];
-  /** The file of `file` (an asset or a path) that `use` takes at the call `used`, or the error
-   * at the line that gave the path (`resolveAsset`). */
+  /** The file of `file` (an asset) that `use` takes at the call `used`, or the error at the line
+   * of the call (`resolveAsset`). */
   asset(file: unknown, used: Error, use: AssetUse): ResolvedAsset | Diagnostic;
+  /** The name of the file of `file` from the root of the run (`assetName`). */
+  assetName(file: unknown): string;
 }
 
-/** The path of a file argument as written. */
-const written = (v: AssetPath): string => (isAsset(v) ? v.path : v);
-
-/** What the engine gets for an `embed`: the resolved paths of the clip and of its image, the
- * kind and the length of the clip, and the problems of its files (at the lines that gave the
- * paths). With a problem, the clip is a sound of no length, as the engine takes a clip that
+/** What the engine gets for an `embed`: the paths of the clip and of its image from the root of
+ * the run, the kind and the length of the clip, and the problems of its files (at the line of the
+ * `embed`). With a problem, the clip is a sound of no length, as the engine takes a clip that
  * cannot play. */
 function clipFile(
   slot: ChapterSlot,
   call: Call,
-  path: AssetPath,
-  image: AssetPath | undefined,
+  file: Asset,
+  image: Asset | undefined,
 ): { path: string; image: string | undefined; file: Result<ClipFile, string>; problems: Diagnostic[] } {
   const failed = (d: Diagnostic) => ({
-    path: written(path),
-    image: image === undefined ? undefined : written(image),
+    path: slot.assetName(file),
+    image: image === undefined ? undefined : slot.assetName(image),
     file: { tag: "ok", val: { kind: "sound", seconds: 0 } } as const,
     problems: [d],
   });
-  const main = slot.asset(path, call, "embed");
+  const main = slot.asset(file, call, "embed");
   if (isDiagnostic(main)) {
-    if (main.code === "asset-kind" && /\.(png|jpe?g)"?$/i.test(written(path))) {
-      return failed({
-        ...main,
-        hint: `a picture goes with a sound: embed\`note\`("sound.wav", { image: ${JSON.stringify(written(path))} })`,
-      });
+    if (main.code === "asset-kind" && /\.(png|jpe?g)$/i.test(slot.assetName(file))) {
+      return failed({ ...main, hint: "a picture goes with a sound: embed`note`(sound, { image: picture })" });
     }
     return failed(main);
   }
-  const quoted = JSON.stringify(main.given);
+  const quoted = JSON.stringify(main.path);
   const probed = probeMedia(main);
   if (typeof probed === "string") return failed(main.fail("asset-file", `embed: ${quoted} ${probed}`));
   if (probed.kind === "image") {
     return failed(
       main.fail(
         "asset-kind",
-        `embed: ${quoted} is a picture, and a picture goes with a sound: embed\`note\`("sound.wav", { image: ${quoted} })`,
+        `embed: ${quoted} is a picture, and a picture goes with a sound: embed\`note\`(sound, { image: picture })`,
       ),
     );
   }
@@ -4309,10 +4308,10 @@ function clipFile(
     if (isDiagnostic(found)) return failed(found);
     const shown = probeMedia(found);
     if (typeof shown === "string")
-      return failed(found.fail("asset-file", `embed: ${JSON.stringify(found.given)} ${shown}`));
+      return failed(found.fail("asset-file", `embed: ${JSON.stringify(found.path)} ${shown}`));
     if (shown.kind !== "image") {
       return failed(
-        found.fail("asset-kind", `embed: the image ${JSON.stringify(found.given)} is not a PNG or JPEG file`),
+        found.fail("asset-kind", `embed: the image ${JSON.stringify(found.path)} is not a PNG or JPEG file`),
       );
     }
     picture = found.path;
@@ -4325,7 +4324,7 @@ function clipFile(
   };
 }
 
-// The frames of this module are never the file that gives a path.
+// The frames of this module are never the line of a use of a file.
 ownModule(new Error("engine.ts"));
 
 /** The chapter that runs: where `m.Image` finds its file. */

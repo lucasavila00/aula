@@ -3,7 +3,7 @@
 // the part of each series above it from the root down, then its own part (`seriesVideos`).
 // Apart from `engine.ts`: the default theme holds the default card, which is made of the classes
 // of the engine.
-import { type AssetPath, ownModule } from "./asset.ts";
+import { type Asset, ownModule } from "./asset.ts";
 import {
   type AulaChapter,
   checkId,
@@ -16,10 +16,10 @@ import {
 } from "./engine.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { SayPart } from "./generated/interfaces/aula-engine-engine.js";
-import { checkThemePart, theme as defaultTheme, mergeTheme, type Theme, type ThemePart, themePartAt } from "./theme.ts";
+import { checkThemePart, theme as defaultTheme, mergeTheme, type Theme, type ThemePart } from "./theme.ts";
 
-// A frame of this module is never the file of a call: a font path of a define call starts at
-// the file that has the call.
+// A frame of this module is never the line of a use: an error of a font file is at the line of
+// the `AulaVideo` call.
 ownModule(new Error("video.ts"));
 
 /** The fields of `AulaVideo`: one project. */
@@ -55,10 +55,9 @@ export interface AulaVideoFields {
 export interface FontFile {
   /** The name of the family, as texts give it in `font`. */
   family: string;
-  /** The TTF or OTF file: a path from the folder of the file of the `AulaVideo` or
-   * `AulaSeries` call that gives it, or an `asset` (a kit names its own font files with it). aula does not read
-   * WOFF or WOFF2 files: convert them to TTF or OTF. */
-  path: AssetPath;
+  /** The TTF or OTF file: an imported file (`import serif from "./fonts/NotoSerif.ttf"`). aula
+   * does not read WOFF or WOFF2 files: convert them to TTF or OTF. */
+  file: Asset;
   /** The weight of this face: a Pango name or a number from 1 to 1000. The default is 400
    * (`m.NORMAL`) for a static file, and every weight of the weight axis (`wght`) for a variable
    * file; a weight given for a variable file pins the file to that weight. */
@@ -122,7 +121,7 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     fields.chapters.map((c) => ({ id: c.id, title: c.heading })),
     call,
   );
-  const ownTheme = themePartAt(fields.theme, call);
+  const ownTheme = fields.theme ?? {};
   return {
     storyboard: "",
     draft: false,
@@ -173,8 +172,7 @@ export interface AulaSeriesFields {
   videos: readonly (AulaVideo | AulaSeries)[];
   /** The house style of its videos: its part of a theme. A video takes each field from its own
    * part, else from the nearest series above it that gives it, else from `m.theme`; the font files
-   * and the words of the lexicon add up. A string path of a font starts at the folder of the file
-   * that has the `AulaSeries` call. */
+   * and the words of the lexicon add up. */
   theme?: ThemePart;
 }
 
@@ -221,7 +219,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   });
   checkUnique("AulaSeries", "series", series, call);
   checkThemePart("AulaSeries", fields.theme, call);
-  return { ...fields, theme: themePartAt(fields.theme, call), _tag: "AulaSeries", call };
+  return { ...fields, _tag: "AulaSeries", call };
 }
 
 /** True for an `AulaSeries`: an object with the tag `"AulaSeries"`. */

@@ -20,8 +20,7 @@ export type {
 } from "./video.ts";
 export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
-export { asset } from "./asset.ts";
-export type { Asset, AssetPath } from "./asset.ts";
+export type { Asset } from "./asset.ts";
 export { DEFAULT_VOICE, isVoice, NARRATORS, voices } from "./voices.ts";
 export type { Narrator, NarratorInfo, Provider, Voice } from "./voices.ts";
 export type {

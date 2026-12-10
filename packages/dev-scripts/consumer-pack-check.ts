@@ -1,19 +1,23 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
 // - the packed @beff/aula (package.json, JS and .d.ts) has no `@beff/aula-core`
-// - `tsc` passes on a chapter that uses the authoring API
+// - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
+//   of each extension that aula loads is an `Asset` (#1127)
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
 // - `import("@beff/aula/vitest")` then `m.Rectangle(...)` works (same engine singleton)
 // - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
 //   `npx aula tokens` without it
-// - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version
+// - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version,
+//   and the imported picture has no error
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { ASSET_EXTENSIONS } from "../aula-core/src/asset.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
@@ -92,9 +96,12 @@ writeFileSync(
     2,
   ) + "\n",
 );
+mkdirSync(join(install, "pictures"));
+copyFileSync(join(ROOT, "examples/image-scene/pictures/photo.png"), join(install, "pictures/photo.png"));
 writeFileSync(
   join(install, "chapter.ts"),
   `import { AulaChapter, paragraph, say, show, m } from "@beff/aula";
+import photo from "./pictures/photo.png";
 export default AulaChapter({
 id: "one",
 heading: say\`One\`,
@@ -105,6 +112,10 @@ rows: () => [
   say\`A square appears.\`,
   show\`a square\`\`25%\`((s) => {
     s.play(m.FadeIn(m.Square({ sideLength: 2 })));
+  }),
+  say\`A photo appears.\`,
+  show\`a photo\`\`25%\`((s) => {
+    s.play(m.FadeIn(m.Image(photo, { height: 2 })));
   }),
 ],
 });
@@ -122,6 +133,17 @@ theme: { narration: { lexicon: { aula: { say: "ow la" } } } },
 chapters: [chapter],
 });
 `,
+);
+// The types of the import of each extension: no module of the video imports this file, so the
+// files need not be there.
+writeFileSync(
+  join(install, "file-types.ts"),
+  [
+    'import type { Asset } from "@beff/aula";',
+    ...ASSET_EXTENSIONS.map((extension, i) => `import file${String(i)} from "./missing/file.${extension}";`),
+    `export const files: Asset[] = [${ASSET_EXTENSIONS.map((_, i) => `file${String(i)}`).join(", ")}];`,
+    "",
+  ].join("\n"),
 );
 
 writeFileSync(
@@ -189,6 +211,9 @@ const parsed: unknown = JSON.parse(check.stdout ?? "");
 if (typeof parsed !== "object" || parsed === null) throw new Error("check --json is not an object");
 if (!("findings" in parsed) && !("errors" in parsed) && !("warnings" in parsed)) {
   throw new Error("check --json missing findings/errors/warnings");
+}
+if (/"code":\s*"(asset|import)-/.test(check.stdout ?? "")) {
+  throw new Error(`aula check found a problem of the imported picture:\n${check.stdout ?? ""}`);
 }
 
 const installedRaw: unknown = JSON.parse(readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8"));

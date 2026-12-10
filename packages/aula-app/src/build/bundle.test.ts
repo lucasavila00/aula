@@ -11,6 +11,7 @@ import {
   resolvePackage,
   type Tree,
 } from "@beff/aula-bundle";
+import { fileAsset, isAsset } from "@beff/aula-core/asset";
 import { original, registerSourceMap } from "./frames.ts";
 
 /** A checkout in memory. */
@@ -173,7 +174,6 @@ describe("a package that is a link (#1072)", () => {
     const out = await bundleWorkspace(esbuild, t, "root");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
-    expect(out.right.bundle.packages).toEqual(["kit"]);
   });
 
   test("a package with no real folder in the root keeps node_modules/<name>/<path>", async () => {
@@ -181,7 +181,59 @@ describe("a package that is a link (#1072)", () => {
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
     const out = await bundleWorkspace(esbuild, t, "root");
     if (out._tag !== "Right") throw new Error("the bundle failed");
-    expect(out.right.bundle.packages).toEqual([]);
+    expect(out.right.inputs.toSorted()).toEqual(["index.ts", "node_modules/kit/index.ts"]);
+  });
+});
+
+describe("the import of a file (#1127)", () => {
+  test("is its asset: the file by its path from the root of the tree, and an input of the bundle", async () => {
+    const t = tree({
+      "video/index.ts": `import logo from "./pictures/logo.svg";\nexport default logo;\n`,
+      "video/pictures/logo.svg": "<svg/>",
+    });
+    const out = await bundled(t, "video/index.ts");
+    expect(out.inputs.toSorted()).toEqual(["video/index.ts", "video/pictures/logo.svg"]);
+    const module: unknown = await import(`data:text/javascript,${encodeURIComponent(out.code)}`);
+    const logo: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+    expect(isAsset(logo)).toBe(true);
+    expect(logo).toEqual(fileAsset("video/pictures/logo.svg"));
+  });
+
+  test("a file that is not there is an error at the line of its import, with the fix", async () => {
+    const t = tree({
+      "video/index.ts": `export const a = 1;\nimport gone from "./pictures/gone.png";\nexport default gone;\n`,
+    });
+    const out = await bundle(esbuild, t, "video/index.ts", imports);
+    expect(out).toMatchObject({
+      _tag: "Left",
+      left: [
+        {
+          code: "import-missing",
+          message: 'no file "./pictures/gone.png" (looked for video/pictures/gone.png)',
+          location: { file: "video/index.ts", line: 2 },
+          hint: expect.stringContaining("add the file, or correct the path"),
+        },
+      ],
+    });
+  });
+
+  test("a file that is neither a module nor a file of a scene is an error at its import", async () => {
+    const t = tree({
+      "video/index.ts": `import notes from "./notes.txt";\nexport default notes;\n`,
+      "video/notes.txt": "notes",
+    });
+    const out = await bundle(esbuild, t, "video/index.ts", imports);
+    expect(out).toMatchObject({
+      _tag: "Left",
+      left: [
+        {
+          code: "import-kind",
+          message: '"./notes.txt" is not a module or a file that aula loads',
+          location: { file: "video/index.ts", line: 1 },
+          hint: expect.stringContaining("png, jpg"),
+        },
+      ],
+    });
   });
 });
 
