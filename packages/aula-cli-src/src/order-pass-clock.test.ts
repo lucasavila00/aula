@@ -1,0 +1,113 @@
+// The cues go to the narrator during the order pass (#1167): `check`, `timeline` and `preview`
+// time the cues while the order pass runs its checks, and the order pass pauses between chapters
+// (`clock.pause`) so that the pool can send them. An error of the order pass is still the result,
+// with the same output, while cues are in work.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+import { initG2p, loadEngine } from "@beff/aula-core/run";
+import { oneNarrator, type Timing } from "@beff/aula-narration";
+import { Capabilities } from "@beff/diy";
+import { beforeAll, expect, test } from "vitest";
+
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { check, timeline } from "./commands.ts";
+import errors from "./fixtures/errors/index.ts";
+import notes from "./fixtures/notes/index.ts";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+beforeAll(async () => {
+  await loadEngine();
+  await initG2p();
+});
+
+/** A clock of 17 characters a second, with no word times. */
+const timing = (words: readonly string[]): Timing => ({
+  samples: words.join(" ").length * 6,
+  sampleRate: 100,
+  sentences: null,
+  words: null,
+});
+
+/** The capabilities of a command: `events` gets "pause" for each pause of the order pass and "cue"
+ * for each cue that the narrator gets, `out` the output. The narrator answers a cue with `answer`. */
+function capabilities(
+  events: string[],
+  out: string[],
+  answer: (words: readonly string[]) => Promise<Timing>,
+): Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability> {
+  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: {
+      now: () => 0,
+      timeout: () => new AbortController().signal,
+      pause: () => {
+        events.push("pause");
+        return Promise.resolve();
+      },
+    },
+    fs: { ...fs, existsSync, statSync, readFileSync },
+    log: {
+      out: (line) => void out.push(line),
+      write: (text) => void out.push(text),
+      err: (line) => void out.push(line),
+    },
+    narrator: oneNarrator({
+      speak: () => Promise.reject(new Error("check does not speak")),
+      time: (words) => {
+        events.push("cue");
+        return answer(words);
+      },
+      tryTime: async (_storage, words) => {
+        events.push("cue");
+        return { _tag: "Right" as const, right: await answer(words) };
+      },
+    }),
+  });
+}
+
+test("check: the first cue reaches the narrator before the order pass ends", async () => {
+  const events: string[] = [];
+  const out: string[] = [];
+  expect(
+    await check(
+      capabilities(events, out, (words) => Promise.resolve(timing(words))),
+      ROOT,
+      notes,
+      [],
+    ),
+  ).toBe(true);
+  const first = events.indexOf("cue");
+  expect(first).toBeGreaterThanOrEqual(0);
+  // A pause after the first cue: the order pass still had chapters to check.
+  expect(events.lastIndexOf("pause")).toBeGreaterThan(first);
+});
+
+/** The narrators of the error test: one answers, one never answers, one fails. */
+const answers: Record<string, (words: readonly string[]) => Promise<Timing>> = {
+  answers: (words) => Promise.resolve(timing(words)),
+  "never answers": () => new Promise<Timing>(() => undefined),
+  fails: () => Promise.reject(new Error("the narrator broke")),
+};
+
+for (const [command, run] of [
+  ["check", check],
+  ["timeline", timeline],
+] as const) {
+  test(`${command}: an error of the order pass is the result, with the same output, while cues are in work`, async () => {
+    const outputs = new Map<string, string>();
+    for (const [name, answer] of Object.entries(answers)) {
+      const events: string[] = [];
+      const out: string[] = [];
+      expect(await run(capabilities(events, out, answer), ROOT, errors, ["updater-throws"])).toBe(false);
+      // The narrator got cues before the order pass found the error.
+      expect(events).toContain("cue");
+      outputs.set(name, out.join("\n"));
+    }
+    const output = outputs.get("answers") ?? "";
+    expect(output).toContain("error[thrown]: the updater broke");
+    expect(outputs.get("never answers")).toBe(output);
+    expect(outputs.get("fails")).toBe(output);
+  });
+}

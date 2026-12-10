@@ -12,7 +12,8 @@ import { narrators } from "@beff/aula-narration/node";
 import { Problems } from "@beff/aula-video";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { voiceOption } from "./run.ts";
@@ -31,7 +32,8 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
   const fsCapability = { ...fs, existsSync, statSync, readFileSync };
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: fsCapability,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     narrator: narrators(Capabilities.create<FsCapability>({ fs: fsCapability }), {

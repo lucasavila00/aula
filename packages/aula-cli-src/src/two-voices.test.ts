@@ -10,7 +10,8 @@ import type { Voice } from "@beff/aula-core";
 import type { Timing } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 
@@ -19,7 +20,8 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 test("check with another voice gives the cues of both voices before either clock ends", async () => {
   /** The cues that wait, with their voice and how to end them. */
   const held: { voice: Voice; end: () => void }[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     narrator: {

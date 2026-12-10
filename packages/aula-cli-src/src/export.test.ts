@@ -15,6 +15,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type {
+  ClockCapability,
   EnvCapability,
   FsCapability,
   MusicCapability,
@@ -23,6 +24,7 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { ffmpeg, ffmpegFed } from "./media.ts";
@@ -333,7 +335,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       }
       await fs.writeFile(...args);
     };
-    const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...fs, writeFile, existsSync, statSync, readFileSync },
       log: {
@@ -454,7 +457,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-embed-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
-    const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
@@ -501,7 +505,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-top-band-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
-    const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
@@ -549,6 +554,7 @@ test("export stops at check on an open move", async () => {
   });
   const out: string[] = [];
   const capabilities = Capabilities.create<
+    | ClockCapability
     | EnvCapability
     | FsCapability
     | MusicCapability
@@ -557,6 +563,7 @@ test("export stops at check on an open move", async () => {
     | RenderCapability
     | SpawnCapability
   >({
+    clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
@@ -590,6 +597,7 @@ test("an --srt path that does not end in .srt is an error before the narration",
   };
   const out: string[] = [];
   const capabilities = Capabilities.create<
+    | ClockCapability
     | EnvCapability
     | FsCapability
     | MusicCapability
@@ -598,6 +606,7 @@ test("an --srt path that does not end in .srt is an error before the narration",
     | RenderCapability
     | SpawnCapability
   >({
+    clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {

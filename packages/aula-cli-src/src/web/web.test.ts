@@ -24,6 +24,7 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
+import { stillClock } from "../fixtures/clock.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../aula-voice.ts";
 import { site } from "../site.ts";
 import { openHost, serve, sitePath } from "./server.ts";
@@ -71,7 +72,7 @@ describe("aula web", () => {
       | WatchCapability
       | WeightsCapability
     >({
-      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      clock: stillClock,
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
       watch: (folder) => {
@@ -168,7 +169,7 @@ describe("aula web", () => {
       | WatchCapability
       | WeightsCapability
     >({
-      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      clock: stillClock,
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
       watch: () => ({ close: () => undefined }),
@@ -250,7 +251,7 @@ describe("aula web examples", () => {
       Capabilities.create<
         ClockCapability | MusicFilesCapability | HostedFilesCapability | WatchCapability | WeightsCapability
       >({
-        clock: { now: () => 0, timeout: () => new AbortController().signal },
+        clock: stillClock,
         watch: () => ({ close: () => undefined }),
         weights: aulaVoiceWeights(base, noDownload, CACHE),
         musicFiles: musicStemBytes(base, noDownload, CACHE),

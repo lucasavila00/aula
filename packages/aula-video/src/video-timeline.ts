@@ -1,13 +1,12 @@
 // The one model of a video (#1130): its chapters, their rows, the findings on each row, the notes
 // and the pace. `aula check`, `aula timeline` and `aula preview` read it. It runs the order pass
-// (`checkProject`); with no error, it times the chapters on the narrator's clock and runs each
-// one time with `lint: true` (no frames): the seconds of the rows, the pace and the timing
-// warnings come from that run.
+// and times the chapters on the narrator's clock at the same time (`checkTimed`); with no error,
+// it runs each one time with `lint: true` (no frames): the seconds of the rows, the pace and the
+// timing warnings come from that run.
 
 import { DEFAULT_VOICE, NARRATORS, renderChapter, type AulaChapter, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import {
-  narrationScript,
   timeline as rowsOf,
   videoPace,
   type ChapterText,
@@ -19,7 +18,7 @@ import {
 } from "@beff/aula-core/text";
 import type { Narrators } from "@beff/aula-narration";
 import { paragraphCue } from "./chapters.ts";
-import { checkProject, type CheckClock, clockWithUnclear, narrationAt } from "./check.ts";
+import { checkTimed, type Clocked, clockWithUnclear, narrationAt, type Pause } from "./check.ts";
 import { chapterTargets, targetChapters } from "./preview.ts";
 import { type Diagnostic, isError } from "./diagnostics.ts";
 import { providerNotes, type ScriptUnclear, type WordNote, wordNotes } from "./notes.ts";
@@ -108,22 +107,51 @@ interface Clock {
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
-/** The runs of chapters `only` (all when null) on the clock of `narrator`, and the unclear words
- * of each cue. */
-async function clockRuns(
-  narrator: CheckClock,
+/** The chapters of `only` (all when null) that have a clock: not the title card. */
+function timedChapters(project: AulaVideo, only: readonly number[] | null): number[] {
+  return (only ?? chapterNames(project).map((_, i) => i)).filter((i) => i > 0);
+}
+
+/** The cues of chapters `only` on the clock of one voice, or null when no chapter has a clock. */
+interface VoiceClock {
+  voice: Voice;
+  clocked: Clocked | null;
+}
+
+/** The cues on the clock of `voice`, and also on the clock of aula-voice when `voice` is another
+ * voice: a viewer can get either (a page that cannot run the voice plays aula-voice). The cues of
+ * both voices go to the pool at once. */
+function clockVoices(
+  narrators: Narrators,
   project: AulaVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null,
-): Promise<Clock> {
+  voice: Voice,
+): Promise<VoiceClock[]> {
   const names = chapterNames(project);
-  const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
+  return Promise.all(
+    [...new Set<Voice>([voice, DEFAULT_VOICE])].map(async (each) => {
+      const narrator = await projectNarrator(narrators, project, each, host);
+      if (timedChapters(project, only).length === 0) return { voice: each, clocked: null };
+      return { voice: each, clocked: await clockWithUnclear(narrator, cues, only, names) };
+    }),
+  );
+}
+
+/** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
+function clockRuns(
+  project: AulaVideo,
+  host: Host,
+  cues: readonly ScriptCue[][],
+  only: readonly number[] | null,
+  clocked: Clocked | null,
+): Clock {
   const runs = new Map<number, ClockRun>();
-  if (indexes.length === 0) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
-  const { narrations, unclear, unspoken } = await clockWithUnclear(narrator, cues, only, names);
+  if (clocked === null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
+  const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
-  for (const index of indexes) {
+  for (const index of timedChapters(project, only)) {
     const run = renderChapter(project, index, { host, narration: narrationAt(narrations, index), lint: true });
     const value = run.ok ? run.value : undefined;
     runs.set(index, {
@@ -137,25 +165,17 @@ async function clockRuns(
   return { runs, unclear, unspoken };
 }
 
-/** The runs on the clock of `voice`, and also on the clock of aula-voice when `voice` is another
- * voice: a viewer can get either (a page that cannot run the voice plays aula-voice). The rows,
- * the pace and the errors are those of `voice`. A timing warning of one timeline only names its
- * voice (`twoTimelines`). The unclear words come from aula-voice's clock. The cues of both voices
- * go to the pool at once, before it reads either clock. */
-async function timeVoices(
-  narrators: Narrators,
+/** The runs on the clocks of `clockVoices`. The rows, the pace and the errors are those of the
+ * first voice. A timing warning of one timeline only names its voice (`twoTimelines`). The
+ * unclear words come from aula-voice's clock. */
+function timeVoices(
   project: AulaVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null,
-  voice: Voice,
-): Promise<Clock> {
-  const timelines = await Promise.all(
-    [...new Set<Voice>([voice, DEFAULT_VOICE])].map(async (each) => {
-      const narrator = await projectNarrator(narrators, project, each, host);
-      return { voice: each, ...(await clockRuns(narrator, project, host, cues, only)) };
-    }),
-  );
+  clocks: readonly VoiceClock[],
+): Clock {
+  const timelines = clocks.map(({ voice, clocked }) => ({ voice, ...clockRuns(project, host, cues, only, clocked) }));
   const [first, second] = timelines;
   if (first === undefined) throw new Error("timeVoices: no timeline");
   if (second === undefined || first.unspoken.size > 0) return first;
@@ -237,19 +257,26 @@ function paragraphRows(rows: readonly ChapterRow[], cue: number): ChapterRow[] {
  * chapter, or on the video. With an error in the chapters (or a cue with no spoken words), it does
  * not time them: the rows have no seconds and the chapters no pace. A `<chapter>:<line>` target
  * has only the rows of the paragraph of that line, and no pace. The counts are those of the
- * chapters of the targets. Throws Problems for a wrong target. */
+ * chapters of the targets. Throws Problems for a wrong target. The cues go to the narrator during
+ * the order pass, which calls `pause` before each chapter. */
 export async function videoTimeline(
   narrators: Narrators,
   project: AulaVideo,
   host: Host,
   voice: Voice,
   given: readonly string[],
+  pause: Pause,
 ): Promise<VideoTimeline> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
-  const checked = checkProject(project, host, only);
-  const cues = narrationScript(project, checked.texts);
-  const timed = checked.errors === 0 ? await timeVoices(narrators, project, host, cues, only, voice) : null;
+  const {
+    checked,
+    cues,
+    timed: clocks,
+  } = await checkTimed(project, host, only, pause, (script) =>
+    clockVoices(narrators, project, host, script, only, voice),
+  );
+  const timed = clocks === null ? null : timeVoices(project, host, cues, only, clocks);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const notes = [

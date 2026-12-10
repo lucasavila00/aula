@@ -17,6 +17,7 @@ import { initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
 import type { PoolCapability } from "@beff/aula-video/pool";
 
 import type {
+  ClockCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
@@ -24,6 +25,7 @@ import type {
   RenderCapability,
   ThreadCapability,
 } from "../../capabilities.ts";
+import { stillClock } from "../clock.ts";
 import { preview } from "../../commands.ts";
 import { nodePool } from "../../pool-node.ts";
 import { createRender } from "../../render.ts";
@@ -43,7 +45,8 @@ const timing = (words: readonly string[]) => ({
   sentences: null,
   words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
 });
-const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | ThreadCapability>({
+const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | ThreadCapability>({
+  clock: stillClock,
   env: { variables: process.env, temp: work, parallelism: 1 },
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: {

@@ -15,10 +15,13 @@ import type { FsCapability } from "@beff/aula-video/node";
  * take the same capability). */
 export type { FsCapability } from "@beff/aula-video/node";
 
-/** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then. */
+/** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
+ * `pause()` a promise that settles after the event loop ran (`setImmediate`): the long work of the
+ * main thread pauses so that the worker pool can answer its workers. */
 interface ClockLike {
   now(): number;
   timeout(seconds: number): AbortSignal;
+  pause: () => Promise<void>;
 }
 export type ClockCapability = Capability<"clock", ClockLike>;
 

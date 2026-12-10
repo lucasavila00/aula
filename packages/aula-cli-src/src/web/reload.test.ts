@@ -19,6 +19,7 @@ function setup() {
         timers.push({ seconds, controller });
         return controller.signal;
       },
+      pause: () => Promise.resolve(),
     },
     watch: (folder, changed) => {
       folders.push(folder);

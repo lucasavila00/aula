@@ -10,7 +10,8 @@ import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { check, timeline } from "./commands.ts";
 import long from "./fixtures/long-paragraph/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
@@ -31,7 +32,8 @@ const never = () => Promise.reject(new Error("the narrator got a text"));
 
 /** Capabilities whose narrator fails, with the output in `out`. */
 function capabilities(out: string[]) {
-  return Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),

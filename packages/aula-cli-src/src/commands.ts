@@ -28,7 +28,7 @@ import {
   wav,
 } from "@beff/aula-narration";
 import {
-  checkProject,
+  checkTimed,
   type Checked,
   clipPlan,
   clock,
@@ -83,7 +83,7 @@ import { tempFolder } from "./temp.ts";
 import { host, loadIndex } from "./video.ts";
 
 /** The capabilities of the commands that draw frames. */
-type Draw = EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
+type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
 async function withWork<T>(
@@ -202,14 +202,14 @@ function printCounts(
 /** The model of `project` for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
  * chapter when none), with the voice of the run. */
 function modelOf(
-  capabilities: Capabilities<FsCapability | NarratorCapability>,
+  capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
   root: string,
   project: AulaVideo,
   given: readonly string[],
   voice?: Voice,
 ): Promise<VideoTimeline> {
   const run = runVoice(project, voice);
-  return videoTimeline(capabilities.narrator, project, host(capabilities, root), run, given);
+  return videoTimeline(capabilities.narrator, project, host(capabilities, root), run, given, capabilities.clock.pause);
 }
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
@@ -219,7 +219,7 @@ function modelOf(
  * note does not change the result. With `json`, it prints one JSON object in place of the text:
  * the counts, the findings and the notes. */
 export async function check(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: AulaVideo,
   only: readonly string[],
@@ -270,7 +270,7 @@ interface CheckSlot {
 /** Runs `check` in this process and captures its stdout lines, to print them in the order of
  * the series. */
 async function checkCaptured(
-  capabilities: Capabilities<FsCapability | NarratorCapability>,
+  capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
   cwd: string,
   project: AulaVideo,
   only: readonly string[],
@@ -401,7 +401,7 @@ export async function checkRoot(
  * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters
  * have an error. */
 export async function timeline(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: AulaVideo,
   given: readonly string[],
@@ -429,10 +429,24 @@ export async function preview(
 ): Promise<boolean> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
-  const checked = checkProject(project, host(capabilities, root), only);
+  const names = chapterNames(project);
+  // The cues go to the narrator during the order pass.
+  const { checked, timed: n } = await checkTimed(
+    project,
+    host(capabilities, root),
+    only,
+    capabilities.clock.pause,
+    async (cues) =>
+      clock(
+        await projectNarrator(capabilities.narrator, project, runVoice(project, voice), host(capabilities, root)),
+        cues,
+        only,
+        names,
+      ),
+  );
   const counts = { name: project.id, ...checked, openMoves: checked.open };
-  // Only an error of the chapters that it draws stops the preview.
-  if (checked.errors > 0) {
+  // Only an error of the chapters that it draws stops the preview (and then there is no clock).
+  if (checked.errors > 0 || n === null) {
     await printDiagnostics(capabilities, root, checked.findings.filter(isError));
     printCounts(capabilities, counts);
     return false;
@@ -446,13 +460,6 @@ export async function preview(
   return withWork(capabilities, async (work) => {
     const stopped: Diagnostic[] = [];
     let warnings = 0;
-    const narrator = await projectNarrator(
-      capabilities.narrator,
-      project,
-      runVoice(project, voice),
-      host(capabilities, root),
-    );
-    const n = await clock(narrator, narrationScript(project, all), only, chapterNames(project));
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     await parallel(jobs, capabilities.env.parallelism, async (job) => {
       const scene = path.join(work, `${job.base}.scene`);
@@ -495,7 +502,7 @@ export async function exportVideo(
   const names = chapterNames(project);
   const voice = runVoice(project, given);
   const language = iso639Code(VOICES[voice].language);
-  const checked = exportCheck(project, host(capabilities, root));
+  const checked = await exportCheck(project, host(capabilities, root), capabilities.clock.pause);
   await printChecked(capabilities, root, project, checked);
   if (checked.errors > 0) {
     capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);

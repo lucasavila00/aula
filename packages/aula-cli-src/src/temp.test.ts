@@ -10,12 +10,14 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type {
+  ClockCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
 } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { preview } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "./temp.ts";
@@ -55,8 +57,9 @@ test("a preview that a render error stops removes its work folder", async () => 
   });
   const project = AulaVideo({ id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] });
   const capabilities = Capabilities.create<
-    EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
   >({
+    clock: stillClock,
     env: { variables: {}, temp: temp.path, parallelism: 1 },
     fs: files,
     log: quiet,

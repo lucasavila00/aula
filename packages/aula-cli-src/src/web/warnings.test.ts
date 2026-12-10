@@ -13,7 +13,8 @@ import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 
-import type { FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
+import { stillClock } from "../fixtures/clock.ts";
 import { check } from "../commands.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
@@ -82,7 +83,8 @@ describe("aula check timing warnings", () => {
     await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-timing-check-"));
     const work = workFolder.path;
     const checkOut: string[] = [];
-    const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+    const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+      clock: stillClock,
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
         out: (line) => void checkOut.push(line),
