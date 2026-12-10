@@ -4,7 +4,10 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { ERROR, GREY, HOST, INK, box, engineBox, label, rowColumn } = kit.aula;
+// The finished chapter of examples/first-video: a module that tsc checks.
+import CHAPTER from "./samples/double-the-side.ts?raw";
+
+const { ERROR, GREY, HOST, INK, box, engineBox, label, lines, rowColumn } = kit.aula;
 
 /** The rows of one chapter. The plugs of its sockets are built, and a move adds them. */
 const ROWS = ["paragraph", "say", "show", "say", "show", "say", "show"] as const;
@@ -18,12 +21,8 @@ const ASIDE = 0.5;
 const FIGURE_Y = -1.9;
 const ASIDE_FIGURE_Y = -0.8;
 
-/** One finished show row of examples/first-video/double-the-side.ts, as it stands there. */
-const EXCERPT = [
-  "show`three more unit squares grow beside it, into a square of side two``25%`((s) => {",
-  "  s.play(...more.map((t) => m.GrowFromCenter(t)));",
-  "}),",
-].join("\n");
+/** One finished show row: lines 25 to 27 of double-the-side.ts. */
+const EXCERPT = lines(CHAPTER, 25, 27);
 
 /** The height of the code panel, under the columns aside: it is as wide as the frame. */
 const PANEL_Y = -2.6;

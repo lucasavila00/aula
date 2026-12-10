@@ -74,6 +74,11 @@ execFileSync(
   ],
   { cwd: PACKAGE, stdio: "inherit" },
 );
+// dts-bundle-generator drops the `/// <reference>` of src/index.ts: the type of an import with
+// `?raw` is a global declaration, so it ships as its own file, and the types name it.
+cpSync(join(PACKAGE, "src/raw.d.ts"), join(DIST, "raw.d.ts"));
+const indexTypes = join(DIST, "index.d.ts");
+writeFileSync(indexTypes, `/// <reference path="./raw.d.ts" />\n${readFileSync(indexTypes, "utf8")}`);
 // Side-effect Vitest setup: no value exports (oxlint forbids an empty `export {}` in sources).
 writeFileSync(join(DIST, "vitest.d.ts"), "export {};\n");
 

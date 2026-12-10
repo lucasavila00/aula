@@ -145,6 +145,9 @@ const LOADERS = new Map<string, "ts" | "js" | "json">([
   ["json", "json"],
 ]);
 
+/** The suffix of an import of the text of a file: `import text from "./sample.ts?raw"`. */
+const RAW = "?raw";
+
 const loaderOf = (path: string): "ts" | "js" | "json" => LOADERS.get(path.slice(path.lastIndexOf(".") + 1)) ?? "ts";
 
 /** The plugin that reads modules from `tree` and keeps the `imports` external. */
@@ -164,17 +167,23 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
             errors: [{ text: `cannot find the package "${args.path}" in node_modules or the workspace packages` }],
           };
         }
-        const path = join(dirname(args.importer), args.path);
+        // `./file?raw` is the text of the file: its default export is a string (`RAW`).
+        const raw = args.path.endsWith(RAW);
+        const relative = raw ? args.path.slice(0, -RAW.length) : args.path;
+        const path = join(dirname(args.importer), relative);
         if (path === null) return { errors: [{ text: `"${args.path}" is outside the folder you opened` }] };
-        for (const candidate of [path, `${path}.ts`, `${path}/index.ts`]) {
-          if ((await tree.read(candidate)) !== null) return { path: candidate, namespace: "tree" };
+        const candidates = raw ? [path] : [path, `${path}.ts`, `${path}/index.ts`];
+        for (const candidate of candidates) {
+          if ((await tree.read(candidate)) !== null) {
+            return { path: candidate, namespace: "tree", ...(raw ? { suffix: RAW } : {}) };
+          }
         }
         return { errors: [{ text: `cannot find "${args.path}" (${path})` }] };
       });
       build.onLoad({ filter: /.*/, namespace: "tree" }, async (args) => {
         const contents = await tree.read(args.path);
         if (contents === null) return { errors: [{ text: `cannot read ${args.path}` }] };
-        return { contents, loader: loaderOf(args.path) };
+        return { contents, loader: args.suffix === RAW ? "text" : loaderOf(args.path) };
       });
     },
   };

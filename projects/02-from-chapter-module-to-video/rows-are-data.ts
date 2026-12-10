@@ -4,39 +4,26 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, tag } = kit.aula;
+// A shortened double-the-side.ts, as in examples/first-video-draft, and the same module once its
+// first move has a function, as in examples/first-video: modules that tsc checks.
+import SAMPLE from "./samples/double-the-side.ts?raw";
+import SAMPLE_DONE from "./samples/double-the-side-done.ts?raw";
+
+const { GREY, HOST, INK, arrow, box, engineBox, label, lines, rowColumn, tag } = kit.aula;
 
 const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const PROJECT = "packages/aula-video/src/node.ts";
 
-/** The AulaChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
- * numbers start at the line of the call. */
-const EXCERPT = [
-  "export default AulaChapter({",
-  '  heading: "Double the side",',
-  '  metaphor: "a square tiled…",',
-  "  rows: () => [",
-  "    paragraph(),",
-  "    say`Now double the length…`,",
-  "    show`three more unit squares…``25%`,",
-  "    say`The new square holds…`,",
-  "    show`the area under…``25%`,",
-  "  ],",
-  "});",
-].join("\n");
+/** The line of the AulaChapter call in double-the-side.ts. */
+const CALL_LINE = 3;
 
-/** The excerpt once its first move has a function, as in examples/first-video/double-the-side.ts. */
-const EXCERPT_DONE = EXCERPT.replace(
-  "show`three more unit squares…``25%`,",
-  "show`three more unit squares…``25%`((s) => …),",
-);
+/** The panels show the AulaChapter call, from its line to the end of the module. */
+const EXCERPT = lines(SAMPLE, CALL_LINE);
+const EXCERPT_DONE = lines(SAMPLE_DONE, CALL_LINE);
 
 /** The rows of the excerpt, in order. */
 const EXCERPT_ROWS = ["paragraph", "say", "show", "say", "show"] as const;
-
-/** The line of the AulaChapter call in double-the-side.ts. */
-const CALL_LINE = 3;
 
 /** A blank video frame with a play bar. */
 function videoFrame(center: m.Point): m.Mobject {
@@ -80,7 +67,7 @@ export default AulaChapter({
       language: "typescript",
       background: "rectangle",
       addLineNumbers: false,
-      paragraphConfig: { fontSize: 20 },
+      paragraphConfig: { fontSize: 17 },
     });
     panel.moveTo([-3.2, -0.4]);
     const panelDone = m.Code({
@@ -88,7 +75,7 @@ export default AulaChapter({
       language: "typescript",
       background: "rectangle",
       addLineNumbers: false,
-      paragraphConfig: { fontSize: 20 },
+      paragraphConfig: { fontSize: 17 },
     });
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
@@ -116,8 +103,8 @@ export default AulaChapter({
     node.name.nextTo(node.frame, m.UP, { buff: 0.12 });
     const nodeArrow = arrow([node.frame.right() + 0.05, -0.75], [project.frame.left() - 0.05, -0.75], HOST);
 
-    // Paragraph 3: the file-and-line tag on the first line.
-    const firstLine = panel.codeLines.submobjects[0] ?? panel;
+    // Paragraph 3: the file-and-line tag on the line of the call.
+    const callLine = panel.codeLines.submobjects[0] ?? panel;
     let fileLine: m.Mobject;
 
     // Paragraph 4: the row column of the excerpt.
@@ -212,7 +199,7 @@ export default AulaChapter({
       show`a small grey tag with a file name and a line number clips onto the first line of the code panel``45%`(
         (s) => {
           fileLine = tag(`double-the-side.ts:${CALL_LINE}`, 18);
-          fileLine.moveTo([firstLine.left() + fileLine.width / 2, panel.top() + fileLine.height / 2 - 0.06]);
+          fileLine.moveTo([callLine.left() + fileLine.width / 2, panel.top() + fileLine.height / 2 - 0.06]);
           s.play(m.FadeIn(fileLine, { shift: m.mul(m.DOWN, 0.4) }));
         },
       ),

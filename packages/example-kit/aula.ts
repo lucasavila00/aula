@@ -68,6 +68,21 @@ export const code = (codeString: string, size = 20): m.CodeMobject =>
     paragraphConfig: { fontSize: size },
   });
 
+/** Lines `first` to `last` (from 1; the default is the last line) of `text`, without the
+ * indentation that they all have: the part of a sample file that a code panel shows. The newline
+ * at the end of a file does not make a line. Throws when the file has no such lines. */
+export function lines(text: string, first: number, last?: number): string {
+  const all = text.replace(/\n$/, "").split("\n");
+  last ??= all.length;
+  if (first < 1 || last < first || last > all.length) {
+    throw new Error(`lines ${String(first)} to ${String(last)}: the text has ${String(all.length)} lines`);
+  }
+  const picked = all.slice(first - 1, last);
+  const indents = picked.filter((l) => l.trim() !== "").map((l) => l.length - l.trimStart().length);
+  const cut = Math.min(...indents);
+  return picked.map((l) => l.slice(cut)).join("\n");
+}
+
 /** The kind of one row of the row column. */
 export type Kind = "paragraph" | "say" | "show";
 
@@ -116,12 +131,12 @@ export function rowColumn(
       .moveTo([x, y - h / 2]);
     const tile: Tile = { kind, body };
     if (kind === "say") {
-      const lines = [0.62, 0.42].map((f, i) =>
+      const wordLines = [0.62, 0.42].map((f, i) =>
         m
           .Line([x - width / 2 + 0.18, y - 0.14 - i * 0.14], [x - width / 2 + 0.18 + f * width, y - 0.14 - i * 0.14])
           .setStroke(TEXT, { width: 3 }),
       );
-      tile.words = m.VGroup(...lines);
+      tile.words = m.VGroup(...wordLines);
     } else {
       const sx = x + width / 2 + 0.2;
       tile.socket = m

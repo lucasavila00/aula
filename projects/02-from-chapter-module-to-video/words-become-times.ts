@@ -167,13 +167,13 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The model call and the speak call of the narrator, as the CLI (packages/aula-narration/src/node.ts)
- * and the page's worker (packages/aula-app/src/narrator/aula-voice-worker.ts) make them, shortened. */
+/** The model call and the speak call of the narrator, as `narratorOf` of
+ * packages/aula-narration/src/narrator.ts makes them for the CLI and the page, shortened. */
 const SPEAK_CALL = [
   "const model = await aulaVoiceModel(",
-  "  weights,",
+  "  await weights(),",
   ");",
-  "return (words) => speakAulaVoice({ model, phonemize }, words);",
+  "return (words, text) => speakAulaVoice({ model, phonemize }, words, text);",
 ].join("\n");
 
 export default AulaChapter({

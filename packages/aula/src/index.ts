@@ -1,3 +1,5 @@
+// oxlint-disable-next-line typescript/triple-slash-reference -- the type of an import with `?raw` is a global declaration, which an import cannot bring
+/// <reference path="./raw.d.ts" />
 // `@beff/aula`: the published authoring API. A chapter module imports `m`, `AulaChapter`
 // and the rows; a video module imports `AulaVideo`, and a series module `AulaSeries`. Each of
 // the three is a plain function that returns a plain object with a `_tag`; `isAulaVideo`,

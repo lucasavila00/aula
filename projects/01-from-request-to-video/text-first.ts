@@ -4,20 +4,13 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ERROR, INK, engineBox, label, rowColumn, tag, timeLine } = kit.aula;
+// The draft of examples/first-video-draft: a module that tsc checks.
+import DRAFT from "./samples/double-the-side-draft.ts?raw";
 
-/** Lines 7 to 15 of examples/first-video-draft/double-the-side.ts: the rows of the draft. */
-const EXCERPT = [
-  "    paragraph(),",
-  "    say`A square with sides of one unit has an area of one.`,",
-  "    show`a yellow unit square fades in, with its area under it``25%`,",
-  "",
-  "    paragraph(),",
-  "    say`Now double the length of each side.`,",
-  "    show`three more unit squares grow beside it, into a square of side two``25%`,",
-  "    say`The new square holds four unit squares, so its area is four.`,",
-  "    show`the area under the square changes from one to four``25%`,",
-].join("\n");
+const { CODE, ERROR, INK, engineBox, label, lines, rowColumn, tag, timeLine } = kit.aula;
+
+/** The rows of the draft: lines 9 to 17 of double-the-side-draft.ts. */
+const EXCERPT = lines(DRAFT, 9, 17);
 
 /** The rows of the column: the eight rows of the excerpt, then two more says and shows. */
 const KINDS = [

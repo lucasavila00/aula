@@ -122,6 +122,22 @@ describe("bundle", () => {
       }
     `);
   });
+
+  test("an import with ?raw gives the text of the file, and the same file still imports as a module", async () => {
+    const sample = `export const area = (side: number): number => side ** 2;\n`;
+    const raw = {
+      "videos/index.ts": [
+        `import text from "./sample.ts?raw";`,
+        `import { area } from "./sample.ts";`,
+        `export default { text, area: area(3) };`,
+      ].join("\n"),
+      "videos/sample.ts": sample,
+    };
+    const out = await bundled(tree(raw), "videos/index.ts");
+    const module: unknown = await import(`data:text/javascript;base64,${btoa(out.code)}`);
+    expect(Reflect.get(Object(module), "default")).toEqual({ text: sample, area: 9 });
+    expect(out.inputs).toContain("videos/sample.ts");
+  });
 });
 
 describe("resolvePackage", () => {
