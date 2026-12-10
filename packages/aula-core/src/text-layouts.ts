@@ -21,6 +21,7 @@ import {
   VGroup,
   raw,
   split,
+  withIsolatedOf,
   wrong,
 } from "./engine.ts";
 import { Line } from "./geometry.ts";
@@ -191,7 +192,7 @@ export class BulletedListMobject extends MathTexMobject {
     return this;
   }
   override copy(): BulletedListMobject {
-    return new BulletedListMobject(raw(this).copy(), this.texStrings, this.texString);
+    return withIsolatedOf(new BulletedListMobject(raw(this).copy(), this.texStrings, this.texString), this);
   }
 }
 
@@ -208,7 +209,7 @@ export function BulletedList(...args: (string | BulletedListOptions)[]): Bullete
     part.add(dot, ...glyphs);
   }
   list.arrange(DOWN, { alignedEdge: LEFT, buff });
-  return new BulletedListMobject(raw(list).copy(), list.texStrings, list.texString);
+  return withIsolatedOf(new BulletedListMobject(raw(list).copy(), list.texStrings, list.texString), list);
 }
 
 /** The options of Title (Manim's keyword arguments) with those of `Tex`. */
@@ -230,7 +231,10 @@ export function Title(...args: (string | TitleOptions)[]): TitleMobject {
     else underline.width = FRAME_WIDTH - 2;
     title.add(underline);
   }
-  return new TitleMobject(raw(title).copy(), title.texStrings, title.texString, includeUnderline);
+  return withIsolatedOf(
+    new TitleMobject(raw(title).copy(), title.texStrings, title.texString, includeUnderline),
+    title,
+  );
 }
 
 /** A title: Manim's `Title`. */
@@ -246,7 +250,7 @@ export class TitleMobject extends MathTexMobject {
     return this.#underlined ? this.submobjects.at(-1) : undefined;
   }
   override copy(): TitleMobject {
-    return new TitleMobject(raw(this).copy(), this.texStrings, this.texString, this.#underlined);
+    return withIsolatedOf(new TitleMobject(raw(this).copy(), this.texStrings, this.texString, this.#underlined), this);
   }
 }
 

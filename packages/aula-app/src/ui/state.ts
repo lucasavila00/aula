@@ -8,10 +8,20 @@ import { VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type VoiceChoice } from "@beff/aula-video";
 
 import type { CaptionSize, KeptCaptions, Speed } from "../parsers.ts";
-import { type KeptNarrator, SETTINGS } from "../settings.ts";
+import {
+  type Choice,
+  type Choices,
+  type SettingName,
+  type SettingValues,
+  VIDEO,
+  type VideoTheme,
+  valueOf,
+  videoValues,
+  viewer,
+} from "../settings.ts";
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
-export type Panel = "main" | "captions" | "speed";
+export type Panel = "main" | "captions" | "words" | "speed";
 
 /** The kind of the last pointer on the player (#1039): a pen is a mouse. */
 export type Input = "touch" | "mouse";
@@ -65,32 +75,31 @@ interface Controls {
 export interface UiState {
   /** The settings menu: closed, or open on a panel. A menu opens on its main panel. */
   menu: { open: false } | { open: true; panel: Panel };
-  /** The captions: shown or not, and their size. */
-  captions: KeptCaptions;
-  /** The captions on the video mark the word that is spoken (#1198). */
-  captionWords: boolean;
-  /** The speed of the player (#1151). */
-  speed: Speed;
+  /** The choice of each setting of the player (#1158): the video's value, or the viewer's value.
+   * The captions are shown or not, with their size; the speed is that of the player (#1151); the
+   * narrator is the voice (#934). */
+  settings: Choices;
+  /** The video's value of each setting, from the theme of the video that the build said last
+   * (`videoValues`). */
+  videoValues: SettingValues;
   /** The sound is muted. */
   muted: boolean;
   /** The value of the volume slider, from 0 to 1. */
   volume: number;
-  /** The player's setting of the voice (#934): the picked voice (null: "Use recommended"), and the
-   * voices that this page can run. The Narrator row shows when the page runs 2 voices or more. */
-  voices: VoiceChoice;
+  /** The voices that this page can run. The Narrator row shows when the page runs 2 voices or
+   * more. */
+  runnable: readonly Voice[];
   /** The dialog of the voices shows. */
   dialog: boolean;
-  /** The voice that the video recommends, as the build said last. */
-  recommended: Voice;
-  /** The video that the build watches, and the voice that its project recommends: null before the
-   * build loads it. */
-  video: { name: string; recommended: Voice | null } | null;
+  /** The video that the build watches, and the fields of its theme that give the video's value of
+   * a setting: null before the build loads it. */
+  video: { name: string; theme: VideoTheme | null } | null;
   /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog
    * of the voices, or with the "Cancel" of a load. Their banner does not show. */
   answered: readonly string[];
   /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
-   * setting that it gives when its files are here. */
-  picking: { id: number; voice: Voice; picked: Voice | null } | null;
+   * choice that it gives when its files are here. */
+  picking: { id: number; voice: Voice; picked: Choice<Voice> } | null;
   /** The toast of a voice that did not load: its id, and its text. */
   toast: { id: number; text: string } | null;
   /** The last id of a pick or a toast: the result of an old pick, or the end of an old toast,
@@ -109,17 +118,35 @@ export interface UiState {
 /** An item of the Captions submenu that sets the captions. */
 type PickId = "show:on" | "show:off" | `size:${CaptionSize}`;
 
+/** An item of the Spoken word submenu that sets the mark of the spoken word in the captions. */
+type WordsId = "words:off" | "words:on";
+
 /** An item of the Speed submenu that sets the speed. */
 type SpeedId = `speed:${Speed}`;
 
+/** The item of a submenu that sets its setting to the video's value: "Use the video's value". */
+export type ResetId = "reset:captions" | "reset:words" | "reset:speed";
+
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId = "narrator" | "captions" | "speed" | "back:captions" | "back:speed" | "words" | PickId | SpeedId;
+export type ItemId =
+  | "narrator"
+  | "captions"
+  | "words"
+  | "speed"
+  | "back:captions"
+  | "back:words"
+  | "back:speed"
+  | ResetId
+  | PickId
+  | WordsId
+  | SpeedId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions", "speed"],
-  captions: ["back:captions", "show:off", "show:on", "size:small", "size:medium", "size:large", "words"],
-  speed: ["back:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
+  main: ["narrator", "captions", "words", "speed"],
+  captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
+  words: ["back:words", "reset:words", "words:off", "words:on"],
+  speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
 };
 
 /** The speed of each item of the Speed submenu. */
@@ -141,7 +168,7 @@ const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
 };
 
 /** The ids of the items, in the order of the menu. */
-export const ITEMS: readonly ItemId[] = [...PANELS.main, ...PANELS.captions, ...PANELS.speed];
+export const ITEMS: readonly ItemId[] = [...PANELS.main, ...PANELS.captions, ...PANELS.words, ...PANELS.speed];
 
 /** True when `id` is the id of an item. */
 export const isItem = (id: string): id is ItemId => ITEMS.some((item) => item === id);
@@ -161,7 +188,7 @@ export type UiEvent =
   | { type: "mute click" }
   | { type: "volume"; value: number }
   | { type: "fullscreen click" }
-  /** A voice of the dialog: null is "Use recommended". */
+  /** A voice of the dialog: null is "Use recommended", the video's value. */
   | { type: "voice click"; picked: Voice | null }
   /** Escape, "Close" or the backdrop closed the dialog of the voices. */
   | { type: "dialog closed" }
@@ -172,16 +199,10 @@ export type UiEvent =
   | { type: "keep click" }
   // The app.
   /** The kept settings, read one time at the start, and the voices that this page can run. */
-  | {
-      type: "kept";
-      captions: KeptCaptions;
-      captionWords: boolean;
-      speed: Speed;
-      narrator: KeptNarrator;
-      runnable: readonly Voice[];
-    }
-  /** The build watches the video `name`, whose project recommends `recommended`. */
-  | { type: "video"; name: string; recommended: Voice | null }
+  | { type: "kept"; settings: Choices; runnable: readonly Voice[] }
+  /** The build watches the video `name`, with the fields `theme` of its theme (null before the
+   * build loads it). */
+  | { type: "video"; name: string; theme: VideoTheme | null }
   /** The files of the pick `id` are here, or did not load. */
   | { type: "prepared"; id: number }
   | { type: "prepare failed"; id: number; message: string }
@@ -225,8 +246,8 @@ export type UiEvent =
 export type FocusTarget = "settings" | "current voice" | ItemId;
 
 export type Effect =
-  /** Keep the state's value of the setting (`writeSetting`). */
-  | { kind: "keep"; setting: "captions" | "captionWords" | "narrator" | "speed" }
+  /** Keep the state's choice of the setting (`writeSetting`). */
+  | { kind: "keep"; setting: SettingName }
   /** The player plays at the state's speed. */
   | { kind: "speed" }
   /** Move the focus to `target`. */
@@ -261,19 +282,17 @@ export interface Step {
   effects: readonly Effect[];
 }
 
-/** The state before the app reads the kept settings: each setting at its default, the menu closed,
- * the sound on at full volume, and no voice to pick. */
+/** The state before the app reads the kept settings: each setting at the video's value, which is
+ * its default, the menu closed, the sound on at full volume, and no voice to pick. */
 export function start(): UiState {
   return {
     menu: { open: false },
-    captions: SETTINGS.captions.default,
-    captionWords: SETTINGS.captionWords.default.on,
-    speed: SETTINGS.speed.default.speed,
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
+    videoValues: videoValues(null),
     muted: false,
     volume: 1,
-    voices: { picked: null, runnable: [] },
+    runnable: [],
     dialog: false,
-    recommended: "aula/aula",
     video: null,
     answered: [],
     picking: null,
@@ -304,45 +323,70 @@ export function controlsShown({ controls, menu, dialog }: UiState): boolean {
   );
 }
 
-/** The kept narrator setting of `state`. */
-export const keptNarrator = ({ voices: { picked } }: UiState): KeptNarrator =>
-  picked === null ? { _tag: "recommended" } : { _tag: "picked", narrator: picked };
+/** The value of the setting `name` in `state`: the viewer's value, else the video's value. */
+export const setting = <K extends SettingName>(state: UiState, name: K): SettingValues[K] =>
+  valueOf(state.settings[name], state.videoValues[name]);
+
+/** The player's setting of the voice for the build, with the narrator `narrator`: the video's
+ * value is "Use recommended" (null). */
+const choiceOf = (narrator: Choice<Voice>, runnable: readonly Voice[]): VoiceChoice => ({
+  picked: narrator._tag === "video" ? null : narrator.value,
+  runnable,
+});
+
+/** The player's setting of the voice in `state`, as the build takes it. */
+export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.runnable);
 
 /** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
  * voices, or null when it hides. It shows until the viewer chooses a voice for the video. A
  * recommended voice that this page cannot run gives no banner: the viewer cannot use it here. */
-export function banner({ video, answered, voices }: UiState): { recommended: Voice; picked: Voice } | null {
-  if (video === null || answered.includes(video.name)) return null;
-  const { recommended } = video;
-  const { picked, runnable } = voices;
-  if (recommended === null || picked === null || picked === recommended || !runnable.includes(recommended)) return null;
-  return { recommended, picked };
+export function banner({ video, answered, settings, runnable }: UiState): { recommended: Voice; picked: Voice } | null {
+  if (video === null || video.theme === null || answered.includes(video.name)) return null;
+  const recommended = video.theme.narrator;
+  const { narrator } = settings;
+  if (narrator._tag === "video" || narrator.value === recommended || !runnable.includes(recommended)) return null;
+  return { recommended, picked: narrator.value };
 }
 
 /** The items of the menu panel that shows, in order; none while the menu is closed. The Narrator
  * row shows only when the page runs 2 voices or more. */
 export function items(state: UiState): readonly ItemId[] {
   if (!state.menu.open) return [];
-  return PANELS[state.menu.panel].filter((item) => item !== "narrator" || state.voices.runnable.length > 1);
+  return PANELS[state.menu.panel].filter((item) => item !== "narrator" || state.runnable.length > 1);
 }
 
 /** The output level of `state`: 0 when muted. */
 export const level = (state: UiState): number => (state.muted ? 0 : state.volume);
 
+/** The captions of `state` shown or hidden: the captions button, C, and "Show" of the menu. */
+const toggled = (state: UiState): KeptCaptions => {
+  const { on, size } = setting(state, "captions");
+  return { on: !on, size };
+};
+
 /** No change. */
 const same = (state: UiState): Step => ({ state, effects: [] });
 
-/** The captions after the viewer changes them: the new state, and keep it. */
-const captions = (state: UiState, value: KeptCaptions): Step => ({
-  state: { ...state, captions: value },
-  effects: [{ kind: "keep", setting: "captions" }],
+/** `state` with the choice `choice` of the setting `name`. */
+const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choices[K]): UiState => ({
+  ...state,
+  settings: { ...state.settings, [name]: choice },
 });
 
-/** The speed after the viewer changes it: the new state, keep it, and the player plays at it. */
-const speed = (state: UiState, value: Speed): Step => ({
-  state: { ...state, speed: value },
-  effects: [{ kind: "keep", setting: "speed" }, { kind: "speed" }],
+/** The captions, the mark of the spoken word or the speed after the viewer changes them (a pick:
+ * the viewer's value; the reset: the video's value): the new state, and keep it. The player plays
+ * at a new speed. */
+const change = <K extends "captions" | "captionWords" | "speed">(
+  state: UiState,
+  name: K,
+  choice: Choices[K],
+): Step => ({
+  state: withChoice(state, name, choice),
+  effects: name === "speed" ? [{ kind: "keep", setting: name }, { kind: "speed" }] : [{ kind: "keep", setting: name }],
 });
+
+/** The captions after the viewer sets them to `value`. */
+const captions = (state: UiState, value: KeptCaptions): Step => change(state, "captions", viewer(value));
 
 /** The sound after the viewer changes it: the new state, and its output level. */
 const sound = (state: UiState): Step => ({ state, effects: [{ kind: "volume", level: level(state) }] });
@@ -366,13 +410,15 @@ const first = (shown: readonly ItemId[]): ItemId | undefined => shown[0];
 const last = (shown: readonly ItemId[]): ItemId | undefined => shown.at(-1);
 
 /** The submenu of the row `row`, with the focus on its checked item: of "Show" for the captions. */
-const submenu = (state: UiState, row: "captions" | "speed"): Step =>
-  row === "captions"
-    ? show(state, "captions", () => (state.captions.on ? "show:on" : "show:off"))
-    : show(state, "speed", () => `speed:${state.speed}`);
+const submenu = (state: UiState, row: "captions" | "words" | "speed"): Step => {
+  if (row === "captions")
+    return show(state, "captions", () => (setting(state, "captions").on ? "show:on" : "show:off"));
+  if (row === "words") return show(state, "words", () => (setting(state, "captionWords") ? "words:on" : "words:off"));
+  return show(state, "speed", () => `speed:${setting(state, "speed")}`);
+};
 
 /** The main panel, with the focus on the row of the submenu `row`. */
-const back = (state: UiState, row: "captions" | "speed"): Step => show(state, "main", () => row);
+const back = (state: UiState, row: "captions" | "words" | "speed"): Step => show(state, "main", () => row);
 
 /** The menu button rules of WAI-ARIA (APG) for a key in the open menu: Up, Down, Home and End move
  * the focus, and Up and Down wrap; Right on the Captions or Speed row opens its submenu; Left goes back to
@@ -394,7 +440,7 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
     case "End":
       return move(-1);
     case "ArrowRight":
-      return at === "captions" || at === "speed" ? submenu(state, at) : same(state);
+      return at === "captions" || at === "words" || at === "speed" ? submenu(state, at) : same(state);
     case "ArrowLeft":
       return panel === "main" ? same(state) : back(state, panel);
     case "Escape":
@@ -408,7 +454,8 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
 
 /** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices (the
  * menu closes), the Captions and Speed rows open their submenus, "Back" goes back to the main
- * panel, and the items of a submenu set the captions or the speed. */
+ * panel, "Use the video's value" sets the setting of its submenu to the video's value, and the
+ * other items of a submenu set the captions or the speed. */
 function menuClick(state: UiState, item: ItemId): Step {
   switch (item) {
     case "narrator":
@@ -417,25 +464,32 @@ function menuClick(state: UiState, item: ItemId): Step {
         effects: [{ kind: "focus", target: "current voice" }],
       };
     case "captions":
+    case "words":
     case "speed":
       return submenu(state, item);
     case "back:captions":
       return back(state, "captions");
+    case "back:words":
+      return back(state, "words");
     case "back:speed":
       return back(state, "speed");
-    case "words":
-      return {
-        state: { ...state, captionWords: !state.captionWords },
-        effects: [{ kind: "keep", setting: "captionWords" }],
-      };
+    case "reset:captions":
+      return change(state, "captions", VIDEO);
+    case "reset:words":
+      return change(state, "captionWords", VIDEO);
+    case "words:off":
+    case "words:on":
+      return change(state, "captionWords", viewer(item === "words:on"));
+    case "reset:speed":
+      return change(state, "speed", VIDEO);
     case "speed:1":
     case "speed:1.25":
     case "speed:1.5":
     case "speed:1.75":
     case "speed:2":
-      return speed(state, SPEED_PICKS[item]);
+      return change(state, "speed", viewer(SPEED_PICKS[item]));
     default:
-      return captions(state, PICKS[item](state.captions));
+      return captions(state, PICKS[item](setting(state, "captions")));
   }
 }
 
@@ -503,7 +557,7 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
       case "m":
         return sound({ ...state, muted: !state.muted });
       case "c":
-        return captions(state, { ...state.captions, on: !state.captions.on });
+        return captions(state, toggled(state));
       default:
         return key satisfies never;
     }
@@ -578,13 +632,13 @@ type ControlsEventType =
   | "lock failed";
 
 /** The setting is `picked` now: the browser keeps it, and the build uses it. */
-const choose = (state: UiState, picked: Voice | null): Step => {
-  const voices = { ...state.voices, picked };
+const choose = (state: UiState, picked: Choice<Voice>): Step => {
+  const next = { ...withChoice(state, "narrator", picked), picking: null };
   return {
-    state: { ...state, voices, picking: null },
+    state: next,
     effects: [
       { kind: "keep", setting: "narrator" },
-      { kind: "use voice", choice: voices },
+      { kind: "use voice", choice: voiceChoice(next) },
     ],
   };
 };
@@ -593,9 +647,9 @@ const choose = (state: UiState, picked: Voice | null): Step => {
  * player waits once, at its place. The setting changes at once for aula-voice; a Phonon voice first
  * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
  * the download of the one before. */
-function pick(state: UiState, picked: Voice | null): Step {
+function pick(state: UiState, picked: Choice<Voice>): Step {
   const before: Effect[] = state.picking ? [{ kind: "cancel load" }] : [];
-  const voice = effectiveVoice(state.recommended, { ...state.voices, picked });
+  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.runnable));
   before.push({ kind: "expect", voice });
   if (VOICES[voice].provider === "aula") {
     const chosen = choose(state, picked);
@@ -618,30 +672,27 @@ function cancel(state: UiState): Step {
       state: { ...answered, picking: null },
       effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }],
     };
-  const voices: VoiceChoice = { ...state.voices, picked: "aula/aula" };
+  const next = withChoice(answered, "narrator", viewer("aula/aula"));
   return {
-    state: { ...answered, voices },
-    effects: [{ kind: "cancel load" }, { kind: "expect", voice: "aula/aula" }, { kind: "use voice", choice: voices }],
+    state: next,
+    effects: [
+      { kind: "cancel load" },
+      { kind: "expect", voice: "aula/aula" },
+      { kind: "use voice", choice: voiceChoice(next) },
+    ],
   };
 }
 
-/** The kept settings. A kept voice that this page cannot run: the setting goes back to its default
- * (its key goes), and a toast says so. */
+/** The kept settings. A kept voice that this page cannot run: the setting goes back to the video's
+ * value (its key goes), and a toast says so. */
 function kept(state: UiState, event: Extract<UiEvent, { type: "kept" }>): Step {
-  const { narrator, runnable } = event;
-  const read = {
-    ...state,
-    captions: event.captions,
-    captionWords: event.captionWords,
-    speed: event.speed,
-    voices: { picked: null, runnable },
-  };
-  if (narrator._tag === "recommended") return same(read);
-  const picked = runnable.find((voice) => voice === narrator.narrator);
-  if (picked !== undefined) return same({ ...read, voices: { picked, runnable } });
+  const { settings, runnable } = event;
+  const read = { ...state, settings, runnable };
+  const { narrator } = settings;
+  if (narrator._tag === "video" || runnable.includes(narrator.value)) return same(read);
   const shown = toast(
-    read,
-    `The voice ${NARRATORS[narrator.narrator].name} is not available here. The video uses its recommended voice.`,
+    withChoice(read, "narrator", VIDEO),
+    `The voice ${NARRATORS[narrator.value].name} is not available here. The video uses its recommended voice.`,
   );
   return { state: shown.state, effects: [{ kind: "keep", setting: "narrator" }, ...shown.effects] };
 }
@@ -674,7 +725,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "outside click":
       return state.menu.open ? close(state, false) : same(state);
     case "captions click":
-      return captions(state, { ...state.captions, on: !state.captions.on });
+      return captions(state, toggled(state));
     case "mute click":
       return sound({ ...state, muted: !state.muted });
     case "volume":
@@ -686,11 +737,11 @@ export function reduce(state: UiState, event: UiEvent): Step {
         ? { state: { ...state, dialog: false }, effects: [{ kind: "focus", target: "settings" }] }
         : same(state);
     case "voice click": {
-      const picked = pick(answer({ ...state, dialog: false }), event.picked);
+      const picked = pick(answer({ ...state, dialog: false }), event.picked === null ? VIDEO : viewer(event.picked));
       return { state: picked.state, effects: [{ kind: "focus", target: "settings" }, ...picked.effects] };
     }
     case "use recommended click":
-      return pick(answer(state), null);
+      return pick(answer(state), VIDEO);
     case "keep click":
       return same(answer(state));
     case "cancel click":
@@ -698,10 +749,11 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "kept":
       return kept(state, event);
     case "video":
+      // A video that the build has not loaded keeps the video's values of the last one.
       return same({
         ...state,
-        recommended: event.recommended ?? state.recommended,
-        video: { name: event.name, recommended: event.recommended },
+        videoValues: event.theme === null ? state.videoValues : videoValues(event.theme),
+        video: { name: event.name, theme: event.theme },
       });
     case "prepared":
       return state.picking?.id === event.id ? choose(state, state.picking.picked) : same(state);

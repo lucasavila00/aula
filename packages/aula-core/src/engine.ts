@@ -39,7 +39,7 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { AulaError, fault } from "./errors.ts";
-import { type AssetPath, type AssetUse, isAsset, isDiagnostic, ownModule, type ResolvedAsset } from "./asset.ts";
+import { type Asset, type AssetUse, isAsset, isDiagnostic, notAsset, ownModule, type ResolvedAsset } from "./asset.ts";
 import { READING_FORM, type Reading, rawReading, readingProblem } from "./lexicon.ts";
 import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
@@ -3113,29 +3113,27 @@ export interface ImageOptions {
   width?: number;
 }
 
-/** A picture from a file of the project or of a kit (`m.Image("shot.png")`), an object of the
- * scene like a shape: it moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame
- * crops it. A path starts at the folder of the file that has this call, and stays inside its
- * owner root (the video folder, or the folder of a kit package). `file` can also be an
- * `asset("…")` from another file. PNG, JPEG and WebP are shown as they are, a GIF shows its first
- * frame, and an SVG is a picture. It is 2 units high, as wide as the file's ratio gives. `aula
- * check` reports a missing file, an unknown format and a file that is too large, at the line that
- * gave the path. Make it in a move, in the rows or in a card (the title card too). A picture has
- * no stroke. */
-export function Image(file: AssetPath, opts: ImageOptions = {}): Mobject {
+/** A picture from a file of the video or of a kit, an object of the scene like a shape: it
+ * moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame crops it. `file` is an
+ * imported file: `import shot from "./pictures/shot.png"`, then `m.Image(shot)`. PNG, JPEG and
+ * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
+ * high, as wide as the file's ratio gives. `aula check` reports a file that is not a picture or
+ * that is too large at the line of this call. Make it in a move, in the rows or in a card (the
+ * title card too). A picture has no stroke. */
+export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const used = new Error("m.Image");
   const { height, width } = opts;
   if (placing === undefined) {
     fault(
-      `m.Image(${JSON.stringify(isAsset(file) ? file.path : file)}): called outside a chapter`,
-      "make the picture in the rows, in a move or in a card, which run in a chapter; asset() can be called anywhere",
+      `m.Image(${JSON.stringify(isAsset(file) ? file.file : file)}): called outside a chapter`,
+      "make the picture in the rows, in a move or in a card, which run in a chapter",
     );
   }
   const found = placing.asset(file, used, "m.Image");
   if (isDiagnostic(found)) throw new AulaError(found);
   const probed = probePicture(found);
   if (typeof probed === "string") {
-    throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.given)} ${probed}`));
+    throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.path)} ${probed}`));
   }
   const mob = wrap(engine.image(found.path, probed.mime, probed.width, probed.height, probed.bytes));
   if (height !== undefined) mob.scaleToFitHeight(height);
@@ -3244,32 +3242,86 @@ export interface TexOptions {
   color?: Color;
   /** Put between the arguments: " " for MathTex, "" for Tex. */
   argSeparator?: string;
-  /** Each occurrence becomes a part of its own. */
+  /** Each occurrence becomes a group of its own, inside its part. */
   substringsToIsolate?: readonly string[];
-  /** Each key becomes a part of its own, in the colour. */
+  /** Each key becomes a group of its own, inside its part, in the colour. */
   texToColorMap?: Readonly<Record<string, Color>>;
 }
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** An isolated substring: its LaTeX and the group that holds its glyphs (Manim's
+ * `id_to_vgroup_dict`). The glyphs stay children of their part; the group is not in the tree. */
+interface IsolatedTex {
+  readonly tex: string;
+  readonly group: Mobject;
 }
 
-/** Manim's `_break_up_tex_strings`: `{{ … }}` groups and the isolated substrings become parts. */
-function texParts(strings: readonly string[], isolate: readonly string[]): string[] {
+/** One tex string and its runs: an isolated run is a substring to isolate. */
+interface TexPart {
+  tex: string;
+  runs: { tex: string; isolated: boolean }[];
+}
+
+/** Manim's `_locate_first_match`: the first match in `s` of the substrings, the longest one at
+ * the same place. */
+function firstMatch(isolate: readonly string[], s: string): { at: number; tex: string } | undefined {
+  let best: { at: number; tex: string } | undefined;
+  for (const x of isolate) {
+    const at = s.indexOf(x);
+    if (at < 0) continue;
+    if (best === undefined || at < best.at || (at === best.at && x.length > best.tex.length)) best = { at, tex: x };
+  }
+  return best;
+}
+
+/** Manim's `_prepare_tex_strings` and `_join_tex_strings_with_unique_deliminters`: the
+ * `{{ … }}` groups split the strings, and each tex string is cut into runs at the substrings to
+ * isolate. A substring that is the whole tex string is the part itself. */
+function texParts(strings: readonly string[], isolate: readonly string[]): TexPart[] {
   let pieces = strings.flatMap((s) => s.split(/{{(.*?)}}/));
   if (pieces.length > strings.length) pieces = pieces.map((p) => p.trim());
-  const patterns = isolate.filter((x) => x !== "").map((x) => `(${escapeRegExp(x)})`);
-  if (patterns.length > 0) {
-    const pattern = new RegExp(patterns.join("|"));
-    pieces = pieces.flatMap((p) => p.split(pattern));
-  }
-  return pieces.filter((p): p is string => typeof p === "string" && p !== "");
+  const substrings = isolate.filter((x) => x !== "");
+  return pieces
+    .filter((p) => p !== "")
+    .map((tex) => {
+      const runs: TexPart["runs"] = [];
+      let rest = tex;
+      for (let m = firstMatch(substrings, rest); m !== undefined; m = firstMatch(substrings, rest)) {
+        if (m.at > 0) runs.push({ tex: rest.slice(0, m.at), isolated: false });
+        runs.push({ tex: m.tex, isolated: m.tex !== tex });
+        rest = rest.slice(m.at + m.tex.length);
+      }
+      if (rest !== "") runs.push({ tex: rest, isolated: false });
+      return { tex, runs };
+    });
+}
+
+let readIsolated: (f: MathTexMobject) => readonly (readonly IsolatedTex[])[];
+let writeIsolated: (f: MathTexMobject, isolated: readonly (readonly IsolatedTex[])[]) => void;
+
+/** Gives `to`, a copy of `from`, the groups of the isolated substrings of `from`, made of the
+ * glyphs of `to` at the same places in the family (Manim's copy of `id_to_vgroup_dict`). */
+export function withIsolatedOf<T extends MathTexMobject>(to: T, from: MathTexMobject): T {
+  const family = from.getFamily();
+  const copied = to.getFamily();
+  const glyph = (g: Mobject): Mobject[] => {
+    const c = copied[family.indexOf(g)];
+    return c === undefined ? [] : [c];
+  };
+  writeIsolated(
+    to,
+    readIsolated(from).map((part) =>
+      part.map((x) => ({ tex: x.tex, group: VGroup(x.group.submobjects.flatMap(glyph)) })),
+    ),
+  );
+  return to;
 }
 
 /** A formula: Manim's `MathTex` or `Tex`. Its submobjects are the parts, one for each
- * argument, `{{ … }}` group and isolated substring; each part's submobjects are its glyphs. */
+ * argument and `{{ … }}` group; each part's submobjects are its glyphs. An isolated substring
+ * is a group that holds the same glyphs, outside the tree, as in Manim. */
 export class MathTexMobject extends Mobject {
   #texStrings: readonly string[];
+  #isolated: readonly (readonly IsolatedTex[])[] = [];
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
@@ -3278,16 +3330,25 @@ export class MathTexMobject extends Mobject {
     this.#texStrings = texStrings;
     this.texString = texString;
   }
+  static {
+    readIsolated = (f) => f.#isolated;
+    writeIsolated = (f, isolated) => {
+      f.#isolated = isolated;
+    };
+  }
   /** The LaTeX of each part (Manim `tex_strings`). */
   get texStrings(): readonly string[] {
     return this.#texStrings;
+  }
+  static {
+    readIsolated = (f) => f.#isolated;
   }
   /** The whole LaTeX (Manim `get_tex_string`). */
   getTexString(): string {
     return this.texString;
   }
-  /** Sets the opacity of the parts that match `tex`; with `remainingOpacity`, the other parts
-   * take that opacity first (Manim `set_opacity_by_tex`). */
+  /** Sets the opacity of the parts and isolated substrings that match `tex`; with
+   * `remainingOpacity`, the rest takes that opacity first (Manim `set_opacity_by_tex`). */
   setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number): this {
     if (remainingOpacity !== undefined) this.setOpacity(remainingOpacity);
     for (const part of partsByTex(this, tex)) part.setOpacity(opacity);
@@ -3295,22 +3356,28 @@ export class MathTexMobject extends Mobject {
   }
   /** Sorts the parts by their LaTeX (Manim `sort_alphabetically`). */
   sortAlphabetically(): this {
-    const parts = this.submobjects.map((part, i) => ({ part, tex: this.#texStrings[i] ?? "" }));
+    const parts = this.submobjects.map((part, i) => ({
+      part,
+      tex: this.#texStrings[i] ?? "",
+      isolated: this.#isolated[i] ?? [],
+    }));
     parts.sort((a, b) => (a.tex < b.tex ? -1 : a.tex > b.tex ? 1 : 0));
     this.remove(...parts.map((p) => p.part));
     this.add(...parts.map((p) => p.part));
     this.#texStrings = parts.map((p) => p.tex);
+    this.#isolated = parts.map((p) => p.isolated);
     return this;
   }
 
   override copy(): MathTexMobject {
-    return new MathTexMobject(raw(this).copy(), this.texStrings, this.texString);
+    return withIsolatedOf(new MathTexMobject(raw(this).copy(), this.texStrings, this.texString), this);
   }
-  /** The first part whose LaTeX is `tex`, or undefined (Manim `get_part_by_tex`, which gives `None`). */
+  /** The first part or isolated substring whose LaTeX is `tex`, or undefined (Manim
+   * `get_part_by_tex`, which gives `None`). */
   getPartByTex(tex: string): Mobject | undefined {
     return partsByTex(this, tex)[0];
   }
-  /** Colours every part whose LaTeX is `tex` (Manim `set_color_by_tex`). */
+  /** Colours every part and isolated substring whose LaTeX is `tex` (Manim `set_color_by_tex`). */
   setColorByTex(tex: string, color: Color): this {
     for (const part of partsByTex(this, tex)) part.setColor(color);
     return this;
@@ -3327,10 +3394,16 @@ export class MathTexMobject extends Mobject {
   }
 }
 
-/** The parts of `f` whose LaTeX is `tex`: Manim's `tex_str == tex` of `get_part_by_tex`,
- * `set_color_by_tex` and `set_opacity_by_tex`. */
+/** The parts and isolated substrings of `f` whose LaTeX is `tex`, in Manim's order: each part,
+ * then its isolated substrings (Manim's `matched_strings_and_ids` and `id_to_vgroup_dict`). */
 function partsByTex(f: MathTexMobject, tex: string): Mobject[] {
-  return f.submobjects.filter((_, i) => f.texStrings[i] === tex);
+  const out: Mobject[] = [];
+  const isolated = readIsolated(f);
+  for (const [i, part] of f.submobjects.entries()) {
+    if (f.texStrings[i] === tex) out.push(part);
+    for (const x of isolated[i] ?? []) if (x.tex === tex) out.push(x.group);
+  }
+  return out;
 }
 
 /** A formula as a type: what MathTex and Tex return. */
@@ -3348,10 +3421,38 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
     texToColorMap = {},
   } = opts;
   if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
-  const texStrings = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
-  const glyphs = texGlyphs(name, texStrings, argSeparator, fontSize);
-  const handle = engine.tex(name, glyphs, color);
+  const parts = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
+  const runs = parts.flatMap((p, i) =>
+    p.runs.map((r, j) => ({ ...r, after: j === p.runs.length - 1 && i < parts.length - 1 ? argSeparator : "" })),
+  );
+  const glyphs = texGlyphs(
+    name,
+    runs.map((r) => r.tex),
+    runs.map((r) => r.after),
+    fontSize,
+  );
+  let next = 0;
+  const parted = parts.map((p) => p.runs.map(() => glyphs[next++] ?? []));
+  const handle = engine.tex(
+    name,
+    parted.map((part) => part.flat()),
+    color,
+  );
+  const texStrings = parts.map((p) => p.tex);
   const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
+  // Each isolated run: a group of the glyphs of its part, outside the tree.
+  writeIsolated(
+    f,
+    parts.map((p, i) => {
+      const glyphsOfPart = f.submobjects[i]?.submobjects ?? [];
+      let at = 0;
+      return p.runs.flatMap((r, j) => {
+        const n = parted[i]?.[j]?.length ?? 0;
+        at += n;
+        return r.isolated ? [{ tex: r.tex, group: VGroup(glyphsOfPart.slice(at - n, at)) }] : [];
+      });
+    }),
+  );
   return f.setColorByTexToColorMap(texToColorMap);
 }
 
@@ -3631,9 +3732,9 @@ type RowData =
       readonly kind: "embed";
       readonly call: Call;
       readonly note: string;
-      /** The file, as written: a path from the chapter file, or an asset. */
-      readonly path: AssetPath;
-      readonly image: AssetPath | undefined;
+      /** The file: an imported file, as the call got it. */
+      readonly path: Asset;
+      readonly image: Asset | undefined;
     }
   | {
       readonly kind: "show";
@@ -4001,28 +4102,31 @@ function timingText(strings: TemplateStringsArray): string {
   return strings.raw.join("${…}");
 }
 
-/** The options of ``embed`note`(path, options)``. */
+/** The options of ``embed`note`(file, options)``. */
 export interface EmbedOptions {
-  /** The picture that stays on screen while a sound plays: a PNG or JPEG file, a path from the
-   * file of the call or an asset. Without it, the picture before the clip stays. */
-  readonly image?: AssetPath;
+  /** The picture that stays on screen while a sound plays: an imported PNG or JPEG file. Without
+   * it, the picture before the clip stays. */
+  readonly image?: Asset;
 }
 
-/** ``embed`note`(path)``: a prepared clip that plays between two `say` rows, while the
- * narration is silent. The note says what the clip shows. The `path` starts at the folder of the
- * file that has the call (or it is an `asset`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills the
- * picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
- * picture that stays (or over `{ image }`, a PNG or JPEG file). The clip plays after the `say`
- * above it, and the next `say` starts 0.25 s after it ends: the narration waits for it, and no
- * move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the line
- * that gave the path for a file that is missing or too big (50 MB), with a format that aula does not play or a
- * header with no length. */
-export function embed(strings: TemplateStringsArray): (path: AssetPath, options?: EmbedOptions) => Row {
+/** ``embed`note`(file)``: a prepared clip that plays between two `say` rows, while the narration
+ * is silent. The note says what the clip shows. `file` is an imported file (`import demo from
+ * "./clips/demo.mp4"`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills
+ * the picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
+ * picture that stays (or over `{ image }`, an imported PNG or JPEG file). The clip plays after the
+ * `say` above it, and the next `say` starts 0.25 s after it ends: the narration waits for it, and
+ * no move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the
+ * line of the `embed` for a file that is too big (50 MB), with a format that aula does not play or
+ * a header with no length. */
+export function embed(strings: TemplateStringsArray): (file: Asset, options?: EmbedOptions) => Row {
   const note = tagText("embed", strings);
-  const usage = 'embed`note`("samples/a.wav", { image: "samples/a.png" })';
-  return (path, options) => {
-    if (typeof path !== "string" && !isAsset(path))
-      fault("embed: give the path of the file after the note", 'embed`note`("clips/demo.mp4")');
+  const usage =
+    'import tone from "./samples/tone.wav"; import shot from "./samples/tone.png"; embed`note`(tone, { image: shot })';
+  return (file, options) => {
+    if (!isAsset(file)) {
+      const { message, hint } = notAsset("embed", file);
+      fault(message, hint);
+    }
     const given: unknown = options;
     if (given !== undefined && (typeof given !== "object" || given === null)) {
       fault("embed: the options are an object", usage);
@@ -4031,9 +4135,11 @@ export function embed(strings: TemplateStringsArray): (path: AssetPath, options?
     if (unknown !== undefined)
       fault(`embed: the options have ${JSON.stringify(unknown)}; the only option is image`, usage);
     const image: unknown = options?.image;
-    if (image !== undefined && typeof image !== "string" && !isAsset(image))
-      fault("embed: image is the path of a PNG or JPEG file", usage);
-    return row("embed", (call) => ({ kind: "embed", call, note, path, image }));
+    if (image !== undefined && !isAsset(image)) {
+      const { message, hint } = notAsset("embed image", image);
+      fault(message, hint);
+    }
+    return row("embed", (call) => ({ kind: "embed", call, note, path: file, image }));
   };
 }
 
@@ -4254,48 +4360,44 @@ export interface ChapterSlot {
   frames(error: Error): readonly StackFrame[];
   /** The project lexicon in the engine's form. */
   lexicon: readonly LexiconEntry[];
-  /** The file of `file` (an asset or a path) that `use` takes at the call `used`, or the error
-   * at the line that gave the path (`resolveAsset`). */
+  /** The file of `file` (an asset) that `use` takes at the call `used`, or the error at the line
+   * of the call (`resolveAsset`). */
   asset(file: unknown, used: Error, use: AssetUse): ResolvedAsset | Diagnostic;
+  /** The name of the file of `file` from the root of the run (`assetName`). */
+  assetName(file: unknown): string;
 }
 
-/** The path of a file argument as written. */
-const written = (v: AssetPath): string => (isAsset(v) ? v.path : v);
-
-/** What the engine gets for an `embed`: the resolved paths of the clip and of its image, the
- * kind and the length of the clip, and the problems of its files (at the lines that gave the
- * paths). With a problem, the clip is a sound of no length, as the engine takes a clip that
+/** What the engine gets for an `embed`: the paths of the clip and of its image from the root of
+ * the run, the kind and the length of the clip, and the problems of its files (at the line of the
+ * `embed`). With a problem, the clip is a sound of no length, as the engine takes a clip that
  * cannot play. */
 function clipFile(
   slot: ChapterSlot,
   call: Call,
-  path: AssetPath,
-  image: AssetPath | undefined,
+  file: Asset,
+  image: Asset | undefined,
 ): { path: string; image: string | undefined; file: Result<ClipFile, string>; problems: Diagnostic[] } {
   const failed = (d: Diagnostic) => ({
-    path: written(path),
-    image: image === undefined ? undefined : written(image),
+    path: slot.assetName(file),
+    image: image === undefined ? undefined : slot.assetName(image),
     file: { tag: "ok", val: { kind: "sound", seconds: 0 } } as const,
     problems: [d],
   });
-  const main = slot.asset(path, call, "embed");
+  const main = slot.asset(file, call, "embed");
   if (isDiagnostic(main)) {
-    if (main.code === "asset-kind" && /\.(png|jpe?g)"?$/i.test(written(path))) {
-      return failed({
-        ...main,
-        hint: `a picture goes with a sound: embed\`note\`("sound.wav", { image: ${JSON.stringify(written(path))} })`,
-      });
+    if (main.code === "asset-kind" && /\.(png|jpe?g)$/i.test(slot.assetName(file))) {
+      return failed({ ...main, hint: "a picture goes with a sound: embed`note`(sound, { image: picture })" });
     }
     return failed(main);
   }
-  const quoted = JSON.stringify(main.given);
+  const quoted = JSON.stringify(main.path);
   const probed = probeMedia(main);
   if (typeof probed === "string") return failed(main.fail("asset-file", `embed: ${quoted} ${probed}`));
   if (probed.kind === "image") {
     return failed(
       main.fail(
         "asset-kind",
-        `embed: ${quoted} is a picture, and a picture goes with a sound: embed\`note\`("sound.wav", { image: ${quoted} })`,
+        `embed: ${quoted} is a picture, and a picture goes with a sound: embed\`note\`(sound, { image: picture })`,
       ),
     );
   }
@@ -4310,10 +4412,10 @@ function clipFile(
     if (isDiagnostic(found)) return failed(found);
     const shown = probeMedia(found);
     if (typeof shown === "string")
-      return failed(found.fail("asset-file", `embed: ${JSON.stringify(found.given)} ${shown}`));
+      return failed(found.fail("asset-file", `embed: ${JSON.stringify(found.path)} ${shown}`));
     if (shown.kind !== "image") {
       return failed(
-        found.fail("asset-kind", `embed: the image ${JSON.stringify(found.given)} is not a PNG or JPEG file`),
+        found.fail("asset-kind", `embed: the image ${JSON.stringify(found.path)} is not a PNG or JPEG file`),
       );
     }
     picture = found.path;
@@ -4326,7 +4428,7 @@ function clipFile(
   };
 }
 
-// The frames of this module are never the file that gives a path.
+// The frames of this module are never the line of a use of a file.
 ownModule(new Error("engine.ts"));
 
 /** The chapter that runs: where `m.Image` finds its file. */

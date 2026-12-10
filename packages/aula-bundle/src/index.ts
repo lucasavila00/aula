@@ -14,6 +14,14 @@
 
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 
+import {
+  assetModule,
+  type ImportProblem,
+  isAssetFile,
+  isModuleFile,
+  missingFile,
+  unknownFile,
+} from "@beff/aula-core/asset";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { type PackageJson, Parsers } from "./parsers.ts";
@@ -28,33 +36,10 @@ export interface Tree {
   read(path: string): Promise<string | null>;
   /** The names of the subfolders of `folder` ("" is the root). */
   list(folder: string): Promise<string[]>;
-  /** The names of the files of `folder` ("" is the root), not of its subfolders. The collector of
-   * the asset files of the packages (`packageAssets`) reads it; a tree with no file list leaves
-   * it out. */
-  files?(folder: string): Promise<string[]>;
   /** The path from the root of the real folder of `folder`, after links (a `file:` or workspace
    * package in `node_modules` is a link): null when the real folder is outside the root or in a
    * `node_modules` folder, or when there is no such folder. A tree with no links leaves it out. */
   real?(folder: string): Promise<string | null>;
-}
-
-/** A tree of the files `paths` (from the root): `read` gives the text of a file (null when there
- * is no such file), and `list` finds the subfolders from the paths. It serves a zip and a site,
- * where the host cannot list a folder. */
-export function pathsTree(paths: Iterable<string>, read: Tree["read"]): Tree {
-  const all = [...paths];
-  /** The names under `folder`: of its subfolders (`deep`), or of its files. */
-  const names = (folder: string, deep: boolean): Promise<string[]> => {
-    const prefix = folder === "" ? "" : `${folder}/`;
-    const found = new Set<string>();
-    for (const path of all) {
-      if (!path.startsWith(prefix)) continue;
-      const [first, ...rest] = path.slice(prefix.length).split("/");
-      if (first !== undefined && rest.length > 0 === deep) found.add(first);
-    }
-    return Promise.resolve([...found].toSorted());
-  };
-  return { read, list: (folder) => names(folder, true), files: (folder) => names(folder, false) };
 }
 
 /** Host-provided bundler capability (esbuild-wasm in Node). */
@@ -101,16 +86,13 @@ export interface WorkspaceBundle {
   code: string;
   /** Source map JSON whose source names start with `SOURCE_PREFIX`. */
   map: string;
-  /** The folders of the packages that the code is in, when they are in the root: the folder of
-   * the nearest package.json of each input that is not in `node_modules`, as paths from the root,
-   * sorted. The owner root of a file of the package (`workspaceHost`), as in the host of Node. */
-  packages: string[];
   /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
   includeDrafts?: boolean;
 }
 
 /** The output of `bundleWorkspace`: the canonical `WorkspaceBundle` and the workspace-relative
- * input file paths esbuild read (used by `aula web` to watch edited files and kits). */
+ * input file paths esbuild read: the modules and the imported files of the scenes (`aula web`
+ * watches them, and the site carries the files). */
 export interface BundledWorkspace {
   bundle: WorkspaceBundle;
   inputs: string[];
@@ -137,20 +119,39 @@ function join(from: string, relative: string): string | null {
   return parts.join("/");
 }
 
+/** The loader of each extension of `MODULE_EXTENSIONS`. */
 const LOADERS = new Map<string, "ts" | "js" | "json">([
   ["ts", "ts"],
   ["mts", "ts"],
+  ["cts", "ts"],
   ["js", "js"],
   ["mjs", "js"],
+  ["cjs", "js"],
   ["json", "json"],
 ]);
 
 const loaderOf = (path: string): "ts" | "js" | "json" => LOADERS.get(path.slice(path.lastIndexOf(".") + 1)) ?? "ts";
 
-/** The plugin that reads modules from `tree` and keeps the `imports` external. */
+/** The name of the plugin that reads the tree: its errors have a code (`detail`) and a fix
+ * (`notes`). */
+const PLUGIN = "aula-tree";
+
+/** The error of an import, as esbuild takes it from the plugin: at the line of the import. */
+const failed = ({ code, message, hint }: ImportProblem) => ({
+  errors: [{ detail: code, text: message, notes: [{ text: hint }] }],
+});
+
+/** The tree path `path` that `specifier` names: an error when it is neither a module nor a file
+ * that a scene loads. */
+const resolved = (specifier: string, path: string) =>
+  isAssetFile(path) || isModuleFile(path) ? { path, namespace: "tree" } : failed(unknownFile(specifier));
+
+/** The plugin that reads modules from `tree` and keeps the `imports` external. An import of a file
+ * that a scene loads (`import logo from "./logo.svg"`) is its asset module (`assetModule`, the rule
+ * of every module loader of aula), named by its path from the root of the tree. */
 function treePlugin(tree: Tree, imports: ImportMap): Plugin {
   return {
-    name: "aula-tree",
+    name: PLUGIN,
     setup(build) {
       build.onResolve({ filter: /.*/ }, async (args) => {
         const url = imports[args.path];
@@ -158,8 +159,8 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
         // esbuild names some entry points with a leading "./".
         if (args.kind === "entry-point") return { path: join("", args.path) ?? args.path, namespace: "tree" };
         if (!args.path.startsWith("./") && !args.path.startsWith("../")) {
-          const found = await resolvePackage(tree, args.path, args.importer);
-          if (found !== null) return { path: found, namespace: "tree" };
+          const file = await resolvePackage(tree, args.path, args.importer);
+          if (file !== null) return resolved(args.path, file);
           return {
             errors: [{ text: `cannot find the package "${args.path}" in node_modules or the workspace packages` }],
           };
@@ -167,11 +168,12 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
         const path = join(dirname(args.importer), args.path);
         if (path === null) return { errors: [{ text: `"${args.path}" is outside the folder you opened` }] };
         for (const candidate of [path, `${path}.ts`, `${path}/index.ts`]) {
-          if ((await tree.read(candidate)) !== null) return { path: candidate, namespace: "tree" };
+          if ((await tree.read(candidate)) !== null) return resolved(args.path, candidate);
         }
-        return { errors: [{ text: `cannot find "${args.path}" (${path})` }] };
+        return failed(missingFile(args.path, path));
       });
       build.onLoad({ filter: /.*/, namespace: "tree" }, async (args) => {
+        if (isAssetFile(args.path)) return { contents: assetModule(args.path), loader: "js" };
         const contents = await tree.read(args.path);
         if (contents === null) return { errors: [{ text: `cannot read ${args.path}` }] };
         return { contents, loader: loaderOf(args.path) };
@@ -181,23 +183,32 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
 }
 
 interface EsbuildMessage {
+  detail?: unknown;
+  pluginName?: string;
   text: string;
   location: { file: string; line: number; column: number } | null;
+  notes?: readonly { text: string }[];
 }
 
 function isMessage(value: unknown): value is EsbuildMessage {
   return typeof value === "object" && value !== null && typeof Reflect.get(value, "text") === "string";
 }
 
-/** The diagnostic of an esbuild message, at its place in the tree. */
-const diagnostic = ({ text, location: at }: EsbuildMessage): Diagnostic => ({
-  severity: "error",
-  code: "bundle-error",
-  message: text,
-  ...(at ? { location: { file: at.file.replace(SOURCE_PREFIX, ""), line: at.line, col: at.column + 1 } } : {}),
-  stack: [],
-  related: [],
-});
+/** The diagnostic of an esbuild message, at its place in the tree. An error of the plugin has its
+ * code and its fix. */
+const diagnostic = ({ detail, pluginName, text, location: at, notes }: EsbuildMessage): Diagnostic => {
+  const code = pluginName === PLUGIN && typeof detail === "string" ? detail : undefined;
+  const hint = code === undefined ? undefined : notes?.[0]?.text;
+  return {
+    severity: "error",
+    code: code ?? "bundle-error",
+    message: text,
+    ...(at ? { location: { file: at.file.replace(SOURCE_PREFIX, ""), line: at.line, col: at.column + 1 } } : {}),
+    stack: [],
+    related: [],
+    ...(hint === undefined ? {} : { hint }),
+  };
+};
 
 /** Bundles the module `entry` (a path from the root) of `tree`; a Left has esbuild's messages (an
  * error of the user's code) as diagnostics. */
@@ -350,30 +361,6 @@ export const notIndexMessage = (file: string): string =>
 export const NOT_INDEX_HINT =
   "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`";
 
-/** The folders of the nearest package.json of the files `inputs` (paths from the root of `tree`)
- * that are not in `node_modules`, sorted: not the root. */
-async function packageFolders(tree: Tree, inputs: readonly string[]): Promise<string[]> {
-  const found = new Set<string>();
-  const known = new Map<string, boolean>();
-  const has = async (folder: string): Promise<boolean> => {
-    const seen = known.get(folder);
-    if (seen !== undefined) return seen;
-    const there = (await tree.read(`${folder}/package.json`)) !== null;
-    known.set(folder, there);
-    return there;
-  };
-  for (const input of inputs) {
-    if (input.split("/").includes("node_modules")) continue;
-    for (let folder = dirname(input); folder !== ""; folder = dirname(folder)) {
-      if (await has(folder)) {
-        found.add(folder);
-        break;
-      }
-    }
-  }
-  return [...found].toSorted();
-}
-
 /** Bundles the `index.ts` of `tree` (rooted at `root`), with the modules that it imports, into
  * one canonical `WorkspaceBundle` using the host-provided `bundler`. Used by `aula site`, `aula web`,
  * and (for `.zip` files) the browser. Throws `noIndexMessage` when the tree has no `index.ts`. */
@@ -389,7 +376,7 @@ export async function bundleWorkspace(
   return {
     _tag: "Right",
     right: {
-      bundle: { name: root, code, map, packages: await packageFolders(tree, inputs) },
+      bundle: { name: root, code, map },
       inputs,
     },
   };

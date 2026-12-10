@@ -65,6 +65,8 @@ export interface LocalVideo {
   music: Engine.Music;
   /** The narrator of the theme of the video: the voice of a run that gives none. */
   narrator: Engine.Voice;
+  /** The captions of the theme of the video: the video's value of the player's captions setting. */
+  captions: Engine.Theme["captions"];
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -104,36 +106,19 @@ interface DrawnChapter {
   warnings: Diagnostic[];
 }
 
-/** The package folder in `node_modules` of a path from the root of a tree, or undefined. */
-const installedRoot = (file: string): string | undefined =>
-  /^(.*(?:^|\/)node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file)?.[1];
-
 /** The name of a frame's file in a workspace: its path from the root, or undefined for a URL. */
 const workspaceName = (file: string): string | undefined => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file);
 
 /** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
  * the workspace's files (paths from its root), and a frame in any other script (a URL) is glue.
- * The owner root of a file is the folder of its package, as in the host of Node: the package
- * folder in `node_modules`, else the deepest of `packages` (the bundle's `packages`: the folders
- * of the package.json files in the root) that holds it, else the root of the tree (a file of the
- * project has its project folder: `resolveAsset`). `media` reads a file by its path from the root
- * of the tree. There are no other files to look at, so each path is taken as a file. */
-export const workspaceHost = (
-  frames: Host["frames"],
-  media?: Host["media"],
-  packages: readonly string[] = [],
-): Host => {
-  const name = workspaceName;
-  const packageRoot = (file: string): string =>
-    packages.filter((folder) => file.startsWith(`${folder}/`)).reduce((a, b) => (b.length > a.length ? b : a), "");
-  return {
-    frames,
-    name,
-    owner: (file) => (name(file) === undefined ? undefined : { root: installedRoot(file) ?? packageRoot(file), file }),
-    exists: () => true,
-    ...(media ? { media } : {}),
-  };
-};
+ * An imported file has its path from the root of the tree too (`assetModule`), and `media` reads
+ * it. There are no other files to look at, so each path is taken as a file. */
+export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Host => ({
+  frames,
+  name: workspaceName,
+  exists: () => true,
+  ...(media ? { media } : {}),
+});
 
 const propertyOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
@@ -232,6 +217,7 @@ export function localProject(
     draft: definition.draft,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
+    captions: definition.theme.captions,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),

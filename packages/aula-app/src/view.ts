@@ -22,7 +22,7 @@ import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { listen, uiDom } from "./ui/render.ts";
-import { level, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
+import { level, setting, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
@@ -178,7 +178,7 @@ export class Page implements View {
   /** The block whose words the caption line shows as spans (the mark of the spoken word, #1198),
    * and their spans; null when the caption line shows plain text. */
   private captionBlock: Subtitle | null = null;
-  private captionWords: HTMLSpanElement[] = [];
+  private captionSpans: HTMLSpanElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
@@ -738,26 +738,26 @@ export class Page implements View {
   }
 
   /** Shows or hides the caption line from the latest text and the captions of the UI state. With
-   * "Mark the spoken word" (#1198), the line is a span for each word of the current block of the
+   * the Spoken word setting on (#1198), the line is a span for each word of the current block of the
    * transcript, and the word at the position is marked, as in the transcript. */
   private paintCaption(): void {
-    const text = this.ui.state.captions.on ? (this.captionText ?? "") : "";
+    const text = setting(this.ui.state, "captions").on ? (this.captionText ?? "") : "";
     this.writes.hidden(this.captionLine, text === "");
     const block = this.blocks[this.block];
-    if (this.ui.state.captionWords && text !== "" && block?.text === text) {
+    if (setting(this.ui.state, "captionWords") && text !== "" && block?.text === text) {
       if (this.captionBlock !== block) {
         this.captionLine.replaceChildren();
-        this.captionWords = this.words(block, this.captionLine, "\n");
+        this.captionSpans = this.words(block, this.captionLine, "\n");
         this.captionBlock = block;
       }
-      for (const [at, mark] of this.captionWords.entries())
+      for (const [at, mark] of this.captionSpans.entries())
         this.writes.attribute(mark, "aria-current", at === this.word ? "true" : null);
       return;
     }
     if (this.captionBlock !== null) {
       // The spans go: the text that `writes` kept for the line may be this text, so it is set here.
       this.captionBlock = null;
-      this.captionWords = [];
+      this.captionSpans = [];
       this.captionLine.textContent = text;
     }
     this.writes.text(this.captionLine, text);

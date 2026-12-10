@@ -311,7 +311,7 @@ An unknown group or field, or a value of the wrong kind, is an error at the call
 | `sentencePauseSeconds` | 1.0 | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. |
 | `lexicon` | no word | The readings of the words of the domain: refer to [Lexicon](#lexicon). |
 
-`captions` (`on`: `true`, `size`: `"medium"`, one of `"small"`, `"medium"` and `"large"`) and `page` (`accent`: `#0B57D0`, the brand colour of the site) are the defaults of the player. The player does not read them yet ([#1157](https://github.com/lucasavila00/aula/issues/1157)).
+`captions` (`on`: `true`, `size`: `"medium"`, one of `"small"`, `"medium"` and `"large"`) and `page` (`accent`: `#0B57D0`, the brand colour of the site) are the defaults of the player. The player reads `captions`: it is the video's value of the captions setting, which a viewer can change ([The settings](./web.md#the-settings)). It does not read `page` yet ([#1157](https://github.com/lucasavila00/aula/issues/1157)).
 
 A theme font is a family of the font files of the theme or a built-in family. A kit that has brand fonts gives the files and the role fonts in its part. The font files are in the kit package: refer to [Files of a kit](#files-of-a-kit).
 
@@ -339,15 +339,15 @@ A `say` serves every provider of voices. A reading with `phonemes` for `aula` ha
 
 ## Files of a kit
 
-A kit ships its files in its package: a logo, a picture, a font. It names each file with [`asset`](./api.md#files), and the path starts at the folder of the kit file that has the call. So the file is the same in each video that uses the kit. `examples/kit-logo` has a kit, `logo-kit`, and two videos that use it:
+A kit ships its files in its package: a logo, a picture, a font. It [imports](./api.md#files) each file, and the path starts at the folder of the kit file that has the import. So the file is the same in each video that uses the kit. `examples/kit-logo` has a kit, `logo-kit`, and two videos that use it:
 
 ```ts
 // logo-kit/card.ts
-import { asset, m, type Asset, type FontFile } from "@beff/aula";
+import { m, type Asset, type FontFile } from "@beff/aula";
+import LOGO from "./brand/logo.svg";
+import mono from "./fonts/NotoSansMono-Regular.ttf";
 
-const LOGO = asset("./brand/logo.svg");
-
-const fonts: FontFile[] = [{ family: "Logo Mono", path: asset("./fonts/NotoSansMono-Regular.ttf") }];
+const fonts: FontFile[] = [{ family: "Logo Mono", file: mono }];
 
 export const makeCard =
   (o: { logo?: Asset } = {}): m.Card =>
@@ -365,8 +365,8 @@ export const theme: m.ThemePart = { picture: { bodyFont: "Logo Mono", fonts, car
 ```
 
 - The series of the two videos gives the part of the kit: `theme: m.mergeTheme(exampleKit.theme, logoKit.theme)`.
-- A video replaces a file of the kit with a value: the kit takes an optional asset, and the video gives its own, `theme: { picture: { card: makeCard({ logo: asset("./brand/logo.svg") }) } }` in its `index.ts`. The path of that asset starts at the video file.
-- `aula site` carries each asset file of a kit one time, at the name of the file (refer to [Files](./api.md#files)). A kit in the root folder (a `file:` package that `node_modules` links to) has its real path, `logo-kit/brand/logo.svg`. A kit outside the root has `node_modules/<name>/<path>`. `aula web` serves the files at the same names.
+- A video replaces a file of the kit with a value: the kit takes an optional asset, and the video imports its own, `import logo from "./brand/logo.svg"` and `theme: { picture: { card: makeCard({ logo }) } }` in its `index.ts`.
+- `aula site` carries each imported file of a kit one time, at the name of the file (refer to [Files](./api.md#files)). A kit in the root folder (a `file:` package that `node_modules` links to) has its real path, `logo-kit/brand/logo.svg`. A kit outside the root has `node_modules/<name>/<path>`. `aula web` serves the files at the same names.
 - A kit on npm lists its asset folders in `files` of its `package.json` (`"files": ["card.ts", "brand", "fonts"]`), so the files are in the package.
 
 ## Replace the card
@@ -411,13 +411,15 @@ aula calls the card after the header of each chapter, and on the title card, onl
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). Point Vitest at `@beff/aula/vitest` so the engine is loaded once before any test constructs a Mobject (`m.Rectangle`, a kit component, …):
+Kit tests use [Vitest](https://vitest.dev). Point Vitest at `@beff/aula/vitest` so the engine is loaded once before any test constructs a Mobject (`m.Rectangle`, a kit component, …), and give it the plugin `aulaFiles()` of `@beff/aula/vite` so an imported file (`import logo from "./brand/logo.svg"`) is an `Asset`, as in `aula check`:
 
 ```ts
 // vitest.config.ts
+import { aulaFiles } from "@beff/aula/vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  plugins: [aulaFiles()],
   test: {
     setupFiles: ["@beff/aula/vitest"],
   },

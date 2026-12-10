@@ -2,16 +2,13 @@
 // complete default theme (`m.theme`), the part that a kit, a series and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
-import { assetAt, isAsset, ownModule } from "./asset.ts";
+import { isAsset, notAsset } from "./asset.ts";
 import { card } from "./card.ts";
 import { type Card, type Color, type Weight, weightNumber } from "./engine.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { Lexicon } from "./lexicon.ts";
 import type { FontFile } from "./video.ts";
 import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
-
-// A frame of this module is never the file of a call (`m.mergeTheme`).
-ownModule(new Error("theme.ts"));
 
 /** The house style of a video: what the engine draws (`picture`), what the narrator speaks
  * (`narration`), and the captions (`captions`) and the page (`page`) of the player. `m.theme` is
@@ -57,8 +54,7 @@ export interface Theme {
     monoWeight: Weight;
     /** The font files: one file for each face of a family. A text uses a family by its name
      * (`m.Text("…", { font: "Poppins", weight: m.BOLD })`), and the role fonts name families
-     * too. A string path starts at the folder of the file of the `AulaVideo` or `AulaSeries`
-     * call that gives it; a kit names its own files with `asset`. */
+     * too. Each file is an imported file: `import bold from "./fonts/Poppins-Bold.ttf"`. */
     fonts: readonly FontFile[];
     /** The chapter card and the docked heading of each chapter and of the title card: the one
      * component that aula calls. */
@@ -164,17 +160,20 @@ const weight: FieldCheck = (at, value) => {
 };
 
 const fonts: FieldCheck = (at, value, call) => {
-  const usage = 'fonts: [{ family: "Poppins", weight: 700, path: "fonts/Poppins-Bold.ttf" }]';
+  const usage = 'import bold from "./fonts/Poppins-Bold.ttf"; fonts: [{ family: "Poppins", weight: 700, file: bold }]';
   if (!Array.isArray(value)) fault(`${at} must be a list`, usage);
   for (const [i, font] of (value as readonly unknown[]).entries()) {
     const here = `${at}[${String(i)}]`;
     const field = (key: string): unknown => (isObject(font) ? Reflect.get(font, key) : undefined);
     const name = field("family");
-    const path = field("path");
+    const file = field("file");
     const w = field("weight");
     const style = field("style");
     if (typeof name !== "string" || name.trim() === "") fault(`${here}: family must be a name`, usage);
-    if (typeof path !== "string" && !isAsset(path)) fault(`${here}: path must be a path or an asset`, usage);
+    if (!isAsset(file)) {
+      const { message, hint } = notAsset(`${here}.file`, file);
+      fault(message, hint);
+    }
     if (w !== undefined) weight(`${here}.weight`, w, call);
     if (style !== undefined && style !== "normal" && style !== "italic") {
       fault(`${here}: style must be "normal" or "italic"`, usage);
@@ -282,17 +281,6 @@ export function checkThemePart(name: string, part: unknown, call: Error): void {
       check(`${name}: theme.${group}.${field}`, value, call);
     }
   }
-}
-
-/** `part` with the string path of each font file made an asset of the define call `call`: the
- * path starts at the folder of the file of that call, also when a video of another folder uses
- * it. */
-export function themePartAt(part: ThemePart | undefined, call: Error): ThemePart {
-  if (part === undefined) return {};
-  const given = part.picture?.fonts;
-  if (given === undefined) return part;
-  const at = given.map((font) => (typeof font.path === "string" ? { ...font, path: assetAt(font.path, call) } : font));
-  return { ...part, picture: { ...part.picture, fonts: at } };
 }
 
 /** The face of a font file: family, weight and style. */

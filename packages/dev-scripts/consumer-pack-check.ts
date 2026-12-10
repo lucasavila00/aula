@@ -1,19 +1,25 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
 // - the packed @beff/aula (package.json, JS and .d.ts) has no `@beff/aula-core`
-// - `tsc` passes on a chapter that uses the authoring API
+// - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
+//   of each extension that aula loads is an `Asset` (#1127)
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
 // - `import("@beff/aula/vitest")` then `m.Rectangle(...)` works (same engine singleton)
+// - the plugin `aulaFiles()` of `@beff/aula/vite` makes the module of an imported file: its
+//   default export is an Asset (#1127)
 // - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
 //   `npx aula tokens` without it
-// - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version
+// - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version,
+//   and the imported picture has no error
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { ASSET_EXTENSIONS } from "../aula-core/src/asset.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
@@ -92,9 +98,12 @@ writeFileSync(
     2,
   ) + "\n",
 );
+mkdirSync(join(install, "pictures"));
+copyFileSync(join(ROOT, "examples/image-scene/pictures/photo.png"), join(install, "pictures/photo.png"));
 writeFileSync(
   join(install, "chapter.ts"),
   `import { AulaChapter, paragraph, say, show, m } from "@beff/aula";
+import photo from "./pictures/photo.png";
 export default AulaChapter({
 id: "one",
 heading: say\`One\`,
@@ -105,6 +114,10 @@ rows: () => [
   say\`A square appears.\`,
   show\`a square\`\`25%\`((s) => {
     s.play(m.FadeIn(m.Square({ sideLength: 2 })));
+  }),
+  say\`A photo appears.\`,
+  show\`a photo\`\`25%\`((s) => {
+    s.play(m.FadeIn(m.Image(photo, { height: 2 })));
   }),
 ],
 });
@@ -123,6 +136,19 @@ chapters: [chapter],
 });
 `,
 );
+// The types of the import of each extension: no module of the video imports this file, so the
+// files need not be there.
+writeFileSync(
+  join(install, "file-types.ts"),
+  [
+    'import type { Asset } from "@beff/aula";',
+    'import { aulaFiles } from "@beff/aula/vite";',
+    'export const plugin: { name: string; enforce?: "pre" | "post" } = aulaFiles();',
+    ...ASSET_EXTENSIONS.map((extension, i) => `import file${String(i)} from "./missing/file.${extension}";`),
+    `export const files: Asset[] = [${ASSET_EXTENSIONS.map((_, i) => `file${String(i)}`).join(", ")}];`,
+    "",
+  ].join("\n"),
+);
 
 writeFileSync(
   join(install, "assert-load-engine.mjs"),
@@ -131,6 +157,17 @@ await loadEngine();
 const box = m.Rectangle({ width: 1.0, height: 1.0 });
 if (typeof box.width !== "number") {
 console.error("m.Rectangle after loadEngine did not give a Mobject");
+process.exit(1);
+}
+`,
+);
+writeFileSync(
+  join(install, "assert-vite-plugin.mjs"),
+  `import { aulaFiles } from "@beff/aula/vite";
+const source = aulaFiles().load("/kit/brand/logo.svg");
+const made = (await import("data:text/javascript," + encodeURIComponent(source))).default;
+if (made.file !== "/kit/brand/logo.svg" || made[Symbol.for("aula.asset")] !== true) {
+console.error("aulaFiles() did not make the Asset of the file");
 process.exit(1);
 }
 `,
@@ -151,6 +188,7 @@ run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install)
 run("npx", ["tsc", "-p", "."], install);
 run("node", ["assert-load-engine.mjs"], install);
 run("node", ["assert-vitest-setup.mjs"], install);
+run("node", ["assert-vite-plugin.mjs"], install);
 
 /** The phonemes of `text` from the packed `aula tokens`, with the arguments `args`. */
 function tokensOf(args: string[], text: string): string {
@@ -189,6 +227,9 @@ const parsed: unknown = JSON.parse(check.stdout ?? "");
 if (typeof parsed !== "object" || parsed === null) throw new Error("check --json is not an object");
 if (!("findings" in parsed) && !("errors" in parsed) && !("warnings" in parsed)) {
   throw new Error("check --json missing findings/errors/warnings");
+}
+if (/"code":\s*"(asset|import)-/.test(check.stdout ?? "")) {
+  throw new Error(`aula check found a problem of the imported picture:\n${check.stdout ?? ""}`);
 }
 
 const installedRaw: unknown = JSON.parse(readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8"));

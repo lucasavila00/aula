@@ -1014,6 +1014,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The viewer's value of a setting (#1158): a mark before the value. The video's value says
+   * "Auto · " instead. The mark is not a part of the name of the row. */
+  .settings-menu [data-choice="viewer"] .value::before {
+    content: "●" / "";
+    margin-right: var(--aula-space-1);
+    color: var(--aula-focus);
+    font-size: 0.6em;
+    vertical-align: middle;
+  }
   .controls .settings-menu svg {
     flex: none;
     width: 18px;
@@ -1027,10 +1036,10 @@
     border-bottom: 1px solid var(--aula-menu-hover);
     font-weight: 600;
   }
-  .controls .settings-menu :is([role="menuitemradio"], [role="menuitemcheckbox"]) {
+  .controls .settings-menu [role="menuitemradio"] {
     padding-left: calc(var(--aula-space-4) * 2 + var(--aula-space-1));
   }
-  .settings-menu :is([role="menuitemradio"], [role="menuitemcheckbox"])[aria-checked="true"]::before {
+  .settings-menu [role="menuitemradio"][aria-checked="true"]::before {
     /* The mark is not a part of the name of the item: aria-checked says it. */
     content: "✓" / "";
     position: absolute;

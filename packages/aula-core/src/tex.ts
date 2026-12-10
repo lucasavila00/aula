@@ -24,12 +24,17 @@ export function loadTex(): Promise<void> {
   return loading;
 }
 
-/** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine.
- * Tex reads the parts as text-mode LaTeX, MathTex as math. A formula that does not parse throws
- * a AulaError that names the part. */
-export function texGlyphs(name: Formula, parts: readonly string[], separator: string, fontSize: number): Glyph[][] {
+/** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
+ * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
+ * A formula that does not parse throws a AulaError that names the part. */
+export function texGlyphs(
+  name: Formula,
+  parts: readonly string[],
+  separators: readonly string[],
+  fontSize: number,
+): Glyph[][] {
   if (impl === undefined) {
     fault("MathJax is not loaded", "await loadTex() before the first MathTex or Tex");
   }
-  return impl.texGlyphs(name, parts, separator, fontSize);
+  return impl.texGlyphs(name, parts, separators, fontSize);
 }

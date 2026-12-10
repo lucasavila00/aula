@@ -290,17 +290,17 @@ test("the transcript marks the word at the position: the last one that starts at
   expect(clicked).toEqual([3, 64]);
 });
 
-test("the captions on the video: plain text by default; with 'Mark the spoken word' a span for each word, and the word at the position marked", () => {
+/** A click on the item `id` of the settings menu. */
+const pick = (id: string): void => document.querySelector<HTMLElement>(`[data-item="${id}"]`)?.click();
+
+test("the captions on the video: plain text by default; with the Spoken word setting on, a span for each word, and the word at the position marked", () => {
   page.transcript(BLOCKS);
   const line = page.captionLine;
   const at = (now: number) => moment({ now, duration: 70, caption: BLOCKS[1]?.text ?? null });
   page.render(at(2.6));
   expect(line.textContent).toBe("First line\nsecond line.");
   expect(line.querySelectorAll(".word")).toHaveLength(0);
-  const item = document.querySelector<HTMLElement>('[data-item="words"]');
-  expect(item?.getAttribute("aria-checked")).toBe("false");
-  item?.click();
-  expect(item?.getAttribute("aria-checked")).toBe("true");
+  pick("words:on");
   page.render(at(2.6));
   expect([...line.querySelectorAll(".word")].map((word) => word.textContent)).toEqual([
     "First",
@@ -313,8 +313,8 @@ test("the captions on the video: plain text by default; with 'Mark the spoken wo
   expect(marked(line, ".word")).toEqual(["line"]);
   page.render(at(3.6));
   expect(marked(line, ".word")).toEqual(["line."]);
-  // Off again: the plain text, with no spans.
-  item?.click();
+  // The video's value (off): the plain text, with no spans.
+  pick("reset:words");
   page.render(at(3.6));
   expect(line.querySelectorAll(".word")).toHaveLength(0);
   expect(line.textContent).toBe("First line\nsecond line.");

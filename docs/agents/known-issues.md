@@ -16,8 +16,7 @@ The API of `m`, the mobjects, the animations and `s` is Manim CE's API, and only
 
 | Limit | Why we keep it | Issue |
 | --- | --- | --- |
-| Each isolated substring of `MathTex` (`substringsToIsolate`, the keys of `texToColorMap`) is a top-level part. `m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] })` has 3 parts. Manim keeps one part for each tex string (here 1), with the substrings as groups inside it. | Not decided yet. | #1161 |
-| The tex string of a `BulletedList` item is the item text, so `fadeAllBut("Item 1")` finds the item. Manim adds `\\` to each item, so the same call finds nothing in Manim. | Not decided yet. | #1161 |
+| The tex string of a `BulletedList` item is the item text, so `fadeAllBut("Item 1")` and `getPartByTex("Item 1")` find the item. Manim adds `\\` to each item, so the same calls find nothing in Manim. | The Manim calls are meant to find the item, as the example of Manim's `BulletedList` shows. | #1161 |
 | `TransformMatchingShapes` and `TransformMatchingTex` match parts one to one, and the parts with no match fade in place. Manim morphs all the parts of one key as a group, and the parts with no match move toward the other group while they fade. | Not fixed yet. | #1168 |
 | `BraceLabel.shiftBrace` puts the new brace in the group in place of the old one. In Manim, the old brace stays in the group, and the new brace is not in it. | Manim's group then does not draw the new brace. | |
 | In a move, `runTime` and `s.wait(seconds)` are relative lengths: the parts split the length of the move in proportion ([How long a move takes](chapters.md#how-long-a-move-takes)). In Manim, they are seconds. | The narration gives the length of each move. | #398 |

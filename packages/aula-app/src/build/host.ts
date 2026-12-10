@@ -120,12 +120,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       return prebuilt;
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
-    const loaded = await loadBuiltVideos(
-      prebuilt.right,
-      workspaceHost(frames, media, prebuilt.right.packages),
-      env.modules,
-      env.player,
-    );
+    const loaded = await loadBuiltVideos(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     const listed = listedProjects(loaded.right.projects, { includeDrafts });
@@ -213,7 +208,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       stems: state.stems,
       voice: state.voice,
       speed: state.speed,
-      recommended: state.recommended,
+      theme: state.theme,
       speeches: state.speeches,
     };
     env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);

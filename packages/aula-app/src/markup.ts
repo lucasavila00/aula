@@ -81,14 +81,18 @@ export const MARKUP = `
                   <span class="name">Narrator</span><span class="value"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions" data-item="captions">
-                  <span class="name">Captions</span><span class="value">On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  <span class="name">Captions</span><span class="value">Auto · On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="words" data-item="words">
+                  <span class="name">Spoken word</span><span class="value">Auto · Off</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="speed" data-item="speed">
-                  <span class="name">Speed</span><span class="value">1×</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  <span class="name">Speed</span><span class="value">Auto · 1×</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
               </div>
               <div class="panel" data-panel="captions" hidden>
                 <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:captions" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:captions">Use the video's value (On · Medium)</button>
                 <div role="group" aria-label="Show">
                   <span class="settings-group" aria-hidden="true">Show</span>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="show:off">Off</button>
@@ -100,10 +104,18 @@ export const MARKUP = `
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="size:medium">Medium</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:large">Large</button>
                 </div>
-                <button type="button" role="menuitemcheckbox" tabindex="-1" aria-checked="false" data-item="words">Mark the spoken word</button>
+              </div>
+              <div class="panel" data-panel="words" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:words" aria-label="Back: Spoken word"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Spoken word</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:words">Use the video's value (Off)</button>
+                <div role="group" aria-label="Spoken word">
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="words:off">Off</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="words:on">On</button>
+                </div>
               </div>
               <div class="panel" data-panel="speed" hidden>
                 <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:speed" aria-label="Back: Speed"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Speed</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:speed">Use the video's value (1×)</button>
                 <div role="group" aria-label="Speed">
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="speed:1">1×</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="speed:1.25">1.25×</button>

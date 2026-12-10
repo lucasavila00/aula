@@ -1,8 +1,10 @@
 import { voices as allVoices } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
+import type { Voice } from "@beff/aula-core";
+
 import type { Speed } from "../parsers.ts";
-import type { KeptNarrator } from "../settings.ts";
+import { type Choice, VIDEO, type VideoTheme, viewer } from "../settings.ts";
 import {
   AWAKE_MS,
   banner,
@@ -11,14 +13,15 @@ import {
   type ItemId,
   items,
   JUMP,
-  keptNarrator,
   reduce,
+  setting,
   start,
   TOAST_MS,
   TURN_MS,
   TURN_TEXT,
   type UiEvent,
   type UiState,
+  voiceChoice,
 } from "./state.ts";
 
 const KEEP: Effect[] = [{ kind: "keep", setting: "captions" }];
@@ -50,28 +53,27 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
 const twoVoices = (): UiState =>
   reduce(start(), {
     type: "kept",
-    captions: { on: true, size: "medium" },
-    captionWords: false,
-    speed: 1,
-    narrator: { _tag: "recommended" },
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
     runnable: ["aula/aula", "phonon/hugh"],
   }).state;
 
-/** The kept settings of an isolated page (each voice runs): the captions at their default, and the
- * narrator `narrator`. */
-const kept = (narrator: KeptNarrator = { _tag: "recommended" }, speed: Speed = 1): UiEvent => ({
+/** The kept settings of an isolated page (each voice runs): the captions at the video's value, the
+ * narrator `narrator` and the speed `speed`. */
+const kept = (narrator: Choice<Voice> = VIDEO, speed: Choice<Speed> = VIDEO): UiEvent => ({
   type: "kept",
-  captions: { on: true, size: "medium" },
-  captionWords: false,
-  speed,
-  narrator,
+  settings: { narrator, captions: VIDEO, captionWords: VIDEO, speed },
   runnable: allVoices,
 });
 
+/** The fields of the theme of a video that recommends `narrator`, with the default captions; null
+ * for a video that the build has not loaded. */
+const themeOf = (narrator: Voice | null): VideoTheme | null =>
+  narrator === null ? null : { narrator, captions: { on: true, size: "medium" } };
+
 /** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
  * narrator `narrator`. */
-const onMaeve = (narrator?: KeptNarrator): UiState =>
-  after(start(), kept(narrator), { type: "video", name: "voice-phonon", recommended: "phonon/maeve" }).state;
+const onMaeve = (narrator?: Choice<Voice>): UiState =>
+  after(start(), kept(narrator), { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") }).state;
 
 /** The id of the pick that downloads in `state`. */
 const pickId = (state: UiState): number => {
@@ -85,17 +87,15 @@ const fail = (state: UiState): UiState => {
   return reduce(picked, { type: "prepare failed", id: pickId(picked), message: "x" }).state;
 };
 
-test("the start state: the menu closed, the captions on at medium size, the speed 1, the sound on at full volume, 'Use recommended' with no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
+test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1, aula-voice), the sound on at full volume, no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
   expect(start()).toEqual({
     menu: { open: false },
-    captions: { on: true, size: "medium" },
-    captionWords: false,
-    speed: 1,
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
+    videoValues: { narrator: "aula/aula", captions: { on: true, size: "medium" }, captionWords: false, speed: 1 },
     muted: false,
     volume: 1,
-    voices: { picked: null, runnable: [] },
+    runnable: [],
     dialog: false,
-    recommended: "aula/aula",
     video: null,
     answered: [],
     picking: null,
@@ -117,39 +117,59 @@ test("the start state: the menu closed, the captions on at medium size, the spee
   });
 });
 
-test("the captions button turns the captions off and on; each click keeps the setting", () => {
+test("the captions button turns the captions off and on; each click keeps the setting as the viewer's value", () => {
   const off = after(start(), { type: "captions click" });
-  expect(off.state.captions).toEqual({ on: false, size: "medium" });
+  expect(setting(off.state, "captions")).toEqual({ on: false, size: "medium" });
+  expect(off.state.settings.captions).toEqual(viewer({ on: false, size: "medium" }));
   expect(off.effects).toEqual([KEEP]);
-  expect(reduce(off.state, { type: "captions click" })).toEqual({ state: start(), effects: KEEP });
+  // Back on: the viewer's value, even when it is the video's value; only the reset goes back.
+  const on = reduce(off.state, { type: "captions click" });
+  expect(on.state.settings.captions).toEqual(viewer({ on: true, size: "medium" }));
+  expect(on.effects).toEqual(KEEP);
 });
 
 test("the button and 'Show' of the menu are one setting: each changes what the other shows", () => {
   const { state, effects } = after(start(), { type: "menu click", item: "show:off" });
-  expect(state.captions.on).toBe(false);
+  expect(setting(state, "captions").on).toBe(false);
   expect(effects).toEqual([KEEP]);
   // The button after "Off" of the menu turns them on.
-  expect(reduce(state, { type: "captions click" }).state.captions.on).toBe(true);
+  expect(setting(reduce(state, { type: "captions click" }).state, "captions").on).toBe(true);
   // "On" of the menu after the button.
   const on = after(start(), { type: "captions click" }, { type: "menu click", item: "show:on" });
-  expect(on.state).toEqual(start());
+  expect(on.state).toEqual({
+    ...start(),
+    settings: { ...start().settings, captions: viewer({ on: true, size: "medium" }) },
+  });
   expect(on.effects).toEqual([KEEP, KEEP]);
 });
 
-test("'Mark the spoken word' turns the mark on and off, and keeps it; the captions stay as they are", () => {
-  const { state, effects } = after(start(), { type: "menu click", item: "words" });
-  expect(state).toEqual({ ...start(), captionWords: true });
-  expect(effects).toEqual([[{ kind: "keep", setting: "captionWords" }]]);
-  expect(reduce(state, { type: "menu click", item: "words" }).state).toEqual(start());
+test("the Spoken word submenu: On and Off are the viewer's value, and 'Use the video's value' the video's; each is kept", () => {
+  const keep = [{ kind: "keep", setting: "captionWords" }];
+  const on = after(start(), { type: "menu click", item: "words" }, { type: "menu click", item: "words:on" });
+  expect(on.state.settings.captionWords).toEqual(viewer(true));
+  expect(setting(on.state, "captionWords")).toBe(true);
+  expect(on.effects.at(-1)).toEqual(keep);
+  const off = reduce(on.state, { type: "menu click", item: "words:off" });
+  expect(off.state.settings.captionWords).toEqual(viewer(false));
+  const reset = reduce(on.state, { type: "menu click", item: "reset:words" });
+  expect(reset.state.settings.captionWords).toEqual(VIDEO);
+  expect(setting(reset.state, "captionWords")).toBe(false);
+  expect(reset.effects).toEqual(keep);
 });
 
 test("a pick of a size sets the size, and shows the captions", () => {
   const { state, effects } = after(start(), { type: "captions click" }, { type: "menu click", item: "size:large" });
-  expect(state.captions).toEqual({ on: true, size: "large" });
+  expect(setting(state, "captions")).toEqual({ on: true, size: "large" });
   expect(effects).toEqual([KEEP, KEEP]);
   // "Off" keeps the size.
-  expect(reduce(state, { type: "menu click", item: "show:off" }).state.captions).toEqual({ on: false, size: "large" });
-  expect(reduce(state, { type: "menu click", item: "size:small" }).state.captions).toEqual({ on: true, size: "small" });
+  expect(setting(reduce(state, { type: "menu click", item: "show:off" }).state, "captions")).toEqual({
+    on: false,
+    size: "large",
+  });
+  expect(setting(reduce(state, { type: "menu click", item: "size:small" }).state, "captions")).toEqual({
+    on: true,
+    size: "small",
+  });
 });
 
 test("the keyboard alone opens the menu, turns the captions off there and closes it", () => {
@@ -175,27 +195,34 @@ test("the keyboard alone opens the menu, turns the captions off there and closes
     focus("settings"),
   ]);
   expect(state.menu).toEqual({ open: false });
-  expect(state.captions).toEqual({ on: false, size: "medium" });
+  expect(setting(state, "captions")).toEqual({ on: false, size: "medium" });
   // The next open shows the main panel.
   expect(reduce(state, { type: "settings click" }).state.menu).toEqual({ open: true, panel: "main" });
 });
 
 test("items: none while the menu is closed; the rows of the main panel, with Narrator only for 2 voices or more; the submenu", () => {
   expect(items(start())).toEqual([]);
-  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual(["captions", "speed"]);
+  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual(["captions", "words", "speed"]);
   const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual(["narrator", "captions", "speed"]);
+  expect(items(open)).toEqual(["narrator", "captions", "words", "speed"]);
+  expect(items(reduce(open, { type: "menu click", item: "words" }).state)).toEqual([
+    "back:words",
+    "reset:words",
+    "words:off",
+    "words:on",
+  ]);
   expect(items(reduce(open, { type: "menu click", item: "captions" }).state)).toEqual([
     "back:captions",
+    "reset:captions",
     "show:off",
     "show:on",
     "size:small",
     "size:medium",
     "size:large",
-    "words",
   ]);
   expect(items(reduce(open, { type: "menu click", item: "speed" }).state)).toEqual([
     "back:speed",
+    "reset:speed",
     "speed:1",
     "speed:1.25",
     "speed:1.5",
@@ -219,19 +246,19 @@ test("the settings button: a click opens the menu on its first row, Down on its 
 test("Up, Down, Home and End move the focus in the panel that shows; Up and Down wrap", () => {
   const main = reduce(twoVoices(), { type: "settings click" }).state;
   expect(reduce(main, key("ArrowDown", "narrator")).effects).toEqual(focus("captions"));
-  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("speed"));
+  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("words"));
+  expect(reduce(main, key("ArrowDown", "words")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("narrator"));
   expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("narrator"));
   const sub = reduce(main, { type: "menu click", item: "captions" }).state;
   expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back:captions"));
-  expect(reduce(sub, key("End", "back:captions")).effects).toEqual(focus("words"));
+  expect(reduce(sub, key("End", "back:captions")).effects).toEqual(focus("size:large"));
   expect(reduce(sub, key("ArrowDown", "show:on")).effects).toEqual(focus("size:small"));
-  expect(reduce(sub, key("ArrowDown", "size:large")).effects).toEqual(focus("words"));
-  expect(reduce(sub, key("ArrowDown", "words")).effects).toEqual(focus("back:captions"));
+  expect(reduce(sub, key("ArrowDown", "size:large")).effects).toEqual(focus("back:captions"));
   // No item with the focus: Down goes to the first item, Up to the last.
   expect(reduce(sub, key("ArrowDown", null)).effects).toEqual(focus("back:captions"));
-  expect(reduce(sub, key("ArrowUp", null)).effects).toEqual(focus("words"));
+  expect(reduce(sub, key("ArrowUp", null)).effects).toEqual(focus("size:large"));
   // A move keeps the panel and the menu open.
   expect(reduce(sub, key("ArrowDown", "back:captions")).state).toEqual(sub);
 });
@@ -258,18 +285,63 @@ test("the Speed row: Right and a click open its submenu on the checked speed; a 
   expect(right.effects).toEqual(focus("speed:1"));
   expect(reduce(main, { type: "menu click", item: "speed" })).toEqual(right);
   const picked = reduce(right.state, { type: "menu click", item: "speed:1.5" });
-  expect(picked.state).toEqual({ ...right.state, speed: 1.5 });
+  expect(picked.state).toEqual({ ...right.state, settings: { ...right.state.settings, speed: viewer(1.5) } });
   expect(picked.effects).toEqual([{ kind: "keep", setting: "speed" }, { kind: "speed" }]);
   // The submenu opens on the checked speed.
   const again = reduce(reduce(picked.state, key("ArrowLeft", "speed:1.5")).state, key("ArrowRight", "speed"));
   expect(again.effects).toEqual(focus("speed:1.5"));
   for (const back of [key("ArrowLeft", "speed:2"), { type: "menu click", item: "back:speed" } as const])
-    expect(reduce(picked.state, back)).toEqual({ state: { ...main, speed: 1.5 }, effects: focus("speed") });
+    expect(reduce(picked.state, back)).toEqual({
+      state: { ...main, settings: { ...main.settings, speed: viewer(1.5) } },
+      effects: focus("speed"),
+    });
+});
+
+test("each setting with no kept key is the video's value: the captions of the theme of the video, the speed 1", () => {
+  const theme: VideoTheme = { narrator: "phonon/maeve", captions: { on: false, size: "large" } };
+  const { state, effects } = after(start(), kept(), { type: "video", name: "quiet", theme });
+  expect(effects).toEqual([[], []]);
+  expect(setting(state, "captions")).toEqual({ on: false, size: "large" });
+  expect(setting(state, "speed")).toBe(1);
+  expect(setting(state, "narrator")).toBe("phonon/maeve");
+  // The next video gives its own value; the viewer's value holds for each video.
+  const next = reduce(state, { type: "video", name: "loud", theme: themeOf("aula/aula") }).state;
+  expect(setting(next, "captions")).toEqual({ on: true, size: "medium" });
+  const picked = reduce(state, { type: "menu click", item: "size:small" }).state;
+  expect(
+    setting(reduce(picked, { type: "video", name: "loud", theme: themeOf("aula/aula") }).state, "captions"),
+  ).toEqual({
+    on: true,
+    size: "small",
+  });
+});
+
+test("'Use the video's value' of the Captions and the Speed submenus sets the video's value, and keeps it (its key goes)", () => {
+  const theme: VideoTheme = { narrator: "aula/aula", captions: { on: false, size: "small" } };
+  const state = after(
+    start(),
+    kept(VIDEO, viewer(2)),
+    { type: "video", name: "quiet", theme },
+    { type: "captions click" },
+    { type: "settings click" },
+    { type: "menu click", item: "captions" },
+  ).state;
+  expect(setting(state, "captions")).toEqual({ on: true, size: "small" });
+  const captions = reduce(state, { type: "menu click", item: "reset:captions" });
+  expect(captions.state.settings.captions).toEqual(VIDEO);
+  expect(setting(captions.state, "captions")).toEqual({ on: false, size: "small" });
+  expect(captions.effects).toEqual(KEEP);
+  // The submenu stays open.
+  expect(captions.state.menu).toEqual({ open: true, panel: "captions" });
+  const speed = reduce(captions.state, { type: "menu click", item: "reset:speed" });
+  expect(speed.state.settings.speed).toEqual(VIDEO);
+  expect(setting(speed.state, "speed")).toBe(1);
+  expect(speed.effects).toEqual([{ kind: "keep", setting: "speed" }, { kind: "speed" }]);
 });
 
 test("the kept speed is the speed of the state, with no effect", () => {
-  const read = reduce(start(), kept(undefined, 1.75));
-  expect(read.state.speed).toBe(1.75);
+  const read = reduce(start(), kept(undefined, viewer(1.75)));
+  expect(setting(read.state, "speed")).toBe(1.75);
   expect(read.effects).toEqual([]);
 });
 
@@ -310,31 +382,31 @@ test("the full screen button is an effect, with no change of the state", () => {
 test("the kept settings are the state, with no effect: the app read them from the store", () => {
   const { state, effects } = after(start(), {
     type: "kept",
-    captions: { on: false, size: "small" },
-    captionWords: false,
-    speed: 1,
-    narrator: { _tag: "picked", narrator: "phonon/hugh" },
+    settings: {
+      narrator: viewer("phonon/hugh"),
+      captions: viewer({ on: false, size: "small" }),
+      captionWords: viewer(true),
+      speed: VIDEO,
+    },
     runnable: allVoices,
   });
   expect(effects).toEqual([[]]);
-  expect(state.captions).toEqual({ on: false, size: "small" });
+  expect(setting(state, "captions")).toEqual({ on: false, size: "small" });
+  expect(setting(state, "captionWords")).toBe(true);
   // The first build of the page uses this setting: it asks for no other voice.
-  expect(state.voices).toEqual({ picked: "phonon/hugh", runnable: allVoices });
-  expect(keptNarrator(state)).toEqual({ _tag: "picked", narrator: "phonon/hugh" });
-  expect(after(start(), kept()).state.voices).toEqual({ picked: null, runnable: allVoices });
+  expect(voiceChoice(state)).toEqual({ picked: "phonon/hugh", runnable: allVoices });
+  expect(state.settings.narrator).toEqual(viewer("phonon/hugh"));
+  expect(voiceChoice(after(start(), kept()).state)).toEqual({ picked: null, runnable: allVoices });
 });
 
 test("a kept voice that the page cannot run: the setting is 'Use recommended', its key goes, and a toast says so", () => {
   const { state, effects } = after(start(), {
     type: "kept",
-    captions: { on: true, size: "medium" },
-    captionWords: false,
-    speed: 1,
-    narrator: { _tag: "picked", narrator: "phonon/hugh" },
+    settings: { narrator: viewer("phonon/hugh"), captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
     runnable: ["aula/aula"],
   });
-  expect(state.voices).toEqual({ picked: null, runnable: ["aula/aula"] });
-  expect(keptNarrator(state)).toEqual({ _tag: "recommended" });
+  expect(voiceChoice(state)).toEqual({ picked: null, runnable: ["aula/aula"] });
+  expect(state.settings.narrator).toEqual(VIDEO);
   expect(state.toast?.text).toBe("The voice Hugh is not available here. The video uses its recommended voice.");
   expect(effects).toEqual([[KEEP_NARRATOR, { kind: "toast timer", id: state.toast?.id, ms: TOAST_MS }]]);
 });
@@ -358,7 +430,7 @@ test("a pick of aula-voice closes the dialog, keeps the setting and builds with 
     { type: "voice click", picked: "aula/aula" },
   );
   expect(state.dialog).toBe(false);
-  expect(state.voices.picked).toBe("aula/aula");
+  expect(voiceChoice(state).picked).toBe("aula/aula");
   expect(state.picking).toBeNull();
   expect(effects[2]).toEqual([
     FOCUS_SETTINGS,
@@ -366,48 +438,48 @@ test("a pick of aula-voice closes the dialog, keeps the setting and builds with 
     KEEP_NARRATOR,
     { kind: "use voice", choice: { picked: "aula/aula", runnable: allVoices } },
   ]);
-  expect(keptNarrator(state)).toEqual({ _tag: "picked", narrator: "aula/aula" });
+  expect(state.settings.narrator).toEqual(viewer("aula/aula"));
 });
 
 test("a pick of a Phonon voice downloads its files first; the setting changes when they are here", () => {
   const picked = after(onMaeve(), { type: "voice click", picked: "phonon/hugh" });
   const id = pickId(picked.state);
-  expect(picked.state.picking).toEqual({ id, voice: "phonon/hugh", picked: "phonon/hugh" });
-  expect(picked.state.voices.picked).toBeNull();
+  expect(picked.state.picking).toEqual({ id, voice: "phonon/hugh", picked: viewer("phonon/hugh") });
+  expect(voiceChoice(picked.state).picked).toBeNull();
   expect(picked.effects).toEqual([
     [FOCUS_SETTINGS, { kind: "expect", voice: "phonon/hugh" }, { kind: "prepare", id, voice: "phonon/hugh" }],
   ]);
   const ready = reduce(picked.state, { type: "prepared", id });
   expect(ready.state.picking).toBeNull();
-  expect(ready.state.voices.picked).toBe("phonon/hugh");
+  expect(voiceChoice(ready.state).picked).toBe("phonon/hugh");
   expect(ready.effects).toEqual([
     KEEP_NARRATOR,
     { kind: "use voice", choice: { picked: "phonon/hugh", runnable: allVoices } },
   ]);
   // The last pick, aula-voice, needs no download.
   const back = reduce(ready.state, { type: "voice click", picked: "aula/aula" });
-  expect(back.state.voices.picked).toBe("aula/aula");
+  expect(voiceChoice(back.state).picked).toBe("aula/aula");
   expect(back.effects.map((effect) => effect.kind)).toEqual(["focus", "expect", "keep", "use voice"]);
 });
 
 test("'Use recommended' of a Phonon recommended voice downloads it, then keeps the default setting", () => {
-  const picked = after(onMaeve({ _tag: "picked", narrator: "aula/aula" }), { type: "voice click", picked: null });
+  const picked = after(onMaeve(viewer("aula/aula")), { type: "voice click", picked: null });
   const id = pickId(picked.state);
   expect(picked.effects[0]).toContainEqual({ kind: "prepare", id, voice: "phonon/maeve" });
   const ready = reduce(picked.state, { type: "prepared", id });
-  expect(keptNarrator(ready.state)).toEqual({ _tag: "recommended" });
+  expect(ready.state.settings.narrator).toEqual(VIDEO);
   expect(ready.effects).toContainEqual(KEEP_NARRATOR);
 });
 
 test("a pick whose download fails keeps the voice that played, and a toast says what failed", () => {
-  const before = onMaeve({ _tag: "picked", narrator: "aula/aula" });
+  const before = onMaeve(viewer("aula/aula"));
   const picked = after(before, { type: "voice click", picked: "phonon/hugh" });
   const failed = reduce(picked.state, {
     type: "prepare failed",
     id: pickId(picked.state),
     message: "abc/voice.bin: HTTP 404",
   });
-  expect(failed.state.voices).toEqual(before.voices);
+  expect(failed.state.settings).toEqual(before.settings);
   expect(failed.state.picking).toBeNull();
   expect(failed.state.toast?.text).toBe("The voice Hugh did not load: abc/voice.bin: HTTP 404");
   expect(failed.effects).toEqual([
@@ -429,7 +501,7 @@ test("the result of an old pick changes nothing: a newer pick stops its download
     { type: "prepare failed", id: old, message: "cancelled" },
   ];
   for (const event of late) expect(reduce(second.state, event)).toEqual({ state: second.state, effects: [] });
-  expect(reduce(second.state, { type: "prepared", id }).state.voices.picked).toBe("phonon/elodie-rose");
+  expect(voiceChoice(reduce(second.state, { type: "prepared", id }).state).picked).toBe("phonon/elodie-rose");
 });
 
 test("Cancel during a pick stops it, and keeps the voice that played; its result then changes nothing", () => {
@@ -437,14 +509,14 @@ test("Cancel during a pick stops it, and keeps the voice that played; its result
   const id = pickId(picked.state);
   const cancelled = reduce(picked.state, { type: "cancel click" });
   expect(cancelled.state.picking).toBeNull();
-  expect(cancelled.state.voices.picked).toBeNull();
+  expect(voiceChoice(cancelled.state).picked).toBeNull();
   expect(cancelled.effects).toEqual([{ kind: "cancel load" }, { kind: "expect", voice: null }]);
   expect(reduce(cancelled.state, { type: "prepared", id }).state).toEqual(cancelled.state);
 });
 
 test("Cancel during the load of the recommended voice plays the video with aula-voice, and keeps no setting", () => {
   const { state, effects } = after(onMaeve(), { type: "cancel click" });
-  expect(state.voices.picked).toBe("aula/aula");
+  expect(voiceChoice(state).picked).toBe("aula/aula");
   expect(effects).toEqual([
     [
       { kind: "cancel load" },
@@ -457,67 +529,68 @@ test("Cancel during the load of the recommended voice plays the video with aula-
 });
 
 test("the banner shows a picked voice that is not the recommended voice, until the viewer answers for the video", () => {
-  const state = onMaeve({ _tag: "picked", narrator: "aula/aula" });
+  const state = onMaeve(viewer("aula/aula"));
   expect(banner(state)).toEqual({ recommended: "phonon/maeve", picked: "aula/aula" });
   // "Keep" hides it for this video, and keeps the setting as it is.
   const keep = reduce(state, { type: "keep click" });
   expect(banner(keep.state)).toBeNull();
   expect(keep.effects).toEqual([]);
-  expect(keep.state.voices).toEqual(state.voices);
+  expect(voiceChoice(keep.state)).toEqual(voiceChoice(state));
   // A reload (a new state) shows it again, and so does another video.
-  expect(banner(onMaeve({ _tag: "picked", narrator: "aula/aula" }))).not.toBeNull();
-  const other = reduce(keep.state, { type: "video", name: "another", recommended: "phonon/maeve" }).state;
+  expect(banner(onMaeve(viewer("aula/aula")))).not.toBeNull();
+  const other = reduce(keep.state, { type: "video", name: "another", theme: themeOf("phonon/maeve") }).state;
   expect(banner(other)).toEqual({ recommended: "phonon/maeve", picked: "aula/aula" });
 });
 
 test("'Use <recommended>' of the banner sets 'Use recommended', and the video plays the recommended voice", () => {
-  const state = after(start(), kept({ _tag: "picked", narrator: "phonon/hugh" }), {
+  const state = after(start(), kept(viewer("phonon/hugh")), {
     type: "video",
     name: "start-here",
-    recommended: "aula/aula",
+    theme: themeOf("aula/aula"),
   }).state;
   expect(banner(state)).toEqual({ recommended: "aula/aula", picked: "phonon/hugh" });
   const use = reduce(state, { type: "use recommended click" });
   expect(banner(use.state)).toBeNull();
-  expect(keptNarrator(use.state)).toEqual({ _tag: "recommended" });
+  expect(use.state.settings.narrator).toEqual(VIDEO);
   expect(use.effects).toEqual([
     { kind: "expect", voice: "aula/aula" },
     KEEP_NARRATOR,
     { kind: "use voice", choice: { picked: null, runnable: allVoices } },
   ]);
   // The next video has no banner: the setting is "Use recommended".
-  expect(banner(reduce(use.state, { type: "video", name: "next-steps", recommended: "aula/aula" }).state)).toBeNull();
+  expect(
+    banner(reduce(use.state, { type: "video", name: "next-steps", theme: themeOf("aula/aula") }).state),
+  ).toBeNull();
 });
 
 test("no banner for the recommended voice, for a project with none, or for a recommended voice that the page cannot run", () => {
-  expect(banner(onMaeve({ _tag: "picked", narrator: "phonon/maeve" }))).toBeNull();
+  expect(banner(onMaeve(viewer("phonon/maeve")))).toBeNull();
   expect(banner(onMaeve())).toBeNull();
-  const none = after(start(), kept({ _tag: "picked", narrator: "aula/aula" }), {
+  const none = after(start(), kept(viewer("aula/aula")), {
     type: "video",
     name: "x",
-    recommended: null,
+    theme: themeOf(null),
   });
   expect(banner(none.state)).toBeNull();
   const site = after(
     start(),
     {
       type: "kept",
-      captions: { on: true, size: "medium" },
-      captionWords: false,
-      speed: 1,
-      narrator: { _tag: "picked", narrator: "aula/aula" },
+      settings: { narrator: viewer("aula/aula"), captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
       runnable: ["aula/aula"],
     },
-    { type: "video", name: "voice-phonon", recommended: "phonon/maeve" },
+    { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
   );
   expect(banner(site.state)).toBeNull();
   // The setting and its key stay.
-  expect(site.state.voices.picked).toBe("aula/aula");
+  expect(voiceChoice(site.state).picked).toBe("aula/aula");
   expect(site.effects.flat()).toEqual([]);
 });
 
 test("a video with no recommended voice keeps the recommended voice of the build", () => {
-  expect(after(onMaeve(), { type: "video", name: "x", recommended: null }).state.recommended).toBe("phonon/maeve");
+  expect(after(onMaeve(), { type: "video", name: "x", theme: themeOf(null) }).state.videoValues.narrator).toBe(
+    "phonon/maeve",
+  );
 });
 
 test("a toast hides at the end of its time; the end of an older toast changes nothing", () => {
@@ -716,7 +789,7 @@ test("the shortcut keys: Space and K play or pause, Left and Right jump 10 s, F 
   }
   const keyed = playing().send({ type: "shortcut", key: "m", at: 0 }).send({ type: "shortcut", key: "c", at: 0 });
   expect(keyed.state.muted).toBe(true);
-  expect(keyed.state.captions.on).toBe(false);
+  expect(setting(keyed.state, "captions").on).toBe(false);
 });
 
 test("the shortcut keys do nothing before a video is chosen; F does nothing where the browser has no full screen", () => {

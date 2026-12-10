@@ -1,4 +1,5 @@
 import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
+import logo from "./pictures/logo.svg";
 
 // The pictures of the golden frames of #896: an SVG at its own size in the half-size frame of the
 // golden frames (4/3 units high: 40 pixels), and the same SVG that zooms to 4 times that size in
@@ -9,8 +10,8 @@ export default AulaChapter({
   metaphor: "a magnifying glass over a logo.",
   camera: "push-in",
   rows: () => {
-    const still = m.Image("pictures/logo.svg", { height: 4 / 3 }).shift(m.mul(m.LEFT, 4.6));
-    const zoomed = m.Image("pictures/logo.svg", { height: 4 / 3 }).shift(m.mul(m.RIGHT, 1.4));
+    const still = m.Image(logo, { height: 4 / 3 }).shift(m.mul(m.LEFT, 4.6));
+    const zoomed = m.Image(logo, { height: 4 / 3 }).shift(m.mul(m.RIGHT, 1.4));
 
     return [
       paragraph(),

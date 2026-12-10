@@ -3,7 +3,7 @@
 // a value that a theme does not have is an error at the call that takes it.
 import { expect, test } from "vitest";
 
-import { asset } from "./asset.ts";
+import { fileAsset } from "./asset.ts";
 import { AulaVideo, m, say } from "./index.ts";
 
 test("m.theme gives every field of every group", () => {
@@ -42,10 +42,10 @@ test("the last part that gives a field wins; a part leaves the other fields", ()
 });
 
 test("the font files add up, and for one family, weight and style the last file wins", () => {
-  const regular = { family: "Brand", path: asset("./brand.ttf") };
-  const bold = { family: "Brand", weight: 700, path: asset("./brand-bold.ttf") };
-  const italic = { family: "Brand", style: "italic" as const, path: asset("./brand-italic.ttf") };
-  const boldAgain = { family: "brand", weight: "BOLD", path: asset("./other-bold.ttf") };
+  const regular = { family: "Brand", file: fileAsset("brand.ttf") };
+  const bold = { family: "Brand", weight: 700, file: fileAsset("brand-bold.ttf") };
+  const italic = { family: "Brand", style: "italic" as const, file: fileAsset("brand-italic.ttf") };
+  const boldAgain = { family: "brand", weight: "BOLD", file: fileAsset("other-bold.ttf") };
   const merged = m.mergeTheme({ picture: { fonts: [regular, bold] } }, { picture: { fonts: [italic, boldAgain] } });
   expect(merged.picture?.fonts).toEqual([regular, italic, boldAgain]);
 });
@@ -71,8 +71,11 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => videoWith({ picture: { bodyFont: "" } })).toThrow("theme.picture.bodyFont must be the name of a font");
   expect(() => videoWith({ picture: { bodyWeight: "HEAVIEST" } })).toThrow("is not a Pango weight name");
   expect(() => videoWith({ picture: { card: "m.card" } })).toThrow("theme.picture.card must be a function");
-  expect(() => videoWith({ picture: { fonts: [{ family: "", path: "a.ttf" }] } })).toThrow(
+  expect(() => videoWith({ picture: { fonts: [{ family: "", file: fileAsset("a.ttf") }] } })).toThrow(
     "theme.picture.fonts[0]: family must be a name",
+  );
+  expect(() => videoWith({ picture: { fonts: [{ family: "A", path: "a.ttf" }] } })).toThrow(
+    "theme.picture.fonts[0].file: give an imported file, not undefined",
   );
   expect(() => videoWith({ narration: { lexicon: [] } })).toThrow("theme.narration.lexicon must be an object");
   expect(() => videoWith({ captions: { size: "huge" } })).toThrow(

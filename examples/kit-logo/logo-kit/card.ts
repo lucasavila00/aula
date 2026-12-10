@@ -1,13 +1,13 @@
-// A kit that ships its own files: the logo of its cards and a font. A path starts at the folder
-// of the file that has the call, so `asset("./brand/logo.svg")` is the file of this package, in
+// A kit that ships its own files: the logo of its cards and a font. An import starts at the folder
+// of the file that has it, so `import LOGO from "./brand/logo.svg"` is the file of this package, in
 // every project that uses the kit. The kit exports its part of a theme (`theme`); a project gives
 // its own logo with `makeCard({ logo })`.
-import { asset, m, type Asset, type FontFile } from "@beff/aula";
-
-const LOGO = asset("./brand/logo.svg");
+import { m, type Asset, type FontFile } from "@beff/aula";
+import LOGO from "./brand/logo.svg";
+import mono from "./fonts/NotoSansMono-Regular.ttf";
 
 /** The font of the kit: a file of this package. */
-const fonts: FontFile[] = [{ family: "Logo Mono", path: asset("./fonts/NotoSansMono-Regular.ttf") }];
+const fonts: FontFile[] = [{ family: "Logo Mono", file: mono }];
 
 /** The card of the kit: the logo under the title on the title card, and small in a corner of
  * each chapter card. `logo` replaces the logo of the kit. */

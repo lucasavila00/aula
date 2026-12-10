@@ -11,7 +11,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./vitest": "./src/vitest.ts"
+    "./vitest": "./src/vitest.ts",
+    "./vite": "./src/vite.ts"
   },
   "files": [
     "dist",
@@ -27,6 +28,10 @@
       "./vitest": {
         "types": "./dist/vitest.d.ts",
         "default": "./dist/vitest.js"
+      },
+      "./vite": {
+        "types": "./dist/vite.d.ts",
+        "default": "./dist/vite.js"
       }
     }
   },

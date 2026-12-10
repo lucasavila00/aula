@@ -12,8 +12,9 @@
 //   a file of each voice of the table (#934). The first request downloads the file from its host
 //   and checks its SHA-256, as the first narration does. The CLI's npm package has no copy.
 // - `GET /changes`: server-sent events, one `changed` event each time watched files change. The
-//   server watches the workspace folders, the bundled input folders (including kits), and the
-//   folders of the media files, and waits until no file changed for 0.1 seconds (reload.ts).
+//   server watches the workspace folders and the folders of the inputs of the bundle (the modules,
+//   the kits, and the imported files of the scenes), and waits until no file changed for 0.1
+//   seconds (reload.ts).
 // - Each answer has `Cache-Control: no-cache`, because the files change, and the headers of
 //   cross-origin isolation, which a static host cannot send.
 //
@@ -201,20 +202,10 @@ export async function serve(
     }
   };
   /** The files of the site (`siteFiles`), as `aula site <folder>` makes them, with the hosts of
-   * the page at the site's `aula-assets/`. It watches the folder of each media file. */
-  const make = async (): Promise<SiteFiles> => {
-    const files = await siteFiles(capabilities, options.root, await resolve(), {
-      base: null,
-      hosts: "site",
-      copyAssets: false,
-    });
-    for (const file of files.keys()) {
-      if (!file.startsWith("media/")) continue;
-      const disk = tree.diskPath(file.slice("media/".length));
-      if (disk !== null) watching.served(disk);
-    }
-    return files;
-  };
+   * the page at the site's `aula-assets/`. Its media files are inputs of the bundle: `resolve`
+   * watches them. */
+  const make = async (): Promise<SiteFiles> =>
+    siteFiles(capabilities, options.root, await resolve(), { base: null, hosts: "site", copyAssets: false });
   /** Prints why the files could not be made: each request until the next change gets the error
    * too (500). */
   const failed = (error: unknown): void => {

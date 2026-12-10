@@ -32,7 +32,8 @@ import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
-import { readSetting, SETTINGS, type SettingStore } from "./settings.ts";
+import { readSettings, type SettingStore } from "./settings.ts";
+import { setting, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type Effect, type List, next, start, type Workspace, type WorkspaceEvent } from "./workspace.ts";
@@ -148,10 +149,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // run is removed, and a toast says so.
   page.send({
     type: "kept",
-    captions: readSetting(services.settings, SETTINGS.captions),
-    captionWords: readSetting(services.settings, SETTINGS.captionWords).on,
-    speed: readSetting(services.settings, SETTINGS.speed).speed,
-    narrator: readSetting(services.settings, SETTINGS.narrator),
+    settings: readSettings(services.settings),
     runnable: services.voices,
   });
   const narrator = services.narrator(
@@ -163,7 +161,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       player.voice(load);
     },
   );
-  const built = buildClient(services.build(narrator, page.uiState.voices), current, (stage) => {
+  const built = buildClient(services.build(narrator, voiceChoice(page.uiState)), current, (stage) => {
     splash.engine(stage === "engine" ? "project" : "done");
   });
   // The build mixes the sound at the rate of the audio context (#1110): it gets the rate when the
@@ -186,7 +184,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
           changed: (now) => {
             voiceInUse = now.voice;
             page.playingVoice(now.voice);
-            page.send({ type: "video", name, recommended: now.recommended });
+            page.send({ type: "video", name, theme: now.theme });
             watching.changed(now);
           },
         });
@@ -202,7 +200,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     built.speed(speed);
   };
   // The kept speed, before the first video.
-  useSpeed(page.uiState.speed);
+  useSpeed(setting(page.uiState, "speed"));
   /** The errors after the first one, for the bug report; and the function that writes the report
    * of the error screen again. */
   const later: Crash[] = [];
@@ -251,7 +249,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
               tag,
               commit,
               url: document.URL,
-              voice: `${voiceInUse ?? "none yet"} (setting: ${page.uiState.voices.picked ?? "recommended"})`,
+              voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.uiState).picked ?? "recommended"})`,
               browser: services.browser,
               crash: first,
               later,

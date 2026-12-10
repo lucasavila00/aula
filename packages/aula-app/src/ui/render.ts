@@ -4,6 +4,8 @@
 
 import { NARRATORS, type Voice, voices } from "@beff/aula-core";
 
+import type { KeptCaptions } from "../parsers.ts";
+import type { SettingName, SettingValues } from "../settings.ts";
 import type { Writes } from "../writes.ts";
 import {
   banner,
@@ -18,6 +20,8 @@ import {
   MENU_KEYS,
   type MenuKey,
   type Panel,
+  type ResetId,
+  setting,
   type UiEvent,
   type UiState,
 } from "./state.ts";
@@ -64,7 +68,12 @@ export interface UiDom {
 }
 
 /** The name of the menu with each panel. */
-const PANEL_NAMES: Record<Panel, string> = { main: "Settings", captions: "Captions", speed: "Speed" };
+const PANEL_NAMES: Record<Panel, string> = {
+  main: "Settings",
+  captions: "Captions",
+  words: "Spoken word",
+  speed: "Speed",
+};
 
 /** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
@@ -82,7 +91,7 @@ export function uiDom(root: ParentNode): UiDom {
     const box = find(root, `.panel[data-list=${panel}]`, HTMLElement);
     return [panel, { panel: box, toggle: find(box, ".panel-toggle", HTMLButtonElement) }] as const;
   };
-  const panels: Panel[] = ["main", "captions", "speed"];
+  const panels: Panel[] = ["main", "captions", "words", "speed"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   return {
@@ -117,28 +126,61 @@ export function uiDom(root: ParentNode): UiDom {
   };
 }
 
-/** True or false when the item `item` is a radio item of the Captions or the Speed submenu, or the
- * "Mark the spoken word" item, and is checked in `state`; null for the other items. */
-const checked = ({ captions, captionWords, speed }: UiState, item: ItemId): boolean | null => {
-  if (item === "words") return captionWords;
+/** True or false when the item `item` is a radio item of the Captions, the Spoken word or the Speed
+ * submenu and is checked in `state`; null for the other items. */
+const checked = (state: UiState, item: ItemId): boolean | null => {
+  const captions = setting(state, "captions");
+  const speed = setting(state, "speed");
   if (item === "show:on") return captions.on;
   if (item === "show:off") return !captions.on;
   if (item.startsWith("size:")) return item === `size:${captions.size}`;
   if (item.startsWith("speed:")) return item === `speed:${speed}`;
+  if (item === "words:on") return setting(state, "captionWords");
+  if (item === "words:off") return !setting(state, "captionWords");
   return null;
 };
 
 /** The text of a speed: "1×", "1.25×". */
 const speedText = (speed: number): string => `${String(speed)}×`;
 
-/** Shows `value` in the row `row` of the main panel of the menu. The row is one line: a value that
- * is too long ends with "…" (app.css), so the full text is the name of the row and its tooltip:
- * "Narrator: Auto · aula-voice". */
-function rowValue(writes: Writes, row: HTMLElement, value: string): void {
-  const name = row.querySelector(".name")?.textContent ?? "";
+/** The text of the captions: "On · Medium" or "Off". */
+const captionsText = ({ on, size }: KeptCaptions): string =>
+  on ? `On · ${size.charAt(0).toUpperCase()}${size.slice(1)}` : "Off";
+
+/** The text of the value of each setting in the menu. */
+const TEXTS: { [K in SettingName]: (value: SettingValues[K]) => string } = {
+  narrator: (voice) => NARRATORS[voice].name,
+  captions: captionsText,
+  captionWords: (on) => (on ? "On" : "Off"),
+  speed: speedText,
+};
+
+/** The text of the value `value` of the setting `name`. */
+const valueText = <K extends SettingName>(name: K, value: SettingValues[K]): string => TEXTS[name](value);
+
+/** The text of the video's value of the setting `name`. */
+const videoText = (state: UiState, name: SettingName): string => valueText(name, state.videoValues[name]);
+
+/** The reset item of the submenu of each row that has one. */
+const RESETS: readonly (readonly [ResetId, "captions" | "captionWords" | "speed"])[] = [
+  ["reset:captions", "captions"],
+  ["reset:words", "captionWords"],
+  ["reset:speed", "speed"],
+];
+
+/** Shows the setting `name` in its row of the main panel of the menu (#1158): "Auto · <value>" for
+ * the video's value, else the viewer's value alone, with a mark (`data-choice="viewer"`,
+ * app.css). The row is one line: a value that is too long ends with "…" (app.css), so the full
+ * text is the name of the row and its tooltip: "Narrator: Auto · aula-voice". */
+function rowValue(writes: Writes, row: HTMLElement, state: UiState, name: SettingName): void {
+  const shown = valueText(name, setting(state, name));
+  const choice = state.settings[name]._tag;
+  const value = choice === "video" ? `Auto · ${shown}` : shown;
+  const label = row.querySelector(".name")?.textContent ?? "";
   writes.text(find(row, ".value", HTMLElement), value);
-  writes.attribute(row, "aria-label", `${name}: ${value}`);
-  writes.attribute(row, "title", `${name}: ${value}`);
+  writes.attribute(row, "data-choice", choice);
+  writes.attribute(row, "aria-label", `${label}: ${value}`);
+  writes.attribute(row, "title", `${label}: ${value}`);
 }
 
 /** The item of `dom`. */
@@ -236,9 +278,11 @@ function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typ
 
 /** Writes the DOM of `dom` from `state`: the dialog of the voices, the voice of the setting in it,
  * the banner and the toast; the settings button and the panel of the menu that shows
- * (the main panel while the menu is closed, so that the next open shows it), the Narrator row, the
- * captions button, the checked items of the Captions and Speed submenus, the value of the Captions
- * row ("On · Medium" or "Off") and of the Speed row ("1.5×"), the size of the caption line, the mute button and the volume slider. The menu
+ * (the main panel while the menu is closed, so that the next open shows it), the value of each row
+ * (the Narrator row, the Captions row "On · Medium" or "Off", the Speed row "1.5×"; "Auto · " first
+ * for the video's value), the "Use the video's value" items, the captions button, the checked items
+ * of the Captions and Speed submenus, the size of the caption line, the mute button and the volume
+ * slider. The menu
  * is always laid out: it opens and closes with its visibility (app.css), so the stage needs no
  * layout. */
 export function render(dom: UiDom, state: UiState, writes: Writes): void {
@@ -247,30 +291,30 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.settings, "aria-expanded", String(menu.open));
   writes.attribute(dom.menu, "aria-label", PANEL_NAMES[panel]);
   for (const [id, element] of dom.panels) writes.hidden(element, id !== panel);
-  // A page that runs one voice has no setting to show: the menu has no Narrator row. Its value is
-  // short, as the value of the Captions row: "Auto · <name>" for "Use recommended", else the name
-  // of the voice. The word "recommended" is in the dialog, where there is room for it.
-  const { picked, runnable } = state.voices;
+  // A page that runs one voice has no setting to show: the menu has no Narrator row. Its reset is
+  // "Use recommended" in the dialog of the voices, where there is room for the word.
+  const { runnable } = state;
   writes.hidden(item(dom, "narrator"), runnable.length < 2);
-  rowValue(
-    writes,
-    item(dom, "narrator"),
-    picked === null ? `Auto · ${NARRATORS[state.recommended].name}` : NARRATORS[picked].name,
-  );
-  const { on, size } = state.captions;
+  rowValue(writes, item(dom, "narrator"), state, "narrator");
+  rowValue(writes, item(dom, "captions"), state, "captions");
+  rowValue(writes, item(dom, "words"), state, "captionWords");
+  rowValue(writes, item(dom, "speed"), state, "speed");
+  // "Use the video's value (<value>)" of the Captions and the Speed submenus.
+  for (const [id, name] of RESETS) writes.text(item(dom, id), `Use the video's value (${videoText(state, name)})`);
+  const { on, size } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
   for (const [id, element] of dom.items) {
     const value = checked(state, id);
     if (value !== null) writes.attribute(element, "aria-checked", String(value));
   }
-  rowValue(writes, item(dom, "captions"), on ? `On · ${size.charAt(0).toUpperCase()}${size.slice(1)}` : "Off");
-  rowValue(writes, item(dom, "speed"), speedText(state.speed));
   writes.attribute(dom.captionLine, "data-size", size);
   writes.attribute(dom.mute, "aria-pressed", String(state.muted));
   writes.value(dom.volume, String(state.volume));
-  voiceRows(dom.voiceList, runnable, state.recommended);
+  voiceRows(dom.voiceList, runnable, state.videoValues.narrator);
+  const { narrator } = state.settings;
+  const current = narrator._tag === "video" ? "" : narrator.value;
   for (const row of dom.voiceList.querySelectorAll<HTMLElement>("[data-voice]"))
-    writes.attribute(row, "aria-current", row.dataset["voice"] === (picked ?? "") ? "true" : null);
+    writes.attribute(row, "aria-current", row.dataset["voice"] === current ? "true" : null);
   // The dialog is modal: the rest of the page is inert while it shows.
   if (state.dialog && !dom.dialog.open) dom.dialog.showModal();
   if (!state.dialog && dom.dialog.open) dom.dialog.close();

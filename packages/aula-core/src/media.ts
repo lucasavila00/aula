@@ -381,28 +381,3 @@ function probeWebm(bytes: Uint8Array): MediaInfo | string {
   const length = lengthOf(seconds);
   return typeof length === "string" ? length : { kind: "video", format: "webm", seconds: length };
 }
-
-// --- paths ----------------------------------------------------------------------------------
-
-/** The path `given` of a file of the project, from the folder `from` of the project (default: the
- * project folder), as a path from the video folder with no `.` and no `..`, or the problem with
- * it: a URL, an absolute path, or a path outside the video folder. */
-export function projectPath(given: string, from = ""): { path: string } | { problem: string } {
-  if (given.trim() === "") return { problem: "has an empty path" };
-  if (/^[a-z][a-z0-9+.-]*:/i.test(given)) {
-    return { problem: `is a URL (${JSON.stringify(given)}): aula plays files of the video folder` };
-  }
-  if (given.startsWith("/") || given.includes("\\")) {
-    return { problem: `is not a path from the video folder with "/" (${JSON.stringify(given)})` };
-  }
-  const parts: string[] = from.split("/").filter((part) => part !== "");
-  for (const part of given.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") {
-      if (parts.pop() === undefined) return { problem: `is outside the video folder (${JSON.stringify(given)})` };
-    } else {
-      parts.push(part);
-    }
-  }
-  return parts.length === 0 ? { problem: "has an empty path" } : { path: parts.join("/") };
-}

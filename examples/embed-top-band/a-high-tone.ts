@@ -1,4 +1,5 @@
 import { m, AulaChapter, embed, paragraph, say, show } from "@beff/aula";
+import tone from "./samples/tone-16k.wav";
 
 export default AulaChapter({
   id: "a-high-tone",
@@ -15,7 +16,7 @@ export default AulaChapter({
         s.play(m.FadeIn(square));
       }),
       say`A high tone plays now.`,
-      embed`the square stays while a high tone plays`("samples/tone-16k.wav"),
+      embed`the square stays while a high tone plays`(tone),
       say`The tone is over.`,
     ];
   },
