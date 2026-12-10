@@ -11,6 +11,7 @@ import {
   joinChapters,
   loadMusicBed,
   MUSIC_LIBRARY,
+  MUSIC_MIX,
   musicSpans,
   pickBed,
   stemSamples,
@@ -143,6 +144,35 @@ test("the music of a chapter is the same bytes on each run, and the last chapter
   expect(hash(a)).toBe(hash(b));
   expect(a.length).toBe(narration.endFrame + 2 * RATE);
   expect(loadMusicBed(stems).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
+});
+
+test("the mix of the bed is aula's mix by default, and another mix gives other music", () => {
+  const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
+  const timeline = { narration, waits: [], clips: [] };
+  const of = (bed: ReturnType<typeof loadMusicBed>): string => hash(bed.chapter(timeline, 1, 3));
+  const aula = of(loadMusicBed(stems));
+  expect(of(loadMusicBed(stems, MUSIC_MIX))).toBe(aula);
+  // The level of the bed: every sample 6 dB up.
+  const level = loadMusicBed(stems, { ...MUSIC_MIX, levelDb: MUSIC_MIX.levelDb + 6 }).chapter(timeline, 1, 3);
+  const base = loadMusicBed(stems).chapter(timeline, 1, 3);
+  const at = 3 * RATE;
+  expect((level[at] ?? 0) / (base[at] ?? 1)).toBeCloseTo(10 ** (6 / 20), 5);
+  // The duck of one instrument, and each time of the duck.
+  for (const mix of [
+    { ...MUSIC_MIX, ducksDb: { ...MUSIC_MIX.ducksDb, piano: -20 } },
+    { ...MUSIC_MIX, holdSeconds: 1 },
+    { ...MUSIC_MIX, releaseDelaySeconds: 2 },
+    { ...MUSIC_MIX, duckReleaseSeconds: 1 },
+  ])
+    expect({ mix, music: of(loadMusicBed(stems, mix)) }).not.toEqual({ mix, music: aula });
+  // The card duck and the lead: under the heading, and before the speech after it, when the pause
+  // after the heading does not join them.
+  const alone = { ...MUSIC_MIX, holdSeconds: 1 };
+  for (const mix of [
+    { ...alone, cardDuckDb: -1 },
+    { ...alone, duckLeadSeconds: 0.25 },
+  ])
+    expect({ mix, music: of(loadMusicBed(stems, mix)) }).not.toEqual({ mix, music: of(loadMusicBed(stems, alone)) });
 });
 
 test("the heading joins its paragraph, and the music goes up only in a long pause", () => {

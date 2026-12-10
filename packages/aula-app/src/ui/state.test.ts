@@ -1,4 +1,5 @@
 import { voices as allVoices } from "@beff/aula-core";
+import { MUSIC_MIX } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
 import type { Voice } from "@beff/aula-core";
@@ -19,6 +20,7 @@ import {
   TOAST_MS,
   TURN_MS,
   TURN_TEXT,
+  tuning,
   type UiEvent,
   type UiState,
   voiceChoice,
@@ -53,7 +55,7 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
 const twoVoices = (): UiState =>
   reduce(start(), {
     type: "kept",
-    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO },
     runnable: ["aula/aula", "phonon/hugh"],
   }).state;
 
@@ -61,14 +63,20 @@ const twoVoices = (): UiState =>
  * narrator `narrator` and the speed `speed`. */
 const kept = (narrator: Choice<Voice> = VIDEO, speed: Choice<Speed> = VIDEO): UiEvent => ({
   type: "kept",
-  settings: { narrator, captions: VIDEO, captionWords: VIDEO, speed },
+  settings: { narrator, captions: VIDEO, captionWords: VIDEO, speed, pauses: VIDEO, mix: VIDEO },
   runnable: allVoices,
 });
 
 /** The fields of the theme of a video that recommends `narrator`, with the default captions; null
  * for a video that the build has not loaded. */
 const themeOf = (narrator: Voice | null): VideoTheme | null =>
-  narrator === null ? null : { narrator, captions: { on: true, size: "medium" } };
+  narrator === null
+    ? null
+    : {
+        narrator,
+        captions: { on: true, size: "medium" },
+        pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+      };
 
 /** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
  * narrator `narrator`. */
@@ -90,8 +98,15 @@ const fail = (state: UiState): UiState => {
 test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1, aula-voice), the sound on at full volume, no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
   expect(start()).toEqual({
     menu: { open: false },
-    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
-    videoValues: { narrator: "aula/aula", captions: { on: true, size: "medium" }, captionWords: false, speed: 1 },
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO },
+    videoValues: {
+      narrator: "aula/aula",
+      captions: { on: true, size: "medium" },
+      captionWords: false,
+      speed: 1,
+      pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+      mix: MUSIC_MIX,
+    },
     muted: false,
     volume: 1,
     runnable: [],
@@ -202,9 +217,15 @@ test("the keyboard alone opens the menu, turns the captions off there and closes
 
 test("items: none while the menu is closed; the rows of the main panel, with Narrator only for 2 voices or more; the submenu", () => {
   expect(items(start())).toEqual([]);
-  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual(["captions", "words", "speed"]);
+  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual([
+    "captions",
+    "words",
+    "speed",
+    "pauses",
+    "mix",
+  ]);
   const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual(["narrator", "captions", "words", "speed"]);
+  expect(items(open)).toEqual(["narrator", "captions", "words", "speed", "pauses", "mix"]);
   expect(items(reduce(open, { type: "menu click", item: "words" }).state)).toEqual([
     "back:words",
     "reset:words",
@@ -229,6 +250,26 @@ test("items: none while the menu is closed; the rows of the main panel, with Nar
     "speed:1.75",
     "speed:2",
   ]);
+  expect(items(reduce(open, { type: "menu click", item: "pauses" }).state)).toEqual([
+    "back:pauses",
+    "reset:pauses",
+    "pause:paragraph",
+    "pause:sentence",
+  ]);
+  expect(items(reduce(open, { type: "menu click", item: "mix" }).state)).toEqual([
+    "back:mix",
+    "reset:mix",
+    "mix:level",
+    "mix:pulse",
+    "mix:piano",
+    "mix:pad",
+    "mix:bass",
+    "mix:card",
+    "mix:hold",
+    "mix:lead",
+    "mix:delay",
+    "mix:release",
+  ]);
 });
 
 test("the settings button: a click opens the menu on its first row, Down on its first row, Up on its last row; a click closes it", () => {
@@ -238,7 +279,7 @@ test("the settings button: a click opens the menu on its first row, Down on its 
     effects: focus("narrator"),
   });
   expect(reduce(state, { type: "settings key", key: "ArrowDown" }).effects).toEqual(focus("narrator"));
-  expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("speed"));
+  expect(reduce(state, { type: "settings key", key: "ArrowUp" }).effects).toEqual(focus("mix"));
   const open = reduce(state, { type: "settings click" }).state;
   expect(reduce(open, { type: "settings click" })).toEqual({ state, effects: focus("settings") });
 });
@@ -248,8 +289,9 @@ test("Up, Down, Home and End move the focus in the panel that shows; Up and Down
   expect(reduce(main, key("ArrowDown", "narrator")).effects).toEqual(focus("captions"));
   expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("words"));
   expect(reduce(main, key("ArrowDown", "words")).effects).toEqual(focus("speed"));
-  expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("narrator"));
-  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("speed"));
+  expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("pauses"));
+  expect(reduce(main, key("ArrowDown", "mix")).effects).toEqual(focus("narrator"));
+  expect(reduce(main, key("ArrowUp", "narrator")).effects).toEqual(focus("mix"));
   expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("narrator"));
   const sub = reduce(main, { type: "menu click", item: "captions" }).state;
   expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back:captions"));
@@ -298,7 +340,11 @@ test("the Speed row: Right and a click open its submenu on the checked speed; a 
 });
 
 test("each setting with no kept key is the video's value: the captions of the theme of the video, the speed 1", () => {
-  const theme: VideoTheme = { narrator: "phonon/maeve", captions: { on: false, size: "large" } };
+  const theme: VideoTheme = {
+    narrator: "phonon/maeve",
+    captions: { on: false, size: "large" },
+    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+  };
   const { state, effects } = after(start(), kept(), { type: "video", name: "quiet", theme });
   expect(effects).toEqual([[], []]);
   expect(setting(state, "captions")).toEqual({ on: false, size: "large" });
@@ -317,7 +363,11 @@ test("each setting with no kept key is the video's value: the captions of the th
 });
 
 test("'Use the video's value' of the Captions and the Speed submenus sets the video's value, and keeps it (its key goes)", () => {
-  const theme: VideoTheme = { narrator: "aula/aula", captions: { on: false, size: "small" } };
+  const theme: VideoTheme = {
+    narrator: "aula/aula",
+    captions: { on: false, size: "small" },
+    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+  };
   const state = after(
     start(),
     kept(VIDEO, viewer(2)),
@@ -387,6 +437,8 @@ test("the kept settings are the state, with no effect: the app read them from th
       captions: viewer({ on: false, size: "small" }),
       captionWords: viewer(true),
       speed: VIDEO,
+      pauses: VIDEO,
+      mix: VIDEO,
     },
     runnable: allVoices,
   });
@@ -402,7 +454,14 @@ test("the kept settings are the state, with no effect: the app read them from th
 test("a kept voice that the page cannot run: the setting is 'Use recommended', its key goes, and a toast says so", () => {
   const { state, effects } = after(start(), {
     type: "kept",
-    settings: { narrator: viewer("phonon/hugh"), captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
+    settings: {
+      narrator: viewer("phonon/hugh"),
+      captions: VIDEO,
+      captionWords: VIDEO,
+      speed: VIDEO,
+      pauses: VIDEO,
+      mix: VIDEO,
+    },
     runnable: ["aula/aula"],
   });
   expect(voiceChoice(state)).toEqual({ picked: null, runnable: ["aula/aula"] });
@@ -576,7 +635,14 @@ test("no banner for the recommended voice, for a project with none, or for a rec
     start(),
     {
       type: "kept",
-      settings: { narrator: viewer("aula/aula"), captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
+      settings: {
+        narrator: viewer("aula/aula"),
+        captions: VIDEO,
+        captionWords: VIDEO,
+        speed: VIDEO,
+        pauses: VIDEO,
+        mix: VIDEO,
+      },
       runnable: ["aula/aula"],
     },
     { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
@@ -824,4 +890,48 @@ test("full screen with no turn of the screen: a toast says to turn the device, f
   expect(state.toast?.text).toBe(TURN_TEXT);
   const id = state.toast?.id ?? 0;
   expect(reduce(state, { type: "toast expired", id }).state.toast).toBeNull();
+});
+
+test("the Pauses and the Music rows open their submenus on their first field; a field change keeps the viewer's value, and the build makes the video again with it", () => {
+  const theme: VideoTheme = {
+    narrator: "aula/aula",
+    captions: { on: true, size: "medium" },
+    pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
+  };
+  const main = after(start(), kept(), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
+  // The video's pauses go to the build as null: the build uses the pauses of each video's theme.
+  expect(tuning(main)).toEqual({ pauses: null, mix: MUSIC_MIX });
+  expect(reduce(main, key("ArrowRight", "pauses")).effects).toEqual(focus("pause:paragraph"));
+  expect(reduce(main, { type: "menu click", item: "mix" }).effects).toEqual(focus("mix:level"));
+  const pauses = reduce(main, { type: "menu click", item: "pauses" }).state;
+  // A click in a field changes nothing; its change does.
+  expect(reduce(pauses, { type: "menu click", item: "pause:sentence" })).toEqual({ state: pauses, effects: [] });
+  const changed = reduce(pauses, { type: "field change", field: "pause:sentence", value: 0.25 });
+  expect(changed.effects).toEqual([{ kind: "keep", setting: "pauses" }, { kind: "tune" }]);
+  expect(changed.state.settings.pauses).toEqual(viewer({ paragraphPauseSeconds: 3, sentencePauseSeconds: 0.25 }));
+  expect(tuning(changed.state)).toEqual({
+    pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.25 },
+    mix: MUSIC_MIX,
+  });
+  // The duck of one instrument, in the mix.
+  const ducked = reduce(changed.state, { type: "field change", field: "mix:piano", value: -20 });
+  expect(ducked.effects).toEqual([{ kind: "keep", setting: "mix" }, { kind: "tune" }]);
+  expect(setting(ducked.state, "mix")).toEqual({ ...MUSIC_MIX, ducksDb: { ...MUSIC_MIX.ducksDb, piano: -20 } });
+  // A value that is not a number, or a pause or a time under 0, changes nothing. A level under 0
+  // dB is a level.
+  for (const [field, value] of [
+    ["pause:paragraph", Number.NaN],
+    ["pause:paragraph", -1],
+    ["mix:hold", -0.5],
+  ] as const)
+    expect(reduce(ducked.state, { type: "field change", field, value })).toEqual({ state: ducked.state, effects: [] });
+  expect(
+    setting(reduce(ducked.state, { type: "field change", field: "mix:level", value: -30 }).state, "mix").levelDb,
+  ).toBe(-30);
+  // The reset: the video's value, its key goes, and the build makes the video again.
+  const reset = reduce(ducked.state, { type: "menu click", item: "reset:pauses" });
+  expect(reset.effects).toEqual([{ kind: "keep", setting: "pauses" }, { kind: "tune" }]);
+  expect(setting(reset.state, "pauses")).toEqual(theme.pauses);
+  expect(tuning(reset.state).pauses).toBeNull();
+  expect(setting(reduce(reset.state, { type: "menu click", item: "reset:mix" }).state, "mix")).toEqual(MUSIC_MIX);
 });

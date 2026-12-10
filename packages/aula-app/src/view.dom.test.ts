@@ -25,6 +25,7 @@ const outside: Outside = {
   expect: noVoice,
   useVoice: noVoice,
   useSpeed: noVoice,
+  useTuning: noVoice,
 };
 
 let page: Page;

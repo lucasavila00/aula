@@ -3,6 +3,8 @@
 // write that changes nothing costs nothing. It writes ARIA with `setAttribute`.
 
 import { NARRATORS, type Voice, voices } from "@beff/aula-core";
+import type { MusicMix } from "@beff/aula-narration";
+import type { Pauses } from "@beff/aula-video";
 
 import type { KeptCaptions } from "../parsers.ts";
 import type { SettingName, SettingValues } from "../settings.ts";
@@ -10,9 +12,11 @@ import type { Writes } from "../writes.ts";
 import {
   banner,
   controlsShown,
+  fieldValue,
   type Input,
   isShortcut,
   type ItemId,
+  isField,
   isItem,
   ITEMS,
   JUMP,
@@ -73,6 +77,8 @@ const PANEL_NAMES: Record<Panel, string> = {
   captions: "Captions",
   words: "Spoken word",
   speed: "Speed",
+  pauses: "Pauses",
+  mix: "Music",
 };
 
 /** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
@@ -91,7 +97,7 @@ export function uiDom(root: ParentNode): UiDom {
     const box = find(root, `.panel[data-list=${panel}]`, HTMLElement);
     return [panel, { panel: box, toggle: find(box, ".panel-toggle", HTMLButtonElement) }] as const;
   };
-  const panels: Panel[] = ["main", "captions", "words", "speed"];
+  const panels: Panel[] = ["main", "captions", "words", "speed", "pauses", "mix"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   return {
@@ -147,12 +153,21 @@ const speedText = (speed: number): string => `${String(speed)}×`;
 const captionsText = ({ on, size }: KeptCaptions): string =>
   on ? `On · ${size.charAt(0).toUpperCase()}${size.slice(1)}` : "Off";
 
+/** The text of the pauses: "2 s · 1 s" (between paragraphs, then between sentences). */
+const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): string =>
+  `${String(paragraphPauseSeconds)} s · ${String(sentencePauseSeconds)} s`;
+
+/** The text of the mix: its level, "Level -12.6 dB". */
+const mixText = ({ levelDb }: MusicMix): string => `Level ${String(levelDb)} dB`;
+
 /** The text of the value of each setting in the menu. */
 const TEXTS: { [K in SettingName]: (value: SettingValues[K]) => string } = {
   narrator: (voice) => NARRATORS[voice].name,
   captions: captionsText,
   captionWords: (on) => (on ? "On" : "Off"),
   speed: speedText,
+  pauses: pausesText,
+  mix: mixText,
 };
 
 /** The text of the value `value` of the setting `name`. */
@@ -162,10 +177,12 @@ const valueText = <K extends SettingName>(name: K, value: SettingValues[K]): str
 const videoText = (state: UiState, name: SettingName): string => valueText(name, state.videoValues[name]);
 
 /** The reset item of the submenu of each row that has one. */
-const RESETS: readonly (readonly [ResetId, "captions" | "captionWords" | "speed"])[] = [
+const RESETS: readonly (readonly [ResetId, "captions" | "captionWords" | "speed" | "pauses" | "mix"])[] = [
   ["reset:captions", "captions"],
   ["reset:words", "captionWords"],
   ["reset:speed", "speed"],
+  ["reset:pauses", "pauses"],
+  ["reset:mix", "mix"],
 ];
 
 /** Shows the setting `name` in its row of the main panel of the menu (#1158): "Auto · <value>" for
@@ -299,7 +316,17 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   rowValue(writes, item(dom, "captions"), state, "captions");
   rowValue(writes, item(dom, "words"), state, "captionWords");
   rowValue(writes, item(dom, "speed"), state, "speed");
-  // "Use the video's value (<value>)" of the Captions and the Speed submenus.
+  rowValue(writes, item(dom, "pauses"), state, "pauses");
+  rowValue(writes, item(dom, "mix"), state, "mix");
+  // The number of each field of the Pauses and the Music submenus. A field with the focus is the
+  // viewer's while they type: its change sets it (`field change`).
+  for (const id of ITEMS) {
+    if (!isField(id)) continue;
+    const field = item(dom, id);
+    if (field instanceof HTMLInputElement && field !== field.ownerDocument.activeElement)
+      writes.value(field, String(fieldValue(state, id)));
+  }
+  // "Use the video's value (<value>)" of the submenus.
   for (const [id, name] of RESETS) writes.text(item(dom, id), `Use the video's value (${videoText(state, name)})`);
   const { on, size } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
@@ -401,9 +428,24 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
   dom.menu.addEventListener("keydown", (event) => {
     const { key } = event;
     if (!isMenuKey(key)) return;
+    // In a number field, Left, Right, Home and End move in its text.
+    if (
+      event.target instanceof HTMLInputElement &&
+      key !== "ArrowUp" &&
+      key !== "ArrowDown" &&
+      key !== "Escape" &&
+      key !== "Tab"
+    )
+      return;
     if (key !== "Tab") event.preventDefault();
     const focused = document.activeElement;
     send({ type: "menu key", key, at: focused && dom.menu.contains(focused) ? itemOf(focused) : null });
+  });
+  // A number field: its number when the viewer leaves it or presses Enter.
+  dom.menu.addEventListener("change", (event) => {
+    const id = itemOf(event.target instanceof HTMLInputElement ? event.target : null);
+    if (id === null || !isField(id) || !(event.target instanceof HTMLInputElement)) return;
+    send({ type: "field change", field: id, value: event.target.valueAsNumber });
   });
   document.addEventListener("click", (event) => {
     if (event.target instanceof Node && !dom.menu.contains(event.target) && !dom.settings.contains(event.target))

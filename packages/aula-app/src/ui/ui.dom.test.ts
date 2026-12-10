@@ -1,4 +1,5 @@
 import { type Voice, voices as allVoices } from "@beff/aula-core";
+import { MUSIC_MIX } from "@beff/aula-narration";
 import type { VoiceChoice } from "@beff/aula-video";
 import { beforeEach, expect, test } from "vitest";
 
@@ -27,7 +28,11 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
 };
 
 /** The fields of the theme of a video that recommends `narrator`, with the default captions. */
-const themeOf = (narrator: Voice): VideoTheme => ({ narrator, captions: { on: true, size: "medium" } });
+const themeOf = (narrator: Voice): VideoTheme => ({
+  narrator,
+  captions: { on: true, size: "medium" },
+  pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+});
 
 /** A download of the files of a voice that the test ends: `done` or `fail`. */
 interface Download {
@@ -73,6 +78,9 @@ const fakeEdge = (settings: SettingStore) => {
     },
     useSpeed: (speed) => {
       calls.push(`speed ${String(speed)}`);
+    },
+    useTuning: (tuning) => {
+      calls.push(`tune ${JSON.stringify(tuning)}`);
     },
   };
   return { outside, calls, downloads, timers, levels, screen, clock, player, window };
@@ -184,7 +192,15 @@ test("a click on the captions button keeps the viewer's value, even the video's 
 test("the captions with no key are the video's value: the captions of its theme, on the caption line too", () => {
   const store = memory();
   const ui = open(fakeEdge(store));
-  ui.send({ type: "video", name: "quiet", theme: { narrator: "aula/aula", captions: { on: false, size: "large" } } });
+  ui.send({
+    type: "video",
+    name: "quiet",
+    theme: {
+      narrator: "aula/aula",
+      captions: { on: false, size: "large" },
+      pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    },
+  });
   expect(rowValue()).toBe("Auto · Off");
   expect(button().getAttribute("aria-pressed")).toBe("false");
   expect(document.body.querySelector(".stage .caption")?.getAttribute("data-size")).toBe("large");
@@ -195,7 +211,11 @@ test("the captions with no key are the video's value: the captions of its theme,
   again.send({
     type: "video",
     name: "quiet",
-    theme: { narrator: "aula/aula", captions: { on: false, size: "large" } },
+    theme: {
+      narrator: "aula/aula",
+      captions: { on: false, size: "large" },
+      pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    },
   });
   expect(setting(again.state, "captions")).toEqual({ on: true, size: "large" });
   menuItem("captions").click();
@@ -519,7 +539,9 @@ test("Left goes back to the Captions row; Up on the settings button opens the me
   const ui = open(fakeEdge(memory()));
   settingsButton().focus();
   press("ArrowUp");
-  expect(focused()).toBe("speed");
+  expect(focused()).toBe("mix");
+  press("ArrowUp");
+  press("ArrowUp");
   press("ArrowUp");
   expect(focused()).toBe("words");
   press("ArrowUp");
@@ -658,4 +680,69 @@ test("full screen on a phone held upright: the page asks for landscape, and a to
   await settled();
   expect(locks).toEqual(["landscape"]);
   expect(toast()).toBe("");
+});
+
+test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value and makes the video again; the reset removes its key", () => {
+  const store = memory();
+  const fake = fakeEdge(store);
+  const ui = open(fake);
+  ui.send({
+    type: "video",
+    name: "slow",
+    theme: { ...themeOf("aula/aula"), pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 } },
+  });
+  const row = menuItem("pauses");
+  expect(row.querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
+  expect(row.getAttribute("data-choice")).toBe("video");
+  settingsButton().click();
+  row.click();
+  expect(focused()).toBe("pause:paragraph");
+  const field = menuItem("pause:sentence");
+  if (!(field instanceof HTMLInputElement)) throw new Error("the sentence pause is not an input");
+  expect(field.value).toBe("0.5");
+  expect(menuItem("reset:pauses").textContent).toBe("Use the video's value (3 s · 0.5 s)");
+  field.value = "0.25";
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(row.querySelector(".value")?.textContent).toBe("3 s · 0.25 s");
+  expect(row.getAttribute("data-choice")).toBe("viewer");
+  expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":3,"sentencePauseSeconds":0.25}');
+  expect(fake.calls.at(-1)).toBe(
+    `tune ${JSON.stringify({ pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.25 }, mix: MUSIC_MIX })}`,
+  );
+  // A pause under 0 changes nothing: the field shows the pause again when it loses the focus.
+  field.value = "-1";
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":3,"sentencePauseSeconds":0.25}');
+  menuItem("reset:pauses").click();
+  expect(field.value).toBe("0.5");
+  expect(row.querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
+  expect(store.getItem(SETTINGS.pauses.key)).toBeNull();
+  expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix: MUSIC_MIX })}`);
+});
+
+test("the Music row: a typed duck keeps the viewer's mix, and a new page reads it; the reset removes its key", () => {
+  const store = memory();
+  const fake = fakeEdge(store);
+  open(fake);
+  const row = menuItem("mix");
+  expect(row.querySelector(".value")?.textContent).toBe("Auto · Level -12.6 dB");
+  settingsButton().click();
+  row.click();
+  const level = menuItem("mix:level");
+  const bass = menuItem("mix:bass");
+  if (!(level instanceof HTMLInputElement) || !(bass instanceof HTMLInputElement)) throw new Error("no input");
+  expect([level.value, bass.value]).toEqual(["-12.6", "-6"]);
+  bass.value = "-9";
+  bass.dispatchEvent(new Event("change", { bubbles: true }));
+  const mix = { ...MUSIC_MIX, ducksDb: { ...MUSIC_MIX.ducksDb, bass: -9 } };
+  expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix })}`);
+  expect(row.getAttribute("data-choice")).toBe("viewer");
+  const again = open(fakeEdge(store));
+  expect(setting(again.state, "mix")).toEqual(mix);
+  settingsButton().click();
+  menuItem("mix").click();
+  expect(menuItem("mix:bass")).toHaveProperty("value", "-9");
+  menuItem("reset:mix").click();
+  expect(store.getItem(SETTINGS.mix.key)).toBeNull();
+  expect(menuItem("mix").querySelector(".value")?.textContent).toBe("Auto · Level -12.6 dB");
 });

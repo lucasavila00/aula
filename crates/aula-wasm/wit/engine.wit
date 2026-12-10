@@ -989,12 +989,17 @@ interface music {
   /// The timeline of one chapter: its rate, its samples with the waits, whether it is the
   /// first or the last chapter of the video, and its spans.
   record music-chapter { sample-rate: f64, length: u32, first: bool, last: bool, spans: list<music-span> }
+  /// The mix of a bed (#1115): the level of every stem in decibels, the duck of every stem under a
+  /// card with no speech near it in decibels, and the times of the duck in seconds: the shortest
+  /// pause in which the duck ends (`hold`), the start before the speech (`duck-lead`), the full
+  /// duck after the speech (`release-delay`) and the end (`duck-release`).
+  record bed-mix { level-db: f64, card-duck-db: f64, hold-seconds: f64, duck-lead-seconds: f64, release-delay-seconds: f64, duck-release-seconds: f64 }
 
   /// The stems of one bed.
   resource music-bed {
-    /// A bed of `stems` at `sample-rate`. An error when there is no stem, when a stem is empty,
-    /// or when the loops have different lengths.
-    load: static func(stems: list<music-stem>, sample-rate: f64) -> result<music-bed, diagnostic>;
+    /// A bed of `stems` at `sample-rate`, with the mix `mix`. An error when there is no stem, when
+    /// a stem is empty, or when the loops have different lengths.
+    load: static func(stems: list<music-stem>, sample-rate: f64, mix: bed-mix) -> result<music-bed, diagnostic>;
     /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
     /// the next chapter) when it is not the last chapter.
     chapter: func(chapter: music-chapter) -> result<list<f32>, diagnostic>;

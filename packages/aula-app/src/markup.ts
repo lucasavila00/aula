@@ -10,7 +10,8 @@
 // which is empty when nothing loads, with the "Cancel" of the load of a voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons)
-// with the settings menu and its panels (#987), the dialog of the voices that the Narrator row
+// with the settings menu and its panels (#987; the Pauses and the Music panels have number fields,
+// #1115), the dialog of the voices that the Narrator row
 // opens, and the "Next" button at the end of a video.
 
 export const MARKUP = `
@@ -89,6 +90,12 @@ export const MARKUP = `
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="speed" data-item="speed">
                   <span class="name">Speed</span><span class="value">Auto · 1×</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="pauses" data-item="pauses">
+                  <span class="name">Pauses</span><span class="value">Auto · 2 s · 1 s</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="mix" data-item="mix">
+                  <span class="name">Music</span><span class="value">Auto · Level -12.6 dB</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
               </div>
               <div class="panel" data-panel="captions" hidden>
                 <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:captions" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
@@ -122,6 +129,36 @@ export const MARKUP = `
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="speed:1.5">1.5×</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="speed:1.75">1.75×</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="speed:2">2×</button>
+                </div>
+              </div>
+              <div class="panel" data-panel="pauses" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:pauses" aria-label="Back: Pauses"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Pauses</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:pauses">Use the video's value (2 s · 1 s)</button>
+                <div role="group" aria-label="Pauses">
+                  <label class="field"><span class="name">Between paragraphs (s)</span><input type="number" tabindex="-1" data-item="pause:paragraph" min="0" step="0.1" /></label>
+                  <label class="field"><span class="name">Between sentences (s)</span><input type="number" tabindex="-1" data-item="pause:sentence" min="0" step="0.1" /></label>
+                </div>
+              </div>
+              <div class="panel" data-panel="mix" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:mix" aria-label="Back: Music"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Music</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:mix">Use the video's value (Level -12.6 dB)</button>
+                <div role="group" aria-label="Level">
+                  <label class="field"><span class="name">Level (dB)</span><input type="number" tabindex="-1" data-item="mix:level" step="0.1" /></label>
+                </div>
+                <div role="group" aria-label="Duck under speech">
+                  <span class="settings-group" aria-hidden="true">Duck under speech</span>
+                  <label class="field"><span class="name">Pulse (dB)</span><input type="number" tabindex="-1" data-item="mix:pulse" step="0.1" /></label>
+                  <label class="field"><span class="name">Piano (dB)</span><input type="number" tabindex="-1" data-item="mix:piano" step="0.1" /></label>
+                  <label class="field"><span class="name">Pad (dB)</span><input type="number" tabindex="-1" data-item="mix:pad" step="0.1" /></label>
+                  <label class="field"><span class="name">Bass (dB)</span><input type="number" tabindex="-1" data-item="mix:bass" step="0.1" /></label>
+                  <label class="field"><span class="name">Title card (dB)</span><input type="number" tabindex="-1" data-item="mix:card" step="0.1" /></label>
+                </div>
+                <div role="group" aria-label="Duck times">
+                  <span class="settings-group" aria-hidden="true">Duck times</span>
+                  <label class="field"><span class="name">Hold (s)</span><input type="number" tabindex="-1" data-item="mix:hold" min="0" step="0.1" /></label>
+                  <label class="field"><span class="name">Lead (s)</span><input type="number" tabindex="-1" data-item="mix:lead" min="0" step="0.1" /></label>
+                  <label class="field"><span class="name">Release delay (s)</span><input type="number" tabindex="-1" data-item="mix:delay" min="0" step="0.1" /></label>
+                  <label class="field"><span class="name">Release (s)</span><input type="number" tabindex="-1" data-item="mix:release" min="0" step="0.1" /></label>
                 </div>
               </div>
             </div>

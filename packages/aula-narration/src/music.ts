@@ -26,17 +26,48 @@ import { placeCues } from "./script.ts";
 /** A file of the stem library: its name in the release, its size and its SHA-256. */
 export type StemFile = AssetFile;
 
-/** One instrument of the library: its takes, its level in decibels (`gainDb`), and its duck
- * under speech and clips in decibels (`duckDb`). These are aula's values, not the values of the
- * release's manifest. The engine adds the same `LEVEL` to every stem, and makes the ramps
- * (crates/aula-engine/src/music.rs). The instruments in the voice band (pulse, piano) are lower
- * and go down more than the bass. */
+/** The name of an instrument of the library. */
+export type InstrumentName = "pulse" | "piano" | "pad" | "bass";
+
+/** One instrument of the library: its takes, and its level in decibels (`gainDb`). This is aula's
+ * value, not the value of the release's manifest. Its duck is in the mix (`MusicMix`). */
 export interface Instrument {
-  name: string;
+  name: InstrumentName;
   gainDb: number;
-  duckDb: number;
   takes: readonly StemFile[];
 }
+
+/** The mix of a bed (#1115): the level of every stem, added to the gain of its instrument
+ * (`levelDb`), the duck of each instrument under speech and clips (`ducksDb`), the duck of every
+ * stem under a card with no speech near it (`cardDuckDb`), all in decibels, and the times of the
+ * duck in seconds: the shortest pause between two spans in which the duck ends (`holdSeconds`),
+ * the start before the speech (`duckLeadSeconds`), the full duck after it
+ * (`releaseDelaySeconds`), and the end (`duckReleaseSeconds`). The engine makes the ramps
+ * (crates/aula-engine/src/music.rs). */
+export interface MusicMix {
+  levelDb: number;
+  ducksDb: Record<InstrumentName, number>;
+  cardDuckDb: number;
+  holdSeconds: number;
+  duckLeadSeconds: number;
+  releaseDelaySeconds: number;
+  duckReleaseSeconds: number;
+}
+
+/** aula's mix: the mix of every video. The values of the engine are the same (`Mix::DEFAULT`).
+ * The instruments in the voice band (pulse, piano) go down more than the bass. Since #1009
+ * aula-voice speaks each sentence in its own calls, and its speech is about 0.4 LU louder: the
+ * bed is 0.4 dB louder too (−12.6 dB), so it stays the same number of LU under the narration. The
+ * player's settings can change the mix while a person watches (#1115). */
+export const MUSIC_MIX: MusicMix = {
+  levelDb: -12.6,
+  ducksDb: { pulse: -14, piano: -12, pad: -11, bass: -6 },
+  cardDuckDb: -6,
+  holdSeconds: 4,
+  duckLeadSeconds: 1,
+  releaseDelaySeconds: 0.5,
+  duckReleaseSeconds: 5,
+};
 
 /** The release of aula-ost with the stems: the source of the host's copies. */
 export const MUSIC_RELEASE = "v0.1.0";
@@ -58,7 +89,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "pulse",
       gainDb: -14,
-      duckDb: -14,
       takes: [
         {
           path: "pulse-0.wav",
@@ -85,7 +115,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "piano",
       gainDb: -9,
-      duckDb: -12,
       takes: [
         {
           path: "piano-0.wav",
@@ -112,7 +141,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "pad",
       gainDb: -12,
-      duckDb: -11,
       takes: [
         {
           path: "pad-0.wav",
@@ -139,7 +167,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "bass",
       gainDb: -12,
-      duckDb: -6,
       takes: [
         {
           path: "bass-0.wav",
@@ -329,17 +356,19 @@ const chapterOf = (timeline: ChapterTimeline, index: number, count: number): Mus
 });
 
 /** The bed of the stems `stems` (one take of each instrument, in the order of the library), in
- * the engine. Load the engine first. */
-export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
+ * the engine, with the mix `mix` (aula's mix by default). Load the engine first. */
+export function loadMusicBed(stems: readonly Int16Array[], mix: MusicMix = MUSIC_MIX): LoadedBed {
   const { instruments, sampleRate } = MUSIC_LIBRARY;
   if (stems.length !== instruments.length) throw new Error("a music bed has one stem for each instrument");
+  const { ducksDb, ...rest } = mix;
   const bed = music.MusicBed.load(
-    stems.map((samples, i) => ({
-      samples,
-      gainDb: instruments[i]?.gainDb ?? 0,
-      duckDb: instruments[i]?.duckDb ?? 0,
-    })),
+    stems.map((samples, i) => {
+      const instrument = instruments[i];
+      if (!instrument) throw new Error("a music bed has one stem for each instrument");
+      return { samples, gainDb: instrument.gainDb, duckDb: ducksDb[instrument.name] };
+    }),
     sampleRate,
+    rest,
   );
   return {
     chapter: (timeline, index, count) => new Float32Array(bed.chapter(chapterOf(timeline, index, count))),

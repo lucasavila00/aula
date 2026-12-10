@@ -33,7 +33,7 @@ import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
 import { readSettings, type SettingStore } from "./settings.ts";
-import { setting, voiceChoice } from "./ui/state.ts";
+import { setting, tuning, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type Effect, type List, next, start, type Workspace, type WorkspaceEvent } from "./workspace.ts";
@@ -140,6 +140,9 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       useSpeed: (speed) => {
         useSpeed(speed);
       },
+      useTuning: (value) => {
+        built.tune(value, player.place());
+      },
     },
     () => services.renderer(),
   );
@@ -201,6 +204,8 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   };
   // The kept speed, before the first video.
   useSpeed(setting(page.uiState, "speed"));
+  // The kept pauses and mix (#1115), before the first video.
+  built.tune(tuning(page.uiState), player.place());
   /** The errors after the first one, for the bug report; and the function that writes the report
    * of the error screen again. */
   const later: Crash[] = [];

@@ -8,7 +8,7 @@ import { keepChoice } from "../settings.ts";
 import { Writes } from "../writes.ts";
 import type { UiEdge } from "./edge.ts";
 import { render, type UiDom } from "./render.ts";
-import { type Effect, reduce, setting, type UiEvent, type UiState } from "./state.ts";
+import { type Effect, reduce, setting, tuning, type UiEvent, type UiState } from "./state.ts";
 
 export interface Ui {
   /** The state that shows. */
@@ -31,6 +31,9 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
         return;
       case "speed":
         edge.useSpeed(setting(shown, "speed"));
+        return;
+      case "tune":
+        edge.useTuning(tuning(shown));
         return;
       case "focus":
         edge.focus(effect.target);

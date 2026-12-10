@@ -2,7 +2,7 @@
 // (state.ts) only through a `UiEdge`. Tests give a plain fake.
 
 import type { Voice } from "@beff/aula-core";
-import type { VoiceChoice } from "@beff/aula-video";
+import type { Tuning, VoiceChoice } from "@beff/aula-video";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";
 import type { Speed } from "../parsers.ts";
@@ -24,11 +24,14 @@ interface VoiceEdge {
 }
 
 /** What the app gives the page: the store of the kept settings (the page's `localStorage`), the
- * voice and the speed. */
+ * voice, the speed, and the pauses and the mix. */
 export interface Outside extends VoiceEdge {
   settings: SettingStore;
   /** The player and the build play at `speed` (#1151). */
   useSpeed(speed: Speed): void;
+  /** The build makes the video again with the pauses and the mix `tuning` (#1115), from the place
+   * that plays. */
+  useTuning(tuning: Tuning): void;
 }
 
 export interface UiEdge extends Outside {
@@ -107,6 +110,9 @@ export function browserEdge(
     },
     useSpeed: (speed) => {
       outside.useSpeed(speed);
+    },
+    useTuning: (value) => {
+      outside.useTuning(value);
     },
   };
 }

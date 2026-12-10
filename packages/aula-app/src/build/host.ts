@@ -26,6 +26,7 @@ import {
   type MusicCapability,
   type MusicLike,
   type NowCapability,
+  type Pauses,
   type VoiceCapability,
   type VoiceChoice,
   type WorkspaceCapability,
@@ -144,9 +145,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       const walked = new Set<number>();
       return {
         ...project,
-        readScript: async () => {
+        readScript: async (pauses?: Pauses) => {
           await loadTex();
-          return read(() => project.script());
+          return read(() => project.script(pauses));
         },
         readChapter: async (index: number): Promise<void> => {
           if (walked.has(index)) return;
@@ -248,6 +249,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       case "speed":
         built.speed(message.speed);
+        return;
+      case "tune":
+        built.tune(message.tuning, message.place);
         return;
       case "files": {
         const answer = answers.get(message.id);

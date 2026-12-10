@@ -4,8 +4,8 @@
 // (edge.ts). No field of the state is read back from the DOM.
 
 import { NARRATORS, type Voice } from "@beff/aula-core";
-import { VOICES } from "@beff/aula-narration";
-import { effectiveVoice, type VoiceChoice } from "@beff/aula-video";
+import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
+import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
 
 import type { CaptionSize, KeptCaptions, Speed } from "../parsers.ts";
 import {
@@ -20,8 +20,11 @@ import {
   viewer,
 } from "../settings.ts";
 
+/** The rows of the main panel of the settings menu that open a submenu. */
+type Row = "captions" | "words" | "speed" | "pauses" | "mix";
+
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
-export type Panel = "main" | "captions" | "words" | "speed";
+export type Panel = "main" | Row;
 
 /** The kind of the last pointer on the player (#1039): a pen is a mouse. */
 export type Input = "touch" | "mouse";
@@ -125,29 +128,102 @@ type WordsId = "words:off" | "words:on";
 type SpeedId = `speed:${Speed}`;
 
 /** The item of a submenu that sets its setting to the video's value: "Use the video's value". */
-export type ResetId = "reset:captions" | "reset:words" | "reset:speed";
+export type ResetId = `reset:${Row}`;
+
+/** A number field of the Pauses or the Music submenu (#1115): an input in the markup. */
+export type FieldId =
+  | "pause:paragraph"
+  | "pause:sentence"
+  | "mix:level"
+  | `mix:${InstrumentName}`
+  | "mix:card"
+  | "mix:hold"
+  | "mix:lead"
+  | "mix:delay"
+  | "mix:release";
 
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId =
-  | "narrator"
-  | "captions"
-  | "words"
-  | "speed"
-  | "back:captions"
-  | "back:words"
-  | "back:speed"
-  | ResetId
-  | PickId
-  | WordsId
-  | SpeedId;
+export type ItemId = "narrator" | Row | `back:${Row}` | ResetId | PickId | WordsId | SpeedId | FieldId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions", "words", "speed"],
+  main: ["narrator", "captions", "words", "speed", "pauses", "mix"],
   captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
   words: ["back:words", "reset:words", "words:off", "words:on"],
   speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
+  pauses: ["back:pauses", "reset:pauses", "pause:paragraph", "pause:sentence"],
+  mix: [
+    "back:mix",
+    "reset:mix",
+    "mix:level",
+    "mix:pulse",
+    "mix:piano",
+    "mix:pad",
+    "mix:bass",
+    "mix:card",
+    "mix:hold",
+    "mix:lead",
+    "mix:delay",
+    "mix:release",
+  ],
 };
+
+/** A number field: its setting, its lowest value (null: none), and its number in a value of the
+ * setting. */
+type Field =
+  | { setting: "pauses"; min: number | null; get(value: Pauses): number; set(value: Pauses, n: number): Pauses }
+  | { setting: "mix"; min: number | null; get(value: MusicMix): number; set(value: MusicMix, n: number): MusicMix };
+
+/** A field of a pause, in seconds: 0 or more. */
+const pause = (key: keyof Pauses): Field => ({
+  setting: "pauses",
+  min: 0,
+  get: (value) => value[key],
+  set: (value, n) => ({ ...value, [key]: n }),
+});
+
+/** A field of the mix: a time in seconds (0 or more), or decibels. */
+const mixField = (
+  key: "levelDb" | "cardDuckDb" | "holdSeconds" | "duckLeadSeconds" | "releaseDelaySeconds" | "duckReleaseSeconds",
+): Field => ({
+  setting: "mix",
+  min: key.endsWith("Db") ? null : 0,
+  get: (value) => value[key],
+  set: (value, n) => ({ ...value, [key]: n }),
+});
+
+/** The field of the duck of an instrument, in decibels. */
+const duck = (name: InstrumentName): Field => ({
+  setting: "mix",
+  min: null,
+  get: (value) => value.ducksDb[name],
+  set: (value, n) => ({ ...value, ducksDb: { ...value.ducksDb, [name]: n } }),
+});
+
+/** The number fields of the Pauses and the Music submenus. */
+const FIELDS: Record<FieldId, Field> = {
+  "pause:paragraph": pause("paragraphPauseSeconds"),
+  "pause:sentence": pause("sentencePauseSeconds"),
+  "mix:level": mixField("levelDb"),
+  "mix:pulse": duck("pulse"),
+  "mix:piano": duck("piano"),
+  "mix:pad": duck("pad"),
+  "mix:bass": duck("bass"),
+  "mix:card": mixField("cardDuckDb"),
+  "mix:hold": mixField("holdSeconds"),
+  "mix:lead": mixField("duckLeadSeconds"),
+  "mix:delay": mixField("releaseDelaySeconds"),
+  "mix:release": mixField("duckReleaseSeconds"),
+};
+
+/** True when `item` is a number field. */
+export const isField = (item: ItemId): item is FieldId => item in FIELDS;
+
+/** The number of the field `id` in `state`. */
+export function fieldValue(state: UiState, id: FieldId): number {
+  const field = FIELDS[id];
+  return field.setting === "pauses" ? field.get(setting(state, "pauses")) : field.get(setting(state, "mix"));
+}
 
 /** The speed of each item of the Speed submenu. */
 const SPEED_PICKS: Record<SpeedId, Speed> = {
@@ -168,7 +244,14 @@ const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
 };
 
 /** The ids of the items, in the order of the menu. */
-export const ITEMS: readonly ItemId[] = [...PANELS.main, ...PANELS.captions, ...PANELS.words, ...PANELS.speed];
+export const ITEMS: readonly ItemId[] = [
+  ...PANELS.main,
+  ...PANELS.captions,
+  ...PANELS.words,
+  ...PANELS.speed,
+  ...PANELS.pauses,
+  ...PANELS.mix,
+];
 
 /** True when `id` is the id of an item. */
 export const isItem = (id: string): id is ItemId => ITEMS.some((item) => item === id);
@@ -183,6 +266,8 @@ export type UiEvent =
   | { type: "settings key"; key: "ArrowDown" | "ArrowUp" }
   | { type: "menu key"; key: MenuKey; at: ItemId | null }
   | { type: "menu click"; item: ItemId }
+  /** The viewer typed `value` in the number field `field`, and left it or pressed Enter. */
+  | { type: "field change"; field: FieldId; value: number }
   | { type: "outside click" }
   | { type: "captions click" }
   | { type: "mute click" }
@@ -250,6 +335,8 @@ export type Effect =
   | { kind: "keep"; setting: SettingName }
   /** The player plays at the state's speed. */
   | { kind: "speed" }
+  /** The build makes the video again with the state's pauses and mix (`tuning`). */
+  | { kind: "tune" }
   /** Move the focus to `target`. */
   | { kind: "focus"; target: FocusTarget }
   /** Set the output volume. */
@@ -287,7 +374,7 @@ export interface Step {
 export function start(): UiState {
   return {
     menu: { open: false },
-    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO },
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO },
     videoValues: videoValues(null),
     muted: false,
     volume: 1,
@@ -337,6 +424,13 @@ const choiceOf = (narrator: Choice<Voice>, runnable: readonly Voice[]): VoiceCho
 /** The player's setting of the voice in `state`, as the build takes it. */
 export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.runnable);
 
+/** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
+ * are null, so the build uses the pauses of the theme of each video. */
+export const tuning = (state: UiState): Tuning => {
+  const { pauses } = state.settings;
+  return { pauses: pauses._tag === "video" ? null : pauses.value, mix: setting(state, "mix") };
+};
+
 /** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
  * voices, or null when it hides. It shows until the viewer chooses a voice for the video. A
  * recommended voice that this page cannot run gives no banner: the viewer cannot use it here. */
@@ -373,17 +467,35 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
   settings: { ...state.settings, [name]: choice },
 });
 
-/** The captions, the mark of the spoken word or the speed after the viewer changes them (a pick:
- * the viewer's value; the reset: the video's value): the new state, and keep it. The player plays
- * at a new speed. */
-const change = <K extends "captions" | "captionWords" | "speed">(
-  state: UiState,
-  name: K,
-  choice: Choices[K],
-): Step => ({
+/** The settings that a submenu changes. */
+type Changed = "captions" | "captionWords" | "speed" | "pauses" | "mix";
+
+/** The effect of a change of each setting of a submenu, after it is kept: the player plays at a new
+ * speed, and the build makes the video again with new pauses or a new mix. */
+const AFTER: Record<Changed, readonly Effect[]> = {
+  captions: [],
+  captionWords: [],
+  speed: [{ kind: "speed" }],
+  pauses: [{ kind: "tune" }],
+  mix: [{ kind: "tune" }],
+};
+
+/** The setting of a submenu after the viewer changes it (a pick: the viewer's value; the reset: the
+ * video's value): the new state, and keep it. */
+const change = <K extends Changed>(state: UiState, name: K, choice: Choices[K]): Step => ({
   state: withChoice(state, name, choice),
-  effects: name === "speed" ? [{ kind: "keep", setting: name }, { kind: "speed" }] : [{ kind: "keep", setting: name }],
+  effects: [{ kind: "keep", setting: name }, ...AFTER[name]],
 });
+
+/** The viewer set the field `id` to `value`: the viewer's value of its setting. A value that is not
+ * a number, or that is under the lowest value of the field, changes nothing. */
+function fieldChange(state: UiState, id: FieldId, value: number): Step {
+  const field = FIELDS[id];
+  if (!Number.isFinite(value) || (field.min !== null && value < field.min)) return same(state);
+  return field.setting === "pauses"
+    ? change(state, "pauses", viewer(field.set(setting(state, "pauses"), value)))
+    : change(state, "mix", viewer(field.set(setting(state, "mix"), value)));
+}
 
 /** The captions after the viewer sets them to `value`. */
 const captions = (state: UiState, value: KeptCaptions): Step => change(state, "captions", viewer(value));
@@ -409,19 +521,28 @@ const close = (state: UiState, focus: boolean): Step => ({
 const first = (shown: readonly ItemId[]): ItemId | undefined => shown[0];
 const last = (shown: readonly ItemId[]): ItemId | undefined => shown.at(-1);
 
-/** The submenu of the row `row`, with the focus on its checked item: of "Show" for the captions. */
-const submenu = (state: UiState, row: "captions" | "words" | "speed"): Step => {
-  if (row === "captions")
-    return show(state, "captions", () => (setting(state, "captions").on ? "show:on" : "show:off"));
-  if (row === "words") return show(state, "words", () => (setting(state, "captionWords") ? "words:on" : "words:off"));
-  return show(state, "speed", () => `speed:${setting(state, "speed")}`);
+/** The item of each submenu that gets the focus when it opens: its checked item (of "Show" for the
+ * captions), or its first field. */
+const FOCUS: Record<Row, (state: UiState) => ItemId> = {
+  captions: (state) => (setting(state, "captions").on ? "show:on" : "show:off"),
+  words: (state) => (setting(state, "captionWords") ? "words:on" : "words:off"),
+  speed: (state) => `speed:${setting(state, "speed")}`,
+  pauses: () => "pause:paragraph",
+  mix: () => "mix:level",
 };
 
+/** The submenu of the row `row`, with the focus on its item of `FOCUS`. */
+const submenu = (state: UiState, row: Row): Step => show(state, row, () => FOCUS[row](state));
+
+/** True when `item` is a row of the main panel with a submenu. */
+const isRow = (item: ItemId | null): item is Row =>
+  item === "captions" || item === "words" || item === "speed" || item === "pauses" || item === "mix";
+
 /** The main panel, with the focus on the row of the submenu `row`. */
-const back = (state: UiState, row: "captions" | "words" | "speed"): Step => show(state, "main", () => row);
+const back = (state: UiState, row: Row): Step => show(state, "main", () => row);
 
 /** The menu button rules of WAI-ARIA (APG) for a key in the open menu: Up, Down, Home and End move
- * the focus, and Up and Down wrap; Right on the Captions or Speed row opens its submenu; Left goes back to
+ * the focus, and Up and Down wrap; Right on a row with a submenu opens it; Left goes back to
  * the main panel; Escape closes the menu and gives the focus back to the settings button; Tab
  * closes it. `at` is the item with the focus. */
 function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
@@ -440,7 +561,7 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
     case "End":
       return move(-1);
     case "ArrowRight":
-      return at === "captions" || at === "words" || at === "speed" ? submenu(state, at) : same(state);
+      return isRow(at) ? submenu(state, at) : same(state);
     case "ArrowLeft":
       return panel === "main" ? same(state) : back(state, panel);
     case "Escape":
@@ -453,10 +574,12 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
 }
 
 /** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices (the
- * menu closes), the Captions and Speed rows open their submenus, "Back" goes back to the main
- * panel, "Use the video's value" sets the setting of its submenu to the video's value, and the
- * other items of a submenu set the captions or the speed. */
+ * menu closes), the other rows open their submenus, "Back" goes back to the main panel, "Use the
+ * video's value" sets the setting of its submenu to the video's value, and the other items of a
+ * submenu set the captions or the speed. A click in a number field changes nothing: its change
+ * does (`field change`). */
 function menuClick(state: UiState, item: ItemId): Step {
+  if (isField(item)) return same(state);
   switch (item) {
     case "narrator":
       return {
@@ -466,6 +589,8 @@ function menuClick(state: UiState, item: ItemId): Step {
     case "captions":
     case "words":
     case "speed":
+    case "pauses":
+    case "mix":
       return submenu(state, item);
     case "back:captions":
       return back(state, "captions");
@@ -473,6 +598,10 @@ function menuClick(state: UiState, item: ItemId): Step {
       return back(state, "words");
     case "back:speed":
       return back(state, "speed");
+    case "back:pauses":
+      return back(state, "pauses");
+    case "back:mix":
+      return back(state, "mix");
     case "reset:captions":
       return change(state, "captions", VIDEO);
     case "reset:words":
@@ -482,6 +611,10 @@ function menuClick(state: UiState, item: ItemId): Step {
       return change(state, "captionWords", viewer(item === "words:on"));
     case "reset:speed":
       return change(state, "speed", VIDEO);
+    case "reset:pauses":
+      return change(state, "pauses", VIDEO);
+    case "reset:mix":
+      return change(state, "mix", VIDEO);
     case "speed:1":
     case "speed:1.25":
     case "speed:1.5":
@@ -722,6 +855,8 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return menuKey(state, event.key, event.at);
     case "menu click":
       return menuClick(state, event.item);
+    case "field change":
+      return fieldChange(state, event.field, event.value);
     case "outside click":
       return state.menu.open ? close(state, false) : same(state);
     case "captions click":
