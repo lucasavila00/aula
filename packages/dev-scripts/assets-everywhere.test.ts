@@ -59,8 +59,9 @@ test(
     if (title === undefined) throw new Error("no title card");
     const plain = renderChapter({ ...project, card: m.card }, 0, { host: disk, narration: title });
     const end = sceneInfo(scenes[0] ?? new Uint8Array()).frames - 1;
-    const still = render.Player.load(scenes[0] ?? new Uint8Array()).still(end);
-    expect(still).not.toEqual(render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end));
+    using withLogo = render.Player.load(scenes[0] ?? new Uint8Array()).still(end);
+    using without = render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end);
+    expect(withLogo.png()).not.toEqual(without.png());
 
     // `aula web`: the bundle of the series folder, made on the disk.
     const tree = nodeTree(capabilities, path.join(ROOT, EXAMPLES));

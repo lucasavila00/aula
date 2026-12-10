@@ -79,6 +79,31 @@ export interface TileGroup {
   tiles: { name: string; frame: number; embed?: TileEmbed }[];
 }
 
+/** One contact sheet of a folder and its tiles: one task of the renderer, so that the sheets of a
+ * chapter draw in parallel. `sheet` is the file name of the sheet, `sheet-NN.png`. */
+export interface PicturePage {
+  folder: string;
+  cols: number;
+  rows: number;
+  sheet: string;
+  tiles: TileGroup["tiles"];
+}
+
+/** The pages of `groups`: each `cols × rows` tiles of a folder, in order, make one sheet. A folder
+ * with no tiles has no sheet. */
+export function picturePages(groups: readonly TileGroup[]): PicturePage[] {
+  return groups.flatMap(({ folder, cols, rows, tiles }) => {
+    const per = cols * rows;
+    return Array.from({ length: Math.ceil(tiles.length / per) }, (_, page) => ({
+      folder,
+      cols,
+      rows,
+      sheet: `sheet-${String(page).padStart(2, "0")}.png`,
+      tiles: tiles.slice(page * per, (page + 1) * per),
+    }));
+  });
+}
+
 /** What a still of an `embed` row draws over its frame: the picture of a sound (its path from the
  * root of the run), or the lines of the card of a video. */
 export interface TileEmbed {

@@ -32,26 +32,20 @@ pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_core::Mob, offset: (f64, 
     }
 }
 
-fn load(name: &str, png: &[u8]) -> Result<Pixmap, String> {
-    Pixmap::from_png(std::io::Cursor::new(png)).map_err(|e| format!("{name}: {e}"))
-}
-
-/// One sheet that tiles `tiles` (name, PNG bytes) `cols`×`rows` with their names, the
-/// size of the first tile each, as a PNG file.
-pub(crate) fn tile(tiles: &[(&str, &[u8])], cols: u32, rows: u32) -> Result<Vec<u8>, String> {
-    let Some(&(name, png)) = tiles.first() else { return Err("no stills".into()) };
+/// One sheet that tiles `tiles` (name, picture) `cols`×`rows` with their names, the size of the
+/// first tile each, as a PNG file.
+pub(crate) fn tile(tiles: &[(&str, &Pixmap)], cols: u32, rows: u32) -> Result<Vec<u8>, String> {
+    let Some(&(_, first)) = tiles.first() else { return Err("no stills".into()) };
     if tiles.len() > (cols * rows) as usize {
         return Err(format!("{} stills do not fit in {cols}×{rows}", tiles.len()));
     }
-    let first = load(name, png)?;
     let (w, h) = (first.width() as usize, first.height() as usize);
     let (sw, sh) = (w * cols as usize, h * rows as usize);
     // The tiles, copied row by row onto black.
     let mut sheet = Pixmap::new(sw as u16, sh as u16);
     sheet.data_as_u8_slice_mut().chunks_mut(4).for_each(|p| p.copy_from_slice(&[0, 0, 0, 255]));
     let mut labels = RenderContext::new(sw as u16, sh as u16);
-    for (i, &(name, png)) in tiles.iter().enumerate() {
-        let image = load(name, png)?;
+    for (i, &(name, image)) in tiles.iter().enumerate() {
         let (x, y) = (i % cols as usize * w, i / cols as usize * h);
         let (src, dst) = (image.data_as_u8_slice(), sheet.data_as_u8_slice_mut());
         let iw = (image.width() as usize).min(w);
@@ -90,5 +84,54 @@ pub(crate) fn tile(tiles: &[(&str, &[u8])], cols: u32, rows: u32) -> Result<Vec<
             d[k] = (o[k] as u32 + d[k] as u32 * keep / 255) as u8;
         }
     }
-    Ok(sheet.into_png().expect("a PNG file encodes into memory"))
+    Ok(crate::encode::png(sheet))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An opaque picture of `width`×`height`, different for each `seed`.
+    fn tile_of(width: u16, height: u16, seed: usize) -> Pixmap {
+        let mut pixmap = Pixmap::new(width, height);
+        for (i, p) in pixmap.data_as_u8_slice_mut().chunks_mut(4).enumerate() {
+            let c = |k: usize| ((i + seed * 101) * (k + 5) * 13 % 256) as u8;
+            p.copy_from_slice(&[c(0), c(1), c(2), 255]);
+        }
+        pixmap
+    }
+
+    fn decode(png: &[u8]) -> Pixmap {
+        Pixmap::from_png(std::io::Cursor::new(png)).unwrap()
+    }
+
+    /// The sheet of the drawn pictures is the sheet of their PNG files decoded again, as the
+    /// sheets were made before #1170.
+    #[test]
+    fn a_sheet_of_pictures_is_the_sheet_of_their_decoded_png_files() {
+        let names = ["L0001", "L0002", "t001.5s"];
+        let pictures: Vec<Pixmap> = (0..names.len()).map(|k| tile_of(160, 90, k)).collect();
+        let decoded: Vec<Pixmap> =
+            pictures.iter().map(|p| decode(&crate::encode::png(p.clone()))).collect();
+        let sheet = |tiles: &[Pixmap]| {
+            let tiles: Vec<(&str, &Pixmap)> = names.iter().copied().zip(tiles).collect();
+            decode(&tile(&tiles, 2, 2).unwrap())
+        };
+        let (ours, theirs) = (sheet(&pictures), sheet(&decoded));
+        assert_eq!((ours.width(), ours.height()), (320, 180));
+        assert_eq!(ours.data_as_u8_slice(), theirs.data_as_u8_slice());
+        // A tile away from its label is copied as it is.
+        let at = |p: &Pixmap, x: usize, y: usize| {
+            let i = (y * p.width() as usize + x) * 4;
+            p.data_as_u8_slice()[i..i + 4].to_vec()
+        };
+        assert_eq!(at(&ours, 160 + 100, 60), at(&pictures[1], 100, 60));
+    }
+
+    #[test]
+    fn too_many_tiles_or_none_are_errors() {
+        let one = tile_of(16, 9, 0);
+        assert!(tile(&[], 1, 1).is_err());
+        assert!(tile(&[("a", &one), ("b", &one)], 1, 1).is_err());
+    }
 }
