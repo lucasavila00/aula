@@ -202,6 +202,30 @@ test("the chapters: a row for each, with its number (none on the title card), it
   expect(clicked).toEqual([20]);
 });
 
+test("new starts and a new length keep the buttons of the chapters: the focused row keeps the focus, and a click gives its new start", () => {
+  const clicked: number[] = [];
+  page.onChapter = (start) => clicked.push(start);
+  page.chapters(CHAPTERS, 40);
+  const buttons = [...page.chapterList.querySelectorAll("button")];
+  const row = buttons[2];
+  row?.focus();
+  expect(document.activeElement).toBe(row);
+  // The build gives new starts and a new length, then one chapter less.
+  page.chapters([...CHAPTERS.slice(0, 2), { title: "Two", start: 22 }, { title: "Three", start: 33 }], 45);
+  expect([...page.chapterList.querySelectorAll("button")]).toEqual(buttons);
+  expect(document.activeElement).toBe(row);
+  expect(rowParts(page.chapterList).slice(2)).toEqual([
+    ["2.", "Two", "0:22", "0:11"],
+    ["3.", "Three", "0:33", "0:12"],
+  ]);
+  row?.click();
+  expect(clicked).toEqual([22]);
+  page.chapters(CHAPTERS.slice(0, 3), 45);
+  expect([...page.chapterList.querySelectorAll("button")]).toEqual(buttons.slice(0, 3));
+  expect(page.chapterList.querySelectorAll("li")).toHaveLength(3);
+  expect(document.activeElement).toBe(row);
+});
+
 /** Three caption blocks in video seconds, with the start of each word. */
 const BLOCKS: Subtitle[] = [
   {

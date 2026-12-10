@@ -596,13 +596,13 @@ export class Page implements View {
   /** The rows of the chapters, and their gaps on the seek bar: each chapter is a segment of the
    * bar. A row has the number of its chapter (the number of its card: the title card is first and
    * has none), its title, its start under the title and its length (the next start less its
-   * start). */
+   * start). While the build runs, the starts and the length change: each row keeps its button and
+   * gets its new text, so the focus on a row stays, and only the rows over the count go. */
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
     this.timeline = chapters;
-    this.current = -1;
-    const items = chapters.map((chapter, index) => {
-      const button = this.document.createElement("button");
-      button.className = "row";
+    for (const button of this.chapterButtons.splice(chapters.length)) button.parentElement?.remove();
+    for (const [index, chapter] of chapters.entries()) {
+      const button = this.chapterButtons[index] ?? this.chapterRow(index);
       const end = chapters[index + 1]?.start ?? duration;
       // Chapter 0 is the title card.
       const number = index > 0 ? `${String(index)}.` : "";
@@ -610,20 +610,12 @@ export class Page implements View {
       if (index > 0) lead.append(this.span("number", number));
       const text = this.span("text", "");
       text.append(this.span("title", chapter.title), this.span("sub at", clock(chapter.start)));
-      button.append(lead, text, this.span("trail", clock(end - chapter.start)));
+      button.replaceChildren(lead, text, this.span("trail", clock(end - chapter.start)));
       button.setAttribute(
         "aria-label",
         [number, clock(chapter.start), chapter.title].filter((part) => part !== "").join(" "),
       );
-      button.addEventListener("click", () => {
-        this.onChapter(chapter.start);
-      });
-      const item = this.document.createElement("li");
-      item.append(button);
-      return { item, button };
-    });
-    this.chapterList.replaceChildren(...items.map(({ item }) => item));
-    this.chapterButtons = items.map(({ button }) => button);
+    }
     const marks = chapters.slice(1).map((chapter) => {
       const mark = this.document.createElement("span");
       mark.style.left = `${String((100 * chapter.start) / duration)}%`;
@@ -734,6 +726,21 @@ export class Page implements View {
   }
 
   /** A span with the class `className` and the text `text`. */
+  /** A new row at the end of the chapter list, for the chapter `index`: a click gives its start. */
+  private chapterRow(index: number): HTMLButtonElement {
+    const button = this.document.createElement("button");
+    button.className = "row";
+    button.addEventListener("click", () => {
+      const chapter = this.timeline[index];
+      if (chapter) this.onChapter(chapter.start);
+    });
+    const item = this.document.createElement("li");
+    item.append(button);
+    this.chapterList.append(item);
+    this.chapterButtons.push(button);
+    return button;
+  }
+
   private span(className: string, text: string): HTMLSpanElement {
     const made = this.document.createElement("span");
     made.className = className;
