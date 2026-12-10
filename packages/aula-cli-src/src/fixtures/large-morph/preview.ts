@@ -19,11 +19,13 @@ import type { PoolCapability } from "@beff/aula-video/pool";
 import type {
   ClockCapability,
   EnvCapability,
+  FreeMemoryCapability,
   FsCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
   ThreadCapability,
+  TimerCapability,
 } from "../../capabilities.ts";
 import { stillClock } from "../clock.ts";
 import { preview } from "../../commands.ts";
@@ -45,7 +47,15 @@ const timing = (words: readonly string[]) => ({
   sentences: null,
   words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
 });
-const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | ThreadCapability>({
+const base = Capabilities.create<
+  | ClockCapability
+  | EnvCapability
+  | FreeMemoryCapability
+  | FsCapability
+  | LogCapability
+  | ThreadCapability
+  | TimerCapability
+>({
   clock: stillClock,
   env: { variables: process.env, temp: work, parallelism: 1 },
   fs: { ...fs, existsSync, statSync, readFileSync },
@@ -55,6 +65,8 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
     err: (line) => void out.push(line),
   },
   thread: (entry, options) => new Worker(entry, options),
+  freeMemory: () => Number.POSITIVE_INFINITY,
+  timer: () => ({ [Symbol.dispose]: () => undefined }),
 });
 await using pool = nodePool(base, 1);
 const capabilities = Capabilities.extend(

@@ -7,16 +7,24 @@ import { Capabilities } from "@beff/diy";
 import type { Pool, PoolCapability } from "@beff/aula-video/pool";
 import { onTestFinished } from "vitest";
 
-import type { LogCapability, RenderLike, ThreadCapability } from "../capabilities.ts";
+import type {
+  FreeMemoryCapability,
+  LogCapability,
+  RenderLike,
+  ThreadCapability,
+  TimerCapability,
+} from "../capabilities.ts";
 import { nodePool } from "../pool-node.ts";
 import { createRender } from "../render.ts";
 
 /** A pool of `size` workers that closes at the end of the test. The lines of the workers' output
  * go to `err`. */
 export function testPool(size = 2, err: (line: string) => void = () => undefined): Pool {
-  const capabilities = Capabilities.create<LogCapability | ThreadCapability>({
+  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
     log: { out: () => undefined, write: () => undefined, err },
     thread: (entry, options) => new Worker(entry, options),
+    freeMemory: () => Number.POSITIVE_INFINITY,
+    timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
   const pool = nodePool(capabilities, size);
   onTestFinished(() => pool.close());
