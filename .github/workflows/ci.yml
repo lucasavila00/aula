@@ -186,10 +186,15 @@ jobs:
         env:
           PLAYWRIGHT_TRANSFORM_CACHE_DIR: ${{ runner.temp }}/playwright-transform-cache
       # A golden frame that changed (tests/golden.spec.ts) writes its actual picture, the expected
-      # one and their diff: the reviewer sees the change in this artifact.
+      # one and their diff: the reviewer sees the change in this artifact. A failed test also keeps
+      # its Playwright trace (`trace: "retain-on-failure"`) and its error context: open the trace
+      # with `pnpm exec playwright show-trace trace.zip` to see a flake that does not happen locally.
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: web-pictures-${{ matrix.browser }}-${{ matrix.shard }}
-          path: packages/web-tests/test-results/**/*.png
+          name: web-results-${{ matrix.browser }}-${{ matrix.shard }}
+          path: |
+            packages/web-tests/test-results/**/*.png
+            packages/web-tests/test-results/**/trace.zip
+            packages/web-tests/test-results/**/error-context.md
           if-no-files-found: ignore
