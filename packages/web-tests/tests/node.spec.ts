@@ -214,7 +214,7 @@ test("an error in a chapter shows its place, and hides once the chapter is fixed
   try {
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("could not be built", { timeout: 60_000 });
-    await expect(alert).toContainText(/error: [\s\S]*--> \S*a-bank-in-two-columns\.ts:\d+:\d+/);
+    await expect(alert).toContainText(/error\[[a-z0-9-]+\]: [\s\S]*--> \S*a-bank-in-two-columns\.ts:\d+:\d+/);
     await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
   } finally {
     await writeFile(CHAPTER, source);
