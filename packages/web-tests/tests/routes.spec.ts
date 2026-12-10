@@ -76,18 +76,25 @@ test("the switch opens the article of the video, and back returns to the player;
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
 });
 
-test("the article has the series button of the player: it opens the list of videos in the place of the chapters, and a video with no article opens its player", async ({
+test("the article has the playlist box of the player: its header opens the list of videos with the focus on the current one, and a video with no article opens its player", async ({
   page,
 }) => {
   await page.goto("start-here/article/");
-  const series = page.locator(".series");
-  await expect(series).toHaveText("Video 1 of 2");
+  const header = page.locator(".playlist .series");
+  await expect(header.locator(".series-name")).toHaveText("Series");
+  await expect(header.locator(".video-meta")).toHaveText("Video 1 of 2");
+  await expect(page.getByRole("list", { name: "Videos" })).toBeHidden();
+  await header.click();
+  await expect(header).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
-  await series.click();
-  await expect(series).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("list", { name: "Chapters" })).toBeHidden();
   const list = page.getByRole("list", { name: "Videos" });
-  await expect(list.getByRole("link", { name: "1. Start Here" })).toHaveAttribute("aria-current", "true");
+  const current = list.getByRole("link", { name: "1. Start Here" });
+  await expect(current).toHaveAttribute("aria-current", "true");
+  await expect(current).toBeFocused();
+  await header.click();
+  await expect(header).toBeFocused();
+  await expect(list).toBeHidden();
+  await header.click();
   await list.getByRole("link", { name: "2. Next Steps" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
 });

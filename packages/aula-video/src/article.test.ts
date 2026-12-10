@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { ChapterText } from "@beff/aula-core/text";
 
 import { articleHtml } from "./article.ts";
-import { applyLook, type Look, staticViewPage, type StaticView, wireSeries } from "./static-view.ts";
+import { applyLook, type Look, staticViewPage, type StaticView, wirePlaylist } from "./static-view.ts";
 import type { Video } from "./video-types.ts";
 
 // The article of a video (#1261) and the page of a static view (#1260), parsed as a browser parses
@@ -102,7 +102,7 @@ const view = (changes: Partial<StaticView>): StaticView => ({
   ...changes,
 });
 
-test("the page of a static view: the side column of the player page (the series button, the title, the switch, the chapters, the list of videos), then the view", () => {
+test("the page of a static view: the side column of the player page (the title, the switch, the playlist box, the chapters), then the view", () => {
   const page = parse(staticViewPage(view({})));
   expect(page.querySelector("title")?.textContent).toBe("Start Here · Article");
   expect(page.querySelector("base")?.getAttribute("href")).toBe("../../");
@@ -111,11 +111,14 @@ test("the page of a static view: the side column of the player page (the series 
   expect(page.querySelector(".title-block .video-title")?.textContent).toBe("1. Start Here");
   expect([...page.querySelectorAll("h1")].map((h) => [h.id, h.textContent])).toEqual([["c0", "Start Here"]]);
   expect(page.querySelector("main > .static-view h1")?.textContent).toBe("Start Here");
-  // The title block goes from the series down: the series button, the title, then the switch.
-  const block = page.querySelector("main > aside.side > .title-block");
-  expect([...(block?.children ?? [])].map((child) => child.className)).toEqual(["series", "video-title", "views"]);
-  expect(page.querySelector(".series")?.textContent).toBe("Series · Video 1 of 3");
-  expect(page.querySelector(".series")?.getAttribute("aria-expanded")).toBe("false");
+  // The side column: the title block (the title, then the switch), the playlist box, the chapters.
+  const side = page.querySelector("main > aside.side");
+  expect([...(side?.children ?? [])].map((child) => child.className)).toEqual(["title-block", "playlist", "panel"]);
+  const block = side?.querySelector(".title-block");
+  expect([...(block?.children ?? [])].map((child) => child.className)).toEqual(["video-title", "views"]);
+  expect(page.querySelector(".playlist .series-name")?.textContent).toBe("Course");
+  expect(page.querySelector(".playlist .video-meta")?.textContent).toBe("Series · Video 1 of 3");
+  expect(page.querySelector(".playlist .series")?.getAttribute("aria-expanded")).toBe("false");
   const links = [...page.querySelectorAll('nav[aria-label="Views"] a')];
   expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([
     ["Video", "start-here/", null],
@@ -124,7 +127,7 @@ test("the page of a static view: the side column of the player page (the series 
   // The rows of the chapters of the player, with no times, each a link to its place.
   const rows = [...page.querySelectorAll('#panel-chapters ol[aria-label="Chapters"] a.row')];
   expect(rows.map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
-    ["Start Here", "start-here/article/#c0"],
+    ["0. Start Here", "start-here/article/#c0"],
     ["1. A dot appears", "start-here/article/#c1"],
     ["2. A dot moves", "start-here/article/#c2"],
   ]);
@@ -132,7 +135,6 @@ test("the page of a static view: the side column of the player page (the series 
   // The list of videos: each row a link to the same view of the video, else to its player.
   const videos = page.querySelector("#panel-videos");
   expect(videos?.hasAttribute("hidden")).toBe(true);
-  expect(videos?.querySelector("h2")?.textContent).toBe("Course");
   const rowsOfVideos = [...(videos?.querySelectorAll('ol[aria-label="Videos"] a.row') ?? [])];
   expect(
     rowsOfVideos.map((a) => [a.getAttribute("aria-label"), a.getAttribute("href"), a.getAttribute("aria-current")]),
@@ -145,14 +147,14 @@ test("the page of a static view: the side column of the player page (the series 
   expect(page.querySelector(".static-view a")).toBeNull();
 });
 
-test("the series button of a static view opens the list of videos in the place of the chapters, and closes it", () => {
+test("the header of the playlist box of a static view opens its list with the focus on the current video, and closes it with the focus on the header; the chapters stay", () => {
   const window = new Window();
   const { document } = window;
-  document.body.innerHTML = staticViewPage(view({}));
-  wireSeries(document);
-  const series = document.querySelector(".series");
+  document.body.innerHTML = staticViewPage(view({ index: 2 }));
+  wirePlaylist(document);
+  const header = document.querySelector(".playlist .series");
   const click = (): void => {
-    series?.dispatchEvent(new window.MouseEvent("click"));
+    header?.dispatchEvent(new window.MouseEvent("click"));
   };
   const hidden = () => [
     document.querySelector("#panel-chapters")?.hasAttribute("hidden"),
@@ -160,17 +162,19 @@ test("the series button of a static view opens the list of videos in the place o
   ];
   expect(hidden()).toEqual([false, true]);
   click();
-  expect(series?.getAttribute("aria-expanded")).toBe("true");
-  expect(hidden()).toEqual([true, false]);
+  expect(header?.getAttribute("aria-expanded")).toBe("true");
+  expect(hidden()).toEqual([false, false]);
+  expect(document.activeElement?.getAttribute("data-id")).toBe("last");
   click();
-  expect(series?.getAttribute("aria-expanded")).toBe("false");
+  expect(header?.getAttribute("aria-expanded")).toBe("false");
   expect(hidden()).toEqual([false, true]);
+  expect(document.activeElement).toBe(header);
 });
 
-test("a video alone in its list has no number and no series button, and one view has no switch", () => {
+test("a video alone in its list has no number and no playlist box, and one view has no switch", () => {
   const alone = parse(staticViewPage(view({ videos: [{ ...START, sections: [], views: ["video"] }] })));
   expect(alone.querySelector(".video-title")?.textContent).toBe("Start Here");
-  expect(alone.querySelector(".series")?.hasAttribute("hidden")).toBe(true);
+  expect(alone.querySelector(".playlist")?.hasAttribute("hidden")).toBe(true);
   expect(alone.querySelector('nav[aria-label="Views"]')).toBeNull();
 });
 

@@ -1,8 +1,8 @@
 // The parts of the side column (#1260), as HTML: the player page and each static view (the article,
 // #1261) render them with these functions, so the two pages have the same markup and the same CSS
-// (app.css). The side column goes from the series down: the series button (the place in the
-// series, which opens the list of videos), the title of the video and the view switch, then the
-// parts of the video. The player renders them in the browser (markup.ts, view.ts), and `aula site`
+// (app.css). The side column has the title block of the video (its title and the view switch),
+// then the playlist box (the level of the series: the list of videos), then the parts of the
+// video. The player renders them in the browser (markup.ts, view.ts), and `aula site`
 // renders a static view in Node.
 
 import type { Video } from "./video-types.ts";
@@ -10,39 +10,33 @@ import { escapeHtml } from "./views.ts";
 
 const SERIES_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>`;
 
-/** The title block: the series button with the sections and the place `meta` (hidden when `many`
- * is false: a list of one video), the title `title` as the element `heading`, then the view switch
+/** The title block of the video: its title `title` as the element `heading`, then the view switch
  * `views` (the HTML of `viewSwitch`). The player page has the title as its `h1`; a static view has
  * the `h1` in the view, so its title block has a `p`. */
-export function titleBlockHtml(block: {
-  meta: string;
-  title: string;
-  many: boolean;
-  heading: "h1" | "p";
-  views: string;
-}): string {
-  const { meta, title, many, heading, views } = block;
-  return [
-    `<div class="title-block">`,
-    `<button type="button" class="series" data-tab="videos" aria-expanded="false" aria-controls="panel-videos"${many ? "" : " hidden"}>`,
-    `<span class="video-meta">${escapeHtml(meta)}</span>${SERIES_ICON}</button>`,
-    `<${heading} class="video-title">${escapeHtml(title)}</${heading}>`,
-    views,
-    `</div>`,
-  ].join("");
+export function titleBlockHtml(block: { title: string; heading: "h1" | "p"; views: string }): string {
+  const { title, heading, views } = block;
+  return `<div class="title-block"><${heading} class="video-title">${escapeHtml(title)}</${heading}>${views}</div>`;
 }
 
-/** The panel of the list of videos, which the series button opens: the title of the site `site`
- * as its heading, the states of the player (loading, no videos), and the rows `rows` (the HTML of
- * `videoRowsHtml`). */
-export const videosPanelHtml = (site: string, rows: string): string =>
-  [
-    `<div class="panel" role="region" id="panel-videos" aria-label="Videos" tabindex="0" hidden>`,
-    `<nav aria-labelledby="site-title"><h2 class="site-title" id="site-title">${escapeHtml(site)}</h2>`,
+/** The playlist box (#1260), under the title block: a box of its own for the level of the series.
+ * Its header is the button that opens and closes it: the name of the series `series` and the
+ * sections and the place `meta` ("Video 3 of 21"), with a chevron. Open, the list of videos (the
+ * rows `rows`, the HTML of `videoRowsHtml`, and the states of the player: loading, no videos)
+ * shows in the box, under the header, with its own scroll. A list of one video (`many` false) has
+ * no box. */
+export function playlistHtml(box: { series: string; meta: string; many: boolean; rows: string }): string {
+  const { series, meta, many, rows } = box;
+  return [
+    `<div class="playlist"${many ? "" : " hidden"}>`,
+    `<button type="button" class="series" aria-expanded="false" aria-controls="panel-videos">`,
+    `<span class="series-name">${escapeHtml(series)}</span><span class="video-meta">${escapeHtml(meta)}</span>${SERIES_ICON}</button>`,
+    `<div class="playlist-list" role="region" id="panel-videos" aria-label="Videos" tabindex="-1" hidden>`,
+    `<nav aria-label="Videos">`,
     `<p class="loading muted" role="status" aria-live="polite" hidden>Loading videos…</p>`,
     `<p class="empty muted" hidden>No videos yet.</p>`,
-    `<ol aria-label="Videos">${rows}</ol></nav></div>`,
+    `<ol aria-label="Videos">${rows}</ol></nav></div></div>`,
   ].join("");
+}
 
 /** The inside of a row: the lead `lead` (a number, or none), the title, and under it the line
  * `sub` with its attributes (none: no line), then the trail `trail` (none: no trail). */
@@ -116,8 +110,8 @@ export function videoRowsHtml(
   return top.join("");
 }
 
-/** The number of the chapter `index` (the number on its card): the title card, 0, has none. */
-const chapterNumber = (index: number): string => (index > 0 ? `${String(index)}.` : "");
+/** The number of the chapter `index`: the number on its card, and 0 for the title card (`c0`). */
+const chapterNumber = (index: number): string => `${String(index)}.`;
 
 /** The inside of the row of the chapter `index` with the title `title` and, in the player, its
  * start `at` and its length `length` (as the clock shows them); a static view has no times. */

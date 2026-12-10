@@ -14,11 +14,11 @@ export const test = base.extend({
   },
 });
 
-/** Opens the list of videos of `page` with the series button over the title (#1260), when it is
- * not open. A click event, found with a CSS selector: it reaches the button under the splash too,
+/** Opens the list of videos of `page` with the header of the playlist box (#1260), when it is not
+ * open. A click event, found with a CSS selector: it reaches the button under the splash too,
  * and reads no tree of roles. */
 export async function videosTab(page: Page): Promise<void> {
-  const series = page.locator(".series[data-tab=videos]");
+  const series = page.locator(".playlist .series");
   if ((await series.getAttribute("aria-expanded")) !== "true") await series.dispatchEvent("click");
 }
 

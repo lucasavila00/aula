@@ -116,15 +116,20 @@ const parts = async (page: Page) => ({
   panel: await box(shownPanel(page)),
 });
 
-/** Checks the levels of the side column (#1260) and the panel: the series button (the place in the
- * series) over the title, `control` px high or more; exactly one panel shows, 240 px high or more;
- * the two tabs of the video fit in the bar, each `control` px high or more (to half a pixel), with
- * its name whole. */
+/** Checks the levels of the side column (#1260) and the panel: the title block, then the playlist
+ * box (closed: its header only, `control` px high or more), then the tab bar; exactly one panel
+ * shows, 240 px high or more; the two tabs of the video fit in the bar, each `control` px high or
+ * more (to half a pixel), with its name whole. */
 async function tabsAndPanel(page: Page, control: number): Promise<void> {
-  const series = await box(page.locator(".series"));
-  expect(series.height).toBeGreaterThanOrEqual(control - 0.5);
-  expect(series.y + series.height).toBeLessThanOrEqual((await box(page.locator(".video-title"))).y + 0.5);
-  await expect(page.locator(".side .panel")).toHaveCount(3);
+  const title = await box(page.locator(".title-block"));
+  const playlist = await box(page.locator(".playlist"));
+  const header = await box(page.locator(".playlist .series"));
+  expect(header.height).toBeGreaterThanOrEqual(control - 0.5);
+  expect(inside(header, playlist)).toBe(true);
+  await expect(page.getByRole("region", { name: "Videos" })).toBeHidden();
+  expect(title.y + title.height).toBeLessThanOrEqual(playlist.y + 0.5);
+  expect(playlist.y + playlist.height).toBeLessThanOrEqual((await box(page.getByRole("tablist"))).y + 0.5);
+  await expect(page.locator(".side .panel")).toHaveCount(2);
   await expect(shownPanel(page)).toHaveCount(1);
   const bar = await box(page.getByRole("tablist", { name: "Lists" }));
   const tabs = page.getByRole("tab");
@@ -495,21 +500,34 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       });
     });
 
-    await test.step("the series button opens the list of videos in the place of the tab bar; the list scrolls and the title block stays; the button closes it", async () => {
-      const series = page.locator(".series");
-      await series.click();
-      await expect(series).toHaveAttribute("aria-expanded", "true");
-      await expect(page.getByRole("tablist", { name: "Lists" })).toBeHidden();
+    await test.step("the header of the playlist box opens its list in the box, with the focus on the current video; the list scrolls in the box; its rows share the columns of the number and of the title; the header closes it, with the focus back", async () => {
+      const header = page.locator(".playlist .series");
+      await header.click();
+      await expect(header).toHaveAttribute("aria-expanded", "true");
       const list = page.getByRole("region", { name: "Videos" });
       await expect(list).toBeVisible();
+      await expect(page.locator(".playlist-list .row[aria-current=true]")).toBeFocused();
+      expect(inside(await box(list), await box(page.locator(".playlist")))).toBe(true);
+      await expect(page.getByRole("tablist", { name: "Lists" })).toBeVisible();
       const title = await box(page.locator(".title-block"));
       await list.evaluate((panel) => panel.scrollBy(0, 300));
       await expect.poll(() => list.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0);
       expect(await box(page.locator(".title-block"))).toEqual(title);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      await series.click();
-      await expect(series).toHaveAttribute("aria-expanded", "false");
-      await expect(page.getByRole("tab", { name: "Chapters" })).toHaveAttribute("aria-selected", "true");
+      const columns = await list.evaluate((panel) => {
+        const left = (selector: string): number[] => [
+          ...new Set(
+            [...panel.querySelectorAll(selector)].map((element) => Math.round(element.getBoundingClientRect().left)),
+          ),
+        ];
+        return { numbers: left(".row .number"), titles: left(".row .title") };
+      });
+      expect(columns.numbers).toHaveLength(1);
+      expect(columns.titles).toHaveLength(1);
+      await header.click();
+      await expect(header).toHaveAttribute("aria-expanded", "false");
+      await expect(header).toBeFocused();
+      await expect(list).toBeHidden();
     });
 
     await test.step("the controls are over the picture; no center buttons", async () => {

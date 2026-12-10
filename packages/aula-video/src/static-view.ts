@@ -7,12 +7,12 @@
 // of the chapters, each row a link to its place in the view, in the place of the tabs. Two small
 // scripts: one in the head sets the mode and the accent of the page before it paints (the mode of
 // the theme, else the kept Appearance of the player, else the mode of the browser), and one at the
-// end makes the series button open the list of videos.
+// end makes the header of the playlist box open its list of videos.
 
 import type { Theme } from "@beff/aula-core";
 
 import type { Video } from "./video-types.ts";
-import { chapterLabel, chapterRowHtml, titleBlockHtml, videoRowsHtml, videosPanelHtml } from "./side.ts";
+import { chapterLabel, chapterRowHtml, playlistHtml, titleBlockHtml, videoRowsHtml } from "./side.ts";
 import { escapeHtml, titleOf, type ViewName, viewHref, VIEWS, viewSwitch } from "./views.ts";
 
 /** The key of the player's Appearance setting in `localStorage`: `{ "mode": "dark" }` (#1214). */
@@ -71,55 +71,65 @@ export function applyLook(
 const lookScript = (look: Look): string =>
   `(${applyLook.toString()})(${scriptJson(look)}, localStorage.getItem(${scriptJson(MODE_KEY)}), matchMedia("(prefers-color-scheme: dark)").matches, document.documentElement);`;
 
-/** A part of the page, as `wireSeries` uses it. */
+/** A part of the page, as `wirePlaylist` uses it. */
 interface Part {
+  hidden: boolean;
+  scrollTop: number;
+  offsetTop: number;
+  clientHeight: number;
   getAttribute(name: string): string | null;
   setAttribute(name: string, value: string): void;
-  toggleAttribute(name: string, force: boolean): boolean;
   addEventListener(type: "click", listener: () => void): void;
+  focus(): void;
+  querySelector(selector: string): Part | null;
 }
 
-/** Makes the series button of the page `root` work as in the player: a click opens the list of
- * videos in the place of the list of the chapters, and a second click closes it. The page runs it
- * at its end: it uses only its argument. */
-export function wireSeries(root: { querySelector(selector: string): Part | null }): void {
-  const button = root.querySelector(".series");
-  const videos = root.querySelector("#panel-videos");
-  const chapters = root.querySelector("#panel-chapters");
-  if (button === null || videos === null || chapters === null) return;
+/** Makes the playlist box of the page `root` work as in the player: a click on its header opens
+ * the list of videos, scrolled to the current video, with the focus on it; a second click closes
+ * it, with the focus on the header. The page runs it at its end: it uses only its argument. */
+export function wirePlaylist(root: { querySelector(selector: string): Part | null }): void {
+  const button = root.querySelector(".playlist .series");
+  const list = root.querySelector("#panel-videos");
+  if (button === null || list === null) return;
   button.addEventListener("click", () => {
     const open = button.getAttribute("aria-expanded") !== "true";
     button.setAttribute("aria-expanded", String(open));
-    videos.toggleAttribute("hidden", !open);
-    chapters.toggleAttribute("hidden", open);
+    list.hidden = !open;
+    if (!open) {
+      button.focus();
+      return;
+    }
+    const current = list.querySelector("[aria-current=true]");
+    if (current === null) {
+      list.focus();
+      return;
+    }
+    list.scrollTop = current.offsetTop - list.offsetTop - list.clientHeight / 2;
+    current.focus();
   });
 }
 
 /** The side column of a static view, from the parts of the player page: the title block (the
- * series button, the title, the view switch), the list of the chapters (the rows of the player,
- * with no times, each a link to its place in the view), and the list of videos (each row a link to
- * the same view of the video, else to its player). */
+ * title, the view switch), the playlist box (each row a link to the same view of the video, else to
+ * its player), and the list of the chapters (the rows of the player, with no times, each a link to
+ * its place in the view). */
 function side(page: StaticView, video: Video): string {
   const { title, meta } = titleOf(page.videos, page.index);
-  const block = titleBlockHtml({
+  const block = titleBlockHtml({ title, heading: "p", views: viewSwitch(video.id, video.views, page.view) });
+  const playlist = playlistHtml({
+    series: page.site,
     meta,
-    title,
     many: page.videos.length > 1,
-    heading: "p",
-    views: viewSwitch(video.id, video.views, page.view),
+    rows: videoRowsHtml(page.videos, video.id, (one) =>
+      viewHref(one.id, one.views.includes(page.view) ? page.view : "video"),
+    ),
   });
   const rows = page.chapters.map((chapter, at) => {
     const href = `${viewHref(video.id, page.view)}#c${String(at)}`;
     return `<li><a class="row" href="${escapeHtml(href)}" aria-label="${escapeHtml(chapterLabel(at, chapter, null))}">${chapterRowHtml(at, chapter, null)}</a></li>`;
   });
   const chapters = `<div class="panel" id="panel-chapters" tabindex="0"><ol class="chapters" aria-label="Chapters">${rows.join("")}</ol></div>`;
-  const videos = videosPanelHtml(
-    page.site,
-    videoRowsHtml(page.videos, video.id, (one) =>
-      viewHref(one.id, one.views.includes(page.view) ? page.view : "video"),
-    ),
-  );
-  return `<aside class="side">${block}${chapters}${videos}</aside>`;
+  return `<aside class="side">${block}${playlist}${chapters}</aside>`;
 }
 
 /** The HTML of the page of a static view. */
@@ -143,7 +153,7 @@ export function staticViewPage(page: StaticView): string {
       <div class="static-view">${page.content}</div>
       ${side(page, video)}
     </main>
-    <script>(${wireSeries.toString()})(document);</script>
+    <script>(${wirePlaylist.toString()})(document);</script>
   </body>
 </html>
 `;

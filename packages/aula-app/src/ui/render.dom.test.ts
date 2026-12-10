@@ -466,7 +466,7 @@ test("the center buttons work once a video is chosen; the full screen button sho
   expect(dom.fullscreen.hidden).toBe(false);
 });
 
-test("the tabs of the video: Chapters and Transcript, with the ARIA of the tabs pattern; only the panel of the selected tab shows, and only the selected tab is in the order of Tab; the series button opens the list of videos in the place of the tab row (#1260)", () => {
+test("the tabs of the video: Chapters and Transcript, with the ARIA of the tabs pattern; only the panel of the selected tab shows, and only the selected tab is in the order of Tab", () => {
   const tabs = [...dom.tabList.querySelectorAll<HTMLElement>("[role=tab]")];
   expect(dom.tabList.getAttribute("role")).toBe("tablist");
   expect(tabs.map((tab) => tab.textContent)).toEqual(["Chapters", "Transcript"]);
@@ -478,49 +478,40 @@ test("the tabs of the video: Chapters and Transcript, with the ARIA of the tabs 
   }
   // The panels follow the tab list, in the order of the tabs.
   const order = [...document.querySelectorAll(".side > [role=tablist], .side > .panel")].map((one) => one.id);
-  expect(order).toEqual(["", "panel-chapters", "panel-transcript", "panel-videos"]);
-  const series = document.querySelector<HTMLElement>(".title-block > .series");
-  const videos = document.getElementById(series?.getAttribute("aria-controls") ?? "");
-  expect(series?.tagName).toBe("BUTTON");
-  expect(series?.nextElementSibling?.className).toBe("video-title");
-  expect(videos?.getAttribute("role")).toBe("region");
-  expect(videos?.getAttribute("aria-label")).toBe("Videos");
+  expect(order).toEqual(["", "panel-chapters", "panel-transcript"]);
   const writes = new Writes();
   const shown = () => ({
     selected: tabs.map((tab) => tab.getAttribute("aria-selected")),
     tabindex: tabs.map((tab) => tab.getAttribute("tabindex")),
-    expanded: series?.getAttribute("aria-expanded"),
-    row: dom.tabList.hidden,
     panels: [...dom.tabs.values()].map((one) => one.panel.hidden),
   });
   render(dom, start(), writes);
-  expect(shown()).toEqual({
-    selected: ["true", "false"],
-    tabindex: ["0", "-1"],
-    expanded: "false",
-    row: false,
-    panels: [false, true, true],
-  });
+  expect(shown()).toEqual({ selected: ["true", "false"], tabindex: ["0", "-1"], panels: [false, true] });
   render(dom, state({ tab: "transcript" }), writes);
-  expect(shown()).toEqual({
-    selected: ["false", "true"],
-    tabindex: ["-1", "0"],
-    expanded: "false",
-    row: false,
-    panels: [true, false, true],
-  });
-  render(dom, state({ tab: "videos" }), writes);
-  expect(shown()).toEqual({
-    selected: ["false", "false"],
-    tabindex: ["-1", "-1"],
-    expanded: "true",
-    row: true,
-    panels: [true, true, false],
-  });
-  // A list of one video: no series button.
-  expect(series?.hidden).toBe(false);
+  expect(shown()).toEqual({ selected: ["false", "true"], tabindex: ["-1", "0"], panels: [true, false] });
+});
+
+test("the playlist box (#1260): under the title block and above the tabs; its header opens and closes its list; none for a list of one video", () => {
+  const side = [...document.querySelectorAll(".side > *")].map((one) => one.className);
+  expect(side.indexOf("playlist")).toBe(side.indexOf("title-block") + 2);
+  expect(side.indexOf("playlist")).toBeLessThan(side.indexOf("tabs"));
+  expect(side[side.indexOf("title-block") + 1]).toBe("error");
+  const { box, button, list } = dom.playlist;
+  expect(button.parentElement).toBe(box);
+  expect(list.parentElement).toBe(box);
+  expect(button.getAttribute("aria-controls")).toBe(list.id);
+  expect(list.getAttribute("role")).toBe("region");
+  expect(list.getAttribute("aria-label")).toBe("Videos");
+  const writes = new Writes();
+  const shown = () => ({ box: box.hidden, expanded: button.getAttribute("aria-expanded"), list: list.hidden });
+  render(dom, start(), writes);
+  expect(shown()).toEqual({ box: false, expanded: "false", list: true });
+  render(dom, state({ playlist: true }), writes);
+  expect(shown()).toEqual({ box: false, expanded: "true", list: false });
+  // The tabs stay.
+  expect(dom.tabList.hidden).toBe(false);
   render(dom, state({ manyVideos: false }), writes);
-  expect(series?.hidden).toBe(true);
+  expect(shown()).toEqual({ box: true, expanded: "false", list: true });
 });
 
 /** A pointer event `type` of the kind `pointerType`. */
@@ -624,14 +615,14 @@ test("a click on the picture, on a center button or on a tab is an event", () =>
   dom.centerPlay.click();
   dom.back.click();
   dom.forward.click();
-  dom.tabs.get("videos")?.tab.click();
+  dom.playlist.button.click();
   dom.tabs.get("chapters")?.tab.click();
   expect(events.filter((event) => event.type !== "outside click")).toEqual([
     { type: "stage click", at: 7 },
     { type: "center play click" },
     { type: "jump click", seconds: -10 },
     { type: "jump click", seconds: 10 },
-    { type: "tab click", tab: "videos" },
+    { type: "playlist click" },
     { type: "tab click", tab: "chapters" },
   ]);
 });

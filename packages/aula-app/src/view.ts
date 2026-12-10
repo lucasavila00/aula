@@ -297,10 +297,13 @@ export class Page implements View {
   /** Gives `event` to the UI, and shows the caption line of its new state. A tab that becomes
    * selected scrolls its panel at once to the current chapter or block. */
   send(event: UiEvent): void {
-    const { tab } = this.ui.state;
+    const { tab, playlist } = this.ui.state;
     this.ui.send(event);
     this.paintCaption();
     if (this.ui.state.tab !== tab) this.revealCurrent();
+    // The playlist opens on the current video (#1260).
+    const chosen = this.videoList().querySelector<HTMLElement>("[aria-current=true]");
+    if (this.ui.state.playlist && !playlist && chosen) this.reveal(chosen);
   }
 
   /** Scrolls the selected panel to the current chapter, block or video. */
@@ -308,7 +311,6 @@ export class Page implements View {
     const rows: Record<ListPanel, HTMLElement | undefined> = {
       chapters: this.chapterButtons[this.current],
       transcript: this.blockRows[this.block],
-      videos: this.videoList().querySelector<HTMLElement>("[aria-current=true]") ?? undefined,
     };
     const row = rows[this.ui.state.tab];
     if (row) this.reveal(row);
@@ -364,7 +366,7 @@ export class Page implements View {
     this.videoTitle = find(this.main, ".video-title", HTMLElement);
     this.videoMeta = find(this.main, ".video-meta", HTMLElement);
     this.side = find(this.main, ".side", HTMLElement);
-    this.videoPanel = find(this.side, "nav", HTMLElement);
+    this.videoPanel = find(this.side, "#panel-videos nav", HTMLElement);
     const dom = uiDom(this.main);
     const view = document.defaultView;
     const now = (): number => view?.performance.now() ?? 0;
@@ -802,9 +804,9 @@ export class Page implements View {
     return made;
   }
 
-  /** Shows the title of the site: the heading of the Videos panel, the name of the list. */
+  /** Shows the title of the site: the name of the series, in the series button. */
   siteTitle(title: string): void {
-    this.writes.text(find(this.document, ".site-title", HTMLElement), title);
+    this.writes.text(find(this.document, ".series-name", HTMLElement), title);
   }
 
   /** Shows the chosen video in the title block: "3. Its title", then its sections and "Video 3 of
@@ -830,7 +832,7 @@ export class Page implements View {
   /** Scrolls the tab panel of `row`, the one box with its own scroll, to show `row`. The page
    * never scrolls for it. A panel that does not show does not scroll. */
   private reveal(row: HTMLElement): void {
-    const side = row.closest<HTMLElement>(".side .panel");
+    const side = row.closest<HTMLElement>(".side .panel, .playlist-list");
     if (!side || side.scrollHeight <= side.clientHeight) return;
     const shown = side.getBoundingClientRect();
     const at = row.getBoundingClientRect();

@@ -172,6 +172,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     },
     tab: "chapters",
     manyVideos: true,
+    playlist: false,
     canFullscreen: false,
     chosen: false,
   });
@@ -1024,20 +1025,23 @@ test("the keys of the tab list select at once and move the focus between the two
   expect(tabStep("chapters", "End")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
 });
 
-test("the series button opens the list of videos, and a second click closes it to Chapters (#1260)", () => {
-  const open = reduce(start(), { type: "tab click", tab: "videos" }).state;
-  expect(open.tab).toBe("videos");
-  expect(reduce(open, { type: "tab click", tab: "videos" }).state.tab).toBe("chapters");
-  expect(reduce(open, { type: "tab click", tab: "transcript" }).state.tab).toBe("transcript");
+test("the header of the playlist box opens its list with the focus on the current video, and a second click closes it with the focus on the header; the tab stays (#1260)", () => {
+  const onTranscript = reduce(start(), { type: "tab click", tab: "transcript" }).state;
+  const open = reduce(onTranscript, { type: "playlist click" });
+  expect(open.state.playlist).toBe(true);
+  expect(open.state.tab).toBe("transcript");
+  expect(open.effects).toEqual([{ kind: "focus", target: "current video" }]);
+  const closed = reduce(open.state, { type: "playlist click" });
+  expect(closed.state.playlist).toBe(false);
+  expect(closed.effects).toEqual([{ kind: "focus", target: "playlist" }]);
 });
 
-test("a list of one video has no series button: when the list of videos was open, Chapters is", () => {
-  const onVideos = reduce(start(), { type: "tab click", tab: "videos" }).state;
-  const one = reduce(onVideos, { type: "videos", many: false }).state;
+test("a list of one video has no playlist box: an open box closes", () => {
+  const open = reduce(start(), { type: "playlist click" }).state;
+  const one = reduce(open, { type: "videos", many: false }).state;
   expect(one.manyVideos).toBe(false);
-  expect(one.tab).toBe("chapters");
-  const onTranscript = reduce(start(), { type: "tab click", tab: "transcript" }).state;
-  expect(reduce(onTranscript, { type: "videos", many: false }).state.tab).toBe("transcript");
+  expect(one.playlist).toBe(false);
+  expect(reduce(open, { type: "videos", many: true }).state.playlist).toBe(true);
 });
 
 test("the context menu opens at its point with the focus on Info, and closes with a click out of it or Escape; Info opens the Info dialog", () => {
