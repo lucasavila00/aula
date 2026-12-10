@@ -880,6 +880,48 @@ test("putStartAndEndOn moves a DashedLine by its dashes, as Manim CE", () => {
   ]);
 });
 
-test("addTip on a TipableVMobject with no points is an error, as in Manim CE", () => {
-  expect(() => m.TipableVMobject().addTip()).toThrow("getEnd: the Mobject has no points");
+/** The engine error of a method that needs points, on a Mobject with none. */
+const noPoints = expect.objectContaining({
+  payload: expect.objectContaining({ message: expect.stringContaining("has no points of its own") }),
+});
+
+test("getStart, getEnd and pointFromProportion need points of its own, as in Manim CE", () => {
+  const group = m.VGroup(m.Square());
+  expect(() => group.getStart()).toThrow(noPoints);
+  expect(() => group.getEnd()).toThrow(noPoints);
+  expect(() => group.pointFromProportion(0.5)).toThrow(noPoints);
+  expect(() => m.DashedLine().pointFromProportion(0.5)).toThrow(noPoints);
+  expect(() => m.TipableVMobject().addTip()).toThrow(noPoints);
+  // A DashedLine reads its ends from its dashes.
+  expect(r(m.DashedLine().getEnd())).toEqual([1, 0]);
+});
+
+test("NumberLine is a Line: its ends, handles and tips are Manim CE's", () => {
+  const line = m.NumberLine({ xRange: [-2, 2, 1] });
+  expect(r([line.getStart(), line.getEnd(), line.getFirstHandle(), line.getLastHandle()])).toEqual([
+    [-2, 0],
+    [2, 0],
+    [-0.667, 0],
+    [0.667, 0],
+  ]);
+  // addTip goes through the same path as a Line: the line stops at the base of the tip.
+  line.addTip();
+  expect(r([line.getEnd(), line.getTip().base, line.getLastHandle(), line.tip === line.getTip()])).toEqual([
+    [2, 0],
+    [1.65, 0],
+    [0.433, 0],
+    true,
+  ]);
+  expect(line.ticks.submobjects.length).toBe(5);
+  // includeTip makes the same end tip.
+  const withTip = m.NumberLine({ xRange: [-2, 2, 1], includeTip: true });
+  expect(r([withTip.hasTip(), withTip.getEnd(), withTip.getLastHandle()])).toEqual([true, [2, 0], [0.433, 0]]);
+  expect(r(withTip.copy().getTip().tipPoint)).toEqual([2, 0]);
+});
+
+test("Arc.getAngle is the angle the arc turns by, as Manim CE", () => {
+  expect(r([m.Arc({ angle: 1 }).getAngle(), m.Circle().getAngle(), m.Sector({ angle: 2 }).copy().getAngle()])).toEqual([
+    1, 6.283, 2,
+  ]);
+  expect(r(m.CurvedArrow([-1, 0], [1, 0]).getAngle())).toBe(1.571);
 });

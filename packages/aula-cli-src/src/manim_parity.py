@@ -564,8 +564,9 @@ def cloud_numbers():
 
 
 def tip_numbers():
-    """The ends, the handles and the tips of each line-like class with a tip at the end and at
-    the start. A DashedLine has no points of its own: its methods read its dashes."""
+    """The ends, the handles, the angle and the tips of each line-like class with a tip at the
+    end and at the start. A DashedLine has no points of its own: its methods read its dashes.
+    A NumberLine has no count: aula keeps an empty group for its numbers."""
     lines = {
         "Line": lambda: Line([-2, 0, 0], [2, 0, 0]),
         "DashedLine": lambda: DashedLine([-2, 0, 0], [2, 1, 0]),
@@ -575,12 +576,23 @@ def tip_numbers():
         "TangentLine": lambda: TangentLine(Circle(), 0.25),
         "Arc": lambda: Arc(angle=math.pi / 2),
         "CurvedArrow": lambda: CurvedArrow([-1, 0, 0], [1, 0, 0]),
+        "NumberLine": lambda: NumberLine(x_range=[-2, 2, 1]),
+        "NumberLineTip": lambda: NumberLine(x_range=[-2, 2, 1], include_tip=True),
     }
 
     def ends(mob):
-        return xy([mob.get_start(), mob.get_end(), mob.get_first_handle(), mob.get_last_handle()]) + [
-            float(len(mob.submobjects))
-        ]
+        out = xy([mob.get_start(), mob.get_end(), mob.get_first_handle(), mob.get_last_handle()])
+        out.append(float(mob.angle if isinstance(mob, Arc) else mob.get_angle()))
+        if not isinstance(mob, NumberLine):
+            out.append(float(len(mob.submobjects)))
+        return out
+
+    def no_points(read):
+        try:
+            read()
+        except ValueError:
+            return 1.0
+        return 0.0
 
     out = {}
     for name, make in lines.items():
@@ -594,6 +606,16 @@ def tip_numbers():
     popped = DashedLine([-2, 0, 0], [2, 0, 0]).add_tip()
     tip_count = float(len(popped.pop_tips()))
     out["popTipsDashedLine"] = xy([popped.get_start(), popped.get_end()]) + [tip_count]
+    group = VGroup(Square())
+    out["noPoints"] = [
+        no_points(group.get_start),
+        no_points(group.get_end),
+        no_points(lambda: group.point_from_proportion(0.5)),
+        no_points(lambda: DashedLine().point_from_proportion(0.5)),
+        no_points(lambda: DashedVMobject(Line()).get_start()),
+        no_points(Square().get_start),
+    ]
+    out["angleCircle"] = [float(Circle().angle), float(Sector(angle=1).angle)]
     return out
 
 

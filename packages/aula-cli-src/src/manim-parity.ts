@@ -431,15 +431,31 @@ function isTip(t: m.Mobject | undefined): t is m.ArrowTipMobject {
   return t !== undefined && "tipPoint" in t && "base" in t;
 }
 
-/** The start, the end, the two handles and the number of submobjects. */
-function ends(mob: m.LineMobject | m.ArcMobject): number[] {
-  return [...[mob.getStart(), mob.getEnd(), mob.getFirstHandle(), mob.getLastHandle()].flat(), mob.submobjects.length];
+type Tipable = m.LineMobject | m.ArcMobject;
+
+/** The start, the end, the two handles, the angle and (not for a NumberLine) the number of
+ * submobjects. */
+function ends(mob: Tipable): number[] {
+  const out = [...[mob.getStart(), mob.getEnd(), mob.getFirstHandle(), mob.getLastHandle()].flat(), mob.getAngle()];
+  return mob instanceof m.NumberLineMobject ? out : [...out, mob.submobjects.length];
 }
 
-/** The ends, the handles and the tips of each line-like class with a tip at the end and at
- * the start. A DashedLine has no points of its own: its methods read its dashes. */
+/** 1 when `read` is an error (Manim: a method that needs points, on a Mobject with none). */
+function noPoints(read: () => unknown): number {
+  try {
+    read();
+    // oxlint-disable-next-line aula/no-catch -- the case is the error itself: Manim raises it too
+  } catch {
+    return 1;
+  }
+  return 0;
+}
+
+/** The ends, the handles, the angle and the tips of each line-like class with a tip at the
+ * end and at the start. A DashedLine has no points of its own: its methods read its dashes.
+ * A NumberLine has no count: aula keeps an empty group for its numbers. */
 function tipNumbers(): Record<string, number[]> {
-  const lines: Record<string, () => m.LineMobject | m.ArcMobject> = {
+  const lines: Record<string, () => Tipable> = {
     Line: () => m.Line([-2, 0], [2, 0]),
     DashedLine: () => m.DashedLine([-2, 0], [2, 1]),
     Arrow: () => m.Arrow([-2, 0], [2, 0]),
@@ -448,6 +464,8 @@ function tipNumbers(): Record<string, number[]> {
     TangentLine: () => m.TangentLine(m.Circle(), 0.25),
     Arc: () => m.Arc({ angle: Math.PI / 2 }),
     CurvedArrow: () => m.CurvedArrow([-1, 0], [1, 0]),
+    NumberLine: () => m.NumberLine({ xRange: [-2, 2, 1] }),
+    NumberLineTip: () => m.NumberLine({ xRange: [-2, 2, 1], includeTip: true }),
   };
   const out: Record<string, number[]> = {};
   for (const [name, make] of Object.entries(lines)) {
@@ -469,6 +487,16 @@ function tipNumbers(): Record<string, number[]> {
   const popped = m.DashedLine([-2, 0], [2, 0]).addTip();
   const tipCount = popped.popTips().submobjects.length;
   out["popTipsDashedLine"] = [...popped.getStart(), ...popped.getEnd(), tipCount];
+  const group = m.VGroup(m.Square());
+  out["noPoints"] = [
+    noPoints(() => group.getStart()),
+    noPoints(() => group.getEnd()),
+    noPoints(() => group.pointFromProportion(0.5)),
+    noPoints(() => m.DashedLine().pointFromProportion(0.5)),
+    noPoints(() => m.DashedVMobject(m.Line()).getStart()),
+    noPoints(() => m.Square().getStart()),
+  ];
+  out["angleCircle"] = [m.Circle().getAngle(), m.Sector({ angle: 1 }).getAngle()];
   return out;
 }
 

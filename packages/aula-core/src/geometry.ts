@@ -448,16 +448,15 @@ export class TipableVMobjectMobject extends Mobject {
   getLastHandle(): Point {
     return this.getPoints().at(-2) ?? this.getEnd();
   }
-  /** The tip point of the end tip, else the end of the path. No points is an error, as in
-   * Manim. */
+  /** The tip point of the end tip, else the end of the path. */
   override getEnd(): Point {
     if (this.hasTip() && this.#tip) return this.#tip.tipPoint;
-    return this.getPoints().at(-1) ?? wrong("getEnd", "the Mobject has no points");
+    return this.getPoints().at(-1) ?? super.getEnd();
   }
   /** The tip point of the start tip, else the start of the path. */
   override getStart(): Point {
     if (this.hasStartTip() && this.#startTip) return this.#startTip.tipPoint;
-    return this.getPoints()[0] ?? wrong("getStart", "the Mobject has no points");
+    return this.getPoints()[0] ?? super.getStart();
   }
   /** The distance from `getStart()` to `getEnd()`. */
   override getLength(): number {
@@ -480,6 +479,17 @@ function tipable<T extends TipableVMobjectMobject>(m: T, opts: TipableOptions): 
 
 /** An arc: Manim's `Arc`, with its centre methods. */
 export class ArcMobject extends TipableVMobjectMobject {
+  /** The angle that the arc turns by, as it was made (Manim `angle`); TAU for a circle. */
+  angle = TAU;
+
+  protected override takeSettings(from: this): void {
+    super.takeSettings(from);
+    this.angle = from.angle;
+  }
+  /** The angle that the arc turns by (Manim `Arc.get_angle`, the `angle` it was made with). */
+  override getAngle(): number {
+    return this.angle;
+  }
   /** The centre of the circle of the first curve (Manim `get_arc_center`), or the origin when
    * the first curve is straight. aula prints no warning. */
   getArcCenter(_opts: { warning?: boolean } = {}): Point {
@@ -515,6 +525,7 @@ export type ArcOptions = TipableOptions & {
 export function Arc(opts: ArcOptions = {}): ArcMobject {
   const { radius = 1, startAngle = 0, angle = TAU / 4, numComponents = 9, arcCenter = ORIGIN, ...rest } = opts;
   const m = new ArcMobject(engine.arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents))));
+  m.angle = angle;
   return tipable(m.shift(arcCenter), rest);
 }
 
@@ -646,6 +657,7 @@ export type AnnularSectorOptions = StyleOptions & {
 export function AnnularSector(opts: AnnularSectorOptions = {}): ArcMobject {
   const { innerRadius = 1, outerRadius = 2, angle = TAU / 4, startAngle = 0, arcCenter = ORIGIN, ...style } = opts;
   const m = new ArcMobject(engine.annularSector(innerRadius, outerRadius, angle, startAngle));
+  m.angle = angle;
   return styled(m, style).shift(arcCenter);
 }
 /** A filled circle piece (Manim `Sector`): an AnnularSector with inner radius 0. */
