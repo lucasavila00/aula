@@ -18,7 +18,7 @@ const WIDTHS = [
   { name: "a desktop width", viewport: { width: 1280, height: 800 } },
 ];
 
-/** The Narrator row of the open Advanced submenu `menu`. */
+/** The Narrator row of the open settings menu `menu`. */
 const narrator = (menu: Locator): Locator => menu.getByRole("menuitem", { name: /^Narrator/ });
 
 /** Waits for the splash to go: the player is ready. */
@@ -34,7 +34,7 @@ const openMenu = async (page: Page): Promise<Locator> => {
   return menu;
 };
 
-/** Opens the settings menu with a click, then its Advanced submenu (#1245): the Narrator row is
+/** Opens the settings menu with a click, then its Advanced submenu (#1245): the Appearance row is
  * there. */
 const openAdvanced = async (page: Page): Promise<Locator> => {
   await (await openMenu(page)).getByRole("menuitem", { name: "Advanced" }).click();
@@ -78,11 +78,11 @@ const eachWidth = async (page: Page, value: string): Promise<void> => {
   for (const { name, viewport } of WIDTHS) {
     await test.step(`at ${name}, each row of the settings menu is one line, with "${value}" in the Narrator row`, async () => {
       await page.setViewportSize(viewport);
-      await oneLine(page, await openMenu(page), "main");
-      await page.keyboard.press("Escape");
-      const menu = await openAdvanced(page);
+      const menu = await openMenu(page);
       await expect(narrator(menu).locator(".value")).toHaveText(value);
-      await oneLine(page, menu, "advanced");
+      await oneLine(page, menu, "main");
+      await page.keyboard.press("Escape");
+      await oneLine(page, await openAdvanced(page), "advanced");
       await page.keyboard.press("Escape");
     });
   }
@@ -103,7 +103,7 @@ test("each row of the settings menu is one line at each width, and a value too l
   // "Use recommended": "Auto · <name>".
   await eachWidth(page, "Auto · aula-voice");
   await test.step("the name of each voice in the dialog of the voices is one line; its description can wrap", async () => {
-    const menu = await openAdvanced(page);
+    const menu = await openMenu(page);
     await narrator(menu).click();
     await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
     for (const [text, single] of await lines(page, ".voices .voice-name"))
@@ -114,7 +114,7 @@ test("each row of the settings menu is one line at each width, and a value too l
   await test.step("a value too long for its row ends with an ellipsis, and the name of the row has its full text", async () => {
     // A menu narrower than its rows: the value of the Narrator row does not fit.
     await page.addStyleTag({ content: ".settings-menu { max-width: 150px !important; min-width: 0 !important; }" });
-    const menu = await openAdvanced(page);
+    const menu = await openMenu(page);
     const row = narrator(menu);
     const value = row.locator(".value");
     await expect(value).toHaveText("Auto · aula-voice");
@@ -125,7 +125,7 @@ test("each row of the settings menu is one line at each width, and a value too l
       })),
     ).toEqual({ cut: true, overflow: "ellipsis" });
     await expect(row).toHaveAccessibleName("Narrator: Auto · aula-voice");
-    await oneLine(page, menu, "advanced");
+    await oneLine(page, menu, "main");
   });
   // A kept voice: its name.
   await page.evaluate(() => localStorage.setItem("aula.narrator", '{"_tag":"picked","narrator":"phonon/elodie-rose"}'));
@@ -158,7 +158,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await expect.poll(() => pageMode(page)).toEqual(LIGHT);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(() => pageMode(page)).toEqual(DARK);
-  const menu = await openMenu(page);
+  const menu = await openAdvanced(page);
   const row = menu.getByRole("menuitem", { name: /^Appearance/ });
   await expect(row).toHaveAccessibleName("Appearance: Auto · Dark");
   await row.click();
@@ -170,7 +170,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await page.reload();
   await ready(page);
   expect(await pageMode(page)).toEqual(LIGHT);
-  await press(page.getByRole("button", { name: "Settings" }));
+  await openAdvanced(page);
   await page.getByRole("menuitem", { name: "Appearance: Light" }).click();
   await page.getByRole("menuitem", { name: "Use the browser's mode (Dark)" }).click();
   expect(await pageMode(page)).toEqual(DARK);

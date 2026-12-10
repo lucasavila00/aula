@@ -419,7 +419,7 @@ test("the banner: 'Keep' hides it and keeps the setting; a new page shows it aga
 /** The fake edge of a `Page` on the store `settings`. */
 const pageOn = (settings: SettingStore): Page => new Page(document, fakeEdge(settings).outside);
 
-test("the keys: the Advanced submenu opens on the Narrator row; it opens the dialog on the voice of the setting; Escape gives the focus back", () => {
+test("the keys: Down from the Captions row is the Narrator row; it opens the dialog on the voice of the setting; Escape gives the focus back", () => {
   const store = memory();
   const page = pageOn(store);
   page.send({
@@ -428,9 +428,9 @@ test("the keys: the Advanced submenu opens on the Narrator row; it opens the dia
     runnable: allVoices,
   });
   page.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
-  // Enter on the settings button is a click on it; Enter on the Advanced row opens its submenu.
+  // Enter on the settings button is a click on it: the menu opens on the Captions row.
   page.settings.click();
-  document.body.querySelector<HTMLElement>("[data-open=advanced]")?.click();
+  press("ArrowDown");
   const row = document.body.querySelector<HTMLElement>("[data-open=narrator]");
   expect(document.activeElement).toBe(row);
   expect(row?.getAttribute("aria-label")).toBe("Narrator: Auto · Maeve");
@@ -555,7 +555,14 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
   press("ArrowRight");
   expect(menuName()).toBe("Advanced");
   expect([panelHidden("main"), panelHidden("advanced")]).toEqual([true, false]);
-  expect(focused()).toBe("narrator");
+  expect(focused()).toBe("words");
+  press("End");
+  expect(focused()).toBe("mode");
+  press("ArrowRight");
+  expect(menuName()).toBe("Appearance");
+  press("ArrowLeft");
+  expect(focused()).toBe("mode");
+  press("Home");
   press("ArrowDown");
   expect(focused()).toBe("words");
   press("ArrowRight");
@@ -570,9 +577,9 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
   expect([panelHidden("main"), panelHidden("advanced")]).toEqual([false, true]);
   expect(focused()).toBe("advanced");
   press("ArrowUp");
-  expect(focused()).toBe("mode");
-  press("ArrowUp");
   expect(focused()).toBe("speed");
+  press("ArrowUp");
+  expect(focused()).toBe("narrator");
   press("ArrowUp");
   expect(focused()).toBe("captions");
   press("ArrowRight");
@@ -590,7 +597,6 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
   open(fakeEdge(store), TWO);
   settingsButton().click();
-  menuItem("advanced").click();
   menuItem("narrator").click();
   expect(document.body.querySelector("dialog")?.open).toBe(true);
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");

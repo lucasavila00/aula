@@ -12,11 +12,9 @@ import { press } from "../controls.ts";
 /** The voice that speaks the video, as the build tag names it. */
 const playingVoice = (page: Page) => page.locator(".build-tag .playing-voice");
 
-/** Picks the voice `name` in the dialog of the voices, from the Narrator row of the Advanced
- * submenu of the settings menu. */
+/** Picks the voice `name` in the dialog of the voices, from the Narrator row of the settings menu. */
 const pick = async (page: Page, name: string): Promise<void> => {
   await press(page.getByRole("button", { name: "Settings" }));
-  await page.getByRole("menuitem", { name: "Advanced" }).click();
   await page.getByRole("menuitem", { name: /^Narrator/ }).click();
   const dialog = page.getByRole("dialog", { name: "Narrator" });
   await expect(dialog).toBeVisible();

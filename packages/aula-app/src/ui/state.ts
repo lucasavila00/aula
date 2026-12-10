@@ -179,8 +179,8 @@ export type ItemId =
 /** The items of each panel, in the order of the menu. The main panel has the rows that a viewer
  * uses; the Advanced submenu has the others (#1245). Info is last. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["captions", "speed", "mode", "advanced", "info"],
-  advanced: ["back:advanced", "narrator", "words", "pauses", "mix"],
+  main: ["captions", "narrator", "speed", "advanced", "info"],
+  advanced: ["back:advanced", "words", "pauses", "mix", "mode"],
   captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
   words: ["back:words", "reset:words", "words:off", "words:on"],
   speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
@@ -614,7 +614,7 @@ const FOCUS: Record<Row, (state: UiState) => ItemId> = {
   pauses: () => "pause:paragraph",
   mix: () => "mix:level",
   mode: (state) => `mode:${setting(state, "mode")}`,
-  advanced: (state) => (rowShown(state, "narrator") ? "narrator" : "words"),
+  advanced: () => "words",
 };
 
 /** The submenu of the row `row`, with the focus on its item of `FOCUS`. */
@@ -624,11 +624,11 @@ const submenu = (state: UiState, row: Row): Step => show(state, row, () => FOCUS
 const PARENT: Record<Row, Panel> = {
   captions: "main",
   speed: "main",
-  mode: "main",
   advanced: "main",
   words: "advanced",
   pauses: "advanced",
   mix: "advanced",
+  mode: "advanced",
 };
 
 /** True when `item` is a row with a submenu. */
