@@ -1,7 +1,13 @@
 // Subtitle blocks for SRT export and for the web player: the written words of a delayed chapter
 // narration, grouped into short lines, with times on the picture clock.
 
-import type { Narration, NarrationCue, NarrationWait, NarrationWord } from "@beff/aula-core/text";
+import {
+  type Narration,
+  type NarrationCue,
+  type NarrationWait,
+  type NarrationWord,
+  words as wordsOf,
+} from "@beff/aula-core/text";
 
 /** One subtitle block for SRT and for the web player. */
 export interface Subtitle {
@@ -76,10 +82,13 @@ function timedWords(cue: NarrationCue, sampleRate: number): TimedWord[] {
   });
 }
 
-/** The subtitle blocks of one cue's timed words. */
-function cueSubtitles(words: readonly TimedWord[]): Subtitle[] {
-  const blocks: TimedWord[][] = [];
-  let current: TimedWord[] = [];
+/** The words of one cue, grouped into caption blocks on their text only: a block ends at a
+ * sentence end, and before a word that would not fit on two lines (at the last soft break when
+ * there is one). The same grouping gives the timed blocks (`subtitlesOf`) and the text before any
+ * speech (`captionTexts`). */
+function groupWords<T extends { text: string }>(words: readonly T[]): T[][] {
+  const blocks: T[][] = [];
+  let current: T[] = [];
   const flush = (): void => {
     if (current.length === 0) return;
     blocks.push(current);
@@ -106,12 +115,36 @@ function cueSubtitles(words: readonly TimedWord[]): Subtitle[] {
     current.push(word);
   }
   flush();
-  return blocks.map((block) => ({
+  return blocks;
+}
+
+/** The subtitle blocks of one cue's timed words. */
+function cueSubtitles(words: readonly TimedWord[]): Subtitle[] {
+  return groupWords(words).map((block) => ({
     start: block[0]?.start ?? 0,
     end: block[block.length - 1]?.end ?? 0,
     text: wrapLines(block.map((w) => w.text)),
     words: block.map((w) => ({ text: w.text, start: w.start })),
   }));
+}
+
+/** The text of one caption block, with no times: the text and the words of a `Subtitle`. */
+export interface CaptionText {
+  /** One or two lines, joined with a newline. */
+  text: string;
+  words: string[];
+}
+
+/** The caption blocks of `cues` from their text only, before any speech: the same text and words
+ * as `subtitlesOf` of a narration of the same cues. The written words of a narrated cue are the
+ * words of its text. */
+export function captionTexts(cues: readonly { text: string }[]): CaptionText[] {
+  return cues.flatMap((cue) =>
+    groupWords(wordsOf(cue.text).map((text) => ({ text }))).map((block) => {
+      const texts = block.map((w) => w.text);
+      return { text: wrapLines(texts), words: texts };
+    }),
+  );
 }
 
 /** Ends each earlier block 1 ms before the next start when two blocks would overlap. */

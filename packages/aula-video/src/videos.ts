@@ -97,6 +97,8 @@ import {
   type ChapterTimeline,
   type CuePlace,
   type ChapterMixer,
+  type CaptionText,
+  captionTexts,
   chapterMixer,
   chapterTimeline,
   cueSamples,
@@ -308,6 +310,8 @@ class Build {
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
   estimates: Narration[] = [];
+  /** The caption blocks of each chapter, from its text (`BuildState.texts`). */
+  texts: CaptionText[][] = [];
   /** Known sample rate and chapter lengths (in samples) kept across drawing drops. */
   knownRate: number | undefined = undefined;
   lengths: (number | undefined)[] = [];
@@ -843,6 +847,7 @@ class Build {
       speed: this.speed,
       theme: this.theme,
       warnings: this.warnings.flat(),
+      texts: this.texts,
       chapters: this.drawings.map((drawing) => drawing?.chapter),
       speeches: this.script.map((cues, index) => {
         const drawing = this.drawings[index];
@@ -1006,6 +1011,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.titles = project.titles;
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(cues));
+    build.texts = script.map((cues) => captionTexts(cues));
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);

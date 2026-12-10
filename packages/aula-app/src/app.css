@@ -1319,7 +1319,7 @@
   .chapters .at {
     color: var(--aula-accent);
   }
-  /* The transcript (#1202): for each drawn chapter its heading, then its caption blocks as running
+  /* The transcript (#1202): for each chapter its heading, then its caption blocks as running
    * text: each block starts with its time, a small button in the accent color. */
   .side .transcript {
     padding: 0 var(--aula-space-2) calc(var(--aula-space-6) * 2 + var(--aula-inset-bottom));
@@ -1341,6 +1341,15 @@
     border-radius: var(--aula-radius-s);
     font-size: 0.95rem;
     line-height: 1.6;
+  }
+  /* The text stays in its column when the time button hides. */
+  .transcript .cue > .text {
+    grid-column: 2;
+  }
+  /* A block of a chapter that is not narrated yet: grey, with no time (#1252). */
+  .transcript .cue.untimed {
+    color: var(--aula-page-fg-2);
+    cursor: pointer;
   }
   /* The block at the position. */
   .transcript .cue[aria-current="true"] {

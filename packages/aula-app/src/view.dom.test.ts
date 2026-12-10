@@ -255,11 +255,16 @@ const BLOCKS: Subtitle[] = [
 const marked = (root: ParentNode, selector: string): string[] =>
   [...root.querySelectorAll(`${selector}[aria-current="true"]`)].map((element) => element.textContent);
 
+/** A drawn chapter of the transcript that starts at `start`, with `blocks`, and their text. */
+const timed = (title: string, start: number, blocks: Subtitle[]): Transcribed => ({
+  title,
+  start,
+  texts: blocks.map((b) => ({ text: b.text, words: b.words.map((w) => w.text) })),
+  blocks,
+});
+
 /** The transcript of two drawn chapters: the first two blocks, then the last one. */
-const TRANSCRIPT: Transcribed[] = [
-  { title: "Title", blocks: BLOCKS.slice(0, 2) },
-  { title: "Six", blocks: BLOCKS.slice(2) },
-];
+const TRANSCRIPT: Transcribed[] = [timed("Title", 0, BLOCKS.slice(0, 2)), timed("Six", 60, BLOCKS.slice(2))];
 
 test("the transcript is text: for each drawn chapter its title as a heading, then a paragraph for each caption block that starts with its time; the block at the position is the current one", () => {
   page.transcript(TRANSCRIPT);
@@ -285,7 +290,9 @@ test("the transcript is text: for each drawn chapter its title as a heading, the
   page.render(moment({ now: 65, duration: 70 }));
   expect(marked(text, "p")).toEqual(["1:04Later."]);
   // The same chapters again keep their text and the current block.
-  page.transcript(TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks.map((b) => ({ ...b, words: [...b.words] })) })));
+  page.transcript(
+    TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks?.map((b) => ({ ...b, words: [...b.words] })) ?? null })),
+  );
   expect(marked(text, "p")).toEqual(["1:04Later."]);
   page.clear();
   expect(text.children).toHaveLength(0);
@@ -344,6 +351,70 @@ test("a new chapter keeps the rows of the drawn chapters: the focused button kee
   expect(marked(text, ".word")).toEqual(["second"]);
   page.render(moment({ now: 65, duration: 70 }));
   expect(marked(text, ".word")).toEqual(["Later."]);
+});
+
+/** `b` one second later. */
+const later = (b: Subtitle): Subtitle => ({
+  ...b,
+  start: b.start + 1,
+  end: b.end + 1,
+  words: b.words.map((w) => ({ ...w, start: w.start + 1 })),
+});
+
+test("a chapter with no times shows its text in grey rows with no time and no marks; its times come into the same rows, and a click on a grey row gives the start of its chapter", () => {
+  const clicked: number[] = [];
+  page.onChapter = (start) => clicked.push(start);
+  const untimed = TRANSCRIPT.map((c) => ({ ...c, blocks: null }));
+  page.transcript(untimed);
+  const text = page.transcriptText;
+  const rows = (): HTMLElement[] => [...text.querySelectorAll<HTMLElement>("p")];
+  const shown = (): string[] =>
+    [...text.querySelectorAll("h3, p")].map((part) => {
+      if (part.tagName === "H3") return `# ${part.textContent}`;
+      const at = part.querySelector<HTMLElement>("button.at");
+      const time = at && !at.hidden ? at.textContent : "no time";
+      return `${part.classList.contains("untimed") ? "untimed " : ""}${time} | ${part.querySelector(".text")?.textContent ?? ""}`;
+    });
+  expect(shown()).toEqual([
+    "# Title",
+    "untimed no time | The title.",
+    "untimed no time | First line second line.",
+    "# Six",
+    "untimed no time | Later.",
+  ]);
+  page.render(moment({ now: 3.2, duration: 70 }));
+  expect(marked(text, "p")).toEqual([]);
+  expect(marked(text, ".word")).toEqual([]);
+  // A click on a grey row, or on a word of it, gives the start of its chapter.
+  rows()[1]?.click();
+  text.querySelectorAll<HTMLElement>(".word")[6]?.click();
+  expect(clicked).toEqual([0, 60]);
+  const sections = [...text.querySelectorAll("section")];
+  const before = rows();
+  const words = [...text.querySelectorAll(".word")];
+  // The times come: the same elements get them.
+  page.transcript(TRANSCRIPT);
+  expect([...text.querySelectorAll("section")]).toEqual(sections);
+  expect(rows().every((row, i) => row === before[i])).toBe(true);
+  expect([...text.querySelectorAll(".word")].every((word, i) => word === words[i])).toBe(true);
+  expect(shown()).toEqual(["# Title", "0:00 | The title.", "0:02 | First line second line.", "# Six", "1:04 | Later."]);
+  page.render(moment({ now: 3.2, duration: 70 }));
+  expect(marked(text, ".word")).toEqual(["second"]);
+  // New times of the same text: the same rows, and the focused button keeps the focus.
+  const button = text.querySelectorAll<HTMLElement>("button.at")[1];
+  button?.focus();
+  expect(document.activeElement).toBe(button);
+  const [title, six] = TRANSCRIPT;
+  if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
+  page.transcript([{ ...title, blocks: title.blocks?.map(later) ?? null }, six]);
+  expect(document.activeElement).toBe(button);
+  expect(rows().every((row, i) => row === before[i])).toBe(true);
+  expect(shown()[2]).toBe("0:03 | First line second line.");
+  // The build drops the drawing: the rows stay, grey again.
+  page.transcript([title, { ...six, blocks: null }]);
+  expect(rows().every((row, i) => row === before[i])).toBe(true);
+  expect(shown().at(-1)).toBe("untimed no time | Later.");
+  expect(clicked).toEqual([0, 60]);
 });
 
 /** A click on the item `id` of the settings menu. */

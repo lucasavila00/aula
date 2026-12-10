@@ -85,18 +85,33 @@ const sameBlock = (b: Subtitle, old: Subtitle | undefined): boolean =>
   b.text === old.text &&
   b.words.every((w, j) => w.start === old.words[j]?.start);
 
-/** True when `chapter` has the title and the caption blocks of `old`. */
-const sameChapter = (chapter: Transcribed, old: Transcribed | undefined): boolean =>
+/** True when `chapter` has the title and the text of the blocks of `old`; the times may differ. */
+const sameText = (chapter: Transcribed, old: Transcribed | undefined): boolean =>
   chapter.title === old?.title &&
-  chapter.blocks.length === old.blocks.length &&
-  chapter.blocks.every((b, j) => sameBlock(b, old.blocks[j]));
+  chapter.texts.length === old.texts.length &&
+  chapter.texts.every(
+    (t, j) =>
+      t.text === old.texts[j]?.text &&
+      t.words.length === old.texts[j].words.length &&
+      t.words.every((w, k) => w === old.texts[j]?.words[k]),
+  );
 
-/** A drawn chapter of the transcript: its section, the paragraph of each block, and the span of
- * each word of each block. */
+/** True when `chapter` is `old`: the same title, start, text and times. */
+const sameChapter = (chapter: Transcribed, old: Transcribed | undefined): boolean => {
+  if (!sameText(chapter, old) || chapter.start !== old?.start) return false;
+  const [blocks, before] = [chapter.blocks, old.blocks];
+  if (blocks === null || before === null) return blocks === before;
+  return blocks.length === before.length && blocks.every((b, j) => sameBlock(b, before[j]));
+};
+
+/** A chapter of the transcript: its section, the paragraph of each block, the time button of each
+ * block, and the span of each word of each block. A new `chapter` with the same text keeps the
+ * elements, and its times are written into them. */
 interface Drawn {
   chapter: Transcribed;
   section: HTMLElement;
   rows: HTMLElement[];
+  times: HTMLButtonElement[];
   words: HTMLSpanElement[][];
 }
 
@@ -187,10 +202,10 @@ export class Page implements View {
   private voiceTag: HTMLElement | null = null;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
-  /** The drawn chapters of the transcript, with their elements, in order; and all their caption
-   * blocks in video seconds, in order, and the paragraph of each block. */
+  /** The chapters of the transcript, with their elements, in order; and all their caption blocks
+   * in video seconds, in order (null for a block with no times), and the paragraph of each block. */
   private drawn: Drawn[] = [];
-  private blocks: readonly Subtitle[] = [];
+  private blocks: readonly (Subtitle | null)[] = [];
   private blockRows: HTMLElement[] = [];
   /** The span of each word of each block of the transcript (#1198). */
   private blockWords: HTMLSpanElement[][] = [];
@@ -624,12 +639,13 @@ export class Page implements View {
     this.ticks.replaceChildren(...marks);
   }
 
-  /** The text of the transcript: for each drawn chapter, its title as a heading, then a paragraph
-   * for each of its caption blocks, which starts with the start of the block as a button, then the
+  /** The text of the transcript: for each chapter, its title as a heading, then a paragraph for
+   * each of its caption blocks, which starts with the start of the block as a button, then the
    * text of the block, a span for each word. A click on a word gives its start, and a click on the
-   * start the start of the block. The same chapters and blocks keep their text. A chapter whose
-   * title and blocks do not change keeps its elements, so the focus in it stays (#1231); only a new
-   * or changed chapter gets new ones. */
+   * start the start of the block. A chapter with no times (not drawn) has grey rows (`untimed`)
+   * with no time button, and a click on one gives the start of the chapter (#1252). A chapter whose
+   * title and text do not change keeps its elements, so the focus in it stays (#1231): its new
+   * times are written into them. Only a new or changed text gets new elements. */
   transcript(chapters: readonly Transcribed[]): void {
     const same =
       chapters.length === this.drawn.length &&
@@ -641,9 +657,12 @@ export class Page implements View {
     for (const mark of this.blockWords[this.block] ?? []) this.writes.attribute(mark, "aria-current", null);
     const old = [...this.drawn];
     this.drawn = chapters.map((chapter) => {
-      const at = old.findIndex((one) => sameChapter(chapter, one.chapter));
+      const at = old.findIndex((one) => sameText(chapter, one.chapter));
       const kept = at === -1 ? undefined : old.splice(at, 1)[0];
-      return kept ?? this.drawChapter(chapter);
+      if (!kept) return this.drawChapter(chapter);
+      kept.chapter = chapter;
+      this.writeTimes(kept);
+      return kept;
     });
     for (const gone of old) gone.section.remove();
     // The kept sections stay in the DOM: a section is inserted only where it is not.
@@ -652,7 +671,9 @@ export class Page implements View {
       if (section === next) next = section.nextSibling;
       else this.transcriptText.insertBefore(section, next);
     }
-    this.blocks = this.drawn.flatMap((one) => one.chapter.blocks);
+    this.blocks = this.drawn.flatMap(
+      (one): readonly (Subtitle | null)[] => one.chapter.blocks ?? one.chapter.texts.map(() => null),
+    );
     this.blockRows = this.drawn.flatMap((one) => one.rows);
     this.blockWords = this.drawn.flatMap((one) => one.words);
     this.block = -1;
@@ -665,42 +686,61 @@ export class Page implements View {
     const heading = this.document.createElement("h3");
     heading.textContent = chapter.title;
     section.append(heading);
-    const rows: HTMLElement[] = [];
-    const blockWords: HTMLSpanElement[][] = [];
-    for (const block of chapter.blocks) {
+    const drawn: Drawn = { chapter, section, rows: [], times: [], words: [] };
+    for (const [j, block] of chapter.texts.entries()) {
       const row = this.document.createElement("p");
       row.className = "cue";
+      // A click on a row with no times plays from the start of its chapter.
+      row.addEventListener("click", () => {
+        if (drawn.chapter.blocks === null) this.onChapter(drawn.chapter.start);
+      });
       const at = this.document.createElement("button");
       at.type = "button";
       at.className = "at";
-      at.textContent = clock(block.start);
-      at.setAttribute("aria-label", `Play from ${clock(block.start)}`);
       at.addEventListener("click", () => {
-        this.onChapter(block.start);
+        const start = drawn.chapter.blocks?.[j]?.start;
+        if (start !== undefined) this.onChapter(start);
       });
       const text = this.span("text", "");
-      const words = this.words(block, text, " ");
+      const words = this.words(block.text, block.words, text, " ");
       text.addEventListener("click", (event) => {
         const word = event.target instanceof Element ? event.target.closest(".word") : null;
         const index = words.findIndex((one) => one === word);
-        const start = block.words[index]?.start;
+        const start = drawn.chapter.blocks?.[j]?.words[index]?.start;
         if (start !== undefined) this.onChapter(start);
       });
       row.append(at, text);
       section.append(row);
-      rows.push(row);
-      blockWords.push(words);
+      drawn.rows.push(row);
+      drawn.times.push(at);
+      drawn.words.push(words);
     }
-    return { chapter, section, rows, words: blockWords };
+    this.writeTimes(drawn);
+    return drawn;
   }
 
-  /** Puts a span for each word of `block` in `into`, with a space between two words, and
-   * `lineBreak` where the text of the block breaks its line; the spans. */
-  private words(block: Subtitle, into: HTMLElement, lineBreak: string): HTMLSpanElement[] {
-    const breaks = block.text.match(/[ \n]/gu) ?? [];
-    return block.words.map((word, i) => {
+  /** Writes the times of `drawn.chapter` into its rows: the start of each block in its button, or,
+   * with no times, the class `untimed` and no button. */
+  private writeTimes(drawn: Drawn): void {
+    for (const [j, row] of drawn.rows.entries()) {
+      const block = drawn.chapter.blocks?.[j];
+      row.classList.toggle("untimed", !block);
+      const at = drawn.times[j];
+      if (!at) continue;
+      this.writes.hidden(at, !block);
+      if (!block) continue;
+      this.writes.text(at, clock(block.start));
+      this.writes.attribute(at, "aria-label", `Play from ${clock(block.start)}`);
+    }
+  }
+
+  /** Puts a span for each of `words` in `into`, with a space between two words, and `lineBreak`
+   * where `text` breaks its line; the spans. */
+  private words(text: string, words: readonly string[], into: HTMLElement, lineBreak: string): HTMLSpanElement[] {
+    const breaks = text.match(/[ \n]/gu) ?? [];
+    return words.map((word, i) => {
       if (i > 0) into.append(breaks[i - 1] === "\n" ? lineBreak : " ");
-      const made = this.span("word", word.text);
+      const made = this.span("word", word);
       into.append(made);
       return made;
     });
@@ -710,7 +750,7 @@ export class Page implements View {
    * captions show), and its word at `now`: the last one whose start is at or before it (#1198).
    * The transcript scrolls to a new block. */
   private paintBlock(now: number): void {
-    const index = this.blocks.findIndex((b) => b.start <= now && now < b.end);
+    const index = this.blocks.findIndex((b) => b !== null && b.start <= now && now < b.end);
     const word = this.blocks[index]?.words.findLastIndex((w) => w.start <= now) ?? -1;
     if (index === this.block && word === this.word) return;
     for (const [at, row] of this.blockRows.entries())
@@ -823,7 +863,12 @@ export class Page implements View {
     if (setting(this.ui.state, "captionWords") && text !== "" && block?.text === text) {
       if (this.captionBlock !== block) {
         this.captionLine.replaceChildren();
-        this.captionSpans = this.words(block, this.captionLine, "\n");
+        this.captionSpans = this.words(
+          block.text,
+          block.words.map((w) => w.text),
+          this.captionLine,
+          "\n",
+        );
         this.captionBlock = block;
       }
       for (const [at, mark] of this.captionSpans.entries())

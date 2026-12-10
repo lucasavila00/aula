@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 
-import type { Narration } from "@beff/aula-core/text";
+import { loadEngine } from "@beff/aula-core/run";
+import { type Narration, words as wordsOf } from "@beff/aula-core/text";
 
-import { delayNarration, formatSrtTime, srtText, subtitlesOf, type Subtitle } from "./srt.ts";
+import { captionTexts, delayNarration, formatSrtTime, srtText, subtitlesOf, type Subtitle } from "./srt.ts";
 
 /** A narration of one cue at 10 samples a second. */
 const cue = (text: string, words: { text: string; startFrame: number }[], endFrame: number): Narration => ({
@@ -205,4 +206,26 @@ test("an earlier block ends 1 ms before the next start when cues overlap", () =>
     { start: 0, end: 0.999, text: "Hi.", words: [{ text: "Hi.", start: 0 }] },
     { start: 1, end: 2, text: "There.", words: [{ text: "There.", start: 1 }] },
   ]);
+});
+
+test("captionTexts gives the text and the words of the blocks of a narration of the same cues", async () => {
+  await loadEngine();
+  const texts = [
+    "Hello world.",
+    "The build makes the speech of each cue, then draws the chapter; the player waits for it, and the captions follow the words. A short one!",
+    "One, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve, thirteen, fourteen.",
+  ];
+  // Each written word of a cue at its own frame: the times do not change the blocks.
+  let frame = 0;
+  const cues = texts.map((text) => {
+    const startFrame = frame;
+    const timed = wordsOf(text).map((word) => ({ text: word, startFrame: frame++ }));
+    return { text, startFrame, speechStartFrame: startFrame, endFrame: frame, words: timed, sentences: [] };
+  });
+  const narration: Narration = { sampleRate: 10, endFrame: frame, cues };
+  const blocks = subtitlesOf(narration);
+  expect(blocks.length).toBeGreaterThan(texts.length);
+  expect(captionTexts(texts.map((text) => ({ text })))).toEqual(
+    blocks.map((block) => ({ text: block.text, words: block.words.map((w) => w.text) })),
+  );
 });

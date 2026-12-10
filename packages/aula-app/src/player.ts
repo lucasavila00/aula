@@ -113,7 +113,15 @@ import type { Voice } from "@beff/aula-core";
 import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import type { BuildCapability, BuildState, BuiltChapter, Place, Subtitle, TimelineChapter } from "@beff/aula-video";
+import type {
+  BuildCapability,
+  BuildState,
+  BuiltChapter,
+  CaptionText,
+  Place,
+  Subtitle,
+  TimelineChapter,
+} from "@beff/aula-video";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
@@ -163,15 +171,19 @@ export interface View {
   build(state: "running" | "failed" | "done"): void;
   /** Shows the active caption text, or hides it (null). */
   caption(text: string | null): void;
-  /** Shows the drawn chapters, each with its caption blocks in video seconds, in order (the
-   * transcript). */
+  /** Shows every chapter, each with the text of its caption blocks, and their times in video
+   * seconds once it is drawn, in order (the transcript). */
   transcript(chapters: readonly Transcribed[]): void;
 }
 
-/** A drawn chapter in the transcript: its title, and its caption blocks in video seconds. */
+/** A chapter in the transcript: its title, its start in video seconds, the text of its caption
+ * blocks, and the timed blocks in video seconds when it is drawn (else null). */
 export interface Transcribed {
   title: string;
-  blocks: readonly Subtitle[];
+  start: number;
+  texts: readonly CaptionText[];
+  /** The same blocks as `texts`, with their times; null for a chapter that is not drawn. */
+  blocks: readonly Subtitle[] | null;
 }
 
 /** The clip of an `embed` row that the page shows at one animation frame. */
@@ -241,19 +253,33 @@ const captionAt = (chapter: Loaded, seconds: number): string | null => {
   return hit?.text ?? null;
 };
 
-/** The drawn chapters of `current`, with their titles and their caption blocks in video seconds:
- * the transcript. A chapter that is not drawn is not in it. */
+/** True when the timed `captions` have the text and the words of `texts`. */
+const sameText = (captions: readonly Subtitle[], texts: readonly CaptionText[]): boolean =>
+  captions.length === texts.length &&
+  captions.every(
+    (c, i) =>
+      c.text === texts[i]?.text &&
+      c.words.length === texts[i].words.length &&
+      c.words.every((w, j) => w.text === texts[i]?.words[j]),
+  );
+
+/** Every chapter of `current`, with its title, its start, the text of its caption blocks, and
+ * their times in video seconds when it is drawn: the transcript. A chapter that is not drawn, or
+ * whose drawing has another text (an edit that the build has not drawn yet), has no times. */
 const transcriptOf = (current: Video): Transcribed[] =>
-  current.loaded.flatMap((chapter, index) => {
-    if (!chapter) return [];
-    const start = current.chapters[index]?.start ?? 0;
-    const blocks = chapter.source.captions.map((c) => ({
-      ...c,
-      start: c.start + start,
-      end: c.end + start,
-      words: c.words.map((w) => ({ ...w, start: w.start + start })),
-    }));
-    return [{ title: current.chapters[index]?.title ?? "", blocks }];
+  current.chapters.map(({ title, start }, index) => {
+    const texts = current.texts[index] ?? [];
+    const captions = current.loaded[index]?.source.captions;
+    const blocks =
+      captions && sameText(captions, texts)
+        ? captions.map((c) => ({
+            ...c,
+            start: c.start + start,
+            end: c.end + start,
+            words: c.words.map((w) => ({ ...w, start: w.start + start })),
+          }))
+        : null;
+    return { title, start, texts, blocks };
   });
 
 /** The video being watched: its name, the build's timeline and, per drawn chapter (by index), its
@@ -278,6 +304,8 @@ interface Video {
   /** The build's `speeches`: for each chapter that is not drawn, the cues that have their speech,
    * for a voice whose clock is its speech. */
   speeches: (Progress | null)[];
+  /** The build's `texts`: the text of the caption blocks of each chapter. */
+  texts: CaptionText[][];
   /** True while the build runs (the build's `building`). */
   building: boolean;
   /** The ready parts (`readyParts`), from the timeline, the drawn chapters and the pick of a voice.
@@ -609,6 +637,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.voice = build.voice;
     current.speed = build.speed;
     current.speeches = build.speeches;
+    current.texts = build.texts;
     current.building = build.building;
     if (current.expected === build.voice) current.expected = null;
     const timeline = build.timeline;
@@ -665,6 +694,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         // the voice before the pick are not ready either.
         expected: pending,
         speeches: [],
+        texts: [],
         building: true,
         parts: [],
       };

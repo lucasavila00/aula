@@ -1,8 +1,9 @@
 // The page's markup, the same in `aula web` and on a site (#1039). `main` has the player, then the
 // side column (#1202): the title block of the chosen video, the errors, the tab list (Chapters,
-// Transcript, Videos) and the panel of each tab. The Transcript panel has the caption blocks of the
-// drawn chapters as text, under the heading of each chapter; the Videos panel has the title of the
-// site as its heading. app.css lays them out for each width.
+// Transcript, Videos) and the panel of each tab. The Transcript panel has the caption blocks of
+// every chapter as text (grey, with no times, until the chapter is drawn), under the heading of
+// each chapter; the Videos panel has the title of the site as its heading. app.css lays them out
+// for each width.
 //
 // The player is the banner of a picked voice that is not the voice that the video recommends
 // (#1038), then the picture with the controls over it: the stage (with the loading indicator,
