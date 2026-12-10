@@ -699,7 +699,7 @@ The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapte
 
 | aula names | Reason |
 | --- | --- |
-| `card`, `chapterCard`, `dockedHeading`, `NUMBER_GAP`, `theme`, `mergeTheme`, `Theme`, `ThemePart` | The presentation of every video: the chapter card, the docked heading, the default theme and the rule that lays the parts of a theme over each other ([Kits](./kits.md#themes)). |
+| `card`, `chapterCard`, `dockedHeading`, `NUMBER_GAP`, `theme`, `mergeTheme` | The presentation of every video: the chapter card, the docked heading, the default theme (of type `m.Theme`) and the rule that lays the parts of a theme (`m.ThemePart`) over each other ([Kits](./kits.md#themes)). |
 | `Scene.fadeAll` | The usual end of a section: fades everything except the docked heading ([Differences from Manim CE](#differences-from-manim-ce)). |
 | `Scene.warn`, `Scene.warnings` | The findings of a kit on the picture ([Kits](./kits.md#editorial-rules)). |
 | `Mobject.left`, `Mobject.right`, `Mobject.top`, `Mobject.bottom`, `Mobject.bounds` | The edges as numbers. They give what `getLeft()[0]`, `getTop()[1]` and `getCorner` give, and stay ([Known issues](./known-issues.md), #1129). |
