@@ -1,4 +1,5 @@
 import { voices } from "@beff/aula-core";
+import { MUSIC_MIX } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
 import {
@@ -92,9 +93,44 @@ test("the speed parser takes each speed of the menu, and nothing else; a value t
     expect({ text, ...read(SETTINGS.speed, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
+test("the pauses and the mix parsers take their shapes, and ignore the fields that they do not know", () => {
+  expect(read(SETTINGS.pauses, '{"paragraphPauseSeconds":0.5,"sentencePauseSeconds":0}')).toEqual({
+    value: viewer({ paragraphPauseSeconds: 0.5, sentencePauseSeconds: 0 }),
+    kept: true,
+  });
+  const loud = { ...MUSIC_MIX, levelDb: -6, ducksDb: { ...MUSIC_MIX.ducksDb, bass: 0 } };
+  expect(read(SETTINGS.mix, JSON.stringify({ ...loud, reverb: 1 })).value).toEqual(viewer(loud));
+  // The video's value of the mix is aula's mix.
+  expect(SETTINGS.mix.default).toEqual(MUSIC_MIX);
+});
+
+test("a pauses or mix value that does not parse here, or with a pause or a time under 0, is the video's value, and its key stays", () => {
+  for (const text of [
+    "{bad",
+    "2",
+    '{"paragraphPauseSeconds":2}',
+    '{"paragraphPauseSeconds":"2","sentencePauseSeconds":1}',
+    '{"paragraphPauseSeconds":-1,"sentencePauseSeconds":1}',
+  ])
+    expect({ text, ...read(SETTINGS.pauses, text) }).toEqual({ text, value: VIDEO, kept: true });
+  const { ducksDb: _ducks, ...flat } = MUSIC_MIX;
+  for (const text of [
+    "{bad",
+    JSON.stringify(flat),
+    JSON.stringify({ ...MUSIC_MIX, ducksDb: { pulse: -14 } }),
+    JSON.stringify({ ...MUSIC_MIX, holdSeconds: -1 }),
+    JSON.stringify({ ...MUSIC_MIX, levelDb: null }),
+  ])
+    expect({ text, ...read(SETTINGS.mix, text) }).toEqual({ text, value: VIDEO, kept: true });
+  // A level or a duck under 0 dB is a value of the mix.
+  expect(read(SETTINGS.mix, JSON.stringify({ ...MUSIC_MIX, cardDuckDb: -40 })).value).toEqual(
+    viewer({ ...MUSIC_MIX, cardDuckDb: -40 }),
+  );
+});
+
 test("a setting with no key is the video's value; a pick keeps the viewer's value, even the video's own; the reset removes the key", () => {
   const store = memory();
-  expect(readSettings(store)).toEqual({ narrator: VIDEO, captions: VIDEO, speed: VIDEO });
+  expect(readSettings(store)).toEqual({ narrator: VIDEO, captions: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO });
   writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "medium" }));
   expect(store.getItem(SETTINGS.captions.key)).toBe('{"on":false,"size":"medium"}');
   expect(readSetting(store, SETTINGS.captions)).toEqual(viewer({ on: false, size: "medium" }));
@@ -108,16 +144,43 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.getItem(SETTINGS.speed.key)).toBe('{"speed":1}');
   writeSetting(store, SETTINGS.narrator, viewer("phonon/hugh"));
   expect(store.getItem(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
-  expect(readSettings(store)).toEqual({ narrator: viewer("phonon/hugh"), captions: VIDEO, speed: viewer(1) });
+  expect(readSettings(store)).toEqual({
+    narrator: viewer("phonon/hugh"),
+    captions: VIDEO,
+    speed: viewer(1),
+    pauses: VIDEO,
+    mix: VIDEO,
+  });
+  // The pauses and the mix keep their value as it is.
+  writeSetting(store, SETTINGS.pauses, viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }));
+  expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":1,"sentencePauseSeconds":0.5}');
+  writeSetting(store, SETTINGS.mix, viewer({ ...MUSIC_MIX, levelDb: -20 }));
+  expect(readSetting(store, SETTINGS.mix)).toEqual(viewer({ ...MUSIC_MIX, levelDb: -20 }));
+  writeSetting(store, SETTINGS.pauses, VIDEO);
+  writeSetting(store, SETTINGS.mix, VIDEO);
   writeSetting(store, SETTINGS.narrator, VIDEO);
   writeSetting(store, SETTINGS.speed, VIDEO);
   expect(store.entries.size).toBe(0);
 });
 
-test("the video's value comes from the theme of the video: its narrator and its captions; the speed, with no field in the theme, is its default", () => {
-  expect(videoValues(null)).toEqual({ narrator: "aula/aula", captions: { on: true, size: "medium" }, speed: 1 });
-  const theme = { narrator: "phonon/maeve", captions: { on: false, size: "large" } } as const;
-  expect(videoValues(theme)).toEqual({ narrator: "phonon/maeve", captions: { on: false, size: "large" }, speed: 1 });
+test("the video's value comes from the theme of the video: its narrator, its captions and its pauses; the speed and the mix, with no field in the theme, are their defaults", () => {
+  const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
+  expect(videoValues(null)).toEqual({
+    narrator: "aula/aula",
+    captions: { on: true, size: "medium" },
+    speed: 1,
+    pauses,
+    mix: MUSIC_MIX,
+  });
+  const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
+  const theme = { narrator: "phonon/maeve", captions: { on: false, size: "large" }, pauses: slow } as const;
+  expect(videoValues(theme)).toEqual({
+    narrator: "phonon/maeve",
+    captions: { on: false, size: "large" },
+    speed: 1,
+    pauses: slow,
+    mix: MUSIC_MIX,
+  });
   // The value of a setting: the viewer's value, else the video's value.
   expect(valueOf(VIDEO, videoValues(theme).captions)).toEqual({ on: false, size: "large" });
   expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme).captions)).toEqual({

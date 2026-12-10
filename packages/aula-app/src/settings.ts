@@ -2,7 +2,7 @@
 // origin's `localStorage`, so a setting holds for each video of the site. Each setting is one of two
 // choices (`Choice`): the video's value, with no key, or the viewer's value, with a key. The video's
 // value comes from the theme of the video (`VideoTheme`); a setting with no field in the theme (the
-// speed) has its hard-wired default as the video's value. The app reads each key once, before the
+// speed, the mix of the music) has its hard-wired default as the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and "Use the
 // video's value" (the reset) removes it. A kept value that is not valid here (bad JSON, a shape
 // that its Beff parser rejects, for example from a newer version, or a voice id that is not in
@@ -10,6 +10,8 @@
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
 import { isVoice, type Voice } from "@beff/aula-core";
+import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
+import type { Pauses } from "@beff/aula-video";
 
 import { type KeptCaptions, Parsers, type Speed } from "./parsers.ts";
 
@@ -43,6 +45,8 @@ export interface SettingValues {
   narrator: Voice;
   captions: KeptCaptions;
   speed: Speed;
+  pauses: Pauses;
+  mix: MusicMix;
 }
 
 /** The name of a setting. */
@@ -52,10 +56,11 @@ export type SettingName = keyof SettingValues;
 export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
 
 /** The fields of the theme of a video that give the video's value of a setting
- * (`theme.narration.narrator`, `theme.captions`). */
+ * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`). */
 export interface VideoTheme {
   narrator: Voice;
   captions: KeptCaptions;
+  pauses: Pauses;
 }
 
 /** The kept shape of a viewer's value that is the value itself (the captions, the speed). */
@@ -64,6 +69,19 @@ const plain =
   (value: unknown): ReturnType<Setting<T>["parse"]> => {
     const parsed = parser.safeParse(value);
     return parsed.success ? { success: true, data: viewer(parsed.data) } : { success: false };
+  };
+
+/** The kept shape of a viewer's value that is the value itself, where each number of the value is
+ * finite and 0 or more except the fields in decibels (`...Db`): a pause or a time. */
+const times =
+  <T extends object>(parser: { safeParse(value: unknown): { success: true; data: T } | { success: false } }) =>
+  (value: unknown): ReturnType<Setting<T>["parse"]> => {
+    const parsed = plain(parser)(value);
+    if (!parsed.success || parsed.data._tag === "video") return parsed;
+    const valid = Object.entries(parsed.data.value).every(
+      ([field, number]) => field.endsWith("Db") || (typeof number === "number" && number >= 0),
+    );
+    return valid ? parsed : { success: false };
   };
 
 /** The settings of the player.
@@ -77,7 +95,13 @@ const plain =
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not in `NARRATORS` is not valid here. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
- * - `aula.speed`: `{ "speed": 1.5 }` (#1151). */
+ * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
+ * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
+ *   under 0 is not valid here.
+ * - `aula.mix`: `MusicMix` of `@beff/aula-narration`, as `MUSIC_MIX`: `{ "levelDb": -12.6,
+ *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
+ *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
+ *   (#1115). A time under 0 is not valid here. */
 export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   narrator: {
     key: "aula.narrator",
@@ -107,17 +131,31 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
       return parsed.success ? { success: true, data: viewer(parsed.data.speed) } : { success: false };
     },
   },
+  pauses: {
+    key: "aula.pauses",
+    default: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+    keep: (pauses) => pauses,
+    parse: times(Parsers.KeptPauses),
+  },
+  mix: {
+    key: "aula.mix",
+    default: MUSIC_MIX,
+    keep: (mix) => mix,
+    parse: times(Parsers.KeptMix),
+  },
 };
 
 /** The speeds of the player, in the order of the menu (#1151). */
 export const SPEEDS: readonly Speed[] = [1, 1.25, 1.5, 1.75, 2];
 
 /** The video's value of each setting: the field of `theme`, else the default of the setting (the
- * speed, and each setting before the build loads the video). */
+ * speed and the mix, and each setting before the build loads the video). */
 export const videoValues = (theme: VideoTheme | null): SettingValues => ({
   narrator: theme?.narrator ?? SETTINGS.narrator.default,
   captions: theme?.captions ?? SETTINGS.captions.default,
   speed: SETTINGS.speed.default,
+  pauses: theme?.pauses ?? SETTINGS.pauses.default,
+  mix: SETTINGS.mix.default,
 });
 
 /** The value of a setting with the choice `choice`, where the video's value is `video`. */
@@ -149,6 +187,8 @@ export const readSettings = (store: SettingStore): Choices => ({
   narrator: readSetting(store, SETTINGS.narrator),
   captions: readSetting(store, SETTINGS.captions),
   speed: readSetting(store, SETTINGS.speed),
+  pauses: readSetting(store, SETTINGS.pauses),
+  mix: readSetting(store, SETTINGS.mix),
 });
 
 /** Keeps `choice` for `setting`: the video's value removes the key, and the viewer's value writes

@@ -2,12 +2,12 @@
 //! only converts types; the engine has all the logic.
 
 use aula_engine::mix::{self, ChapterMix, Part, Sound};
-use aula_engine::music::{Bed, Chapter, Span, SpanKind, Stem};
+use aula_engine::music::{Bed, Chapter, Mix, Span, SpanKind, Stem};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
     ChapterMix as ChapterMixHandle, Guest, GuestChapterMix, GuestMusicBed, MixPart, MixSound,
-    MusicBed, MusicChapter, MusicSpanKind, MusicStem,
+    MusicBed, MusicChapter, MusicMix, MusicSpanKind, MusicStem,
 };
 use crate::{Component, run};
 
@@ -93,13 +93,25 @@ impl GuestChapterMix for ChapterMixRes {
 }
 
 impl GuestMusicBed for MusicBedRes {
-    fn load(stems: Vec<MusicStem>, sample_rate: f64) -> Result<MusicBed, Diagnostic> {
+    fn load(
+        stems: Vec<MusicStem>,
+        sample_rate: f64,
+        mix: MusicMix,
+    ) -> Result<MusicBed, Diagnostic> {
         run(|| {
             let stems = stems
                 .into_iter()
                 .map(|s| Stem { samples: s.samples, gain_db: s.gain_db, duck_db: s.duck_db })
                 .collect();
-            let bed = Bed::new(stems, sample_rate).map_err(fail)?;
+            let mix = Mix {
+                level: mix.level_db,
+                hold: mix.hold_seconds,
+                duck_lead: mix.duck_lead_seconds,
+                release_delay: mix.release_delay_seconds,
+                duck_release: mix.duck_release_seconds,
+                card_duck: mix.card_duck_db,
+            };
+            let bed = Bed::new(stems, sample_rate, mix).map_err(fail)?;
             Ok(MusicBed::new(MusicBedRes(bed)))
         })
     }

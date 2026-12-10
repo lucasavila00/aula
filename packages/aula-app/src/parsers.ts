@@ -28,8 +28,27 @@ export interface KeptSpeed {
   speed: Speed;
 }
 
+/** The kept pauses of the narration (#1115), in seconds: as the fields of `theme.narration`. */
+export interface KeptPauses {
+  paragraphPauseSeconds: number;
+  sentencePauseSeconds: number;
+}
+
+/** The kept mix of the music (#1115): as `MusicMix` of `@beff/aula-narration`. */
+export interface KeptMix {
+  levelDb: number;
+  ducksDb: { pulse: number; piano: number; pad: number; bass: number };
+  cardDuckDb: number;
+  holdSeconds: number;
+  duckLeadSeconds: number;
+  releaseDelaySeconds: number;
+  duckReleaseSeconds: number;
+}
+
 export const Parsers = parse.buildParsers<{
   NarratorSetting: NarratorSetting;
   KeptCaptions: KeptCaptions;
   KeptSpeed: KeptSpeed;
+  KeptPauses: KeptPauses;
+  KeptMix: KeptMix;
 }>();

@@ -6,7 +6,7 @@ import type { Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic, ScriptCue } from "@beff/aula-core/text";
 import type { SeriesSection, Theme, Voice } from "@beff/aula-core";
-import type { Speech, StemFile, Subtitle } from "@beff/aula-narration";
+import type { MusicMix, Speech, StemFile, Subtitle } from "@beff/aula-narration";
 
 export type { Subtitle };
 
@@ -118,7 +118,7 @@ export interface BuildState {
    * of `chapters` is at it. */
   speed: number;
   /** The fields of the project's theme that give the video's value of a setting of the player
-   * (#1158): its narrator (the voice of "Use recommended") and its captions. Null before the build
+   * (#1158): its narrator (the voice of "Use recommended"), its captions and its pauses. Null before the build
    * loads the project. */
   theme: PlayerTheme | null;
   /** The warnings of the built chapters: a warning at each move that the narration waits for
@@ -133,10 +133,22 @@ export interface BuildState {
   speeches: ({ done: number; total: number } | null)[];
 }
 
+/** The pauses of the narration (`theme.narration`): the seconds between two paragraphs and between
+ * two sentences of a paragraph. */
+export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentencePauseSeconds">;
+
 /** The fields of a theme that give the video's value of a setting of the player (#1158). */
 export interface PlayerTheme {
   narrator: Voice;
   captions: Theme["captions"];
+  pauses: Pauses;
+}
+
+/** The player's settings that change what the build makes (#1115): the pauses of the narration
+ * (null: the pauses of the theme of the video) and the mix of the music. */
+export interface Tuning {
+  pauses: Pauses | null;
+  mix: MusicMix;
 }
 
 /** What a watch of a build gets. */

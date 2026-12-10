@@ -1039,6 +1039,29 @@
     left: var(--aula-space-4);
     color: var(--aula-focus);
   }
+  /* A number field of the Pauses and the Music submenus (#1115): its name, then its input. */
+  .settings-menu .field {
+    display: flex;
+    align-items: center;
+    gap: var(--aula-space-3);
+    min-height: var(--aula-control);
+    padding: 0 var(--aula-space-4);
+  }
+  .settings-menu .field input {
+    flex: none;
+    width: 6em;
+    margin-left: auto;
+    padding: var(--aula-space-1) var(--aula-space-2);
+    border: 1px solid var(--aula-menu-hover);
+    border-radius: var(--aula-radius-s);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: right;
+  }
+  .settings-menu .field input:focus-visible {
+    outline-offset: 0;
+  }
 
   /* The dialog of the voices (#987): modal, in the colors of the menu. A section for each group,
    * and a row for each voice with its name, its gender and its description. */

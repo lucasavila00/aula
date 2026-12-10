@@ -39,7 +39,11 @@ const sped = (speed: Speed): UiState => choosing({ speed: viewer(speed) });
 /** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
  * recommended"). */
 const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState => {
-  const theme = { narrator: "phonon/maeve", captions: { on: true, size: "medium" } } as const;
+  const theme = {
+    narrator: "phonon/maeve",
+    captions: { on: true, size: "medium" },
+    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+  } as const;
   return choosing(
     { narrator: picked === null ? VIDEO : viewer(picked) },
     {
@@ -98,10 +102,14 @@ test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", () =>
 
 test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Use the video's value'", () => {
   const writes = new Writes();
-  const theme = { narrator: "phonon/maeve", captions: { on: false, size: "large" } } as const;
+  const theme = {
+    narrator: "phonon/maeve",
+    captions: { on: false, size: "large" },
+    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+  } as const;
   const video = {
     runnable: allVoices,
-    videoValues: { narrator: theme.narrator, captions: theme.captions, speed: 1 as const },
+    videoValues: { ...start().videoValues, narrator: theme.narrator, captions: theme.captions },
   };
   render(dom, choosing({}, video), writes);
   const shown = (id: "narrator" | "captions" | "speed") => ({

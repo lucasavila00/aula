@@ -104,6 +104,8 @@ import {
   loadMusicBed,
   type LoadedBed,
   type MixSound,
+  MUSIC_MIX,
+  type MusicMix,
   pickBed,
   placeCues,
   type Speech,
@@ -125,6 +127,7 @@ import type {
   MusicCapability,
   Place,
   PlayerTheme,
+  Tuning,
   VoiceCapability,
 } from "./video-types.ts";
 import type { LocalVideo } from "./workspace.ts";
@@ -296,6 +299,11 @@ class Build {
   /** The fields of the project's theme for the player's settings, set at each load: null before
    * the first load. */
   theme: PlayerTheme | null = null;
+  /** The player's pauses and mix of the last load (`localVideos(...).tune`, #1115), as JSON: null
+   * before the first load. */
+  tuned: string | null = null;
+  /** The mix of the music of the last load. */
+  mix: MusicMix = MUSIC_MIX;
   titles: string[] = [];
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
@@ -320,8 +328,9 @@ class Build {
   watcher: BuildWatcher | null = null;
   /** The last loop: it rejects with an error that stopped it. */
   done: Promise<void> = Promise.resolve();
-  /** The music bed of the project's seed, once its stems are loaded. */
-  bed: { seed: string; bed: LoadedBed } | null = null;
+  /** The music bed of the project's seed, once its stems are loaded: its stems, and the mix that
+   * made it. */
+  bed: { seed: string; stems: readonly Int16Array[]; mix: MusicMix; bed: LoadedBed } | null = null;
   /** True while `scored` mixes the chapters: the build works (`BuildState.building`), as the
    * sound of a drawn chapter comes after its mix. */
   mixing = false;
@@ -855,6 +864,11 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** The speed of the player (#1151), 1 at the start: the build mixes the sound of each chapter
    * at it (`BuildState.speed`). A new speed mixes each kept chapter again. */
   speed(value: number): void;
+  /** The player's pauses and mix (#1115), with the player at `place` of its timeline: aula's mix
+   * and the pauses of the video at the start. A new tuning makes the video again from that place,
+   * as a new voice does: the sound stops at once, the script gets the new pauses, and the music the
+   * new mix. */
+  tune(value: Tuning, place: Place): void;
   /** Files changed, with the player at `place` of its timeline: the kept projects are dropped, and
    * the build loads them again and runs its loop again from that place. */
   refresh(place: Place): void;
@@ -874,6 +888,8 @@ export function localVideos(capabilities: BuildCapabilities): {
   let soundRate: number | null = null;
   /** The speed of the player. */
   let speed = 1;
+  /** The player's pauses and mix. */
+  let tuning: Tuning = { pauses: null, mix: MUSIC_MIX };
   /** True while the player plays. */
   let playing = false;
   /** True after `stop`: no build runs again. */
@@ -946,7 +962,8 @@ export function localVideos(capabilities: BuildCapabilities): {
         ],
       };
     }
-    const script = await (project.readScript?.() ?? project.script());
+    const pauses = tuning.pauses ?? undefined;
+    const script = await (project.readScript?.(pauses) ?? project.script(pauses));
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
     return { _tag: "Right", right: [project, script.right.script] };
@@ -966,15 +983,17 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     const [project, script] = result.right;
     build.project = project;
-    build.theme = { narrator: project.narrator, captions: project.captions };
+    build.theme = { narrator: project.narrator, captions: project.captions, pauses: project.pauses };
     const voice = capabilities.voice.effective(project.narrator);
-    // Another voice: the sound of the old voice stops at once, and the player waits for the new
-    // voice. The drawings of the old voice keep their picture until the chapters are drawn again.
-    if (voice !== build.voice) {
-      build.hold();
-      build.totals = { spent: 0, spoken: 0 };
-    }
+    const tuned = JSON.stringify(tuning);
+    // Another voice, or other pauses or another mix: the old sound stops at once, and the player
+    // waits for the new one. The old drawings keep their picture until the chapters are drawn
+    // again.
+    if (voice !== build.voice || tuned !== build.tuned) build.hold();
+    if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
+    build.tuned = tuned;
+    build.mix = tuning.mix;
     build.workers = Math.max(1, capabilities.voice.workers(voice));
     build.titles = project.titles;
     build.script = script;
@@ -1063,7 +1082,16 @@ export function localVideos(capabilities: BuildCapabilities): {
    * the music is one download at the start. The player does not start before they are loaded
    * (`stems`). When they are loaded, each drawing gets its mixer with the music. */
   const score = (build: Build, seed: string): void => {
-    if (build.bed?.seed === seed || build.loading === seed || build.musicError) return;
+    const { bed } = build;
+    if (bed?.seed === seed) {
+      // Another mix: the same stems make the bed again.
+      if (JSON.stringify(bed.mix) !== JSON.stringify(build.mix)) {
+        build.bed = { seed, stems: bed.stems, mix: build.mix, bed: loadMusicBed(bed.stems, build.mix) };
+        void build.scored();
+      }
+      return;
+    }
+    if (build.loading === seed || build.musicError) return;
     build.loading = seed;
     const files = pickBed(seed);
     build.stems = { done: 0, total: files.length };
@@ -1080,7 +1108,7 @@ export function localVideos(capabilities: BuildCapabilities): {
           build.changed();
           return;
         }
-        build.bed = { seed, bed: loadMusicBed(stems.right) };
+        build.bed = { seed, stems: stems.right, mix: build.mix, bed: loadMusicBed(stems.right, build.mix) };
         // The build of a video that the page left (a click on another video) mixes nothing more:
         // its drawings go, and its mixes would delay the build of the new video.
         await build.scored();
@@ -1136,6 +1164,13 @@ export function localVideos(capabilities: BuildCapabilities): {
     speed: (value) => {
       speed = value;
       current?.respeed(value);
+    },
+    tune: (value, place) => {
+      tuning = value;
+      const build = current;
+      if (stopped || !build) return;
+      build.place = place;
+      send(build, { type: "refresh" });
     },
     build: {
       list: async () => {

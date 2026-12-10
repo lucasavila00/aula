@@ -36,6 +36,7 @@ import {
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 import { error, wrongArgument } from "./diagnostics.ts";
+import type { Pauses } from "./video-types.ts";
 
 /** True for the error of a title, heading or paragraph that is longer than the narrator reads at
  * one time. */
@@ -67,6 +68,8 @@ export interface LocalVideo {
   narrator: Engine.Voice;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
   captions: Engine.Theme["captions"];
+  /** The pauses of the theme of the video: the video's value of the player's pauses setting. */
+  pauses: Pauses;
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -76,7 +79,7 @@ export interface LocalVideo {
   /** `script` after it reads the files that the texts of the chapters ask for (the clips of the
    * `embed` rows, in the web build), which the engine cannot read at once. It runs `script` once
    * when no file is missing. A host with synchronous files has none: the build calls `script`. */
-  readScript?(): Promise<Either<Diagnostic[], { script: ScriptCue[][] }>>;
+  readScript?(pauses?: Pauses): Promise<Either<Diagnostic[], { script: ScriptCue[][] }>>;
   /** Reads the files that the moves of chapter `index` ask for (the pictures of `m.Image`: a move
    * makes them, and `script` runs no move), before `render` draws it. `walk` finds them. A host
    * with synchronous files has none. */
@@ -84,9 +87,9 @@ export interface LocalVideo {
   /** Runs the moves of chapter `index` with no clock and no frames, so that the host sees the files
    * that they ask for. `readChapter` calls it. */
   walk?(index: number): void;
-  /** The narration script of the engine, from the chapters' texts; a Left has the
-   * diagnostics. */
-  script(): Either<Diagnostic[], { script: ScriptCue[][] }>;
+  /** The narration script of the engine, from the chapters' texts, with the pauses `pauses` (the
+   * pauses of the theme by default); a Left has the diagnostics. */
+  script(pauses?: Pauses): Either<Diagnostic[], { script: ScriptCue[][] }>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
 }
@@ -218,10 +221,14 @@ export function localProject(
     music: definition.music,
     narrator: definition.theme.narration.narrator,
     captions: definition.theme.captions,
+    pauses: {
+      paragraphPauseSeconds: definition.theme.narration.paragraphPauseSeconds,
+      sentencePauseSeconds: definition.theme.narration.sentencePauseSeconds,
+    },
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
-    script: () => {
+    script: (pauses) => {
       // A text that the narrator cannot read (`limit-narration-text`) stops the script here,
       // at its place: the narrator would fail on it with no place.
       const limits = Engine.checkTitle(definition, { host }).filter(isNarrationLimit);
@@ -234,7 +241,9 @@ export function localProject(
         if (over.length > 0) return { _tag: "Left", left: over };
         chapters.push(run.value);
       }
-      const script = narrationScript(definition, chapters);
+      const { theme } = definition;
+      const narration = pauses === undefined ? theme.narration : { ...theme.narration, ...pauses };
+      const script = narrationScript({ titleParts: definition.titleParts, theme: { narration } }, chapters);
       return { _tag: "Right", right: { script } };
     },
     walk: (index) => {
