@@ -112,6 +112,10 @@ export interface UiState {
   /** The video that the build watches, and the fields of its theme that give the video's value of
    * a setting: null before the build loads it. */
   video: { name: string; theme: VideoTheme | null } | null;
+  /** The theme of the last video that the build loaded: the page takes its mode and its colours
+   * from it (#1157), and keeps them while the next video loads. Null before the first load: the
+   * page has the colours of app.css. */
+  look: VideoTheme | null;
   /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog
    * of the voices, or with the "Cancel" of a load. Their banner does not show. */
   answered: readonly string[];
@@ -455,6 +459,7 @@ export function start(): UiState {
     info: false,
     context: null,
     video: null,
+    look: null,
     answered: [],
     picking: null,
     toast: null,
@@ -499,13 +504,19 @@ export const setting = <K extends SettingName>(state: UiState, name: K): Setting
 
 /** The mode that a video forces (#1214), or null: the viewer chooses. */
 const forcedMode = (state: UiState): Mode | null => {
-  const mode = state.video?.theme?.mode ?? "viewer";
+  const mode = state.look?.mode ?? "viewer";
   return mode === "viewer" ? null : mode;
 };
 
 /** The mode of the page (#1214): the mode that the video forces, else the mode setting (Auto: the
  * browser's mode). */
 export const pageMode = (state: UiState): Mode => forcedMode(state) ?? setting(state, "mode");
+
+/** The colours of the page from the theme of the video (#1157): the accent of the page in its mode
+ * (`theme.page.accent`) and the colour of the player box (`theme.picture.background`). Null before
+ * the build loads a video: the page keeps the colours of app.css. */
+export const pageColors = (state: UiState): { accent: string; stage: string } | null =>
+  state.look === null ? null : { accent: state.look.page.accent[pageMode(state)], stage: state.look.background };
 
 /** The player's setting of the voice for the build, with the narrator `narrator`: the video's
  * value is "Use recommended" (null). */
@@ -1092,6 +1103,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
         ...state,
         videoValues: event.theme === null ? state.videoValues : videoValues(event.theme, state.videoValues.mode),
         video: { name: event.name, theme: event.theme },
+        look: event.theme ?? state.look,
       });
     case "prepared":
       return state.picking?.id === event.id ? choose(state, state.picking.picked) : same(state);

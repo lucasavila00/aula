@@ -989,6 +989,8 @@ export function localVideos(capabilities: BuildCapabilities): {
       captions: project.captions,
       pauses: project.pauses,
       mode: project.mode,
+      page: project.page,
+      background: project.background,
     };
     const voice = capabilities.voice.effective(project.narrator);
     const tuned = JSON.stringify(tuning);

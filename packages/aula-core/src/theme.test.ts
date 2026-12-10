@@ -4,6 +4,8 @@
 import { expect, test } from "vitest";
 
 import { fileAsset } from "./asset.ts";
+import { AulaError } from "./errors.ts";
+import { runUserCode } from "./user-code.ts";
 import { AulaVideo, m, say } from "./index.ts";
 
 test("m.theme gives every field of every group", () => {
@@ -66,8 +68,8 @@ test("each mode of a page colour merges on its own; a plain colour is the colour
   const paper = m.mergeTheme(brand, { mode: "light", page: { accent: "#550000" } });
   expect(paper.mode).toBe("light");
   expect(paper.page.accent).toEqual({ light: "#550000", dark: "#AAAAFF" });
-  const night = m.mergeTheme(m.theme, { mode: "dark", page: { accent: "#FF0000" } });
-  expect(night.page.accent).toEqual({ light: "#0B57D0", dark: "#FF0000" });
+  const night = m.mergeTheme(m.theme, { mode: "dark", page: { accent: "#FF8080" } });
+  expect(night.page.accent).toEqual({ light: "#0B57D0", dark: "#FF8080" });
   // A later part keeps the forced mode of an earlier one, and can give the viewer the choice again.
   expect(m.mergeTheme(paper, { captions: { on: false } }).mode).toBe("light");
   expect(m.mergeTheme(paper, { mode: "viewer" }).mode).toBe("viewer");
@@ -151,7 +153,12 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => videoWith({ page: { accent: { sepia: "#123456" } } })).toThrow(
     "theme.page.accent: a colour has no mode sepia",
   );
-  expect(() => videoWith({ page: { accent: { dark: 1 } } })).toThrow("theme.page.accent.dark must be a colour string");
+  expect(() => videoWith({ page: { accent: { dark: 1 } } })).toThrow(
+    'theme.page.accent.dark must be a colour "#RRGGBB"; it is 1',
+  );
+  expect(() => videoWith({ page: { accent: { light: "blue" } } })).toThrow(
+    'theme.page.accent.light must be a colour "#RRGGBB"; it is "blue"',
+  );
   expect(() => videoWith({ mode: "auto" })).toThrow('theme.mode must be "viewer" or "light" or "dark"; it is "auto"');
   expect(() => videoWith({ picture: { background: { dark: "#000000" } } })).toThrow(
     "theme.picture.background must be a colour string",
@@ -160,4 +167,27 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => videoWith({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
   // @ts-expect-error A page has no logo.
   expect(() => m.mergeTheme({ page: { logo: "x" } })).toThrow("m.mergeTheme: theme.page has no field logo");
+});
+
+/** The code of the error of `run`, or undefined when it does not throw. */
+const codeOf = (run: () => unknown): string | undefined => {
+  const ran = runUserCode(run);
+  if (ran._tag === "Right") return undefined;
+  return ran.left instanceof AulaError ? ran.left.diagnostic.code : "not an AulaError";
+};
+
+test("the accent of the page needs 4.5:1 on the page of its mode, and on its chosen row", () => {
+  expect(codeOf(() => videoWith({ page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } } }))).toBeUndefined();
+  expect(codeOf(() => videoWith({ page: { accent: { light: "#B4432C", dark: "#F0A080" } } }))).toBeUndefined();
+  // A light yellow is good on the dark page only; a dark blue on the light page only.
+  expect(codeOf(() => videoWith({ page: { accent: { light: "#E9B04A" } } }))).toBe("accent-contrast");
+  expect(codeOf(() => videoWith({ page: { accent: { dark: "#E9B04A" } } }))).toBeUndefined();
+  expect(codeOf(() => videoWith({ page: { accent: { dark: "#0B57D0" } } }))).toBe("accent-contrast");
+  // Pure red is 4.6:1 on the dark page, but under 4.5:1 on its chosen row.
+  expect(codeOf(() => videoWith({ mode: "dark", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
+  expect(codeOf(() => videoWith({ mode: "light", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
+  expect(() => videoWith({ mode: "light", page: { accent: "#E9B04A" } })).toThrow(
+    "AulaVideo: theme.page.accent: #E9B04A is 1.81:1 on the light page; the text of the page needs 4.5:1",
+  );
+  expect(codeOf(() => m.mergeTheme({ page: { accent: { light: "#FFFF00" } } }))).toBe("accent-contrast");
 });
