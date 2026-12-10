@@ -55,6 +55,14 @@
 
 ### Patch Changes
 
+- 4df00ce: The player page of `aula web` and `aula site` has a new layout (#1202, #1203, #1204):
+
+  - No header. Each layout has four parts, in this order: the player, the title block, a tab bar (Chapters, Transcript, Videos) and the panel of the selected tab. The panel is the one part with its own scroll and fills the height that is left (240 px or more); it scrolls itself to the current chapter or caption block. In the wide layout the player is alone in its column, as high as the viewport, and the side column has the title block, the tabs and the panel: the page does not scroll.
+  - The tabs follow the WAI-ARIA tabs pattern: Left, Right, Home and End move between them. Chapters is selected at the start; a list of one video has no Videos tab. The title of the site is the heading of the Videos panel.
+  - The transcript is text: for each drawn chapter its heading, then its caption blocks, each with its time as a button. A click on a word or a time plays from there.
+  - The Videos panel shows the number of the chosen video, as of each other video.
+  - The versions of aula and aula-voice and the commit moved from the footer into an Info dialog: a right-click on the player opens the player's menu with Info, and Info is the last row of the settings menu.
+
 - 753509d: The `aula` command turns on Node's compile cache (`module.enableCompileCache()`), in the main thread and in the workers of the pool: a command starts about 0.1 s faster (#1166). The cache is in `NODE_COMPILE_CACHE`, or in `node-compile-cache` in the temp folder.
 - dfa6a06: `aula check`, `aula timeline` and `aula preview` send the cues to the narrator while the order pass runs its checks, not after it: the order pass lets the worker pool run between chapters, so the pool starts its workers and gives them the cues during it. The narrator reads and hashes aula-voice's weight file once for each command, in one read. An error of the order pass is the result, with the same output as before; the cue work in progress then ends with the command.
 - afc8a03: `aula export` is only to give a file to a person. The method, the docs and `aula --help` now say so, and give a table of the command for each check: `aula check`, `aula timeline` and `aula script`, `aula preview`, and the person in `aula web`.
