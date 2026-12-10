@@ -466,8 +466,10 @@ test("the time from a click on another video to its sound", async () => {
   }, VIDEO.title);
   console.log(`From a click on "${VIDEO.title}" to "playing": ${ms.toFixed(0)} ms`);
   test.info().annotations.push({ type: "click to sound", description: `${ms.toFixed(0)} ms` });
-  // About 300 ms on a fast machine and less than 1 s in CI, with the fake narrator. The limit has
-  // a margin for a slow CI machine: the clocks and the drawing of the first chapter. A click that waits for other work of the build takes longer.
+  // The click waits for the first chapter and for the stems of the new video's music, which load
+  // at the same time (build/stems.ts of aula-app). About 300 ms on a fast machine, with the fake
+  // narrator. The limit has a margin for a slow CI machine. A click that waits for other work of
+  // the build, or that loads the stems one after the other, takes longer.
   expect(ms).toBeLessThan(2_000);
 });
 
