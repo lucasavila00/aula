@@ -350,7 +350,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `empty-say` | error | A `say` has no text. | Give the next words, or delete the row. |
 | `say-latex` | error | A `say` has LaTeX. | Write the math as words, and draw the formula with `m.MathTex`. |
 | `say-spaces` | error | A `say` has spaces at its start or end. | Remove the outer spaces. |
-| `say-inline-form` | error | A `say` has misaki's inline form `[…](/…/)`. | Use `pronounce("word", { phonemes })` or `pronounce("word", { say })`. |
+| `say-inline-form` | error | A `say` has misaki's inline form `[…](/…/)`. | Use `pronounce("word", { say })`, `pronounce("word", { phonemes: { aula } })` or both. |
 | `show-no-timing` | error | A `show` has no timing. | Give a share of the say (`25%`) or seconds (`3s`) after the note ([Chapters](./chapters.md#how-long-a-move-takes)). |
 | `show-bad-timing` | error | The timing of a `show` is not a timing. | A share above 0 and at most 100%, or seconds above 0, with no space: `` `12.5%` ``, `` `0.8s` ``. |
 | `show-empty-note` | error | The note of a `show` is empty. | Say what changes on screen, in one line. |
@@ -449,7 +449,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `pronounce-symbols`, `lexicon-symbols` | error | A reading has symbols that are not in Kokoro's token table. | Use misaki's symbols ([`aula tokens`](#tokens)), or `{ say: "…" }`. |
 | `pronounce-empty`, `lexicon-no-phonemes` | error | A reading has no phonemes. | Give the phonemes or the words. |
 | `pronounce-error`, `lexicon-reading` | error | aula cannot read a reading. | Fix the reading that the message names. |
-| `lexicon-shape` | error | The `lexicon` of the video is not a table for each provider (`aula`, `phonon`) of words and their readings. | Fix the entry that the message names ([Narration](./narration.md)). |
+| `lexicon-shape` | error | A reading of the `lexicon` of the video has the wrong shape: a key that is not `say` or `phonemes`, no `say` and no phonemes, or phonemes for a provider that reads text (`phonon`). | Fix the entry that the message names ([Narration](./narration.md)). |
 | `lexicon-key` | error | A word of the lexicon is not one word. | One word, with no space and no `[ ]`. |
 | `lexicon-empty-reading` | error | A reading of the lexicon is empty. | Give `{ say: "…" }` or the phonemes. |
 | `misaki-read-error` | error | The reader cannot read the text. | Change the text, or `pronounce` the word. |

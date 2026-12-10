@@ -507,7 +507,7 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
-| `lexicon` | The words that have one reading in all of the video (`Lexicon`): one table for each provider of voices, `{ aula: { word: reading }, phonon: { word: reading } }`. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
+| `lexicon` | The words that have one reading in all of the video (`Lexicon`): `{ word: reading }`, where a reading is `{ say: "…" }`, `{ phonemes: { aula: "…" } }` or both. A provider says its phonemes, else the `say`, else the word as written. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
 | `fonts` | The font files of the video: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A video that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-videos). |
 | `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is `"aula/aula"` (the model aula-voice). A video has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
@@ -522,8 +522,9 @@ export default AulaVideo({
   music: { seed: "inside-the-rust-engine" },
   theme,
   lexicon: {
-    aula: { ...lexicon.aula, aula: { phonemes: "ˈWlə" }, Mobject: { say: "M object" } },
-    phonon: { ...lexicon.phonon, aula: { say: "ow la" }, Mobject: { say: "M object" } },
+    ...lexicon,
+    aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
+    Mobject: { say: "M object" },
   },
   chapters,
 });

@@ -24,11 +24,9 @@ const theme: Theme = {
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 const LEXICON: Lexicon = {
-  aula: {
-    aula: { phonemes: "ˈWlə" },
-    Mobject: { say: "M object" },
-    GB: { say: "Great Britain" },
-  },
+  aula: { phonemes: { aula: "ˈWlə" } },
+  Mobject: { say: "M object" },
+  GB: { say: "Great Britain" },
 };
 
 /** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
@@ -80,7 +78,7 @@ test("a project entry replaces an entry of aula's lexicon", () => {
 /** A say with a pronounce of a word of the lexicon, and the same word with no pronounce. */
 const both = () => [
   paragraph(),
-  say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })}, in GB.`,
+  say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}, in GB.`,
   show`a hold``25%`,
 ];
 
@@ -98,7 +96,7 @@ test("the case is the same; a lowercase key also matches a capital first letter"
 });
 
 test("phonemize takes the lexicon, so a reading can be tested before the narration", () => {
-  expect(phonemize("I like aula.", { aula: { aula: { phonemes: "ˈWlə" } } })).toBe(phonemize("I like owla."));
+  expect(phonemize("I like aula.", { aula: { phonemes: { aula: "ˈWlə" } } })).toBe(phonemize("I like owla."));
   expect(phonemize("I like aula.")).not.toBe(phonemize("I like owla."));
 });
 
@@ -113,35 +111,48 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
     title: "Words",
     chapters: [],
     lexicon: {
-      aula: {
-        "two words": { say: "two" },
-        "(aula)": { phonemes: "ˈWlə" },
-        GB: { say: " " },
-        Mobject: { phonemes: "ɛm/" },
-        aula: { phonemes: "ˈWlə" },
-      },
-      phonon: { Felix: { say: "" } },
+      "two words": { say: "two" },
+      "(aula)": { phonemes: { aula: "ˈWlə" } },
+      GB: { say: " " },
+      Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
+      aula: { phonemes: { aula: "ˈWlə" } },
+      Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
     },
   });
-  const line = 110;
+  const line = 108;
   // Readings from JavaScript with no types.
-  const tables = project.lexicon;
-  Reflect.set(tables.aula ?? {}, "bad", { words: "x" });
-  Reflect.set(tables.phonon ?? {}, "Lottie", { phonemes: "lˈɒti" });
+  for (const [word, reading] of [
+    ["bad", { words: "x" }],
+    ["Lottie", { phonemes: { phonon: "lˈɒti" } }],
+    ["Kolmogorov", { phonemes: { espeak: "kˈɒlməɡˌɒɹəf" } }],
+    ["Manim", {}],
+    ["Vite", { phonemes: {} }],
+    ["sin", { say: 1 }],
+    ["cos", { phonemes: { aula: 1 } }],
+    ["tan", "tan"],
+  ] as const) {
+    Reflect.set(project.lexicon, word, reading);
+  }
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(
     [
-      'lexicon.aula: the reading of "bad" is not { say: string } or { phonemes: string }',
-      'lexicon.phonon: the reading of "Lottie" is not { say: string }',
+      'lexicon: the reading of "bad": "words" is not a key of a reading (say or phonemes)',
+      'lexicon: the reading of "Lottie": phonon reads text, not phonemes: its voices say the say of the reading',
+      'lexicon: the reading of "Kolmogorov": "espeak" is not a provider of voices that reads phonemes (aula)',
+      'lexicon: the reading of "Manim": it has no say and no phonemes',
+      'lexicon: the reading of "Vite": it has no say and no phonemes',
+      'lexicon: the reading of "sin": its say is not a string',
+      'lexicon: the reading of "cos": its phonemes for aula are not a string',
+      'lexicon: the reading of "tan": it is not an object',
       'lexicon: the key "two words" is not one word',
       'lexicon: the key "(aula)" is not one word',
-      'lexicon.aula: the reading of "GB" is empty',
-      `lexicon.aula: the reading of "Mobject" has symbols that are not in Kokoro's token table: "/"`,
-      'lexicon.phonon: the reading of "Felix" is empty',
+      'lexicon: the say of "GB" is empty',
+      `lexicon: the aula phonemes of "Mobject" have symbols that are not in Kokoro's token table: "/"`,
+      'lexicon: the say of "Felix" is empty',
     ].map((message) => ["error", message, "lexicon.test.ts", line]),
   );
   // An entry with a problem is left out; the others apply.
   const lexicon = project.lexicon;
-  expect(phonemize("aula Mobject GB", lexicon)).toBe(phonemize("owla Mobject GB"));
+  expect(phonemize("aula Mobject GB Felix", lexicon)).toBe(phonemize("owla Mobject GB [Felix](/fˈilɪks/)"));
   expect(
     checkLexicon(AulaVideo({ id: "words", music: false, title: "Words", chapters: [], lexicon: LEXICON })),
   ).toEqual([]);
@@ -200,60 +211,63 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });
 
-test("the old flat lexicon is an error at AulaVideo", () => {
-  // A lexicon from JavaScript with no types, in the shape before #1071.
-  const flat: unknown = { Felix: { say: "fee-lix" } };
+test("the provider tables of before #1132 are an error at AulaVideo", () => {
+  // A lexicon from JavaScript with no types, in the shape of #1071.
+  const tables: unknown = { aula: { Felix: { say: "fee-lix" } } };
   const project = AulaVideo({ id: "words", music: false, title: "Words", chapters: [] });
-  Reflect.set(project, "lexicon", flat);
+  Reflect.set(project, "lexicon", tables);
   expect(checkLexicon(project, { host }).map((d) => d.message)).toEqual([
-    'lexicon: "Felix" is not a provider of voices (aula or phonon)',
+    'lexicon: the reading of "aula": "Felix" is not a key of a reading (say or phonemes)',
   ]);
 });
 
-test("pronounce takes a reading for each provider, and phonemes only for aula", () => {
-  const readings: unknown = { phonon: { phonemes: "fˈilɪks" } };
-  expect(() => Reflect.apply(pronounce, undefined, ["Felix", readings])).toThrow(
-    "pronounce: give the phonon reading as { say: string }: the voices of Phonon read text",
+/** `pronounce` of "Felix" with a reading from JavaScript with no types. */
+const bad = (reading: unknown) => () => Reflect.apply(pronounce, undefined, ["Felix", reading]);
+
+test("pronounce takes a say, phonemes for the providers that read phonemes, or both", () => {
+  expect(bad({ phonemes: { phonon: "fˈilɪks" } })).toThrow(
+    'pronounce: the reading of "Felix": phonon reads text, not phonemes: its voices say the say of the reading',
   );
-  expect(() => Reflect.apply(pronounce, undefined, ["GB", { say: "gigabytes" }])).toThrow(
-    'pronounce: "say" is not a provider of voices (aula or phonon)',
+  expect(bad({ aula: { say: "fee-lix" } })).toThrow(
+    'pronounce: the reading of "Felix": "aula" is not a key of a reading (say or phonemes)',
   );
-  expect(() => pronounce("GB", {})).toThrow("pronounce: give a reading for one provider or more: aula, phonon");
+  expect(bad({})).toThrow('pronounce: the reading of "Felix": it has no say and no phonemes');
+  expect(bad({ phonemes: {} })).toThrow('pronounce: the reading of "Felix": it has no say and no phonemes');
 });
 
-test("each voice gets the reading of its provider: aula in the words, phonon in the plain text (#1071)", () => {
+test("each provider says its phonemes, else the say, else the word as written (#1132)", () => {
   const lexicon: Lexicon = {
-    aula: { Felix: { phonemes: "fˈilɪks" }, GB: { say: "Great Britain" } },
-    phonon: { Felix: { say: "fee-lix" }, Lottie: { say: "lotty" } },
+    Felix: { say: "fee-lix", phonemes: { aula: "fˈilɪks" } },
+    GB: { say: "Great Britain" },
+    Lottie: { phonemes: { aula: "lˈɒti" } },
   };
   const c = cue(
     () => [
       paragraph(),
-      say`Felix's GB, Lottie and ${pronounce("lead", { aula: { phonemes: "lˈɛd" } })} ${pronounce("read", { phonon: { say: "red" } })}.`,
+      say`Felix's GB, Lottie and ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} ${pronounce("read", { say: "red" })}.`,
       show`a hold``25%`,
     ],
     lexicon,
   );
-  // aula: its readings in misaki's inline form; a word with no aula reading stays as written.
+  // aula: its phonemes, else the say, in misaki's inline form.
   expect(c.words).toEqual([
     "[Felix's](/fˈilɪksɪz/)",
     `[GB](/${phonemize("Great Britain")}/),`,
-    "Lottie",
+    "[Lottie](/lˈɒti/)",
     "and",
     "[lead](/lˈɛd/)",
-    "read.",
+    `[read](/${phonemize("red")}/).`,
   ]);
-  // phonon: its readings in words; a word with no phonon reading is the written word.
-  // aula's lexicon rules apply to the plain text too: "GB" alone is "gigabytes".
-  expect(c.plain).toEqual(["fee-lix's", "gigabytes,", "lotty", "and", "lead", "red."]);
+  // phonon: the say; a word with no say is the written word.
+  expect(c.plain).toEqual(["fee-lix's", "Great Britain,", "Lottie", "and", "lead", "red."]);
   expect(c.readers).toEqual([
     { aula: true, phonon: true },
+    { aula: true, phonon: true },
     { aula: true, phonon: false },
-    { aula: false, phonon: true },
     { aula: false, phonon: false },
     { aula: true, phonon: false },
-    { aula: false, phonon: true },
+    { aula: true, phonon: true },
   ]);
-  // The phonon table does not change the phonemes of the aula voices.
-  expect(phonemize("Lottie and Felix", lexicon)).toBe(phonemize("Lottie and [Felix](/fˈilɪks/)"));
+  // The say of a word with phonemes does not change the phonemes of the aula voices.
+  expect(phonemize("Lottie and Felix", lexicon)).toBe(phonemize("[Lottie](/lˈɒti/) and [Felix](/fˈilɪks/)"));
 });

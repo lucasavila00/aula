@@ -55,14 +55,14 @@ function script(chapter: AulaChapter, title: Parameters<typeof AulaVideo>[0]["ti
 test("a title and a heading with pronounce show the written text and speak the reading", () => {
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
-    heading: say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed`,
+    heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe under a street",
     camera: "off",
     rows,
   });
   const { project, text, cues } = script(
     chapter,
-    say`The ${pronounce("GB", { aula: { phonemes: "ɡɹˈAt bɹˈɪtᵊn" } })} story`,
+    say`The ${pronounce("GB", { phonemes: { aula: "ɡɹˈAt bɹˈɪtᵊn" } })} story`,
   );
   // The written text: the project, the chapter text, the cues and the script.
   expect(project.title).toBe("The GB story");
@@ -85,7 +85,7 @@ test("the title card and the chapter card draw the written text", () => {
   };
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
-    heading: say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed`,
+    heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
     camera: "off",
     rows,
@@ -93,7 +93,7 @@ test("the title card and the chapter card draw the written text", () => {
   const project = AulaVideo({
     id: "video",
     music: false,
-    title: say`The ${pronounce("GB", { aula: { say: "Great Britain" } })} story`,
+    title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
     theme,
     card,
     chapters: [chapter],
@@ -104,15 +104,15 @@ test("the title card and the chapter card draw the written text", () => {
 });
 
 test("pronounce comes before the project lexicon in the title and in a heading", () => {
-  const lexicon: Lexicon = { aula: { GB: { say: "gigabytes" } } };
+  const lexicon: Lexicon = { GB: { say: "gigabytes" } };
   const chapter = AulaChapter({
     id: "gb-and-gb",
-    heading: say`${pronounce("GB", { aula: { say: "Great Britain" } })} and GB`,
+    heading: say`${pronounce("GB", { say: "Great Britain" })} and GB`,
     metaphor: "a map",
     camera: "off",
     rows,
   });
-  const { cues } = script(chapter, say`${pronounce("GB", { aula: { say: "Great Britain" } })} and GB`, lexicon);
+  const { cues } = script(chapter, say`${pronounce("GB", { say: "Great Britain" })} and GB`, lexicon);
   const expected = [`[GB](/${phonemize("Great Britain")}/)`, "and", `[GB](/${phonemize("gigabytes")}/).`];
   expect(cues[0]?.[0]?.words).toEqual(expected);
   expect(cues[1]?.[0]?.words).toEqual(expected);
@@ -121,10 +121,10 @@ test("pronounce comes before the project lexicon in the title and in a heading",
 test("a heading has the same spoken text and phonemes as the same words in a say row", () => {
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
-    heading: say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed.`,
+    heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed.`,
     metaphor: "a pipe",
     camera: "off",
-    rows: () => [paragraph(), say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed.`, show`a hold``25%`],
+    rows: () => [paragraph(), say`Why ${pronounce("lead", { say: "led" })} pipes failed.`, show`a hold``25%`],
   });
   const { cues } = script(chapter, "Pipes");
   const [heading, row] = [cues[1]?.[0], cues[1]?.[1]];
@@ -151,12 +151,12 @@ test("a plain string is one part with no reading, and its script does not change
 test("the word time of a pronounce word of a title and of a heading is on its written word", () => {
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
-    heading: say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed`,
+    heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
     camera: "off",
     rows,
   });
-  const { cues } = script(chapter, say`The ${pronounce("GB", { aula: { say: "Great Britain" } })} story`);
+  const { cues } = script(chapter, say`The ${pronounce("GB", { say: "Great Britain" })} story`);
   for (const cue of [cues[0]?.[0], cues[1]?.[0]]) {
     if (cue === undefined) throw new Error("no cue");
     // The narrator gives the start of each word of the cue: word i at second i / 2.
@@ -196,7 +196,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
     id: "video",
     music: false,
     // The say of the title is on the next line.
-    title: say`The ${pronounce("lead pipes", { aula: { say: "led pipes" } })} ${pronounce("GB", { aula: { phonemes: "ɡ/b" } })} ${pronounce("x", { aula: { say: "" } })}`,
+    title: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })} ${pronounce("x", { say: "" })}`,
     chapters: [],
   });
   const line = 199;
@@ -215,7 +215,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
   const chapter = AulaChapter({
     id: "the-lead-pipes-gb",
     // The say of the heading is on the next line.
-    heading: say`The ${pronounce("lead pipes", { aula: { say: "led pipes" } })} ${pronounce("GB", { aula: { phonemes: "ɡ/b" } })}`,
+    heading: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })}`,
     metaphor: "a pipe",
     camera: "off",
     rows,

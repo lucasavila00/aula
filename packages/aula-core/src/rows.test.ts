@@ -60,10 +60,10 @@ test("the tags take only a template", () => {
   expect(() => say("a plain string")).toThrow("say: write the text as it is");
   // @ts-expect-error a `${…}` is a second argument, and only pronounce goes there
   expect(() => say`the area is ${n}`).toThrowErrorMatchingInlineSnapshot(
-    `[AulaError: say: write the text as it is; a \${…} can only be pronounce(written, readings)]`,
+    `[AulaError: say: write the text as it is; a \${…} can only be pronounce(written, reading)]`,
   );
   // @ts-expect-error a show text is not spoken: it takes no `${…}`
-  expect(() => show`a ${pronounce("GB", { aula: { say: "gigabytes" } })}`).toThrowErrorMatchingInlineSnapshot(
+  expect(() => show`a ${pronounce("GB", { say: "gigabytes" })}`).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: show: write the text as it is, with no \${…}]`,
   );
   // @ts-expect-error the move goes to the open move, not to show
@@ -168,13 +168,13 @@ const loose = (...args: unknown[]): void => {
 const errors = (rows: () => Row[]) => read(rows).diagnostics.map((d) => [d.severity, d.message]);
 
 test("tagText takes only the value of pronounce, and gives the written text", () => {
-  const gb = pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } });
+  const gb = pronounce("GB", { say: "gigabytes" });
   expect(tag`The file is 4 ${gb}.`).toBe("The file is 4 GB.");
-  expect(tag`${pronounce("Mobject", { aula: { phonemes: "ˈɛm ˈɒbʤɪkt" } })} and ${gb}`).toBe("Mobject and GB");
+  expect(tag`${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })} and ${gb}`).toBe("Mobject and GB");
   expect(tag`plain`).toBe("plain");
   for (const value of [4, "GB", { written: "GB", reading: { say: "gigabytes" } }, null, undefined]) {
     expect(() => tag`a ${value} b`).toThrow(
-      "note: write the text as it is; a ${…} can only be pronounce(written, readings)",
+      "note: write the text as it is; a ${…} can only be pronounce(written, reading)",
     );
   }
   // Without its values, a tag refuses every `${…}`.
@@ -183,27 +183,31 @@ test("tagText takes only the value of pronounce, and gives the written text", ()
   );
 });
 
-test("pronounce takes one written word and a reading for each provider", () => {
-  expect(pronounce("sin", { aula: { say: "sine" }, phonon: { say: "sine" } })).toMatchObject({
+test("pronounce takes one written word and its reading: a say, phonemes or both", () => {
+  expect(pronounce("sin", { say: "sine", phonemes: { aula: "sˈIn" } })).toMatchObject({
     written: "sin",
-    readings: { aula: { say: "sine" }, phonon: { say: "sine" } },
+    reading: { say: "sine", phonemes: { aula: "sˈIn" } },
   });
-  for (const reading of [{ say: "sine", phonemes: "sˈIn" }, { words: "sine" }, { say: 4 }, "sine", null]) {
-    expect(() => loose("sin", { aula: reading })).toThrow(
-      "pronounce: give the aula reading as { say: string } or { phonemes: string }",
-    );
+  const problems = [
+    [{ say: "sine", phonemes: "sˈIn" }, "its phonemes are not an object of providers, { aula: string }"],
+    [{ words: "sine" }, '"words" is not a key of a reading (say or phonemes)'],
+    [{ say: 4 }, "its say is not a string"],
+    [{ phonemes: { phonon: "sˈIn" } }, "phonon reads text, not phonemes: its voices say the say of the reading"],
+    [{}, "it has no say and no phonemes"],
+    ["sine", "it is not an object"],
+    [null, "it is not an object"],
+  ] as const;
+  for (const [reading, problem] of problems) {
+    expect(() => loose("sin", reading)).toThrow(`pronounce: the reading of "sin": ${problem}`);
   }
-  for (const readings of [{}, "sine", null]) {
-    expect(() => loose("sin", readings)).toThrow("pronounce: give a reading for one provider or more: aula, phonon");
-  }
-  expect(() => loose(4, { aula: { say: "four" } })).toThrow("pronounce: the written word must be a string");
+  expect(() => loose(4, { say: "four" })).toThrow("pronounce: the written word must be a string");
 });
 
 test("a say keeps the written text and the spoken text", () => {
   const text = read(() => [
     paragraph(),
-    say`The file is 4 ${pronounce("GB", { aula: { phonemes: "ɡˈɪɡəbˌIts" } })}.`,
-    say`The base class is ${pronounce("Mobject", { aula: { phonemes: "ˈɛm ˈɒbʤɪkt" } })}.`,
+    say`The file is 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbˌIts" } })}.`,
+    say`The base class is ${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })}.`,
     say`No change.`,
   ]).value;
   expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.spoken])).toEqual([
@@ -227,29 +231,20 @@ test("a say keeps the written text and the spoken text", () => {
 });
 
 test("a reading in words becomes phonemes with the front end of the narrator", () => {
-  const text = read(() => [
-    paragraph(),
-    say`Here ${pronounce("sin", { aula: { say: "sine" }, phonon: { say: "sine" } })} is a function.`,
-  ]).value;
+  const text = read(() => [paragraph(), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]).value;
   const spoken = text?.paragraphs[0]?.says[0]?.spoken;
   expect(spoken).toBe(`Here [sin](/${phonemize("sine")}/) is a function.`);
   expect(text?.paragraphs[0]?.says[0]?.text).toBe("Here sin is a function.");
 });
 
 test("aula check: a written part that is not one word, or a phoneme not in the token table, is an error", () => {
-  expect(
-    errors(() => [
-      paragraph(),
-      say`It is ${pronounce("two words", { aula: { say: "two" }, phonon: { say: "two" } })}.`,
-    ]),
-  ).toEqual([["error", 'pronounce: the written part must be one word: "two words"']]);
-  expect(
-    errors(() => [
-      paragraph(),
-      say`It is 4${pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })}.`,
-    ]),
-  ).toEqual([["error", 'pronounce: the written part must be one word: "GB"']]);
-  expect(errors(() => [paragraph(), say`It is ${pronounce("GB", { aula: { phonemes: "gigabytes/" } })}.`])).toEqual([
+  expect(errors(() => [paragraph(), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
+    ["error", 'pronounce: the written part must be one word: "two words"'],
+  ]);
+  expect(errors(() => [paragraph(), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
+    ["error", 'pronounce: the written part must be one word: "GB"'],
+  ]);
+  expect(errors(() => [paragraph(), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`])).toEqual([
     ["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`],
   ]);
 });

@@ -8,8 +8,8 @@ A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace
 // The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
-// A video gives `theme` to AulaVideo({ id: "example-kit", theme }), and `lexicon` (one table
-// for each provider of voices) to AulaVideo({ id: "example-kit", lexicon }), or spreads each table into its own.
+// A video gives `theme` to AulaVideo({ id: "example-kit", theme }), and `lexicon` to
+// AulaVideo({ id: "example-kit", lexicon }), or spreads it into its own.
 export { theme } from "./palette.ts";
 export { lexicon } from "./lexicon.ts";
 ```
@@ -295,12 +295,12 @@ Keep one meaning for each colour in all videos. Write the meanings in the palett
 
 ## Lexicon
 
-A kit can export a `lexicon`: the words of its domain that the voices read badly, each with its reading, in one table for each provider of voices (`aula` and `phonon`; refer to [Narration](./narration.md#the-video-lexicon)). A video spreads each table into the same table of the `lexicon` of `AulaVideo`, and adds its own words after it: `lexicon: { aula: { ...lexicon.aula, … }, phonon: { ...lexicon.phonon, … } }`. A key of the video replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
+A kit can export a `lexicon`: the words of its domain that the voices read badly, each with its reading (refer to [Narration](./narration.md#the-video-lexicon)). A video spreads it into the `lexicon` of `AulaVideo`, and adds its own words after it: `lexicon: { ...lexicon, … }`. A key of the video replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
 
 ```ts
 import type { Lexicon } from "@beff/aula";
 
-const words = {
+export const lexicon: Lexicon = {
   Mobject: { say: "M object" },
   Mobjects: { say: "M objects" },
   VMobject: { say: "V M object" },
@@ -309,11 +309,9 @@ const words = {
   MathTex: { say: "math tek" },
   addUpdater: { say: "add updater" },
 };
-
-export const lexicon: Lexicon = { aula: words, phonon: words };
 ```
 
-A reading in words serves both providers, so this kit gives the same table to each. An `aula` reading in phonemes has no `phonon` reading: give the `phonon` table the words too. A plural (`Mobjects`) is a key of its own ([the match](./narration.md#the-video-lexicon)). Put only words that have one reading in each video of the kit.
+A `say` serves every provider of voices. A reading with `phonemes` for `aula` has a `say` too, for the voices that read text. A plural (`Mobjects`) is a key of its own ([the match](./narration.md#the-video-lexicon)). Put only words that have one reading in each video of the kit.
 
 ## Files of a kit
 

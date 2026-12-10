@@ -910,7 +910,7 @@ impl Chapter {
                 "say-inline-form",
                 "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes".into(),
                 &place,
-                "to give a word a reading, use pronounce: ${pronounce(\"word\", { phonemes: \"…\" })} or ${pronounce(\"word\", { say: \"…\" })}",
+                "to give a word a reading, use pronounce: ${pronounce(\"word\", { say: \"…\" })} or ${pronounce(\"word\", { say: \"…\", phonemes: { aula: \"…\" } })}",
             );
         }
         if self.pass != Pass::Render {

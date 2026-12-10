@@ -281,7 +281,7 @@ test("the phonemizer cache returns the same string for the same text", async () 
 test("two lexicons keep separate cache entries for the same text", async () => {
   const vocab = new Set(KOKORO_VOCAB.keys());
   const plain = britishPhonemizer(vocab);
-  const withLexicon = britishPhonemizer(vocab, { aula: { aula: { phonemes: "ˈWlə" } } });
+  const withLexicon = britishPhonemizer(vocab, { aula: { phonemes: { aula: "ˈWlə" } } });
   const text = "I like aula.";
   expect(await withLexicon(text)).not.toBe(await plain(text));
   expect(await withLexicon(text)).toBe(await withLexicon(text));
@@ -289,7 +289,7 @@ test("two lexicons keep separate cache entries for the same text", async () => {
 });
 
 test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens <folder>)", async () => {
-  const lexicon = { aula: { aula: { say: "ow la" } } };
+  const lexicon = { aula: { say: "ow la" } };
   const read = async (text: string, withLexicon: boolean): Promise<string[]> =>
     (await textTokens(withLexicon ? lexicon : {})(text)).map((batch) => batch.phonemes);
   expect(await read("I like aula.", true)).toEqual(await read("I like ow la.", false));

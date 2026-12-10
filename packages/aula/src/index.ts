@@ -43,9 +43,6 @@ export type {
   ParagraphOptions,
   OpenMove,
   Pronounce,
-  Reading,
-  Readings,
-  TextReading,
   AulaVideoFields,
   AulaVideoFieldsOf,
   FontFile,
@@ -56,6 +53,8 @@ export type {
   SayRow,
   Shown,
   Lexicon,
+  ProviderPhonemes,
+  Reading,
   Theme,
   Voice,
 } from "@beff/aula-core";

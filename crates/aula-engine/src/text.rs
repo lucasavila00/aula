@@ -18,7 +18,7 @@ pub struct Say {
     /// inline form `[word](/phonemes/)`. The same as `text` when the say has no `pronounce`.
     pub spoken: String,
     /// The text that a voice that reads text (not phonemes) speaks for each word of `spoken`
-    /// (#934): the words of its `phonon` reading, else the written word. aula's lexicon rules
+    /// (#934): the words of its `say`, else the written word. aula's lexicon rules
     /// come later (`narrationScript`).
     pub plain: Vec<String>,
     /// The providers that have a reading for each word of `spoken` (#1071).
@@ -55,10 +55,10 @@ pub enum SayPart {
         /// The word on the screen and in the word times.
         written: String,
         /// The phonemes that the voices of `aula` speak, in Kokoro's token table. None when
-        /// the word has no `aula` reading: those voices read the written word, in its context.
+        /// the word has no reading for `aula`: those voices read the written word, in its context.
         phonemes: Option<String>,
-        /// The words that a voice that reads text speaks (#934): the `phonon` reading. None
-        /// when the word has no `phonon` reading: that voice says the written word.
+        /// The words that a voice that reads text speaks (#934): the `say`. None
+        /// when the word has no `say`: that voice says the written word.
         said: Option<String>,
     },
 }
@@ -175,7 +175,7 @@ fn pronounce_problems(
             "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
         ));
     }
-    // A word with no `aula` reading is read as written: it has no phonemes to check.
+    // A word with no reading for `aula` is read as written: it has no phonemes to check.
     let Some(phonemes) = phonemes else { return out };
     let mut unknown = String::new();
     for c in phonemes.chars().filter(|c| !PHONEMES.contains(*c)) {

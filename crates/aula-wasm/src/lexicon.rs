@@ -905,13 +905,11 @@ pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
 }
 
 use crate::bindings::aula::engine::types::Diagnostic;
-use crate::bindings::exports::aula::engine::engine::{
-    LexiconEntry, Pronunciation, SayPart, WordReadings,
-};
+use crate::bindings::exports::aula::engine::engine::{LexiconEntry, SayPart, WordReading};
 
 /// The project lexicon (`AulaVideo({ lexicon })`, issue #483): each written word of the
-/// project and its readings for each provider (#1071): the phonemes of its `aula` reading and
-/// the words of its `phonon` reading. The narrator speaks a word of it as a `pronounce` word: the
+/// project and its reading (#1132): the phonemes for `aula` (its phonemes, else its `say`) and
+/// the words of its `say`. The narrator speaks a word of it as a `pronounce` word: the
 /// chapter splits each `say` at its words ([`Project::split`]), so the written word keeps its
 /// word time. It comes before the tables of this file, which do not read a word in misaki's
 /// inline form.
@@ -922,13 +920,13 @@ use crate::bindings::exports::aula::engine::engine::{
 /// of a sentence).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Project {
-    /// Each key, the phonemes of its `aula` reading, and the words of its `phonon` reading (none
+    /// Each key, the phonemes for `aula` (its phonemes, else its `say`), and the words of its `say` (none
     /// for a provider with no reading).
     words: Vec<(String, Option<String>, Option<String>)>,
 }
 
-/// The readings of a word of the project lexicon: the phonemes of its `aula` reading and the
-/// words of its `phonon` reading, each none when that provider has no reading.
+/// The reading of a word of the project lexicon for each provider: the phonemes for `aula` (its phonemes, else its `say`) and the
+/// words of its `say`, each none when that provider has no reading.
 type Found = (Option<String>, Option<String>);
 
 /// True when `key` can be a key of the project lexicon: one word with no space, no square
@@ -953,7 +951,7 @@ impl Project {
         Project::with_said(words.into_iter().map(|(w, p)| (w, Some(p), None)).collect())
     }
 
-    /// The lexicon of `words` (a key, the phonemes of its `aula` reading, and the words of its
+    /// The lexicon of `words` (a key, the phonemes for `aula` (its phonemes, else its `say`), and the words of its
     /// `phonon` reading).
     pub(crate) fn with_said(words: Vec<(String, Option<String>, Option<String>)>) -> Project {
         Project { words: words.into_iter().rev().collect() }
@@ -1022,7 +1020,7 @@ impl Project {
         out
     }
 
-    /// `text` with each word of the lexicon that has an `aula` reading in misaki's inline form
+    /// `text` with each word of the lexicon that has a reading for `aula` in misaki's inline form
     /// `[word](/phonemes/)`.
     pub(crate) fn apply(&self, text: &str) -> String {
         self.split(text)
@@ -1035,10 +1033,25 @@ impl Project {
     }
 }
 
+/// How the voices of `aula` read a word: words, which the front end of the narrator reads, or
+/// phonemes of Kokoro's token table.
+enum Pronunciation {
+    Words(String),
+    Phonemes(String),
+}
+
+/// The reading of the voices of `aula` of `reading`: its phonemes, else its `say` (#1132).
+fn aula_reading(phonemes: Option<String>, say: Option<&str>) -> Option<Pronunciation> {
+    match phonemes {
+        Some(p) => Some(Pronunciation::Phonemes(p)),
+        None => say.map(|w| Pronunciation::Words(w.to_string())),
+    }
+}
+
 /// The phonemes of a reading: phonemes as they are, or words with the front end of the
 /// narrator (this lexicon, then misaki). Only the symbols of Kokoro's token table stay, as the
 /// narrator keeps only those.
-pub(crate) fn reading_phonemes(reading: Pronunciation) -> Result<String, Diagnostic> {
+fn reading_phonemes(reading: Pronunciation) -> Result<String, Diagnostic> {
     Ok(match reading {
         Pronunciation::Phonemes(p) => p,
         Pronunciation::Words(words) => crate::text::phonemize(&apply(&words))?
@@ -1050,12 +1063,12 @@ pub(crate) fn reading_phonemes(reading: Pronunciation) -> Result<String, Diagnos
     })
 }
 
-/// The engine parts of the parts of a `say` (a row, the title or a heading). An `aula` reading
-/// in words becomes phonemes here, with the front end of the narrator ([`reading_phonemes`]).
-/// So the spoken text has one inline form for the written word, and the word times keep the
-/// written word as one word. The `phonon` reading is the words of a voice that reads text.
-/// Plain text is split at the words of the project lexicon: each is a `pronounce` word. A
-/// reading that the front end cannot read is the error.
+/// The engine parts of the parts of a `say` (a row, the title or a heading). The reading of the
+/// voices of `aula` (the phonemes, else the `say` in words) becomes phonemes here, with the
+/// front end of the narrator ([`reading_phonemes`]). So the spoken text has one inline form for
+/// the written word, and the word times keep the written word as one word. The `say` is the
+/// words of a voice that reads text. Plain text is split at the words of the project lexicon:
+/// each is a `pronounce` word. A reading that the front end cannot read is the error.
 pub(crate) fn say_parts(
     parts: Vec<SayPart>,
     lexicon: &Project,
@@ -1073,9 +1086,9 @@ pub(crate) fn say_parts(
             ));
             continue;
         };
-        let WordReadings { aula, phonon } = reading;
-        let phonemes = aula.map(reading_phonemes).transpose()?;
-        let said = phonon.map(|w| w.trim().to_string());
+        let WordReading { say, phonemes } = reading;
+        let phonemes = aula_reading(phonemes, say.as_deref()).map(reading_phonemes).transpose()?;
+        let said = say.map(|w| w.trim().to_string());
         out.push(aula_engine::SayPart::Pronounce { written: part.text, phonemes, said });
     }
     Ok(out)
@@ -1086,7 +1099,7 @@ pub(crate) fn say_parts(
 pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
     let mut words = Vec::new();
     let mut problems = Vec::new();
-    for LexiconEntry { word, reading: WordReadings { aula, phonon } } in entries {
+    for LexiconEntry { word, reading: WordReading { say, phonemes } } in entries {
         if !is_project_key(&word) {
             problems.push((
                 "lexicon-key".into(),
@@ -1095,24 +1108,26 @@ pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, Stri
             ));
             continue;
         }
-        let phonemes = match aula.map(|reading| aula_phonemes(&word, reading)) {
+        let said = match say.map(|w| w.trim().to_string()) {
+            Some(w) if w.is_empty() => {
+                problems.push((
+                    "lexicon-empty-reading".into(),
+                    format!("lexicon: the say of {word:?} is empty"),
+                    "give the words that the narrator says, as { say: \"…\" }".into(),
+                ));
+                None
+            }
+            said => said,
+        };
+        let phonemes = match aula_reading(phonemes, said.as_deref())
+            .map(|reading| aula_phonemes(&word, reading))
+        {
             Some(Ok(p)) => Some(p),
             Some(Err(problem)) => {
                 problems.push(problem);
                 None
             }
             None => None,
-        };
-        let said = match phonon.map(|w| w.trim().to_string()) {
-            Some(w) if w.is_empty() => {
-                problems.push((
-                    "lexicon-empty-reading".into(),
-                    format!("lexicon.phonon: the reading of {word:?} is empty"),
-                    "give the words that the narrator says, as { say: \"…\" }".into(),
-                ));
-                None
-            }
-            said => said,
         };
         if phonemes.is_some() || said.is_some() {
             words.push((word, phonemes, said));
@@ -1121,41 +1136,31 @@ pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, Stri
     (Project::with_said(words), problems)
 }
 
-/// The phonemes of the `aula` reading of the lexicon key `word`, or its problem: a code, a
-/// message and a hint.
+/// The phonemes of the reading of the voices of `aula` of the lexicon key `word`, or its
+/// problem: a code, a message and a hint.
 fn aula_phonemes(word: &str, reading: Pronunciation) -> Result<String, (String, String, String)> {
-    let unknown: String = match &reading {
-        Pronunciation::Phonemes(p) => {
-            p.chars().filter(|c| !aula_engine::PHONEMES.contains(*c)).collect()
+    if let Pronunciation::Phonemes(p) = &reading {
+        let unknown: String = p.chars().filter(|c| !aula_engine::PHONEMES.contains(*c)).collect();
+        if !unknown.is_empty() {
+            return Err((
+                "lexicon-symbols".into(),
+                format!(
+                    "lexicon: the aula phonemes of {word:?} have symbols that are not in Kokoro's token table: {unknown:?}"
+                ),
+                "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give only a say: { say: \"…\" }".into(),
+            ));
         }
-        Pronunciation::Words(_) => String::new(),
-    };
-    if matches!(&reading, Pronunciation::Words(w) if w.trim().is_empty()) {
-        return Err((
-            "lexicon-empty-reading".into(),
-            format!("lexicon.aula: the reading of {word:?} is empty"),
-            "give the words that the narrator says, as { say: \"…\" }".into(),
-        ));
-    }
-    if !unknown.is_empty() {
-        return Err((
-            "lexicon-symbols".into(),
-            format!(
-                "lexicon.aula: the reading of {word:?} has symbols that are not in Kokoro's token table: {unknown:?}"
-            ),
-            "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }".into(),
-        ));
     }
     match reading_phonemes(reading) {
         Ok(p) if !p.trim().is_empty() => Ok(p.trim().to_string()),
         Ok(_) => Err((
             "lexicon-no-phonemes".into(),
-            format!("lexicon.aula: the reading of {word:?} has no phonemes"),
+            format!("lexicon: the reading of {word:?} has no phonemes"),
             "give the phonemes, or the words, that the narrator must say".into(),
         )),
         Err(e) => Err((
             e.code.unwrap_or_else(|| "lexicon-reading".to_string()),
-            format!("lexicon.aula: the reading of {word:?}: {}", e.message),
+            format!("lexicon: the reading of {word:?}: {}", e.message),
             String::new(),
         )),
     }
@@ -1273,36 +1278,38 @@ mod project_tests {
     #[test]
     fn an_entry_with_a_problem_is_left_out() {
         use super::project;
-        use crate::bindings::exports::aula::engine::engine::{
-            LexiconEntry, Pronunciation, WordReadings,
-        };
-        let entry = |w: &str, r: Pronunciation| LexiconEntry {
+        use crate::bindings::exports::aula::engine::engine::{LexiconEntry, WordReading};
+        let entry = |w: &str, say: Option<&str>, phonemes: Option<&str>| LexiconEntry {
             word: w.into(),
-            reading: WordReadings { aula: Some(r), phonon: None },
-        };
-        let phonon = |w: &str, r: &str| LexiconEntry {
-            word: w.into(),
-            reading: WordReadings { aula: None, phonon: Some(r.into()) },
+            reading: WordReading { say: say.map(Into::into), phonemes: phonemes.map(Into::into) },
         };
         let (lexicon, problems) = project(vec![
-            entry("aula", Pronunciation::Phonemes("ˈWlə".into())),
-            entry("two words", Pronunciation::Phonemes("tˈuː".into())),
-            entry("GB", Pronunciation::Words(" ".into())),
-            entry("Mobject", Pronunciation::Phonemes("ɛm/x".into())),
-            entry("x", Pronunciation::Phonemes(" ".into())),
-            phonon("Felix", " "),
+            entry("aula", None, Some("ˈWlə")),
+            entry("two words", None, Some("tˈuː")),
+            entry("GB", Some(" "), None),
+            entry("Mobject", Some("M object"), Some("ɛm/x")),
+            entry("x", None, Some(" ")),
+            entry("Felix", Some(" "), Some("fˈilɪks")),
         ]);
-        assert_eq!(lexicon.apply("aula GB Mobject x Felix"), "[aula](/ˈWlə/) GB Mobject x Felix");
-        assert_eq!(lexicon.split("Felix"), vec![("Felix".to_string(), None)]);
+        // A say with a problem is left out, and so are phonemes with a problem: "Mobject" keeps
+        // its say, and "Felix" its phonemes.
+        assert_eq!(
+            lexicon.apply("aula GB Mobject x Felix"),
+            "[aula](/ˈWlə/) GB Mobject x [Felix](/fˈilɪks/)"
+        );
+        assert_eq!(
+            lexicon.split("Mobject"),
+            vec![("Mobject".to_string(), Some((None, Some("M object".to_string()))))]
+        );
         let messages: Vec<&str> = problems.iter().map(|(_, m, _)| m.as_str()).collect();
         assert_eq!(
             messages,
             [
                 r#"lexicon: the key "two words" is not one word"#,
-                r#"lexicon.aula: the reading of "GB" is empty"#,
-                r#"lexicon.aula: the reading of "Mobject" has symbols that are not in Kokoro's token table: "/""#,
-                r#"lexicon.aula: the reading of "x" has no phonemes"#,
-                r#"lexicon.phonon: the reading of "Felix" is empty"#,
+                r#"lexicon: the say of "GB" is empty"#,
+                r#"lexicon: the aula phonemes of "Mobject" have symbols that are not in Kokoro's token table: "/""#,
+                r#"lexicon: the reading of "x" has no phonemes"#,
+                r#"lexicon: the say of "Felix" is empty"#,
             ]
         );
     }
@@ -1313,7 +1320,7 @@ mod project_tests {
             ("Felix".into(), Some("fˈilɪks".into()), Some("fee-lix".into())),
             ("GB".into(), None, Some("gigabytes".into())),
         ]);
-        // Only the `aula` reading is in the inline form: a word with no `aula` reading stays as
+        // Only the reading for `aula` is in the inline form: a word with no reading for `aula` stays as
         // written, and misaki reads it in its context.
         assert_eq!(p.apply("Felix's GB."), "[Felix's](/fˈilɪksɪz/) GB.");
         assert_eq!(

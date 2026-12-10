@@ -153,13 +153,13 @@ const cueOf = (row: Row, lexicon: Lexicon = {}) => {
   return cue;
 };
 
-// The lexicon gives one reading for each provider (#1071): each voice speaks the reading of its own
-// provider, and only that one.
+// A reading has a say for every provider and phonemes for aula (#1132): the voices of aula speak
+// the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
-  const lexicon: Lexicon = { aula: { Felix: { phonemes: "fˈilɪks" } }, phonon: { Felix: { say: "Fee-lix" } } };
+  const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = cueOf(say`Felix runs.`, lexicon);
   const written = cueOf(say`Felix runs.`);
-  const aulaOnly = cueOf(say`${pronounce("Felix", { aula: { phonemes: "fˈilɪks" } })} runs.`);
+  const aulaOnly = cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`);
   const phononOnly = cueOf(say`Fee-lix runs.`);
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
     hash((await narrators(capabilities, options).of(voice).speak(cue.words, cue)).samples);
