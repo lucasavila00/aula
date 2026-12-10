@@ -191,6 +191,107 @@ describe("aula web", () => {
       await running;
     }
   });
+
+  test("prints each change that it sees: the files of a video, a video added, a new order, a video removed", async () => {
+    await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-changes-"));
+    const root = rootFolder.path;
+    /** Writes the video `id` in the folder `folder`; its `index.ts` imports `intro.ts`. */
+    const video = async (folder: string, id: string): Promise<void> => {
+      await fs.mkdir(path.join(root, folder), { recursive: true });
+      await fs.writeFile(path.join(root, folder, "intro.ts"), `export const intro = "${id}";\n`);
+      await fs.writeFile(
+        path.join(root, folder, "index.ts"),
+        `import { AulaVideo, say } from "@beff/aula";\nimport { intro } from "./intro.ts";\nexport const words = intro;\nexport default AulaVideo({ id: "${id}", music: false, title: say\`Video ${id}\`, chapters: [] });\n`,
+      );
+    };
+    /** Writes the series of the root with the videos of `folders`, in that order. */
+    const series = (folders: readonly string[]): Promise<void> =>
+      fs.writeFile(
+        path.join(root, "index.ts"),
+        'import { AulaSeries } from "@beff/aula";\n' +
+          folders.map((folder, i) => `import v${String(i)} from "./${folder}/index.ts";\n`).join("") +
+          `export default AulaSeries({ id: "site", title: "Site", videos: [${folders.map((_, i) => `v${String(i)}`).join(", ")}] });\n`,
+      );
+    await video("01-one", "one");
+    await video("02-two", "two");
+    await series(["01-one", "02-two"]);
+
+    const lines: string[] = [];
+    let timers: AbortController[] = [];
+    let changed: ((file: string) => void) | undefined;
+    const stop = new AbortController();
+    const capabilities = Capabilities.create<
+      | ClockCapability
+      | FsCapability
+      | LogCapability
+      | MusicFilesCapability
+      | HostedFilesCapability
+      | WatchCapability
+      | WeightsCapability
+    >({
+      clock: {
+        ...stillClock,
+        timeout: () => {
+          const controller = new AbortController();
+          timers.push(controller);
+          return controller.signal;
+        },
+      },
+      fs: { ...fs, existsSync, statSync, readFileSync },
+      log: { out: (line) => lines.push(line), write: () => undefined, err: (line) => lines.push(line) },
+      watch: (_folder, listener) => {
+        changed = listener;
+        return { close: () => undefined };
+      },
+      weights: () => Promise.resolve(new Uint8Array([1, 2])),
+      musicFiles: () => Promise.resolve([]),
+      hostedFiles: () => Promise.resolve([]),
+    });
+
+    const running = serve(capabilities, { root, port: 0, stop: stop.signal });
+    while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
+    const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
+    if (url === undefined) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
+    /** The files `files` change, the quiet time passes, and the server makes its files again: the
+     * lines that it printed. */
+    const change = async (...files: string[]): Promise<string[]> => {
+      expect((await fetch(`${url}/bundle.json`, { method: "HEAD" })).status).toBe(200);
+      const start = lines.length;
+      for (const file of files) changed?.(path.join(root, file));
+      const due = timers;
+      timers = [];
+      for (const controller of due) controller.abort();
+      expect((await fetch(`${url}/bundle.json`, { method: "HEAD" })).status).toBe(200);
+      return lines.slice(start);
+    };
+    try {
+      await fs.writeFile(path.join(root, "01-one", "intro.ts"), 'export const intro = "one, again";\n');
+      expect(await change("01-one/intro.ts", "01-one/intro.ts")).toEqual(["aula web: one changed: intro.ts"]);
+
+      await video("03-three", "three");
+      await series(["01-one", "02-two", "03-three"]);
+      expect(await change("03-three", "index.ts")).toEqual([
+        "aula web: video added: three",
+        "aula web: changed, no video uses it: index.ts",
+      ]);
+
+      await series(["02-two", "01-one", "03-three"]);
+      expect(await change("index.ts")).toEqual([
+        "aula web: the list of videos changed: order",
+        "aula web: changed, no video uses it: index.ts",
+      ]);
+
+      await series(["02-two", "01-one"]);
+      await fs.rm(path.join(root, "03-three"), { recursive: true });
+      expect(await change("index.ts", "03-three")).toEqual([
+        "aula web: video removed: three",
+        "aula web: changed, no video uses it: index.ts",
+      ]);
+    } finally {
+      stop.abort();
+      await running;
+    }
+  }, 30_000);
 });
 
 /** The example projects: `aula web examples`. */

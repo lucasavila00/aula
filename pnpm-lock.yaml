@@ -122,9 +122,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      '@jridgewell/trace-mapping':
-        specifier: ^0.3.31
-        version: 0.3.31
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -239,6 +236,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      '@jridgewell/trace-mapping':
+        specifier: ^0.3.31
+        version: 0.3.31
 
   packages/aula-web-pages:
     dependencies:

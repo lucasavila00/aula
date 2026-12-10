@@ -7,6 +7,7 @@ import * as Engine from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import {
   chapterNames,
+  definedAt,
   diagnosticOf,
   type Host,
   importUserModule,
@@ -56,6 +57,9 @@ export interface ModulesLike {
 export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
+  /** The file of its `AulaVideo` call, as the host names it (in a workspace: its path from the
+   * root, such as `01-intro/index.ts`). `aula web` finds the video of a changed file with it. */
+  file: string;
   /** The nested series that hold it, from the root down: the headings of its sections. */
   sections: readonly Engine.SeriesSection[];
   title: string;
@@ -217,6 +221,7 @@ export function localProject(
   const count = definition.chapters.length + 1;
   return {
     id: definition.id,
+    file: definedAt(definition, host).file,
     sections,
     title: definition.title,
     draft: definition.draft,

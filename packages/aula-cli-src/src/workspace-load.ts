@@ -9,13 +9,22 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { v8Frames } from "@beff/aula-core/run";
-import { bundleWorkspace, type ImportMap, INDEX, noIndexMessage, type WorkspaceBundle } from "@beff/aula-bundle";
 import {
+  bundleWorkspace,
+  type ImportMap,
+  INDEX,
+  noIndexMessage,
+  SOURCE_PREFIX,
+  type WorkspaceBundle,
+} from "@beff/aula-bundle";
+import {
+  bundleFrames,
   draftSkipMessage,
   listedProjects,
   loadBuiltVideos,
   type LoadedWorkspace,
+  original,
+  registerSourceMap,
   type LocalVideo,
   type ModulesLike,
   Problems,
@@ -49,15 +58,19 @@ async function loadWorkspaceProjects(
     "@beff/aula-method": pathToFileURL(method).href,
   };
   const modules: ModulesLike = {
-    load: async ({ code }) => {
+    load: async ({ code, map }) => {
       count += 1;
       const file = path.join(scratch.path, `bundle-${String(count)}.mjs`);
-      await capabilities.fs.writeFile(file, code);
+      // Its frames map back to the files of the tree through its source map, as in the app. A test
+      // runner maps the frames of a file through its inline source map: so the file has none.
+      await capabilities.fs.writeFile(file, code.replace(/^\/\/# sourceMappingURL=.*$/m, ""));
       const url = pathToFileURL(file).href;
+      registerSourceMap(url, map, SOURCE_PREFIX);
+      registerSourceMap(file, map, SOURCE_PREFIX);
       return { url, exports: (await import(url)) as unknown };
     },
   };
-  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(v8Frames), modules, player);
+  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(bundleFrames(original)), modules, player);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return loaded.right;
 }

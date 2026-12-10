@@ -10,7 +10,7 @@ function setup() {
   let timers: { seconds: number; controller: AbortController }[] = [];
   const folders: string[] = [];
   const closed: string[] = [];
-  let listener: (() => void) | null = null;
+  let listener: ((path: string) => void) | null = null;
   const capabilities = Capabilities.create<ClockCapability | WatchCapability>({
     clock: {
       now: () => 0,
@@ -27,17 +27,18 @@ function setup() {
       return { close: () => closed.push(folder) };
     },
   });
-  let reloads = 0;
-  const files = watcher(capabilities, () => {
-    reloads++;
+  const batches: (readonly string[])[] = [];
+  const files = watcher(capabilities, (paths) => {
+    batches.push(paths);
   });
   return {
     files,
-    reloads: () => reloads,
+    reloads: () => batches.length,
+    batches,
     folders,
     closed,
     timers: () => timers,
-    touch: () => listener?.(),
+    touch: (path = "/w/videos/a.ts") => listener?.(path),
     /** The quiet time passes. */
     pass: () => {
       const due = timers;
@@ -62,6 +63,18 @@ describe("aula web reloads", () => {
     touch();
     pass();
     expect(reloads()).toBe(2);
+  });
+
+  test("two quick writes give one batch with both paths, and the next batch starts empty", () => {
+    const { files, batches, touch, pass } = setup();
+    files.follow(["/w/videos"]);
+    touch("/w/videos/a.ts");
+    touch("/w/videos/b.png");
+    touch("/w/videos/a.ts");
+    pass();
+    touch("/w/videos/c.ts");
+    pass();
+    expect(batches).toEqual([["/w/videos/a.ts", "/w/videos/b.png"], ["/w/videos/c.ts"]]);
   });
 
   test("following other folders closes the watches of the old ones", () => {

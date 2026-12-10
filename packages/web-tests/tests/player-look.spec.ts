@@ -3,10 +3,14 @@ import type { Page } from "@playwright/test";
 import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The look of the player (#987), on a real video of the Pages build, in Chromium:
 // - the contrast of its colors, from the computed styles, on WCAG 2.2 AA: text 4.5:1 or more;
 //   icons, the seek track, the chapter gaps and the focus ring 3:1 or more;
+// - the place and the colour of the captions (#1159): by default 8 % of the picture above its
+//   bottom edge, and above the bar while the controls show; the settings menu moves them to the
+//   top and makes them yellow;
 // - its cost while it plays, from the performance metrics of Chromium (the DevTools protocol): 2
 //   layouts a second or fewer while it plays, none while it is paused, and none when the settings
 //   menu opens or closes.
@@ -240,4 +244,61 @@ test("the player does 2 layouts a second or fewer while it plays, none while it 
   expect(still.count - paused.count).toBe(0);
   expect(opened.count - still.count).toBe(0);
   expect(closed.count - opened.count).toBe(0);
+});
+
+/** The caption line while it shows (null while it is hidden): the half of the picture that it is
+ * in, whether its place is 8 % of the picture or more above the picture's bottom edge, whether it
+ * is above the seek bar, and the colour of its text. */
+const captionLook = (
+  page: Page,
+): Promise<{ half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string } | null> =>
+  page.evaluate(() => {
+    const caption = document.querySelector<HTMLElement>(".stage .caption");
+    const stage = document.querySelector(".stage");
+    const track = document.querySelector(".controls .track");
+    if (!caption || !stage || !track || caption.hidden) return null;
+    const box = caption.getBoundingClientRect();
+    const picture = stage.getBoundingClientRect();
+    return {
+      half: box.top + box.height / 2 > picture.top + picture.height / 2 ? "lower" : "upper",
+      // Its place with no controls: the transform that lifts it above the bar is not in it.
+      raised: Number.parseFloat(getComputedStyle(caption).bottom) >= 0.08 * picture.height - 1,
+      aboveBar: box.bottom <= track.getBoundingClientRect().top + 1,
+      color: getComputedStyle(caption).color,
+    };
+  });
+
+test("the captions are 8 % of the picture above its bottom edge and white by default; the settings menu moves them to the top and makes them yellow", async ({
+  page,
+}) => {
+  test.setTimeout(3 * 60_000);
+  await open(page);
+  const main = page.locator("main");
+  // Chapter 1, with its words: a caption shows.
+  await chaptersTab(page);
+  await main.locator(".chapters button").nth(1).click();
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The open menu keeps the controls on the picture. The caption rows are in its Advanced submenu.
+  await press(page.getByRole("button", { name: "Settings" }));
+  await page.getByRole("menu", { name: "Settings" }).getByRole("menuitem", { name: "Advanced" }).click();
+  const menu = page.getByRole("menu", { name: "Advanced" });
+  await expect(menu).toBeVisible();
+  const poll = { timeout: 30_000 };
+  await test.step("the default: low on the picture, raised from its edge, above the bar, white", async () => {
+    await expect
+      .poll(() => captionLook(page), poll)
+      .toEqual({ half: "lower", raised: true, aboveBar: true, color: "rgb(255, 255, 255)" });
+  });
+  await test.step("Caption position: Top moves the caption to the top; Caption colours: Yellow on dark makes it yellow", async () => {
+    const position = menu.getByRole("menuitem", { name: /^Caption position/ });
+    await expect(position).toHaveAccessibleName("Caption position: Auto · Bottom");
+    await position.click();
+    await page.getByRole("menuitemradio", { name: "Top", exact: true }).click();
+    await expect.poll(async () => (await captionLook(page))?.half, poll).toBe("upper");
+    expect(await page.evaluate(() => localStorage.getItem("aula.captions.position"))).toBe('{"position":"top"}');
+    await page.getByRole("menuitem", { name: "Back: Caption position" }).click();
+    await menu.getByRole("menuitem", { name: /^Caption colours/ }).click();
+    await page.getByRole("menuitemradio", { name: "Yellow on dark" }).click();
+    await expect.poll(async () => (await captionLook(page))?.color, poll).toBe("rgb(255, 225, 77)");
+  });
 });

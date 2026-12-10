@@ -103,12 +103,13 @@ function setup(
   const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
   const project = (name: string, cues: () => ScriptCue[][], section?: string): LocalVideo => ({
     id: name,
+    file: `${name}/index.ts`,
     sections: section === undefined ? [] : [{ id: section.toLowerCase(), title: section }],
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
     narrator: "aula/aula",
-    captions: { on: true, size: "medium" },
+    captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
     chapters: cues().length,
@@ -311,7 +312,7 @@ describe("the app's build", () => {
     // the mode that the video forces.
     expect(state("demo").theme).toEqual({
       narrator: "aula/aula",
-      captions: { on: true, size: "medium" },
+      captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "dark",
     });
