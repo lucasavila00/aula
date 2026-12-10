@@ -25,6 +25,7 @@ import {
   type ModulesLike,
   type MusicCapability,
   type MusicLike,
+  type NowCapability,
   type VoiceCapability,
   type VoiceChoice,
   type WorkspaceCapability,
@@ -58,6 +59,8 @@ export interface BuildHostEnv {
   voices: VoiceChoice;
   /** The workers of the page that speak the cues of each family of voices. */
   workers: NarratorWorkers;
+  /** The time now, in milliseconds (`performance.now`): the build measures its requests with it. */
+  now: () => number;
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -163,8 +166,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   /** The player's setting of the voice now: a `voices` message changes it. */
   let voices = env.voices;
   const built = localVideos(
-    Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
       music: env.music,
+      now: env.now,
       voice: portNarrator(env.narrator, () => voices, env.workers),
       workspace: { projects },
     }),
@@ -233,6 +237,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       case "seek":
         built.build.seek(message.name, message.place);
+        return;
+      case "playing":
+        built.build.playing(message.playing);
         return;
       case "refresh":
         built.refresh(message.place);

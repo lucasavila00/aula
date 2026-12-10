@@ -43,7 +43,7 @@ describe("tasks on worker processes", () => {
     await using folderFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-pool-barrier-"));
     const folder = folderFolder.path;
     const pool = testPool(4);
-    // Four tasks do not grow a pool of one worker (`workersToStart`): warm starts the four.
+    // Warm starts the four workers before the tasks.
     pool.warm(4);
     const met = await Promise.all(["a", "b", "c", "d"].map((name) => pool.run(MEET, { folder, name, count: 4 })));
     expect(met).toEqual([true, true, true, true]);
@@ -195,8 +195,11 @@ describe("the pool with fake worker threads", () => {
       for (const run of runs) {
         await expect(run).rejects.toThrow("the worker did not start (exit 1)\ncannot load the engine: no memory");
       }
+      // The waiting tasks start the 3 workers of the pool at once (#1171); none starts after the
+      // failure.
+      await expect(pool.run(ANY, 5)).rejects.toThrow(PoolFailure);
       await pool.close();
-      expect(ended()).toEqual([true]);
+      expect(ended()).toEqual([true, true, true]);
     },
   );
 

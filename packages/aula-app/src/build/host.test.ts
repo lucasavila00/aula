@@ -45,6 +45,7 @@ describe("buildHost", () => {
       narrator: new MessageChannel().port1,
       voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
+      now: () => 0,
     });
 
     send({ kind: "list", id: 1 });
@@ -76,6 +77,7 @@ describe("buildHost", () => {
       narrator: new MessageChannel().port1,
       voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
+      now: () => 0,
     });
 
     send({ kind: "list", id: 2 });
@@ -111,6 +113,7 @@ describe("buildHost", () => {
       narrator: new MessageChannel().port1,
       voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
+      now: () => 0,
     });
 
     send({ kind: "watch", watch: 1, name: "demo" });
@@ -156,6 +159,7 @@ describe("buildHost", () => {
       narrator: narrator.port1,
       voices: { picked: voice, runnable: ["aula/aula", "phonon/maeve"] },
       workers: { aulaVoice: 3, phonon: 2 },
+      now: () => 0,
     });
     send({ kind: "watch", watch: 1, name: "demo" });
     // The title and the 4 cues of the chapter wait for a worker: only `count` go to the narrator.

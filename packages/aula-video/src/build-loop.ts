@@ -51,7 +51,8 @@ export interface Facts {
 }
 
 export type LoopEvent =
-  /** The viewer moved the position (the build pruned its window before this event). */
+  /** The viewer moved the position (the build pruned its window before this event), or the player
+   * started or stopped to play (a new limit of the requests). */
   | { type: "seek"; facts: Facts }
   /** The files changed: the project and the script load again. */
   | { type: "refresh" }

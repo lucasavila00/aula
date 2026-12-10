@@ -43,6 +43,9 @@ export type ToBuild =
    * watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; place: Place }
+  /** The player plays now, or not (#1172): the build limits its requests to the narrator only
+   * while it plays. */
+  | { kind: "playing"; playing: boolean }
   /** The files changed, with the player at `place` of its timeline: the build starts its loop
    * there. */
   | { kind: "refresh"; place: Place }

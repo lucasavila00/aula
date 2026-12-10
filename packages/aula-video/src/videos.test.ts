@@ -8,7 +8,14 @@ import { describe, expect, test } from "vitest";
 import type { Voice } from "@beff/aula-core";
 import type { BuildState, MusicCapability, Place, VoiceCapability } from "./video-types.ts";
 import { readyEnd, readyParts } from "./ready.ts";
-import { KEEP_SECONDS, localVideos, windowChapters, type WindowSpan, type WorkspaceCapability } from "./videos.ts";
+import {
+  KEEP_SECONDS,
+  localVideos,
+  type NowCapability,
+  windowChapters,
+  type WindowSpan,
+  type WorkspaceCapability,
+} from "./videos.ts";
 import type { LocalVideo } from "./workspace.ts";
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
@@ -145,7 +152,12 @@ function setup(
   const voices: string[] = [];
   /** The player's setting: the voice that it forces, or null to use the recommended voice. */
   const setting: { picked: Voice | null } = { picked: null };
-  const capabilities = Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+  /** The fake clock of the build, in milliseconds: a test moves it. */
+  const time = { ms: 0 };
+  /** The time of the clock at each request, by its text. */
+  const started = new Map<string, number>();
+  const capabilities = Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+    now: () => time.ms,
     music: {
       stems: (files, loaded) => {
         events.push(`music ${files.map((f) => f.path).join(" ")}`);
@@ -170,6 +182,7 @@ function setup(
         const text = words.join(" ");
         events.push(`speak ${text}`);
         asked.push(text);
+        started.set(text, time.ms);
         work.now++;
         work.most = Math.max(work.most, work.now);
         work.at.push(work.now);
@@ -198,6 +211,8 @@ function setup(
   return {
     loads,
     work,
+    time,
+    started,
     published,
     history,
     events,
@@ -797,8 +812,9 @@ describe("the app's build", () => {
   test("an empty list is a build error for any chosen name", async () => {
     const states = new Map<string, BuildState>();
     const empty = localVideos(
-      Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+      Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
         music: { stems: () => Promise.reject(new Error("no music")) },
+        now: () => 0,
         workspace: {
           projects: () => Promise.resolve({ _tag: "Right", right: [] }),
         },
@@ -1069,25 +1085,11 @@ async function heldFill(): Promise<{ ahead: number; now: number }[]> {
 }
 
 describe("the video on demand", () => {
-  test("fast fill: with 4 workers, 4 requests are in work while less than 20 s are ready", async () => {
+  test("a player that does not play yet: with 4 workers, 4 requests are in work while less than 20 s are ready", async () => {
     const steps = await heldFill();
     const filling = steps.filter((step) => step.ahead < 20);
     expect(filling.length).toBeGreaterThan(4);
     expect(filling.map((step) => step.now)).toEqual(filling.map(() => 4));
-  });
-
-  test("steady keep: from 20 s ready, one request at a time, to 180 s", async () => {
-    const steps = await heldFill();
-    const keeping = steps.filter((step) => step.ahead >= 20 && step.ahead < KEEP_SECONDS);
-    expect(keeping.length).toBeGreaterThan(2);
-    // The requests of the fast fill end; the build starts a new one only when none is in work.
-    const counts = keeping.map((step) => step.now);
-    const one = counts.indexOf(1);
-    expect(one).toBeGreaterThan(-1);
-    expect(counts.slice(0, one)).toEqual(counts.slice(0, one).toSorted((x, y) => y - x));
-    expect(counts.slice(one)).toEqual(counts.slice(one).map(() => 1));
-    expect(steps.at(-1)).toMatchObject({ now: 0 });
-    expect(steps.at(-1)?.ahead).toBeGreaterThanOrEqual(KEEP_SECONDS);
   });
 
   test("start: the build stops with 180 s ready ahead, and asks for no chapter that starts after 180 s", async () => {
@@ -1295,6 +1297,97 @@ describe("the video on demand", () => {
     // Chapter 2 is ready, and more than 180 s are: the build stops, and asks nothing of chapter 3.
     expect(state("demo").building).toBe(false);
     expect(asked.filter((text) => text.startsWith("C3 "))).toEqual([]);
+  });
+});
+
+/** A long video on a fake clock, with 4 workers and a narrator that takes `cost` seconds of work
+ * for each second of speech. The fake player plays at `speed`: it moves one second of the clock at
+ * a time when the second after its position is ready, gives the build its place, and tells the
+ * build when it starts and stops to play. It starts when 2 s are ready, as the real player. */
+function clocked(cost: number, speed = 1) {
+  const video = longVideo(120);
+  const harness = setup({ video, workers: 4 });
+  const { watch, built, state, asked, spoken, work, time, started, hold, release } = harness;
+  for (const text of video.script.flat().map((c) => c.text)) hold(text);
+  built.speed(speed);
+  watch("demo");
+  const player = { at: 0, plays: false, paused: false, stalls: 0 };
+  const plays = (value: boolean): void => {
+    player.plays = value;
+    built.build.playing(value);
+  };
+  return {
+    ...harness,
+    player,
+    plays,
+    /** One second of the clock: the speeches that are done come, then the player moves. The
+     * requests in work after it, and whether the player played. */
+    tick: async (): Promise<{ now: number; plays: boolean; at: number }> => {
+      time.ms += 1000;
+      for (const text of asked) {
+        const took = ((video.clocks[text] ?? 0) / 10) * cost * 1000;
+        if (!spoken.includes(text) && (started.get(text) ?? 0) + took <= time.ms) release(text);
+      }
+      await settle();
+      if (player.plays) {
+        if (readyAt(state("demo"), player.at) >= speed) {
+          player.at += speed;
+          built.build.seek("demo", placeAt(state("demo"), player.at));
+        } else {
+          player.stalls++;
+          plays(false);
+        }
+      } else if (!player.paused && readyAt(state("demo"), player.at) >= 2) plays(true);
+      await settle();
+      return { now: work.now, plays: player.plays, at: player.at };
+    },
+  };
+}
+
+describe("the requests in work while the player plays (#1172)", () => {
+  test("at the start all the workers; while the player plays with the next chapters far, fewer; no chapter is late", async () => {
+    // One worker makes 1 s of speech in 0.6 s: the build needs about 1 worker to keep up, and the
+    // window of 180 s is not full for minutes.
+    const { tick, player, work } = clocked(0.6);
+    await settle();
+    expect(work.now).toBe(4);
+    const steps = [];
+    for (let i = 0; i < 240; i++) steps.push(await tick());
+    expect(steps.findIndex((step) => step.plays)).toBeLessThan(5);
+    expect(player.stalls).toBe(0);
+    // After the first chapters, while it plays: 1 request at a time, of the 4 workers. The window
+    // of 180 s is not full, so never none.
+    const playing = steps.filter((step) => step.at >= 30);
+    expect(playing.length).toBeGreaterThan(150);
+    expect(new Set(playing.map((step) => step.now))).toEqual(new Set([1]));
+  });
+
+  test.each([1, 2])("at speed %i, no chapter is late: the player never waits for the build", async (speed) => {
+    const { tick, player } = clocked(0.6, speed);
+    for (let i = 0; i < 200; i++) await tick();
+    expect(player.at).toBeGreaterThan(190 * speed);
+    expect(player.stalls).toBe(0);
+  });
+
+  test("a pause: all the workers at the next step", async () => {
+    const { tick, player, plays, work } = clocked(0.6);
+    for (let i = 0; i < 60; i++) await tick();
+    expect(work.now).toBeLessThan(4);
+    player.paused = true;
+    plays(false);
+    await settle();
+    expect(work.now).toBe(4);
+  });
+
+  test("a seek to a chapter that is not ready: all the workers at the next step", async () => {
+    const { tick, player, work, seek, state } = clocked(0.6);
+    for (let i = 0; i < 60; i++) await tick();
+    expect(work.now).toBeLessThan(4);
+    // The build still thinks that the player plays: the seek alone needs all the workers.
+    player.at += 400;
+    seek("demo", placeAt(state("demo"), player.at));
+    await settle();
+    expect(work.now).toBe(4);
   });
 });
 
