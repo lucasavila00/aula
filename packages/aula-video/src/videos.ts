@@ -983,7 +983,12 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     const [project, script] = result.right;
     build.project = project;
-    build.theme = { narrator: project.narrator, captions: project.captions, pauses: project.pauses };
+    build.theme = {
+      narrator: project.narrator,
+      captions: project.captions,
+      pauses: project.pauses,
+      mode: project.mode,
+    };
     const voice = capabilities.voice.effective(project.narrator);
     const tuned = JSON.stringify(tuning);
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player

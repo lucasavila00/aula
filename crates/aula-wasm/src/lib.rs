@@ -416,6 +416,13 @@ impl Guest for Component {
     fn fonts_id() -> u64 {
         aula_core::fonts::fonts_id()
     }
+    fn set_ink(ink: String) -> Result<(), Diagnostic> {
+        aula_core::color::set_ink(color("setInk", "ink", &ink)?);
+        Ok(())
+    }
+    fn ink() -> String {
+        hex(aula_core::color::ink())
+    }
     fn shape_text(
         content: String,
         face: bindings::exports::aula::engine::engine::FaceStyle,
@@ -756,6 +763,7 @@ impl Guest for Component {
         target: mobject::Borrow<'_>,
         source_keys: Vec<String>,
         target_keys: Vec<String>,
+        key_map: Vec<(String, String)>,
         mismatches: Mismatches,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let (s, t) = (mobject::of(&source), mobject::of(&target));
@@ -775,6 +783,7 @@ impl Guest for Component {
             &t,
             &source_keys,
             &target_keys,
+            &key_map,
             mismatches_of(mismatches),
         )))
     }

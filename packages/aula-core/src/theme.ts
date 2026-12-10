@@ -10,16 +10,40 @@ import type { Lexicon } from "./lexicon.ts";
 import type { FontFile } from "./video.ts";
 import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
 
+/** A mode of the page (#1214): light or dark. */
+export type Mode = "light" | "dark";
+
+/** A colour of the page in both modes (#1214): the colour in the light mode and in the dark mode. */
+export interface ColorPair {
+  light: Color;
+  dark: Color;
+}
+
+/** A colour of a part of a theme: a pair, or the colour of one mode (`{ dark: "#8AB4F8" }`, merged
+ * over the other mode of the parts before it). In a part that forces a mode (`mode: "light"`), a
+ * plain colour is the colour of that mode. */
+export type ColorPart = Color | { readonly light?: Color; readonly dark?: Color };
+
 /** The house style of a video: what the engine draws (`picture`), what the narrator speaks
  * (`narration`), and the captions (`captions`) and the page (`page`) of the player. `m.theme` is
  * the complete default; a kit, a series and a video each give a part (`ThemePart`). The card reads
- * the complete theme of the video (`Heading.theme`). */
+ * the complete theme of the video (`Heading.theme`). The page shows in the viewer's mode, so each
+ * colour of `page` is a pair (#1214); the picture keeps its colours in both modes. */
 export interface Theme {
+  /** The mode of the page: `"viewer"` (the viewer's choice: the player's Appearance setting, which
+   * follows the browser by default), or a mode that the video forces (`"light"` or `"dark"`): it
+   * wins over the viewer's, and the player has no Appearance setting. The picture does not change
+   * with the mode. */
+  mode: "viewer" | Mode;
   /** What the engine draws: the frame, the chrome (the title card, the chapter cards and the
    * docked heading) and the fonts of the texts. The same in the player and in the export. */
   picture: {
     /** The colour of the frame. */
     background: Color;
+    /** The colour of a text and a shape that gives none (`m.Text`, `m.MathTex`, `m.Line`,
+     * `m.Square`, `m.Arrow`, …): white by default. A colour given on the call wins. A light
+     * `background` needs a dark ink. */
+    ink: Color;
     /** The big heading of the card. */
     heading: Color;
     /** The kicker and the rule of the card, and the docked chapter number. */
@@ -92,19 +116,27 @@ export interface Theme {
   /** The page of the player. */
   page: {
     /** The brand colour of the site: the links, the chosen row and the fill of the seek bar. */
-    accent: Color;
+    accent: ColorPair;
   };
 }
 
-/** A part of a theme: each group and each field is optional. A kit exports one, and a series
- * and a video give one (`AulaSeries({ theme })`, `AulaVideo({ theme })`). */
-export type ThemePart = { readonly [G in keyof Theme]?: { readonly [F in keyof Theme[G]]?: Theme[G][F] } };
+/** The groups of a theme. */
+type Group = Exclude<keyof Theme, "mode">;
 
-/** The default theme: light text on a dark frame with an amber accent, the house font, the
- * default card, the voice `"aula/aula"`, and the captions on. */
+/** A part of a theme: each group and each field is optional, and each colour is a `ColorPart`. A
+ * kit exports one, and a series and a video give one (`AulaSeries({ theme })`,
+ * `AulaVideo({ theme })`). */
+export type ThemePart = { readonly mode?: Theme["mode"] } & {
+  readonly [G in Group]?: { readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : Theme[G][F] };
+};
+
+/** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
+ * the house font, the default card, the voice `"aula/aula"`, and the captions on. */
 export const theme: Theme = {
+  mode: "viewer",
   picture: {
     background: "#0F1318",
+    ink: "#FFFFFF",
     heading: "#ECE7DC",
     accent: "#E9B04A",
     docked: "#7E8A96",
@@ -128,7 +160,7 @@ export const theme: Theme = {
     lexicon: {},
   },
   captions: { on: true, size: "medium" },
-  page: { accent: "#0B57D0" },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
 };
 
 /** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
@@ -140,6 +172,32 @@ const isObject = (v: unknown): v is object => typeof v === "object" && v !== nul
 
 const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
+};
+
+/** The check of a colour of the page in a part: a pair of one or both modes, or a plain colour in
+ * a part that forces a mode. `mode` is the mode of the part. */
+const pageColor =
+  (mode: unknown): FieldCheck =>
+  (at, value, call) => {
+    const pair = '{ light: "#0B57D0", dark: "#8AB4F8" }';
+    if (typeof value === "string") {
+      if (mode === "light" || mode === "dark") return;
+      fault(
+        `${at}: a plain colour needs a forced mode; give the colour of each mode`,
+        `${pair}, or mode: "light" or "dark" in the same part`,
+      );
+    }
+    if (!isObject(value)) fault(`${at} must be a colour string or a pair of colours`, pair);
+    for (const [key, one] of Object.entries(value)) {
+      if (key !== "light" && key !== "dark") fault(`${at}: a colour has no mode ${key}`, pair);
+      color(`${at}.${key}`, one, call);
+    }
+  };
+
+const hexColor: FieldCheck = (at, value) => {
+  if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
+    fault(`${at} must be a colour "#RRGGBB"; it is ${JSON.stringify(value)}`, 'a colour such as "#1E2630"');
+  }
 };
 
 const fontSize: FieldCheck = (at, value) => {
@@ -228,11 +286,12 @@ const oneOf =
     }
   };
 
-/** The check of each field of each group: the groups and the fields of a theme are the keys of
- * this table. */
-const CHECKS: { readonly [G in keyof Theme]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } = {
+/** The check of each field of each group, in a part of the mode `mode`: the groups and the fields
+ * of a theme are the keys of this table. */
+const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } => ({
   picture: {
     background: color,
+    ink: hexColor,
     heading: color,
     accent: color,
     docked: color,
@@ -251,11 +310,11 @@ const CHECKS: { readonly [G in keyof Theme]: { readonly [F in keyof Theme[G]]-?:
   },
   narration: { narrator, paragraphPauseSeconds: pause, sentencePauseSeconds: pause, lexicon },
   captions: { on: oneOf([true, false]), size: oneOf(["small", "medium", "large"]) },
-  page: { accent: color },
-};
+  page: { accent: pageColor(mode) },
+});
 
-/** The check of each group of a theme, by its name. */
-const GROUP_CHECKS: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = CHECKS;
+/** The modes of a theme. */
+const MODES = ["viewer", "light", "dark"] as const;
 
 /** Throws at the call `call` of `name` when `part` (from JavaScript with no types) is not a part
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
@@ -264,18 +323,24 @@ export function checkThemePart(name: string, part: unknown, call: Error): void {
   if (part === undefined) return;
   const usage = 'theme: { picture: { background: "#0F1318" }, narration: { narrator: "aula/aula" } }';
   if (!isObject(part)) fault(`${name}: the theme must be an object of groups`, usage);
+  const mode: unknown = Reflect.get(part, "mode");
+  const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks(mode);
   for (const [group, fields] of Object.entries(part)) {
-    const checks = Object.hasOwn(GROUP_CHECKS, group) ? GROUP_CHECKS[group] : undefined;
-    if (checks === undefined) {
-      fault(`${name}: a theme has no group ${group}`, `give only the groups ${Object.keys(CHECKS).join(", ")}`);
+    if (group === "mode") {
+      oneOf(MODES)(`${name}: theme.mode`, fields, call);
+      continue;
+    }
+    const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
+    if (fieldChecks === undefined) {
+      fault(`${name}: a theme has no group ${group}`, `give only mode and the groups ${Object.keys(table).join(", ")}`);
     }
     if (!isObject(fields)) fault(`${name}: theme.${group} must be an object of fields`, usage);
     for (const [field, value] of Object.entries(fields)) {
-      const check = Object.hasOwn(checks, field) ? checks[field] : undefined;
+      const check = Object.hasOwn(fieldChecks, field) ? fieldChecks[field] : undefined;
       if (check === undefined) {
         fault(
           `${name}: theme.${group} has no field ${field}`,
-          `give only the fields ${Object.keys(checks).join(", ")}`,
+          `give only the fields ${Object.keys(fieldChecks).join(", ")}`,
         );
       }
       check(`${name}: theme.${group}.${field}`, value, call);
@@ -297,27 +362,40 @@ function addFonts(earlier: readonly FontFile[] | undefined, later: readonly Font
   return [...(earlier ?? []).filter((font) => !faces.has(faceOf(font))), ...later];
 }
 
+/** The page colour `value` of a part that forces the mode `mode`, as the modes that it gives: a
+ * plain colour is the colour of the forced mode (the check allows it only with one). */
+const modesOf = (value: ColorPart, mode: Theme["mode"] | undefined): Partial<ColorPair> =>
+  typeof value === "string" ? { [mode === "light" ? "light" : "dark"]: value } : value;
+
 /** The parts laid over each other, in order: for each field, the last part that gives it wins.
- * The font files (`picture.fonts`) and the words (`narration.lexicon`) add up: for one family,
- * weight and style the last file wins, and for one word the last reading. With `m.theme` first,
- * the result is a complete theme. A video with a kit and no series:
+ * Each mode of a page colour is a field of its own: `{ dark: "#8AB4F8" }` keeps the light colour
+ * of the parts before it, and in a part that forces a mode a plain colour is the colour of that
+ * mode. The font files (`picture.fonts`) and the words (`narration.lexicon`) add up: for
+ * one family, weight and style the last file wins, and for one word the last reading. With
+ * `m.theme` first, the result is a complete theme. A video with a kit and no series:
  * `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
 export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   const call = new Error("m.mergeTheme");
   const merged: Record<string, Record<string, unknown>> = {};
+  let mode: Theme["mode"] | undefined;
   let files: readonly FontFile[] | undefined;
   let words: Lexicon | undefined;
+  let accent: Partial<ColorPair> | undefined;
   for (const part of parts) {
     checkThemePart("m.mergeTheme", part, call);
-    for (const [group, fields] of Object.entries(part)) {
+    const { mode: forced, ...groups } = part;
+    if (forced !== undefined) mode = forced;
+    for (const [group, fields] of Object.entries(groups)) {
       Object.assign((merged[group] ??= {}), fields);
     }
+    if (part.page?.accent !== undefined) accent = { ...accent, ...modesOf(part.page.accent, forced) };
     if (part.picture?.fonts !== undefined) files = addFonts(files, part.picture.fonts);
     if (part.narration?.lexicon !== undefined) words = { ...words, ...part.narration.lexicon };
   }
   if (files !== undefined) Object.assign((merged["picture"] ??= {}), { fonts: files });
   if (words !== undefined) Object.assign((merged["narration"] ??= {}), { lexicon: words });
-  return merged;
+  if (accent !== undefined) Object.assign((merged["page"] ??= {}), { accent });
+  return mode === undefined ? merged : { mode, ...merged };
 }

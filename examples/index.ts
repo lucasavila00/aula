@@ -7,6 +7,7 @@ import firstVideo from "./first-video/index.ts";
 import firstVideoDraft from "./first-video-draft/index.ts";
 import imageScene from "./image-scene/index.ts";
 import kitLogo from "./kit-logo/index.ts";
+import lightTheme from "./light-theme/index.ts";
 import oneFrameStreak from "./one-frame-streak/index.ts";
 import series from "./series/index.ts";
 import short from "./short/index.ts";
@@ -31,6 +32,7 @@ export default AulaSeries({
     firstVideoDraft,
     imageScene,
     kitLogo,
+    lightTheme,
     oneFrameStreak,
     series,
     short,

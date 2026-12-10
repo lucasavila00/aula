@@ -32,6 +32,7 @@ const themeOf = (narrator: Voice): VideoTheme => ({
   narrator,
   captions: { on: true, size: "medium" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+  mode: "viewer",
 });
 
 /** A download of the files of a voice that the test ends: `done` or `fail`. */
@@ -199,6 +200,7 @@ test("the captions with no key are the video's value: the captions of its theme,
       narrator: "aula/aula",
       captions: { on: false, size: "large" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+      mode: "viewer",
     },
   });
   expect(rowValue()).toBe("Auto · Off");
@@ -215,6 +217,7 @@ test("the captions with no key are the video's value: the captions of its theme,
       narrator: "aula/aula",
       captions: { on: false, size: "large" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+      mode: "viewer",
     },
   });
   expect(setting(again.state, "captions")).toEqual({ on: true, size: "large" });
@@ -540,6 +543,8 @@ test("Left goes back to the Captions row; Up on the settings button opens the me
   settingsButton().focus();
   press("ArrowUp");
   expect(focused()).toBe("info");
+  press("ArrowUp");
+  expect(focused()).toBe("mode");
   press("ArrowUp");
   expect(focused()).toBe("mix");
   press("ArrowUp");

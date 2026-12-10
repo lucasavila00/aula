@@ -31,7 +31,7 @@ import {
   TAU,
   UP,
   VGroup,
-  WHITE,
+  ink,
   animationList,
   circleFrames,
   animations,
@@ -2008,9 +2008,9 @@ export function Add(...args: (Mobject | AnimationOptions)[]): Animation {
 export type TransformMatchingOptions = TransformOptions & {
   /** The parts with no match morph into each other, as one group, instead of fading. */
   transformMismatches?: boolean;
-  /** The parts with no match `FadeTransform` into each other, as one group. */
+  /** The parts with no match `FadeTransformPieces` into each other. */
   fadeTransformMismatches?: boolean;
-  /** A source key and the target key that it matches. */
+  /** A source key and a target key whose parts `FadeTransformPieces` into each other. */
   keyMap?: Readonly<Record<string, string>>;
 };
 
@@ -2068,12 +2068,12 @@ export function TransformMatchingTex(
   opts: TransformMatchingOptions = {},
 ): TransformMatchingAnimation {
   const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap = {}, ...rest } = opts;
-  const keys = mobject.texStrings.map((k) => keyMap[k] ?? k);
   const handle = engine.transformMatching(
     raw(mobject),
     raw(targetMobject),
-    keys,
+    [...mobject.texStrings],
     [...targetMobject.texStrings],
+    Object.entries(keyMap),
     mismatchMode(opts),
   );
   const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest);
@@ -2353,7 +2353,7 @@ export function TracedPath(
   tracedPointFunc: () => Point,
   opts: { strokeWidth?: number; strokeColor?: Color; dissipatingTime?: number } = {},
 ): TracedPathMobject {
-  const { strokeWidth = 2, strokeColor = WHITE, dissipatingTime } = opts;
+  const { strokeWidth = 2, strokeColor = ink(), dissipatingTime } = opts;
   const start = Line(tracedPointFunc(), tracedPointFunc()).setStroke(strokeColor, { width: strokeWidth });
   const path = new TracedPathMobject(raw(start).copy());
   path.setPoints([]);

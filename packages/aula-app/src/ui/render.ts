@@ -21,10 +21,12 @@ import {
   ITEMS,
   JUMP,
   type ListPanel,
+  pageMode,
   MENU_KEYS,
   type MenuKey,
   type Panel,
   type ResetId,
+  rowShown,
   setting,
   TAB_KEYS,
   type TabKey,
@@ -88,6 +90,7 @@ const PANEL_NAMES: Record<Panel, string> = {
   speed: "Speed",
   pauses: "Pauses",
   mix: "Music",
+  mode: "Appearance",
 };
 
 /** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
@@ -108,7 +111,7 @@ export function uiDom(root: ParentNode): UiDom {
     const panel = find(root, `#${tab.getAttribute("aria-controls") ?? ""}`, HTMLElement);
     return [id, { tab, panel }] as const;
   };
-  const panels: Panel[] = ["main", "captions", "words", "speed", "pauses", "mix"];
+  const panels: Panel[] = ["main", "captions", "words", "speed", "pauses", "mix", "mode"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   const context = find(player, ".context-menu", HTMLElement);
@@ -159,6 +162,7 @@ const checked = (state: UiState, item: ItemId): boolean | null => {
   if (item.startsWith("speed:")) return item === `speed:${speed}`;
   if (item === "words:on") return setting(state, "captionWords");
   if (item === "words:off") return !setting(state, "captionWords");
+  if (item.startsWith("mode:")) return item === `mode:${setting(state, "mode")}`;
   return null;
 };
 
@@ -184,6 +188,7 @@ const TEXTS: { [K in SettingName]: (value: SettingValues[K]) => string } = {
   speed: speedText,
   pauses: pausesText,
   mix: mixText,
+  mode: (mode) => (mode === "dark" ? "Dark" : "Light"),
 };
 
 /** The text of the value `value` of the setting `name`. */
@@ -192,13 +197,15 @@ const valueText = <K extends SettingName>(name: K, value: SettingValues[K]): str
 /** The text of the video's value of the setting `name`. */
 const videoText = (state: UiState, name: SettingName): string => valueText(name, state.videoValues[name]);
 
-/** The reset item of the submenu of each row that has one. */
-const RESETS: readonly (readonly [ResetId, "captions" | "captionWords" | "speed" | "pauses" | "mix"])[] = [
-  ["reset:captions", "captions"],
-  ["reset:words", "captionWords"],
-  ["reset:speed", "speed"],
-  ["reset:pauses", "pauses"],
-  ["reset:mix", "mix"],
+/** The reset item of the submenu of each row that has one, and the words of its value: the mode's
+ * Auto is the browser's mode (#1214). */
+const RESETS: readonly (readonly [ResetId, Exclude<SettingName, "narrator">, string])[] = [
+  ["reset:captions", "captions", "the video's value"],
+  ["reset:words", "captionWords", "the video's value"],
+  ["reset:speed", "speed", "the video's value"],
+  ["reset:pauses", "pauses", "the video's value"],
+  ["reset:mix", "mix", "the video's value"],
+  ["reset:mode", "mode", "the browser's mode"],
 ];
 
 /** Shows the setting `name` in its row of the main panel of the menu (#1158): "Auto · <value>" for
@@ -327,13 +334,17 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   // A page that runs one voice has no setting to show: the menu has no Narrator row. Its reset is
   // "Use recommended" in the dialog of the voices, where there is room for the word.
   const { runnable } = state;
-  writes.hidden(item(dom, "narrator"), runnable.length < 2);
+  writes.hidden(item(dom, "narrator"), !rowShown(state, "narrator"));
+  // A video that forces a mode has no Appearance row (#1214).
+  writes.hidden(item(dom, "mode"), !rowShown(state, "mode"));
+  writes.attribute(dom.player.ownerDocument.documentElement, "data-mode", pageMode(state));
   rowValue(writes, item(dom, "narrator"), state, "narrator");
   rowValue(writes, item(dom, "captions"), state, "captions");
   rowValue(writes, item(dom, "words"), state, "captionWords");
   rowValue(writes, item(dom, "speed"), state, "speed");
   rowValue(writes, item(dom, "pauses"), state, "pauses");
   rowValue(writes, item(dom, "mix"), state, "mix");
+  rowValue(writes, item(dom, "mode"), state, "mode");
   // The number of each field of the Pauses and the Music submenus. A field with the focus is the
   // viewer's while they type: its change sets it (`field change`).
   for (const id of ITEMS) {
@@ -343,7 +354,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
       writes.value(field, String(fieldValue(state, id)));
   }
   // "Use the video's value (<value>)" of the submenus.
-  for (const [id, name] of RESETS) writes.text(item(dom, id), `Use the video's value (${videoText(state, name)})`);
+  for (const [id, name, words] of RESETS) writes.text(item(dom, id), `Use ${words} (${videoText(state, name)})`);
   const { on, size } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
   for (const [id, element] of dom.items) {

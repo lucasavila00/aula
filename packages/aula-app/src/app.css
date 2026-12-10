@@ -6,8 +6,8 @@
 
 /* The page's own rules, under Tailwind's utilities. */
 @layer components {
-  /* The one token set (#987): every color, radius and spacing below comes from here. The page is
-   * light and the player is dark. The contrast of each pair is on WCAG 2.2 AA: text 4.5:1 or more;
+  /* The token set (#987): every color, radius and spacing below comes from here. The page is
+   * light here, and dark under `data-mode="dark"` (below); the player is dark in both. The contrast of each pair is on WCAG 2.2 AA: text 4.5:1 or more;
    * icons, the seek track, the chapter gaps and the focus ring 3:1 or more. */
   :root {
     /* page */
@@ -58,6 +58,21 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: var(--aula-page-fg);
     background: var(--aula-page-bg);
+    color-scheme: light;
+  }
+  /* The page in the dark mode (#1214): the UI sets `data-mode` from the Appearance setting, or
+   * from the mode that the video forces. The player keeps its tokens. The same pairs as the light
+   * set are on WCAG 2.2 AA. */
+  :root[data-mode="dark"] {
+    --aula-page-bg: #121417;
+    --aula-page-fg: #e8eaed; /* 15.3:1 */
+    --aula-page-fg-2: #9aa0a6; /* 6.99:1: labels, numbers, build tag */
+    --aula-page-line: #2a2e35;
+    --aula-page-hover: #1e2228;
+    --aula-accent: #8ab4f8; /* 8.76:1; 6.85:1 on accent-soft */
+    --aula-accent-soft: #1e2a3d;
+    --aula-error: #f2b8b5; /* 10.8:1: #b3261e is 2.8:1 here */
+    color-scheme: dark;
   }
   body {
     margin: 0;

@@ -7,7 +7,8 @@ import { fileAsset } from "./asset.ts";
 import { AulaVideo, m, say } from "./index.ts";
 
 test("m.theme gives every field of every group", () => {
-  expect(Object.keys(m.theme)).toEqual(["picture", "narration", "captions", "page"]);
+  expect(Object.keys(m.theme)).toEqual(["mode", "picture", "narration", "captions", "page"]);
+  expect(m.theme.mode).toBe("viewer");
   expect(m.theme.narration).toEqual({
     narrator: "aula/aula",
     paragraphPauseSeconds: 2,
@@ -15,8 +16,9 @@ test("m.theme gives every field of every group", () => {
     lexicon: {},
   });
   expect(m.theme.captions).toEqual({ on: true, size: "medium" });
-  expect(m.theme.page).toEqual({ accent: "#0B57D0" });
+  expect(m.theme.page).toEqual({ accent: { light: "#0B57D0", dark: "#8AB4F8" } });
   expect(m.theme.picture).toMatchObject({
+    ink: "#FFFFFF",
     headingFont: "Nunito Sans",
     headingWeight: 700,
     bodyFont: "Nunito Sans",
@@ -30,15 +32,46 @@ test("m.theme gives every field of every group", () => {
 
 test("the last part that gives a field wins; a part leaves the other fields", () => {
   const kit: m.ThemePart = { picture: { background: "#101010", accent: "#FF0000" }, captions: { size: "large" } };
-  const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" }, page: { accent: "#123456" } });
+  const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" }, page: { accent: { light: "#123456" } } });
   expect(merged).toEqual({
     picture: { background: "#101010", accent: "#00FF00" },
     captions: { size: "large" },
-    page: { accent: "#123456" },
+    page: { accent: { light: "#123456" } },
   });
   const full = m.mergeTheme(m.theme, merged);
   expect(full.picture).toEqual({ ...m.theme.picture, background: "#101010", accent: "#00FF00" });
   expect(full.captions).toEqual({ on: true, size: "large" });
+  expect(full.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" } });
+  expect(full.mode).toBe("viewer");
+});
+
+test("each mode of a page colour merges on its own; a plain colour is the colour of the mode that its part forces", () => {
+  const brand = m.mergeTheme(m.theme, { page: { accent: { light: "#0000AA", dark: "#AAAAFF" } } });
+  expect(m.mergeTheme(brand, { page: { accent: { dark: "#FFAA00" } } }).page.accent).toEqual({
+    light: "#0000AA",
+    dark: "#FFAA00",
+  });
+  const paper = m.mergeTheme(brand, { mode: "light", page: { accent: "#550000" } });
+  expect(paper.mode).toBe("light");
+  expect(paper.page.accent).toEqual({ light: "#550000", dark: "#AAAAFF" });
+  const night = m.mergeTheme(m.theme, { mode: "dark", page: { accent: "#FF0000" } });
+  expect(night.page.accent).toEqual({ light: "#0B57D0", dark: "#FF0000" });
+  // A later part keeps the forced mode of an earlier one, and can give the viewer the choice again.
+  expect(m.mergeTheme(paper, { captions: { on: false } }).mode).toBe("light");
+  expect(m.mergeTheme(paper, { mode: "viewer" }).mode).toBe("viewer");
+  // The picture keeps one colour in both modes.
+  expect(paper.picture.background).toBe("#0F1318");
+});
+
+test("the ink of the video wins over the ink of the series, and the series over the kit", () => {
+  const kit: m.ThemePart = { picture: { ink: "#111111", background: "#FAFAFA" } };
+  const series: m.ThemePart = { picture: { ink: "#222222" } };
+  expect(m.mergeTheme(m.theme, kit, series).picture.ink).toBe("#222222");
+  expect(m.mergeTheme(m.theme, kit, series, { picture: { ink: "#333333" } }).picture).toMatchObject({
+    ink: "#333333",
+    background: "#FAFAFA",
+  });
+  expect(m.mergeTheme(m.theme, { picture: { background: "#FAFAFA" } }).picture.ink).toBe("#FFFFFF");
 });
 
 test("the font files add up, and for one family, weight and style the last file wins", () => {
@@ -64,7 +97,13 @@ const videoWith = (theme: unknown): unknown =>
 
 test("a group, a field or a value that a theme does not have is an error at the call", () => {
   expect(() => videoWith({ colours: {} })).toThrow("AulaVideo: a theme has no group colours");
-  expect(() => videoWith({ picture: { ink: "#FFFFFF" } })).toThrow("AulaVideo: theme.picture has no field ink");
+  expect(() => videoWith({ picture: { glow: "#FFFFFF" } })).toThrow("AulaVideo: theme.picture has no field glow");
+  expect(() => videoWith({ picture: { ink: "black" } })).toThrow(
+    'AulaVideo: theme.picture.ink must be a colour "#RRGGBB"; it is "black"',
+  );
+  expect(() => Reflect.apply(m.mergeTheme, undefined, [{ picture: { ink: 0 } }])).toThrow(
+    "m.mergeTheme: theme.picture.ink must be a colour",
+  );
   expect(() => videoWith({ picture: "dark" })).toThrow("AulaVideo: theme.picture must be an object of fields");
   expect(() => videoWith({ picture: { background: 1 } })).toThrow("theme.picture.background must be a colour string");
   expect(() => videoWith({ picture: { headingSize: 0 } })).toThrow("theme.picture.headingSize must be a font size");
@@ -82,7 +121,23 @@ test("a group, a field or a value that a theme does not have is an error at the 
     'theme.captions.size must be "small" or "medium" or "large"; it is "huge"',
   );
   expect(() => videoWith({ captions: { on: "yes" } })).toThrow("theme.captions.on must be true or false");
-  expect(() => videoWith({ page: { accent: null } })).toThrow("theme.page.accent must be a colour string");
+  expect(() => videoWith({ page: { accent: null } })).toThrow(
+    "theme.page.accent must be a colour string or a pair of colours",
+  );
+  expect(() => videoWith({ page: { accent: "#123456" } })).toThrow(
+    "theme.page.accent: a plain colour needs a forced mode; give the colour of each mode",
+  );
+  expect(() => videoWith({ mode: "viewer", page: { accent: "#123456" } })).toThrow(
+    "a plain colour needs a forced mode",
+  );
+  expect(() => videoWith({ page: { accent: { sepia: "#123456" } } })).toThrow(
+    "theme.page.accent: a colour has no mode sepia",
+  );
+  expect(() => videoWith({ page: { accent: { dark: 1 } } })).toThrow("theme.page.accent.dark must be a colour string");
+  expect(() => videoWith({ mode: "auto" })).toThrow('theme.mode must be "viewer" or "light" or "dark"; it is "auto"');
+  expect(() => videoWith({ picture: { background: { dark: "#000000" } } })).toThrow(
+    "theme.picture.background must be a colour string",
+  );
   // A part leaves out a field that it does not give: undefined is not a value.
   expect(() => videoWith({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
   // @ts-expect-error A page has no logo.

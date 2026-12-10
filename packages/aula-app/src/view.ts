@@ -346,6 +346,13 @@ export class Page implements View {
       touch: view?.matchMedia("(hover: none)").matches ?? false,
       fullscreen: document.fullscreenEnabled,
     });
+    // The browser's mode: Auto of the Appearance setting (#1214), at the start and at each change.
+    const dark = view?.matchMedia("(prefers-color-scheme: dark)");
+    const scheme = (): void => {
+      this.send({ type: "scheme", mode: dark?.matches === true ? "dark" : "light" });
+    };
+    scheme();
+    dark?.addEventListener("change", scheme);
     listen(
       dom,
       (event) => {

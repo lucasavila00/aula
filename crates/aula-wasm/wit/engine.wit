@@ -356,6 +356,11 @@ interface engine {
   /// The identity of the fonts set now: 0 when no project fonts are set. A host keys what it
   /// keeps of shaped text by it.
   fonts-id: func() -> u64;
+  /// Sets the ink of the video that runs (its theme's `picture.ink`): the colour of a text and
+  /// a shape that gives none. The host sets it with the fonts and puts white back after the run.
+  set-ink: func(ink: color) -> result<_, diagnostic>;
+  /// The ink set now: white outside a run.
+  ink: func() -> color;
   /// Text shaped by the font resolver, for the text parts of a formula: the outline of each
   /// glyph (an SVG path in ems, y up, the pen from the origin on the baseline), the advance,
   /// the height and the depth in ems, and the characters that the face has no glyph for.
@@ -546,12 +551,13 @@ interface engine {
   flash: func(p: point, options: flash-settings) -> result<animation, diagnostic>;
   rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
   /// Parts of `source` and `target` with the same key morph, in order; the others fade.
-  /// At the end `target` takes the place of `source`. One key for each child.
+  /// At the end `target` takes the place of `source`. One key for each child. `key-map`: a
+  /// source key and a target key whose parts fade-transform piece by piece.
   /// What a matching transform does with the parts that have no match.
   enum mismatches { fade, transform, fade-transform }
-  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, mismatches: mismatches) -> result<animation, diagnostic>;
+  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> result<animation, diagnostic>;
   /// Manim `TransformMatchingShapes`: members with points match by their shape.
-  /// `key-map`: a source key and the target key it matches.
+  /// `key-map`: a source key and a target key whose parts fade-transform piece by piece.
   transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> animation;
   /// The value of built-in rate function `name` at `t` (Manim clamps `t` to 0..1; `there-and-back`
   /// and `there-and-back-with-pause` are 0 outside it).

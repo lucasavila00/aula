@@ -80,6 +80,9 @@ export const FRAME_WIDTH: number = (FRAME_HEIGHT * 16) / 9;
 /** The width of a frame in pixels (854). */
 export const PIXEL_WIDTH = 854;
 export const WHITE: Color = "#FFFFFF";
+/** The colour of a text and a shape that gives none: the theme's `picture.ink` of the video
+ * that runs, white outside a run. */
+export const ink = (): Color => engine.ink();
 export const BLACK: Color = "#000000";
 /** Manim's `YELLOW` (`YELLOW_C`). */
 export const YELLOW: Color = "#F7D96F";
@@ -3072,7 +3075,7 @@ function textGradients(
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const {
     fontSize = 48,
-    color = WHITE,
+    color = ink(),
     fillOpacity = 1,
     strokeWidth = 0,
     lineSpacing = -1,
@@ -3415,7 +3418,7 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
   const text = name === "Tex";
   const {
     fontSize = 48,
-    color = WHITE,
+    color = ink(),
     argSeparator = text ? "" : " ",
     substringsToIsolate = [],
     texToColorMap = {},
@@ -3633,7 +3636,7 @@ function numberSettings(label: string, o: DecimalNumberOptions, places: number):
     ...(o.unit === undefined ? {} : { unit: o.unit }),
     edgeToFix: o.edgeToFix ?? LEFT,
     fontSize: o.fontSize ?? 48,
-    color: o.color ?? WHITE,
+    color: o.color ?? ink(),
     face: faceStyle(label, o, "body"),
   };
 }

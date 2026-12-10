@@ -122,3 +122,64 @@ test("each row of the settings menu is one line at each width, and a value too l
   await ready(page);
   await eachWidth(page, "Elodie-Rose");
 });
+
+/** The mode of the page and its background colour. */
+const pageMode = (page: Page): Promise<{ mode: string | null; background: string; scheme: string }> =>
+  page.evaluate(() => {
+    const root = document.documentElement;
+    const style = getComputedStyle(root);
+    return { mode: root.getAttribute("data-mode"), background: style.backgroundColor, scheme: style.colorScheme };
+  });
+
+const LIGHT = { mode: "light", background: "rgb(255, 255, 255)", scheme: "light" };
+const DARK = { mode: "dark", background: "rgb(18, 20, 23)", scheme: "dark" };
+
+// The Appearance row (#1214): Auto follows the browser's `prefers-color-scheme`, a pick keeps the
+// viewer's mode across pages, and the reset is Auto again. The page in dark has the dark tokens.
+test("the page shows in the browser's mode, and the Appearance row picks Light or Dark", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await fakeNarrator(page, clickBrowser);
+  await page.goto("/");
+  await ready(page);
+  expect(await pageMode(page)).toEqual(DARK);
+  // Auto follows a change of the browser's mode, with no reload.
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(() => pageMode(page)).toEqual(LIGHT);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(() => pageMode(page)).toEqual(DARK);
+  const menu = await openMenu(page);
+  const row = menu.getByRole("menuitem", { name: /^Appearance/ });
+  await expect(row).toHaveAccessibleName("Appearance: Auto · Dark");
+  await row.click();
+  await expect(page.getByRole("menuitem", { name: "Use the browser's mode (Dark)" })).toBeVisible();
+  await page.getByRole("menuitemradio", { name: "Light" }).click();
+  expect(await pageMode(page)).toEqual(LIGHT);
+  expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBe('{"mode":"light"}');
+  // The viewer's mode holds on a new page in a dark browser.
+  await page.reload();
+  await ready(page);
+  expect(await pageMode(page)).toEqual(LIGHT);
+  await press(page.getByRole("button", { name: "Settings" }));
+  await page.getByRole("menuitem", { name: "Appearance: Light" }).click();
+  await page.getByRole("menuitem", { name: "Use the browser's mode (Dark)" }).click();
+  expect(await pageMode(page)).toEqual(DARK);
+  expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBeNull();
+});
+
+// The splash paints in the mode of the page before the app's script runs (#1214): the browser's
+// mode, else the viewer's kept mode. The scripts of the app do not load here, so only the inline
+// script of the HTML sets the mode.
+test("the splash shows in the viewer's mode before the app's script runs", async ({ page }) => {
+  await page.route("**/*.js", (route) => route.abort());
+  await page.emulateMedia({ colorScheme: "dark" });
+  const splash = (): Promise<{ mode: string | null; background: string }> =>
+    page.evaluate(() => ({
+      mode: document.documentElement.getAttribute("data-mode"),
+      background: getComputedStyle(document.getElementById("splash") ?? document.body).backgroundColor,
+    }));
+  await page.goto("/");
+  expect(await splash()).toEqual({ mode: "dark", background: "rgb(18, 20, 23)" });
+  await page.evaluate(() => localStorage.setItem("aula.mode", '{"mode":"light"}'));
+  await page.reload();
+  expect(await splash()).toEqual({ mode: "light", background: "rgb(255, 255, 255)" });
+});

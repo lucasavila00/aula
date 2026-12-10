@@ -111,17 +111,40 @@ test("LaTeX that does not parse, or that the font cannot draw, is a AulaError", 
   );
 });
 
-test("TransformMatchingTex morphs the parts with the same LaTeX; the target takes the place", () => {
+test("TransformMatchingTex morphs the parts with the same LaTeX, then puts the source parts back, as Manim CE", () => {
   const a = m.MathTex("x", "+", "y");
   const b = m.MathTex("y", "=", "x").shift(m.UP);
   const left = b.submobjects[2]?.getCenter() ?? m.ORIGIN;
+  const before = a.submobjects[0]?.getCenter() ?? m.ORIGIN;
   const match = m.TransformMatchingTex(a, b);
   match.begin();
-  match.finish();
+  match.interpolate(1);
   const moved = a.submobjects[0]?.getCenter() ?? m.ORIGIN;
   expect(moved[0]).toBeCloseTo(left[0], 9);
   expect(moved[1]).toBeCloseTo(left[1], 9);
   expect(a.submobjects[1]?.getFillOpacity()).toBe(0);
+  // Manim's clean_up_from_scene: every animation back to 0.
+  match.finish();
+  const back = a.submobjects[0]?.getCenter() ?? m.ORIGIN;
+  expect(back[0]).toBeCloseTo(before[0], 9);
+  expect(back[1]).toBeCloseTo(before[1], 9);
+  expect(a.submobjects[1]?.getFillOpacity()).toBe(1);
+});
+
+test("TransformMatchingTex fades the parts that keyMap pairs piece by piece, as Manim CE's FadeTransformPieces", () => {
+  const a = m.MathTex("x", "+", "y");
+  const b = m.MathTex("x", "-", "y").shift(m.UP);
+  const minus = b.submobjects[1];
+  const match = m.TransformMatchingTex(a, b, { keyMap: { "+": "-" } });
+  match.begin();
+  match.interpolate(1);
+  // "+" takes the box of "-" while it fades out; it does not morph into it.
+  const plus = a.submobjects[1];
+  expect(plus?.getCenter()[0]).toBeCloseTo(minus?.getCenter()[0] ?? 0, 9);
+  expect(plus?.getCenter()[1]).toBeCloseTo(minus?.getCenter()[1] ?? 0, 9);
+  expect(plus?.width).toBeCloseTo(minus?.width ?? 0, 9);
+  expect(plus?.getFillOpacity()).toBe(0);
+  match.finish();
 });
 
 test("TransformMatchingTex morphs all the parts with one LaTeX as one group, and moves the other parts toward the parts with no match, as Manim CE", () => {

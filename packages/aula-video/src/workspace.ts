@@ -70,6 +70,8 @@ export interface LocalVideo {
   captions: Engine.Theme["captions"];
   /** The pauses of the theme of the video: the video's value of the player's pauses setting. */
   pauses: Pauses;
+  /** The mode of the theme of the video (#1214): a forced mode wins over the player's mode setting. */
+  mode: Engine.Theme["mode"];
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -225,6 +227,7 @@ export function localProject(
       paragraphPauseSeconds: definition.theme.narration.paragraphPauseSeconds,
       sentencePauseSeconds: definition.theme.narration.sentencePauseSeconds,
     },
+    mode: definition.theme.mode,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
