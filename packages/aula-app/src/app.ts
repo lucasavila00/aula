@@ -149,6 +149,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   page.send({
     type: "kept",
     captions: readSetting(services.settings, SETTINGS.captions),
+    captionWords: readSetting(services.settings, SETTINGS.captionWords).on,
     speed: readSetting(services.settings, SETTINGS.speed).speed,
     narrator: readSetting(services.settings, SETTINGS.narrator),
     runnable: services.voices,

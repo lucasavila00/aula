@@ -67,6 +67,8 @@ export interface UiState {
   menu: { open: false } | { open: true; panel: Panel };
   /** The captions: shown or not, and their size. */
   captions: KeptCaptions;
+  /** The captions on the video mark the word that is spoken (#1198). */
+  captionWords: boolean;
   /** The speed of the player (#1151). */
   speed: Speed;
   /** The sound is muted. */
@@ -111,12 +113,12 @@ type PickId = "show:on" | "show:off" | `size:${CaptionSize}`;
 type SpeedId = `speed:${Speed}`;
 
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId = "narrator" | "captions" | "speed" | "back:captions" | "back:speed" | PickId | SpeedId;
+export type ItemId = "narrator" | "captions" | "speed" | "back:captions" | "back:speed" | "words" | PickId | SpeedId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
   main: ["narrator", "captions", "speed"],
-  captions: ["back:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
+  captions: ["back:captions", "show:off", "show:on", "size:small", "size:medium", "size:large", "words"],
   speed: ["back:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
 };
 
@@ -170,7 +172,14 @@ export type UiEvent =
   | { type: "keep click" }
   // The app.
   /** The kept settings, read one time at the start, and the voices that this page can run. */
-  | { type: "kept"; captions: KeptCaptions; speed: Speed; narrator: KeptNarrator; runnable: readonly Voice[] }
+  | {
+      type: "kept";
+      captions: KeptCaptions;
+      captionWords: boolean;
+      speed: Speed;
+      narrator: KeptNarrator;
+      runnable: readonly Voice[];
+    }
   /** The build watches the video `name`, whose project recommends `recommended`. */
   | { type: "video"; name: string; recommended: Voice | null }
   /** The files of the pick `id` are here, or did not load. */
@@ -217,7 +226,7 @@ export type FocusTarget = "settings" | "current voice" | ItemId;
 
 export type Effect =
   /** Keep the state's value of the setting (`writeSetting`). */
-  | { kind: "keep"; setting: "captions" | "narrator" | "speed" }
+  | { kind: "keep"; setting: "captions" | "captionWords" | "narrator" | "speed" }
   /** The player plays at the state's speed. */
   | { kind: "speed" }
   /** Move the focus to `target`. */
@@ -258,6 +267,7 @@ export function start(): UiState {
   return {
     menu: { open: false },
     captions: SETTINGS.captions.default,
+    captionWords: SETTINGS.captionWords.default.on,
     speed: SETTINGS.speed.default.speed,
     muted: false,
     volume: 1,
@@ -413,6 +423,11 @@ function menuClick(state: UiState, item: ItemId): Step {
       return back(state, "captions");
     case "back:speed":
       return back(state, "speed");
+    case "words":
+      return {
+        state: { ...state, captionWords: !state.captionWords },
+        effects: [{ kind: "keep", setting: "captionWords" }],
+      };
     case "speed:1":
     case "speed:1.25":
     case "speed:1.5":
@@ -614,7 +629,13 @@ function cancel(state: UiState): Step {
  * (its key goes), and a toast says so. */
 function kept(state: UiState, event: Extract<UiEvent, { type: "kept" }>): Step {
   const { narrator, runnable } = event;
-  const read = { ...state, captions: event.captions, speed: event.speed, voices: { picked: null, runnable } };
+  const read = {
+    ...state,
+    captions: event.captions,
+    captionWords: event.captionWords,
+    speed: event.speed,
+    voices: { picked: null, runnable },
+  };
   if (narrator._tag === "recommended") return same(read);
   const picked = runnable.find((voice) => voice === narrator.narrator);
   if (picked !== undefined) return same({ ...read, voices: { picked, runnable } });

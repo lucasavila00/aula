@@ -117,9 +117,10 @@ export function uiDom(root: ParentNode): UiDom {
   };
 }
 
-/** True or false when the item `item` is a radio item of the Captions or the Speed submenu and is
- * checked in `state`; null for the other items. */
-const checked = ({ captions, speed }: UiState, item: ItemId): boolean | null => {
+/** True or false when the item `item` is a radio item of the Captions or the Speed submenu, or the
+ * "Mark the spoken word" item, and is checked in `state`; null for the other items. */
+const checked = ({ captions, captionWords, speed }: UiState, item: ItemId): boolean | null => {
+  if (item === "words") return captionWords;
   if (item === "show:on") return captions.on;
   if (item === "show:off") return !captions.on;
   if (item.startsWith("size:")) return item === `size:${captions.size}`;

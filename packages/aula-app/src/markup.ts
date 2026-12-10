@@ -100,6 +100,7 @@ export const MARKUP = `
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="size:medium">Medium</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:large">Large</button>
                 </div>
+                <button type="button" role="menuitemcheckbox" tabindex="-1" aria-checked="false" data-item="words">Mark the spoken word</button>
               </div>
               <div class="panel" data-panel="speed" hidden>
                 <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:speed" aria-label="Back: Speed"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Speed</button>

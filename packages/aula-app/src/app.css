@@ -536,6 +536,13 @@
   .caption[data-size="small"] {
     font-size: 15px;
   }
+  /* The mark of the spoken word (#1198): the other words of the line are dimmer. */
+  .caption .word {
+    color: var(--aula-fg-2);
+  }
+  .caption .word[aria-current="true"] {
+    color: var(--aula-fg);
+  }
   .caption[data-size="large"] {
     font-size: 24px;
   }
@@ -1020,10 +1027,10 @@
     border-bottom: 1px solid var(--aula-menu-hover);
     font-weight: 600;
   }
-  .controls .settings-menu [role="menuitemradio"] {
+  .controls .settings-menu :is([role="menuitemradio"], [role="menuitemcheckbox"]) {
     padding-left: calc(var(--aula-space-4) * 2 + var(--aula-space-1));
   }
-  .settings-menu [role="menuitemradio"][aria-checked="true"]::before {
+  .settings-menu :is([role="menuitemradio"], [role="menuitemcheckbox"])[aria-checked="true"]::before {
     /* The mark is not a part of the name of the item: aria-checked says it. */
     content: "✓" / "";
     position: absolute;
@@ -1255,6 +1262,12 @@
   .transcript {
     max-height: 50vh;
     overflow-y: auto;
+  }
+  /* The word that is spoken (#1198). */
+  .transcript .word[aria-current="true"] {
+    border-radius: var(--aula-radius-s);
+    background: var(--aula-accent);
+    color: var(--aula-page-bg);
   }
   /* Build tag: aula and aula-voice versions, and an optional Pages commit link. Outside
    * `.player`, so fullscreen hides it. */

@@ -136,6 +136,7 @@ const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element 
   ui.send({
     type: "kept",
     captions: readSetting(settings, SETTINGS.captions),
+    captionWords: readSetting(settings, SETTINGS.captionWords).on,
     speed: readSetting(settings, SETTINGS.speed).speed,
     narrator: readSetting(settings, SETTINGS.narrator),
     runnable,
@@ -365,6 +366,7 @@ test("the keys: the menu opens on the Narrator row; it opens the dialog on the v
   page.send({
     type: "kept",
     captions: readSetting(store, SETTINGS.captions),
+    captionWords: readSetting(store, SETTINGS.captionWords).on,
     speed: readSetting(store, SETTINGS.speed).speed,
     narrator: readSetting(store, SETTINGS.narrator),
     runnable: allVoices,
@@ -391,12 +393,39 @@ test("the keys: the menu opens on the Narrator row; it opens the dialog on the v
   expect(document.activeElement).toBe(page.settings);
 });
 
+test("'Mark the spoken word' is kept in the store as aula.captionWords, and a page with the key starts with it", () => {
+  const store = memory();
+  const kept = (page: Page): void => {
+    page.send({
+      type: "kept",
+      captions: readSetting(store, SETTINGS.captions),
+      captionWords: readSetting(store, SETTINGS.captionWords).on,
+      speed: readSetting(store, SETTINGS.speed).speed,
+      narrator: readSetting(store, SETTINGS.narrator),
+      runnable: allVoices,
+    });
+  };
+  kept(pageOn(store));
+  expect(menuItem("words").getAttribute("aria-checked")).toBe("false");
+  menuItem("words").click();
+  expect(store.getItem("aula.captionWords")).toBe('{"on":true}');
+  document.body.innerHTML = MARKUP;
+  const again = pageOn(store);
+  kept(again);
+  expect(again.uiState.captionWords).toBe(true);
+  expect(menuItem("words").getAttribute("aria-checked")).toBe("true");
+  // Off is the default: the key goes.
+  menuItem("words").click();
+  expect(store.entries.has("aula.captionWords")).toBe(false);
+});
+
 test("the page hides the caption line while the captions are off, and shows the text of the frame when they are on", () => {
   const store = memory();
   const page = pageOn(store);
   page.send({
     type: "kept",
     captions: readSetting(store, SETTINGS.captions),
+    captionWords: readSetting(store, SETTINGS.captionWords).on,
     speed: readSetting(store, SETTINGS.speed).speed,
     narrator: readSetting(store, SETTINGS.narrator),
     runnable: allVoices,

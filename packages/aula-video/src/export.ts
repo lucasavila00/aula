@@ -95,7 +95,12 @@ export function scriptSubtitles(narrations: readonly Narration[]): Subtitle[] {
   const out: Subtitle[] = [];
   for (const narration of narrations) {
     for (const sub of subtitlesOf(narration)) {
-      out.push({ start: offset + sub.start, end: offset + sub.end, text: sub.text });
+      out.push({
+        start: offset + sub.start,
+        end: offset + sub.end,
+        text: sub.text,
+        words: sub.words.map((w) => ({ text: w.text, start: offset + w.start })),
+      });
     }
     offset += narration.endFrame / narration.sampleRate;
   }

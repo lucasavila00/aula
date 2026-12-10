@@ -8,7 +8,7 @@
 
 import { isVoice, type Voice } from "@beff/aula-core";
 
-import { type KeptCaptions, type KeptSpeed, Parsers, type Speed } from "./parsers.ts";
+import { type KeptCaptions, type KeptCaptionWords, type KeptSpeed, Parsers, type Speed } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -49,6 +49,11 @@ export const SETTINGS = {
     default: { on: true, size: "medium" },
     parse: (value) => Parsers.KeptCaptions.safeParse(value),
   } satisfies Setting<KeptCaptions>,
+  captionWords: {
+    key: "aula.captionWords",
+    default: { on: false },
+    parse: (value) => Parsers.KeptCaptionWords.safeParse(value),
+  } satisfies Setting<KeptCaptionWords>,
   speed: {
     key: "aula.speed",
     default: { speed: 1 },

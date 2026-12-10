@@ -51,6 +51,7 @@ const twoVoices = (): UiState =>
   reduce(start(), {
     type: "kept",
     captions: { on: true, size: "medium" },
+    captionWords: false,
     speed: 1,
     narrator: { _tag: "recommended" },
     runnable: ["aula/aula", "phonon/hugh"],
@@ -61,6 +62,7 @@ const twoVoices = (): UiState =>
 const kept = (narrator: KeptNarrator = { _tag: "recommended" }, speed: Speed = 1): UiEvent => ({
   type: "kept",
   captions: { on: true, size: "medium" },
+  captionWords: false,
   speed,
   narrator,
   runnable: allVoices,
@@ -87,6 +89,7 @@ test("the start state: the menu closed, the captions on at medium size, the spee
   expect(start()).toEqual({
     menu: { open: false },
     captions: { on: true, size: "medium" },
+    captionWords: false,
     speed: 1,
     muted: false,
     volume: 1,
@@ -131,6 +134,13 @@ test("the button and 'Show' of the menu are one setting: each changes what the o
   const on = after(start(), { type: "captions click" }, { type: "menu click", item: "show:on" });
   expect(on.state).toEqual(start());
   expect(on.effects).toEqual([KEEP, KEEP]);
+});
+
+test("'Mark the spoken word' turns the mark on and off, and keeps it; the captions stay as they are", () => {
+  const { state, effects } = after(start(), { type: "menu click", item: "words" });
+  expect(state).toEqual({ ...start(), captionWords: true });
+  expect(effects).toEqual([[{ kind: "keep", setting: "captionWords" }]]);
+  expect(reduce(state, { type: "menu click", item: "words" }).state).toEqual(start());
 });
 
 test("a pick of a size sets the size, and shows the captions", () => {
@@ -182,6 +192,7 @@ test("items: none while the menu is closed; the rows of the main panel, with Nar
     "size:small",
     "size:medium",
     "size:large",
+    "words",
   ]);
   expect(items(reduce(open, { type: "menu click", item: "speed" }).state)).toEqual([
     "back:speed",
@@ -214,12 +225,13 @@ test("Up, Down, Home and End move the focus in the panel that shows; Up and Down
   expect(reduce(main, key("ArrowUp", "captions")).effects).toEqual(focus("narrator"));
   const sub = reduce(main, { type: "menu click", item: "captions" }).state;
   expect(reduce(sub, key("Home", "size:medium")).effects).toEqual(focus("back:captions"));
-  expect(reduce(sub, key("End", "back:captions")).effects).toEqual(focus("size:large"));
+  expect(reduce(sub, key("End", "back:captions")).effects).toEqual(focus("words"));
   expect(reduce(sub, key("ArrowDown", "show:on")).effects).toEqual(focus("size:small"));
-  expect(reduce(sub, key("ArrowDown", "size:large")).effects).toEqual(focus("back:captions"));
+  expect(reduce(sub, key("ArrowDown", "size:large")).effects).toEqual(focus("words"));
+  expect(reduce(sub, key("ArrowDown", "words")).effects).toEqual(focus("back:captions"));
   // No item with the focus: Down goes to the first item, Up to the last.
   expect(reduce(sub, key("ArrowDown", null)).effects).toEqual(focus("back:captions"));
-  expect(reduce(sub, key("ArrowUp", null)).effects).toEqual(focus("size:large"));
+  expect(reduce(sub, key("ArrowUp", null)).effects).toEqual(focus("words"));
   // A move keeps the panel and the menu open.
   expect(reduce(sub, key("ArrowDown", "back:captions")).state).toEqual(sub);
 });
@@ -299,6 +311,7 @@ test("the kept settings are the state, with no effect: the app read them from th
   const { state, effects } = after(start(), {
     type: "kept",
     captions: { on: false, size: "small" },
+    captionWords: false,
     speed: 1,
     narrator: { _tag: "picked", narrator: "phonon/hugh" },
     runnable: allVoices,
@@ -315,6 +328,7 @@ test("a kept voice that the page cannot run: the setting is 'Use recommended', i
   const { state, effects } = after(start(), {
     type: "kept",
     captions: { on: true, size: "medium" },
+    captionWords: false,
     speed: 1,
     narrator: { _tag: "picked", narrator: "phonon/hugh" },
     runnable: ["aula/aula"],
@@ -489,6 +503,7 @@ test("no banner for the recommended voice, for a project with none, or for a rec
     {
       type: "kept",
       captions: { on: true, size: "medium" },
+      captionWords: false,
       speed: 1,
       narrator: { _tag: "picked", narrator: "aula/aula" },
       runnable: ["aula/aula"],
