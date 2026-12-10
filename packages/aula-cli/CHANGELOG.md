@@ -1,5 +1,96 @@
 # @beff/aula-cli
 
+## 0.21.0
+
+### Minor Changes
+
+- 21d71ff: The `aula` command has one table of its commands: the parser, the list of the commands and the help of each command come from it (#1142).
+
+  - `aula <command> --help` and `aula help <command>` print the usage of that command: its line, its arguments, its options and its description. `aula help` and `aula --help` print the list of the commands.
+  - `aula --version` (or `-V`) prints the version of `@beff/aula-cli`.
+  - Breaking: `aula` with no command prints the list of the commands on stderr and exits with code 1.
+  - Each argument error has one form, with the hint `` run `aula <command> --help`  ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
+  - `--port N` and `--host H` are now written `--port <port>` and `--host <host>`.
+  - METHOD.md links to the command table of docs/agents/cli.md and does not copy it.
+
+- a034342: A file is an import, as in Vite (#1127). A video or a kit imports each picture, clip and font file
+  (`import logo from "./brand/logo.svg"`) and gives the default export, an `Asset`, to `m.Image`,
+  `embed` (the file and `image`) and `theme.picture.fonts` (`{ family, file }`). `asset("…")` and
+  string paths are gone: a string is an error with the fix (`asset-path`), and a font entry has
+  `file`, not `path`. `@beff/aula` declares the modules of `mp4`, `webm`, `wav`, `mp3`, `png`,
+  `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf` and `otf` for TypeScript. The new entry
+  `@beff/aula/vite` exports `aulaFiles()`, the Vite plugin for the Vitest of a kit
+  (`plugins: [aulaFiles()]` next to `setupFiles: ["@beff/aula/vitest"]`), so an imported file is
+  an `Asset` in kit tests too. Every loader of aula (the CLI in Node, the bundle of `aula web` and
+  `aula site`, and `aulaFiles()` in Vitest) loads an
+  import of a file with one rule, and stops at the line of an import whose file is not there
+  (`import-missing`) or that is neither a module nor a file that aula loads (`import-kind`), with
+  the fix. `aula site` carries exactly the imported files. The owner-root rule and `asset-outside`
+  are gone.
+- 8260945: The first line of each finding shows its code after the severity, as rustc does: `warning[narration-waits]: the narration waits 2.1 s for this move`. It is the same in `aula check`, `aula timeline` and `aula preview`, and the argument errors of the CLI read `error[wrong-argument]: missing <out>`. `docs/agents/cli.md#finding-codes` lists each code with what it means and how to fix it. Every error that aula makes in TypeScript now has its own code (`not-index`, `no-chapter`, `lexicon-shape`), not the generic `error`. To upgrade, change a script or test that matches `error: ` or `warning: ` at the start of a finding to match `error[` or `warning[`, or better, read `code` from `--json`.
+- b9ecf86: Breaking: the API of `m`, the mobjects and the scene `s` has only Manim CE's names (#1133). These aula names are gone; use the Manim way:
+
+  - `mob.becomePointsOf(other)`: `mob.become(other)` with an object of the same shape.
+  - `s.canvas()`: `s.getTopLevelMobjects()`, or `m.VGroup(...s.getTopLevelMobjects())` for one group.
+  - `mob.fitWidth(w)`: `if (mob.width > w) mob.scaleToFitWidth(w)`.
+  - the `numDashes` option of `m.DashedLine`: `dashLength`, or `m.DashedVMobject(m.Line(a, b), { numDashes })` for an exact count.
+  - `m.Polyline(...points)`: `m.VMobject().setPointsAsCorners(points)`.
+  - `m.settle(anim)`: `anim.begin(); anim.finish();`.
+
+  `m.VMobject()` is now named `VMobject` in errors (it was `VGroup`). The few names that are not in Manim on purpose are in the table "Names that are not in Manim" of the API docs, and a test fails on a new one.
+
+- 7290fd8: The settings menu of the player has two new rows, to try other values while you watch (#1115): **Pauses** (the pause between paragraphs and between sentences) and **Music** (the level of the bed, the duck of each instrument and of the title card, and the times of the duck). Each row shows "Auto · <value>" for the video's value, has a number field for each value and a reset ("Use the video's value"), and is kept in `localStorage` (`aula.pauses`, `aula.mix`). A change makes the video again from the place that plays. The video module and `aula export` do not change.
+- b306c03: Each setting of the player (the narrator, the captions, the speed) is the video's value or the viewer's value (#1158). With no kept choice, the setting is the video's value, from the theme of the video: `theme.narration.narrator` for the voice and `theme.captions` for the captions (the speed is 1×). The menu shows "Auto · <value>" for the video's value, and the viewer's value alone with a mark. A pick keeps the viewer's value for each video of the site, even when it is the value of the video; "Use the video's value" at the top of the Captions and the Speed submenus (and "Use recommended" for the narrator) goes back to the video's value and removes the kept key.
+- 6e2b14e: The player has a speed in its settings menu: 1×, 1.25×, 1.5×, 1.75× and 2×. The voice keeps its pitch: the engine stretches the sound of each chapter in time (WSOLA), and the picture follows the same clock. The page keeps the speed for the next visit. `aula export` stays at 1×.
+- 36d8265: Breaking: `@beff/aula` no longer exports `phonemize`. Test a reading with the CLI: `aula tokens <folder>` reads JSON lines `{"text"}` on stdin and prints the phonemes that the narrator reads, with the lexicon of the video of the folder (#1131). The skill and the docs name only this way.
+- 063e36e: `aula timeline` is the one text view of a video (#1130). It prints each finding of `aula check` under its row, the notes, the pace and the count line of `check`, and it exits with code 1 on an error. With an error, the rows have `-` in place of a second. `aula timeline <video> <chapter>:<line>` prints only the paragraph of that line. `aula timeline --json` prints the whole model of the video: the keys of before stay, with the counts of `check --json`, the findings and the notes, and each row with its line, second, text, findings and the name of its still.
+
+  Breaking changes:
+
+  - `aula script` is removed. The agent reads `aula timeline`; the person reads and hears the video in `aula web`.
+  - `aula preview` writes only pictures: no `moves.md` (#1124). It prints no warnings: the errors that stop it, the paths of the contact sheets, and the count line.
+  - `aula check` prints its findings in the order of `aula timeline`.
+
+  The skill says "run `aula timeline`" in place of "read `moves.md`", and the `[preview]` tag of RULES.md is now `[core]`.
+
+### Patch Changes
+
+- 753509d: The `aula` command turns on Node's compile cache (`module.enableCompileCache()`), in the main thread and in the workers of the pool: a command starts about 0.1 s faster (#1166). The cache is in `NODE_COMPILE_CACHE`, or in `node-compile-cache` in the temp folder.
+- dfa6a06: `aula check`, `aula timeline` and `aula preview` send the cues to the narrator while the order pass runs its checks, not after it: the order pass lets the worker pool run between chapters, so the pool starts its workers and gives them the cues during it. The narrator reads and hashes aula-voice's weight file once for each command, in one read. An error of the order pass is the result, with the same output as before; the cue work in progress then ends with the command.
+- afc8a03: `aula export` is only to give a file to a person. The method, the docs and `aula --help` now say so, and give a table of the command for each check: `aula check`, `aula timeline` and `aula script`, `aula preview`, and the person in `aula web`.
+- cd43953: `aula preview` draws its pictures about 3.5 s faster for a chapter of 88 s (#1170): the PNG files are encoded with fdeflate (`png::Compression::Fast`), a contact sheet tiles the pictures that the renderer drew instead of decoding their PNG files again, and each contact sheet is one task of the worker pool, so the idle workers draw too. The pixels of every still and sheet are the same; the PNG files are about 2× bigger.
+- 7a9fa11: Breaking: more aula-only names leave the API of `m`, and the `…ByTex` methods match parts as Manim CE does (#1153, #1155).
+
+  - `m.lerp(a, b, t)`: use `m.interpolate(a, b, t)`, which gives the same point.
+  - `mob.id()`: compare two mobjects with `a === b`.
+  - `mob.contains(x)`: `mob.submobjects.includes(x)` for a child, or `mob.getFamily().includes(x)`.
+  - `mob.hasUpdaters()`: `mob.getFamilyUpdaters().length > 0`.
+  - `formula.getPartsByTex(tex)`: filter `formula.submobjects` with `formula.texStrings`.
+  - `formula.indexOfPartByTex(tex)`: `formula.indexOfPart(part)` with the part of `formula.getPartByTex(tex)`.
+  - `NumberLine.createLabelTex`, `BarChart.createBar`, `BarChart.addBars`, `Graph.init` and `VectorField.setUp` (also on `ArrowVectorField` and `StreamLines`) were Manim's private steps: they are no longer methods.
+  - `getPartByTex`, `setColorByTex`, `setOpacityByTex` and `setColorByTexToColorMap` match a part when its LaTeX is the text, as in Manim CE: `setColorByTex("c", …)` no longer colours the part `"c^2"`. The `substring` and `caseSensitive` options are gone (Manim ignores them).
+  - The hint of the shape limit (`limit-shapes`) names `m.VMobject().setPointsAsCorners(points)` instead of the removed `Polyline`.
+
+- b336d1f: Breaking: `MathTex` and `Tex` have one part for each tex string, as in Manim CE (#1161). An isolated substring (`substringsToIsolate`, the keys of `texToColorMap`) is no longer a part of its own: its glyphs stay in their part, and a group outside the tree holds the same glyphs (Manim's `id_to_vgroup_dict`), so `m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] })` has 1 part, not 3, and its `[0][0]` is the glyph `x`. `getPartByTex`, `setColorByTex`, `setOpacityByTex` and `texToColorMap` find the parts and the isolated substrings, as Manim does. Code that indexed an isolated substring as a part (`formula.submobjects[2]`) uses `formula.getPartByTex("z")`.
+- c3843b2: One rule for the workers (#1172). The commands (`check`, `timeline`, `preview`, `export`) start a worker for each cue that waits, up to the pool size, at once: a one-chapter command no longer waits for a queue of 4 cues for each worker (#1171). It uses more memory (about 340 MB for each narrator worker); the pool size still holds the workers to the free memory. The player's build uses all the workers while the video is paused or not playing yet, and at a seek, a stall or a new voice. While the video plays, it uses only the workers that make each next chapter ready 20 s before it plays, from the measured speed of the voice and the play speed: a far chapter uses 1 worker (#1164).
+- 5adce21: Breaking: the style of a video is one field, `theme` (#1157). A theme has four groups: `picture` (the colours, sizes and fonts of today's theme, and the font files `fonts` and the `card`), `narration` (`narrator`, `paragraphPauseSeconds`, `sentencePauseSeconds` and the `lexicon`), `captions` (`on`, `size`) and `page` (`accent`). `m.theme` is the complete default theme. `AulaVideo` and `AulaSeries` take a part of a theme (`m.ThemePart`): the parts are laid over `m.theme`, from the root series down to the video, and for each field the nearest part wins; the font files and the words of the lexicon add up. `m.mergeTheme(...parts)` lays parts over each other in code, for a kit with a video.
+
+  `aula check` (and each define call) reports a group, a field or a value that a theme does not have, at its line.
+
+  To upgrade:
+
+  - `AulaVideo({ theme, card, fonts, lexicon, recommendedNarrator, pauseBetweenParagraphsSeconds, pauseBetweenSentencesSeconds })` becomes `AulaVideo({ theme: { picture: { ...theme, card, fonts }, narration: { lexicon, narrator, paragraphPauseSeconds, sentencePauseSeconds } } })`; the same in `AulaSeries`.
+  - A kit exports one part of a theme: `export const theme: m.ThemePart = { picture: { … }, narration: { lexicon } }`. A video that adds to it: `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`.
+  - `Heading.theme` is the complete theme of the video: read `heading.theme.picture.accent`, not `heading.theme.accent`.
+
+- cd51447: The web page no longer shows the error screen when it loads again by itself: on the first visit to a static host (the isolation service worker) and after a deploy (a stale entry script). The reload stops the work of the page; the errors of that work are not crashes.
+- 3cacc89: The scene keeps a position and a stroke width to 0.001 px, as the outlines, not to 0.01 px. A pruned key was within 0.01 px of the rounded numbers, so with the rounding a point could be 0.015 px from its place: an object whose speed changes (a stream whose `rate` tracker a move animates) drew frames that differ from the recording that keeps every look (#1148).
+- 5ca93c2: The player marks the word that is spoken (#1198). The Transcript panel draws each word of a caption block as its own span and marks the word at the position, and a click on a word plays from its start. The Spoken word row of the settings menu (off by default, kept as `aula.captionWords`) marks it in the captions on the video too. The caption blocks have the start of each word; the SRT file is the same.
+- 5d8d2ca: The player page has a Transcript panel (#1180): the caption blocks of the chapters that the page has drawn, in order, each with its start time. The block that the captions show is marked, and a click on a block plays from its start. In the narrow and medium layouts the panel starts folded.
+- 3c7e7ba: `TransformMatchingTex` and `TransformMatchingShapes` match the parts as Manim CE does (#1168). All the source parts with one key make one group, which morphs into the group of the target parts with that key, so two `x` parts can become three. The source parts with no match move to the centre of the target parts with no match (to the origin when there are none) while they fade out, as Manim's `FadeOut(..., target_position=...)`; the target parts with no match fade in where they are.
+- f4e6f2d: `TransformMatchingTex` and `TransformMatchingShapes` follow Manim CE in three more places (#1208). The parts that `keyMap` pairs `FadeTransformPieces` into each other instead of morphing. With `fadeTransformMismatches`, the parts with no match `FadeTransformPieces` into each other, piece by piece, instead of stretching as one group. At the end, the parts of the source are as they were before the animation (Manim's `clean_up_from_scene`), and the target takes their place.
+- 7412fad: `TransformMatchingTex` and `TransformMatchingShapes` with `transformMismatches: true` follow Manim CE (#1211): no copy of the target's parts with no match fades in during the animation. The source's parts with no match morph into them, and the target shows at the end.
+
 ## 0.20.0
 
 ### Patch Changes

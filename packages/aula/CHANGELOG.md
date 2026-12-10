@@ -1,5 +1,93 @@
 # @beff/aula
 
+## 0.21.0
+
+### Minor Changes
+
+- a034342: A file is an import, as in Vite (#1127). A video or a kit imports each picture, clip and font file
+  (`import logo from "./brand/logo.svg"`) and gives the default export, an `Asset`, to `m.Image`,
+  `embed` (the file and `image`) and `theme.picture.fonts` (`{ family, file }`). `asset("…")` and
+  string paths are gone: a string is an error with the fix (`asset-path`), and a font entry has
+  `file`, not `path`. `@beff/aula` declares the modules of `mp4`, `webm`, `wav`, `mp3`, `png`,
+  `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf` and `otf` for TypeScript. The new entry
+  `@beff/aula/vite` exports `aulaFiles()`, the Vite plugin for the Vitest of a kit
+  (`plugins: [aulaFiles()]` next to `setupFiles: ["@beff/aula/vitest"]`), so an imported file is
+  an `Asset` in kit tests too. Every loader of aula (the CLI in Node, the bundle of `aula web` and
+  `aula site`, and `aulaFiles()` in Vitest) loads an
+  import of a file with one rule, and stops at the line of an import whose file is not there
+  (`import-missing`) or that is neither a module nor a file that aula loads (`import-kind`), with
+  the fix. `aula site` carries exactly the imported files. The owner-root rule and `asset-outside`
+  are gone.
+- 8260945: The first line of each finding shows its code after the severity, as rustc does: `warning[narration-waits]: the narration waits 2.1 s for this move`. It is the same in `aula check`, `aula timeline` and `aula preview`, and the argument errors of the CLI read `error[wrong-argument]: missing <out>`. `docs/agents/cli.md#finding-codes` lists each code with what it means and how to fix it. Every error that aula makes in TypeScript now has its own code (`not-index`, `no-chapter`, `lexicon-shape`), not the generic `error`. To upgrade, change a script or test that matches `error: ` or `warning: ` at the start of a finding to match `error[` or `warning[`, or better, read `code` from `--json`.
+- 550b7f5: Breaking: five small differences from Manim CE are gone (#1169).
+
+  - `mob[i]`, `mob.length` and `for (const x of mob)` use `mob.split()`, as Manim's `__getitem__`, `__len__` and `__iter__`: a mobject with points of its own is item 0 of itself. `arrow[0]` is now the arrow and `arrow[1]` its tip; a group without points of its own is unchanged. Use `mob.submobjects[i]` for a submobject.
+  - `m.Rectangle(color, opts)`: the colour is the first positional argument, as in Manim. `m.Rectangle({ color })` still works.
+  - `m.Unwrite(mob, { reverse: false })` leaves the mobject on the scene with no points, as in Manim. `reverse: true` (the default) still removes it.
+  - `m.DrawBorderThenFill(mob)` draws each outline 2 wide when no `strokeWidth` is given, as in Manim, not in the stroke width of the part.
+  - `vector.coordinateLabel()` gives a `Matrix` (`MatrixMobject`), as in Manim, not a `MathTex`.
+
+- 7a9fa11: Breaking: more aula-only names leave the API of `m`, and the `…ByTex` methods match parts as Manim CE does (#1153, #1155).
+
+  - `m.lerp(a, b, t)`: use `m.interpolate(a, b, t)`, which gives the same point.
+  - `mob.id()`: compare two mobjects with `a === b`.
+  - `mob.contains(x)`: `mob.submobjects.includes(x)` for a child, or `mob.getFamily().includes(x)`.
+  - `mob.hasUpdaters()`: `mob.getFamilyUpdaters().length > 0`.
+  - `formula.getPartsByTex(tex)`: filter `formula.submobjects` with `formula.texStrings`.
+  - `formula.indexOfPartByTex(tex)`: `formula.indexOfPart(part)` with the part of `formula.getPartByTex(tex)`.
+  - `NumberLine.createLabelTex`, `BarChart.createBar`, `BarChart.addBars`, `Graph.init` and `VectorField.setUp` (also on `ArrowVectorField` and `StreamLines`) were Manim's private steps: they are no longer methods.
+  - `getPartByTex`, `setColorByTex`, `setOpacityByTex` and `setColorByTexToColorMap` match a part when its LaTeX is the text, as in Manim CE: `setColorByTex("c", …)` no longer colours the part `"c^2"`. The `substring` and `caseSensitive` options are gone (Manim ignores them).
+  - The hint of the shape limit (`limit-shapes`) names `m.VMobject().setPointsAsCorners(points)` instead of the removed `Polyline`.
+
+- b336d1f: Breaking: `MathTex` and `Tex` have one part for each tex string, as in Manim CE (#1161). An isolated substring (`substringsToIsolate`, the keys of `texToColorMap`) is no longer a part of its own: its glyphs stay in their part, and a group outside the tree holds the same glyphs (Manim's `id_to_vgroup_dict`), so `m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] })` has 1 part, not 3, and its `[0][0]` is the glyph `x`. `getPartByTex`, `setColorByTex`, `setOpacityByTex` and `texToColorMap` find the parts and the isolated substrings, as Manim does. Code that indexed an isolated substring as a part (`formula.submobjects[2]`) uses `formula.getPartByTex("z")`.
+- 61ba4f7: Breaking: a reading has `say` and `phonemes` at the same level (#1132). `say` is text that every provider of voices reads; `phonemes` has the phonemes of each provider that reads phonemes, keyed by the provider (only `aula`). A provider says its phonemes, else the `say`, else the word as written. The provider tables of #1071 are gone:
+
+  - `pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })` is now `pronounce("GB", { say: "gigabytes" })`.
+  - `pronounce("Mobject", { aula: { phonemes: "ˈɛm ˈɒbʤɪkt" }, phonon: { say: "M object" } })` is now `pronounce("Mobject", { say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })`.
+  - `lexicon: { aula: { GB: { say: "Great Britain" } }, phonon: { GB: { say: "Great Britain" } } }` is now `lexicon: { GB: { say: "Great Britain" } }`, and a kit's lexicon is spread as `lexicon: { ...lexicon, … }`.
+
+  `aula check` gives an error for a reading with no `say` and no phonemes, a key of a reading that is not `say` or `phonemes` (the old tables too), and phonemes for a provider that reads text (`phonon`). The types `Readings` and `TextReading` are gone; `Reading` is the new form, and `ProviderPhonemes` is the type of its `phonemes`. The skill's rule "Said right" shows the new form.
+
+- 5adce21: Breaking: the style of a video is one field, `theme` (#1157). A theme has four groups: `picture` (the colours, sizes and fonts of today's theme, and the font files `fonts` and the `card`), `narration` (`narrator`, `paragraphPauseSeconds`, `sentencePauseSeconds` and the `lexicon`), `captions` (`on`, `size`) and `page` (`accent`). `m.theme` is the complete default theme. `AulaVideo` and `AulaSeries` take a part of a theme (`m.ThemePart`): the parts are laid over `m.theme`, from the root series down to the video, and for each field the nearest part wins; the font files and the words of the lexicon add up. `m.mergeTheme(...parts)` lays parts over each other in code, for a kit with a video.
+
+  `aula check` (and each define call) reports a group, a field or a value that a theme does not have, at its line.
+
+  To upgrade:
+
+  - `AulaVideo({ theme, card, fonts, lexicon, recommendedNarrator, pauseBetweenParagraphsSeconds, pauseBetweenSentencesSeconds })` becomes `AulaVideo({ theme: { picture: { ...theme, card, fonts }, narration: { lexicon, narrator, paragraphPauseSeconds, sentencePauseSeconds } } })`; the same in `AulaSeries`.
+  - A kit exports one part of a theme: `export const theme: m.ThemePart = { picture: { … }, narration: { lexicon } }`. A video that adds to it: `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`.
+  - `Heading.theme` is the complete theme of the video: read `heading.theme.picture.accent`, not `heading.theme.accent`.
+
+- b9ecf86: Breaking: the API of `m`, the mobjects and the scene `s` has only Manim CE's names (#1133). These aula names are gone; use the Manim way:
+
+  - `mob.becomePointsOf(other)`: `mob.become(other)` with an object of the same shape.
+  - `s.canvas()`: `s.getTopLevelMobjects()`, or `m.VGroup(...s.getTopLevelMobjects())` for one group.
+  - `mob.fitWidth(w)`: `if (mob.width > w) mob.scaleToFitWidth(w)`.
+  - the `numDashes` option of `m.DashedLine`: `dashLength`, or `m.DashedVMobject(m.Line(a, b), { numDashes })` for an exact count.
+  - `m.Polyline(...points)`: `m.VMobject().setPointsAsCorners(points)`.
+  - `m.settle(anim)`: `anim.begin(); anim.finish();`.
+
+  `m.VMobject()` is now named `VMobject` in errors (it was `VGroup`). The few names that are not in Manim on purpose are in the table "Names that are not in Manim" of the API docs, and a test fails on a new one.
+
+- c6fe957: The page of the player shows in a light or a dark mode (#1214). A new Appearance setting picks Auto (the browser's `prefers-color-scheme`), Light or Dark, and the browser keeps it (`aula.mode`). The theme has a new field `mode` (`"viewer"`, the default, or a forced `"light"` or `"dark"`: it wins over the viewer's choice and hides the row), and each colour of `theme.page` is now `{ light, dark }`; `m.mergeTheme` merges each mode on its own. A plain page colour is valid only in a part that forces a mode. The loading splash shows in the same mode. The picture does not change with the mode.
+- 36d8265: Breaking: `@beff/aula` no longer exports `phonemize`. Test a reading with the CLI: `aula tokens <folder>` reads JSON lines `{"text"}` on stdin and prints the phonemes that the narrator reads, with the lexicon of the video of the folder (#1131). The skill and the docs name only this way.
+- 1e66fea: Breaking: the `title` of `AulaVideo` and the `heading` of `AulaChapter` take only `` say`…`  `` (#1128). Each text that the narrator speaks is a `say`; a plain string is only for text that is never spoken (ids, the `title` of `AulaSeries`, the `metaphor`). A plain string there is a type error, and at run time an error at the line of the call with the fix: `` AulaChapter: write heading: say`…`, not a string ``.
+
+  - `heading: "Double the side"` is now `` heading: say`Double the side`  ``.
+  - `title: "Inside the Rust Engine"` is now `` title: say`Inside the Rust Engine`  ``; import `say` in the video module.
+
+  `narrationScript` takes the `titleParts` of the title, not its `title` string. ADR 07 has the decision and the rule for a new field of the API: a field that the narrator speaks is a `SayRow`, any other text is a string. The skill's rule "Said right" shows only the `say` form.
+
+- 498e050: `theme.picture.ink`: the colour of a text and a shape that gives none, white by default (#1212). `m.Text`, `m.MathTex`, `m.Tex`, `m.DecimalNumber`, `m.Line`, `m.Square`, `m.Arrow`, `m.Brace`, `m.Dot`, number lines and the other mobjects that are white in Manim when no colour is given take the ink of the video's theme; a colour given on the call wins. A light `background` with a dark `ink` needs no colour on each call. The theme check refuses an `ink` that is not `"#RRGGBB"`. The example `examples/light-theme` shows a light theme.
+
+### Patch Changes
+
+- dfa6a06: `aula check`, `aula timeline` and `aula preview` send the cues to the narrator while the order pass runs its checks, not after it: the order pass lets the worker pool run between chapters, so the pool starts its workers and gives them the cues during it. The narrator reads and hashes aula-voice's weight file once for each command, in one read. An error of the order pass is the result, with the same output as before; the cue work in progress then ends with the command.
+- 3cacc89: The scene keeps a position and a stroke width to 0.001 px, as the outlines, not to 0.01 px. A pruned key was within 0.01 px of the rounded numbers, so with the rounding a point could be 0.015 px from its place: an object whose speed changes (a stream whose `rate` tracker a move animates) drew frames that differ from the recording that keeps every look (#1148).
+- 3c7e7ba: `TransformMatchingTex` and `TransformMatchingShapes` match the parts as Manim CE does (#1168). All the source parts with one key make one group, which morphs into the group of the target parts with that key, so two `x` parts can become three. The source parts with no match move to the centre of the target parts with no match (to the origin when there are none) while they fade out, as Manim's `FadeOut(..., target_position=...)`; the target parts with no match fade in where they are.
+- f4e6f2d: `TransformMatchingTex` and `TransformMatchingShapes` follow Manim CE in three more places (#1208). The parts that `keyMap` pairs `FadeTransformPieces` into each other instead of morphing. With `fadeTransformMismatches`, the parts with no match `FadeTransformPieces` into each other, piece by piece, instead of stretching as one group. At the end, the parts of the source are as they were before the animation (Manim's `clean_up_from_scene`), and the target takes their place.
+- 7412fad: `TransformMatchingTex` and `TransformMatchingShapes` with `transformMismatches: true` follow Manim CE (#1211): no copy of the target's parts with no match fades in during the animation. The source's parts with no match morph into them, and the target shows at the end.
+
 ## 0.20.0
 
 ### Patch Changes
