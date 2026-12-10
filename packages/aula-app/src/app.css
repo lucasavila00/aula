@@ -621,8 +621,8 @@
   }
 
   /* The control bar, over the bottom of the picture on a dark gradient: the seek bar, then the
-   * buttons: play, mute, volume and the time on the left, captions, settings and full screen on
-   * the right. In the narrow layout the buttons come first, mute and volume hide, and the seek bar
+   * buttons: play, mute, volume and the time on the left, captions, settings, the aula link and
+   * full screen on the right. In the narrow layout the buttons come first, mute and volume hide, and the seek bar
    * is along the bottom edge. */
   .controls {
     position: absolute;
@@ -709,6 +709,36 @@
     width: 24px;
     height: 24px;
     fill: currentColor;
+  }
+  /* The aula link (#1253): the word and a "?" icon, as high as a button. Below 420 px with a
+   * mouse, the play button shows and the row has no room for it: it hides. */
+  .controls .aula-link {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--aula-space-1);
+    box-sizing: border-box;
+    height: var(--aula-control);
+    padding: 0 var(--aula-space-2);
+    border-radius: var(--aula-radius-m);
+    color: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .controls .aula-link svg {
+    width: 16px;
+    height: 16px;
+  }
+  @media (hover: hover) {
+    .controls .aula-link:hover {
+      background: var(--aula-menu-hover);
+    }
+  }
+  @media (width < 420px) {
+    .player[data-input="mouse"] .controls .aula-link {
+      display: none;
+    }
   }
   :is(.play, .center-play) .icon-pause,
   main[data-playback="playing"] :is(.play, .center-play) .icon-play,
@@ -1406,15 +1436,20 @@
       background: var(--aula-menu-hover);
     }
   }
-  /* The Info dialog: the build tag, the aula and aula-voice versions and the commit link of a
-   * Pages build. */
+  /* The Info dialog: the "Made with aula" line with the link to aula (#1253), then the build tag,
+   * the aula and aula-voice versions and the commit link of a Pages build. */
+  .info .made-with {
+    margin: 0;
+    padding: var(--aula-space-4) var(--aula-space-4) 0;
+    line-height: 1.5;
+  }
   .info .build-tag {
     margin: 0;
     padding: var(--aula-space-4);
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
-  .info .build-tag a {
+  .info :is(.made-with, .build-tag) a {
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 0.12em;

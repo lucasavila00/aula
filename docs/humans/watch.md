@@ -12,6 +12,8 @@ The transcript is the text of the parts that are ready, under the title of each 
 
 The controls are over the bottom of the picture. While the video plays, they hide after 3 seconds. Move the mouse, or tap the picture, to show them. With a mouse, a click on the picture plays or pauses. With touch, the middle of the picture has three buttons: back 10 seconds, play or pause, and forward 10 seconds. Put the pointer or a finger on the seek bar to see the time, the chapter and if that place is ready to play.
 
+The word "aula" in the controls opens the page of aula, the tool that made the video, in a new tab.
+
 On a computer, these keys work: Space or K plays or pauses, Left and Right jump 10 seconds, F is full screen, M is mute and C is captions.
 
 The settings button (the cog) has the speed: 1×, 1.25×, 1.5×, 1.75× or 2×. A faster speed keeps the pitch of the voice, and the page keeps your choice for the next visit. The exported MP4 is always at 1×.

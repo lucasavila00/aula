@@ -14,7 +14,13 @@
 // #1115), the dialog of the voices that the Narrator row
 // opens, the player's own context menu and the Info dialog that it and the last row of the settings
 // menu open (the versions of aula and aula-voice, and the commit: #1203), and the "Next" button at
-// the end of a video.
+// the end of a video. The row of buttons ends with the aula link (#1253), before full screen, and
+// the Info dialog starts with a "Made with aula" line with the same link.
+
+/** Where the aula link of the bar and of the Info dialog goes: the repository, for now. */
+export const AULA_URL = "https://github.com/lucasavila00/aula";
+/** The name and the tooltip of the aula link of the bar. */
+export const AULA_LINK_NAME = "Made with aula. How to make a video like this (GitHub, opens in a new tab)";
 
 export const MARKUP = `
     <main data-build="idle" data-playback="idle">
@@ -205,6 +211,14 @@ export const MARKUP = `
                 </div>
               </div>
             </div>
+            <a class="aula-link" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${AULA_LINK_NAME}" title="${AULA_LINK_NAME}">
+              <span>aula</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+                <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <circle cx="12" cy="16.75" r="1.25" />
+              </svg>
+            </a>
             <button class="fullscreen" aria-label="Full screen">
               <svg viewBox="0 0 24 24">
                 <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" />
@@ -231,6 +245,7 @@ export const MARKUP = `
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
+          <p class="made-with">Made with aula. <a href="${AULA_URL}" target="_blank" rel="noopener noreferrer">How to make a video like this</a></p>
           <p class="build-tag"></p>
         </dialog>
         <button class="next" hidden></button>
