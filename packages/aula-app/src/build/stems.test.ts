@@ -1,0 +1,85 @@
+import { createHash, webcrypto } from "node:crypto";
+
+import { MUSIC_LIBRARY, type StemFile } from "@beff/aula-narration";
+import { expect, test } from "vitest";
+
+import { hostedStems } from "./stems.ts";
+
+const HOST = "https://stems.example/";
+
+/** A stem of the library: a WAV file, mono, 16-bit, with each sample `value`. */
+function stem(name: string, value: number): { file: StemFile; bytes: Uint8Array<ArrayBuffer> } {
+  const samples = MUSIC_LIBRARY.loopSamples;
+  const bytes = new Uint8Array(44 + samples * 2);
+  const view = new DataView(bytes.buffer);
+  const text = (at: number, s: string) => {
+    for (let i = 0; i < 4; i++) bytes[at + i] = s.charCodeAt(i);
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples * 2, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, MUSIC_LIBRARY.sampleRate, true);
+  view.setUint32(28, MUSIC_LIBRARY.sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples * 2, true);
+  for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, value, true);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  return { file: { path: `${name}.wav`, bytes: bytes.length, sha256 }, bytes };
+}
+
+const STEMS = [stem("pulse-0", 1), stem("piano-0", 2), stem("pad-0", 3), stem("bass-0", 4)];
+
+/** A host that answers each request only when the test calls `answer`, with `status`. */
+function heldHost(status = (_url: string) => 200) {
+  const asked: string[] = [];
+  const held: (() => void)[] = [];
+  const fetcher = (url: string): Promise<Response> => {
+    asked.push(url);
+    const found = STEMS.find((s) => url.endsWith(`${s.file.sha256}/${s.file.path}`));
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    held.push(() => {
+      resolve(new Response(found?.bytes ?? null, { status: found ? status(url) : 404 }));
+    });
+    return promise;
+  };
+  return { asked, fetcher, answer: () => held.splice(0).forEach((go) => go()) };
+}
+
+/** No Cache Storage: the stems come from the host. SubtleCrypto checks each stem. */
+const store = { caches: undefined, subtle: webcrypto.subtle };
+
+test("the build asks for all the stems of a bed at the same time, and gives them in the order of the bed", async () => {
+  const host = heldHost();
+  const counts: number[] = [];
+  const loading = hostedStems(store, HOST, host.fetcher).stems(
+    STEMS.map((s) => s.file),
+    (done) => counts.push(done),
+  );
+  // Each request is out before the host answers one: the wait is the slowest stem, not the sum.
+  expect(host.asked).toEqual(STEMS.map((s) => `${HOST}${s.file.sha256}/${s.file.path}`));
+  host.answer();
+  const got = await loading;
+  if (got._tag === "Left") throw new Error(got.left);
+  expect(got.right.map((samples) => [samples.length, samples[0]])).toEqual(
+    STEMS.map((_, i) => [MUSIC_LIBRARY.loopSamples, i + 1]),
+  );
+  expect(counts).toEqual([1, 2, 3, 4]);
+});
+
+test("a stem that the host does not give is an error with its URL", async () => {
+  const missing = STEMS[2]?.file;
+  if (!missing) throw new Error("no third stem");
+  const host = heldHost((url) => (url.endsWith(missing.path) ? 404 : 200));
+  const loading = hostedStems(store, HOST, host.fetcher).stems(
+    STEMS.map((s) => s.file),
+    () => undefined,
+  );
+  host.answer();
+  expect(await loading).toEqual({ _tag: "Left", left: `${HOST}${missing.sha256}/${missing.path}: HTTP 404` });
+});
