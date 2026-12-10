@@ -28,8 +28,12 @@
     --aula-bar: #000;
     --aula-fg: #fff; /* 21:1 on the bar */
     --aula-fg-2: #b8bcc4; /* 11:1 on the bar: time, values in the menu */
-    --aula-track: #5b6170; /* 3.39:1 on the bar */
-    --aula-ready: #9aa0ab; /* 7.6:1 on the bar: the ready parts of the seek bar */
+    /* The backdrop of the control bar, over the picture: the colours of the bar keep their
+     * contrast on it whatever the background of the picture of the theme is (#1157). The ratios of
+     * the bar are on it, over a white picture (its lightest) and over a black one. */
+    --aula-scrim: #000000e6;
+    --aula-track: #636978; /* 3.18:1 on the scrim over white, 3.82:1 over black */
+    --aula-ready: #9aa0ab; /* 6.66:1 on the scrim over white: the ready parts of the seek bar */
     --aula-menu: #1f232a;
     --aula-menu-hover: #2e333c;
     --aula-caption-bg: #000000c7;
@@ -624,7 +628,8 @@
     animation: spin 0.9s linear infinite;
   }
 
-  /* The control bar, over the bottom of the picture on a dark gradient: the seek bar, then the
+  /* The control bar, over the bottom of the picture on its scrim (a short fade, then the scrim
+   * under the seek bar and the buttons): the seek bar, then the
    * buttons: play, mute, volume and the time on the left, captions, settings and full screen on
    * the right. In the narrow layout the buttons come first, mute and volume hide, and the seek bar
    * is along the bottom edge. */
@@ -638,7 +643,7 @@
     flex-direction: column;
     padding: var(--aula-space-6) calc(var(--aula-space-3) + var(--aula-inset-right)) var(--aula-space-1)
       calc(var(--aula-space-3) + var(--aula-inset-left));
-    background: linear-gradient(transparent, #000000b3 calc(100% - var(--aula-bar-height)), #000000d9);
+    background: linear-gradient(transparent, var(--aula-scrim) var(--aula-space-6));
   }
   .controls,
   .center {

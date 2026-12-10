@@ -7,7 +7,9 @@ import { press } from "../controls.ts";
 
 // The look of the player (#987), on a real video of the Pages build, in Chromium:
 // - the contrast of its colors, from the computed styles, on WCAG 2.2 AA: text 4.5:1 or more;
-//   icons, the seek track, the chapter gaps and the focus ring 3:1 or more;
+//   icons, the seek track, the chapter gaps and the focus ring 3:1 or more. The control bar is on
+//   its scrim over the picture, whose colours come from the theme (#1157): its colours are checked
+//   over a white and over a black picture;
 // - the place and the colour of the captions (#1159): by default 8 % of the picture above its
 //   bottom edge, and above the bar while the controls show; the settings menu moves them to the
 //   top and makes them yellow;
@@ -44,6 +46,10 @@ interface Pair {
   /** The element whose background is under it. */
   bg: string;
   least: number;
+  /** The control bar: under it is the scrim of the bar (`--aula-scrim`) over the picture, whose
+   * colours come from the theme of the video. The ratio is the lower one over a white and over a
+   * black picture. */
+  bar?: true;
 }
 
 /** The contrast of each pair, from the computed colors of the page. */
@@ -52,7 +58,14 @@ async function contrasts(page: Page, pairs: Pair[]): Promise<{ name: string; rat
     type Rgba = [number, number, number, number];
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const parse = (color: string): Rgba => {
+      const hex = /^#(\w\w)(\w\w)(\w\w)(\w\w)?$/.exec(color.trim());
+      if (hex) {
+        const [r = 0, g = 0, b = 0, a = 255] = hex.slice(1).map((part) => (part ? Number.parseInt(part, 16) : 255));
+        return [r, g, b, a / 255];
+      }
       const [r = 0, g = 0, b = 0, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+      // A `color-mix` computes to `color(srgb r g b)`, with channels from 0 to 1.
+      if (color.startsWith("color(srgb")) return [r * 255, g * 255, b * 255, color.includes("/") ? a : 1];
       return [r, g, b, color.startsWith("rgba") ? a : 1];
     };
     const over = ([r, g, b, a]: Rgba, [R, G, B]: Rgba): Rgba => [
@@ -79,13 +92,21 @@ async function contrasts(page: Page, pairs: Pair[]): Promise<{ name: string; rat
     const luminance = ([r, g, b]: Rgba): number => {
       return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
     };
-    return given.map(({ name, fg: [selector, property, pseudo], bg, least }) => {
+    /** The contrast of the color `shown` on the background `under`. */
+    const contrast = (shown: Rgba, under: Rgba): number => {
+      const [one, two] = [luminance(over(shown, under)), luminance(under)];
+      return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+    };
+    return given.map(({ name, fg: [selector, property, pseudo], bg, least, bar }) => {
       const element = document.querySelector(selector);
-      if (!element) throw new Error(`no ${selector}`);
-      const under = background(document.querySelector(bg));
-      const color = over(parse(getComputedStyle(element, pseudo).getPropertyValue(property)), under);
-      const [one, two] = [luminance(color), luminance(under)];
-      const ratio = (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+      const backdrop = document.querySelector(bg);
+      if (!element || !backdrop) throw new Error(`no ${selector} or ${bg}`);
+      const shown = parse(getComputedStyle(element, pseudo).getPropertyValue(property));
+      const scrim = parse(getComputedStyle(backdrop).getPropertyValue("--aula-scrim"));
+      const unders: Rgba[] = bar
+        ? [over(scrim, [255, 255, 255, 1]), over(scrim, [0, 0, 0, 1])]
+        : [background(backdrop)];
+      const ratio = Math.min(...unders.map((under) => contrast(shown, under)));
       return { name, ratio: Math.round(ratio * 100) / 100, least };
     });
   }, pairs);
@@ -97,13 +118,14 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   const text = 4.5;
   const shape = 3;
   const pairs: Pair[] = [
-    { name: "bar: icon", fg: [".controls .play", "color"], bg: ".controls", least: shape },
-    { name: "bar: time", fg: [".controls .time", "color"], bg: ".controls", least: text },
+    { name: "bar: icon", fg: [".controls .play", "color"], bg: ".controls", least: shape, bar: true },
+    { name: "bar: time", fg: [".controls .time", "color"], bg: ".controls", least: text, bar: true },
     {
       name: "bar: captions-on line",
       fg: [".controls .captions", "background-color", "::after"],
       bg: ".controls",
       least: shape,
+      bar: true,
     },
     {
       name: "menu: row",
@@ -124,7 +146,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       bg: "#settings-menu",
       least: shape,
     },
-    { name: "seek track", fg: [".controls .bar", "background-color"], bg: ".controls", least: shape },
+    { name: "seek track", fg: [".controls .bar", "background-color"], bg: ".controls", least: shape, bar: true },
     { name: "chapter gap", fg: [".controls .ticks span", "background-color"], bg: ".controls .bar", least: shape },
     { name: "tab", fg: ['[role=tab][aria-selected="false"]', "color"], bg: "[role=tablist]", least: text },
     { name: "selected tab", fg: ['[role=tab][aria-selected="true"]', "color"], bg: "[role=tablist]", least: text },
@@ -167,7 +189,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
 
   // The focus ring: on the bar, in the menu and on the page. A key before the focus makes it a
   // keyboard focus, which shows the ring.
-  const ring = async (selector: string, bg: string, name: string): Promise<void> => {
+  const ring = async (selector: string, bg: string, name: string, bar?: true): Promise<void> => {
     // The first match, as `contrasts` takes it: the sidebar has more than one video that is not chosen.
     const element = page.locator(selector).first();
     await page.keyboard.press("Shift");
@@ -178,9 +200,10 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       offset: getComputedStyle(e).outlineOffset,
     }));
     expect(style.width).toBe("2px");
-    found.push(...(await contrasts(page, [{ name, fg: [selector, "outline-color"], bg, least: shape }])));
+    const pair: Pair = { name, fg: [selector, "outline-color"], bg, least: shape, ...(bar ? { bar } : {}) };
+    found.push(...(await contrasts(page, [pair])));
   };
-  await ring(".controls .settings-button", ".controls", "focus ring: bar");
+  await ring(".controls .settings-button", ".controls", "focus ring: bar", true);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
   await ring("#settings-menu [data-open=captions]", "#settings-menu", "focus ring: menu");
