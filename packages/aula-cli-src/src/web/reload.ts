@@ -1,5 +1,6 @@
 // The watcher of `aula web`: when files in the watched folders change, it calls `reload` once,
-// after a short quiet time (an editor writes a file in several steps).
+// after a short quiet time (an editor writes a file in several steps), with the paths of the files
+// that changed in that time.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -17,14 +18,18 @@ export interface Watcher {
 
 export function watcher(
   capabilities: Capabilities<ClockCapability | WatchCapability>,
-  /** Must not throw. */
-  reload: () => void,
+  /** Gets the paths that changed, each one time, in the order of their first change. Must not
+   * throw. */
+  reload: (paths: readonly string[]) => void,
 ): Watcher {
   /** The quiet time that the last change started. */
   let quiet: AbortSignal | null = null;
+  /** The paths that changed since the last reload. */
+  let paths = new Set<string>();
   const watched = new Map<string, { close(): void }>();
 
-  const changed = (): void => {
+  const changed = (path: string): void => {
+    paths.add(path);
     const signal = capabilities.clock.timeout(QUIET);
     quiet = signal;
     signal.addEventListener(
@@ -32,7 +37,9 @@ export function watcher(
       () => {
         if (quiet !== signal) return;
         quiet = null;
-        reload();
+        const batch = [...paths];
+        paths = new Set();
+        reload(batch);
       },
       { once: true },
     );
