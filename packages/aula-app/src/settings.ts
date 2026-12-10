@@ -13,7 +13,7 @@ import { isVoice, type Mode, type Theme, type Voice } from "@beff/aula-core";
 import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
 import { MODE_KEY, type Pauses } from "@beff/aula-video";
 
-import { type CaptionColors, type CaptionPosition, type KeptCaptions, Parsers, type Speed } from "./parsers.ts";
+import { type CaptionColors, type CaptionPosition, type CaptionSize, type KeptCaptions, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -39,6 +39,15 @@ export interface Setting<T> {
    * as `{ _tag: "recommended" }` of the narrator), or not valid here. */
   parse(value: unknown): { success: true; data: Choice<T> } | { success: false };
 }
+
+/** The speeds of the player, in the order of the menu (#1151): the video plays this many times
+ * faster, with the pitch of the voice kept. The menu has one option for each, so a new speed is
+ * one edit here. */
+export const SPEEDS = [1, 1.25, 1.5, 1.75, 2] as const;
+export type Speed = (typeof SPEEDS)[number];
+
+/** True when `speed` is one of the speeds of the player. */
+const isSpeed = (speed: number): speed is Speed => SPEEDS.some((known) => known === speed);
 
 /** The value of each setting. */
 export interface SettingValues {
@@ -173,7 +182,9 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     keep: (speed) => ({ speed }),
     parse: (value) => {
       const parsed = Parsers.KeptSpeed.safeParse(value);
-      return parsed.success ? { success: true, data: viewer(parsed.data.speed) } : { success: false };
+      return parsed.success && isSpeed(parsed.data.speed)
+        ? { success: true, data: viewer(parsed.data.speed) }
+        : { success: false };
     },
   },
   pauses: {
@@ -199,8 +210,118 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   },
 };
 
-/** The speeds of the player, in the order of the menu (#1151). */
-export const SPEEDS: readonly Speed[] = [1, 1.25, 1.5, 1.75, 2];
+/** An option of a setting in the menu: the id of its item, the value that it picks, and its text. */
+export interface MenuOption<T> {
+  id: string;
+  value: T;
+  label: string;
+}
+
+/** A group of options of a setting: its label, and its options. */
+export interface MenuGroup<T> {
+  label: string;
+  options: readonly MenuOption<T>[];
+}
+
+/** The option of each speed in the Speed submenu: "1×", "1.25×". */
+export const SPEED_OPTIONS: readonly (MenuOption<Speed> & { id: `speed:${Speed}` })[] = SPEEDS.map((speed) => ({
+  id: `speed:${speed}`,
+  value: speed,
+  label: `${speed}×`,
+}));
+
+/** A row of the settings menu: the label of its row and of its panel, the panel that holds it, and
+ * the setting that it shows (none for the Advanced row). */
+interface MenuRow {
+  label: string;
+  panel: "main" | "advanced";
+  setting?: SettingName;
+}
+
+/** The rows of the settings menu, in the order of each panel: the main panel has the rows that a
+ * viewer uses, and the Advanced panel has the others (#1245). A row with a setting shows the
+ * value of the setting, and opens its submenu (or, for the narrator, its dialog). */
+export const MENU_ROWS = {
+  captions: { label: "Captions", panel: "main", setting: "captions" },
+  narrator: { label: "Narrator", panel: "main", setting: "narrator" },
+  speed: { label: "Speed", panel: "main", setting: "speed" },
+  advanced: { label: "Advanced", panel: "main" },
+  words: { label: "Spoken word", panel: "advanced", setting: "captionWords" },
+  position: { label: "Caption position", panel: "advanced", setting: "captionPosition" },
+  colors: { label: "Caption colours", panel: "advanced", setting: "captionColors" },
+  pauses: { label: "Pauses", panel: "advanced", setting: "pauses" },
+  mix: { label: "Music", panel: "advanced", setting: "mix" },
+  mode: { label: "Appearance", panel: "advanced", setting: "mode" },
+} as const satisfies Record<string, MenuRow>;
+
+/** The id of a row of the settings menu. */
+export type MenuRowId = keyof typeof MENU_ROWS;
+
+/** The options of each setting that the menu shows as radio items: the captions have two groups
+ * (Show and Size), and each other setting has one, labelled as its row. */
+export const MENU_OPTIONS = {
+  captions: [
+    {
+      label: "Show",
+      options: [
+        { id: "show:off", value: false, label: "Off" },
+        { id: "show:on", value: true, label: "On" },
+      ],
+    },
+    {
+      label: "Size",
+      options: [
+        { id: "size:small", value: "small", label: "Small" },
+        { id: "size:medium", value: "medium", label: "Medium" },
+        { id: "size:large", value: "large", label: "Large" },
+      ],
+    },
+  ],
+  position: [
+    {
+      label: MENU_ROWS.position.label,
+      options: [
+        { id: "position:bottom", value: "bottom", label: "Bottom" },
+        { id: "position:top", value: "top", label: "Top" },
+      ],
+    },
+  ],
+  colors: [
+    {
+      label: MENU_ROWS.colors.label,
+      options: [
+        { id: "colors:white-on-dark", value: "white-on-dark", label: "White on dark" },
+        { id: "colors:yellow-on-dark", value: "yellow-on-dark", label: "Yellow on dark" },
+      ],
+    },
+  ],
+  words: [
+    {
+      label: MENU_ROWS.words.label,
+      options: [
+        { id: "words:off", value: false, label: "Off" },
+        { id: "words:on", value: true, label: "On" },
+      ],
+    },
+  ],
+  speed: [{ label: MENU_ROWS.speed.label, options: SPEED_OPTIONS }],
+  mode: [
+    {
+      label: MENU_ROWS.mode.label,
+      options: [
+        { id: "mode:light", value: "light", label: "Light" },
+        { id: "mode:dark", value: "dark", label: "Dark" },
+      ],
+    },
+  ],
+} as const satisfies {
+  captions: readonly [MenuGroup<boolean>, MenuGroup<CaptionSize>];
+  position: readonly [MenuGroup<CaptionPosition>];
+  colors: readonly [MenuGroup<CaptionColors>];
+  words: readonly [MenuGroup<boolean>];
+  speed: readonly [MenuGroup<Speed>];
+  mode: readonly [MenuGroup<Mode>];
+};
 
 /** The video's value of each setting: the field of `theme`, else the default of the setting (the
  * speed and the mix, and each setting before the build loads the video). The mode's is `scheme`,

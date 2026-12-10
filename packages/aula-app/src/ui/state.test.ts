@@ -4,8 +4,7 @@ import { expect, test } from "vitest";
 
 import type { Voice } from "@beff/aula-core";
 
-import type { Speed } from "../parsers.ts";
-import { type Choice, VIDEO, type VideoTheme, viewer } from "../settings.ts";
+import { type Choice, type Speed, VIDEO, type VideoTheme, viewer } from "../settings.ts";
 import {
   AWAKE_MS,
   banner,

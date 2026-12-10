@@ -3,6 +3,8 @@
 // (src/settings.ts). Each shape is an object, so a later version can add a field without a new
 // key; a parser ignores the fields that it does not know.
 
+import type { Theme } from "@beff/aula-core";
+
 import parse from "../generated/parser.js";
 
 /** The narrator setting: "Use recommended", or a picked voice by its id (`{ _tag: "picked",
@@ -10,17 +12,17 @@ import parse from "../generated/parser.js";
  * (src/settings.ts). */
 export type NarratorSetting = { _tag: "recommended" } | { _tag: "picked"; narrator: string };
 
-/** The size of the captions. */
-export type CaptionSize = "small" | "medium" | "large";
+/** The size of the captions: a value of the captions of a theme. */
+export type CaptionSize = Theme["captions"]["size"];
 
 /** The kept captions: shown or not, and their size. */
 export interface KeptCaptions {
-  on: boolean;
+  on: Theme["captions"]["on"];
   size: CaptionSize;
 }
 
 /** The place of the captions on the picture (#1159). */
-export type CaptionPosition = "bottom" | "top";
+export type CaptionPosition = Theme["captions"]["position"];
 
 /** The kept place of the captions. */
 export interface KeptCaptionPosition {
@@ -28,7 +30,7 @@ export interface KeptCaptionPosition {
 }
 
 /** The colours of the captions (#1159): a preset of the colour of the text and of the box. */
-export type CaptionColors = "white-on-dark" | "yellow-on-dark";
+export type CaptionColors = Theme["captions"]["colors"];
 
 /** The kept colours of the captions. */
 export interface KeptCaptionColors {
@@ -40,13 +42,9 @@ export interface KeptCaptionWords {
   on: boolean;
 }
 
-/** A speed of the player (#1151): the video plays this many times faster, with the pitch of the
- * voice kept. */
-export type Speed = 1 | 1.25 | 1.5 | 1.75 | 2;
-
-/** The kept speed. */
+/** The kept speed: a speed of the player (`SPEEDS` of src/settings.ts). */
 export interface KeptSpeed {
-  speed: Speed;
+  speed: number;
 }
 
 /** The kept pauses of the narration (#1115), in seconds: as the fields of `theme.narration`. */

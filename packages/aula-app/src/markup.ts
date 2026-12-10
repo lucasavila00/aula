@@ -18,13 +18,131 @@
 // menu open (the versions of aula and aula-voice, and the commit: #1203), and the "Next" button at
 // the end of a video. The row of buttons ends with the aula link (#1253), before full screen, and
 // the Info dialog starts with a "Made with aula" line with the same link.
+//
+// The settings menu is made from the tables of settings.ts (#1268): a row of MENU_ROWS is one row
+// of a panel (or the dialog of the voices), and the groups of MENU_OPTIONS are the radio items of
+// its submenu. A new speed, or a new size of the captions, is one edit in that file.
 
-/** Where the aula link of the bar and of the Info dialog goes: the repository, for now. */
 import { playlistHtml, titleBlockHtml } from "@beff/aula-video";
 
+import { MENU_OPTIONS, MENU_ROWS, type MenuGroup } from "./settings.ts";
+
+/** Where the aula link of the bar and of the Info dialog goes: the repository, for now. */
 export const AULA_URL = "https://github.com/lucasavila00/aula";
 /** The name and the tooltip of the aula link of the bar. */
 export const AULA_LINK_NAME = "Made with aula. How to make a video like this (GitHub, opens in a new tab)";
+
+/** A row of the settings menu, or an option panel of it. */
+type Row = keyof typeof MENU_ROWS;
+/** A row whose submenu is a group of options. */
+type OptionsRow = keyof typeof MENU_OPTIONS;
+
+const CHEVRON = `<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>`;
+const CHEVRON_BACK = `<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>`;
+
+/** True when `id` is a row of the menu. */
+const isRow = (id: string): id is Row => id in MENU_ROWS;
+
+/** The rows of the panel `panel`, in the order of the menu. */
+const rowsIn = (panel: "main" | "advanced"): Row[] =>
+  Object.keys(MENU_ROWS)
+    .filter(isRow)
+    .filter((row) => MENU_ROWS[row].panel === panel);
+
+/** The row of the settings `row`: its label, and the submenu (or, for the narrator, the dialog)
+ * that it opens. */
+const row = (id: Row): string => {
+  const { label } = MENU_ROWS[id];
+  const dialog = id === "narrator";
+  return `<button type="button" role="menuitem" aria-haspopup="${dialog ? "dialog" : "menu"}" tabindex="-1" data-open="${id}" data-item="${id}"${dialog ? " hidden" : ""}>
+                  <span class="name">${label}</span><span class="value"></span>${CHEVRON}
+                </button>`;
+};
+
+/** The Back row of the submenu `id`. */
+const back = (id: Row): string =>
+  `<button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:${id}" aria-label="Back: ${MENU_ROWS[id].label}">${CHEVRON_BACK}${MENU_ROWS[id].label}</button>`;
+
+/** The "Use the video's value" row of the submenu `id`: render.ts writes its text. */
+const reset = (id: Row): string =>
+  `<button type="button" role="menuitem" tabindex="-1" data-item="reset:${id}"></button>`;
+
+/** The radio items of a group of options; `heading` shows its label above them. */
+const group = (options: MenuGroup<unknown>, heading: boolean): string =>
+  `<div role="group" aria-label="${options.label}">
+                  ${heading ? `<span class="settings-group" aria-hidden="true">${options.label}</span>` : ""}
+                  ${options.options
+                    .map(
+                      (option) =>
+                        `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="${option.id}">${option.label}</button>`,
+                    )
+                    .join("\n                  ")}
+                </div>`;
+
+/** The submenu of the row `id`: Back, the reset, and its groups of options. */
+const optionsPanel = (id: OptionsRow): string => {
+  const groups = MENU_OPTIONS[id];
+  return `<div class="panel" data-panel="${id}" hidden>
+                ${back(id)}
+                ${reset(id)}
+                ${groups.map((options) => group(options, groups.length > 1)).join("\n                ")}
+              </div>`;
+};
+
+/** The submenu of the pauses: a field for each pause, in seconds. */
+const pausesPanel = `<div class="panel" data-panel="pauses" hidden>
+                ${back("pauses")}
+                ${reset("pauses")}
+                <div role="group" aria-label="${MENU_ROWS.pauses.label}">
+                  <label class="field"><span class="name">Between paragraphs (s)</span><input type="number" tabindex="-1" data-item="pause:paragraph" min="0" step="0.1" /></label>
+                  <label class="field"><span class="name">Between sentences (s)</span><input type="number" tabindex="-1" data-item="pause:sentence" min="0" step="0.1" /></label>
+                </div>
+              </div>`;
+
+/** The submenu of the music: the level, the duck of each instrument and the times of the duck. */
+const mixPanel = `<div class="panel" data-panel="mix" hidden>
+                ${back("mix")}
+                ${reset("mix")}
+                <div role="group" aria-label="Level">
+                  <label class="field"><span class="name">Level (dB)</span><input type="number" tabindex="-1" data-item="mix:level" step="0.1" /></label>
+                </div>
+                <div role="group" aria-label="Duck under speech">
+                  <span class="settings-group" aria-hidden="true">Duck under speech</span>
+                  <label class="field"><span class="name">Pulse (dB)</span><input type="number" tabindex="-1" data-item="mix:pulse" step="0.1" /></label>
+                  <label class="field"><span class="name">Piano (dB)</span><input type="number" tabindex="-1" data-item="mix:piano" step="0.1" /></label>
+                  <label class="field"><span class="name">Pad (dB)</span><input type="number" tabindex="-1" data-item="mix:pad" step="0.1" /></label>
+                  <label class="field"><span class="name">Bass (dB)</span><input type="number" tabindex="-1" data-item="mix:bass" step="0.1" /></label>
+                  <label class="field"><span class="name">Title card (dB)</span><input type="number" tabindex="-1" data-item="mix:card" step="0.1" /></label>
+                </div>
+                <div role="group" aria-label="Duck times">
+                  <span class="settings-group" aria-hidden="true">Duck times</span>
+                  <label class="field"><span class="name">Hold (s)</span><input type="number" tabindex="-1" data-item="mix:hold" min="0" step="0.1" /></label>
+                  <label class="field"><span class="name">Lead (s)</span><input type="number" tabindex="-1" data-item="mix:lead" min="0" step="0.1" /></label>
+                  <label class="field"><span class="name">Release delay (s)</span><input type="number" tabindex="-1" data-item="mix:delay" min="0" step="0.1" /></label>
+                  <label class="field"><span class="name">Release (s)</span><input type="number" tabindex="-1" data-item="mix:release" min="0" step="0.1" /></label>
+                </div>
+              </div>`;
+
+/** True when `id` is the row of an option panel. */
+const isOptionsRow = (id: string): id is OptionsRow => id in MENU_OPTIONS;
+
+/** The settings menu: the main panel (with Info last), the Advanced panel, and the submenu of each
+ * row. */
+const MENU = `<div class="settings-menu" id="settings-menu" role="menu" aria-label="Settings">
+              <div class="panel" data-panel="main">
+                ${rowsIn("main").map(row).join("\n                ")}
+                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-item="info">
+                  <span class="name">Info</span>
+                </button>
+              </div>
+              <div class="panel" data-panel="advanced" hidden>
+                ${back("advanced")}
+                ${rowsIn("advanced").map(row).join("\n                ")}
+              </div>
+              ${Object.keys(MENU_OPTIONS).filter(isOptionsRow).map(optionsPanel).join("\n              ")}
+              ${pausesPanel}
+              ${mixPanel}
+            </div>`;
 
 export const MARKUP = `
     <main data-build="idle" data-playback="idle">
@@ -87,134 +205,7 @@ export const MARKUP = `
                 <path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
               </svg>
             </button>
-            <div class="settings-menu" id="settings-menu" role="menu" aria-label="Settings">
-              <div class="panel" data-panel="main">
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions" data-item="captions">
-                  <span class="name">Captions</span><span class="value">Auto · On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-open="narrator" data-item="narrator" hidden>
-                  <span class="name">Narrator</span><span class="value"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="speed" data-item="speed">
-                  <span class="name">Speed</span><span class="value">Auto · 1×</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="advanced" data-item="advanced">
-                  <span class="name">Advanced</span><span class="value"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-item="info">
-                  <span class="name">Info</span>
-                </button>
-              </div>
-              <div class="panel" data-panel="advanced" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:advanced" aria-label="Back: Advanced"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Advanced</button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="words" data-item="words">
-                  <span class="name">Spoken word</span><span class="value">Auto · Off</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="position" data-item="position">
-                  <span class="name">Caption position</span><span class="value">Auto · Bottom</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="colors" data-item="colors">
-                  <span class="name">Caption colours</span><span class="value">Auto · White on dark</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="pauses" data-item="pauses">
-                  <span class="name">Pauses</span><span class="value">Auto · 2 s · 1 s</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="mix" data-item="mix">
-                  <span class="name">Music</span><span class="value">Auto · Level -12.6 dB</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="mode" data-item="mode">
-                  <span class="name">Appearance</span><span class="value">Auto · Light</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-              </div>
-              <div class="panel" data-panel="mode" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:mode" aria-label="Back: Appearance"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Appearance</button>
-                <button type="button" role="menuitem" tabindex="-1" data-item="reset:mode">Use the browser's mode (Light)</button>
-                <div role="group" aria-label="Appearance">
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="mode:light">Light</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="mode:dark">Dark</button>
-                </div>
-              </div>
-              <div class="panel" data-panel="captions" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:captions" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
-                <button type="button" role="menuitem" tabindex="-1" data-item="reset:captions">Use the video's value (On · Medium)</button>
-                <div role="group" aria-label="Show">
-                  <span class="settings-group" aria-hidden="true">Show</span>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="show:off">Off</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="show:on">On</button>
-                </div>
-                <div role="group" aria-label="Size">
-                  <span class="settings-group" aria-hidden="true">Size</span>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:small">Small</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="size:medium">Medium</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:large">Large</button>
-                </div>
-              </div>
-              <div class="panel" data-panel="position" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:position" aria-label="Back: Caption position"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Caption position</button>
-                <button type="button" role="menuitem" tabindex="-1" data-item="reset:position">Use the video's value (Bottom)</button>
-                <div role="group" aria-label="Caption position">
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="position:bottom">Bottom</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="position:top">Top</button>
-                </div>
-              </div>
-              <div class="panel" data-panel="colors" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:colors" aria-label="Back: Caption colours"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Caption colours</button>
-                <button type="button" role="menuitem" tabindex="-1" data-item="reset:colors">Use the video's value (White on dark)</button>
-                <div role="group" aria-label="Caption colours">
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="colors:white-on-dark">White on dark</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="colors:yellow-on-dark">Yellow on dark</button>
-                </div>
-              </div>
-              <div class="panel" data-panel="words" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:words" aria-label="Back: Spoken word"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Spoken word</button>
-                <button type="button" role="menuitem" tabindex="-1" data-item="reset:words">Use the video's value (Off)</button>
-                <div role="group" aria-label="Spoken word">
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="words:off">Off</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="words:on">On</button>
-                </div>
-              </div>
-              <div class="panel" data-panel="speed" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:speed" aria-label="Back: Speed"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Speed</button>
-                <button type="button" role="menuitem" tabindex="-1" data-item="reset:speed">Use the video's value (1×)</button>
-                <div role="group" aria-label="Speed">
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="speed:1">1×</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="speed:1.25">1.25×</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="speed:1.5">1.5×</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="speed:1.75">1.75×</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="speed:2">2×</button>
-                </div>
-              </div>
-              <div class="panel" data-panel="pauses" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:pauses" aria-label="Back: Pauses"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Pauses</button>
-                <button type="button" role="menuitem" tabindex="-1" data-item="reset:pauses">Use the video's value (2 s · 1 s)</button>
-                <div role="group" aria-label="Pauses">
-                  <label class="field"><span class="name">Between paragraphs (s)</span><input type="number" tabindex="-1" data-item="pause:paragraph" min="0" step="0.1" /></label>
-                  <label class="field"><span class="name">Between sentences (s)</span><input type="number" tabindex="-1" data-item="pause:sentence" min="0" step="0.1" /></label>
-                </div>
-              </div>
-              <div class="panel" data-panel="mix" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:mix" aria-label="Back: Music"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Music</button>
-                <button type="button" role="menuitem" tabindex="-1" data-item="reset:mix">Use the video's value (Level -12.6 dB)</button>
-                <div role="group" aria-label="Level">
-                  <label class="field"><span class="name">Level (dB)</span><input type="number" tabindex="-1" data-item="mix:level" step="0.1" /></label>
-                </div>
-                <div role="group" aria-label="Duck under speech">
-                  <span class="settings-group" aria-hidden="true">Duck under speech</span>
-                  <label class="field"><span class="name">Pulse (dB)</span><input type="number" tabindex="-1" data-item="mix:pulse" step="0.1" /></label>
-                  <label class="field"><span class="name">Piano (dB)</span><input type="number" tabindex="-1" data-item="mix:piano" step="0.1" /></label>
-                  <label class="field"><span class="name">Pad (dB)</span><input type="number" tabindex="-1" data-item="mix:pad" step="0.1" /></label>
-                  <label class="field"><span class="name">Bass (dB)</span><input type="number" tabindex="-1" data-item="mix:bass" step="0.1" /></label>
-                  <label class="field"><span class="name">Title card (dB)</span><input type="number" tabindex="-1" data-item="mix:card" step="0.1" /></label>
-                </div>
-                <div role="group" aria-label="Duck times">
-                  <span class="settings-group" aria-hidden="true">Duck times</span>
-                  <label class="field"><span class="name">Hold (s)</span><input type="number" tabindex="-1" data-item="mix:hold" min="0" step="0.1" /></label>
-                  <label class="field"><span class="name">Lead (s)</span><input type="number" tabindex="-1" data-item="mix:lead" min="0" step="0.1" /></label>
-                  <label class="field"><span class="name">Release delay (s)</span><input type="number" tabindex="-1" data-item="mix:delay" min="0" step="0.1" /></label>
-                  <label class="field"><span class="name">Release (s)</span><input type="number" tabindex="-1" data-item="mix:release" min="0" step="0.1" /></label>
-                </div>
-              </div>
-            </div>
+            ${MENU}
             <a class="aula-link" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${AULA_LINK_NAME}" title="${AULA_LINK_NAME}">
               <span>aula</span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
