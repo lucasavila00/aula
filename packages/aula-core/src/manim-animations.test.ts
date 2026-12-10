@@ -511,3 +511,14 @@ test("FadeTransformPieces follows its rate function, as Manim CE 0.22.1 does (#4
     ),
   ).toEqual([]);
 });
+
+test("Create and Uncreate half way keep Manim's curve of no length at the curve start", () => {
+  // Manim's pointwise_become_partial keeps the curves from floor(a·n) to floor(b·n): a square
+  // half drawn has three curves, the third one a point at the corner (-1, -1).
+  for (const make of [m.Create, m.Uncreate]) {
+    const trace = renderScene((s) => s.play(make(m.Square({ sideLength: 2 })), { runTime: 1 })).trace;
+    const half = trace[29]?.[0]?.points ?? [];
+    expect(half).toHaveLength(12);
+    for (const p of half.slice(8)) expect(p).toEqual([-1, -1]);
+  }
+});
