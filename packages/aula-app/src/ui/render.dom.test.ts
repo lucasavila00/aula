@@ -428,19 +428,72 @@ test("the center buttons work once a video is chosen; the full screen button sho
   expect(dom.fullscreen.hidden).toBe(false);
 });
 
-test("the head of a panel says if its list shows, and the panel folds", () => {
+test("the side column has the panels Transcript, Chapters and Videos, in this order; the head of a panel says if its list shows, and the panel folds", () => {
+  const order = [...document.querySelectorAll<HTMLElement>(".side > .panel")].map((one) => one.dataset["list"]);
+  expect(order).toEqual(["transcript", "chapters", "videos"]);
   const writes = new Writes();
   const head = (list: "chapters" | "transcript" | "videos") => dom.lists.get(list);
   render(dom, start(), writes);
+  expect(head("transcript")?.toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(head("transcript")?.panel.getAttribute("data-open")).toBe("true");
   expect(head("chapters")?.toggle.getAttribute("aria-expanded")).toBe("true");
   expect(head("chapters")?.panel.getAttribute("data-open")).toBe("true");
-  expect(head("transcript")?.panel.getAttribute("data-open")).toBe("false");
   expect(head("videos")?.toggle.getAttribute("aria-expanded")).toBe("false");
   expect(head("videos")?.panel.getAttribute("data-open")).toBe("false");
-  render(dom, state({ panels: { chapters: false, transcript: true, videos: true } }), writes);
+  render(dom, state({ panels: { transcript: false, chapters: false, videos: true } }), writes);
+  expect(head("transcript")?.toggle.getAttribute("aria-expanded")).toBe("false");
   expect(head("chapters")?.panel.getAttribute("data-open")).toBe("false");
-  expect(head("transcript")?.toggle.getAttribute("aria-expanded")).toBe("true");
   expect(head("videos")?.toggle.getAttribute("aria-expanded")).toBe("true");
+});
+
+test("the context menu shows at its point, and the Info dialog opens and closes with the state", () => {
+  const writes = new Writes();
+  render(dom, start(), writes);
+  expect(dom.context.hidden).toBe(true);
+  expect(dom.info.open).toBe(false);
+  render(dom, state({ context: { x: 40, y: 30 } }), writes);
+  expect(dom.context.hidden).toBe(false);
+  expect(dom.context.style.getPropertyValue("--aula-context-x")).toBe("40px");
+  expect(dom.context.style.getPropertyValue("--aula-context-y")).toBe("30px");
+  expect(dom.contextInfo.textContent).toBe("Info");
+  render(dom, state({ info: true }), writes);
+  expect(dom.context.hidden).toBe(true);
+  expect(dom.info.open).toBe(true);
+  render(dom, start(), writes);
+  expect(dom.info.open).toBe(false);
+});
+
+test("a right-click on the player opens its context menu in place of the browser's, at its point; Info, Escape, Close and the browser's close of the dialog are events", () => {
+  const events: UiEvent[] = [];
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 7,
+  );
+  const box = dom.player.getBoundingClientRect();
+  const right = new MouseEvent("contextmenu", {
+    bubbles: true,
+    cancelable: true,
+    clientX: box.left + 40,
+    clientY: box.top + 30,
+  });
+  dom.stage.dispatchEvent(right);
+  expect(right.defaultPrevented).toBe(true);
+  // In a dialog the menu is the browser's.
+  const inDialog = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  dom.info.querySelector(".build-tag")?.dispatchEvent(inDialog);
+  expect(inDialog.defaultPrevented).toBe(false);
+  dom.contextInfo.click();
+  dom.context.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  dom.info.querySelector<HTMLElement>(".info-close")?.click();
+  dom.info.dispatchEvent(new Event("close"));
+  expect(events.filter((event) => event.type !== "outside click")).toEqual([
+    { type: "context menu", x: 40, y: 30 },
+    { type: "info click" },
+    { type: "context closed" },
+    { type: "info closed" },
+    { type: "info closed" },
+  ]);
 });
 
 /** A pointer event `type` of the kind `pointerType`. */

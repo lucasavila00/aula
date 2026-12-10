@@ -64,6 +64,11 @@ export interface UiDom {
   /** The dialog of the voices, and its list of voices. */
   dialog: HTMLDialogElement;
   voiceList: HTMLElement;
+  /** The Info dialog (#1203). */
+  info: HTMLDialogElement;
+  /** The player's own context menu, and its one item: "Info". */
+  context: HTMLElement;
+  contextInfo: HTMLButtonElement;
   /** The banner of a picked voice that is not the voice that the video recommends (#1038). */
   banner: { box: HTMLElement; text: HTMLElement; use: HTMLButtonElement; keep: HTMLButtonElement };
   /** The toast of a voice that did not load, and the "Cancel" of the load of a voice. */
@@ -100,6 +105,7 @@ export function uiDom(root: ParentNode): UiDom {
   const panels: Panel[] = ["main", "captions", "words", "speed", "pauses", "mix"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
+  const context = find(player, ".context-menu", HTMLElement);
   return {
     player,
     stage: find(player, ".stage", HTMLElement),
@@ -121,6 +127,9 @@ export function uiDom(root: ParentNode): UiDom {
     captionLine: find(player, ".stage .caption", HTMLElement),
     dialog,
     voiceList: find(dialog, ".voices-list", HTMLElement),
+    info: find(player, "dialog.info", HTMLDialogElement),
+    context,
+    contextInfo: find(context, "[role=menuitem]", HTMLButtonElement),
     banner: {
       box,
       text: find(box, ".recommend-text", HTMLElement),
@@ -345,6 +354,14 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   // The dialog is modal: the rest of the page is inert while it shows.
   if (state.dialog && !dom.dialog.open) dom.dialog.showModal();
   if (!state.dialog && dom.dialog.open) dom.dialog.close();
+  if (state.info && !dom.info.open) dom.info.showModal();
+  if (!state.info && dom.info.open) dom.info.close();
+  // The context menu at the point of the click; app.css keeps it in the player.
+  writes.hidden(dom.context, state.context === null);
+  if (state.context !== null) {
+    writes.style(dom.context, "--aula-context-x", `${String(state.context.x)}px`);
+    writes.style(dom.context, "--aula-context-y", `${String(state.context.y)}px`);
+  }
   paintBanner(writes, dom.banner, banner(state));
   writes.text(dom.toast, state.toast?.text ?? "");
   paintControls(dom, state, writes);
@@ -470,6 +487,30 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
   // Escape: the browser closes the dialog.
   dom.dialog.addEventListener("close", () => {
     send({ type: "dialog closed" });
+  });
+  // A right-click or a long press on the player opens its own context menu in place of the
+  // browser's; in a dialog it is the browser's (to copy a text or a link).
+  dom.player.addEventListener("contextmenu", (event) => {
+    if (event.target instanceof Element && event.target.closest("dialog") !== null) return;
+    event.preventDefault();
+    const box = dom.player.getBoundingClientRect();
+    send({ type: "context menu", x: event.clientX - box.left, y: event.clientY - box.top });
+  });
+  dom.contextInfo.addEventListener("click", () => {
+    send({ type: "info click" });
+  });
+  dom.context.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    send({ type: "context closed" });
+  });
+  // "Close" or a click on the backdrop closes the Info dialog; Escape: the browser closes it.
+  dom.info.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (event.target === dom.info || button?.classList.contains("info-close") === true) send({ type: "info closed" });
+  });
+  dom.info.addEventListener("close", () => {
+    send({ type: "info closed" });
   });
   dom.banner.use.addEventListener("click", () => {
     send({ type: "use recommended click" });

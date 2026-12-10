@@ -1,5 +1,6 @@
-// The page (#1039): the header, the player's controls and pictures, the "Next" button at the end of
-// a video, the title block, the errors, and the panels of the chapters and of the videos (each
+// The page (#1039): the player's controls and pictures, the "Next" button at the end of a video,
+// the title of the site, the title block, the errors, and the panels of the transcript, of the
+// chapters and of the videos (each
 // video one time, numbered, under the heading of its section, the chosen one marked). markup.ts
 // holds the markup, and app.css lays it out for each width. The UI state (src/ui/) shows or hides
 // the controls over the picture.
@@ -16,7 +17,7 @@ import { readyEnd, type Span, type Subtitle, type TimelineChapter, type Video } 
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
-import type { Clip, Moment, Player, View } from "./player.ts";
+import type { Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
@@ -77,9 +78,12 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number)
   return "Not made yet";
 }
 
-/** The "playing" mark of the chosen video: three bars. */
-const PLAYING_ICON =
-  '<svg class="playing" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3v8H2zM6.5 2h3v12h-3zM11 8h3v6h-3z" /></svg>';
+/** True when the caption block `b` is the block `old`: the same times, text and word starts. */
+const sameBlock = (b: Subtitle, old: Subtitle | undefined): boolean =>
+  b.start === old?.start &&
+  b.end === old.end &&
+  b.text === old.text &&
+  b.words.every((w, j) => w.start === old.words[j]?.start);
 
 /** The kind of the input of `event`: a pen is a mouse. */
 const isTouch = (event: PointerEvent): boolean => event.pointerType === "touch";
@@ -132,8 +136,9 @@ export class Page implements View {
   readonly fullscreen: HTMLButtonElement;
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
-  /** The list of the Transcript panel: a row for each caption block of the drawn chapters. */
-  readonly transcriptList: HTMLElement;
+  /** The text of the Transcript panel, in a box with its own scroll: for each drawn chapter, its
+   * heading and its caption blocks (#1202). */
+  readonly transcriptText: HTMLElement;
   readonly nextButton: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the voices: the player's setting of the voice
@@ -146,7 +151,7 @@ export class Page implements View {
   /** The title of the chosen video, and its sections and its place in the list. */
   readonly videoTitle: HTMLElement;
   readonly videoMeta: HTMLElement;
-  /** The side column, with the panels of the chapters and of the videos. */
+  /** The side column, with the title block and the panels. */
   readonly side: HTMLElement;
   readonly videoPanel: HTMLElement;
   /** The chapters of the video, for the label of the seek bar. */
@@ -163,13 +168,17 @@ export class Page implements View {
   /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
    * the voice setting and its dialog, the banner and the toast. */
   private readonly ui: Ui;
-  /** The voice that speaks the video, in the build tag. */
+  /** The title of the site: it heads the Videos panel in the narrow and medium layouts. */
+  private site = "";
+  /** The voice that speaks the video, in the build tag of the Info dialog. */
   private voiceTag: HTMLElement | null = null;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
-  /** The caption blocks of the transcript, in video seconds, and the button of each. */
+  /** The drawn chapters of the transcript, and their caption blocks in video seconds, in order,
+   * and the paragraph of each block. */
+  private transcribed: readonly Transcribed[] = [];
   private blocks: readonly Subtitle[] = [];
-  private blockButtons: HTMLButtonElement[] = [];
+  private blockRows: HTMLElement[] = [];
   /** The span of each word of each block of the transcript (#1198). */
   private blockWords: HTMLSpanElement[][] = [];
   /** The block at the position on the last frame, or -1, and its word at the position, or -1. */
@@ -253,14 +262,14 @@ export class Page implements View {
     return playback === "playing" || playback === "starting";
   }
 
-  /** Names the voice that speaks the video in the build tag. */
+  /** Names the voice that speaks the video in the build tag of the Info dialog. */
   playingVoice(voice: Voice): void {
     if (!this.voiceTag) {
-      const footer = this.main.querySelector(".build-tag");
-      if (!(footer instanceof HTMLElement)) return;
+      const tag = this.main.querySelector(".build-tag");
+      if (!(tag instanceof HTMLElement)) return;
       this.voiceTag = this.document.createElement("span");
       this.voiceTag.className = "playing-voice";
-      footer.append(" · ", this.voiceTag);
+      tag.append(" · ", this.voiceTag);
     }
     const text = `voice ${voice}`;
     if (this.voiceTag.textContent !== text) this.voiceTag.textContent = text;
@@ -289,7 +298,7 @@ export class Page implements View {
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.alert = find(this.main, ".error", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
-    this.transcriptList = find(this.main, ".transcript", HTMLElement);
+    this.transcriptText = find(this.main, ".transcript", HTMLElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.menu = find(this.box, ".settings-menu", HTMLElement);
@@ -582,48 +591,60 @@ export class Page implements View {
     this.ticks.replaceChildren(...marks);
   }
 
-  /** The rows of the transcript: one for each caption block, in order, with its start and its
-   * text, a span for each word. A click on a word gives its start, and a click on the rest of a
-   * row the start of the block. The same blocks keep their rows. */
-  transcript(blocks: readonly Subtitle[]): void {
+  /** The text of the transcript: for each drawn chapter, its title as a heading, then a paragraph
+   * for each of its caption blocks, which starts with the start of the block as a button, then the
+   * text of the block, a span for each word. A click on a word gives its start, and a click on the
+   * start the start of the block. The same chapters and blocks keep their text. */
+  transcript(chapters: readonly Transcribed[]): void {
     const same =
-      blocks.length === this.blocks.length &&
-      blocks.every((b, i) => {
-        const old = this.blocks[i];
+      chapters.length === this.transcribed.length &&
+      chapters.every((chapter, i) => {
+        const old = this.transcribed[i];
         return (
-          b.start === old?.start &&
-          b.end === old.end &&
-          b.text === old.text &&
-          b.words.every((w, j) => w.start === old.words[j]?.start)
+          chapter.title === old?.title &&
+          chapter.blocks.length === old.blocks.length &&
+          chapter.blocks.every((b, j) => sameBlock(b, old.blocks[j]))
         );
       });
     if (same) return;
-    this.blocks = blocks;
+    this.transcribed = chapters;
+    this.blocks = chapters.flatMap((chapter) => chapter.blocks);
     this.block = -1;
     this.word = -1;
     this.blockWords = [];
-    this.blockButtons = blocks.map((block) => {
-      const button = this.document.createElement("button");
-      button.className = "row";
-      const text = this.span("text", "");
-      const words = this.words(block, text, " ");
-      this.blockWords.push(words);
-      button.append(this.span("lead", clock(block.start)), text);
-      button.setAttribute("aria-label", `${clock(block.start)} ${block.text.replaceAll("\n", " ")}`);
-      button.addEventListener("click", (event) => {
-        const word = event.target instanceof Element ? event.target.closest(".word") : null;
-        const at = words.findIndex((one) => one === word);
-        this.onChapter(block.words[at]?.start ?? block.start);
-      });
-      return button;
+    this.blockRows = [];
+    const sections = chapters.map((chapter) => {
+      const section = this.document.createElement("section");
+      const heading = this.document.createElement("h3");
+      heading.textContent = chapter.title;
+      section.append(heading);
+      for (const block of chapter.blocks) {
+        const row = this.document.createElement("p");
+        row.className = "cue";
+        const at = this.document.createElement("button");
+        at.type = "button";
+        at.className = "at";
+        at.textContent = clock(block.start);
+        at.setAttribute("aria-label", `Play from ${clock(block.start)}`);
+        at.addEventListener("click", () => {
+          this.onChapter(block.start);
+        });
+        const text = this.span("text", "");
+        const words = this.words(block, text, " ");
+        text.addEventListener("click", (event) => {
+          const word = event.target instanceof Element ? event.target.closest(".word") : null;
+          const index = words.findIndex((one) => one === word);
+          const start = block.words[index]?.start;
+          if (start !== undefined) this.onChapter(start);
+        });
+        row.append(at, text);
+        section.append(row);
+        this.blockRows.push(row);
+        this.blockWords.push(words);
+      }
+      return section;
     });
-    this.transcriptList.replaceChildren(
-      ...this.blockButtons.map((button) => {
-        const item = this.document.createElement("li");
-        item.append(button);
-        return item;
-      }),
-    );
+    this.transcriptText.replaceChildren(...sections);
   }
 
   /** Puts a span for each word of `block` in `into`, with a space between two words, and
@@ -645,14 +666,14 @@ export class Page implements View {
     const index = this.blocks.findIndex((b) => b.start <= now && now < b.end);
     const word = this.blocks[index]?.words.findLastIndex((w) => w.start <= now) ?? -1;
     if (index === this.block && word === this.word) return;
-    for (const [at, button] of this.blockButtons.entries())
-      this.writes.attribute(button, "aria-current", at === index ? "true" : null);
+    for (const [at, row] of this.blockRows.entries())
+      this.writes.attribute(row, "aria-current", at === index ? "true" : null);
     for (const [at, mark] of (this.blockWords[this.block] ?? []).entries())
       this.writes.attribute(mark, "aria-current", this.block === index && at === word ? "true" : null);
     for (const [at, mark] of (this.blockWords[index] ?? []).entries())
       this.writes.attribute(mark, "aria-current", at === word ? "true" : null);
-    const row = this.blockButtons[index];
-    if (row && index !== this.block) this.reveal(row, this.transcriptList);
+    const row = this.blockRows[index];
+    if (row && index !== this.block) this.reveal(row, this.transcriptText);
     this.block = index;
     this.word = word;
   }
@@ -665,17 +686,23 @@ export class Page implements View {
     return made;
   }
 
-  /** Writes the head of the panel of `list`: its name and `place` ("2 / 7"). */
-  private panelCount(list: HTMLElement, name: string, place: string): void {
+  /** Writes the head of the panel of `list`: its name and `place` ("2 / 7"). The button of the
+   * head (the narrow and medium layouts) can have another name: `toggle`. */
+  private panelCount(list: HTMLElement, name: string, place: string, toggle = name): void {
     const panel = list.closest(".panel");
     if (!panel) return;
-    const text = place === "" ? name : `${name} · ${place}`;
-    for (const head of panel.querySelectorAll<HTMLElement>(".panel-name, .panel-toggle")) this.writes.text(head, text);
+    const text = (named: string): string => (place === "" ? named : `${named} · ${place}`);
+    this.writes.text(find(panel, ".panel-name", HTMLElement), text(name));
+    this.writes.text(find(panel, ".panel-toggle", HTMLElement), text(toggle));
   }
 
-  /** Shows the title of the site in the header. */
+  /** Shows the title of the site: at the top of the side column in the wide layout, and as the
+   * name of the Videos panel in the narrow and medium layouts (#1204). */
   siteTitle(title: string): void {
+    this.site = title;
     this.writes.text(find(this.document, ".site-title", HTMLElement), title);
+    if (this.listed.length > 0) this.paintVideoCount();
+    else this.panelCount(this.videoList(), "Videos", "", title === "" ? "Videos" : title);
   }
 
   /** Shows the chosen video in the title block: "3. Its title", then its sections and "Video 3 of
@@ -954,10 +981,7 @@ export class Page implements View {
       const button = element("button", "row");
       button.dataset["id"] = video.id;
       const lead = element("span", "lead");
-      if (many) {
-        lead.append(this.span("number", `${String(index + 1)}.`));
-        lead.insertAdjacentHTML("beforeend", PLAYING_ICON);
-      }
+      if (many) lead.append(this.span("number", `${String(index + 1)}.`));
       // The name of the row is its number and its title.
       button.setAttribute("aria-label", many ? `${String(index + 1)}. ${video.title}` : video.title);
       const text = this.span("text", "");
@@ -1017,7 +1041,12 @@ export class Page implements View {
   private paintVideoCount(): void {
     const at = this.listed.findIndex((video) => video.id === this.selected);
     const total = String(this.listed.length);
-    this.panelCount(this.videoList(), "Videos", at < 0 ? total : `${String(at + 1)} / ${total}`);
+    this.panelCount(
+      this.videoList(),
+      "Videos",
+      at < 0 ? total : `${String(at + 1)} / ${total}`,
+      this.site === "" ? "Videos" : this.site,
+    );
   }
 
   /** Shows the video `name` as the chosen one: its row in the list is marked, the controls work,

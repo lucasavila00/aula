@@ -71,24 +71,26 @@ async function sceneShape(page: Page): Promise<void> {
   expect(Math.abs(shown.width / shown.height - ratio)).toBeLessThan(0.02);
 }
 
-/** The boxes of the header, the player, the title block and the two panels. */
+/** The boxes of the player, the title block and the three panels. */
 const parts = async (page: Page) => ({
-  header: await box(page.locator(".site-header")),
   player: await box(player(page)),
   title: await box(page.locator(".title-block")),
+  transcript: await box(page.locator(".side .panel[data-list=transcript]")),
   chapters: await box(page.locator(".side .panel[data-list=chapters]")),
   videos: await box(page.locator(".side .panel[data-list=videos]")),
 });
 
-/** Checks the column of the narrow and medium layouts: the header, the player, the title block,
- * Chapters and Videos, from the top, with no horizontal scroll. */
+/** Checks the column of the narrow and medium layouts: the player, the title block, Transcript,
+ * Chapters and Videos, from the top, with no horizontal scroll. No header: the player is at the
+ * top of the page. Transcript starts open, in a box of its own height. */
 async function oneColumn(page: Page): Promise<Awaited<ReturnType<typeof parts>>> {
   const found = await parts(page);
-  expect(found.header.y).toBe(0);
-  expect(found.header.y + found.header.height).toBeLessThanOrEqual(found.player.y);
+  await expect(page.locator(".site-header")).toHaveCount(0);
   expect(found.player.y + found.player.height).toBeLessThanOrEqual(found.title.y);
-  expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.chapters.y);
+  expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.transcript.y);
+  expect(found.transcript.y + found.transcript.height).toBeLessThanOrEqual(found.chapters.y);
   expect(found.chapters.y + found.chapters.height).toBeLessThanOrEqual(found.videos.y);
+  await expect(page.getByRole("region", { name: "Transcript text" })).toBeVisible();
   await sceneShape(page);
   await noScroll(page, "at the start");
   return found;
@@ -145,7 +147,12 @@ async function menus(page: Page, press: (target: Locator) => Promise<void>): Pro
   const menu = page.getByRole("menu", { name: "Settings" });
   await expect(menu).toBeVisible();
   const sheet = await box(menu);
-  for (const row of await menu.getByRole("menuitem").all()) expect(inside(await box(row), sheet)).toBe(true);
+  // With its last row, Info (#1203), the menu can be higher than a picture of a tablet: it
+  // scrolls, and each row shows inside it.
+  for (const row of await menu.getByRole("menuitem").all()) {
+    await row.scrollIntoViewIfNeeded();
+    expect(inside(await box(row), sheet)).toBe(true);
+  }
   await noScroll(page, "with the menu open");
   await press(menu.getByRole("menuitem", { name: /^Narrator/ }));
   const dialog = page.getByRole("dialog", { name: "Narrator" });
@@ -180,17 +187,21 @@ test.describe("on a phone, 360 × 740, with touch", () => {
 
     await test.step("one column, edge to edge; the player sticks to the top", async () => {
       const found = await oneColumn(page);
-      expect(found.player).toMatchObject({ x: 0, width: 360 });
-      // The open Videos panel makes the page long enough to scroll the player past the top.
-      const videos = page.getByRole("button", { name: /^Videos/ });
+      expect(found.player).toMatchObject({ x: 0, y: 0, width: 360 });
+      // The title of the site names the Videos panel (its head is the button that folds it). The
+      // open panel makes the page long enough to scroll the player past the top.
+      const videos = page.locator("nav.panel .panel-toggle");
+      await expect(videos).toHaveText(/^Aula examples · /);
       await tap(videos);
       await expect(videos).toHaveAttribute("aria-expanded", "true");
       await page.evaluate(() => window.scrollTo(0, 400));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
       await expect.poll(async () => (await box(player(page))).y).toBe(0);
-      await page.evaluate(() => window.scrollTo(0, 0));
       await tap(videos);
       await expect(videos).toHaveAttribute("aria-expanded", "false");
+      // The head of Videos is under the transcript: the tap scrolls to it. Back to the top.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     });
 
     await test.step("the controls are over the picture, 44 px or more; mute and the volume slider hide", async () => {
@@ -208,7 +219,7 @@ test.describe("on a phone, 360 × 740, with touch", () => {
 
     // Only Chromium can set the safe areas of a page (DevTools).
     if (browserName === "chromium")
-      await test.step("the safe areas: the header, the bar and the lists keep out of them", async () => {
+      await test.step("the safe areas: the bar and the lists keep out of them", async () => {
         const cdp = await page.context().newCDPSession(page);
         const insets = { top: 0, left: 24, right: 32, bottom: 0 };
         await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
@@ -216,7 +227,7 @@ test.describe("on a phone, 360 × 740, with touch", () => {
           const found = await box(page.locator(selector).first());
           return { left: found.x, right: found.x + found.width };
         };
-        await expect.poll(async () => (await edges(".site-title")).left).toBeGreaterThanOrEqual(insets.left);
+        await expect.poll(async () => (await edges(".video-title")).left).toBeGreaterThanOrEqual(insets.left);
         expect((await edges(".controls .time")).left).toBeGreaterThanOrEqual(insets.left);
         expect((await edges(".controls .settings-button")).right).toBeLessThanOrEqual(360 - insets.right);
         const row = await edges(".chapters .row");
@@ -229,13 +240,11 @@ test.describe("on a phone, 360 × 740, with touch", () => {
     await test.step("turned to 740 × 360, the player fills the viewport; turned back, the portrait layout returns", async () => {
       await page.setViewportSize({ width: 740, height: 360 });
       await expect.poll(() => box(player(page))).toEqual({ x: 0, y: 0, width: 740, height: 360 });
-      await expect(page.locator(".site-header")).toBeHidden();
       expect(await box(picture(page))).toEqual({ x: 0, y: 0, width: 740, height: 360 });
       const bar = await box(page.locator(".controls"));
       expect(bar.y + bar.height).toBe(360);
       await noScroll(page, "turned");
       await page.setViewportSize({ width: 360, height: 740 });
-      await expect(page.locator(".site-header")).toBeVisible();
       await expect.poll(async () => (await box(player(page))).width).toBe(360);
       await oneColumn(page);
     });
@@ -248,9 +257,11 @@ test.describe("on a tablet, 768 × 1024, with touch", () => {
   test("the medium layout: one centered column, the controls for touch, the menu in the player", async ({ page }) => {
     await open(page);
 
-    await test.step("one column, centered, as wide as the player", async () => {
+    await test.step("one column, centered, as wide as the player; the player as high as the viewport allows", async () => {
       const found = await oneColumn(page);
       const { x, width } = found.player;
+      // 768 px wide less 48 px: the width, not the height of the viewport, limits the player.
+      expect(width).toBe(720);
       expect(Math.abs(x - (768 - x - width))).toBeLessThanOrEqual(1);
       expect(Math.abs(found.title.width - width)).toBeLessThanOrEqual(1);
       expect(Math.abs(found.chapters.width - width)).toBeLessThanOrEqual(1);
@@ -277,25 +288,30 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
   }) => {
     await open(page);
 
-    await test.step("the header across the top, the lists in a side column of 360 px", async () => {
+    await test.step("no header; the player alone in its column, as high as the viewport; a side column of 360 px with the title of the site, the title block and the panels", async () => {
       await noScroll(page, "at the start");
+      await expect(page.locator(".site-header")).toHaveCount(0);
       const found = await parts(page);
       const side = await box(page.locator(".side"));
-      expect(found.header).toMatchObject({ x: 0, y: 0, width: 1280 });
-      expect(side).toMatchObject({ x: 920, width: 360 });
-      expect(side.y).toBeGreaterThanOrEqual(found.header.y + found.header.height);
-      for (const panel of [found.chapters, found.videos])
-        expect(panel.x >= side.x && panel.x + panel.width <= side.x + side.width + 0.5).toBe(true);
+      expect(side).toMatchObject({ x: 920, y: 0, width: 360, height: 800 });
+      // 800 px high at 16:9 is 1422 px wide: the width of the column (920 less 24 px) limits it,
+      // and it is centred in its column.
+      expect(found.player.width).toBe(896);
+      expect(Math.abs(found.player.x - (920 - found.player.x - found.player.width))).toBeLessThanOrEqual(1);
+      expect(Math.abs(found.player.y - (800 - found.player.y - found.player.height))).toBeLessThanOrEqual(1);
+      const site = await box(page.locator(".site-title"));
+      for (const part of [site, found.title, found.transcript, found.chapters, found.videos])
+        expect(part.x >= side.x && part.x + part.width <= side.x + side.width + 0.5).toBe(true);
+      expect(site.y + site.height).toBeLessThanOrEqual(found.title.y);
+      expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.transcript.y);
+      expect(found.transcript.y + found.transcript.height).toBeLessThanOrEqual(found.chapters.y);
       expect(found.chapters.y + found.chapters.height).toBeLessThanOrEqual(found.videos.y);
-      expect(found.player.x + found.player.width).toBeLessThanOrEqual(side.x);
-      expect(found.player.y + found.player.height).toBeLessThanOrEqual(found.title.y);
-      // The title shows under the player, in the viewport.
-      expect(found.title.y + found.title.height).toBeLessThanOrEqual(800);
       await sceneShape(page);
-      // Both lists show, and the heads are not buttons.
+      // Every panel shows, and the heads are not buttons.
+      await expect(page.getByRole("region", { name: "Transcript text" })).toBeVisible();
       await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
       await expect(page.getByRole("list", { name: "Videos" })).toBeVisible();
-      await expect(page.getByRole("button", { name: /^(Chapters|Videos)/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^(Transcript|Chapters|Videos)/ })).toHaveCount(0);
     });
 
     await test.step("the controls are over the picture; no center buttons", async () => {

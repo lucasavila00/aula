@@ -94,6 +94,11 @@ export interface UiState {
   runnable: readonly Voice[];
   /** The dialog of the voices shows. */
   dialog: boolean;
+  /** The Info dialog shows: the versions of aula and aula-voice, and the commit (#1203). */
+  info: boolean;
+  /** The player's own context menu (a right-click or a long press on the player), at its point
+   * in the player, in CSS pixels; null when it is closed. */
+  context: { x: number; y: number } | null;
   /** The video that the build watches, and the fields of its theme that give the video's value of
    * a setting: null before the build loads it. */
   video: { name: string; theme: VideoTheme | null } | null;
@@ -143,11 +148,11 @@ export type FieldId =
   | "mix:release";
 
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId = "narrator" | Row | `back:${Row}` | ResetId | PickId | WordsId | SpeedId | FieldId;
+export type ItemId = "narrator" | "info" | Row | `back:${Row}` | ResetId | PickId | WordsId | SpeedId | FieldId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions", "words", "speed", "pauses", "mix"],
+  main: ["narrator", "captions", "words", "speed", "pauses", "mix", "info"],
   captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
   words: ["back:words", "reset:words", "words:off", "words:on"],
   speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
@@ -277,6 +282,14 @@ export type UiEvent =
   | { type: "voice click"; picked: Voice | null }
   /** Escape, "Close" or the backdrop closed the dialog of the voices. */
   | { type: "dialog closed" }
+  /** A right-click or a long press on the player, at the point `x`, `y` of the player. */
+  | { type: "context menu"; x: number; y: number }
+  /** Escape in the context menu closed it. */
+  | { type: "context closed" }
+  /** "Info" of the context menu. */
+  | { type: "info click" }
+  /** Escape, "Close" or the backdrop closed the Info dialog. */
+  | { type: "info closed" }
   /** "Cancel" of the load of a voice. */
   | { type: "cancel click" }
   /** "Use <recommended>" and "Keep <picked>" of the banner. */
@@ -328,7 +341,7 @@ export type UiEvent =
 
 /** What can get the focus: the settings button, an item of the menu, or the row of the voice of the
  * setting in the dialog of the voices. */
-export type FocusTarget = "settings" | "current voice" | ItemId;
+export type FocusTarget = "settings" | "current voice" | "context" | ItemId;
 
 export type Effect =
   /** Keep the state's choice of the setting (`writeSetting`). */
@@ -380,6 +393,8 @@ export function start(): UiState {
     volume: 1,
     runnable: [],
     dialog: false,
+    info: false,
+    context: null,
     video: null,
     answered: [],
     picking: null,
@@ -395,18 +410,26 @@ export function start(): UiState {
       dragging: false,
       focused: false,
     },
-    panels: { chapters: true, transcript: false, videos: false },
+    panels: { transcript: true, chapters: true, videos: false },
     canFullscreen: false,
     chosen: false,
   };
 }
 
-/** True when the controls show: while the video does not play, while the menu or the dialog is
- * open, during a drag of the seek bar, while the mouse is over the bar or the keyboard focus is in
+/** True when the controls show: while the video does not play, while the menu, a dialog or the
+ * context menu is open, during a drag of the seek bar, while the mouse is over the bar or the keyboard focus is in
  * the controls, and in their time after a move, a touch or a key. */
-export function controlsShown({ controls, menu, dialog }: UiState): boolean {
+export function controlsShown({ controls, menu, dialog, info, context }: UiState): boolean {
   return (
-    !controls.playing || menu.open || dialog || controls.dragging || controls.over || controls.focused || controls.awake
+    !controls.playing ||
+    menu.open ||
+    dialog ||
+    info ||
+    context !== null ||
+    controls.dragging ||
+    controls.over ||
+    controls.focused ||
+    controls.awake
   );
 }
 
@@ -573,8 +596,8 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
   }
 }
 
-/** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices (the
- * menu closes), the other rows open their submenus, "Back" goes back to the main panel, "Use the
+/** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices and the
+ * Info row the Info dialog (the menu closes), the other rows open their submenus, "Back" goes back to the main panel, "Use the
  * video's value" sets the setting of its submenu to the video's value, and the other items of a
  * submenu set the captions or the speed. A click in a number field changes nothing: its change
  * does (`field change`). */
@@ -586,6 +609,8 @@ function menuClick(state: UiState, item: ItemId): Step {
         state: { ...state, menu: { open: false }, dialog: true },
         effects: [{ kind: "focus", target: "current voice" }],
       };
+    case "info":
+      return same({ ...state, menu: { open: false }, info: true });
     case "captions":
     case "words":
     case "speed":
@@ -858,6 +883,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "field change":
       return fieldChange(state, event.field, event.value);
     case "outside click":
+      if (state.context !== null) return same({ ...state, context: null });
       return state.menu.open ? close(state, false) : same(state);
     case "captions click":
       return captions(state, toggled(state));
@@ -870,6 +896,21 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "dialog closed":
       return state.dialog
         ? { state: { ...state, dialog: false }, effects: [{ kind: "focus", target: "settings" }] }
+        : same(state);
+    case "context menu":
+      return {
+        state: { ...state, menu: { open: false }, context: { x: event.x, y: event.y } },
+        effects: [{ kind: "focus", target: "context" }],
+      };
+    case "context closed":
+      return state.context === null
+        ? same(state)
+        : { state: { ...state, context: null }, effects: [{ kind: "focus", target: "settings" }] };
+    case "info click":
+      return same({ ...state, context: null, info: true });
+    case "info closed":
+      return state.info
+        ? { state: { ...state, info: false }, effects: [{ kind: "focus", target: "settings" }] }
         : same(state);
     case "voice click": {
       const picked = pick(answer({ ...state, dialog: false }), event.picked === null ? VIDEO : viewer(event.picked));

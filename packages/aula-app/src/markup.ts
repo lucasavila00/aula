@@ -1,9 +1,8 @@
-// The page's markup, the same in `aula web` and on a site (#1039). From the top: the header (the
-// title of the site), then `main`: the player, the title block of the chosen video, the errors, the
-// side column with the Chapters panel, the Videos panel and the Transcript panel (the caption
-// blocks of the drawn chapters), and the build tag footer (aula and
-// aula-voice versions; filled in by the app, outside the fullscreen player). app.css lays them
-// out for each width.
+// The page's markup, the same in `aula web` and on a site (#1039). `main` has the player, then the
+// side column: the title of the site (shown in the wide layout; in the narrow and medium layouts it
+// heads the Videos panel, #1204), the title block of the chosen video, the errors, and the panels:
+// Transcript (the caption blocks of the drawn chapters as text, under the heading of each chapter,
+// #1202), Chapters and Videos. app.css lays them out for each width.
 //
 // The player is the banner of a picked voice that is not the voice that the video recommends
 // (#1038), then the picture with the controls over it: the stage (with the loading indicator,
@@ -12,10 +11,11 @@
 // being made and the label of a place, then a row of buttons)
 // with the settings menu and its panels (#987; the Pauses and the Music panels have number fields,
 // #1115), the dialog of the voices that the Narrator row
-// opens, and the "Next" button at the end of a video.
+// opens, the player's own context menu and the Info dialog that it and the last row of the settings
+// menu open (the versions of aula and aula-voice, and the commit: #1203), and the "Next" button at
+// the end of a video.
 
 export const MARKUP = `
-    <header class="site-header"><p class="site-title"></p></header>
     <main data-build="idle" data-playback="idle">
       <div class="player" data-controls="shown" data-input="mouse">
         <div class="recommend" role="status" hidden>
@@ -95,6 +95,9 @@ export const MARKUP = `
                 </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="mix" data-item="mix">
                   <span class="name">Music</span><span class="value">Auto · Level -12.6 dB</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-item="info">
+                  <span class="name">Info</span>
                 </button>
               </div>
               <div class="panel" data-panel="captions" hidden>
@@ -178,14 +181,33 @@ export const MARKUP = `
           </div>
           <div class="voices-list"></div>
         </dialog>
+        <div class="context-menu" role="menu" aria-label="Player" hidden>
+          <button type="button" role="menuitem" aria-haspopup="dialog">Info</button>
+        </div>
+        <dialog class="info" aria-labelledby="info-title">
+          <div class="info-head">
+            <h2 id="info-title">Info</h2>
+            <button type="button" class="info-close" aria-label="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          <p class="build-tag"></p>
+        </dialog>
         <button class="next" hidden></button>
       </div>
-      <div class="title-block">
-        <h1 class="video-title"></h1>
-        <p class="video-meta"></p>
-      </div>
-      <div class="error" role="alert" hidden></div>
       <aside class="side">
+        <p class="site-title"></p>
+        <div class="title-block">
+          <h1 class="video-title"></h1>
+          <p class="video-meta"></p>
+        </div>
+        <div class="error" role="alert" hidden></div>
+        <section class="panel" data-list="transcript" data-open="true" aria-labelledby="transcript-name">
+          <h2 class="panel-head">
+            <span class="panel-name" id="transcript-name">Transcript</span><button type="button" class="panel-toggle" aria-expanded="true" aria-controls="transcript-text">Transcript</button>
+          </h2>
+          <div class="transcript" id="transcript-text" role="region" aria-label="Transcript text" tabindex="0"></div>
+        </section>
         <section class="panel" data-list="chapters" data-open="true" aria-labelledby="chapters-name">
           <h2 class="panel-head">
             <span class="panel-name" id="chapters-name">Chapters</span><button type="button" class="panel-toggle" aria-expanded="true" aria-controls="chapter-list">Chapters</button>
@@ -202,13 +224,6 @@ export const MARKUP = `
             <ol aria-label="Videos"></ol>
           </div>
         </nav>
-        <section class="panel" data-list="transcript" data-open="false" aria-labelledby="transcript-name">
-          <h2 class="panel-head">
-            <span class="panel-name" id="transcript-name">Transcript</span><button type="button" class="panel-toggle" aria-expanded="false" aria-controls="transcript-list">Transcript</button>
-          </h2>
-          <ol class="transcript" id="transcript-list" aria-label="Transcript"></ol>
-        </section>
       </aside>
-      <footer class="build-tag"></footer>
     </main>
 `;

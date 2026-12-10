@@ -75,7 +75,9 @@ export function browserEdge(
           ? dom.settings
           : target === "current voice"
             ? dom.voiceList.querySelector<HTMLElement>("[aria-current=true]")
-            : dom.items.get(target);
+            : target === "context"
+              ? dom.contextInfo
+              : dom.items.get(target);
       if (!element) throw new Error(`the page has no element for the focus target ${target}`);
       element.focus();
     },

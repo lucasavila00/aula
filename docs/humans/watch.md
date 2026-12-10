@@ -8,7 +8,7 @@ While the page loads, a splash shows what it waits for (the engine, the list of 
 
 The page works on a phone, a tablet and a computer. On a computer the lists of chapters and videos, and the transcript, are at the right of the player. On a phone or a tablet they are under the player: tap the head of a list to open or close it. Turn a phone to landscape to fill the screen with the video.
 
-The transcript lists the captions of the parts that are ready, with their times. The caption that plays is marked, and so is the word that is spoken. Click a caption to play from there, or a word to play from that word. To mark the spoken word in the captions on the video too, open Settings, then Spoken word, and pick On.
+The transcript is the text of the parts that are ready, under the title of each chapter, with the time of each caption. The caption that plays is marked, and so is the word that is spoken. Click a time to play from there, or a word to play from that word. To mark the spoken word in the captions on the video too, open Settings, then Spoken word, and pick On.
 
 The controls are over the bottom of the picture. While the video plays, they hide after 3 seconds. Move the mouse, or tap the picture, to show them. With a mouse, a click on the picture plays or pauses. With touch, the middle of the picture has three buttons: back 10 seconds, play or pause, and forward 10 seconds. Put the pointer or a finger on the seek bar to see the time, the chapter and if that place is ready to play.
 
