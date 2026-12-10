@@ -420,6 +420,7 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   // The site root: a test before this one chose a video, and the URL is now the video's.
   await page.goto("/");
   const main = page.locator("main");
+  await videosTab(page);
   await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. From Request to Video");
   await expect(main).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main button.play")).toBeEnabled();
