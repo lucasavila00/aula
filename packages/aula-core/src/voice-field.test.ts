@@ -1,5 +1,5 @@
-// The recommendedNarrator field of AulaVideo (#934): the voice of a run that gives none. One
-// of `voices`, and "aula/aula" when it is left out.
+// The narrator of the theme (#934, #1157): the voice of a run that gives none. One of `voices`,
+// and "aula/aula" when no part gives it.
 // The type rejects another name, and AulaVideo rejects it at run time (a project in
 // JavaScript, or a bundle) with `voice-unknown` at the AulaVideo call.
 import { expect, test } from "vitest";
@@ -10,14 +10,19 @@ import { diagnosticOf, v8Frames } from "./run.ts";
 import { runUserCode } from "./user-code.ts";
 
 test("the default voice is aula/aula", () => {
-  expect(AulaVideo({ id: "no-voice", title: say`No voice`, music: false, chapters: [] }).recommendedNarrator).toBe(
+  expect(AulaVideo({ id: "no-voice", title: say`No voice`, music: false, chapters: [] }).theme.narration.narrator).toBe(
     "aula/aula",
   );
   expect(voices).toContain("aula/aula");
   for (const voice of voices) {
     expect(
-      AulaVideo({ id: "voice", title: say`Voice`, music: false, chapters: [], recommendedNarrator: voice })
-        .recommendedNarrator,
+      AulaVideo({
+        id: "voice",
+        title: say`Voice`,
+        music: false,
+        chapters: [],
+        theme: { narration: { narrator: voice } },
+      }).theme.narration.narrator,
     ).toBe(voice);
   }
 });
@@ -52,7 +57,7 @@ test("an old id that has no provider is not a voice", () => {
 /** A project of this file whose voice is "nope", and the frame of the line of its call. */
 const nope = (): unknown =>
   // @ts-expect-error "nope" is not a voice.
-  AulaVideo({ id: "nope", title: say`Nope`, music: false, chapters: [], recommendedNarrator: "nope" });
+  AulaVideo({ id: "nope", title: say`Nope`, music: false, chapters: [], theme: { narration: { narrator: "nope" } } });
 const nopeLine = v8Frames(new Error("the line of nope"))[0]?.line ?? 0;
 
 test("a voice that is not in the list is voice-unknown at the AulaVideo call", () => {

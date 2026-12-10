@@ -1,12 +1,11 @@
-import { AulaVideo, say } from "@beff/aula";
+import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "../theme.ts";
 
 export default AulaVideo({
   id: "wip",
   music: false,
   title: say`Wip`,
-  theme,
+  theme: m.mergeTheme(theme, { narration: { lexicon: { "also bad": { say: "no" } } } }),
   draft: true,
-  lexicon: { "also bad": { say: "no" } },
   chapters: [],
 });

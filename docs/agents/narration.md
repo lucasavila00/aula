@@ -8,7 +8,7 @@ aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled in
 
 ## Voices
 
-The voice is a setting of the run, never of the video ([#934](https://github.com/lucasavila00/aula/issues/934)). `--voice <voice>` of a command, or the voice setting of the player, gives it. Else the video's `recommendedNarrator` gives it (its own, or the one of the nearest series above it), else it is `aula/aula`. The id of a voice is `<provider>/<voice>` ([#1071](https://github.com/lucasavila00/aula/issues/1071)): the provider is the code that runs the voice, `aula` or `phonon`. The voices are in one table (`VOICES` of `@beff/aula-narration`): `aula/aula` (the model aula-voice), and the 25 English voices of [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) (`phonon/<name>`, for example `phonon/maeve`). `examples/voice-phonon/` recommends `phonon/maeve`.
+The voice is a setting of the run, never of the video ([#934](https://github.com/lucasavila00/aula/issues/934)). `--voice <voice>` of a command, or the voice setting of the player, gives it. Else the `narration.narrator` of the theme of the video gives it ([Kits](./kits.md#themes): its own part, else the nearest series above it that gives one, else `m.theme`, `aula/aula`). The id of a voice is `<provider>/<voice>` ([#1071](https://github.com/lucasavila00/aula/issues/1071)): the provider is the code that runs the voice, `aula` or `phonon`. The voices are in one table (`VOICES` of `@beff/aula-narration`): `aula/aula` (the model aula-voice), and the 25 English voices of [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) (`phonon/<name>`, for example `phonon/maeve`). `examples/voice-phonon/` gives `phonon/maeve` as its narrator.
 
 - **Phonon** runs on its WebAssembly runtime `phonon-tts` (pinned, with its SIMD build: Relaxed SIMD can give other bits on another CPU). Its inputs are constants (the q8 weights, the temperature 0.3 and a fixed seed), so a cue gives the same samples on each run and on each machine. Its files come from the host of aula's models, `https://lucasavila00.github.io/aula-models/phonon/<sha256>/<file>`, through the asset cache, as aula-voice's weight file does.
 - **It reads text, not phonemes.** It gets the plain words of a cue (`plain` of a script cue): each word with the `say` of its reading, else the written word. A reading of the lexicon or of `pronounce` has a `say` for every provider and `phonemes` for the providers that read phonemes (only `aula`, [#1132](https://github.com/lucasavila00/aula/issues/1132)). `aula check` gives a note for each word whose reading has phonemes but no `say`, in a run with a Phonon voice.
@@ -40,7 +40,7 @@ aula puts all the silence of the narration ([#1009](https://github.com/lucasavil
 - A speech gives the start of the samples of each of its sentences (`Speech.sentences`, from `pacedSpeech`), and the engine puts them on its cue (`NarrationCue.sentences`). A speech with no sentence starts (the estimate, or a fake narrator of the tests) has no margins: the whole pause is after it.
 - The clock of a cue (`time`) is its speech without the samples (`speechNarrator`). So `time` makes the audio. The narrator keeps its last 16 speeches, so `speak` after `time` on the same worker does not make the audio again.
 
-The pause between two sentences of a paragraph is `pauseBetweenSentencesSeconds` (default 1.0), and the pause between two paragraphs is `pauseBetweenParagraphsSeconds` (default 2.0): fields of `AulaVideo` and of `AulaSeries`. The other pauses are fixed. After the title it is 1.7 seconds, and after a heading it is 1.5 seconds: the card docks 1.0 second after the cue ends. At the end of a chapter it is at least 2.0 seconds. A pause is longer only when the narration waits for a move. `packages/dev-scripts/pauses.test.ts` measures the pauses that you hear in the audio of aula-voice and of a Phonon voice: each is within 20 ms of the set value.
+The pause between two sentences of a paragraph is `sentencePauseSeconds` (default 1.0), and the pause between two paragraphs is `paragraphPauseSeconds` (default 2.0): fields of the `narration` of the theme ([Kits](./kits.md#themes)). The other pauses are fixed. After the title it is 1.7 seconds, and after a heading it is 1.5 seconds: the card docks 1.0 second after the cue ends. At the end of a chapter it is at least 2.0 seconds. A pause is longer only when the narration waits for a move. `packages/dev-scripts/pauses.test.ts` measures the pauses that you hear in the audio of aula-voice and of a Phonon voice: each is within 20 ms of the set value.
 
 
 The CLI commands `check`, `preview` and `timeline` use the clock (`time`), and `export` narrates. `--voice` gives the voice of the run ([Voices](#voices)). They give all the cues of the video to the worker pool at once, so the cues are made in parallel (the pool grows to one worker for each core when many cues wait), and they read the results in the order of the script. Each worker runs the same WebAssembly build on the same inputs as one process and as the browser, so each cue gives the same samples and word times with any number of workers (`packages/dev-scripts/cue-pool.test.ts`). Each worker holds its own copy of the model and the G2P data: the first worker adds about 340 MB to the process, each other one about 80 MB. A cue that fails stops the narration with its error, and stops the other cues.
@@ -134,22 +134,24 @@ Only `pronounce` and the video lexicon make the inline form. A `say` whose writt
 
 ### The video lexicon
 
-Some words have one reading in all of one video, but a different reading in another video: the name `aula`, an API name (`Mobject`, `addUpdater`), a person's name, or an abbreviation that means one thing in this video (`GB` for Great Britain). Put these words in the `lexicon` of `AulaVideo`. Each key is a written word, and each value is its reading, as for `pronounce` ([#1132](https://github.com/lucasavila00/aula/issues/1132)): a `say` (plain text for every provider, which goes through aula's lexicon and misaki for `aula`), `phonemes` (for `aula`: phonemes of Kokoro's token table, as `aula tokens` shows them), or both. A provider says its phonemes, else the `say`, else the word as written.
+Some words have one reading in all of one video, but a different reading in another video: the name `aula`, an API name (`Mobject`, `addUpdater`), a person's name, or an abbreviation that means one thing in this video (`GB` for Great Britain). Put these words in the `narration.lexicon` of the theme of the video. Each key is a written word, and each value is its reading, as for `pronounce` ([#1132](https://github.com/lucasavila00/aula/issues/1132)): a `say` (plain text for every provider, which goes through aula's lexicon and misaki for `aula`), `phonemes` (for `aula`: phonemes of Kokoro's token table, as `aula tokens` shows them), or both. A provider says its phonemes, else the `say`, else the word as written.
 
 ```ts
-import { AulaVideo, say } from "@beff/aula";
-import { lexicon, theme } from "example-kit";
+import { AulaVideo, m, say } from "@beff/aula";
+import { theme } from "example-kit"; // its lexicon has the Manim API names
 
 export default AulaVideo({
   id: "inside-the-rust-engine",
   title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
-  theme,
-  lexicon: {
-    ...lexicon, // the kit's words, for example the Manim API names
-    aula: { say: "ow la", phonemes: { aula: "ˈWlə" } }, // "OW-la"
-    GB: { say: "Great Britain" }, // in place of aula's reading, "gigabytes"
-  },
+  theme: m.mergeTheme(theme, {
+    narration: {
+      lexicon: {
+        aula: { say: "ow la", phonemes: { aula: "ˈWlə" } }, // "OW-la"
+        GB: { say: "Great Britain" }, // in place of aula's reading, "gigabytes"
+      },
+    },
+  }),
   chapters,
 });
 ```
@@ -158,7 +160,7 @@ export default AulaVideo({
 - **The match.** It is the match of aula's lexicon: the whole word, with marks around it (`(aula)`, `“aula”`) and a possessive (`aula's`). The case must be the same. One exception: a key that starts with a lowercase letter also matches the word with a capital first letter, for the start of a sentence (`aula` matches `Aula`). `Mobject` does not match `mobject` or `Mobjects`, and `GB` does not match `gb`.
 - **The order.** For each word, the first that has it gives the reading: `pronounce` in the `say`, then the video lexicon, then aula's lexicon (its words and its rules), then misaki's dictionaries, and then eSpeak NG. The title and the headings have the same order.
 - **Titles and headings.** A word of the title or of a heading that has one reading in all of the video goes in the video lexicon, as for a `say` row ([#491](https://github.com/lucasavila00/aula/issues/491)). When the word must have another reading only there, write the title or the heading as a `say` with `pronounce` (refer to [A reading that depends on the context](#a-reading-that-depends-on-the-context)).
-- **Kits.** A kit exports a `lexicon` object next to its `theme`, in the same form (refer to [Kits](./kits.md#lexicon)). A video spreads it into its own. A key that comes later in the object replaces the earlier one, as in any JavaScript object.
+- **Kits and series.** A kit gives its words in the lexicon of its part of a theme, and a series in its own part (refer to [Kits](./kits.md#lexicon)). The words add up: a word of the video replaces the same word of a series or of the kit.
 - **The same in each place.** The CLI and the browser (`aula web`, a site) read the lexicon from the video module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
 - **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.
 

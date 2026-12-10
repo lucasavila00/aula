@@ -324,12 +324,11 @@ interface engine {
     /// A slant, as the slant of `face`.
     t2s: list<tuple<string, text-slant>>,
   }
-  /// The role of a text: which project family and weight it gets when it names none
-  /// (`set-fonts`), else which built-in face (the house font for body and heading, JetBrains
-  /// Mono for mono).
+  /// The role of a text: which family and weight it gets when it names none (`set-fonts`).
   enum text-role { body, heading, mono }
-  /// The family and the weight of a role: the family is none for the built-in face.
-  record role-font { family: option<string>, weight: u16 }
+  /// The family and the weight of a role: a family of the project, a built-in family, or
+  /// "Monospace" (the mono role's family).
+  record role-font { family: string, weight: u16 }
   /// The project's family and weight of each role.
   record font-defaults {
     body: role-font,
@@ -676,7 +675,7 @@ interface engine {
   record unclear-word { word: string, kind: unclear-kind, reading: string }
   /// One G2P pass of a text: its phonemes, and the words that went to eSpeak NG, in text order.
   record g2p-result { phonemes: string, unknowns: list<string> }
-  /// One entry of the project lexicon (`AulaVideo({ lexicon })`): a written word and its
+  /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and its
   /// reading.
   record lexicon-entry { word: string, reading: word-reading }
 
@@ -826,8 +825,8 @@ interface engine {
   /// `check-lexicon` refuses is left out). A `pronounce` whose reading has no phonemes is spoken
   /// as it is written (`check-title` gives the error). The words of each heading are the words
   /// of the `heading-spoken` of its chapter text. `paragraph-pause` and `sentence-pause` are the
-  /// seconds between two paragraphs and between two sentences (`pauseBetweenParagraphsSeconds`
-  /// and `pauseBetweenSentencesSeconds` of the project).
+  /// seconds between two paragraphs and between two sentences (`paragraphPauseSeconds` and
+  /// `sentencePauseSeconds` of the theme of the project).
   narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<list<script-cue>>;
   /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
   /// of the cue's `words` in seconds from the start of the speech, as many as the words (none

@@ -88,10 +88,10 @@ The picture of a video has three layers:
 | Layer                                                | Holds                                                                                                                                                                                                                                            | Opinions           |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
 | Engine (Rust, `crates/`)                             | Drawing, the clock, the narration placement, the checks and the scene. No card and no theme.                                                                                                                                             | None               |
-| `m`, the standard library (TypeScript, `@beff/aula`) | The Manim API over the engine, and the generic parts of every video: the chapter card (`m.card`), the docked heading and the theme (`m.theme`: the sizes and the default colours). Each part of a video is a default that a video can replace. | Good defaults only |
+| `m`, the standard library (TypeScript, `@beff/aula`) | The Manim API over the engine, and the generic parts of every video: the chapter card (`m.card`), the docked heading and the theme (`m.theme`: the complete default house style). Each field of the theme is a default that a kit, a series or a video can replace. | Good defaults only |
 | Kits (userspace, such as `example-kit`)              | The parts of a domain: palettes, recurring objects, extra checks.                                                                                                                                                                                | Yes                |
 
-`m` is the standard library: the TypeScript layer over the engine. The card (`packages/aula-core/src/card.ts`) draws with the same API as a chapter or a kit (`Text`, `VGroup`, `FadeIn`, `Transform`). The theme is plain data (`packages/aula-core/src/theme.ts`). The runner (`run.ts`) gives `m.card` to a video with no `card`, and `m.theme` to a video with no `theme`.
+`m` is the standard library: the TypeScript layer over the engine. The card (`packages/aula-core/src/card.ts`) draws with the same API as a chapter or a kit (`Text`, `VGroup`, `FadeIn`, `Transform`). The theme is plain data (`packages/aula-core/src/theme.ts`): `m.theme`, and `mergeTheme`, the one rule that lays the parts of a kit, a series and a video over it. Each video has its complete theme (`AulaVideo`, `seriesVideos` in `video.ts`), and the runner (`run.ts`) reads only that.
 
 The card needs a few hooks from the engine. Keep them few and small: the hook gives a time or keeps a list, and the logic stays in TypeScript.
 
@@ -100,7 +100,7 @@ The card needs a few hooks from the engine. Keep them few and small: the hook gi
 | The heading cue | `heading-cue`   | `heading_cue`    | The seconds where the speech of cue 0 (the heading, or the title on the title card) starts and ends, on the frame grid.                                                |
 | The chrome      | `chrome`        | `set_chrome`     | The objects of the card and the docked heading. `fadeAll`, `clear`, `canvas` and `mobjects` leave them, and the reading checks skip them. The overlap checks (text–text and text–shape) see them. |
 
-The engine takes only one value of the theme: the colour of the frame (`background` of `chapter.render`), for the scene. The text pass takes no theme.
+The engine takes only these values of the theme: the colour of the frame (`background` of `chapter.render`), for the scene, the family and the weight of each font role (`set-fonts`), and the lexicon and the two pauses of the narration (`narration-script`). The text pass takes no theme.
 
 The engine does not draw the card: after the `header` row, the runner (`engine.ts`, `playCard`) calls the card of the video on its own scene, with the place of the `AulaChapter` call. The title card is the card alone.
 

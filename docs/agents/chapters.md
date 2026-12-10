@@ -68,7 +68,7 @@ aula draws these for every video. A chapter does not draw them. The default card
 - Each chapter starts with its chapter card: the `heading` of `AulaChapter` and the chapter number, such as `01 / 05`.
 - After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
 
-The `theme` of the video gives their colours and text sizes. The card gives their layout and their motion. Refer to [Kits](./kits.md#themes).
+The `picture` of the theme of the video gives their colours, sizes and fonts, and its `card` gives their layout and their motion. Refer to [Kits](./kits.md#themes).
 
 ## The calls
 

@@ -117,7 +117,7 @@ export interface BuildState {
   /** The speed of the player that the build mixes the sound at (`localVideos`, #1151): each sound
    * of `chapters` is at it. */
   speed: number;
-  /** The project's `recommendedNarrator`: the voice of "Use recommended" in the player. Null before
+  /** The narrator of the project's theme: the voice of "Use recommended" in the player. Null before
    * the build loads the project. */
   recommended: Voice | null;
   /** The warnings of the built chapters: a warning at each move that the narration waits for

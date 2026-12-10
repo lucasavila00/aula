@@ -17,15 +17,17 @@ import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
 import { paragraph, type ParagraphNotes } from "./index.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** The diagnostics of `check` on a one-chapter project: it runs its moves in order, and the
@@ -66,7 +68,7 @@ test("a paragraph with no mechanism is a warning", () => {
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
-      "warning line 63: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 65: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
@@ -89,7 +91,7 @@ test("a kit adds its own findings", () => {
   );
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [
-      "warning line 90: name the unit",
+      "warning line 92: name the unit",
     ]
   `);
 });
@@ -131,7 +133,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 126: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 128: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });

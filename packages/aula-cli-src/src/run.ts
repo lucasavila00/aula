@@ -27,7 +27,7 @@ export function folderArgs(cwd: string, args: Args): { folder: string; rest: str
 }
 
 /** The voice of the run (`--voice <voice>`), when the command line gives one: `voice-unknown`
- * when it is not a voice. With none, the run speaks the project's `recommendedNarrator`. */
+ * when it is not a voice. With none, the run speaks the narrator of the project's theme. */
 export function voiceOption(values: ReadonlyMap<string, number | string>): Voice | undefined {
   const value = values.get("--voice");
   return value === undefined ? undefined : voiceArgument(String(value));

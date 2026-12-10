@@ -7,21 +7,17 @@
 // readChapter, checkChapter and renderChapter run a chapter, as the CLI and the web app do.
 // renderScene runs a Manim construct, with no narration.
 export * as m from "./manim.ts";
-export {
-  AulaChapter,
-  AulaVideo,
-  AulaSeries,
-  embed,
-  isAulaChapter,
-  isAulaVideo,
-  isAulaSeries,
-  seriesVideos,
-  paragraph,
-  pronounce,
-  say,
-  show,
-  tagText,
-} from "./engine.ts";
+export { AulaChapter, embed, isAulaChapter, paragraph, pronounce, say, show, tagText } from "./engine.ts";
+export { AulaSeries, AulaVideo, isAulaSeries, isAulaVideo, seriesVideos } from "./video.ts";
+export type {
+  AulaSeriesFields,
+  AulaVideoFields,
+  AulaVideoFieldsOf,
+  FontFile,
+  Music,
+  SeriesSection,
+  SeriesVideo,
+} from "./video.ts";
 export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
 export { asset } from "./asset.ts";
@@ -45,13 +41,6 @@ export type {
   Pronounce,
   SceneRun,
   Untimed,
-  AulaVideoFields,
-  AulaVideoFieldsOf,
-  FontFile,
-  AulaSeriesFields,
-  SeriesSection,
-  SeriesVideo,
-  Music,
   Instant,
   EmbedOptions,
   Row,
@@ -61,4 +50,4 @@ export type {
 } from "./engine.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
-export type { Theme } from "./theme.ts";
+export type { Theme, ThemePart } from "./theme.ts";

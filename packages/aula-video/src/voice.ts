@@ -1,6 +1,6 @@
 // The voice of a run (#934). The voice is a setting of each run: `--voice` of the CLI, or the
-// player's settings. A project gives only its default (`recommendedNarrator`), and with none the
-// voice is aula-voice. A voice that is not in the table is `voice-unknown` where it was given, and a
+// player's settings. A project gives only its default (`theme.narration.narrator`), and with none
+// the voice is aula-voice. A voice that is not in the table is `voice-unknown` where it was given, and a
 // file of the voice that cannot be had is `voice-download`.
 
 import { DEFAULT_VOICE, isVoice, type AulaVideo, type Voice, voices } from "@beff/aula-core";
@@ -9,10 +9,10 @@ import type { Narrator, Narrators } from "@beff/aula-narration";
 
 import { error, Problems } from "./diagnostics.ts";
 
-/** The voice of a run of `project`: `given` (the run's setting), else the project's
- * `recommendedNarrator`. */
-export const runVoice = (project: Pick<AulaVideo, "recommendedNarrator">, given?: Voice): Voice =>
-  given ?? project.recommendedNarrator;
+/** The voice of a run of `project`: `given` (the run's setting), else the narrator of the
+ * project's theme. */
+export const runVoice = (project: Pick<AulaVideo, "theme">, given?: Voice): Voice =>
+  given ?? project.theme.narration.narrator;
 
 /** The voice of the option `--voice <value>`: `voice-unknown` when `value` is not a voice. */
 export function voiceArgument(value: string): Voice {

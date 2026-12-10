@@ -145,7 +145,13 @@ const cueOf = (row: Row, lexicon: Lexicon = {}) => {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
   const rows = () => [paragraph(), row, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", rows });
-  const project = AulaVideo({ id: "names", music: false, title: say`Names`, lexicon, chapters: [chapter] });
+  const project = AulaVideo({
+    id: "names",
+    music: false,
+    title: say`Names`,
+    theme: { narration: { lexicon } },
+    chapters: [chapter],
+  });
   const read = readChapter(project, 1, { host });
   if (read.value === undefined) throw new Error("the chapter did not read");
   const cue = narrationScript(project, [read.value])[1]?.[1];

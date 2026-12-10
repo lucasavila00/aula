@@ -398,14 +398,17 @@ test(
   },
 );
 
-test("--copy-assets copies the Phonon files of the voice that a series recommends to its videos", async () => {
+test("--copy-assets copies the Phonon files of the narrator that a series gives to its videos", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
   await write(root, {
-    "index.ts": series("s", "T", ["a", "b"], ' recommendedNarrator: "phonon/hugh",'),
-    "a/index.ts": emptyProject("a", "A").replace("title:", 'recommendedNarrator: "phonon/maeve", title:'),
+    "index.ts": series("s", "T", ["a", "b"], ' theme: { narration: { narrator: "phonon/hugh" } },'),
+    "a/index.ts": emptyProject("a", "A").replace(
+      "title:",
+      'theme: { narration: { narrator: "phonon/maeve" } }, title:',
+    ),
     "b/index.ts": emptyProject("b", "B"),
   });
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });

@@ -907,7 +907,7 @@ pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{LexiconEntry, SayPart, WordReading};
 
-/// The project lexicon (`AulaVideo({ lexicon })`, issue #483): each written word of the
+/// The project lexicon (`theme.narration.lexicon`, issue #483): each written word of the
 /// project and its reading (#1132): the phonemes for `aula` (its phonemes, else its `say`) and
 /// the words of its `say`. The narrator speaks a word of it as a `pronounce` word: the
 /// chapter splits each `say` at its words ([`Project::split`]), so the written word keeps its

@@ -1,23 +1,26 @@
-// The project lexicon (#483): `AulaVideo({ lexicon })` gives each word one reading in all of
+// The lexicon of the theme (#483, #1157): `AulaVideo({ theme: { narration: { lexicon } } })` gives each word one reading in all of
 // the video. A word of it is spoken as a `pronounce` word that aula writes at each use.
 import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { checkLexicon, AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "./index.ts";
+import { checkLexicon, AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import type { Lexicon, Row } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { chapterNarration, narrationScript, phonemize, type Theme } from "./text.ts";
+import { theme as defaultTheme } from "./theme.ts";
+import { chapterNarration, narrationScript, phonemize, type ThemePart } from "./text.ts";
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Diagnostics name this file by its base name. */
@@ -32,7 +35,13 @@ const LEXICON: Lexicon = {
 /** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
 const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
   const chapter = AulaChapter({ id: "words", heading: say`Words`, metaphor: "a sheet", camera: "off", rows });
-  const project = AulaVideo({ id: "words", music: false, title: say`Words`, theme, lexicon, chapters: [chapter] });
+  const project = AulaVideo({
+    id: "words",
+    music: false,
+    title: say`Words`,
+    theme: m.mergeTheme(theme, { narration: { lexicon } }),
+    chapters: [chapter],
+  });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
@@ -110,16 +119,20 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
     music: false,
     title: say`Words`,
     chapters: [],
-    lexicon: {
-      "two words": { say: "two" },
-      "(aula)": { phonemes: { aula: "ˈWlə" } },
-      GB: { say: " " },
-      Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
-      aula: { phonemes: { aula: "ˈWlə" } },
-      Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
+    theme: {
+      narration: {
+        lexicon: {
+          "two words": { say: "two" },
+          "(aula)": { phonemes: { aula: "ˈWlə" } },
+          GB: { say: " " },
+          Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
+          aula: { phonemes: { aula: "ˈWlə" } },
+          Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
+        },
+      },
     },
   });
-  const line = 108;
+  const line = 117;
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
     ["bad", { words: "x" }],
@@ -131,7 +144,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
     ["cos", { phonemes: { aula: 1 } }],
     ["tan", "tan"],
   ] as const) {
-    Reflect.set(project.lexicon, word, reading);
+    Reflect.set(project.theme.narration.lexicon, word, reading);
   }
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(
     [
@@ -151,10 +164,18 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
     ].map((message) => ["error", message, "lexicon.test.ts", line]),
   );
   // An entry with a problem is left out; the others apply.
-  const lexicon = project.lexicon;
+  const { lexicon } = project.theme.narration;
   expect(phonemize("aula Mobject GB Felix", lexicon)).toBe(phonemize("owla Mobject GB [Felix](/fˈilɪks/)"));
   expect(
-    checkLexicon(AulaVideo({ id: "words", music: false, title: say`Words`, chapters: [], lexicon: LEXICON })),
+    checkLexicon(
+      AulaVideo({
+        id: "words",
+        music: false,
+        title: say`Words`,
+        chapters: [],
+        theme: { narration: { lexicon: LEXICON } },
+      }),
+    ),
   ).toEqual([]);
 });
 
@@ -171,8 +192,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
     id: "aula-and-gb",
     music: false,
     title: say`Aula and GB`,
-    theme,
-    lexicon: LEXICON,
+    theme: m.mergeTheme(theme, { narration: { lexicon: LEXICON } }),
     chapters: [chapter],
   });
   const read = readChapter(project, 1, { host });
@@ -203,19 +223,22 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   ]);
   // With no lexicon, the title is spoken as it is written. The heading has its readings in the
   // chapter text, as each say has (#499).
-  const plain = narrationScript(
-    { titleParts: project.titleParts, pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 },
-    [text],
-  );
+  const plain = narrationScript({ titleParts: project.titleParts, theme: defaultTheme }, [text]);
   expect(plain[0]?.[0]?.words).toEqual(["Aula", "and", "GB."]);
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });
 
 test("the provider tables of before #1132 are an error at AulaVideo", () => {
   // A lexicon from JavaScript with no types, in the shape of #1071.
-  const tables: unknown = { aula: { Felix: { say: "fee-lix" } } };
-  const project = AulaVideo({ id: "words", music: false, title: say`Words`, chapters: [] });
-  Reflect.set(project, "lexicon", tables);
+  const tables = { aula: { Felix: { say: "fee-lix" } } };
+  const project = AulaVideo({
+    id: "words",
+    music: false,
+    title: say`Words`,
+    chapters: [],
+    // @ts-expect-error A reading of #1071 is a table of providers.
+    theme: { narration: { lexicon: tables } },
+  });
   expect(checkLexicon(project, { host }).map((d) => d.message)).toEqual([
     'lexicon: the reading of "aula": "Felix" is not a key of a reading (say or phonemes)',
   ]);

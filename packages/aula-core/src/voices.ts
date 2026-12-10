@@ -1,5 +1,5 @@
 // The voices that a run can pick (`--voice` of the CLI, the player's settings; a project gives
-// only a default, `AulaVideo({ recommendedNarrator })`): their ids, the keys of `NARRATORS`
+// only a default, `theme.narration.narrator`): their ids, the keys of `NARRATORS`
 // (#1040). The table of the files of each voice (its files, its language and its card) is `VOICES`
 // of @beff/aula-narration, which has an entry for each id here. An id is `<provider>/<voice>`
 // (#1071): `aula/aula` (the model aula-voice) and `phonon/<name>`. `aula/aula` is the default, and
@@ -32,5 +32,6 @@ export const isVoice = (value: unknown): value is Voice => typeof value === "str
 /** The ids of the voices, in the order of `NARRATORS`: `aula/aula`, then the Phonon voices. */
 export const voices: readonly Voice[] = Object.keys(NARRATORS).filter(isVoice);
 
-/** The voice of a run that gives none, for a project with no `recommendedNarrator`. */
+/** The narrator of `m.theme`: the voice of a run that gives none, when no part of the theme
+ * gives a narrator. */
 export const DEFAULT_VOICE: Voice = "aula/aula";
