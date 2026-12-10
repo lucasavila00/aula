@@ -102,24 +102,41 @@ export function framePath(at: string): string {
   return at.startsWith("file:") ? decodeURIComponent(new URL(at).pathname) : at;
 }
 
-/** The frames of an error from the V8 text of its stack (Node), with `file:` URLs as paths. */
+/** One line of a stack, as a frame: V8 (`at f (url:1:2)`) or SpiderMonkey/JavaScriptCore
+ * (`f@url:1:2`), with `file:` URLs as paths. Null for a line that is not a frame. */
+export function parseFrame(raw: string): StackFrame | null {
+  const text = raw.trim();
+  let fn = "";
+  let at: string;
+  if (text.startsWith("at ")) {
+    const body = text.slice(3);
+    const paren = /^(.*) \((.*)\)$/.exec(body);
+    fn = paren?.[1] ?? "";
+    at = paren?.[2] ?? body;
+  } else {
+    const place = text.search(/:\d+:\d+$/);
+    if (place < 0) return null;
+    const sign = text.lastIndexOf("@", place);
+    if (sign < 0) return null;
+    fn = text.slice(0, sign);
+    at = text.slice(sign + 1);
+  }
+  const m = /^(.*):(\d+):(\d+)$/.exec(at);
+  if (m?.[1] === undefined || m[2] === undefined || m[3] === undefined) return null;
+  return {
+    function: fn.replace(/^(async |new )/, ""),
+    file: framePath(m[1]),
+    line: Number(m[2]),
+    col: Number(m[3]),
+  };
+}
+
+/** The frames of an error from the text of its stack (Node), with `file:` URLs as paths. */
 export function v8Frames(made: Error): StackFrame[] {
   const out: StackFrame[] = [];
   for (const raw of (made.stack ?? "").split("\n")) {
-    const line = raw.trim();
-    if (!line.startsWith("at ")) continue;
-    const body = line.slice(3);
-    const paren = /^(.*) \((.*)\)$/.exec(body);
-    const fn = paren?.[1] ?? "";
-    const at = paren?.[2] ?? body;
-    const m = /^(.*):(\d+):(\d+)$/.exec(at);
-    if (m?.[1] === undefined || m[2] === undefined || m[3] === undefined) continue;
-    out.push({
-      function: fn.replace(/^(async |new )/, ""),
-      file: framePath(m[1]),
-      line: Number(m[2]),
-      col: Number(m[3]),
-    });
+    const frame = parseFrame(raw);
+    if (frame !== null) out.push(frame);
   }
   return out;
 }
@@ -142,7 +159,8 @@ function syntaxLocation(stack: string): { file: string; line: number } | undefin
   return { file: framePath(m[1]), line: Number(m[2]) };
 }
 
-function propertyOf(e: unknown, key: string): unknown {
+/** The value of `key` of `e`, when `e` is an object; undefined otherwise. */
+export function propertyOf(e: unknown, key: string): unknown {
   return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
 }
 
@@ -259,7 +277,8 @@ export interface ChapterResult<T> {
   value?: T | undefined;
 }
 
-const isError = (d: Diagnostic): boolean => d.severity === "error";
+/** True for an error diagnostic. */
+export const isError = (d: Diagnostic): boolean => d.severity === "error";
 
 /** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
  * diagnostic at the line of the chapter file `file`. At its end, also after an error, the

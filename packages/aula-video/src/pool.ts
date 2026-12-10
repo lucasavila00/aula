@@ -242,6 +242,48 @@ export function noMemory(freeMemory: number, workerMemory: number): string {
   );
 }
 
+/** The objects in `value` that a `postMessage` moves in place of a copy: each `ArrayBuffer`
+ * (also the whole buffer of a typed array that covers it), and each `MessagePort`,
+ * `OffscreenCanvas` and `ImageBitmap` (by constructor name, where this thread has the class).
+ * A sender does not use them after it posts the message. A `SharedArrayBuffer` is not moved:
+ * every worker reads the same one. The browser transport posts them as its `Transferable[]`;
+ * the Node transport keeps only the `ArrayBuffer`s of a result. */
+export function transferables(value: unknown): object[] {
+  const found = new Set<object>();
+  const seen = new Set<object>();
+  const walk = (item: unknown): void => {
+    if (typeof item !== "object" || item === null || seen.has(item)) return;
+    seen.add(item);
+    if (item instanceof ArrayBuffer) {
+      found.add(item);
+      return;
+    }
+    if (ArrayBuffer.isView(item)) {
+      const { buffer } = item;
+      if (buffer instanceof ArrayBuffer && item.byteOffset === 0 && item.byteLength === buffer.byteLength)
+        found.add(buffer);
+      return;
+    }
+    const proto: unknown = Object.getPrototypeOf(item);
+    for (let up: unknown = proto; typeof up === "object" && up !== null; up = Object.getPrototypeOf(up)) {
+      const ctor: unknown = Reflect.get(up, "constructor");
+      const name = typeof ctor === "function" ? Reflect.get(ctor, "name") : undefined;
+      if (name === "MessagePort" || name === "OffscreenCanvas" || name === "ImageBitmap") {
+        found.add(item);
+        return;
+      }
+    }
+    if (Array.isArray(item)) {
+      for (const each of item) walk(each);
+      return;
+    }
+    if (proto !== Object.prototype && proto !== null) return;
+    for (const each of Object.values(item)) walk(each);
+  };
+  walk(value);
+  return [...found];
+}
+
 /** The workers of a pool, by state, and the tasks that wait. */
 export interface Counts {
   /** The tasks that wait for a worker. */

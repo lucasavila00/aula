@@ -28,7 +28,7 @@ import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { host } from "./video.ts";
-import { contentType, pageHtml, site, videoHtml } from "./site.ts";
+import { contentType, inside, pageHtml, site, videoHtml, within } from "./site.ts";
 
 const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
 const SERIES = path.join(EXAMPLES, "series");
@@ -682,4 +682,22 @@ test("each file of the built page, and each kind of media file, has a content ty
   expect(media.filter((name) => contentType(name) === undefined)).toEqual([]);
   expect(contentType("index.html")).toBe("text/html; charset=utf-8");
   expect(contentType("a/b.ts")).toBeUndefined();
+  expect(contentType("a/b.MP4")).toBe("video/mp4");
+});
+
+test("inside: a file named ..x is inside its folder, and .. is outside", () => {
+  expect(inside("/root", "/root")).toBe(true);
+  expect(inside("/root", "/root/..x")).toBe(true);
+  expect(inside("/root", "/root/sub/..x")).toBe(true);
+  expect(inside("/root", "/root/sub/file.png")).toBe(true);
+  expect(inside("/root", "/root/../secret")).toBe(false);
+  expect(inside("/root/sub", "/root")).toBe(false);
+  expect(inside("/root", "/other")).toBe(false);
+  expect(inside("/root", "/rootx/file")).toBe(false);
+  // `within` (the server's form) gives the path from the folder, "." for the folder itself.
+  expect(within("/root", "/root")).toBe(".");
+  expect(within("/root", "/root/..x")).toBe("..x");
+  expect(within("/root", "/root/sub/file.png")).toBe(path.join("sub", "file.png"));
+  expect(within("/root", "/root/../secret")).toBeNull();
+  expect(within("/root/sub", "/root")).toBeNull();
 });

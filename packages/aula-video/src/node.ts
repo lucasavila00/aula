@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { isAulaVideo, isAulaSeries, type AulaVideo, type AulaSeries } from "@beff/aula-core";
-import { type Host, importUserModule, initG2p, loadEngine, loadTex, v8Frames } from "@beff/aula-core/run";
+import { type Host, importUserModule, initG2p, loadEngine, loadTex, propertyOf, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
@@ -99,10 +99,6 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
       return { size: stat.size, read: () => (bytes ??= capabilities.fs.readFileSync(full)) };
     },
   };
-}
-
-function propertyOf(e: unknown, key: string): unknown {
-  return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
 }
 
 /** The chapter files that `projectFile` (`index.ts`) lists in `chapters: [ … ]`, with each

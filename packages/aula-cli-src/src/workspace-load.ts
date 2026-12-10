@@ -107,7 +107,7 @@ export async function resolveRootProjects(
   // The files of the folder, by their paths in the bundle: a file of a package out of the folder
   // is where the tree finds the package.
   const media = (file: string): MediaSource | undefined => {
-    const at = tree.diskPath(file) ?? path.join(root, file);
+    const at = tree.diskPath(file);
     if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
     return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
   };

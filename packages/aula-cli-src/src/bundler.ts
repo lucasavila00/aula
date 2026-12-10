@@ -2,16 +2,19 @@
 // `aula site`, `aula web` and `aula check` (series roots).
 //
 // `createNodeBundler` lazily loads `esbuild-wasm` on the first build and keeps it alive until
-// `stop()` is called (`await using` calls it at the end of the scope, also after an error). `nodeTree` reads workspace files relative to `folder` (so source maps stay
-// workspace-relative and never leak local disk paths) and resolves root-level `node_modules/<pkg>`
-// up through ancestor directories using Node's nearest-directory package lookup. A package that
-// is a link to a folder in `folder` has the real path of that folder (`real`, #1072).
+// `stop()` is called (`await using` calls it at the end of the scope, also after an error).
+// `nodeTree` reads workspace files relative to `folder` (so source maps stay
+// workspace-relative and never leak local disk paths); its `diskPath` is the `diskPath` of
+// @beff/aula-video/node, the one `aula export` uses, so a package in `node_modules` is the
+// copy the host really loaded in every command. A package that is a link to a folder in
+// `folder` has the real path of that folder (`real`, #1072).
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
 import type { Bundler, Tree } from "@beff/aula-bundle";
+import { diskPath } from "@beff/aula-video/node";
 import type { FsCapability } from "./capabilities.ts";
 
 /** A Node-side `Bundler` that starts lazily on the first `build` and can be stopped cleanly.
@@ -44,46 +47,28 @@ export function createNodeBundler(load: () => Promise<Esbuild> = () => import("e
   };
 }
 
-const ROOT_NODE_MODULE = /^node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/;
-
-/** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (including
- * ancestor `node_modules/<pkg>` entries) to their absolute paths for file watching. */
+/** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (the
+ * `diskPath` of @beff/aula-video/node) to their absolute paths. */
 export interface NodeTree extends Tree {
-  diskPath(virtualPath: string): string | null;
+  diskPath(virtualPath: string): string;
 }
 
-/** Reads workspace files relative to `folder`. Root-level `node_modules/<pkg>/...` paths walk up
- * from `folder` to the filesystem root, stopping at the first directory containing that package.
- * `real` gives the real path of a linked package folder that is in `folder` (#1072). */
+/** Reads workspace files relative to `folder`. `real` gives the real path of a linked package
+ * folder that is in `folder` (#1072). */
 export function nodeTree(capabilities: Capabilities<FsCapability>, folder: string): NodeTree {
   const root = path.resolve(folder);
-  const diskPath = (virtualPath: string): string | null => {
-    const match = ROOT_NODE_MODULE.exec(virtualPath);
-    if (match !== null) {
-      const pkg = match[1];
-      if (pkg === undefined) return null;
-      for (let dir = root; ;) {
-        if (capabilities.fs.existsSync(path.join(dir, "node_modules", pkg))) {
-          return path.join(dir, virtualPath);
-        }
-        const parent = path.dirname(dir);
-        if (parent === dir) return null;
-        dir = parent;
-      }
-    }
-    return path.join(root, virtualPath);
-  };
+  const resolve = (virtualPath: string): string => diskPath(capabilities, root, virtualPath);
 
-  const kind = async (full: string | null): Promise<"file" | "folder" | null> => {
-    if (full === null || !capabilities.fs.existsSync(full)) return null;
+  const kind = async (full: string): Promise<"file" | "folder" | null> => {
+    if (!capabilities.fs.existsSync(full)) return null;
     const stat = await capabilities.fs.stat(full);
     return stat.isFile() ? "file" : stat.isDirectory() ? "folder" : null;
   };
 
   /** The names of the subfolders of `sub`. */
   const folders = async (sub: string): Promise<string[]> => {
-    const full = sub === "" ? root : diskPath(sub);
-    if ((await kind(full)) !== "folder" || full === null) return [];
+    const full = sub === "" ? root : resolve(sub);
+    if ((await kind(full)) !== "folder") return [];
     const found: string[] = [];
     for (const name of await capabilities.fs.readdir(full)) {
       if ((await kind(path.join(full, name))) === "folder") found.push(name);
@@ -94,8 +79,8 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
   /** The real folder of the root, after links: `real` names the real folders from it. */
   let realRoot: Promise<string> | undefined;
   const real = async (sub: string): Promise<string | null> => {
-    const full = diskPath(sub);
-    if ((await kind(full)) !== "folder" || full === null) return null;
+    const full = resolve(sub);
+    if ((await kind(full)) !== "folder") return null;
     const relative = path.relative(
       await (realRoot ??= capabilities.fs.realpath(root)),
       await capabilities.fs.realpath(full),
@@ -106,11 +91,11 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
   };
 
   return {
-    diskPath,
+    diskPath: resolve,
     real,
     read: async (file) => {
-      const full = diskPath(file);
-      return (await kind(full)) === "file" && full !== null ? capabilities.fs.readFile(full, "utf8") : null;
+      const full = resolve(file);
+      return (await kind(full)) === "file" ? capabilities.fs.readFile(full, "utf8") : null;
     },
     list: folders,
   };

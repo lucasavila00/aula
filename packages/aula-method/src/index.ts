@@ -5,6 +5,7 @@
  * `aula check` prints. */
 import {
   paragraph as row,
+  tagText,
   type Check,
   type CheckedChapter,
   type CheckedParagraph,
@@ -27,16 +28,6 @@ const quote = (s: string): string => JSON.stringify(s);
  * So URLs and free text are not paths. */
 function isPath(source: string): boolean {
   return !/\s/.test(source) && !source.includes("://") && /[/.]/.test(source);
-}
-
-/** The text of a row tag: one plain string, with no `${…}` and no line break. */
-function tagText(name: string, strings: TemplateStringsArray): string {
-  if (strings.length !== 1 || strings.raw.length !== 1) {
-    throw new Error(`${name}: a \${…} is not allowed in this tag`);
-  }
-  const text = strings[0] ?? "";
-  if (text.includes("\n")) throw new Error(`${name}: the text must be one line`);
-  return text;
 }
 
 /** The broken rules of paragraph `p` of the complete chapter text `chapter`. */

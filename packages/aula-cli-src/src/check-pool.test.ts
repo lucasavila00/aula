@@ -219,7 +219,7 @@ test("a series: a cue that fails fails only its video", { timeout: 60_000 }, asy
   const failed = out.slice(0, out.length - second.out.length - 1);
   expect(failed.join("\n")).toContain("the cue failed");
   expect(out.slice(failed.length)).toEqual([...second.out, draftSkipMessage("wip")]);
-  expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 0.0s");
+  expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 0.0 s");
 });
 
 test(

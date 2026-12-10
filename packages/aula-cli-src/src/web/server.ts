@@ -26,7 +26,7 @@
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula-core/errors";
@@ -53,7 +53,7 @@ import type {
   WeightsCapability,
 } from "../capabilities.ts";
 import { exists } from "../video.ts";
-import { contentType, type Resolved, type SiteFiles, siteFiles } from "../site.ts";
+import { contentType, type Resolved, type SiteFiles, siteFiles, within } from "../site.ts";
 import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 
@@ -179,13 +179,6 @@ interface Listed {
 const listedOf = (root: string, projects: readonly LocalVideo[]): Listed[] =>
   projects.map((project) => ({ id: project.id, title: project.title, folder: dirname(join(root, project.file)) }));
 
-/** `path` relative to `folder` (`.` for the folder itself), or null when it is not in `folder`. */
-function within(folder: string, path: string): string | null {
-  const inner = relative(folder, path);
-  if (inner === "") return ".";
-  return inner.startsWith("..") || isAbsolute(inner) ? null : inner;
-}
-
 /** What `aula web` saw in one change, one line for each fact: the list of videos `before` and
  * `after` it, and the `paths` that changed. A path belongs to the video with the deepest folder
  * that holds it; a video that was added or removed has no line for its files. */
@@ -253,8 +246,7 @@ export async function serve(
     try {
       const resolved = await resolveRootProjects(capabilities, options.root, includeDrafts);
       for (const input of resolved.inputs) {
-        const disk = tree.diskPath(input);
-        if (disk !== null) watching.served(disk);
+        watching.served(tree.diskPath(input));
       }
       return { _tag: "Right", right: resolved };
     } catch (error) {
@@ -264,7 +256,7 @@ export async function serve(
         const file = diagnostic.location?.file;
         if (file === undefined) continue;
         const disk = tree.diskPath(file);
-        if (disk !== null && exists(capabilities, disk)) watching.served(disk);
+        if (exists(capabilities, disk)) watching.served(disk);
       }
       return { _tag: "Left", left: error.diagnostics };
     }

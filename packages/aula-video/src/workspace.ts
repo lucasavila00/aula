@@ -13,6 +13,7 @@ import {
   importUserModule,
   initG2p,
   loadEngine,
+  propertyOf,
   runUserCode,
 } from "@beff/aula-core/run";
 import {
@@ -136,9 +137,6 @@ export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Ho
   exists: () => true,
   ...(media ? { media } : {}),
 });
-
-const propertyOf = (value: unknown, key: string): unknown =>
-  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
 /** The videos of a workspace, in the order of its series, and its title: the title of the root
  * series, or of the video. */

@@ -38,6 +38,7 @@ import {
   exportAudio,
   exportCheck,
   findingsOf,
+  formatDuration,
   formatTimeline,
   isError,
   narrationAt,
@@ -244,11 +245,7 @@ export async function check(
 
 /** The total time of a series check, for the summary line on stderr. */
 function checkElapsed(ms: number): string {
-  const seconds = Math.max(0, ms) / 1000;
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.round(seconds - minutes * 60);
-  return `${minutes}m ${rest}s`;
+  return formatDuration(Math.max(0, ms) / 1000);
 }
 
 /** One progress line before a project of a series check (stderr). */

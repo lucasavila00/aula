@@ -8,6 +8,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaError } from "@beff/aula-core/errors";
+import { attempt } from "@beff/aula-video/pool";
 import { iso639Code, NARRATION_LANGUAGE, type Speech } from "@beff/aula-narration";
 import { music } from "@beff/aula-core/run";
 import type { Narrator } from "@beff/aula-narration/node";
@@ -293,6 +295,22 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     await fs.rm(dir, { recursive: true });
   },
 );
+
+/** A spawn that cannot start: it asks for a folder that is not there, so every child fails to start. */
+const missingFfmpeg = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
+  spawn(command, args, { ...options, cwd: "/aula-no-such-folder-1269" });
+
+test("a missing ffmpeg is the same AulaError with and without a stdin feeder", async () => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake spawn keeps spawn's shape, with another binary
+  const capabilities = Capabilities.create<SpawnCapability>({ spawn: missingFfmpeg as typeof spawn });
+  const plain = await attempt(ffmpeg(capabilities, ["-version"]));
+  const fed = await attempt(ffmpegFed(capabilities, ["-version"], async () => undefined));
+  const lefts = [plain, fed].map((outcome) => (outcome._tag === "Left" ? outcome.left : null));
+  for (const left of lefts) {
+    expect(left).toBeInstanceOf(AulaError);
+    expect(left).toMatchObject({ message: "ffmpeg is not on the PATH", hint: "install ffmpeg" });
+  }
+});
 
 test.skipIf(!media && process.env["CI"] === undefined)(
   "when the input of ffmpeg throws, its error comes out and ffmpeg stops",

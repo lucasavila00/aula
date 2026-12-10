@@ -86,35 +86,9 @@ export interface SiteFilesOptions {
 const PAGE = new URL("web/site/", PACKAGE);
 const PAGE_FOLDER = fileURLToPath(PAGE);
 
-/** The content type of each kind of file of a site, by its extension. */
-const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
-  [".html", "text/html; charset=utf-8"],
-  [".js", "text/javascript"],
-  [".css", "text/css"],
-  [".json", "application/json"],
-  [".wasm", "application/wasm"],
-  [".bin", "application/octet-stream"],
-  [".svg", "image/svg+xml"],
-  [".png", "image/png"],
-  [".jpg", "image/jpeg"],
-  [".jpeg", "image/jpeg"],
-  [".webp", "image/webp"],
-  [".gif", "image/gif"],
-  [".mp4", "video/mp4"],
-  [".webm", "video/webm"],
-  [".wav", "audio/wav"],
-  [".mp3", "audio/mpeg"],
-  [".ttf", "font/ttf"],
-  [".otf", "font/otf"],
-  [".woff", "font/woff"],
-  [".woff2", "font/woff2"],
-  [".avw", "application/octet-stream"],
-]);
-
-/** The content type of the file at `file` (a path of a site), or undefined when the table has
- * no type for its extension. */
-export const contentType = (file: string): string | undefined =>
-  CONTENT_TYPES.get(path.posix.extname(file).toLowerCase());
+/** The content type of the file at `file` (a path of a site), from @beff/aula-video: the one
+ * extension table of the site and the web app. */
+export { contentType } from "@beff/aula-video";
 
 /** What the command writes in the output folder, and what older versions wrote there (`tree`,
  * `tree.json`, `music/` and the weight files `aula-voice-<hash>.avw`): it removes them before
@@ -307,7 +281,7 @@ export async function siteFiles(
   }
   // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
   // the package.
-  for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file) ?? path.join(folder, file)));
+  for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file)));
   if (options.copyAssets) {
     // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
     await loadEngine();
@@ -340,10 +314,16 @@ async function removeEmpty(capabilities: Capabilities<FsCapability>, folder: str
   if ((await capabilities.fs.readdir(folder)).length === 0) await capabilities.fs.rm(folder, { recursive: true });
 }
 
-const inside = (outer: string, inner: string): boolean => {
+/** `inner` from `outer` (`.` for the folder itself), or null when `inner` is not in `outer`:
+ * a file named `..x` is in it. The one inside-folder check of `aula site` and `aula web`. */
+export function within(outer: string, inner: string): string | null {
   const relative = path.relative(outer, inner);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
-};
+  if (relative === "") return ".";
+  return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? null : relative;
+}
+
+/** True when `inner` is `outer` or a file or folder inside it (a file named `..x` is inside). */
+export const inside = (outer: string, inner: string): boolean => within(outer, inner) !== null;
 
 /** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. */
 export async function site(

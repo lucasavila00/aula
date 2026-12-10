@@ -22,7 +22,7 @@ export interface PhonemeTime {
 }
 
 /** Rounds halves to the even neighbour. */
-function roundHalfEven(value: number): number {
+export function roundHalfEven(value: number): number {
   const floor = Math.floor(value);
   const rest = value - floor;
   if (rest > 0.5) return floor + 1;

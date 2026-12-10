@@ -230,6 +230,8 @@ test("a part of a chapter (<chapter>:<line>) has no pace", () => {
 test("formatDuration uses seconds under a minute and min s above", () => {
   expect(formatDuration(12.4)).toBe("12.4 s");
   expect(formatDuration(252)).toBe("4 min 12 s");
+  // Rounding goes to whole seconds first: never a part of 60 seconds.
+  expect(formatDuration(119.6)).toBe("2 min 0 s");
 });
 
 test("title is not a chapter argument", () => {

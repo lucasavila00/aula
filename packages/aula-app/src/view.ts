@@ -16,6 +16,7 @@ import { NARRATORS, type Voice } from "@beff/aula-core";
 import {
   chapterLabel,
   chapterRowHtml,
+  contentType,
   nextOf,
   readyEnd,
   type Span,
@@ -41,18 +42,8 @@ import { createUi, type Ui } from "./ui/ui.ts";
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
 const DRIFT = 0.25;
 
-const MIME: Record<string, string> = {
-  mp4: "video/mp4",
-  webm: "video/webm",
-  wav: "audio/wav",
-  mp3: "audio/mpeg",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-};
-
-/** The media type of a clip file, from its extension. */
-const mime = (path: string): string => MIME[path.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
+/** The media type of a clip file, from its extension (`contentType` of @beff/aula-video). */
+const mime = (path: string): string => contentType(path) ?? "application/octet-stream";
 
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
   const found = root.querySelector(selector);

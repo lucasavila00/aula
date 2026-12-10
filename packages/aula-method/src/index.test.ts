@@ -182,3 +182,34 @@ test("the method starts each move 0.1 s before its words", () => {
   // 1.5 s after the heading, and the card docks after 1.0 s, so the first move has its lead too.
   expect(method).toEqual([(core[0] ?? 0) - 6, (core[1] ?? 0) - 6]);
 });
+
+/** The first diagnostic of reading a chapter with `rows` (no errors: undefined). */
+const firstDiagnostic = (rows: () => Row[]) => {
+  const bad = AulaChapter({
+    id: "two-squares",
+    heading: say`Two squares`,
+    metaphor: "a square tiled with unit squares",
+    camera: "off",
+    rows,
+  });
+  const project = AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [bad] });
+  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  return readChapter(project, 1, { host }).diagnostics[0];
+};
+
+test("a bad escape or a line break in the mechanism is the core tag error at its line", () => {
+  // A template with an invalid escape: the JS engine gives its cooked part as undefined
+  // (Vitest's transform would cook the escape away, so the test builds the strings by hand).
+  const badEscape = Object.assign([undefined], { raw: ["the area \\d grows."] });
+  const escape = firstDiagnostic(() => [
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the strings of a template with an invalid escape, as the engine gives them
+    paragraph(badEscape as unknown as TemplateStringsArray)({ sources: [] }),
+    say`So.`,
+  ]);
+  expect(escape?.message).toBe("paragraph: the text has an invalid escape");
+  expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
+  expect(escape?.location?.line).toBe(206);
+  const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
+  expect(broken?.message).toBe("paragraph: write the text on one line");
+  expect(broken?.location?.line).toBe(212);
+});

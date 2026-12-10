@@ -27,6 +27,7 @@ export {
   pronounce,
   say,
   show,
+  tagText,
   voices,
 } from "@beff/aula-core";
 export type {

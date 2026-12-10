@@ -118,7 +118,7 @@ test("multi list: skips drafts with the shared message and checks the rest", asy
     "checking 1/3 start-here",
     "checking 2/3 next-steps",
     "checking 3/3 wip",
-    "2 passed, 0 failed, 1 skipped, 0.0s",
+    "2 passed, 0 failed, 1 skipped, 0.0 s",
   ]);
 });
 
@@ -155,7 +155,7 @@ test("a series: the order of videos, not of the folder names; false when any vid
     "checking 1/3 bad",
     "checking 2/3 ok",
     "checking 3/3 wip",
-    "1 passed, 1 failed, 1 skipped, 0.0s",
+    "1 passed, 1 failed, 1 skipped, 0.0 s",
   ]);
 });
 
@@ -176,7 +176,16 @@ test("multi list: summary uses the clock for total time", async () => {
     (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true),
     () => (calls++ === 0 ? 0 : 4500),
   );
-  expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 4.5s");
+  expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 4.5 s");
+});
+
+test("multi list: a total of 119.6 seconds is 2 min 0 s, never 60 seconds", async () => {
+  let calls = 0;
+  const { err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true),
+    () => (calls++ === 0 ? 0 : 119_600),
+  );
+  expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 2 min 0 s");
 });
 
 test("a folder with no index.ts is an error that names it", async () => {

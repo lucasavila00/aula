@@ -9,7 +9,7 @@
 //
 // This module is pure: the caller passes in the phonemizer (phonemize.ts) and the token table.
 
-import { alignWords, type PhonemeTime, type WordTime } from "./align.ts";
+import { alignWords, type PhonemeTime, roundHalfEven, type WordTime } from "./align.ts";
 
 /** The context of a model run, without its two pad tokens. */
 export const MAX_PHONEME_LENGTH = 510;
@@ -101,13 +101,6 @@ export function tokenEdges(durations: ArrayLike<number>, samples: number): numbe
   for (let i = 0; i < durations.length; i++) frames.push((frames[i] ?? 0) + Number(durations[i]));
   const total = frames.at(-1) ?? 0;
   return frames.map((frame) => (total ? roundHalfEven(frame * (samples / total)) : 0));
-}
-
-function roundHalfEven(value: number): number {
-  const floor = Math.floor(value);
-  const rest = value - floor;
-  if (rest !== 0.5) return Math.round(value);
-  return floor % 2 === 0 ? floor : floor + 1;
 }
 
 /** The non-silent span `[start, end)` of `audio`: librosa's `trim` with its defaults (60 dB
