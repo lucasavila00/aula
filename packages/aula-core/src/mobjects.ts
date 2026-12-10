@@ -367,7 +367,7 @@ export function Variable(
  * aula returns the text: print it with `console.log`. */
 export function printFamily(mobject: Mobject, nTabs = 0): string {
   const name = mobject.constructor.name;
-  const own = `${"\t".repeat(nTabs)} ${name} ${String(mobject.id())}`;
+  const own = `${"\t".repeat(nTabs)} ${name} ${String(raw(mobject).id())}`;
   return [own, ...mobject.submobjects.map((s) => printFamily(s, nTabs + 1))].join("\n");
 }
 

@@ -536,11 +536,6 @@ impl Mob {
         self.family().into_iter().filter(|m| m.has_points()).collect()
     }
 
-    /// True when `m` is this node or one of its descendants.
-    pub fn contains(&self, m: &Mob) -> bool {
-        self.family().iter().any(|f| f == m)
-    }
-
     /// True when the node itself has points.
     pub fn has_points(&self) -> bool {
         !self.node().path.is_empty()
@@ -1148,11 +1143,6 @@ impl Mob {
             m.node_mut().updaters.clear();
         }
         self.clone()
-    }
-
-    /// True when the node or a member has an updater.
-    pub fn has_updaters(&self) -> bool {
-        self.family().iter().any(|m| !m.node().updaters.is_empty())
     }
 
     /// Runs the updaters of the node, then of its children (Manim `update(dt)`); a

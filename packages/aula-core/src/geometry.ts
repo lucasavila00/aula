@@ -433,10 +433,10 @@ export class TipableVMobjectMobject extends Mobject {
     return this;
   }
   hasTip(): boolean {
-    return this.#tip !== undefined && this.contains(this.#tip);
+    return this.#tip !== undefined && this.submobjects.includes(this.#tip);
   }
   hasStartTip(): boolean {
-    return this.#startTip !== undefined && this.contains(this.#startTip);
+    return this.#startTip !== undefined && this.submobjects.includes(this.#startTip);
   }
   /** Removes the tips and gives them as a group; the path keeps its ends (Manim `pop_tips`). */
   popTips(): Mobject {

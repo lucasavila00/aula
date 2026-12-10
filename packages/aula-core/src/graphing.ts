@@ -394,10 +394,12 @@ export class NumberLineMobject extends Mobject {
     this.add(labels);
     return this;
   }
-  /** A label of text, a number or a mobject, made with the label constructor. */
-  createLabelTex(label: string | number | Mobject): Mobject {
-    return label instanceof Mobject ? label : this.#s.labelConstructor(String(label), {});
-  }
+}
+
+/** A label of text, a number or a mobject, made with the label constructor of `axis` (Manim's
+ * private `_create_label_tex`). */
+function createLabelTex(axis: NumberLineMobject, label: string | number | Mobject): Mobject {
+  return label instanceof Mobject ? label : axis.labelConstructor(String(label), {});
 }
 
 /** A number line as a type: what NumberLine returns. */
@@ -619,7 +621,7 @@ export abstract class CoordinateSystem extends Mobject {
     direction: Point,
     buff: number,
   ): Mobject {
-    const mobject = this.getXAxis().createLabelTex(label);
+    const mobject = createLabelTex(this.getXAxis(), label);
     mobject.nextTo(axis.getEdgeCenter(edge), direction, { buff });
     shiftOntoScreen(mobject, MED_SMALL_BUFF);
     return mobject;
@@ -861,7 +863,7 @@ export abstract class CoordinateSystem extends Mobject {
       dot = false,
       dotConfig = {},
     } = opts;
-    const labelMob = this.getXAxis().createLabelTex(label).setColor(color);
+    const labelMob = createLabelTex(this.getXAxis(), label).setColor(color);
     let point: Point;
     if (xVal === undefined) {
       point = this.inputToGraphPoint(this.xRange[0], graph);
@@ -1034,8 +1036,8 @@ export abstract class CoordinateSystem extends Mobject {
     const dfLine = Line(corner, p2, { color: dyLineColor });
     const group = VGroup(dxLine, dfLine);
     const labels: Mobject[] = [];
-    const dxMob = dxLabel === undefined ? undefined : this.getXAxis().createLabelTex(dxLabel);
-    const dyMob = dyLabel === undefined ? undefined : this.getXAxis().createLabelTex(dyLabel);
+    const dxMob = dxLabel === undefined ? undefined : createLabelTex(this.getXAxis(), dxLabel);
+    const dyMob = dyLabel === undefined ? undefined : createLabelTex(this.getXAxis(), dyLabel);
     for (const l of [dxMob, dyMob]) if (l !== undefined) labels.push(l);
     if (labels.length > 0) {
       const all = VGroup(labels);
@@ -1095,7 +1097,7 @@ export abstract class CoordinateSystem extends Mobject {
     triangle.moveTo(this.coordsToPoint(xVal, 0), { alignedEdge: UP });
     const group = VGroup();
     if (label !== undefined) {
-      const t = this.getXAxis().createLabelTex(label);
+      const t = createLabelTex(this.getXAxis(), label);
       if (labelColor !== undefined) t.setColor(labelColor);
       group.add(t.nextTo(triangle, DOWN));
     }
@@ -1833,35 +1835,39 @@ export class BarChartMobject extends AxesMobject {
         bar.stretchToFitHeight(Math.max(Math.abs(quotient) * bar.height, 1e-9));
         bar.moveTo(limit, { alignedEdge: edge });
       } else {
-        const fresh = this.createBar(i, value);
+        const fresh = createBar(this, i, value);
         bar.become(fresh);
       }
       this.values[i] = value;
     });
-    if (updateColors) this.#updateColors();
+    if (updateColors) updateBarColors(this);
     return this;
   }
-  /** The bar of `value` at position `barNumber` (Manim `_create_bar`). */
-  createBar(barNumber: number, value: number): Mobject {
-    const h = Math.abs(this.c2p(0, value)[1] - this.c2p(0, 0)[1]);
-    const w = this.c2p(this.barWidth, 0)[0] - this.c2p(0, 0)[0];
-    const bar = Rectangle({
-      height: Math.max(h, 1e-9),
-      width: w,
-      strokeWidth: this.barStrokeWidth,
-      fillOpacity: this.barFillOpacity,
-    });
-    return bar.nextTo(this.c2p(barNumber + 0.5, 0), value >= 0 ? UP : DOWN, { buff: 0 });
-  }
-  #updateColors(): void {
-    const colors = gradientColors(this.barColors, this.bars.length);
-    this.bars.submobjects.forEach((bar, i) => bar.setColor(colors[i] ?? WHITE));
-  }
-  /** Makes and colours the bars. */
-  addBars(): void {
-    this.values.forEach((v, i) => this.bars.add(this.createBar(i, v)));
-    this.#updateColors();
-  }
+}
+
+/** The bar of `value` at position `barNumber` (Manim's private `_create_bar`). */
+function createBar(chart: BarChartMobject, barNumber: number, value: number): Mobject {
+  const h = Math.abs(chart.c2p(0, value)[1] - chart.c2p(0, 0)[1]);
+  const w = chart.c2p(chart.barWidth, 0)[0] - chart.c2p(0, 0)[0];
+  const bar = Rectangle({
+    height: Math.max(h, 1e-9),
+    width: w,
+    strokeWidth: chart.barStrokeWidth,
+    fillOpacity: chart.barFillOpacity,
+  });
+  return bar.nextTo(chart.c2p(barNumber + 0.5, 0), value >= 0 ? UP : DOWN, { buff: 0 });
+}
+
+/** Colours the bars with a gradient of `barColors` (Manim's private `_update_colors`). */
+function updateBarColors(chart: BarChartMobject): void {
+  const colors = gradientColors(chart.barColors, chart.bars.length);
+  chart.bars.submobjects.forEach((bar, i) => bar.setColor(colors[i] ?? WHITE));
+}
+
+/** Makes and colours the bars (Manim's private `_add_bars`). */
+function addBars(chart: BarChartMobject): void {
+  chart.values.forEach((v, i) => chart.bars.add(createBar(chart, i, v)));
+  updateBarColors(chart);
 }
 
 /** Manim's `BarChart(values, opts)`: a bar for each value, with the names under the x axis. */
@@ -1902,7 +1908,7 @@ export function BarChart(values: readonly number[], opts: BarChartOptions = {}):
   chart.barWidth = barWidth;
   chart.barFillOpacity = barFillOpacity;
   chart.barStrokeWidth = barStrokeWidth;
-  chart.addBars();
+  addBars(chart);
   const children = chart.submobjects;
   chart.remove(...children);
   chart.add(chart.bars, ...children);

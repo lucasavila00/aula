@@ -405,7 +405,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `limit-group-depth` | error | Groups are nested more than 500 levels deep. | Add the objects to one group as a flat list. |
 | `limit-animation-depth` | error | Animations are nested more than 100 levels deep. | Use one `Succession` or `AnimationGroup` with a flat list. |
 | `limit-curves` | error | An object has more than 100,000 curves. | Draw fewer points. |
-| `limit-shapes` | error | A move shows more than 20,000 shapes at one time. | Draw many small marks as one object: one `Polyline`, or one path with many parts. |
+| `limit-shapes` | error | A move shows more than 20,000 shapes at one time. | Draw many small marks as one object: one path (`m.VMobject().setPointsAsCorners(points)`), or one path with many parts. |
 | `limit-recording` | error | The recording of the chapter is above 1 GiB. | Use fewer objects or points, or a shorter move. |
 | `limit-narration-text` | error | A title, a heading or a paragraph is above the token limit of the narrator. | Make the title or the heading shorter, or split the paragraph. |
 | `sentence-too-long` | error | A sentence has more than 22 words. | Split it into shorter sentences ([Narration](./narration.md)). |

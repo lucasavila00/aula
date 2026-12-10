@@ -141,7 +141,6 @@ interface engine {
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
     family: func() -> list<mobject>;
-    contains: func(m: borrow<mobject>) -> bool;
     has-points: func() -> bool;
     id: func() -> u32;
     copy: func() -> mobject;
@@ -219,7 +218,6 @@ interface engine {
     remove-updater: func(f: u32);
     /// The updaters of the family, or of the node only (Manim's `recursive`).
     clear-updaters: func(recursive: bool);
-    has-updaters: func() -> bool;
     update: func(dt: f64, recursive: bool) -> result<_, diagnostic>;
     suspend-updating: func(recursive: bool);
     resume-updating: func(recursive: bool) -> result<_, diagnostic>;

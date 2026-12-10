@@ -147,7 +147,7 @@ test("a move that shows 20 000 shapes draws, and one more shape is an error at t
   );
   expect(found).toEqual({
     message: "this move shows 20 001 shapes at one time; the limit is 20 000",
-    hint: "draw many small marks as one object: one Polyline, or one path with many parts",
+    hint: "draw many small marks as one object: one path (m.VMobject().setPointsAsCorners(points)), or one path with many parts",
     line,
   });
 });
