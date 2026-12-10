@@ -170,8 +170,15 @@ export class Page implements View {
   /** The caption blocks of the transcript, in video seconds, and the button of each. */
   private blocks: readonly Subtitle[] = [];
   private blockButtons: HTMLButtonElement[] = [];
-  /** The block at the position on the last frame, or -1. */
+  /** The span of each word of each block of the transcript (#1198). */
+  private blockWords: HTMLSpanElement[][] = [];
+  /** The block at the position on the last frame, or -1, and its word at the position, or -1. */
   private block = -1;
+  private word = -1;
+  /** The block whose words the caption line shows as spans (the mark of the spoken word, #1198),
+   * and their spans; null when the caption line shows plain text. */
+  private captionBlock: Subtitle | null = null;
+  private captionSpans: HTMLSpanElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
@@ -576,24 +583,37 @@ export class Page implements View {
   }
 
   /** The rows of the transcript: one for each caption block, in order, with its start and its
-   * text. A click on a row gives its start. The same blocks keep their rows. */
+   * text, a span for each word. A click on a word gives its start, and a click on the rest of a
+   * row the start of the block. The same blocks keep their rows. */
   transcript(blocks: readonly Subtitle[]): void {
     const same =
       blocks.length === this.blocks.length &&
-      blocks.every(
-        (b, i) => b.start === this.blocks[i]?.start && b.end === this.blocks[i].end && b.text === this.blocks[i].text,
-      );
+      blocks.every((b, i) => {
+        const old = this.blocks[i];
+        return (
+          b.start === old?.start &&
+          b.end === old.end &&
+          b.text === old.text &&
+          b.words.every((w, j) => w.start === old.words[j]?.start)
+        );
+      });
     if (same) return;
     this.blocks = blocks;
     this.block = -1;
+    this.word = -1;
+    this.blockWords = [];
     this.blockButtons = blocks.map((block) => {
       const button = this.document.createElement("button");
       button.className = "row";
-      const text = block.text.replaceAll("\n", " ");
-      button.append(this.span("lead", clock(block.start)), this.span("text", text));
-      button.setAttribute("aria-label", `${clock(block.start)} ${text}`);
-      button.addEventListener("click", () => {
-        this.onChapter(block.start);
+      const text = this.span("text", "");
+      const words = this.words(block, text, " ");
+      this.blockWords.push(words);
+      button.append(this.span("lead", clock(block.start)), text);
+      button.setAttribute("aria-label", `${clock(block.start)} ${block.text.replaceAll("\n", " ")}`);
+      button.addEventListener("click", (event) => {
+        const word = event.target instanceof Element ? event.target.closest(".word") : null;
+        const at = words.findIndex((one) => one === word);
+        this.onChapter(block.words[at]?.start ?? block.start);
       });
       return button;
     });
@@ -606,16 +626,35 @@ export class Page implements View {
     );
   }
 
+  /** Puts a span for each word of `block` in `into`, with a space between two words, and
+   * `lineBreak` where the text of the block breaks its line; the spans. */
+  private words(block: Subtitle, into: HTMLElement, lineBreak: string): HTMLSpanElement[] {
+    const breaks = block.text.match(/[ \n]/gu) ?? [];
+    return block.words.map((word, i) => {
+      if (i > 0) into.append(breaks[i - 1] === "\n" ? lineBreak : " ");
+      const made = this.span("word", word.text);
+      into.append(made);
+      return made;
+    });
+  }
+
   /** Marks the caption block at video second `now` as the current one (the block that the
-   * captions show), and scrolls the transcript to it. */
+   * captions show), and its word at `now`: the last one whose start is at or before it (#1198).
+   * The transcript scrolls to a new block. */
   private paintBlock(now: number): void {
     const index = this.blocks.findIndex((b) => b.start <= now && now < b.end);
-    if (index === this.block) return;
+    const word = this.blocks[index]?.words.findLastIndex((w) => w.start <= now) ?? -1;
+    if (index === this.block && word === this.word) return;
     for (const [at, button] of this.blockButtons.entries())
       this.writes.attribute(button, "aria-current", at === index ? "true" : null);
+    for (const [at, mark] of (this.blockWords[this.block] ?? []).entries())
+      this.writes.attribute(mark, "aria-current", this.block === index && at === word ? "true" : null);
+    for (const [at, mark] of (this.blockWords[index] ?? []).entries())
+      this.writes.attribute(mark, "aria-current", at === word ? "true" : null);
     const row = this.blockButtons[index];
-    if (row) this.reveal(row, this.transcriptList);
+    if (row && index !== this.block) this.reveal(row, this.transcriptList);
     this.block = index;
+    this.word = word;
   }
 
   /** A span with the class `className` and the text `text`. */
@@ -698,10 +737,29 @@ export class Page implements View {
     if (state === "failed") this.onSettled();
   }
 
-  /** Shows or hides the caption line from the latest text and the captions of the UI state. */
+  /** Shows or hides the caption line from the latest text and the captions of the UI state. With
+   * the Spoken word setting on (#1198), the line is a span for each word of the current block of the
+   * transcript, and the word at the position is marked, as in the transcript. */
   private paintCaption(): void {
     const text = setting(this.ui.state, "captions").on ? (this.captionText ?? "") : "";
     this.writes.hidden(this.captionLine, text === "");
+    const block = this.blocks[this.block];
+    if (setting(this.ui.state, "captionWords") && text !== "" && block?.text === text) {
+      if (this.captionBlock !== block) {
+        this.captionLine.replaceChildren();
+        this.captionSpans = this.words(block, this.captionLine, "\n");
+        this.captionBlock = block;
+      }
+      for (const [at, mark] of this.captionSpans.entries())
+        this.writes.attribute(mark, "aria-current", at === this.word ? "true" : null);
+      return;
+    }
+    if (this.captionBlock !== null) {
+      // The spans go: the text that `writes` kept for the line may be this text, so it is set here.
+      this.captionBlock = null;
+      this.captionSpans = [];
+      this.captionLine.textContent = text;
+    }
     this.writes.text(this.captionLine, text);
   }
 

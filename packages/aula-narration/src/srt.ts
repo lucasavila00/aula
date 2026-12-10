@@ -10,6 +10,9 @@ export interface Subtitle {
   end: number;
   /** One or two lines, joined with a newline. */
   text: string;
+  /** Each written word of the block, in order, with the start of its speech, in the same seconds
+   * as `start`. SRT ignores them; the web player marks the word that is spoken (#1198). */
+  words: { text: string; start: number }[];
 }
 
 /** The greatest characters of one SRT line. */
@@ -107,6 +110,7 @@ function cueSubtitles(words: readonly TimedWord[]): Subtitle[] {
     start: block[0]?.start ?? 0,
     end: block[block.length - 1]?.end ?? 0,
     text: wrapLines(block.map((w) => w.text)),
+    words: block.map((w) => ({ text: w.text, start: w.start })),
   }));
 }
 

@@ -35,8 +35,8 @@ test("scriptSubtitles offsets chapters like clipPlan starts", () => {
     ],
   };
   expect(scriptSubtitles([first, second])).toEqual([
-    { start: 0, end: 1, text: "One." },
-    { start: 2, end: 3, text: "Two." },
+    { start: 0, end: 1, text: "One.", words: [{ text: "One.", start: 0 }] },
+    { start: 2, end: 3, text: "Two.", words: [{ text: "Two.", start: 2 }] },
   ]);
 });
 

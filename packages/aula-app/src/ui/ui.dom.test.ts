@@ -543,6 +543,8 @@ test("Left goes back to the Captions row; Up on the settings button opens the me
   press("ArrowUp");
   press("ArrowUp");
   press("ArrowUp");
+  expect(focused()).toBe("words");
+  press("ArrowUp");
   expect(focused()).toBe("captions");
   press("ArrowRight");
   expect(focused()).toBe("show:on");

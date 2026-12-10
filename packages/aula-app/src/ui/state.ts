@@ -21,7 +21,7 @@ import {
 } from "../settings.ts";
 
 /** The rows of the main panel of the settings menu that open a submenu. */
-type Row = "captions" | "speed" | "pauses" | "mix";
+type Row = "captions" | "words" | "speed" | "pauses" | "mix";
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 export type Panel = "main" | Row;
@@ -121,6 +121,9 @@ export interface UiState {
 /** An item of the Captions submenu that sets the captions. */
 type PickId = "show:on" | "show:off" | `size:${CaptionSize}`;
 
+/** An item of the Spoken word submenu that sets the mark of the spoken word in the captions. */
+type WordsId = "words:off" | "words:on";
+
 /** An item of the Speed submenu that sets the speed. */
 type SpeedId = `speed:${Speed}`;
 
@@ -140,12 +143,13 @@ export type FieldId =
   | "mix:release";
 
 /** The stable id of an item of the settings menu: its `data-item` in the markup. */
-export type ItemId = "narrator" | Row | `back:${Row}` | ResetId | PickId | SpeedId | FieldId;
+export type ItemId = "narrator" | Row | `back:${Row}` | ResetId | PickId | WordsId | SpeedId | FieldId;
 
 /** The items of each panel, in the order of the menu. */
 const PANELS: Record<Panel, readonly ItemId[]> = {
-  main: ["narrator", "captions", "speed", "pauses", "mix"],
+  main: ["narrator", "captions", "words", "speed", "pauses", "mix"],
   captions: ["back:captions", "reset:captions", "show:off", "show:on", "size:small", "size:medium", "size:large"],
+  words: ["back:words", "reset:words", "words:off", "words:on"],
   speed: ["back:speed", "reset:speed", "speed:1", "speed:1.25", "speed:1.5", "speed:1.75", "speed:2"],
   pauses: ["back:pauses", "reset:pauses", "pause:paragraph", "pause:sentence"],
   mix: [
@@ -243,6 +247,7 @@ const PICKS: Record<PickId, (captions: KeptCaptions) => KeptCaptions> = {
 export const ITEMS: readonly ItemId[] = [
   ...PANELS.main,
   ...PANELS.captions,
+  ...PANELS.words,
   ...PANELS.speed,
   ...PANELS.pauses,
   ...PANELS.mix,
@@ -369,7 +374,7 @@ export interface Step {
 export function start(): UiState {
   return {
     menu: { open: false },
-    settings: { narrator: VIDEO, captions: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO },
+    settings: { narrator: VIDEO, captions: VIDEO, captionWords: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO },
     videoValues: videoValues(null),
     muted: false,
     volume: 1,
@@ -462,18 +467,22 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
   settings: { ...state.settings, [name]: choice },
 });
 
-/** The effect of a change of the setting of each row, after it is kept: the player plays at a new
+/** The settings that a submenu changes. */
+type Changed = "captions" | "captionWords" | "speed" | "pauses" | "mix";
+
+/** The effect of a change of each setting of a submenu, after it is kept: the player plays at a new
  * speed, and the build makes the video again with new pauses or a new mix. */
-const AFTER: Record<Row, readonly Effect[]> = {
+const AFTER: Record<Changed, readonly Effect[]> = {
   captions: [],
+  captionWords: [],
   speed: [{ kind: "speed" }],
   pauses: [{ kind: "tune" }],
   mix: [{ kind: "tune" }],
 };
 
-/** The setting of a row after the viewer changes it (a pick: the viewer's value; the reset: the
+/** The setting of a submenu after the viewer changes it (a pick: the viewer's value; the reset: the
  * video's value): the new state, and keep it. */
-const change = <K extends Row>(state: UiState, name: K, choice: Choices[K]): Step => ({
+const change = <K extends Changed>(state: UiState, name: K, choice: Choices[K]): Step => ({
   state: withChoice(state, name, choice),
   effects: [{ kind: "keep", setting: name }, ...AFTER[name]],
 });
@@ -516,6 +525,7 @@ const last = (shown: readonly ItemId[]): ItemId | undefined => shown.at(-1);
  * captions), or its first field. */
 const FOCUS: Record<Row, (state: UiState) => ItemId> = {
   captions: (state) => (setting(state, "captions").on ? "show:on" : "show:off"),
+  words: (state) => (setting(state, "captionWords") ? "words:on" : "words:off"),
   speed: (state) => `speed:${setting(state, "speed")}`,
   pauses: () => "pause:paragraph",
   mix: () => "mix:level",
@@ -526,7 +536,7 @@ const submenu = (state: UiState, row: Row): Step => show(state, row, () => FOCUS
 
 /** True when `item` is a row of the main panel with a submenu. */
 const isRow = (item: ItemId | null): item is Row =>
-  item === "captions" || item === "speed" || item === "pauses" || item === "mix";
+  item === "captions" || item === "words" || item === "speed" || item === "pauses" || item === "mix";
 
 /** The main panel, with the focus on the row of the submenu `row`. */
 const back = (state: UiState, row: Row): Step => show(state, "main", () => row);
@@ -577,12 +587,15 @@ function menuClick(state: UiState, item: ItemId): Step {
         effects: [{ kind: "focus", target: "current voice" }],
       };
     case "captions":
+    case "words":
     case "speed":
     case "pauses":
     case "mix":
       return submenu(state, item);
     case "back:captions":
       return back(state, "captions");
+    case "back:words":
+      return back(state, "words");
     case "back:speed":
       return back(state, "speed");
     case "back:pauses":
@@ -591,6 +604,11 @@ function menuClick(state: UiState, item: ItemId): Step {
       return back(state, "mix");
     case "reset:captions":
       return change(state, "captions", VIDEO);
+    case "reset:words":
+      return change(state, "captionWords", VIDEO);
+    case "words:off":
+    case "words:on":
+      return change(state, "captionWords", viewer(item === "words:on"));
     case "reset:speed":
       return change(state, "speed", VIDEO);
     case "reset:pauses":

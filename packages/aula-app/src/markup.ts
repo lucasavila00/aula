@@ -84,6 +84,9 @@ export const MARKUP = `
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions" data-item="captions">
                   <span class="name">Captions</span><span class="value">Auto · On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="words" data-item="words">
+                  <span class="name">Spoken word</span><span class="value">Auto · Off</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="speed" data-item="speed">
                   <span class="name">Speed</span><span class="value">Auto · 1×</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
@@ -107,6 +110,14 @@ export const MARKUP = `
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:small">Small</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="size:medium">Medium</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:large">Large</button>
+                </div>
+              </div>
+              <div class="panel" data-panel="words" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:words" aria-label="Back: Spoken word"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Spoken word</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:words">Use the video's value (Off)</button>
+                <div role="group" aria-label="Spoken word">
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="words:off">Off</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="words:on">On</button>
                 </div>
               </div>
               <div class="panel" data-panel="speed" hidden>

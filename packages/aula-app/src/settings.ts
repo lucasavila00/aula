@@ -2,7 +2,7 @@
 // origin's `localStorage`, so a setting holds for each video of the site. Each setting is one of two
 // choices (`Choice`): the video's value, with no key, or the viewer's value, with a key. The video's
 // value comes from the theme of the video (`VideoTheme`); a setting with no field in the theme (the
-// speed, the mix of the music) has its hard-wired default as the video's value. The app reads each key once, before the
+// speed, the mark of the spoken word, the mix of the music) has its hard-wired default as the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and "Use the
 // video's value" (the reset) removes it. A kept value that is not valid here (bad JSON, a shape
 // that its Beff parser rejects, for example from a newer version, or a voice id that is not in
@@ -44,6 +44,8 @@ export interface Setting<T> {
 export interface SettingValues {
   narrator: Voice;
   captions: KeptCaptions;
+  /** The captions on the video mark the word that is spoken (#1198). */
+  captionWords: boolean;
   speed: Speed;
   pauses: Pauses;
   mix: MusicMix;
@@ -95,6 +97,7 @@ const times =
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not in `NARRATORS` is not valid here. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
+ * - `aula.captionWords`: `{ "on": true }` (#1198).
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
  *   under 0 is not valid here.
@@ -121,6 +124,15 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     default: { on: true, size: "medium" },
     keep: (captions) => captions,
     parse: plain(Parsers.KeptCaptions),
+  },
+  captionWords: {
+    key: "aula.captionWords",
+    default: false,
+    keep: (on) => ({ on }),
+    parse: (value) => {
+      const parsed = Parsers.KeptCaptionWords.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.on) } : { success: false };
+    },
   },
   speed: {
     key: "aula.speed",
@@ -153,6 +165,7 @@ export const SPEEDS: readonly Speed[] = [1, 1.25, 1.5, 1.75, 2];
 export const videoValues = (theme: VideoTheme | null): SettingValues => ({
   narrator: theme?.narrator ?? SETTINGS.narrator.default,
   captions: theme?.captions ?? SETTINGS.captions.default,
+  captionWords: SETTINGS.captionWords.default,
   speed: SETTINGS.speed.default,
   pauses: theme?.pauses ?? SETTINGS.pauses.default,
   mix: SETTINGS.mix.default,
@@ -186,6 +199,7 @@ export function readSetting<T>(store: SettingStore, setting: Setting<T>): Choice
 export const readSettings = (store: SettingStore): Choices => ({
   narrator: readSetting(store, SETTINGS.narrator),
   captions: readSetting(store, SETTINGS.captions),
+  captionWords: readSetting(store, SETTINGS.captionWords),
   speed: readSetting(store, SETTINGS.speed),
   pauses: readSetting(store, SETTINGS.pauses),
   mix: readSetting(store, SETTINGS.mix),

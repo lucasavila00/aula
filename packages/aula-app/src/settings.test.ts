@@ -130,7 +130,14 @@ test("a pauses or mix value that does not parse here, or with a pause or a time 
 
 test("a setting with no key is the video's value; a pick keeps the viewer's value, even the video's own; the reset removes the key", () => {
   const store = memory();
-  expect(readSettings(store)).toEqual({ narrator: VIDEO, captions: VIDEO, speed: VIDEO, pauses: VIDEO, mix: VIDEO });
+  expect(readSettings(store)).toEqual({
+    narrator: VIDEO,
+    captions: VIDEO,
+    captionWords: VIDEO,
+    speed: VIDEO,
+    pauses: VIDEO,
+    mix: VIDEO,
+  });
   writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "medium" }));
   expect(store.getItem(SETTINGS.captions.key)).toBe('{"on":false,"size":"medium"}');
   expect(readSetting(store, SETTINGS.captions)).toEqual(viewer({ on: false, size: "medium" }));
@@ -144,9 +151,12 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.getItem(SETTINGS.speed.key)).toBe('{"speed":1}');
   writeSetting(store, SETTINGS.narrator, viewer("phonon/hugh"));
   expect(store.getItem(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
+  writeSetting(store, SETTINGS.captionWords, viewer(true));
+  expect(store.getItem(SETTINGS.captionWords.key)).toBe('{"on":true}');
   expect(readSettings(store)).toEqual({
     narrator: viewer("phonon/hugh"),
     captions: VIDEO,
+    captionWords: viewer(true),
     speed: viewer(1),
     pauses: VIDEO,
     mix: VIDEO,
@@ -159,15 +169,17 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   writeSetting(store, SETTINGS.pauses, VIDEO);
   writeSetting(store, SETTINGS.mix, VIDEO);
   writeSetting(store, SETTINGS.narrator, VIDEO);
+  writeSetting(store, SETTINGS.captionWords, VIDEO);
   writeSetting(store, SETTINGS.speed, VIDEO);
   expect(store.entries.size).toBe(0);
 });
 
-test("the video's value comes from the theme of the video: its narrator, its captions and its pauses; the speed and the mix, with no field in the theme, are their defaults", () => {
+test("the video's value comes from the theme of the video: its narrator, its captions and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
   expect(videoValues(null)).toEqual({
     narrator: "aula/aula",
     captions: { on: true, size: "medium" },
+    captionWords: false,
     speed: 1,
     pauses,
     mix: MUSIC_MIX,
@@ -177,6 +189,7 @@ test("the video's value comes from the theme of the video: its narrator, its cap
   expect(videoValues(theme)).toEqual({
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
+    captionWords: false,
     speed: 1,
     pauses: slow,
     mix: MUSIC_MIX,

@@ -2,7 +2,7 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } from "@beff/aula-video";
+import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place, Subtitle } from "@beff/aula-video";
 import { NOT_LISTED_CODE } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "./player.ts";
@@ -42,7 +42,7 @@ interface Part {
   /** A drawing of the voice before a change: its picture, with no audio. */
   stale?: boolean;
   /** Its captions, in chapter-local seconds. */
-  captions?: { start: number; end: number; text: string }[];
+  captions?: Subtitle[];
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -196,7 +196,7 @@ function setup() {
   const clips: (Clip | null)[] = [];
   const loads: number[] = [];
   const removed: number[] = [];
-  /** The blocks of each `transcript` call, as "start-end text". */
+  /** The blocks of each `transcript` call, as "start-end text @word starts". */
   const transcripts: string[][] = [];
   const errors: string[] = [];
   /** The title of the last fail call (above the diagnostics). */
@@ -329,7 +329,11 @@ function setup() {
     build: () => undefined,
     caption: () => undefined,
     transcript: (blocks) => {
-      transcripts.push(blocks.map((b) => `${String(b.start)}-${String(b.end)} ${b.text}`));
+      transcripts.push(
+        blocks.map(
+          (b) => `${String(b.start)}-${String(b.end)} ${b.text} @${b.words.map((w) => String(w.start)).join(",")}`,
+        ),
+      );
     },
   };
   const player = createPlayer(capabilities, view);
@@ -388,22 +392,38 @@ const near = (values: readonly number[], expected: readonly number[]): void => {
 const captioned = (text: string): Part => ({
   ...done(4),
   captions: [
-    { start: 0, end: 1.5, text: `${text} one` },
-    { start: 2, end: 4, text: `${text} two` },
+    {
+      start: 0,
+      end: 1.5,
+      text: `${text} one`,
+      words: [
+        { text, start: 0 },
+        { text: "one", start: 1 },
+      ],
+    },
+    {
+      start: 2,
+      end: 4,
+      text: `${text} two`,
+      words: [
+        { text, start: 2 },
+        { text: "two", start: 3 },
+      ],
+    },
   ],
 });
 
 describe("the player", () => {
-  test("the transcript is the caption blocks of the drawn chapters, in video seconds; a chapter that is not drawn has none", () => {
+  test("the transcript is the caption blocks of the drawn chapters, and their words, in video seconds; a chapter that is not drawn has none", () => {
     const { player, publish, timeline, transcripts } = setup();
     player.choose("a", false);
     publish(timeline([4, 4], [captioned("A"), null]));
-    expect(transcripts.at(-1)).toEqual(["0-1.5 A one", "2-4 A two"]);
+    expect(transcripts.at(-1)).toEqual(["0-1.5 A one @0,1", "2-4 A two @2,3"]);
     publish(timeline([4, 4], [captioned("A"), captioned("B")]));
-    expect(transcripts.at(-1)).toEqual(["0-1.5 A one", "2-4 A two", "4-5.5 B one", "6-8 B two"]);
+    expect(transcripts.at(-1)).toEqual(["0-1.5 A one @0,1", "2-4 A two @2,3", "4-5.5 B one @4,5", "6-8 B two @6,7"]);
     // The build drops the drawing of chapter 1: its blocks leave the transcript.
     publish(timeline([4, 4], [null, captioned("B")]));
-    expect(transcripts.at(-1)).toEqual(["4-5.5 B one", "6-8 B two"]);
+    expect(transcripts.at(-1)).toEqual(["4-5.5 B one @4,5", "6-8 B two @6,7"]);
   });
 
   test("at 2× a chapter plays in half its real time, and the picture, the caption and the sound stay on one clock", () => {

@@ -536,6 +536,13 @@
   .caption[data-size="small"] {
     font-size: 15px;
   }
+  /* The mark of the spoken word (#1198): the other words of the line are dimmer. */
+  .caption .word {
+    color: var(--aula-fg-2);
+  }
+  .caption .word[aria-current="true"] {
+    color: var(--aula-fg);
+  }
   .caption[data-size="large"] {
     font-size: 24px;
   }
@@ -1287,6 +1294,12 @@
   .transcript {
     max-height: 50vh;
     overflow-y: auto;
+  }
+  /* The word that is spoken (#1198). */
+  .transcript .word[aria-current="true"] {
+    border-radius: var(--aula-radius-s);
+    background: var(--aula-accent);
+    color: var(--aula-page-bg);
   }
   /* Build tag: aula and aula-voice versions, and an optional Pages commit link. Outside
    * `.player`, so fullscreen hides it. */

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 
-import type { Video } from "@beff/aula-video";
+import type { Subtitle, Video } from "@beff/aula-video";
 import { MARKUP } from "./markup.ts";
 import type { Wait } from "./playback.ts";
 import type { Moment } from "./player.ts";
@@ -198,15 +198,39 @@ test("the chapters: a row for each, with its start, its title and its length, a 
   expect(clicked).toEqual([20]);
 });
 
+/** Three caption blocks in video seconds, with the start of each word. */
+const BLOCKS: Subtitle[] = [
+  {
+    start: 0,
+    end: 1.5,
+    text: "The title.",
+    words: [
+      { text: "The", start: 0 },
+      { text: "title.", start: 0.5 },
+    ],
+  },
+  {
+    start: 2,
+    end: 4,
+    text: "First line\nsecond line.",
+    words: [
+      { text: "First", start: 2 },
+      { text: "line", start: 2.5 },
+      { text: "second", start: 3 },
+      { text: "line.", start: 3.5 },
+    ],
+  },
+  { start: 64, end: 66, text: "Later.", words: [{ text: "Later.", start: 64 }] },
+];
+
+/** The text of each element with `aria-current="true"` in `root`. */
+const marked = (root: ParentNode, selector: string): string[] =>
+  [...root.querySelectorAll(`${selector}[aria-current="true"]`)].map((element) => element.textContent);
+
 test("the transcript: a row for each caption block with its start and text, the block at the position is the current one, and a click gives its start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  const blocks = [
-    { start: 0, end: 1.5, text: "The title." },
-    { start: 2, end: 4, text: "First line\nsecond line." },
-    { start: 64, end: 66, text: "Later." },
-  ];
-  page.transcript(blocks);
+  page.transcript(BLOCKS);
   const rows = [...page.transcriptList.querySelectorAll("button")];
   expect(rows.map((row) => row.textContent)).toEqual(["0:00The title.", "0:02First line second line.", "1:04Later."]);
   expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
@@ -226,12 +250,75 @@ test("the transcript: a row for each caption block with its start and text, the 
   page.render(moment({ now: 65, duration: 70 }));
   expect(current()).toEqual([2]);
   // The same blocks again keep their rows and the current one.
-  page.transcript(blocks.map((b) => ({ ...b })));
+  page.transcript(BLOCKS.map((b) => ({ ...b, words: b.words.map((w) => ({ ...w })) })));
   expect(current()).toEqual([2]);
   page.transcriptList.querySelectorAll("button")[1]?.click();
   expect(clicked).toEqual([2]);
   page.clear();
   expect(page.transcriptList.children).toHaveLength(0);
+});
+
+test("the transcript marks the word at the position: the last one that starts at or before it, in the current block; a click on a word gives its start", () => {
+  const clicked: number[] = [];
+  page.onChapter = (start) => clicked.push(start);
+  page.transcript(BLOCKS);
+  const list = page.transcriptList;
+  page.render(moment({ now: 2, duration: 70 }));
+  expect(marked(list, ".word")).toEqual(["First"]);
+  page.render(moment({ now: 3.2, duration: 70 }));
+  expect(marked(list, ".word")).toEqual(["second"]);
+  page.render(moment({ now: 3.9, duration: 70 }));
+  expect(marked(list, ".word")).toEqual(["line."]);
+  // The next block: only its word is marked.
+  page.render(moment({ now: 0.7, duration: 70 }));
+  expect(marked(list, ".word")).toEqual(["title."]);
+  // Between two blocks no word is marked.
+  page.render(moment({ now: 1.8, duration: 70 }));
+  expect(marked(list, ".word")).toEqual([]);
+  const words = [...list.querySelectorAll<HTMLElement>(".word")];
+  expect(words.map((word) => word.textContent)).toEqual([
+    "The",
+    "title.",
+    "First",
+    "line",
+    "second",
+    "line.",
+    "Later.",
+  ]);
+  words[4]?.click();
+  // A click on the time of a row gives the start of its block.
+  list.querySelectorAll<HTMLElement>(".lead")[2]?.click();
+  expect(clicked).toEqual([3, 64]);
+});
+
+/** A click on the item `id` of the settings menu. */
+const pick = (id: string): void => document.querySelector<HTMLElement>(`[data-item="${id}"]`)?.click();
+
+test("the captions on the video: plain text by default; with the Spoken word setting on, a span for each word, and the word at the position marked", () => {
+  page.transcript(BLOCKS);
+  const line = page.captionLine;
+  const at = (now: number) => moment({ now, duration: 70, caption: BLOCKS[1]?.text ?? null });
+  page.render(at(2.6));
+  expect(line.textContent).toBe("First line\nsecond line.");
+  expect(line.querySelectorAll(".word")).toHaveLength(0);
+  pick("words:on");
+  page.render(at(2.6));
+  expect([...line.querySelectorAll(".word")].map((word) => word.textContent)).toEqual([
+    "First",
+    "line",
+    "second",
+    "line.",
+  ]);
+  // The line keeps its line break.
+  expect(line.textContent).toBe("First line\nsecond line.");
+  expect(marked(line, ".word")).toEqual(["line"]);
+  page.render(at(3.6));
+  expect(marked(line, ".word")).toEqual(["line."]);
+  // The video's value (off): the plain text, with no spans.
+  pick("reset:words");
+  page.render(at(3.6));
+  expect(line.querySelectorAll(".word")).toHaveLength(0);
+  expect(line.textContent).toBe("First line\nsecond line.");
 });
 
 test("clear empties the stage, the chapters and the indicator of the video before", () => {

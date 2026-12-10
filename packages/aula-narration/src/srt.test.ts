@@ -35,7 +35,17 @@ test("one cue gives one block with next-word ends", () => {
     ],
     10,
   );
-  expect(subtitlesOf(narration)).toEqual([{ start: 0, end: 1, text: "Hello world." }]);
+  expect(subtitlesOf(narration)).toEqual([
+    {
+      start: 0,
+      end: 1,
+      text: "Hello world.",
+      words: [
+        { text: "Hello", start: 0 },
+        { text: "world.", start: 0.5 },
+      ],
+    },
+  ]);
 });
 
 test("two cues give two blocks", () => {
@@ -62,8 +72,8 @@ test("two cues give two blocks", () => {
     ],
   };
   expect(subtitlesOf(narration)).toEqual([
-    { start: 0, end: 0.5, text: "One." },
-    { start: 1, end: 1.5, text: "Two." },
+    { start: 0, end: 0.5, text: "One.", words: [{ text: "One.", start: 0 }] },
+    { start: 1, end: 1.5, text: "Two.", words: [{ text: "Two.", start: 1 }] },
   ]);
 });
 
@@ -71,7 +81,9 @@ test("a wait shifts the word times", () => {
   const before = cue("Later.", [{ text: "Later.", startFrame: 5 }], 10);
   const delayed = delayNarration(before, [{ sample: 0, samples: 20 }]);
   expect(delayed.cues[0]?.words[0]?.startFrame).toBe(25);
-  expect(subtitlesOf(delayed)).toEqual([{ start: 2.5, end: 3, text: "Later." }]);
+  expect(subtitlesOf(delayed)).toEqual([
+    { start: 2.5, end: 3, text: "Later.", words: [{ text: "Later.", start: 2.5 }] },
+  ]);
 });
 
 test("a long sentence splits at a soft break into two lines", () => {
@@ -89,6 +101,32 @@ test("a long sentence splits at a soft break into two lines", () => {
   expect(block?.text.split("\n")).toHaveLength(2);
   expect(block?.text.split("\n").every((line) => line.length <= 42)).toBe(true);
   expect(block?.text).toContain("\n");
+  // The words of the block are its written words, one each, with the start of each, across the
+  // line break.
+  expect(block?.words).toEqual(words.map((w) => ({ text: w.text, start: w.startFrame / 10 })));
+});
+
+test("a sentence end starts a new block, and each block has only its own words", () => {
+  const narration = cue(
+    "It runs. Then stops.",
+    [
+      { text: "It", startFrame: 0 },
+      { text: "runs.", startFrame: 2 },
+      { text: "Then", startFrame: 5 },
+      { text: "stops.", startFrame: 7 },
+    ],
+    10,
+  );
+  expect(subtitlesOf(narration).map((b) => b.words)).toEqual([
+    [
+      { text: "It", start: 0 },
+      { text: "runs.", start: 0.2 },
+    ],
+    [
+      { text: "Then", start: 0.5 },
+      { text: "stops.", start: 0.7 },
+    ],
+  ]);
 });
 
 test("a pronounce-style written word keeps its written form", () => {
@@ -104,6 +142,7 @@ test("a pronounce-style written word keeps its written form", () => {
     6,
   );
   expect(subtitlesOf(narration)[0]?.text).toBe("The file is 4 GB.");
+  expect(subtitlesOf(narration)[0]?.words.map((w) => w.text)).toEqual(["The", "file", "is", "4", "GB."]);
 });
 
 test("a cue with no words gives no subtitles", () => {
@@ -113,8 +152,16 @@ test("a cue with no words gives no subtitles", () => {
 
 test("srtText indexes from 1 and uses blank lines", () => {
   const subs: Subtitle[] = [
-    { start: 0, end: 0.5, text: "One." },
-    { start: 1, end: 1.5, text: "Two\nlines." },
+    { start: 0, end: 0.5, text: "One.", words: [{ text: "One.", start: 0 }] },
+    {
+      start: 1,
+      end: 1.5,
+      text: "Two\nlines.",
+      words: [
+        { text: "Two", start: 1 },
+        { text: "lines.", start: 1.25 },
+      ],
+    },
   ];
   expect(srtText(subs)).toMatchInlineSnapshot(`
     "1
@@ -155,7 +202,7 @@ test("an earlier block ends 1 ms before the next start when cues overlap", () =>
     ],
   });
   expect(fixed).toEqual([
-    { start: 0, end: 0.999, text: "Hi." },
-    { start: 1, end: 2, text: "There." },
+    { start: 0, end: 0.999, text: "Hi.", words: [{ text: "Hi.", start: 0 }] },
+    { start: 1, end: 2, text: "There.", words: [{ text: "There.", start: 1 }] },
   ]);
 });
