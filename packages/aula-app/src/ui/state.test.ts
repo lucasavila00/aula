@@ -62,6 +62,8 @@ const twoVoices = (): UiState =>
     settings: {
       narrator: VIDEO,
       captions: VIDEO,
+      captionPosition: VIDEO,
+      captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
       pauses: VIDEO,
@@ -75,7 +77,17 @@ const twoVoices = (): UiState =>
  * narrator `narrator` and the speed `speed`. */
 const kept = (narrator: Choice<Voice> = VIDEO, speed: Choice<Speed> = VIDEO): UiEvent => ({
   type: "kept",
-  settings: { narrator, captions: VIDEO, captionWords: VIDEO, speed, pauses: VIDEO, mix: VIDEO, mode: VIDEO },
+  settings: {
+    narrator,
+    captions: VIDEO,
+    captionPosition: VIDEO,
+    captionColors: VIDEO,
+    captionWords: VIDEO,
+    speed,
+    pauses: VIDEO,
+    mix: VIDEO,
+    mode: VIDEO,
+  },
   runnable: allVoices,
 });
 
@@ -86,7 +98,7 @@ const themeOf = (narrator: Voice | null): VideoTheme | null =>
     ? null
     : {
         narrator,
-        captions: { on: true, size: "medium" },
+        captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
         pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
         mode: "viewer",
       };
@@ -114,6 +126,8 @@ test("the start state: the menu closed, each setting at the video's value (the c
     settings: {
       narrator: VIDEO,
       captions: VIDEO,
+      captionPosition: VIDEO,
+      captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
       pauses: VIDEO,
@@ -123,6 +137,8 @@ test("the start state: the menu closed, each setting at the video's value (the c
     videoValues: {
       narrator: "aula/aula",
       captions: { on: true, size: "medium" },
+      captionPosition: "bottom",
+      captionColors: "white-on-dark",
       captionWords: false,
       speed: 1,
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -197,6 +213,29 @@ test("the Spoken word submenu: On and Off are the viewer's value, and 'Use the v
   expect(reset.effects).toEqual(keep);
 });
 
+test("the Caption position and Caption colours submenus (#1159): a pick is the viewer's value, the reset the video's; each is kept; each opens on its checked item", () => {
+  const open = reduce(start(), { type: "menu click", item: "position" });
+  expect(open.effects).toEqual(focus("position:bottom"));
+  const top = reduce(open.state, { type: "menu click", item: "position:top" });
+  expect(top.state.settings.captionPosition).toEqual(viewer("top"));
+  expect(setting(top.state, "captionPosition")).toBe("top");
+  expect(top.effects).toEqual([{ kind: "keep", setting: "captionPosition" }]);
+  const reset = reduce(top.state, { type: "menu click", item: "reset:position" });
+  expect(reset.state.settings.captionPosition).toEqual(VIDEO);
+  expect(reset.effects).toEqual([{ kind: "keep", setting: "captionPosition" }]);
+  const yellow = after(
+    start(),
+    { type: "menu click", item: "colors" },
+    { type: "menu click", item: "colors:yellow-on-dark" },
+  );
+  expect(yellow.effects).toEqual([focus("colors:white-on-dark"), [{ kind: "keep", setting: "captionColors" }]]);
+  expect(setting(yellow.state, "captionColors")).toBe("yellow-on-dark");
+  expect(reduce(yellow.state, { type: "menu click", item: "back:colors" }).effects).toEqual(focus("colors"));
+  expect(reduce(yellow.state, { type: "menu click", item: "reset:colors" }).state.settings.captionColors).toEqual(
+    VIDEO,
+  );
+});
+
 test("a pick of a size sets the size, and shows the captions", () => {
   const { state, effects } = after(start(), { type: "captions click" }, { type: "menu click", item: "size:large" });
   expect(setting(state, "captions")).toEqual({ on: true, size: "large" });
@@ -244,6 +283,8 @@ test("items: none while the menu is closed; the rows of the main panel, with Nar
   expect(items(start())).toEqual([]);
   expect(items(reduce(start(), { type: "settings click" }).state)).toEqual([
     "captions",
+    "position",
+    "colors",
     "words",
     "speed",
     "pauses",
@@ -252,7 +293,30 @@ test("items: none while the menu is closed; the rows of the main panel, with Nar
     "info",
   ]);
   const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual(["narrator", "captions", "words", "speed", "pauses", "mix", "mode", "info"]);
+  expect(items(open)).toEqual([
+    "narrator",
+    "captions",
+    "position",
+    "colors",
+    "words",
+    "speed",
+    "pauses",
+    "mix",
+    "mode",
+    "info",
+  ]);
+  expect(items(reduce(open, { type: "menu click", item: "position" }).state)).toEqual([
+    "back:position",
+    "reset:position",
+    "position:bottom",
+    "position:top",
+  ]);
+  expect(items(reduce(open, { type: "menu click", item: "colors" }).state)).toEqual([
+    "back:colors",
+    "reset:colors",
+    "colors:white-on-dark",
+    "colors:yellow-on-dark",
+  ]);
   expect(items(reduce(open, { type: "menu click", item: "words" }).state)).toEqual([
     "back:words",
     "reset:words",
@@ -314,7 +378,8 @@ test("the settings button: a click opens the menu on its first row, Down on its 
 test("Up, Down, Home and End move the focus in the panel that shows; Up and Down wrap", () => {
   const main = reduce(twoVoices(), { type: "settings click" }).state;
   expect(reduce(main, key("ArrowDown", "narrator")).effects).toEqual(focus("captions"));
-  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("words"));
+  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("position"));
+  expect(reduce(main, key("ArrowDown", "colors")).effects).toEqual(focus("words"));
   expect(reduce(main, key("ArrowDown", "words")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("pauses"));
   expect(reduce(main, key("ArrowDown", "mix")).effects).toEqual(focus("mode"));
@@ -371,7 +436,7 @@ test("the Speed row: Right and a click open its submenu on the checked speed; a 
 test("each setting with no kept key is the video's value: the captions of the theme of the video, the speed 1", () => {
   const theme: VideoTheme = {
     narrator: "phonon/maeve",
-    captions: { on: false, size: "large" },
+    captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
   };
@@ -395,7 +460,7 @@ test("each setting with no kept key is the video's value: the captions of the th
 test("'Use the video's value' of the Captions and the Speed submenus sets the video's value, and keeps it (its key goes)", () => {
   const theme: VideoTheme = {
     narrator: "aula/aula",
-    captions: { on: false, size: "small" },
+    captions: { on: false, size: "small", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
   };
@@ -466,6 +531,8 @@ test("the kept settings are the state, with no effect: the app read them from th
     settings: {
       narrator: viewer("phonon/hugh"),
       captions: viewer({ on: false, size: "small" }),
+      captionPosition: VIDEO,
+      captionColors: VIDEO,
       captionWords: viewer(true),
       speed: VIDEO,
       pauses: VIDEO,
@@ -489,6 +556,8 @@ test("a kept voice that the page cannot run: the setting is 'Use recommended', i
     settings: {
       narrator: viewer("phonon/hugh"),
       captions: VIDEO,
+      captionPosition: VIDEO,
+      captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
       pauses: VIDEO,
@@ -671,6 +740,8 @@ test("no banner for the recommended voice, for a project with none, or for a rec
       settings: {
         narrator: viewer("aula/aula"),
         captions: VIDEO,
+        captionPosition: VIDEO,
+        captionColors: VIDEO,
         captionWords: VIDEO,
         speed: VIDEO,
         pauses: VIDEO,
@@ -983,7 +1054,7 @@ test("full screen with no turn of the screen: a toast says to turn the device, f
 test("the Pauses and the Music rows open their submenus on their first field; a field change keeps the viewer's value, and the build makes the video again with it", () => {
   const theme: VideoTheme = {
     narrator: "aula/aula",
-    captions: { on: true, size: "medium" },
+    captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
     mode: "viewer",
   };
