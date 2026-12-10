@@ -695,9 +695,11 @@ describe("the app's build", () => {
     expect(drawn.filter(Boolean).length).toBeGreaterThan(1);
     states.length = 0;
     built.speed(2);
-    // At once: a state at the new speed, with no sound.
+    // At once: a state at the new speed, while the build works, with no sound after the chapter
+    // at the position.
     expect(states[0]?.speed).toBe(2);
-    expect(states[0]?.chapters.map((c) => c?.sound)).toEqual(drawn.map(() => undefined));
+    expect(states[0]?.building).toBe(true);
+    expect(states[0]?.chapters.slice(1).map((c) => c?.sound)).toEqual(drawn.slice(1).map(() => undefined));
     await drained();
     // The first state with sound has the chapter at the position, while the build works.
     const first = states.find((one) => one.chapters.some((c) => c?.sound !== undefined));
@@ -714,6 +716,21 @@ describe("the app's build", () => {
     await drained();
     expect(state("demo").speed).toBe(1);
     expect(state("demo").chapters.map((c) => c?.sound)).toEqual(plain);
+  });
+
+  test("a change of the speed with the window ready: no state says that the build stopped while a drawn chapter has no sound (#1219)", async () => {
+    const { built, watch, state, drained, history: states } = setup({ soundRate: 48_000 });
+    watch("demo");
+    await drained();
+    expect(state("demo").building).toBe(false);
+    states.length = 0;
+    built.speed(2);
+    await drained();
+    expect(states.length).toBeGreaterThan(0);
+    for (const one of states) {
+      if (one.building) continue;
+      expect(one.chapters.filter((c) => c !== undefined).map((c) => c.sound !== undefined)).not.toContain(false);
+    }
   });
 
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {

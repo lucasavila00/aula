@@ -215,3 +215,36 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
     await expect(page.getByRole("menuitem", { name: "Speed: 2×" })).toBeVisible();
   });
 });
+
+test("a pick of 2× during play, away from the start, with the build done: playback goes on at the same place, with no error screen (#1219)", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await fakeNarrator(page, toneAndRecorder, TONE);
+  await page.goto("/");
+  const main = page.locator("main");
+  await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
+  await videosTab(page);
+  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  const seek = page.getByRole("slider", { name: "Seek" });
+  const target = Number(await seek.getAttribute("max")) * 0.5;
+  await seek.fill(String(target));
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
+  // The build has made the window at 1×, and stopped: the pick comes to a build that does not work.
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  const before = Number(await seek.inputValue());
+  expect(before).toBeGreaterThanOrEqual(target);
+
+  await press(page.getByRole("button", { name: "Settings" }));
+  await page.getByRole("menu", { name: "Settings" }).getByRole("menuitem", { name: "Speed: Auto · 1×" }).click();
+  await page.getByRole("menu", { name: "Speed" }).getByRole("menuitemradio", { name: "2×" }).click();
+  await page.keyboard.press("Escape");
+
+  // The build mixes the window again at 2×, and the player goes on from its place.
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
+  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(before + 4);
+  await expect(main).toHaveAttribute("data-playback", "playing");
+  await expect(page.getByRole("alert")).toBeHidden();
+});
