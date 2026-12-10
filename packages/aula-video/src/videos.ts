@@ -132,7 +132,7 @@ import type {
   Tuning,
   VoiceCapability,
 } from "./video-types.ts";
-import type { LocalVideo } from "./workspace.ts";
+import { type LocalVideo, listedVideo } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
  * rename, a removal, or an empty list). The player shows it and keeps the app running. */
@@ -1192,7 +1192,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (projects._tag === "Left") return projects;
         return {
           _tag: "Right",
-          right: projects.right.map(({ id, title, sections }) => ({ id, title, sections: [...sections] })),
+          right: projects.right.map(listedVideo),
         };
       },
       watch: (name, watcher) => {

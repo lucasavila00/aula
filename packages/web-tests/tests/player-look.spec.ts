@@ -157,7 +157,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       bg: "nav .row:not([aria-current])",
       least: text,
     },
-    { name: "video list: video id", fg: ["nav .row:not([aria-current]) .id", "color"], bg: "nav", least: text },
+    { name: "video list: video id", fg: ["nav .row:not([aria-current]) .id", "color"], bg: ".playlist", least: text },
     {
       name: "video list: chosen video",
       fg: ["nav .row[aria-current=true]", "color"],
@@ -184,6 +184,15 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       least: text,
     },
     { name: "title block: sections and place", fg: [".video-meta", "color"], bg: "main", least: text },
+    { name: "view switch: view", fg: [".views a:not([aria-current])", "color"], bg: ".views", least: text },
+    {
+      name: "view switch: open view",
+      fg: ['.views a[aria-current="page"]', "color"],
+      bg: '.views a[aria-current="page"]',
+      least: text,
+    },
+    { name: "playlist: series", fg: [".playlist .series-name", "color"], bg: ".playlist", least: text },
+    { name: "playlist: place", fg: [".playlist .video-meta", "color"], bg: ".playlist", least: text },
     { name: "build tag", fg: [".build-tag", "color"], bg: ".build-tag", least: text },
   ];
   const found = await contrasts(page, pairs);
@@ -205,12 +214,13 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     found.push(...(await contrasts(page, [pair])));
   };
   await ring(".controls .aula-link", ".controls", "focus ring: aula link", true);
+  await ring(".views a", ".views", "focus ring: view switch");
   await ring(".controls .settings-button", ".controls", "focus ring: bar", true);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
   await ring("#settings-menu [data-open=captions]", "#settings-menu", "focus ring: menu");
   await page.keyboard.press("Escape");
-  await ring("nav .row:not([aria-current])", "nav", "focus ring: video list");
+  await ring("nav .row:not([aria-current])", ".playlist", "focus ring: video list");
   await chaptersTab(page);
   await ring(".chapters button", ".chapters", "focus ring: chapter list");
 

@@ -285,7 +285,7 @@ test.afterAll(async () => {
   await page.close();
 });
 
-/** The list of videos in the Videos tab. */
+/** The list of videos that the series button opens. */
 const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
 
 /** The real videos of projects/, in the order of `videos` in projects/index.ts: the name of each
@@ -426,7 +426,7 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   expect(await page.evaluate(() => window.fakeAudio.starts)).toBe(0);
-  // The first video is the chosen one (a click on the Videos tab shows the list).
+  // The first video is the chosen one (the series button shows the list).
   await videosTab(page);
   await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. From Request to Video");
   await press(page.locator("main button.play"));

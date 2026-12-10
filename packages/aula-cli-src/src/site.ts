@@ -9,6 +9,8 @@
 // - `<video>/index.html` for each video (#904), where `<video>` is the id of the video: the same
 //   page, with a `<base href>` at the site root (`../`, or the `--base` path), the video's title
 //   and its Open Graph tags. The app opens the video of its URL (aula-app's route.ts).
+// - `<video>/article/index.html` for each video whose theme has `page.article` (#1261): the
+//   article, a static page with the style sheet of the app (`staticViewPage` of @beff/aula-video).
 // - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
@@ -33,7 +35,18 @@ import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { isAssetFile } from "@beff/aula-core/asset";
 import { loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import { type LocalVideo, pageTitle, type SiteBundleJson, type Video, wrongArgument } from "@beff/aula-video";
+import {
+  articleHtml,
+  escapeHtml,
+  listedVideo,
+  type LocalVideo,
+  pageTitle,
+  Problems,
+  type SiteBundleJson,
+  staticViewPage,
+  type Video,
+  wrongArgument,
+} from "@beff/aula-video";
 
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
@@ -120,9 +133,6 @@ const WRITTEN = [
 
 const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
 
-const escapeHtml = (text: string): string =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-
 /** `html` with the title `title` and, with a base path, `<base href>`. */
 function setTitle(html: string, title: string, base: string | null): string {
   const titled = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
@@ -199,9 +209,39 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The `videos` list of `bundle.json` from loaded projects (drafts already filtered). */
-const videosOf = (projects: readonly LocalVideo[]): Video[] =>
-  projects.map(({ id, title, sections }) => ({ id, title, sections: [...sections] }));
+/** The style sheets of the page `html`: the `href` of each, from the site root. */
+const stylesOf = (html: string): string[] =>
+  [...html.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].flatMap(([, href]) =>
+    href === undefined ? [] : [href],
+  );
+
+/** `<video>/article/index.html` of the video at `index` of `projects` (#1261) of the site with
+ * the title `siteTitle`, with the base path `base` (null: `../../`). The text of a chapter that the engine cannot read stops it with the
+ * diagnostics. */
+function articlePage(
+  html: string,
+  siteTitle: string,
+  projects: readonly LocalVideo[],
+  index: number,
+  base: string | null,
+): string {
+  const project = projects[index];
+  if (project === undefined) return fault(`no video ${String(index)}`);
+  const texts = project.texts();
+  if (texts._tag === "Left") throw new Problems(texts.left);
+  return staticViewPage({
+    videos: projects.map(listedVideo),
+    index,
+    view: "article",
+    site: siteTitle,
+    chapters: project.titles,
+    mode: project.mode,
+    page: project.page,
+    styles: stylesOf(html),
+    base: base ?? "../../",
+    content: articleHtml(project.title, texts.right),
+  });
+}
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
@@ -254,12 +294,16 @@ export async function siteFiles(
   const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
   const json: SiteBundleJson = {
     _tag: "Right",
-    right: { ...bundle, title, videos: videosOf(projects), media },
+    right: { ...bundle, title, videos: projects.map(listedVideo), media },
   };
   files.set("bundle.json", text(JSON.stringify(json)));
   for (const project of projects) {
     const html = videoHtml(built, title, { title: project.title, description: firstParagraph(project) }, options.base);
     files.set(`${project.id}/index.html`, text(html));
+  }
+  for (const [at, project] of projects.entries()) {
+    if (!project.page.article) continue;
+    files.set(`${project.id}/article/index.html`, () => text(articlePage(built, title, projects, at, options.base))());
   }
   // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
   // the package.
@@ -288,6 +332,12 @@ async function olderVideos(capabilities: Capabilities<FsCapability>, out: string
   return (parsed.right?.videos ?? parsed.videos ?? [])
     .map((video) => video.id)
     .filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
+}
+
+/** Removes the folder `folder` when it is empty: a folder with other files stays. */
+async function removeEmpty(capabilities: Capabilities<FsCapability>, folder: string): Promise<void> {
+  if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) return;
+  if ((await capabilities.fs.readdir(folder)).length === 0) await capabilities.fs.rm(folder, { recursive: true });
 }
 
 const inside = (outer: string, inner: string): boolean => {
@@ -327,10 +377,9 @@ export async function site(
   for (const name of await olderVideos(capabilities, out)) {
     const older = path.join(out, name);
     await capabilities.fs.rm(path.join(older, "index.html"), { force: true });
-    // Only an empty folder goes: a folder with other files stays.
-    if (capabilities.fs.existsSync(older) && (await capabilities.fs.stat(older)).isDirectory()) {
-      if ((await capabilities.fs.readdir(older)).length === 0) await capabilities.fs.rm(older, { recursive: true });
-    }
+    await capabilities.fs.rm(path.join(older, "article", "index.html"), { force: true });
+    await removeEmpty(capabilities, path.join(older, "article"));
+    await removeEmpty(capabilities, older);
   }
   for (const name of WRITTEN) await capabilities.fs.rm(path.join(out, name), { recursive: true, force: true });
   for (const entry of await capabilities.fs.readdir(out, { withFileTypes: true })) {

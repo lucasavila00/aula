@@ -102,7 +102,7 @@ const themeOf = (narrator: Voice | null): VideoTheme | null =>
         captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
         pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
         mode: "viewer",
-        page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+        page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
         background: "#0F1318",
       };
 
@@ -172,6 +172,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     },
     tab: "chapters",
     manyVideos: true,
+    playlist: false,
     canFullscreen: false,
     chosen: false,
   });
@@ -458,7 +459,7 @@ test("each setting with no kept key is the video's value: the captions of the th
     captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
     background: "#0F1318",
   };
   const { state, effects } = after(start(), kept(), { type: "video", name: "quiet", theme });
@@ -484,7 +485,7 @@ test("'Use the video's value' of the Captions and the Speed submenus sets the vi
     captions: { on: false, size: "small", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
     background: "#0F1318",
   };
   const state = after(
@@ -1016,25 +1017,31 @@ const tabStep = (at: ListPanel, pressed: TabKey): [ListPanel, readonly Effect[]]
   return [state.tab, effects];
 };
 
-test("the keys of the tab list select at once and move the focus: Left and Right wrap, Home and End go to the ends", () => {
+test("the keys of the tab list select at once and move the focus between the two tabs of the video: Left and Right wrap, Home and End go to the ends", () => {
   expect(tabStep("chapters", "ArrowRight")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
-  expect(tabStep("videos", "ArrowRight")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
-  expect(tabStep("chapters", "ArrowLeft")).toEqual(["videos", [{ kind: "focus", target: "tab:videos" }]]);
+  expect(tabStep("transcript", "ArrowRight")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
+  expect(tabStep("chapters", "ArrowLeft")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
   expect(tabStep("transcript", "Home")).toEqual(["chapters", [{ kind: "focus", target: "tab:chapters" }]]);
-  expect(tabStep("transcript", "End")).toEqual(["videos", [{ kind: "focus", target: "tab:videos" }]]);
-  // A list of one video has no Videos tab: the keys move between two tabs.
-  const one = reduce(start(), { type: "videos", many: false }).state;
-  expect(tabKey("transcript", "ArrowRight", one).state.tab).toBe("chapters");
-  expect(tabKey("chapters", "End", one).state.tab).toBe("transcript");
+  expect(tabStep("chapters", "End")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
 });
 
-test("a list of one video has no Videos tab: when the Videos tab was selected, Chapters is", () => {
-  const onVideos = reduce(start(), { type: "tab click", tab: "videos" }).state;
-  const one = reduce(onVideos, { type: "videos", many: false }).state;
-  expect(one.manyVideos).toBe(false);
-  expect(one.tab).toBe("chapters");
+test("the header of the playlist box opens its list with the focus on the current video, and a second click closes it with the focus on the header; the tab stays (#1260)", () => {
   const onTranscript = reduce(start(), { type: "tab click", tab: "transcript" }).state;
-  expect(reduce(onTranscript, { type: "videos", many: false }).state.tab).toBe("transcript");
+  const open = reduce(onTranscript, { type: "playlist click" });
+  expect(open.state.playlist).toBe(true);
+  expect(open.state.tab).toBe("transcript");
+  expect(open.effects).toEqual([{ kind: "focus", target: "current video" }]);
+  const closed = reduce(open.state, { type: "playlist click" });
+  expect(closed.state.playlist).toBe(false);
+  expect(closed.effects).toEqual([{ kind: "focus", target: "playlist" }]);
+});
+
+test("a list of one video has no playlist box: an open box closes", () => {
+  const open = reduce(start(), { type: "playlist click" }).state;
+  const one = reduce(open, { type: "videos", many: false }).state;
+  expect(one.manyVideos).toBe(false);
+  expect(one.playlist).toBe(false);
+  expect(reduce(open, { type: "videos", many: true }).state.playlist).toBe(true);
 });
 
 test("the context menu opens at its point with the focus on Info, and closes with a click out of it or Escape; Info opens the Info dialog", () => {
@@ -1080,7 +1087,7 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
     mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
     background: "#0F1318",
   };
   const main = after(start(), kept(), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
@@ -1163,7 +1170,11 @@ test("the colours of the page follow the theme of the video: the accent of its m
   expect(pageColors(loaded.state)).toBeNull();
   const base = themeOf("aula/aula");
   if (base === null) throw new Error("no theme");
-  const paper: VideoTheme = { ...base, page: { accent: { light: "#B4432C", dark: "#F0A080" } }, background: "#F6F1E7" };
+  const paper: VideoTheme = {
+    ...base,
+    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true },
+    background: "#F6F1E7",
+  };
   const shown = after(loaded.state, { type: "video", name: "paper", theme: paper }).state;
   expect(pageColors(shown)).toEqual({ accent: "#B4432C", stage: "#F6F1E7" });
   const dark = reduce(shown, { type: "scheme", mode: "dark" }).state;

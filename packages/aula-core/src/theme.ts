@@ -126,6 +126,9 @@ export interface Theme {
      * times of the transcript and the focus ring. It needs 4.5:1 on the page of its mode
      * (`accent-contrast`). */
     accent: ColorPair;
+    /** Whether the video has an article (#1260, #1261): a page with all its text, beside the
+     * player. `aula site` writes it, and the view switch of the player links to it. */
+    article: boolean;
   };
 }
 
@@ -170,7 +173,7 @@ export const theme: Theme = {
     lexicon: {},
   },
   captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
 };
 
 /** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
@@ -383,7 +386,7 @@ const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof 
     position: oneOf(["bottom", "top"]),
     colors: oneOf(["white-on-dark", "yellow-on-dark"]),
   },
-  page: { accent: pageColor(mode) },
+  page: { accent: pageColor(mode), article: oneOf([true, false]) },
 });
 
 /** The modes of a theme. */

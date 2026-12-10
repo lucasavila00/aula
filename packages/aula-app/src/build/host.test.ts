@@ -52,7 +52,7 @@ describe("buildHost", () => {
     expect(stages).toEqual(["engine", "project"]);
     expect(result.videos).toEqual({
       _tag: "Right",
-      right: [{ id: "demo", title: "Demo", sections: [] }],
+      right: [{ id: "demo", title: "Demo", sections: [], views: ["video", "article"] }],
     });
   });
 

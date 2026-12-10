@@ -1,6 +1,7 @@
 // The page's markup, the same in `aula web` and on a site (#1039). `main` has the player, then the
-// side column (#1202): the title block of the chosen video, the errors, the tab list (Chapters,
-// Transcript, Videos) and the panel of each tab. The Transcript panel has the caption blocks of
+// side column (#1202, #1260): the title block of the chosen video, the errors, the playlist box
+// with the list of videos (the parts that a static view shares come from @beff/aula-video), then
+// the tab list (Chapters, Transcript) and the panel of each tab. The Transcript panel has the caption blocks of
 // every chapter as text (grey, with no times, until the chapter is drawn), under the heading of
 // each chapter; the Videos panel has the title of the site as its heading. app.css lays them out
 // for each width.
@@ -19,6 +20,8 @@
 // the Info dialog starts with a "Made with aula" line with the same link.
 
 /** Where the aula link of the bar and of the Info dialog goes: the repository, for now. */
+import { playlistHtml, titleBlockHtml } from "@beff/aula-video";
+
 export const AULA_URL = "https://github.com/lucasavila00/aula";
 /** The name and the tooltip of the aula link of the bar. */
 export const AULA_LINK_NAME = "Made with aula. How to make a video like this (GitHub, opens in a new tab)";
@@ -252,28 +255,17 @@ export const MARKUP = `
         <button class="next" hidden></button>
       </div>
       <aside class="side">
-        <div class="title-block">
-          <h1 class="video-title"></h1>
-          <p class="video-meta"></p>
-        </div>
+        ${titleBlockHtml({ title: "", heading: "h1", views: "" })}
         <div class="error" role="alert" hidden></div>
+        ${playlistHtml({ series: "", meta: "", many: false, rows: "" })}
         <div class="tabs" role="tablist" aria-label="Lists">
           <button type="button" role="tab" id="tab-chapters" data-tab="chapters" aria-controls="panel-chapters" aria-selected="true" tabindex="0">Chapters</button>
           <button type="button" role="tab" id="tab-transcript" data-tab="transcript" aria-controls="panel-transcript" aria-selected="false" tabindex="-1">Transcript</button>
-          <button type="button" role="tab" id="tab-videos" data-tab="videos" aria-controls="panel-videos" aria-selected="false" tabindex="-1">Videos</button>
         </div>
         <div class="panel" role="tabpanel" id="panel-chapters" aria-labelledby="tab-chapters" tabindex="0">
           <ol class="chapters" aria-label="Chapters"></ol>
         </div>
         <div class="panel transcript" role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" tabindex="0" hidden></div>
-        <div class="panel" role="tabpanel" id="panel-videos" aria-labelledby="tab-videos" tabindex="0" hidden>
-          <nav aria-labelledby="site-title">
-            <h2 class="site-title" id="site-title"></h2>
-            <p class="loading muted" role="status" aria-live="polite" hidden>Loading videos…</p>
-            <p class="empty muted" hidden>No videos yet.</p>
-            <ol aria-label="Videos"></ol>
-          </nav>
-        </div>
       </aside>
     </main>
 `;

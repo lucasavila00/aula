@@ -13,7 +13,19 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import { NARRATORS, type Voice } from "@beff/aula-core";
-import { readyEnd, type Span, type Subtitle, type TimelineChapter, type Video } from "@beff/aula-video";
+import {
+  chapterLabel,
+  chapterRowHtml,
+  nextOf,
+  readyEnd,
+  type Span,
+  type Subtitle,
+  type TimelineChapter,
+  titleOf,
+  type Video,
+  videoRowsHtml,
+  viewSwitch,
+} from "@beff/aula-video";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
@@ -251,6 +263,9 @@ export class Page implements View {
 
   /** The name of the video chosen last: it stays highlighted when the list changes. */
   private selected: string | null = null;
+  /** The view switch of the chosen video in the title block (#1260), and its HTML; null when the
+   * video has one view. */
+  private switch: { html: string; nav: HTMLElement } | null = null;
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
   /** The clip of the `embed` row that shows now. */
@@ -282,10 +297,13 @@ export class Page implements View {
   /** Gives `event` to the UI, and shows the caption line of its new state. A tab that becomes
    * selected scrolls its panel at once to the current chapter or block. */
   send(event: UiEvent): void {
-    const { tab } = this.ui.state;
+    const { tab, playlist } = this.ui.state;
     this.ui.send(event);
     this.paintCaption();
     if (this.ui.state.tab !== tab) this.revealCurrent();
+    // The playlist opens on the current video (#1260).
+    const chosen = this.videoList().querySelector<HTMLElement>("[aria-current=true]");
+    if (this.ui.state.playlist && !playlist && chosen) this.reveal(chosen);
   }
 
   /** Scrolls the selected panel to the current chapter, block or video. */
@@ -293,7 +311,6 @@ export class Page implements View {
     const rows: Record<ListPanel, HTMLElement | undefined> = {
       chapters: this.chapterButtons[this.current],
       transcript: this.blockRows[this.block],
-      videos: this.videoList().querySelector<HTMLElement>("[aria-current=true]") ?? undefined,
     };
     const row = rows[this.ui.state.tab];
     if (row) this.reveal(row);
@@ -349,7 +366,7 @@ export class Page implements View {
     this.videoTitle = find(this.main, ".video-title", HTMLElement);
     this.videoMeta = find(this.main, ".video-meta", HTMLElement);
     this.side = find(this.main, ".side", HTMLElement);
-    this.videoPanel = find(this.side, "nav", HTMLElement);
+    this.videoPanel = find(this.side, "#panel-videos nav", HTMLElement);
     const dom = uiDom(this.main);
     const view = document.defaultView;
     const now = (): number => view?.performance.now() ?? 0;
@@ -623,17 +640,12 @@ export class Page implements View {
     for (const [index, chapter] of chapters.entries()) {
       const button = this.chapterButtons[index] ?? this.chapterRow(index);
       const end = chapters[index + 1]?.start ?? duration;
-      // Chapter 0 is the title card.
-      const number = index > 0 ? `${String(index)}.` : "";
-      const lead = this.span("lead", "");
-      if (index > 0) lead.append(this.span("number", number));
-      const text = this.span("text", "");
-      text.append(this.span("title", chapter.title), this.span("sub at", clock(chapter.start)));
-      button.replaceChildren(lead, text, this.span("trail", clock(end - chapter.start)));
-      button.setAttribute(
-        "aria-label",
-        [number, clock(chapter.start), chapter.title].filter((part) => part !== "").join(" "),
-      );
+      // The row of a static view too (#1260), with the times.
+      button.innerHTML = chapterRowHtml(index, chapter.title, {
+        at: clock(chapter.start),
+        length: clock(end - chapter.start),
+      });
+      button.setAttribute("aria-label", chapterLabel(index, chapter.title, clock(chapter.start)));
     }
     const marks = chapters.slice(1).map((chapter) => {
       const mark = this.document.createElement("span");
@@ -792,9 +804,9 @@ export class Page implements View {
     return made;
   }
 
-  /** Shows the title of the site: the heading of the Videos panel, the name of the list. */
+  /** Shows the title of the site: the name of the series, in the series button. */
   siteTitle(title: string): void {
-    this.writes.text(find(this.document, ".site-title", HTMLElement), title);
+    this.writes.text(find(this.document, ".series-name", HTMLElement), title);
   }
 
   /** Shows the chosen video in the title block: "3. Its title", then its sections and "Video 3 of
@@ -803,18 +815,24 @@ export class Page implements View {
     const at = this.listed.findIndex((video) => video.id === this.selected);
     const video = this.listed[at];
     if (video === undefined) return;
-    const many = this.listed.length > 1;
-    const place = String(at + 1);
-    this.writes.text(this.videoTitle, many ? `${place}. ${video.title}` : video.title);
-    const meta = video.sections.map((section) => section.title);
-    if (many) meta.push(`Video ${place} of ${String(this.listed.length)}`);
-    this.writes.text(this.videoMeta, meta.join(" · "));
+    const { title, meta } = titleOf(this.listed, at);
+    this.writes.text(this.videoTitle, title);
+    this.writes.text(this.videoMeta, meta);
+    // The view switch (#1260), under the title and the place: the links of the views of the video.
+    const html = viewSwitch(video.id, video.views, "video");
+    if (html === this.switch?.html) return;
+    this.switch?.nav.remove();
+    this.switch = null;
+    if (html === "") return;
+    this.videoTitle.insertAdjacentHTML("afterend", html);
+    const nav = this.videoTitle.nextElementSibling;
+    if (nav instanceof HTMLElement) this.switch = { html, nav };
   }
 
   /** Scrolls the tab panel of `row`, the one box with its own scroll, to show `row`. The page
    * never scrolls for it. A panel that does not show does not scroll. */
   private reveal(row: HTMLElement): void {
-    const side = row.closest<HTMLElement>("[role=tabpanel]");
+    const side = row.closest<HTMLElement>(".side .panel, .playlist-list");
     if (!side || side.scrollHeight <= side.clientHeight) return;
     const shown = side.getBoundingClientRect();
     const at = row.getBoundingClientRect();
@@ -1031,15 +1049,17 @@ export class Page implements View {
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
   private nextVideo(): void {
-    const at = this.listed.findIndex((video) => video.id === this.selected);
-    const next = at < 0 ? undefined : this.listed[at + 1];
-    if (next === undefined) {
+    const next = nextOf(
+      this.listed,
+      this.listed.findIndex((video) => video.id === this.selected),
+    );
+    if (next === null) {
       this.nextButton.removeAttribute("data-id");
       this.writes.hidden(this.nextButton, true);
       return;
     }
-    this.nextButton.dataset["id"] = next.id;
-    this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
+    this.nextButton.dataset["id"] = next.video.id;
+    this.nextButton.textContent = next.label;
   }
 
   /** The list of the Videos panel. */
@@ -1067,67 +1087,13 @@ export class Page implements View {
     find(this.videoPanel, ".empty", HTMLElement).hidden = videos.length > 0;
     this.send({ type: "videos", many: videos.length !== 1 });
     this.listed = videos;
-    const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ""): HTMLElementTagNameMap[K] => {
-      const made = this.document.createElement(tag);
-      if (className !== "") made.className = className;
-      return made;
-    };
-    const many = videos.length > 1;
-    const buttons = videos.map((video, index) => {
-      const button = element("button", "row");
-      button.dataset["id"] = video.id;
-      const lead = element("span", "lead");
-      if (many) lead.append(this.span("number", `${String(index + 1)}.`));
-      // The name of the row is its number and its title.
-      button.setAttribute("aria-label", many ? `${String(index + 1)}. ${video.title}` : video.title);
-      const text = this.span("text", "");
-      text.append(this.span("title", video.title));
-      button.append(lead, text);
-      if (video.id === this.selected) button.setAttribute("aria-current", "true");
-      return button;
-    });
-    for (const button of buttons) {
+    // The rows of the list of a static view too (#1260): here each row is a button.
+    this.videoList().innerHTML = videoRowsHtml(videos, this.selected, null);
+    for (const button of this.videoList().querySelectorAll<HTMLButtonElement>("button.row")) {
       button.addEventListener("click", () => {
         this.onViewerChoice(button.dataset["id"] ?? "");
       });
     }
-    // The items of the list: a video, or a section with its heading and its own list of videos.
-    // A section in a section is a list in its list, so each level is indented a little more.
-    const top = element("ol");
-    /** The open sections, from the root down: the id of each series and its list. */
-    let open: { id: string; list: HTMLOListElement }[] = [];
-    buttons.forEach((button, index) => {
-      const item = element("li");
-      // The id tells two videos with one title apart. It shows under the title, and it is the
-      // description of the button: the name of the button stays its number and its title.
-      const id = this.span("sub id", button.dataset["id"] ?? "");
-      id.setAttribute("aria-hidden", "true");
-      id.id = `video-id-${String(index)}`;
-      button.setAttribute("aria-describedby", id.id);
-      button.querySelector(".text")?.append(id);
-      item.append(button);
-      const sections = videos[index]?.sections ?? [];
-      // Keep the open sections that this video is in too.
-      let kept = 0;
-      while (kept < open.length && kept < sections.length && open[kept]?.id === sections[kept]?.id) kept += 1;
-      open = open.slice(0, kept);
-      for (const [depth, section] of sections.entries()) {
-        if (depth < kept) continue;
-        const headingId = `section-${String(index)}-${String(depth)}`;
-        const heading = element(depth === 0 ? "h3" : depth === 1 ? "h4" : "h5");
-        heading.id = headingId;
-        heading.textContent = section.title;
-        const list = element("ol");
-        list.setAttribute("aria-labelledby", headingId);
-        const group = element("li", "section");
-        group.append(heading, list);
-        (open.at(-1)?.list ?? top).append(group);
-        open.push({ id: section.id, list });
-      }
-      (open.at(-1)?.list ?? top).append(item);
-    });
-    const items = [...top.children];
-    this.videoList().replaceChildren(...items);
     this.nextVideo();
     this.paintTitle();
   }

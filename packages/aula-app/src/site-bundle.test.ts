@@ -12,8 +12,8 @@ const BUNDLE: WorkspaceBundle = {
 };
 
 const VIDEOS: Video[] = [
-  { id: "a", title: "A", sections: [] },
-  { id: "b", title: "B", sections: [{ id: "s", title: "S" }] },
+  { id: "a", title: "A", sections: [], views: ["video"] },
+  { id: "b", title: "B", sections: [{ id: "s", title: "S" }], views: ["video"] },
 ];
 
 const RIGHT: SiteBundleJson = {

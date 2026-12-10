@@ -1,5 +1,7 @@
 // Load the videos of a workspace the same way `aula site` and `aula web` do: from an already-built
 // `WorkspaceBundle` of its `index.ts`, with `@beff/aula-method` stubbed so chapter checks never run.
+// The host reads the files of the folder, so the text of a chapter reads as in `aula check` (the
+// article of a video, #1261, and the first paragraph of its page).
 // One resolver turns a root folder into the list of videos; draft filtering is shared.
 
 import { existsSync } from "node:fs";
@@ -32,31 +34,33 @@ import {
   wrongArgument,
 } from "@beff/aula-video";
 
+import { type Host, loadTex, type MediaSource } from "@beff/aula-core/run";
+
 import { createNodeBundler, nodeTree } from "./bundler.ts";
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { tempFolder } from "./temp.ts";
 
-/** Stub for `@beff/aula-method` while reading project metadata: `loadBuiltVideos` only reads
- * `AulaVideo` (title, chapters, draft) and never runs chapter checks. Keeping it external
- * avoids importing the userspace `@beff/aula-method` package from the CLI. */
-const METHOD_STUB = "export const paragraph = () => () => ({});\n";
+/** Stub for `@beff/aula-method`, with the engine at the URL `aula`: its `paragraph` is a core
+ * paragraph with no notes and no check, so the text of a chapter reads and no chapter check runs.
+ * Keeping it external avoids importing the userspace `@beff/aula-method` package from the CLI. */
+const methodStub = (aula: string): string =>
+  `import { paragraph as row } from ${JSON.stringify(aula)};\nexport const paragraph = () => () => row();\n`;
 
 /** Loads the videos of an already-built `WorkspaceBundle`. */
 async function loadWorkspaceProjects(
   capabilities: Capabilities<FsCapability>,
   workspaceBundle: WorkspaceBundle,
+  media: Host["media"],
 ): Promise<LoadedWorkspace> {
   await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
   let count = 0;
-  const method = path.join(scratch.path, "aula-method.mjs");
-  await capabilities.fs.writeFile(method, METHOD_STUB);
   // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
   // fall back to resolving the workspace package when running from sources.
   const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
-  const player: ImportMap = {
-    "@beff/aula": existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula"),
-    "@beff/aula-method": pathToFileURL(method).href,
-  };
+  const aula = existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula");
+  const method = path.join(scratch.path, "aula-method.mjs");
+  await capabilities.fs.writeFile(method, methodStub(aula));
+  const player: ImportMap = { "@beff/aula": aula, "@beff/aula-method": pathToFileURL(method).href };
   const modules: ModulesLike = {
     load: async ({ code, map }) => {
       count += 1;
@@ -70,7 +74,10 @@ async function loadWorkspaceProjects(
       return { url, exports: (await import(url)) as unknown };
     },
   };
-  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(bundleFrames(original)), modules, player);
+  // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): MathJax
+  // loads before it, as in the app's build.
+  await loadTex();
+  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(bundleFrames(original), media), modules, player);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return loaded.right;
 }
@@ -97,7 +104,14 @@ export async function resolveRootProjects(
   if (bundled._tag === "Left") throw new Problems(bundled.left);
   const { inputs } = bundled.right;
   const bundle = includeDrafts ? { ...bundled.right.bundle, includeDrafts: true } : bundled.right.bundle;
-  const { title, projects: loaded } = await loadWorkspaceProjects(capabilities, bundle);
+  // The files of the folder, by their paths in the bundle: a file of a package out of the folder
+  // is where the tree finds the package.
+  const media = (file: string): MediaSource | undefined => {
+    const at = tree.diskPath(file) ?? path.join(root, file);
+    if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
+    return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
+  };
+  const { title, projects: loaded } = await loadWorkspaceProjects(capabilities, bundle, media);
   const projects = listedProjects(loaded, { includeDrafts });
   for (const project of loaded) {
     if (project.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(project.id));

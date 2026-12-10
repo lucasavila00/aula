@@ -11,7 +11,7 @@
 
 import { isVoice, type Mode, type Theme, type Voice } from "@beff/aula-core";
 import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
-import type { Pauses } from "@beff/aula-video";
+import { MODE_KEY, type Pauses } from "@beff/aula-video";
 
 import { type CaptionColors, type CaptionPosition, type KeptCaptions, Parsers, type Speed } from "./parsers.ts";
 
@@ -189,7 +189,7 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     parse: times(Parsers.KeptMix),
   },
   mode: {
-    key: "aula.mode",
+    key: MODE_KEY,
     default: "light",
     keep: (mode) => ({ mode }),
     parse: (value) => {

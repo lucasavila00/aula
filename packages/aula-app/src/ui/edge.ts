@@ -74,6 +74,9 @@ export function browserEdge(
         if (target === "settings") return dom.settings;
         if (target === "current voice") return dom.voiceList.querySelector<HTMLElement>("[aria-current=true]");
         if (target === "context") return dom.contextInfo;
+        if (target === "playlist") return dom.playlist.button;
+        if (target === "current video")
+          return dom.playlist.list.querySelector<HTMLElement>("[aria-current=true]") ?? dom.playlist.list;
         for (const [id, { tab }] of dom.tabs) if (target === `tab:${id}`) return tab;
         return isItem(target) ? dom.items.get(target) : undefined;
       })();

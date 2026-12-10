@@ -33,10 +33,10 @@ export type Panel = "main" | Row;
 /** The kind of the last pointer on the player (#1039): a pen is a mouse. */
 export type Input = "touch" | "mouse";
 
-/** The tabs of the lists under the player (at its side in the wide layout), in order: one panel
- * shows at a time (#1202). */
-export type ListPanel = "chapters" | "transcript" | "videos";
-export const TABS: readonly ListPanel[] = ["chapters", "transcript", "videos"];
+/** The tabs of the video under the player (at its side in the wide layout): one panel shows at a
+ * time (#1202). The list of videos is not a tab: it is in the playlist box above them (#1260). */
+export type ListPanel = "chapters" | "transcript";
+export const TABS: readonly ListPanel[] = ["chapters", "transcript"];
 
 /** The keys of the tab list that move the selection (the WAI-ARIA tabs pattern). */
 export const TAB_KEYS = ["ArrowLeft", "ArrowRight", "Home", "End"] as const;
@@ -132,8 +132,10 @@ export interface UiState {
   /** The selected tab: its panel is the one that shows. It is not kept: a page starts on
    * Chapters. */
   tab: ListPanel;
-  /** The list has more than one video: the Videos tab shows. */
+  /** The list has more than one video: the series button shows. */
   manyVideos: boolean;
+  /** The playlist box is open: its list of videos shows (#1260). It is not kept. */
+  playlist: boolean;
   /** The browser has the full screen API: the full screen button shows, and F works. */
   canFullscreen: boolean;
   /** A video is chosen: the center buttons and the shortcut keys work. */
@@ -389,12 +391,21 @@ export type UiEvent =
   | { type: "tab key"; key: TabKey; at: ListPanel }
   /** The list of videos has more than one video, or not. */
   | { type: "videos"; many: boolean }
+  /** A click on the header of the playlist box. */
+  | { type: "playlist click" }
   /** Full screen started, but the screen did not turn to landscape. */
   | { type: "lock failed" };
 
 /** What can get the focus: the settings button, an item of the menu, or the row of the voice of the
  * setting in the dialog of the voices. */
-export type FocusTarget = "settings" | "current voice" | "context" | `tab:${ListPanel}` | ItemId;
+export type FocusTarget =
+  | "settings"
+  | "current voice"
+  | "context"
+  | "playlist"
+  | "current video"
+  | `tab:${ListPanel}`
+  | ItemId;
 
 export type Effect =
   /** Keep the state's choice of the setting (`writeSetting`). */
@@ -476,6 +487,7 @@ export function start(): UiState {
     },
     tab: "chapters",
     manyVideos: true,
+    playlist: false,
     canFullscreen: false,
     chosen: false,
   };
@@ -859,13 +871,10 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
   return { state: woken.state, effects: [...acted.effects, ...woken.effects] };
 }
 
-/** The tabs that show: no Videos tab for a list of one video. */
-const shownTabs = (state: UiState): readonly ListPanel[] => TABS.filter((tab) => tab !== "videos" || state.manyVideos);
-
 /** A key on the tab `at`, with automatic activation: Left and Right select the tab before and
  * after it, and wrap; Home and End the first and the last tab. The focus goes to the selected tab. */
 function tabKey(state: UiState, key: TabKey, at: ListPanel): Step {
-  const shown = shownTabs(state);
+  const shown = TABS;
   const index = shown.indexOf(at);
   const to = ((): number => {
     switch (key) {
@@ -924,13 +933,22 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
       return shortcut(state, event.key, event.at);
     case "tab click":
       return same({ ...state, tab: event.tab });
+    case "playlist click": {
+      // The focus goes to the current video when the list opens, and back to the header when it
+      // closes.
+      const playlist = !state.playlist;
+      return {
+        state: { ...state, playlist },
+        effects: [{ kind: "focus", target: playlist ? "current video" : "playlist" }],
+      };
+    }
     case "tab key":
       return tabKey(state, event.key, event.at);
     case "videos":
       return same({
         ...state,
         manyVideos: event.many,
-        tab: !event.many && state.tab === "videos" ? "chapters" : state.tab,
+        playlist: event.many && state.playlist,
       });
     case "lock failed":
       return toast(state, TURN_TEXT, TURN_MS);
@@ -958,6 +976,7 @@ type ControlsEventType =
   | "tab click"
   | "tab key"
   | "videos"
+  | "playlist click"
   | "lock failed";
 
 /** The setting is `picked` now: the browser keeps it, and the build uses it. */
@@ -1128,6 +1147,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "tab click":
     case "tab key":
     case "videos":
+    case "playlist click":
     case "lock failed":
       return controlsEvent(state, event);
     default:

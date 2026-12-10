@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 
-import type { Subtitle, Video } from "@beff/aula-video";
+import { staticViewPage, type Subtitle, type Video, type ViewName } from "@beff/aula-video";
 import { MARKUP } from "./markup.ts";
 import type { Wait } from "./playback.ts";
 import type { Moment, Transcribed } from "./player.ts";
@@ -175,12 +175,12 @@ const rowParts = (list: Element): string[][] =>
     }),
   );
 
-test("the chapters: a row for each, with its number (none on the title card), its title, its start and its length, a tick for each but the first, and a click gives its start", () => {
+test("the chapters: a row for each, with its number (0 on the title card), its title, its start and its length, a tick for each but the first, and a click gives its start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
   page.chapters([...CHAPTERS.slice(0, 3), { title: "Three", start: 35 }], 40);
   expect(rowParts(page.chapterList)).toEqual([
-    ["", "Title", "0:00", "0:10"],
+    ["0.", "Title", "0:00", "0:10"],
     ["1.", "One", "0:10", "0:10"],
     ["2.", "Two", "0:20", "0:15"],
     ["3.", "Three", "0:35", "0:05"],
@@ -188,7 +188,7 @@ test("the chapters: a row for each, with its number (none on the title card), it
   page.chapters(CHAPTERS, 40);
   const buttons = [...page.chapterList.querySelectorAll("button")];
   expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
-    "0:00 Title",
+    "0. 0:00 Title",
     "1. 0:10 One",
     "2. 0:20 Two",
     "3. 0:30 Three",
@@ -499,6 +499,13 @@ const pressKey = (key: string): void => {
   document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 };
 
+/** The header of the playlist box: it opens the list of videos. */
+const series = (): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(".playlist > .series");
+  if (!found) throw new Error("the page has no playlist box");
+  return found;
+};
+
 /** The Videos panel. */
 const nav = () => {
   const root = document.querySelector<HTMLElement>("#panel-videos nav");
@@ -512,8 +519,8 @@ const nav = () => {
 };
 
 const VIDEOS: Video[] = [
-  { id: "intro", title: "Intro", sections: [] },
-  { id: "rates", title: "Rates", sections: [{ id: "money", title: "Money" }] },
+  { id: "intro", title: "Intro", sections: [], views: ["video"] },
+  { id: "rates", title: "Rates", sections: [{ id: "money", title: "Money" }], views: ["video"] },
   {
     id: "banks",
     title: "Banks",
@@ -521,8 +528,9 @@ const VIDEOS: Video[] = [
       { id: "money", title: "Money" },
       { id: "credit", title: "Credit" },
     ],
+    views: ["video"],
   },
-  { id: "intro-2", title: "Intro", sections: [] },
+  { id: "intro-2", title: "Intro", sections: [], views: ["video"] },
 ];
 
 test("while the list loads, the Videos panel says so and shows no list; the list hides it", () => {
@@ -574,11 +582,11 @@ test("the list: each video once, numbered across the sections, under the heading
     buttons[2]?.closest("li.section")?.parentElement?.closest("li.section")?.querySelector("h3")?.textContent,
   ).toBe("Money");
   expect(buttons[3]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
-  // A list of one video shows no number, and has no Videos tab: two tabs.
-  expect(tabs().shown).toEqual(["Chapters", "Transcript", "Videos"]);
-  page.videos([{ id: "only", title: "Only", sections: [] }]);
+  // A list of one video shows no number, and has no series button.
+  expect(series().closest<HTMLElement>(".playlist")?.hidden).toBe(false);
+  page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
   expect(nav().buttons[0]?.querySelector(".number")).toBeNull();
-  expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
+  expect(series().closest<HTMLElement>(".playlist")?.hidden).toBe(true);
 });
 
 test("a click on a video gives its id; the chosen video is the one marked, and Next names the video after it", () => {
@@ -611,17 +619,50 @@ test("a click on a video gives its id; the chosen video is the one marked, and N
   expect(page.nextButton.hidden).toBe(true);
 });
 
-test("the title block names the chosen video, with its number, its sections and its place; the tabs have no counts", () => {
+test("the title block names the chosen video, with its number, and the header of the playlist box under it names its sections and its place; the tabs have no counts", () => {
   page.videos(VIDEOS);
   page.pick("banks");
   expect(page.videoTitle.textContent).toBe("3. Banks");
   expect(page.videoMeta.textContent).toBe("Money · Credit · Video 3 of 4");
-  expect(tabs().shown).toEqual(["Chapters", "Transcript", "Videos"]);
+  expect(series().querySelector(".video-meta")).toBe(page.videoMeta);
+  expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
   // A list of one video: no number and no place.
-  page.videos([{ id: "only", title: "Only", sections: [] }]);
+  page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
   page.pick("only");
   expect(page.videoTitle.textContent).toBe("Only");
   expect(page.videoMeta.textContent).toBe("");
+});
+
+/** The links of the view switch of the title block: the name of each, its URL and its mark. */
+const views = (): { name: string; href: string | null; current: string | null }[] =>
+  [...document.querySelectorAll('.title-block nav[aria-label="Views"] a')].map((a) => ({
+    name: a.textContent,
+    href: a.getAttribute("href"),
+    current: a.getAttribute("aria-current"),
+  }));
+
+test("the view switch: under the title, above the tabs, a link for each view of the chosen video; none for a video with one view", () => {
+  page.videos([
+    { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
+    { id: "rates", title: "Rates", sections: [], views: ["video"] },
+  ]);
+  page.pick("intro");
+  const order = [...document.querySelectorAll('nav[aria-label="Views"], .playlist, [role="tablist"]')];
+  expect(order.map((element) => element.getAttribute("aria-label") ?? element.className)).toEqual([
+    "Views",
+    "playlist",
+    "Lists",
+  ]);
+  expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(page.videoTitle);
+  expect(views()).toEqual([
+    { name: "Video", href: "intro/", current: "page" },
+    { name: "Article", href: "intro/article/", current: null },
+  ]);
+  // A video whose theme turns the article off has no switch.
+  page.pick("rates");
+  expect(views()).toEqual([]);
+  page.pick("intro");
+  expect(views().map((view) => view.name)).toEqual(["Video", "Article"]);
 });
 
 test("the chapter at the position is the current one", () => {
@@ -652,12 +693,9 @@ test("the controls hide while the video plays, and show when it does not; the ce
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Play");
 });
 
-test("the title of the site is the heading of the Videos panel; the tab stays Videos", () => {
+test("the title of the site is the name of the series in the header of the playlist box", () => {
   page.siteTitle("Examples");
-  const title = nav().root.querySelector("h2");
-  expect(title?.textContent).toBe("Examples");
-  expect(nav().root.getAttribute("aria-labelledby")).toBe(title?.id);
-  expect(tab("Videos").textContent).toBe("Videos");
+  expect(series().querySelector(".series-name")?.textContent).toBe("Examples");
 });
 
 test("the tabs: Chapters at the start; a click selects a tab and shows only its panel; Left, Right, Home and End select and move the focus, and do not seek; the tab stays after a change of video", () => {
@@ -665,26 +703,108 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
   page.pick("intro");
   expect(tabs().selected).toBe("Chapters");
   expect(panels()).toEqual([false, true, true]);
-  tab("Videos").click();
-  expect(tabs().selected).toBe("Videos");
-  expect(panels()).toEqual([true, true, false]);
-  tab("Videos").focus();
+  tab("Transcript").click();
+  expect(tabs().selected).toBe("Transcript");
+  expect(panels()).toEqual([true, false, true]);
+  tab("Transcript").focus();
   pressKey("ArrowRight");
   expect(tabs().selected).toBe("Chapters");
   expect(document.activeElement).toBe(tab("Chapters"));
   pressKey("ArrowLeft");
-  expect(tabs().selected).toBe("Videos");
+  expect(tabs().selected).toBe("Transcript");
   pressKey("Home");
   expect(tabs().selected).toBe("Chapters");
   pressKey("End");
-  expect(tabs().selected).toBe("Videos");
-  expect(document.activeElement).toBe(tab("Videos"));
+  expect(tabs().selected).toBe("Transcript");
+  expect(document.activeElement).toBe(tab("Transcript"));
+  // The header of the playlist box opens its list, with the focus on the current video; the tabs
+  // stay. A second click closes it, with the focus on the header.
+  series().click();
+  expect(series().getAttribute("aria-expanded")).toBe("true");
+  expect(panels()).toEqual([true, false, false]);
+  expect(document.activeElement?.getAttribute("data-id")).toBe("intro");
+  series().click();
+  expect(panels()).toEqual([true, false, true]);
+  expect(document.activeElement).toBe(series());
+  series().click();
   // No key reached the shortcuts of the player: a shortcut (Left, Right: a jump) shows the
   // controls for their time.
   expect(page.uiState.controls.awake).toBe(false);
-  // Another video: the tab stays.
+  // Another video: the open list stays.
   page.pick("rates");
   page.clear();
   page.videos(VIDEOS);
-  expect(tabs().selected).toBe("Videos");
+  expect(series().getAttribute("aria-expanded")).toBe("true");
+});
+
+test("a static view renders the side column from the same parts as the player page: the playlist box, the title block, the switch, the chapter rows (with no times) and the rows of the list of videos (#1260)", () => {
+  const videos = VIDEOS.map((video) => ({ ...video, views: ["video", "article"] as ViewName[] }));
+  page.videos(videos);
+  page.pick("banks");
+  page.chapters(CHAPTERS, 40);
+  page.render(moment());
+  const html = staticViewPage({
+    videos,
+    index: 2,
+    view: "article",
+    site: "Course",
+    chapters: CHAPTERS.map((chapter) => chapter.title),
+    mode: "viewer",
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    styles: [],
+    base: "../../",
+    content: "",
+  });
+  const article = new DOMParser().parseFromString(html, "text/html");
+  const player = document;
+  const both = <T>(read: (root: Document) => T): T[] => [read(player), read(article)];
+  // The header of the playlist box: the same element.
+  page.siteTitle("Course");
+  const [button, buttonThere] = both((root) => root.querySelector(".playlist > .series")?.outerHTML);
+  expect(buttonThere).toBe(button);
+  // The side column: the title block, the playlist box, then the parts of the video.
+  const order = both((root) =>
+    [...(root.querySelector(".side")?.children ?? [])]
+      .map((child) => child.className)
+      .filter((name) => ["title-block", "playlist"].includes(name)),
+  );
+  expect(order).toEqual([
+    ["title-block", "playlist"],
+    ["title-block", "playlist"],
+  ]);
+  // The title block: the same parts in the same order; the title is the h1 of the player page, and a
+  // `p` in the article, whose h1 is at the top of the view.
+  expect(
+    both((root) => [...(root.querySelector(".title-block")?.children ?? [])].map((child) => child.className)),
+  ).toEqual([
+    ["video-title", "views"],
+    ["video-title", "views"],
+  ]);
+  expect(both((root) => root.querySelector(".title-block .video-title")?.textContent)).toEqual([
+    "3. Banks",
+    "3. Banks",
+  ]);
+  expect(both((root) => [...root.querySelectorAll(".views a")].map((a) => a.getAttribute("href")))).toEqual([
+    ["banks/", "banks/article/"],
+    ["banks/", "banks/article/"],
+  ]);
+  // The chapter rows: the same lead and title; the player adds the times.
+  const rows = both((root) =>
+    [...root.querySelectorAll("ol.chapters .row")].map((row) => [
+      row.querySelector(".lead")?.outerHTML,
+      row.querySelector(".title")?.outerHTML,
+    ]),
+  );
+  expect(rows[1]).toEqual(rows[0]);
+  expect(rows[0]).toHaveLength(4);
+  // The list of videos: the same headings, and the same rows (a button in the player, a link here).
+  const list = both((root) =>
+    [...root.querySelectorAll('ol[aria-label="Videos"] :is(h3, h4, .row)')].map((row) => [
+      row.tagName === "A" || row.tagName === "BUTTON" ? "row" : row.outerHTML,
+      row.innerHTML,
+      row.getAttribute("aria-label"),
+      row.getAttribute("aria-current"),
+    ]),
+  );
+  expect(list[1]).toEqual(list[0]);
 });

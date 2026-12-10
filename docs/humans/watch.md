@@ -6,11 +6,13 @@ Watching the video is the goal. The agent starts `aula web` and gives you its ad
 
 While the page loads, a splash shows what it waits for (the engine, the list of videos and the narrator download) until the first picture. When the page opens, the first video is ready, paused at 0:00: the page builds it while you look at the list. Click play to watch it. A click on another video stops the video that plays and starts the new one at once. While a video plays, the screen does not dim or lock.
 
-The page works on a phone, a tablet and a computer. Under the video (at its right on a computer) three tabs show the chapters, the transcript and the list of videos, one at a time. Each chapter row shows the number on its chapter card, its title, its start and its length. Turn a phone to landscape to fill the screen with the video.
+The page works on a phone, a tablet and a computer. Under the video (at its right on a computer) two tabs show the chapters and the transcript of the video, one at a time. Between the title and the tabs, a box shows the series and the place of the video in it ("Video 3 of 21"). Click it to open the list of videos in the box, and click it again to close it. Each chapter row shows the number on its chapter card, its title, its start and its length. Turn a phone to landscape to fill the screen with the video.
 
 The transcript is the text of the parts that are ready, under the title of each chapter, with the time of each caption. The caption that plays is marked, and so is the word that is spoken. Click a time to play from there, or a word to play from that word. To mark the spoken word in the captions on the video too, open Settings, then Advanced, then Spoken word, and pick On.
 
 The controls are over the bottom of the picture. While the video plays, they hide after 3 seconds. Move the mouse, or tap the picture, to show them. With a mouse, a click on the picture plays or pauses. With touch, the middle of the picture has three buttons: back 10 seconds, play or pause, and forward 10 seconds. Put the pointer or a finger on the seek bar to see the time, the chapter and if that place is ready to play.
+
+Under the title of the video, the links **Video** and **Article** change the view. The article is all the text of the video on one page: the heading of each chapter, then its paragraphs. Read it to check the script, or to read faster than the narrator speaks. A video whose theme turns the article off has no switch.
 
 The word "aula" in the controls opens the page of aula, the tool that made the video, in a new tab.
 
