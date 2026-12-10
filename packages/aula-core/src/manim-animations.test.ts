@@ -6,15 +6,17 @@ import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { renderScene } from "./run.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
-const theme: m.Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, and
@@ -24,7 +26,13 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = AulaVideo({ id: "moves", music: false, title: say`Moves`, theme, chapters: [], card });
+  const project = AulaVideo({
+    id: "moves",
+    music: false,
+    title: say`Moves`,
+    theme: m.mergeTheme(theme, { picture: { card } }),
+    chapters: [],
+  });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);

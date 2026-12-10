@@ -187,7 +187,7 @@ async function main(argv: readonly string[]): Promise<number> {
     // With a folder, the texts are read with the lexicon of its video: a test of a reading.
     const [folder] = args.positional;
     const lexicon =
-      folder === undefined ? {} : ((await pickVideo(args, command, resolve(cwd, folder), [])).lexicon ?? {});
+      folder === undefined ? {} : (await pickVideo(args, command, resolve(cwd, folder), [])).theme.narration.lexicon;
     const tokensOf = createTokens(lexicon);
     return (await tokens(capabilities, tokensOf, createInterface({ input: process.stdin, crlfDelay: Infinity })))
       ? 0

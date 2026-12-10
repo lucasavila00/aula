@@ -164,7 +164,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   id: name,
   sections: [],
   music: false,
-  recommendedNarrator: "aula/aula",
+  narrator: "aula/aula",
   title: name,
   draft,
   chapters: 1,

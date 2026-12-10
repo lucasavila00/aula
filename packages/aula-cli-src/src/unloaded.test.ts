@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
-import type { Theme } from "@beff/aula-core/text";
 import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
 import { diagnosticsOf } from "@beff/aula-video";
@@ -64,15 +63,17 @@ test("check of the whole video: it reports the chapter that does not load, and c
   expect(await checkUnloaded([])).toMatchSnapshot();
 });
 
-const theme: Theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+const theme: m.ThemePart = {
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
@@ -119,8 +120,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     },
     narrator: oneNarrator(realPipelineNarrator(timed)),
     render: {
-      pictures: ({ out: folder, groups }) =>
-        Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
+      pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
       clip: () => Promise.resolve(),
     },
   });
@@ -228,8 +228,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       },
       narrator: oneNarrator(realPipelineNarrator(timed)),
       render: {
-        pictures: ({ out: folder, groups }) =>
-          Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
+        pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
         clip: () => Promise.resolve(),
       },
     });

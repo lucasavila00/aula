@@ -1,5 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
-import { lexicon, theme } from "example-kit";
+import { theme } from "example-kit";
 import aTreeOfSharedNodes from "./a-tree-of-shared-nodes.ts";
 import fromStartToTarget from "./from-start-to-target.ts";
 import wholeFrames from "./whole-frames.ts";
@@ -14,7 +14,6 @@ export default AulaVideo({
   music: { seed: "inside-the-rust-engine" },
   title: say`Inside the Rust Engine`,
   theme,
-  lexicon,
   storyboard: `How aula's Rust crates turn a tree of shapes into the frames of a video. The sibling video, From Chapter Module to Video, follows a chapter through Node.js; this one opens the crates under it. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`.
 
 Recurring objects:

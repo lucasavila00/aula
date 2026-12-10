@@ -13,6 +13,7 @@ import {
   say,
   seriesVideos,
 } from "./index.ts";
+import { theme as defaultTheme } from "./theme.ts";
 
 const chapter = (id: string): AulaChapter =>
   AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", rows: () => [] });
@@ -71,14 +72,10 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     titleCall: call,
     storyboard: "",
     chapters: [handChapter],
-    lexicon: {},
     draft: false,
-    fonts: [],
     music: false,
-    recommendedNarrator: "aula/aula",
-    pauseBetweenParagraphsSeconds: 2,
-    pauseBetweenSentencesSeconds: 1,
-    ownFields: [],
+    theme: defaultTheme,
+    ownTheme: {},
     call,
   };
   const handSeries: AulaSeries = { _tag: "AulaSeries", id: "inner", title: "Inner", videos: [handVideo], call };

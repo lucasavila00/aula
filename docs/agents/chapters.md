@@ -68,7 +68,7 @@ aula draws these for every video. A chapter does not draw them. The default card
 - Each chapter starts with its chapter card: the `heading` of `AulaChapter` and the chapter number, such as `01 / 05`.
 - After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
 
-The `theme` of the video gives their colours and text sizes. The card gives their layout and their motion. Refer to [Kits](./kits.md#themes).
+The `picture` of the theme of the video gives their colours, sizes and fonts, and its `card` gives their layout and their motion. Refer to [Kits](./kits.md#themes).
 
 ## The calls
 
@@ -77,7 +77,7 @@ The `theme` of the video gives their colours and text sizes. The card gives thei
 | `AulaChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a ``say`…` ``, as each text that the narrator speaks ([ADR 07](../adr/07-spoken-text-is-say.md)). A plain string is a type error, and an error at the line of the call with the fix: ``AulaChapter: write heading: say`…`, not a string``. A word that needs a reading gets `pronounce` in it ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
 | `paragraph(notes?, check?, { lead }?)` | Starts a paragraph: one narration cue and one visual idea. `notes`, `check` and `lead` are for kits and frameworks. Refer to [Paragraphs](#paragraphs). |
 | ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, reading)`: one word that the narrator reads differently. The captions show the written word. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
-| ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
+| ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. It is synchronous, as Manim's `construct`: `s.play(…)` with no `await` ([ADR 08](../adr/08-sync-moves.md)). The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
 | ``` show`note``3s`((s) => { … }) ``` | A move of 3 seconds. Use seconds only when a share of the `say` does not fit. |
 | ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
 | ``` show`note``25%`(() => {}) ``` | A hold: the picture does not change. |

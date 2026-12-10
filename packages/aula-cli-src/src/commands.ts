@@ -13,7 +13,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { m, renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
+import { renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import {
@@ -48,6 +48,7 @@ import {
   type Overlay,
   overlayPlan,
   pictureGroups,
+  picturePages,
   pictureStills,
   previewJobs,
   chapterTargets,
@@ -471,8 +472,11 @@ export async function preview(
       warnings += drawn.findings.filter((d) => !isError(d)).length;
       // The narration with its waits: the frames of the moves and paragraphs.
       const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
-      const groups = onDisk(capabilities, root, pictureGroups(window, stills));
-      job.written.push(...(await capabilities.render.pictures({ scene, out: job.out, groups })));
+      // One task for each contact sheet, so that the idle workers of the pool draw too.
+      const pages = picturePages(onDisk(capabilities, root, pictureGroups(window, stills)));
+      job.written.push(
+        ...(await Promise.all(pages.map((page) => capabilities.render.pictures({ scene, out: job.out, page })))),
+      );
     });
     if (stopped.length) {
       const errors = stopped.filter(isError);
@@ -565,7 +569,7 @@ export async function exportVideo(
         drawn.map((d) => d.embeds),
       ),
     );
-    const background = (project.theme ?? m.theme).background;
+    const { background } = project.theme.picture;
     const captions = srtText(scriptSubtitles(drawn.map((d) => d.narration)));
     await assemble(capabilities, {
       work,

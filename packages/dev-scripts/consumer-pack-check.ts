@@ -118,7 +118,7 @@ export default AulaVideo({
 id: "consumer",
 music: false,
 title: say\`Consumer\`,
-lexicon: { aula: { say: "ow la" } },
+theme: { narration: { lexicon: { aula: { say: "ow la" } } } },
 chapters: [chapter],
 });
 `,

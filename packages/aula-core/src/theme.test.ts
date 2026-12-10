@@ -1,0 +1,87 @@
+// The theme (#1157): `m.theme` is complete, `m.mergeTheme` lays parts over each other (the
+// nearest value wins; the font files and the words add up), and a part with a group, a field or
+// a value that a theme does not have is an error at the call that takes it.
+import { expect, test } from "vitest";
+
+import { asset } from "./asset.ts";
+import { AulaVideo, m, say } from "./index.ts";
+
+test("m.theme gives every field of every group", () => {
+  expect(Object.keys(m.theme)).toEqual(["picture", "narration", "captions", "page"]);
+  expect(m.theme.narration).toEqual({
+    narrator: "aula/aula",
+    paragraphPauseSeconds: 2,
+    sentencePauseSeconds: 1,
+    lexicon: {},
+  });
+  expect(m.theme.captions).toEqual({ on: true, size: "medium" });
+  expect(m.theme.page).toEqual({ accent: "#0B57D0" });
+  expect(m.theme.picture).toMatchObject({
+    headingFont: "Nunito Sans",
+    headingWeight: 700,
+    bodyFont: "Nunito Sans",
+    bodyWeight: 400,
+    monoFont: "JetBrains Mono",
+    monoWeight: 400,
+    fonts: [],
+    card: m.card,
+  });
+});
+
+test("the last part that gives a field wins; a part leaves the other fields", () => {
+  const kit: m.ThemePart = { picture: { background: "#101010", accent: "#FF0000" }, captions: { size: "large" } };
+  const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" }, page: { accent: "#123456" } });
+  expect(merged).toEqual({
+    picture: { background: "#101010", accent: "#00FF00" },
+    captions: { size: "large" },
+    page: { accent: "#123456" },
+  });
+  const full = m.mergeTheme(m.theme, merged);
+  expect(full.picture).toEqual({ ...m.theme.picture, background: "#101010", accent: "#00FF00" });
+  expect(full.captions).toEqual({ on: true, size: "large" });
+});
+
+test("the font files add up, and for one family, weight and style the last file wins", () => {
+  const regular = { family: "Brand", path: asset("./brand.ttf") };
+  const bold = { family: "Brand", weight: 700, path: asset("./brand-bold.ttf") };
+  const italic = { family: "Brand", style: "italic" as const, path: asset("./brand-italic.ttf") };
+  const boldAgain = { family: "brand", weight: "BOLD", path: asset("./other-bold.ttf") };
+  const merged = m.mergeTheme({ picture: { fonts: [regular, bold] } }, { picture: { fonts: [italic, boldAgain] } });
+  expect(merged.picture?.fonts).toEqual([regular, italic, boldAgain]);
+});
+
+test("the words add up, and for one word the last reading wins", () => {
+  const merged = m.mergeTheme(
+    { narration: { lexicon: { GB: { say: "Great Britain" }, aula: { say: "aw la" } } } },
+    { narration: { lexicon: { aula: { say: "ow la" } } } },
+  );
+  expect(merged.narration?.lexicon).toEqual({ GB: { say: "Great Britain" }, aula: { say: "ow la" } });
+});
+
+/** A video with the theme part `theme`, from JavaScript with no types. */
+const videoWith = (theme: unknown): unknown =>
+  Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], theme }]);
+
+test("a group, a field or a value that a theme does not have is an error at the call", () => {
+  expect(() => videoWith({ colours: {} })).toThrow("AulaVideo: a theme has no group colours");
+  expect(() => videoWith({ picture: { ink: "#FFFFFF" } })).toThrow("AulaVideo: theme.picture has no field ink");
+  expect(() => videoWith({ picture: "dark" })).toThrow("AulaVideo: theme.picture must be an object of fields");
+  expect(() => videoWith({ picture: { background: 1 } })).toThrow("theme.picture.background must be a colour string");
+  expect(() => videoWith({ picture: { headingSize: 0 } })).toThrow("theme.picture.headingSize must be a font size");
+  expect(() => videoWith({ picture: { bodyFont: "" } })).toThrow("theme.picture.bodyFont must be the name of a font");
+  expect(() => videoWith({ picture: { bodyWeight: "HEAVIEST" } })).toThrow("is not a Pango weight name");
+  expect(() => videoWith({ picture: { card: "m.card" } })).toThrow("theme.picture.card must be a function");
+  expect(() => videoWith({ picture: { fonts: [{ family: "", path: "a.ttf" }] } })).toThrow(
+    "theme.picture.fonts[0]: family must be a name",
+  );
+  expect(() => videoWith({ narration: { lexicon: [] } })).toThrow("theme.narration.lexicon must be an object");
+  expect(() => videoWith({ captions: { size: "huge" } })).toThrow(
+    'theme.captions.size must be "small" or "medium" or "large"; it is "huge"',
+  );
+  expect(() => videoWith({ captions: { on: "yes" } })).toThrow("theme.captions.on must be true or false");
+  expect(() => videoWith({ page: { accent: null } })).toThrow("theme.page.accent must be a colour string");
+  // A part leaves out a field that it does not give: undefined is not a value.
+  expect(() => videoWith({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
+  // @ts-expect-error A page has no logo.
+  expect(() => m.mergeTheme({ page: { logo: "x" } })).toThrow("m.mergeTheme: theme.page has no field logo");
+});

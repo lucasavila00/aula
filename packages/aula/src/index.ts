@@ -56,5 +56,6 @@ export type {
   ProviderPhonemes,
   Reading,
   Theme,
+  ThemePart,
   Voice,
 } from "@beff/aula-core";

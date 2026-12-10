@@ -1,0 +1,15 @@
+# The spec files of the first WebKit shard of CI (.github/workflows/ci.yml). That shard runs
+# `--test-list webkit-shard-1.txt`, and the second shard `--test-list-invert webkit-shard-1.txt`:
+# every other spec file, a new one too. No file is in both shards or in none.
+# Playwright's `--shard` splits by count, and a few WebKit files are much slower than the others,
+# so the files here are chosen by their measured time in CI: about half of the WebKit time.
+# Move a file between the shards when one becomes slower than the other. A line is a file of
+# tests/, as Playwright's test list names it. Measured on 3 runs of main (#1177): about 295 s of
+# tests in this shard and 296 s in the other.
+pages.spec.ts
+golden.spec.ts
+hold.spec.ts
+clock.spec.ts
+render-budget.spec.ts
+workers.spec.ts
+no-dispose.spec.ts

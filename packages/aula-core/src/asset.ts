@@ -1,5 +1,5 @@
 // The files that a project or a kit names (#922): a picture of `m.Image`, a clip of `embed`, a
-// font of `AulaVideo({ fonts })`. One rule for every path: a path starts at the folder of the
+// font of `theme.picture.fonts`. One rule for every path: a path starts at the folder of the
 // source file that gives the path to aula. That file is the one that has the call (`asset("…")`,
 // or the call that takes the string). The chapter that runs, the working directory and the
 // project that uses a kit do not change the result.
@@ -39,7 +39,7 @@ export function asset(path: string): Asset {
 }
 
 /** The asset of `path` as the call `call` gives it: a string path that a define call takes
- * (`AulaSeries({ fonts })`) keeps the folder of the file of that call when it goes to another
+ * (`AulaSeries({ theme })`) keeps the folder of the file of that call when it goes to another
  * call. */
 export function assetAt(path: string, call: Error): Asset {
   const made: Asset & { readonly [ASSET]: true } = { path, call, [ASSET]: true };

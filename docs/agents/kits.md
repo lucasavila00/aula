@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette, a `theme` and a `lexicon`. aula ships no kit: each repository writes its own. [`example-kit`](../../packages/example-kit) is the reference. It has only what the example videos need.
+A kit is a userspace package of components, a palette and a `theme` (a part of a theme, with its lexicon). aula ships no kit: each repository writes its own. [`example-kit`](../../packages/example-kit) is the reference. It has only what the example videos need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -8,10 +8,9 @@ A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace
 // The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
-// A video gives `theme` to AulaVideo({ id: "example-kit", theme }), and `lexicon` to
-// AulaVideo({ id: "example-kit", lexicon }), or spreads it into its own.
-export { theme } from "./palette.ts";
-export { lexicon } from "./lexicon.ts";
+// A video or a series gives `theme` (a part of a theme: the colours and the lexicon of the kit) to
+// AulaVideo({ theme }) or AulaSeries({ theme }).
+export { theme } from "./theme.ts";
 ```
 
 ## Components are plain functions
@@ -250,15 +249,39 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The default card, `m.card`, draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each video gives it to `AulaVideo({ theme })`, or one series gives it to all of its videos (`AulaSeries({ theme })`, refer to [API](./api.md#a-series-aulaseries)). With no `theme`, a video has the default theme, `m.theme`. Refer to [Getting started](./getting-started.md#make-a-first-video).
+The theme is the house style of a video: what aula draws (`picture`), what the narrator speaks (`narration`), and the captions (`captions`) and the page (`page`) of the player. The content of a video (`id`, `title`, `storyboard`, `chapters`, `draft`, `music`) is not in it.
 
-A kit spreads `m.theme` and gives the colours of its palette. It keeps the default text sizes:
+`m.theme` is the complete default theme. A kit exports a part of a theme (`m.ThemePart`: each group and each field is optional), and a video or a series gives a part as its `theme` (`AulaVideo({ theme })`, `AulaSeries({ theme })`, refer to [API](./api.md#a-series-aulaseries)). The theme of a video is `m.theme`, then the part of each series from the root down, then the part of the video: for each field, the nearest part that gives it wins. Two fields add up: the font files (`picture.fonts`; for one family, weight and style, the nearest file wins) and the words of the lexicon (`narration.lexicon`; for one word, the nearest reading wins).
+
+`example-kit` exports the colours of its palette and its lexicon:
 
 ```ts
-/** The theme of the chrome (title card, chapter card, docked heading): the default theme,
- * `m.theme`, in the colours of this palette. A video gives it to `AulaVideo({ theme })`. */
-export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: EQUITY, docked: DIM };
+import type { m } from "@beff/aula";
+
+import { lexicon } from "./lexicon.ts";
+import { BG, DIM, EQUITY, INK } from "./palette.ts";
+
+export const theme: m.ThemePart = {
+  picture: { background: BG, heading: INK, accent: EQUITY, docked: DIM },
+  narration: { lexicon },
+};
 ```
+
+A video with a kit and no series gives the part of the kit, or lays its own part over it with `m.mergeTheme(...parts)`, the same rule as a function:
+
+```ts
+export default AulaVideo({
+  id: "voice-phonon",
+  music: false,
+  title: "Another Voice",
+  theme: m.mergeTheme(theme, { narration: { narrator: "phonon/maeve" } }),
+  chapters: [twoVoices],
+});
+```
+
+An unknown group or field, or a value of the wrong kind, is an error at the call (`AulaVideo`, `AulaSeries` or `m.mergeTheme`).
+
+`picture`: what aula draws. The default card, `m.card`, draws the chrome with it: the title card, the chapter cards and the docked heading.
 
 | Field | Default | What it sets |
 | --- | --- | --- |
@@ -270,20 +293,33 @@ export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent
 | `kickerSize` | 20 | The font size of the kicker. |
 | `dockedSize` | 24 | The font size of the docked heading. |
 | `numberSize` | 16 | The font size of the docked chapter number. |
-| `headingFont` | the house font | The font of the heading role: the big heading, the docked heading, and each text with `role: "heading"`. |
+| `headingFont` | `"Nunito Sans"` (the house font) | The font of the heading role: the big heading, the docked heading, and each text with `role: "heading"`. |
 | `headingWeight` | 700 | The weight of the heading role: the weight of a heading text that gives none. The font needs a face of it. |
-| `bodyFont` | the house font | The font of the body role: every text that gives no `font` and no other role (the texts of the chapters, the numbers, the labels, the text parts of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). |
+| `bodyFont` | `"Nunito Sans"` | The font of the body role: every text that gives no `font` and no other role (the texts of the chapters, the numbers, the labels, the text parts of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). |
 | `bodyWeight` | 400 | The weight of the body role. |
-| `monoFont` | JetBrains Mono | The font of the mono role: `m.Code`, `\texttt` in `m.Tex`, and `font: "Monospace"`. |
+| `monoFont` | `"JetBrains Mono"` | The font of the mono role: `m.Code`, `\texttt` in `m.Tex`, and `font: "Monospace"`. |
 | `monoWeight` | 400 | The weight of the mono role. |
+| `fonts` | none | The font files: refer to [API](./api.md#fonts). |
+| `card` | `m.card` | The chapter card and the docked heading: refer to [Replace the card](#replace-the-card). |
 
-A theme font is a family of the video's fonts (`AulaVideo({ fonts })`, refer to [API](./api.md#fonts)) or a built-in family. A kit that has brand fonts exports the font list with the theme, and each video gives both. The font files are in the kit package: refer to [Files of a kit](#files-of-a-kit).
+`narration`: what the narrator speaks, refer to [Narration](./narration.md).
+
+| Field | Default | What it sets |
+| --- | --- | --- |
+| `narrator` | `"aula/aula"` | The voice of a run that gives none (`--voice`, or the player's setting). |
+| `paragraphPauseSeconds` | 2.0 | The seconds from the last sound of a paragraph to the first sound of the next paragraph: 0 or more. |
+| `sentencePauseSeconds` | 1.0 | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. |
+| `lexicon` | no word | The readings of the words of the domain: refer to [Lexicon](#lexicon). |
+
+`captions` (`on`: `true`, `size`: `"medium"`, one of `"small"`, `"medium"` and `"large"`) and `page` (`accent`: `#0B57D0`, the brand colour of the site) are the defaults of the player. The player does not read them yet ([#1157](https://github.com/lucasavila00/aula/issues/1157)).
+
+A theme font is a family of the font files of the theme or a built-in family. A kit that has brand fonts gives the files and the role fonts in its part. The font files are in the kit package: refer to [Files of a kit](#files-of-a-kit).
 
 Keep one meaning for each colour in all videos. Write the meanings in the palette's doc comment.
 
 ## Lexicon
 
-A kit can export a `lexicon`: the words of its domain that the voices read badly, each with its reading (refer to [Narration](./narration.md#the-video-lexicon)). A video spreads it into the `lexicon` of `AulaVideo`, and adds its own words after it: `lexicon: { ...lexicon, … }`. A key of the video replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
+A kit gives the words of its domain that the voices read badly in the `narration.lexicon` of its part, each with its reading (refer to [Narration](./narration.md#the-video-lexicon)). A video or a series adds its own words in its part: the words add up, and a word of the video replaces the same word of the kit. `example-kit` has the Manim names that the example projects use:
 
 ```ts
 import type { Lexicon } from "@beff/aula";
@@ -311,7 +347,7 @@ import { asset, m, type Asset, type FontFile } from "@beff/aula";
 
 const LOGO = asset("./brand/logo.svg");
 
-export const fonts: FontFile[] = [{ family: "Logo Mono", path: asset("./fonts/NotoSansMono-Regular.ttf") }];
+const fonts: FontFile[] = [{ family: "Logo Mono", path: asset("./fonts/NotoSansMono-Regular.ttf") }];
 
 export const makeCard =
   (o: { logo?: Asset } = {}): m.Card =>
@@ -324,16 +360,18 @@ export const makeCard =
     s.add(logo);
     m.card(s, { ...heading, chrome: (...items) => heading.chrome(logo, ...items) });
   };
+
+export const theme: m.ThemePart = { picture: { bodyFont: "Logo Mono", fonts, card: makeCard() } };
 ```
 
-- A video replaces a file of the kit with a value: the kit takes an optional asset, and the video gives its own, `makeCard({ logo: asset("./brand/logo.svg") })` in its `index.ts`. The path of that asset starts at the video file.
-- A video spreads the fonts of the kit into its own: `fonts: [...fonts]`.
+- The series of the two videos gives the part of the kit: `theme: m.mergeTheme(exampleKit.theme, logoKit.theme)`.
+- A video replaces a file of the kit with a value: the kit takes an optional asset, and the video gives its own, `theme: { picture: { card: makeCard({ logo: asset("./brand/logo.svg") }) } }` in its `index.ts`. The path of that asset starts at the video file.
 - `aula site` carries each asset file of a kit one time, at the name of the file (refer to [Files](./api.md#files)). A kit in the root folder (a `file:` package that `node_modules` links to) has its real path, `logo-kit/brand/logo.svg`. A kit outside the root has `node_modules/<name>/<path>`. `aula web` serves the files at the same names.
 - A kit on npm lists its asset folders in `files` of its `package.json` (`"files": ["card.ts", "brand", "fonts"]`), so the files are in the package.
 
 ## Replace the card
 
-`m.card` is the default card of every video: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit or a video can give another card to `AulaVideo({ card })`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
+`m.card` is the default card of every video: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit, a series or a video can give another card in `theme.picture.card`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
 
 ```ts
 import { AulaVideo, m } from "@beff/aula";
@@ -349,14 +387,14 @@ const card: m.Card = (s, heading) => {
   s.play(big.animate.scale(0.45).toCorner(m.UL, { buff: 0.35 }), { runTime: 0.7 });
 };
 
-export default AulaVideo({ title, music: false, theme, card, chapters: [chapter] });
+export default AulaVideo({ id, title, music: false, theme: m.mergeTheme(theme, { picture: { card } }), chapters: [chapter] });
 ```
 
 The `Heading` has:
 
 - `title`: the heading of the chapter, or the video title on the title card (chapter 0), as written: a `pronounce` word of a title or a heading is its written word, and only the narrator speaks the reading.
 - `chapter`: the number of the chapter, from 1, or 0 for the title card. `count`: the number of chapters.
-- `theme`: the `theme` of the video.
+- `theme`: the complete theme of the video (`heading.theme.picture` has the colours, the sizes and the fonts).
 - `start` and `end`: the seconds where the speech of the heading starts and ends.
 - `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The camera of the chapter ([Camera modes](./chapters.md#camera-modes)) does not move them. The overlap checks (text–text and text–shape) see them. Each call replaces the list. Call it before the first play that shows them.
 

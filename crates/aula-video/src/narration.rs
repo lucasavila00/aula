@@ -70,9 +70,8 @@ fn samples_of(seconds: f64, sample_rate: f64) -> i64 {
     (seconds * sample_rate).round() as i64
 }
 
-/// The pauses that a project sets (`pauseBetweenParagraphsSeconds` and
-/// `pauseBetweenSentencesSeconds` of `AulaVideo`), in seconds from the last sound to the next
-/// first sound.
+/// The pauses of the theme of a project (`paragraphPauseSeconds` and `sentencePauseSeconds` of
+/// `theme.narration`), in seconds from the last sound to the next first sound.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pauses {
     /// Between two paragraphs of a chapter.

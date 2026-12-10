@@ -1,57 +1,335 @@
-// The default theme (`m.theme`): the colours, the fonts and the text sizes of the card and the
-// docked heading, and the colour of the frame. The default theme of a project.
-import type { Color, Weight } from "./engine.ts";
+// The theme (#1157): the house style of a video, all that a kit exports and a series shares. The
+// complete default theme (`m.theme`), the part that a kit, a series and a video give
+// (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
+// check of a part.
+import { assetAt, isAsset, ownModule } from "./asset.ts";
+import { card } from "./card.ts";
+import { type Card, type Color, type Weight, weightNumber } from "./engine.ts";
+import { AulaError, fault } from "./errors.ts";
+import type { Lexicon } from "./lexicon.ts";
+import type { FontFile } from "./video.ts";
+import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
 
-/** The colours, the fonts and the text sizes of the chrome (the title card, the chapter cards and
- * the docked heading), and the colour of the frame. A project gives it to
- * `AulaVideo({ theme })`; the default is `m.theme`. The card reads it (`Heading.theme`). */
+// A frame of this module is never the file of a call (`m.mergeTheme`).
+ownModule(new Error("theme.ts"));
+
+/** The house style of a video: what the engine draws (`picture`), what the narrator speaks
+ * (`narration`), and the captions (`captions`) and the page (`page`) of the player. `m.theme` is
+ * the complete default; a kit, a series and a video each give a part (`ThemePart`). The card reads
+ * the complete theme of the video (`Heading.theme`). */
 export interface Theme {
-  /** The colour of the frame. */
-  background: Color;
-  /** The big heading of the card. */
-  heading: Color;
-  /** The kicker and the rule of the card, and the docked chapter number. */
-  accent: Color;
-  /** The docked heading. */
-  docked: Color;
-  /** The font size of the big heading. */
-  headingSize: number;
-  /** The font size of the kicker above it. */
-  kickerSize: number;
-  /** The font size of the docked heading. */
-  dockedSize: number;
-  /** The font size of the docked chapter number. */
-  numberSize: number;
-  /** The font family of the heading role: the big heading of the cards, the docked heading, and
-   * each text with `role: "heading"`. A family of the project's fonts
-   * (`AulaVideo({ fonts })`) or a built-in family. The default is the house font. */
-  headingFont?: string;
-  /** The weight of the heading role (a Pango name or 1 to 1000): the weight of a heading text that
-   * gives none. The family needs a face of it. The default is 700 (`m.BOLD`). */
-  headingWeight?: Weight;
-  /** The font family of the body role: the family of every text that gives no `font` and no other
-   * role (each `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber`, the text parts of
-   * `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). The default is the house
-   * font. */
-  bodyFont?: string;
-  /** The weight of the body role. The default is 400 (`m.NORMAL`). */
-  bodyWeight?: Weight;
-  /** The font family of the mono role: the family of `m.Code`, of `\texttt` in `m.Tex`, and of
-   * `font: "Monospace"`. The default is JetBrains Mono. */
-  monoFont?: string;
-  /** The weight of the mono role. The default is 400. */
-  monoWeight?: Weight;
+  /** What the engine draws: the frame, the chrome (the title card, the chapter cards and the
+   * docked heading) and the fonts of the texts. The same in the player and in the export. */
+  picture: {
+    /** The colour of the frame. */
+    background: Color;
+    /** The big heading of the card. */
+    heading: Color;
+    /** The kicker and the rule of the card, and the docked chapter number. */
+    accent: Color;
+    /** The docked heading. */
+    docked: Color;
+    /** The font size of the big heading. */
+    headingSize: number;
+    /** The font size of the kicker above it. */
+    kickerSize: number;
+    /** The font size of the docked heading. */
+    dockedSize: number;
+    /** The font size of the docked chapter number. */
+    numberSize: number;
+    /** The font family of the heading role: the big heading of the cards, the docked heading, and
+     * each text with `role: "heading"`. A family of `fonts` or a built-in family: `"Nunito Sans"`
+     * (the house font) or `"JetBrains Mono"`. */
+    headingFont: string;
+    /** The weight of the heading role (a Pango name or 1 to 1000): the weight of a heading text
+     * that gives none. The family needs a face of it. */
+    headingWeight: Weight;
+    /** The font family of the body role: the family of every text that gives no `font` and no
+     * other role (each `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber`, the text parts
+     * of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). */
+    bodyFont: string;
+    /** The weight of the body role. */
+    bodyWeight: Weight;
+    /** The font family of the mono role: the family of `m.Code`, of `\texttt` in `m.Tex`, and of
+     * `font: "Monospace"`. */
+    monoFont: string;
+    /** The weight of the mono role. */
+    monoWeight: Weight;
+    /** The font files: one file for each face of a family. A text uses a family by its name
+     * (`m.Text("…", { font: "Poppins", weight: m.BOLD })`), and the role fonts name families
+     * too. A string path starts at the folder of the file of the `AulaVideo` or `AulaSeries`
+     * call that gives it; a kit names its own files with `asset`. */
+    fonts: readonly FontFile[];
+    /** The chapter card and the docked heading of each chapter and of the title card: the one
+     * component that aula calls. */
+    card: Card;
+  };
+  /** What the narrator speaks. The same in the player and in the export. */
+  narration: {
+    /** The voice that narrates the video when the run gives none: one of `voices`. The voice is
+     * a setting of each run (`aula check --voice`, `aula export --voice`, the player's
+     * settings); this field is only its default. */
+    narrator: Voice;
+    /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
+     * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
+    paragraphPauseSeconds: number;
+    /** Seconds from the last sound of a sentence to the first sound of the next sentence of the
+     * paragraph: 0 or more. */
+    sentencePauseSeconds: number;
+    /** The words that have one reading in all of the video:
+     * `{ GB: { say: "Great Britain" }, Felix: { say: "Feelix", phonemes: { aula: "fˈilɪks" } } }`.
+     * Each key is a written word, and each value is the reading (as for `pronounce`) that the
+     * voices speak at each use of the word in a `say`, in the title and in a heading. A provider
+     * says its phonemes, else the `say`, else the word as written. The match is the whole word,
+     * with marks around it and a possessive `'s`, in the same case; a key that starts with a
+     * lowercase letter also matches the word with a capital first letter. `pronounce` comes
+     * first, and aula's own lexicon and misaki come after it. */
+    lexicon: Lexicon;
+  };
+  /** The captions of the player: the default of each caption setting of a viewer. */
+  captions: {
+    /** Whether the player shows the captions. */
+    on: boolean;
+    /** The size of the captions. */
+    size: "small" | "medium" | "large";
+  };
+  /** The page of the player. */
+  page: {
+    /** The brand colour of the site: the links, the chosen row and the fill of the seek bar. */
+    accent: Color;
+  };
 }
 
-/** The default theme: light text on a dark frame, with an amber accent. A kit can spread it and
- * give its own colours: `{ ...m.theme, background: BG }`. */
+/** A part of a theme: each group and each field is optional. A kit exports one, and a series
+ * and a video give one (`AulaSeries({ theme })`, `AulaVideo({ theme })`). */
+export type ThemePart = { readonly [G in keyof Theme]?: { readonly [F in keyof Theme[G]]?: Theme[G][F] } };
+
+/** The default theme: light text on a dark frame with an amber accent, the house font, the
+ * default card, the voice `"aula/aula"`, and the captions on. */
 export const theme: Theme = {
-  background: "#0F1318",
-  heading: "#ECE7DC",
-  accent: "#E9B04A",
-  docked: "#7E8A96",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+  picture: {
+    background: "#0F1318",
+    heading: "#ECE7DC",
+    accent: "#E9B04A",
+    docked: "#7E8A96",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+    headingFont: "Nunito Sans",
+    headingWeight: 700,
+    bodyFont: "Nunito Sans",
+    bodyWeight: 400,
+    monoFont: "JetBrains Mono",
+    monoWeight: 400,
+    fonts: [],
+    card,
+  },
+  narration: {
+    narrator: DEFAULT_VOICE,
+    paragraphPauseSeconds: 2.0,
+    sentencePauseSeconds: 1.0,
+    lexicon: {},
+  },
+  captions: { on: true, size: "medium" },
+  page: { accent: "#0B57D0" },
 };
+
+/** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
+ * not a value of the field. `at` names the field (`AulaVideo: theme.picture.fonts`). */
+type FieldCheck = (at: string, value: unknown, call: Error) => void;
+
+/** True for an object that is not an array. */
+const isObject = (v: unknown): v is object => typeof v === "object" && v !== null && !Array.isArray(v);
+
+const color: FieldCheck = (at, value) => {
+  if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
+};
+
+const fontSize: FieldCheck = (at, value) => {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    fault(`${at} must be a font size, a number above 0`, "a size such as 24");
+  }
+};
+
+const family: FieldCheck = (at, value) => {
+  if (typeof value !== "string" || value.trim() === "") {
+    fault(`${at} must be the name of a font family`, '"Nunito Sans", "JetBrains Mono" or a family of the fonts');
+  }
+};
+
+const weight: FieldCheck = (at, value) => {
+  if (typeof value !== "string" && typeof value !== "number") fault(`${at} must be a Pango name or a number`);
+  weightNumber(at, value);
+};
+
+const fonts: FieldCheck = (at, value, call) => {
+  const usage = 'fonts: [{ family: "Poppins", weight: 700, path: "fonts/Poppins-Bold.ttf" }]';
+  if (!Array.isArray(value)) fault(`${at} must be a list`, usage);
+  for (const [i, font] of (value as readonly unknown[]).entries()) {
+    const here = `${at}[${String(i)}]`;
+    const field = (key: string): unknown => (isObject(font) ? Reflect.get(font, key) : undefined);
+    const name = field("family");
+    const path = field("path");
+    const w = field("weight");
+    const style = field("style");
+    if (typeof name !== "string" || name.trim() === "") fault(`${here}: family must be a name`, usage);
+    if (typeof path !== "string" && !isAsset(path)) fault(`${here}: path must be a path or an asset`, usage);
+    if (w !== undefined) weight(`${here}.weight`, w, call);
+    if (style !== undefined && style !== "normal" && style !== "italic") {
+      fault(`${here}: style must be "normal" or "italic"`, usage);
+    }
+  }
+};
+
+const component: FieldCheck = (at, value) => {
+  if (typeof value !== "function") fault(`${at} must be a function (s, heading) => void`, "card: m.card");
+};
+
+const narrator: FieldCheck = (at, value, call) => {
+  if (isVoice(value)) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "voice-unknown",
+      message: `${at}: ${JSON.stringify(value)} is not a voice of aula`,
+      hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v)).join(", ")}; or leave it out for "${DEFAULT_VOICE}"`,
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+};
+
+const pause: FieldCheck = (at, value, call) => {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "pause-invalid",
+      message: `${at} must be a number of seconds, 0 or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
+      hint: "give a number such as 1.5, or leave it out for the value of the series or the default",
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+};
+
+const lexicon: FieldCheck = (at, value) => {
+  if (!isObject(value)) fault(`${at} must be an object of words`, 'lexicon: { GB: { say: "Great Britain" } }');
+};
+
+/** The check of a field whose value is one of `options`. */
+const oneOf =
+  (options: readonly unknown[]): FieldCheck =>
+  (at, value) => {
+    if (!options.includes(value)) {
+      fault(`${at} must be ${options.map((o) => JSON.stringify(o)).join(" or ")}; it is ${JSON.stringify(value)}`);
+    }
+  };
+
+/** The check of each field of each group: the groups and the fields of a theme are the keys of
+ * this table. */
+const CHECKS: { readonly [G in keyof Theme]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } = {
+  picture: {
+    background: color,
+    heading: color,
+    accent: color,
+    docked: color,
+    headingSize: fontSize,
+    kickerSize: fontSize,
+    dockedSize: fontSize,
+    numberSize: fontSize,
+    headingFont: family,
+    headingWeight: weight,
+    bodyFont: family,
+    bodyWeight: weight,
+    monoFont: family,
+    monoWeight: weight,
+    fonts,
+    card: component,
+  },
+  narration: { narrator, paragraphPauseSeconds: pause, sentencePauseSeconds: pause, lexicon },
+  captions: { on: oneOf([true, false]), size: oneOf(["small", "medium", "large"]) },
+  page: { accent: color },
+};
+
+/** The check of each group of a theme, by its name. */
+const GROUP_CHECKS: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = CHECKS;
+
+/** Throws at the call `call` of `name` when `part` (from JavaScript with no types) is not a part
+ * of a theme: a group or a field that a theme does not have, or a value that is not a value of
+ * its field (`undefined` too: a part leaves out a field that it does not give). */
+export function checkThemePart(name: string, part: unknown, call: Error): void {
+  if (part === undefined) return;
+  const usage = 'theme: { picture: { background: "#0F1318" }, narration: { narrator: "aula/aula" } }';
+  if (!isObject(part)) fault(`${name}: the theme must be an object of groups`, usage);
+  for (const [group, fields] of Object.entries(part)) {
+    const checks = Object.hasOwn(GROUP_CHECKS, group) ? GROUP_CHECKS[group] : undefined;
+    if (checks === undefined) {
+      fault(`${name}: a theme has no group ${group}`, `give only the groups ${Object.keys(CHECKS).join(", ")}`);
+    }
+    if (!isObject(fields)) fault(`${name}: theme.${group} must be an object of fields`, usage);
+    for (const [field, value] of Object.entries(fields)) {
+      const check = Object.hasOwn(checks, field) ? checks[field] : undefined;
+      if (check === undefined) {
+        fault(
+          `${name}: theme.${group} has no field ${field}`,
+          `give only the fields ${Object.keys(checks).join(", ")}`,
+        );
+      }
+      check(`${name}: theme.${group}.${field}`, value, call);
+    }
+  }
+}
+
+/** `part` with the string path of each font file made an asset of the define call `call`: the
+ * path starts at the folder of the file of that call, also when a video of another folder uses
+ * it. */
+export function themePartAt(part: ThemePart | undefined, call: Error): ThemePart {
+  if (part === undefined) return {};
+  const given = part.picture?.fonts;
+  if (given === undefined) return part;
+  const at = given.map((font) => (typeof font.path === "string" ? { ...font, path: assetAt(font.path, call) } : font));
+  return { ...part, picture: { ...part.picture, fonts: at } };
+}
+
+/** The face of a font file: family, weight and style. */
+const faceOf = (font: FontFile): string =>
+  JSON.stringify([
+    font.family.toLowerCase(),
+    font.weight === undefined ? null : weightNumber("fonts", font.weight),
+    font.style ?? "normal",
+  ]);
+
+/** The font files of `later` added to `earlier`: for one face, the file of `later` wins. */
+function addFonts(earlier: readonly FontFile[] | undefined, later: readonly FontFile[]): readonly FontFile[] {
+  const faces = new Set(later.map(faceOf));
+  return [...(earlier ?? []).filter((font) => !faces.has(faceOf(font))), ...later];
+}
+
+/** The parts laid over each other, in order: for each field, the last part that gives it wins.
+ * The font files (`picture.fonts`) and the words (`narration.lexicon`) add up: for one family,
+ * weight and style the last file wins, and for one word the last reading. With `m.theme` first,
+ * the result is a complete theme. A video with a kit and no series:
+ * `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
+export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
+export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
+export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
+  const call = new Error("m.mergeTheme");
+  const merged: Record<string, Record<string, unknown>> = {};
+  let files: readonly FontFile[] | undefined;
+  let words: Lexicon | undefined;
+  for (const part of parts) {
+    checkThemePart("m.mergeTheme", part, call);
+    for (const [group, fields] of Object.entries(part)) {
+      Object.assign((merged[group] ??= {}), fields);
+    }
+    if (part.picture?.fonts !== undefined) files = addFonts(files, part.picture.fonts);
+    if (part.narration?.lexicon !== undefined) words = { ...words, ...part.narration.lexicon };
+  }
+  if (files !== undefined) Object.assign((merged["picture"] ??= {}), { fonts: files });
+  if (words !== undefined) Object.assign((merged["narration"] ??= {}), { lexicon: words });
+  return merged;
+}

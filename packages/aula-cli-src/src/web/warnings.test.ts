@@ -19,14 +19,16 @@ import { check } from "../commands.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const theme = {
-  background: "#000000",
-  heading: "#FFFFFF",
-  accent: "#FFFF00",
-  docked: "#888888",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
 };
 
 /** A project with one slow move: a 0.3 s FadeIn on 25% of a long say (~1.5 s). */
