@@ -99,6 +99,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   const pairs: Pair[] = [
     { name: "bar: icon", fg: [".controls .play", "color"], bg: ".controls", least: shape },
     { name: "bar: time", fg: [".controls .time", "color"], bg: ".controls", least: text },
+    { name: "bar: aula link", fg: [".controls .aula-link", "color"], bg: ".controls", least: text },
     {
       name: "bar: captions-on line",
       fg: [".controls .captions", "background-color", "::after"],
@@ -180,6 +181,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     expect(style.width).toBe("2px");
     found.push(...(await contrasts(page, [{ name, fg: [selector, "outline-color"], bg, least: shape }])));
   };
+  await ring(".controls .aula-link", ".controls", "focus ring: aula link");
   await ring(".controls .settings-button", ".controls", "focus ring: bar");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();

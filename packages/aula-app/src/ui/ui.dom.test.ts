@@ -3,7 +3,7 @@ import { MUSIC_MIX } from "@beff/aula-narration";
 import type { VoiceChoice } from "@beff/aula-video";
 import { beforeEach, expect, test } from "vitest";
 
-import { MARKUP } from "../markup.ts";
+import { AULA_URL, MARKUP } from "../markup.ts";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../settings.ts";
 import { Page } from "../view.ts";
 import type { LockWindow } from "../fill-screen.ts";
@@ -675,6 +675,13 @@ test("the Info row of the settings menu and Info of the player's context menu op
   expect(info.open).toBe(true);
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
   expect(info.querySelector(".build-tag")).not.toBeNull();
+  const madeWith = info.querySelector(".made-with");
+  expect(madeWith?.textContent).toContain("Made with aula.");
+  const links = madeWith?.querySelectorAll("a") ?? [];
+  expect(links).toHaveLength(1);
+  expect(links[0]?.getAttribute("href")).toBe(AULA_URL);
+  expect(links[0]?.getAttribute("target")).toBe("_blank");
+  expect(links[0]?.getAttribute("rel")?.split(" ")).toContain("noopener");
   info.querySelector<HTMLElement>(".info-close")?.click();
   expect(info.open).toBe(false);
   expect(focused()).toBe("settings");
@@ -769,6 +776,12 @@ test("the center buttons, a click on the picture and the shortcut keys reach the
   document.body.querySelector<HTMLElement>(".stage")?.click();
   document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
   document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, cancelable: true }));
+  // The aula link is the link's own: a click or a key on it does not reach the player.
+  const link = document.body.querySelector<HTMLElement>(".controls .aula-link");
+  if (!link) throw new Error("no aula link");
+  link.addEventListener("click", (event) => event.preventDefault());
+  link.click();
+  link.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, cancelable: true }));
   expect(fake.player).toEqual(["toggle", "jump -10", "jump 10", "toggle", "jump 10", "toggle"]);
 });
 
