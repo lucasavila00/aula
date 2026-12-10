@@ -7,7 +7,7 @@ import type { Writable } from "node:stream";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { PinnedFile, StemFile } from "@beff/aula-narration";
-import type { Narrators } from "@beff/aula-narration/node";
+import type { CueTimes, Narrators } from "@beff/aula-narration/node";
 import type { PicturePage } from "@beff/aula-video";
 import type { FsCapability } from "@beff/aula-video/node";
 
@@ -73,6 +73,10 @@ export type RenderCapability = Capability<"render", RenderLike>;
 /** The narrators of each voice (src/aula-voice.ts): a command asks for the narrator of its
  * project's voice. */
 export type NarratorCapability = Capability<"narrator", Narrators>;
+
+/** The result of timing a cue, kept between runs of one aula install (`keptCueTimes` of
+ * @beff/aula-narration/node): `cli.ts` gives it, and a source checkout keeps nothing. */
+export type CueTimesCapability = Capability<"cueTimes", CueTimes>;
 
 /** The narrators of a new cue group (`group` of src/aula-voice.ts): a cue that fails stops only
  * the cues of its group. The series check gives one group to each video, so a failed cue fails
