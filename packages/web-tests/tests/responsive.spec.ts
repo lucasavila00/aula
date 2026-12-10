@@ -71,6 +71,39 @@ async function sceneShape(page: Page): Promise<void> {
   expect(Math.abs(shown.width / shown.height - ratio)).toBeLessThan(0.02);
 }
 
+/** Checks the view switch (#1260): under the title, above the tab bar, in the title block and in
+ * sight with no scroll; Video and Article, Video open; each link `height` px high or more; no
+ * sideways scroll. */
+async function viewSwitch(page: Page, height: number): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Views" });
+  const links = nav.getByRole("link");
+  await expect(links).toHaveText(["Video", "Article"]);
+  await expect(links.first()).toHaveAttribute("aria-current", "page");
+  const shown = await box(nav);
+  const title = await box(page.locator(".video-title"));
+  const tabs = await box(page.getByRole("tablist"));
+  expect(shown.y).toBeGreaterThanOrEqual(title.y + title.height - 0.5);
+  expect(shown.y + shown.height).toBeLessThanOrEqual(tabs.y + 0.5);
+  expect(inside(shown, await box(page.locator(".title-block")))).toBe(true);
+  expect(shown.y + shown.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
+  for (const link of await links.all()) expect((await box(link)).height).toBeGreaterThanOrEqual(height - 0.5);
+  await noScroll(page, "with the view switch");
+}
+
+/** Opens the article of the chosen video with the switch (#1261), checks that it has no sideways
+ * scroll, and goes back to the player. */
+async function article(page: Page, check: () => Promise<void> = () => Promise.resolve()): Promise<void> {
+  await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
+  await expect(page).toHaveURL(/\/article\/(#.*)?$/);
+  await expect(page.getByRole("main").locator("h2").first()).toBeVisible();
+  await noScroll(page, "in the article");
+  await check();
+  await page.goBack();
+  await expect(picture(page)).toBeVisible({ timeout: 60_000 });
+  await expect(chapterRows(page).nth(1)).toBeVisible({ timeout: 60_000 });
+  await expect(player(page)).toHaveAttribute("data-controls", "shown");
+}
+
 /** The panel of the selected tab: the one that shows. */
 const shownPanel = (page: Page): Locator => page.locator(".side [role=tabpanel]:not([hidden])");
 
@@ -313,6 +346,14 @@ test.describe("on a phone, 390 × 844, with touch", () => {
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     });
 
+    await test.step("the view switch is under the player and the title, above the tabs, in sight at 390 and 360 px; the article has no sideways scroll at 360 px", async () => {
+      await viewSwitch(page, 44);
+      await page.setViewportSize({ width: 360, height: 844 });
+      await viewSwitch(page, 44);
+      await article(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+    });
+
     await test.step("the controls are over the picture, 44 px or more; mute and the volume slider hide", async () => {
       await controlsOverPicture(page, true);
       await expect(page.getByRole("button", { name: "Mute" })).toBeHidden();
@@ -395,6 +436,10 @@ test.describe("on a tablet, 768 × 1024, with touch", () => {
       await controlsOverPicture(page, true);
     });
 
+    await test.step("the view switch is under the title, above the tabs, in sight", async () => {
+      await viewSwitch(page, 44);
+    });
+
     await test.step("the settings menu is in the player; the voice dialog is in the viewport", async () => {
       const { menu, dialog } = await menus(page, tap);
       expect(inside(menu, await box(player(page)))).toBe(true);
@@ -432,6 +477,17 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       await sceneShape(page);
       const { scroll } = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight }));
       expect(scroll, "the page does not scroll").toBeLessThanOrEqual(800);
+    });
+
+    await test.step("the view switch is in the side column, above the tabs; the article has the side column of 360 px", async () => {
+      await viewSwitch(page, 40);
+      await article(page, async () => {
+        const side = await box(page.locator(".static-side"));
+        const width = await page.evaluate(() => document.documentElement.clientWidth);
+        expect(side).toMatchObject({ y: 0, width: 360, height: 800 });
+        expect(Math.abs(side.x + side.width - width)).toBeLessThanOrEqual(1);
+        await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
+      });
     });
 
     await test.step("the panel scrolls; the title block and the tab bar stay", async () => {

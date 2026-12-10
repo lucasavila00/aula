@@ -626,6 +626,42 @@ test("the title block names the chosen video, with its number, its sections and 
   expect(page.videoMeta.textContent).toBe("");
 });
 
+/** The links of the view switch of the title block: the name of each, its URL and its mark. */
+const views = (): { name: string; href: string | null; current: string | null }[] =>
+  [...document.querySelectorAll('.title-block nav[aria-label="Views"] a')].map((a) => ({
+    name: a.textContent,
+    href: a.getAttribute("href"),
+    current: a.getAttribute("aria-current"),
+  }));
+
+test("the view switch: under the title and the place, above the tabs, a link for each view of the chosen video at the place of the position; none for a video with one view", () => {
+  page.videos([
+    { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
+    { id: "rates", title: "Rates", sections: [], views: ["video"] },
+  ]);
+  page.pick("intro");
+  const order = [...document.querySelectorAll('.video-meta, nav[aria-label="Views"], [role="tablist"]')];
+  expect(order.map((element) => element.getAttribute("aria-label") ?? element.className)).toEqual([
+    "video-meta",
+    "Views",
+    "Lists",
+  ]);
+  expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(page.videoMeta);
+  page.render(moment({ mark: { chapter: 2, paragraph: 3 } }));
+  expect(views()).toEqual([
+    { name: "Video", href: "intro/#c2p3", current: "page" },
+    { name: "Article", href: "intro/article/#c2p3", current: null },
+  ]);
+  page.render(moment({ mark: { chapter: 1, paragraph: null } }));
+  expect(views().map((view) => view.href)).toEqual(["intro/#c1", "intro/article/#c1"]);
+  // A video whose theme turns the article off has no switch.
+  page.pick("rates");
+  page.render(moment({ mark: { chapter: 1, paragraph: null } }));
+  expect(views()).toEqual([]);
+  page.pick("intro");
+  expect(views().map((view) => view.name)).toEqual(["Video", "Article"]);
+});
+
 test("the chapter at the position is the current one", () => {
   page.chapters(CHAPTERS, 40);
   const current = (): number[] =>

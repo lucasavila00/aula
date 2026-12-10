@@ -48,3 +48,54 @@ test("a click in the list changes the URL, back returns to the list, and forward
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });
+
+// The views of a video and the place of a URL (#1260, #1261): the fragment `#c1p1` is paragraph 1
+// of chapter 1, in the player and in the article. The theme of next-steps turns its article off.
+
+const chapterRows = (page: Page) => page.getByRole("list", { name: "Chapters" }).getByRole("button");
+const views = (page: Page) => page.getByRole("navigation", { name: "Views" });
+
+/** Waits for the player paused at chapter 1. */
+async function pausedAtChapterOne(page: Page): Promise<void> {
+  await expect(chapterRows(page).nth(1)).toHaveAttribute("aria-current", "true", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
+  await expect.poll(() => page.locator("main .seek").inputValue().then(Number)).toBeGreaterThan(0);
+}
+
+test("a link to a paragraph opens the player paused there, and the switch opens the article at that paragraph; back returns to the player", async ({
+  page,
+}) => {
+  await page.goto("start-here/#c1p1");
+  await pausedAtChapterOne(page);
+  await expect(views(page).getByRole("link", { name: "Video" })).toHaveAttribute("aria-current", "page");
+  const article = views(page).getByRole("link", { name: "Article" });
+  await expect(article).toHaveAttribute("href", "start-here/article/#c1p1");
+  await article.click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "#c1p1");
+  await expect(page).toHaveTitle("Start Here · Article");
+  await expect(page.locator("#c1p1")).toBeInViewport();
+  await expect(page.locator("#c1p1")).toHaveText(/^A dot appears\./);
+  await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "#c1p1");
+  await pausedAtChapterOne(page);
+});
+
+test("the link of a paragraph of the article opens the player paused at it; back returns to the article at the paragraph", async ({
+  page,
+}) => {
+  await page.goto("start-here/article/#c1p1");
+  await page.getByRole("link", { name: "Play this paragraph in the video" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "#c1p1");
+  await pausedAtChapterOne(page);
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "#c1p1");
+  await expect(page.locator("#c1p1")).toBeInViewport();
+});
+
+test("a video whose theme turns the article off has no switch, and its article is not found", async ({ page }) => {
+  expect((await page.request.get("next-steps/article/")).status()).toBe(404);
+  await page.goto("next-steps/");
+  await expect(page.locator(".video-title")).toHaveText("2. Next Steps");
+  await expect(views(page)).toHaveCount(0);
+});

@@ -393,7 +393,9 @@ describe("aula web examples", () => {
       if (response.status !== 200) return `HTTP ${String(response.status)}`;
       const served = Buffer.from(await response.arrayBuffer());
       const own = await fs.readFile(path.join(out(), ...file.split("/")));
-      if (!file.endsWith(".html")) return served.equals(own) ? "same" : "other bytes";
+      // A static page has no hosts: its bytes are the same.
+      if (!file.endsWith(".html") || !HOSTS.test(own.toString("utf8")))
+        return served.equals(own) ? "same" : "other bytes";
       const page = (bytes: Buffer): string => bytes.toString("utf8").replace(HOSTS, "");
       if (!HOSTS.test(served.toString("utf8"))) return "no hosts";
       return page(served) === page(own) ? "same" : "other bytes";

@@ -184,6 +184,8 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       least: text,
     },
     { name: "title block: sections and place", fg: [".video-meta", "color"], bg: "main", least: text },
+    { name: "view switch: view", fg: [".views a:not([aria-current])", "color"], bg: ".views", least: text },
+    { name: "view switch: open view", fg: ['.views a[aria-current="page"]', "color"], bg: ".views", least: text },
     { name: "build tag", fg: [".build-tag", "color"], bg: ".build-tag", least: text },
   ];
   const found = await contrasts(page, pairs);
@@ -205,6 +207,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     found.push(...(await contrasts(page, [pair])));
   };
   await ring(".controls .aula-link", ".controls", "focus ring: aula link", true);
+  await ring(".views a", ".views", "focus ring: view switch");
   await ring(".controls .settings-button", ".controls", "focus ring: bar", true);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
