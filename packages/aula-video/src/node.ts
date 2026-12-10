@@ -75,9 +75,8 @@ export function diskPath(capabilities: Capabilities<FsCapability>, root: string,
 /** The host of Node, with `root` (the working directory). It names the absolute paths of the
  * user's own files from `root`, and a file of a package in `node_modules` as
  * `node_modules/<name>/…`. aula's own files (the engine, and the files `glue`: the caller's
- * own files) have no name. Its owner root of a file is the folder of the nearest `package.json`
- * (the video folder comes first: `resolveAsset`). It reads the file system for `exists` and
- * `media`. */
+ * own files) have no name. An imported file is named the same way (`assetModule`: its absolute
+ * path). It reads the file system for `exists` and `media`. */
 export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[] = []): Host {
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined => {
@@ -88,30 +87,9 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
     PACKAGES.set(installed.name, installed.folder);
     return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
   };
-  const roots = new Map<string, string>();
-  /** The folder of the nearest package.json above the folder `dir`, from `root` ("" when none). */
-  const packageRoot = (dir: string): string => {
-    const known = roots.get(dir);
-    if (known !== undefined) return known;
-    const parent = path.dirname(dir);
-    const found = capabilities.fs.existsSync(path.join(dir, "package.json"))
-      ? path.relative(root, dir)
-      : parent === dir
-        ? ""
-        : packageRoot(parent);
-    roots.set(dir, found);
-    return found;
-  };
   return {
     frames: v8Frames,
     name,
-    owner: (file) => {
-      const named = name(file);
-      if (named === undefined) return undefined;
-      const installed = installedPackage(file);
-      if (installed !== undefined) return { root: `node_modules/${installed.name}`, file: named };
-      return { root: packageRoot(path.dirname(file)), file: named };
-    },
     exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
     media: (file) => {
       const full = diskPath(capabilities, root, file);

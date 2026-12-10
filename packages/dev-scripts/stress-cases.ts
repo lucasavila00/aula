@@ -8,7 +8,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, embed, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import type { Host, SayRow } from "@beff/aula-core";
+import type { Asset, Host, SayRow } from "@beff/aula-core";
+import { fileAsset } from "@beff/aula-core/asset";
 import { v8Frames } from "@beff/aula-core/run";
 import {
   type ChapterText,
@@ -86,6 +87,9 @@ export const host: Host = {
     return { size: statSync(at).size, read: () => new Uint8Array(readFileSync(at)) };
   },
 };
+
+/** The file `name` of `examples/embed-clip`, as an import of it gives it. */
+const clip = (name: string): Asset => fileAsset(path.join(CLIPS, name));
 
 /** A project of the cases with `chapters`. */
 const project = (chapters: Project["chapters"]): Project =>
@@ -665,8 +669,8 @@ export const CASES: readonly StressCase[] = [
             paragraph(),
             say`Here is a clip.`,
             i % 2 === 0
-              ? embed`a test pattern with a tone`("clips/demo.mp4")
-              : embed`a tone over a picture`("samples/tone.wav", { image: "samples/tone.png" }),
+              ? embed`a test pattern with a tone`(clip("clips/demo.mp4"))
+              : embed`a tone over a picture`(clip("samples/tone.wav"), { image: clip("samples/tone.png") }),
             say`Then one square turns.`,
             show`one square turns``25%`((s) => s.play(m.Rotate(shape, Math.PI / 4))),
           );

@@ -6,8 +6,11 @@
     "noEmit": true,
     "declaration": true,
     "skipLibCheck": true,
-    "paths": { "@beff/aula-core": ["../aula-core/dist/index.d.ts"] }
+    "paths": {
+      "@beff/aula-core": ["../aula-core/dist/index.d.ts"],
+      "@beff/aula-core/*": ["../aula-core/dist/*.d.ts"]
+    }
   },
-  "files": ["src/index.ts"],
+  "files": ["src/index.ts", "src/vite.ts"],
   "include": ["../aula-core/dist/**/*.d.ts"]
 }

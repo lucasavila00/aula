@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import { AulaError } from "./errors.ts";
-import { asset, isAsset } from "./asset.ts";
+import { fileAsset } from "./asset.ts";
 import { AulaChapter, AulaVideo, AulaSeries, m, seriesVideos, say } from "./index.ts";
 import type { Card } from "./index.ts";
 import { diagnosticOf, v8Frames } from "./run.ts";
@@ -102,8 +102,8 @@ test("the font files and the words of the lexicon add up from the root down; the
     theme: {
       picture: {
         fonts: [
-          { family: "A", path: asset("./fonts/a.ttf") },
-          { family: "B", weight: 700, path: asset("./fonts/b-root.ttf") },
+          { family: "A", file: fileAsset("fonts/a.ttf") },
+          { family: "B", weight: 700, file: fileAsset("fonts/b-root.ttf") },
         ],
       },
       narration: { lexicon: { Phonon: { say: "foe non" }, Aula: { say: "aw la" } } },
@@ -111,17 +111,14 @@ test("the font files and the words of the lexicon add up from the root down; the
     videos: [
       video("v", {
         theme: {
-          picture: { fonts: [{ family: "b", weight: "BOLD", path: asset("./fonts/b-video.ttf") }] },
+          picture: { fonts: [{ family: "b", weight: "BOLD", file: fileAsset("fonts/b-video.ttf") }] },
           narration: { lexicon: { Aula: { say: "ow la" } } },
         },
       }),
     ],
   });
   const { picture, narration } = of(root, "v").theme;
-  expect(picture.fonts.map((font) => (isAsset(font.path) ? font.path.path : font.path))).toEqual([
-    "./fonts/a.ttf",
-    "./fonts/b-video.ttf",
-  ]);
+  expect(picture.fonts.map((font) => font.file.file)).toEqual(["fonts/a.ttf", "fonts/b-video.ttf"]);
   expect(narration.lexicon).toEqual({ Phonon: { say: "foe non" }, Aula: { say: "ow la" } });
 });
 
@@ -134,25 +131,11 @@ test("a video alone has its own part over m.theme, and no part of a series", () 
   expect(video("plain").theme).toEqual(m.theme);
 });
 
-test("a string font path starts at the file of the AulaSeries or AulaVideo call that gives it", () => {
-  const inner = video("v", { theme: { picture: { fonts: [{ family: "C", path: "fonts/c.ttf" }] } } });
-  const root = AulaSeries({
-    id: "root",
-    title: "Root",
-    theme: {
-      picture: {
-        fonts: [
-          { family: "A", path: "fonts/a.ttf" },
-          { family: "B", path: asset("./fonts/b.ttf") },
-        ],
-      },
-    },
-    videos: [inner],
-  });
-  const [first, second, third] = of(root, "v").theme.picture.fonts;
-  expect(isAsset(first?.path) ? first.path.call : undefined).toBe(root.call);
-  expect(isAsset(second?.path) ? second.path.path : "").toBe("./fonts/b.ttf");
-  expect(isAsset(third?.path) ? third.path.call : undefined).toBe(inner.call);
+test("a font file that is not an imported file is an error of the call, with the fix", () => {
+  const given = { picture: { fonts: [{ family: "C", file: "fonts/c.ttf" }] } };
+  expect(() =>
+    Reflect.apply(AulaSeries, undefined, [{ id: "root", title: "Root", theme: given, videos: [video("v")] }]),
+  ).toThrow('AulaSeries: theme.picture.fonts[0].file: give an imported file, not the string "fonts/c.ttf"');
 });
 
 test("a narrator that is not a voice is voice-unknown at the AulaSeries call", () => {

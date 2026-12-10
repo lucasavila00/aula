@@ -2,6 +2,10 @@ import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "example-kit";
 import everyText from "./every-text.ts";
 import fontsOnScreen from "./fonts-on-screen.ts";
+import monoRegular from "./fonts/NotoSansMono-Regular.ttf";
+import serifBold from "./fonts/NotoSerif-Bold.ttf";
+import serifItalic from "./fonts/NotoSerif-Italic.ttf";
+import serifRegular from "./fonts/NotoSerif-Regular.ttf";
 
 export default AulaVideo({
   id: "video-fonts",
@@ -13,10 +17,10 @@ export default AulaVideo({
       bodyFont: "Noto Serif",
       monoFont: "Noto Sans Mono",
       fonts: [
-        { family: "Noto Serif", path: "fonts/NotoSerif-Regular.ttf" },
-        { family: "Noto Serif", weight: 700, path: "fonts/NotoSerif-Bold.ttf" },
-        { family: "Noto Serif", style: "italic", path: "fonts/NotoSerif-Italic.ttf" },
-        { family: "Noto Sans Mono", path: "fonts/NotoSansMono-Regular.ttf" },
+        { family: "Noto Serif", file: serifRegular },
+        { family: "Noto Serif", weight: 700, file: serifBold },
+        { family: "Noto Serif", style: "italic", file: serifItalic },
+        { family: "Noto Sans Mono", file: monoRegular },
       ],
     },
   }),

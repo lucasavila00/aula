@@ -356,9 +356,6 @@ interface engine {
   /// The identity of the fonts set now: 0 when no project fonts are set. A host keys what it
   /// keeps of shaped text by it.
   fonts-id: func() -> u64;
-  /// The problem of a file that is not a TrueType or OpenType font, by its first four bytes:
-  /// the check of `set-fonts`. None for a font file.
-  font-file-problem: func(head: list<u8>) -> option<string>;
   /// Text shaped by the font resolver, for the text parts of a formula: the outline of each
   /// glyph (an SVG path in ems, y up, the pen from the origin on the baseline), the advance,
   /// the height and the depth in ems, and the characters that the face has no glyph for.

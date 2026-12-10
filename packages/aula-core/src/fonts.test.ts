@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
+import { fileAsset } from "./asset.ts";
 import {
   checkChapter,
   checkFonts,
@@ -40,7 +41,7 @@ const theme: ThemePart = {
   },
 };
 
-/** The files of the video folder, by their paths from it. */
+/** The files of the host, by their names. */
 const files = new Map<string, Uint8Array>([
   ["fonts/serif.ttf", fontFile("NotoSerif-Regular.ttf")],
   ["fonts/serif-bold.ttf", fontFile("NotoSerif-Bold.ttf")],
@@ -51,7 +52,8 @@ const files = new Map<string, Uint8Array>([
 
 const host: Host = {
   frames: v8Frames,
-  name: (file) => path.basename(file),
+  // A frame's file is an absolute path; a file of `files` keeps its name.
+  name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
   media: (file) => {
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
@@ -60,9 +62,9 @@ const host: Host = {
 };
 
 const SERIF: FontFile[] = [
-  { family: "Serif", path: "fonts/serif.ttf" },
-  { family: "Serif", weight: m.BOLD, path: "fonts/serif-bold.ttf" },
-  { family: "Serif", style: "italic", path: "fonts/serif-italic.ttf" },
+  { family: "Serif", file: fileAsset("fonts/serif.ttf") },
+  { family: "Serif", weight: m.BOLD, file: fileAsset("fonts/serif-bold.ttf") },
+  { family: "Serif", style: "italic", file: fileAsset("fonts/serif-italic.ttf") },
 ];
 
 /** A one-chapter project whose rows run `make` (with the project fonts set) and show what it
@@ -234,7 +236,7 @@ describe("the theme fonts", () => {
   });
 
   test("the mono font draws m.Code and the name Monospace", () => {
-    const fonts = [...SERIF, { family: "Mono", path: "fonts/mono.ttf" }];
+    const fonts = [...SERIF, { family: "Mono", file: fileAsset("fonts/mono.ttf") }];
     const shapes = (t: ThemePart): number[][] => {
       let sizes: number[][] = [];
       const p = project(
@@ -275,27 +277,27 @@ describe("aula check of the font files", () => {
     expect(
       problems(
         [
-          { family: "Serif", path: "fonts/missing.ttf" },
-          { family: "Serif", path: "fonts/notes.txt" },
-          { family: "Serif", path: "fonts/serif.ttf" },
-          { family: "Serif", weight: 400, path: "fonts/serif.ttf" },
-          { family: "Serif", path: "../outside.ttf" },
+          { family: "Serif", file: fileAsset("fonts/missing.ttf") },
+          { family: "Serif", file: fileAsset("fonts/notes.txt") },
+          { family: "Serif", file: fileAsset("fonts/serif.ttf") },
+          { family: "Serif", weight: 400, file: fileAsset("fonts/serif.ttf") },
         ],
         { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "Poppins" } },
       ),
     ).toEqual([
-      'fonts: no file "fonts/missing.ttf" (looked for fonts/missing.ttf: a path starts at the folder of the file that has the call)',
-      'fonts: "fonts/notes.txt" is not a file that aula loads (fonts/notes.txt)',
-      'fonts: "../outside.ttf" leaves its owner root, the root folder',
+      'fonts: no file "fonts/missing.ttf"',
+      'fonts: "fonts/notes.txt" is not a font: TTF or OTF',
       'fonts: "fonts/serif.ttf": "Serif" has two files for the weight 400: keep one',
       'fonts: bodyFont: no font family "Poppins"',
-      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file (looked for fonts/missing.ttf: a path starts at the folder of the file that has the call); "fonts/notes.txt" is not a file that aula loads (fonts/notes.txt); "../outside.ttf" leaves its owner root, the root folder',
+      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file; "fonts/notes.txt" is not a font: TTF or OTF',
     ]);
   });
 
   test("a list that is not one of fonts is an error of AulaVideo", () => {
-    expect(() => project(() => m.Text("x"), [{ family: "", path: "a.ttf" }])).toThrow("family must be a name");
-    expect(() => project(() => m.Text("x"), [{ family: "A", path: "a.ttf", weight: 0 }])).toThrow(
+    expect(() => project(() => m.Text("x"), [{ family: "", file: fileAsset("a.ttf") }])).toThrow(
+      "family must be a name",
+    );
+    expect(() => project(() => m.Text("x"), [{ family: "A", file: fileAsset("a.ttf"), weight: 0 }])).toThrow(
       "is not a Pango weight name or a whole number from 1 to 1000",
     );
   });

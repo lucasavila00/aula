@@ -1,5 +1,7 @@
 import { defineConfig } from "vitest/config";
 
+import { aulaFiles } from "./packages/aula/src/vite.ts";
+
 // One Vitest run from the workspace root over every aula package. Mocks are forbidden
 // (.oxlintrc.json): tests pass plain fake DIY capabilities.
 //
@@ -26,6 +28,9 @@ const NARRATION_TESTS = [
 const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**"];
 
 export default defineConfig({
+  // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in
+  // a kit's Vitest (`@beff/aula/vite`): a test imports a chapter as the CLI does.
+  plugins: [aulaFiles()],
   test: {
     exclude: EXCLUDE,
     // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger

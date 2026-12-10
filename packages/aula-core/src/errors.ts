@@ -14,13 +14,21 @@ export class AulaError extends Error {
   /** A define call (`AulaVideo`): a diagnostic with no place of its own is at the caller of
    * this call. */
   readonly call: Error | undefined;
+  /** A place that a module loader finds (the line of an import), with its file as the stack
+   * frames name it: a diagnostic with no place of its own is there, and the host names the file. */
+  readonly at: { readonly file: string; readonly line: number; readonly col: number } | undefined;
 
-  constructor(diagnostic: Diagnostic, call?: Error) {
+  constructor(
+    diagnostic: Diagnostic,
+    call?: Error,
+    at?: { readonly file: string; readonly line: number; readonly col: number },
+  ) {
     super(diagnostic.message);
     this.name = "AulaError";
     this.hint = diagnostic.hint;
     this.diagnostic = diagnostic;
     this.call = call;
+    this.at = at;
   }
 }
 

@@ -35,7 +35,6 @@ await esbuild.build({
     "src/render-task.ts",
     { in: join(PACKAGE, "../aula-narration/src/cue-task.ts"), out: "cue-task" },
     { in: join(AULA, "index.ts"), out: "aula" },
-    { in: join(PACKAGE, "src/aula-resolve-hook.ts"), out: "aula-resolve-hook" },
   ],
   outdir: join(DIST, "src"),
   bundle: true,

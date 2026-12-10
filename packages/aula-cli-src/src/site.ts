@@ -12,9 +12,10 @@
 // - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
-// - `media/`: only the static media files (clips, pictures and fonts) of the folder and of the
-//   packages out of it that it imports, never `.ts` sources or other files. Each file has one
-//   name (#1072), so `media` is a sorted list with no duplicates, and each file is written one time.
+// - `media/`: only the files that the code imports for its scenes (clips, pictures and fonts:
+//   `import logo from "./logo.svg"`), the inputs of the bundle with an extension of
+//   `ASSET_EXTENSIONS`, never `.ts` sources or other files. Each file has one name (#1072), so
+//   `media` is a sorted list with no duplicates, and each file is written one time.
 // - `aula-assets/<sha256>/<file>`, only with `--copy-assets`: the files of the voices and the stems
 //   of the music beds of the projects (`projectFiles`), from the CLI's asset cache.
 //
@@ -29,9 +30,9 @@ import type { Capabilities } from "@beff/diy";
 import { type Either, fault } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
-import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
+import { isAssetFile } from "@beff/aula-core/asset";
+import { loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import { packageAssets } from "@beff/aula-bundle/assets";
 import { type LocalVideo, pageTitle, type SiteBundleJson, type Video, wrongArgument } from "@beff/aula-video";
 
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
@@ -72,8 +73,7 @@ export interface SiteFilesOptions {
 const PAGE = new URL("web/site/", PACKAGE);
 const PAGE_FOLDER = fileURLToPath(PAGE);
 
-/** The content type of each kind of file of a site, by its extension. A media file is found by its
- * first bytes too (fonts, `fontFileProblem`): it can have another extension. */
+/** The content type of each kind of file of a site, by its extension. */
 const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
   [".html", "text/html; charset=utf-8"],
   [".js", "text/javascript"],
@@ -119,10 +119,6 @@ const WRITTEN = [
 ];
 
 const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
-
-/** Static media file extensions that `embed` clips and `m.Image` pictures accept. Font files are
- * found by their first bytes, as the engine reads them (`fontFileProblem`). */
-const MEDIA_FILE = /\.(mp4|webm|wav|mp3|png|jpe?g|webp|gif|svg)$/i;
 
 const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -203,18 +199,6 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The static media files of `folder`, the folder of the root `index.ts`, as sorted
- * workspace-relative paths. */
-async function mediaFiles(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
-  await loadEngine();
-  const media: string[] = [];
-  for (const file of await walk(capabilities, folder)) {
-    if (MEDIA_FILE.test(file)) media.push(file);
-    else if (fontFileProblem(await capabilities.fs.readFile(path.join(folder, file))) === undefined) media.push(file);
-  }
-  return media.toSorted();
-}
-
 /** The `videos` list of `bundle.json` from loaded projects (drafts already filtered). */
 const videosOf = (projects: readonly LocalVideo[]): Video[] =>
   projects.map(({ id, title, sections }) => ({ id, title, sections: [...sections] }));
@@ -264,11 +248,10 @@ export async function siteFiles(
   }
   const { projects, bundle, inputs } = resolved.right;
   const tree = nodeTree(capabilities, folder);
-  // Each file of the folder of `index.ts` is its own (a linked kit in the folder too: the bundle
-  // names its files by their real paths); the packages out of the folder have theirs. Each file
-  // has one name, so the site writes it one time (#1072).
-  const kits = await packageAssets(tree, inputs, [""]);
-  const media = [...new Set([...(await mediaFiles(capabilities, folder)), ...kits.flatMap((k) => k.files)])].toSorted();
+  // The imported files of the scenes, by their paths in the bundle: a file of a package out of the
+  // folder is `node_modules/<name>/…`. Each file has one name, so the site writes it one time
+  // (#1072).
+  const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
   const json: SiteBundleJson = {
     _tag: "Right",
     right: { ...bundle, title, videos: videosOf(projects), media },
