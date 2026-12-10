@@ -13,7 +13,7 @@ import { isVoice, type Mode, type Theme, type Voice } from "@beff/aula-core";
 import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
 import type { Pauses } from "@beff/aula-video";
 
-import { type KeptCaptions, Parsers, type Speed } from "./parsers.ts";
+import { type CaptionColors, type CaptionPosition, type KeptCaptions, Parsers, type Speed } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -44,6 +44,10 @@ export interface Setting<T> {
 export interface SettingValues {
   narrator: Voice;
   captions: KeptCaptions;
+  /** The place of the captions on the picture (#1159). */
+  captionPosition: CaptionPosition;
+  /** The colours of the captions (#1159). */
+  captionColors: CaptionColors;
   /** The captions on the video mark the word that is spoken (#1198). */
   captionWords: boolean;
   speed: Speed;
@@ -65,7 +69,7 @@ export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
  * mode (`theme.mode`): a forced mode wins over the mode setting. */
 export interface VideoTheme {
   narrator: Voice;
-  captions: KeptCaptions;
+  captions: Theme["captions"];
   pauses: Pauses;
   mode: Theme["mode"];
 }
@@ -102,6 +106,8 @@ const times =
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not in `NARRATORS` is not valid here. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
+ * - `aula.captions.position`: `{ "position": "top" }` (#1159).
+ * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
  * - `aula.captionWords`: `{ "on": true }` (#1198).
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
@@ -130,6 +136,24 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     default: { on: true, size: "medium" },
     keep: (captions) => captions,
     parse: plain(Parsers.KeptCaptions),
+  },
+  captionPosition: {
+    key: "aula.captions.position",
+    default: "bottom",
+    keep: (position) => ({ position }),
+    parse: (value) => {
+      const parsed = Parsers.KeptCaptionPosition.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.position) } : { success: false };
+    },
+  },
+  captionColors: {
+    key: "aula.captions.colors",
+    default: "white-on-dark",
+    keep: (colors) => ({ colors }),
+    parse: (value) => {
+      const parsed = Parsers.KeptCaptionColors.safeParse(value);
+      return parsed.success ? { success: true, data: viewer(parsed.data.colors) } : { success: false };
+    },
   },
   captionWords: {
     key: "aula.captionWords",
@@ -180,7 +204,9 @@ export const SPEEDS: readonly Speed[] = [1, 1.25, 1.5, 1.75, 2];
  * the browser's mode (Auto). */
 export const videoValues = (theme: VideoTheme | null, scheme: Mode): SettingValues => ({
   narrator: theme?.narrator ?? SETTINGS.narrator.default,
-  captions: theme?.captions ?? SETTINGS.captions.default,
+  captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS.captions.default,
+  captionPosition: theme?.captions.position ?? SETTINGS.captionPosition.default,
+  captionColors: theme?.captions.colors ?? SETTINGS.captionColors.default,
   captionWords: SETTINGS.captionWords.default,
   speed: SETTINGS.speed.default,
   pauses: theme?.pauses ?? SETTINGS.pauses.default,
@@ -216,6 +242,8 @@ export function readSetting<T>(store: SettingStore, setting: Setting<T>): Choice
 export const readSettings = (store: SettingStore): Choices => ({
   narrator: readSetting(store, SETTINGS.narrator),
   captions: readSetting(store, SETTINGS.captions),
+  captionPosition: readSetting(store, SETTINGS.captionPosition),
+  captionColors: readSetting(store, SETTINGS.captionColors),
   captionWords: readSetting(store, SETTINGS.captionWords),
   speed: readSetting(store, SETTINGS.speed),
   pauses: readSetting(store, SETTINGS.pauses),

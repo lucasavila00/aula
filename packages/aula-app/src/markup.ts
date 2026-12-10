@@ -25,7 +25,7 @@ export const MARKUP = `
         </div>
         <div class="stage">
           <p class="hint">Choose a video.</p>
-          <p class="caption" data-size="medium" hidden aria-live="polite"></p>
+          <p class="caption" data-size="medium" data-position="bottom" data-colors="white-on-dark" hidden aria-live="polite"></p>
           <div class="waits">
             <p class="busy" role="status" aria-live="polite"></p>
             <button class="voice-cancel" hidden>Cancel</button>
@@ -84,6 +84,12 @@ export const MARKUP = `
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions" data-item="captions">
                   <span class="name">Captions</span><span class="value">Auto · On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="position" data-item="position">
+                  <span class="name">Caption position</span><span class="value">Auto · Bottom</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="colors" data-item="colors">
+                  <span class="name">Caption colours</span><span class="value">Auto · White on dark</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
                 <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="words" data-item="words">
                   <span class="name">Spoken word</span><span class="value">Auto · Off</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
@@ -124,6 +130,22 @@ export const MARKUP = `
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:small">Small</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="size:medium">Medium</button>
                   <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:large">Large</button>
+                </div>
+              </div>
+              <div class="panel" data-panel="position" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:position" aria-label="Back: Caption position"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Caption position</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:position">Use the video's value (Bottom)</button>
+                <div role="group" aria-label="Caption position">
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="position:bottom">Bottom</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="position:top">Top</button>
+                </div>
+              </div>
+              <div class="panel" data-panel="colors" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:colors" aria-label="Back: Caption colours"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Caption colours</button>
+                <button type="button" role="menuitem" tabindex="-1" data-item="reset:colors">Use the video's value (White on dark)</button>
+                <div role="group" aria-label="Caption colours">
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="colors:white-on-dark">White on dark</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="colors:yellow-on-dark">Yellow on dark</button>
                 </div>
               </div>
               <div class="panel" data-panel="words" hidden>

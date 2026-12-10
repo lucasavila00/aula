@@ -86,6 +86,8 @@ export interface UiDom {
 const PANEL_NAMES: Record<Panel, string> = {
   main: "Settings",
   captions: "Captions",
+  position: "Caption position",
+  colors: "Caption colours",
   words: "Spoken word",
   speed: "Speed",
   pauses: "Pauses",
@@ -111,7 +113,7 @@ export function uiDom(root: ParentNode): UiDom {
     const panel = find(root, `#${tab.getAttribute("aria-controls") ?? ""}`, HTMLElement);
     return [id, { tab, panel }] as const;
   };
-  const panels: Panel[] = ["main", "captions", "words", "speed", "pauses", "mix", "mode"];
+  const panels: Panel[] = ["main", "captions", "position", "colors", "words", "speed", "pauses", "mix", "mode"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   const context = find(player, ".context-menu", HTMLElement);
@@ -151,8 +153,9 @@ export function uiDom(root: ParentNode): UiDom {
   };
 }
 
-/** True or false when the item `item` is a radio item of the Captions, the Spoken word or the Speed
- * submenu and is checked in `state`; null for the other items. */
+/** True or false when the item `item` is a radio item of a submenu (the Captions, the Caption
+ * position, the Caption colours, the Spoken word, the Speed, the Appearance) and is checked in
+ * `state`; null for the other items. */
 const checked = (state: UiState, item: ItemId): boolean | null => {
   const captions = setting(state, "captions");
   const speed = setting(state, "speed");
@@ -160,6 +163,8 @@ const checked = (state: UiState, item: ItemId): boolean | null => {
   if (item === "show:off") return !captions.on;
   if (item.startsWith("size:")) return item === `size:${captions.size}`;
   if (item.startsWith("speed:")) return item === `speed:${speed}`;
+  if (item.startsWith("position:")) return item === `position:${setting(state, "captionPosition")}`;
+  if (item.startsWith("colors:")) return item === `colors:${setting(state, "captionColors")}`;
   if (item === "words:on") return setting(state, "captionWords");
   if (item === "words:off") return !setting(state, "captionWords");
   if (item.startsWith("mode:")) return item === `mode:${setting(state, "mode")}`;
@@ -184,6 +189,8 @@ const mixText = ({ levelDb }: MusicMix): string => `Level ${String(levelDb)} dB`
 const TEXTS: { [K in SettingName]: (value: SettingValues[K]) => string } = {
   narrator: (voice) => NARRATORS[voice].name,
   captions: captionsText,
+  captionPosition: (position) => (position === "top" ? "Top" : "Bottom"),
+  captionColors: (colors) => (colors === "yellow-on-dark" ? "Yellow on dark" : "White on dark"),
   captionWords: (on) => (on ? "On" : "Off"),
   speed: speedText,
   pauses: pausesText,
@@ -201,6 +208,8 @@ const videoText = (state: UiState, name: SettingName): string => valueText(name,
  * Auto is the browser's mode (#1214). */
 const RESETS: readonly (readonly [ResetId, Exclude<SettingName, "narrator">, string])[] = [
   ["reset:captions", "captions", "the video's value"],
+  ["reset:position", "captionPosition", "the video's value"],
+  ["reset:colors", "captionColors", "the video's value"],
   ["reset:words", "captionWords", "the video's value"],
   ["reset:speed", "speed", "the video's value"],
   ["reset:pauses", "pauses", "the video's value"],
@@ -321,7 +330,7 @@ function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typ
  * (the main panel while the menu is closed, so that the next open shows it), the value of each row
  * (the Narrator row, the Captions row "On · Medium" or "Off", the Speed row "1.5×"; "Auto · " first
  * for the video's value), the "Use the video's value" items, the captions button, the checked items
- * of the Captions and Speed submenus, the size of the caption line, the mute button and the volume
+ * of the submenus, the size, the place and the colours of the caption line, the mute button and the volume
  * slider. The menu
  * is always laid out: it opens and closes with its visibility (app.css), so the stage needs no
  * layout. */
@@ -340,6 +349,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.player.ownerDocument.documentElement, "data-mode", pageMode(state));
   rowValue(writes, item(dom, "narrator"), state, "narrator");
   rowValue(writes, item(dom, "captions"), state, "captions");
+  rowValue(writes, item(dom, "position"), state, "captionPosition");
+  rowValue(writes, item(dom, "colors"), state, "captionColors");
   rowValue(writes, item(dom, "words"), state, "captionWords");
   rowValue(writes, item(dom, "speed"), state, "speed");
   rowValue(writes, item(dom, "pauses"), state, "pauses");
@@ -362,6 +373,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
     if (value !== null) writes.attribute(element, "aria-checked", String(value));
   }
   writes.attribute(dom.captionLine, "data-size", size);
+  writes.attribute(dom.captionLine, "data-position", setting(state, "captionPosition"));
+  writes.attribute(dom.captionLine, "data-colors", setting(state, "captionColors"));
   writes.attribute(dom.mute, "aria-pressed", String(state.muted));
   writes.value(dom.volume, String(state.volume));
   voiceRows(dom.voiceList, runnable, state.videoValues.narrator);

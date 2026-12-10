@@ -15,7 +15,7 @@ test("m.theme gives every field of every group", () => {
     sentencePauseSeconds: 1,
     lexicon: {},
   });
-  expect(m.theme.captions).toEqual({ on: true, size: "medium" });
+  expect(m.theme.captions).toEqual({ on: true, size: "medium", position: "bottom", colors: "white-on-dark" });
   expect(m.theme.page).toEqual({ accent: { light: "#0B57D0", dark: "#8AB4F8" } });
   expect(m.theme.picture).toMatchObject({
     ink: "#FFFFFF",
@@ -40,9 +40,21 @@ test("the last part that gives a field wins; a part leaves the other fields", ()
   });
   const full = m.mergeTheme(m.theme, merged);
   expect(full.picture).toEqual({ ...m.theme.picture, background: "#101010", accent: "#00FF00" });
-  expect(full.captions).toEqual({ on: true, size: "large" });
+  expect(full.captions).toEqual({ on: true, size: "large", position: "bottom", colors: "white-on-dark" });
   expect(full.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" } });
   expect(full.mode).toBe("viewer");
+});
+
+test("the captions of a series give their position and colours, and a video's part wins over each field", () => {
+  const series: m.ThemePart = { captions: { position: "top", colors: "yellow-on-dark" } };
+  const video: m.ThemePart = { captions: { position: "bottom" } };
+  expect(m.mergeTheme(m.theme, series).captions).toEqual({
+    on: true,
+    size: "medium",
+    position: "top",
+    colors: "yellow-on-dark",
+  });
+  expect(m.mergeTheme(m.theme, series, video).captions).toMatchObject({ position: "bottom", colors: "yellow-on-dark" });
 });
 
 test("each mode of a page colour merges on its own; a plain colour is the colour of the mode that its part forces", () => {
@@ -121,6 +133,12 @@ test("a group, a field or a value that a theme does not have is an error at the 
     'theme.captions.size must be "small" or "medium" or "large"; it is "huge"',
   );
   expect(() => videoWith({ captions: { on: "yes" } })).toThrow("theme.captions.on must be true or false");
+  expect(() => videoWith({ captions: { position: "middle" } })).toThrow(
+    'theme.captions.position must be "bottom" or "top"; it is "middle"',
+  );
+  expect(() => videoWith({ captions: { colors: "#FFFF00" } })).toThrow(
+    'theme.captions.colors must be "white-on-dark" or "yellow-on-dark"; it is "#FFFF00"',
+  );
   expect(() => videoWith({ page: { accent: null } })).toThrow(
     "theme.page.accent must be a colour string or a pair of colours",
   );

@@ -112,6 +112,13 @@ export interface Theme {
     on: boolean;
     /** The size of the captions. */
     size: "small" | "medium" | "large";
+    /** The place of the captions on the picture: near the bottom edge (a margin of 8 % of the
+     * height), or near the top edge, for a video with content at the bottom. While the controls
+     * of the player show, the captions at the bottom move above its bar. */
+    position: "bottom" | "top";
+    /** The colours of the text of the captions and of the box behind it: a preset, each with good
+     * contrast. White text or yellow text, on a dark box. */
+    colors: "white-on-dark" | "yellow-on-dark";
   };
   /** The page of the player. */
   page: {
@@ -131,7 +138,8 @@ export type ThemePart = { readonly mode?: Theme["mode"] } & {
 };
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
- * the house font, the default card, the voice `"aula/aula"`, and the captions on. */
+ * the house font, the default card, the voice `"aula/aula"`, and the captions on, at the bottom,
+ * white on dark. */
 export const theme: Theme = {
   mode: "viewer",
   picture: {
@@ -159,7 +167,7 @@ export const theme: Theme = {
     sentencePauseSeconds: 1.0,
     lexicon: {},
   },
-  captions: { on: true, size: "medium" },
+  captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } },
 };
 
@@ -309,7 +317,12 @@ const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof 
     card: component,
   },
   narration: { narrator, paragraphPauseSeconds: pause, sentencePauseSeconds: pause, lexicon },
-  captions: { on: oneOf([true, false]), size: oneOf(["small", "medium", "large"]) },
+  captions: {
+    on: oneOf([true, false]),
+    size: oneOf(["small", "medium", "large"]),
+    position: oneOf(["bottom", "top"]),
+    colors: oneOf(["white-on-dark", "yellow-on-dark"]),
+  },
   page: { accent: pageColor(mode) },
 });
 

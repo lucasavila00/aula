@@ -19,6 +19,22 @@ export interface KeptCaptions {
   size: CaptionSize;
 }
 
+/** The place of the captions on the picture (#1159). */
+export type CaptionPosition = "bottom" | "top";
+
+/** The kept place of the captions. */
+export interface KeptCaptionPosition {
+  position: CaptionPosition;
+}
+
+/** The colours of the captions (#1159): a preset of the colour of the text and of the box. */
+export type CaptionColors = "white-on-dark" | "yellow-on-dark";
+
+/** The kept colours of the captions. */
+export interface KeptCaptionColors {
+  colors: CaptionColors;
+}
+
 /** The kept mark of the spoken word in the captions on the video (#1198): on or off. */
 export interface KeptCaptionWords {
   on: boolean;
@@ -58,6 +74,8 @@ export interface KeptMode {
 export const Parsers = parse.buildParsers<{
   NarratorSetting: NarratorSetting;
   KeptCaptions: KeptCaptions;
+  KeptCaptionPosition: KeptCaptionPosition;
+  KeptCaptionColors: KeptCaptionColors;
   KeptCaptionWords: KeptCaptionWords;
   KeptSpeed: KeptSpeed;
   KeptPauses: KeptPauses;

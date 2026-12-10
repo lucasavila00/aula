@@ -30,7 +30,7 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
 /** The fields of the theme of a video that recommends `narrator`, with the default captions. */
 const themeOf = (narrator: Voice): VideoTheme => ({
   narrator,
-  captions: { on: true, size: "medium" },
+  captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   mode: "viewer",
 });
@@ -158,6 +158,13 @@ const menuItem = (id: string): HTMLElement =>
   document.body.querySelector<HTMLElement>(`[data-item="${id}"]`) ?? document.body;
 const rowValue = (): string | null | undefined =>
   document.body.querySelector("[data-open=captions] .value")?.textContent;
+/** The caption line on the picture. */
+const captionLine = (): Element | null => document.body.querySelector(".stage .caption");
+/** The value of the row `id` of the menu, and its choice (the video's or the viewer's). */
+const menuRow = (id: string): { value: string | null | undefined; choice: string | null | undefined } => ({
+  value: document.body.querySelector(`[data-open=${id}] .value`)?.textContent,
+  choice: document.body.querySelector(`[data-open=${id}]`)?.getAttribute("data-choice"),
+});
 /** The row of the dialog of the voices whose name is `name`. */
 const voiceRow = (name: string): HTMLElement =>
   document.body.querySelector<HTMLElement>(`.voices-list [aria-label="${name}"]`) ?? document.body;
@@ -198,7 +205,7 @@ test("the captions with no key are the video's value: the captions of its theme,
     name: "quiet",
     theme: {
       narrator: "aula/aula",
-      captions: { on: false, size: "large" },
+      captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
     },
@@ -215,7 +222,7 @@ test("the captions with no key are the video's value: the captions of its theme,
     name: "quiet",
     theme: {
       narrator: "aula/aula",
-      captions: { on: false, size: "large" },
+      captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
     },
@@ -225,6 +232,56 @@ test("the captions with no key are the video's value: the captions of its theme,
   menuItem("reset:captions").click();
   expect(setting(again.state, "captions")).toEqual({ on: false, size: "large" });
   expect(store.entries.size).toBe(0);
+});
+
+test("the caption position and colours (#1159): the theme's with no key, on the caption line too; a pick keeps the viewer's value for a new page; 'Use the video's value' removes its key", () => {
+  const store = memory();
+  const lowered = {
+    type: "video",
+    name: "credits",
+    theme: {
+      narrator: "aula/aula",
+      captions: { on: true, size: "medium", position: "top", colors: "yellow-on-dark" },
+      pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+      mode: "viewer",
+    },
+  } as const;
+  const ui = open(fakeEdge(store));
+  // Before the build loads a video: the defaults, at the bottom, white on dark.
+  expect(menuRow("position")).toEqual({ value: "Auto · Bottom", choice: "video" });
+  expect(menuRow("colors")).toEqual({ value: "Auto · White on dark", choice: "video" });
+  expect(captionLine()?.getAttribute("data-position")).toBe("bottom");
+  expect(captionLine()?.getAttribute("data-colors")).toBe("white-on-dark");
+  ui.send(lowered);
+  expect(menuRow("position")).toEqual({ value: "Auto · Top", choice: "video" });
+  expect(menuRow("colors")).toEqual({ value: "Auto · Yellow on dark", choice: "video" });
+  expect(captionLine()?.getAttribute("data-position")).toBe("top");
+  expect(captionLine()?.getAttribute("data-colors")).toBe("yellow-on-dark");
+  menuItem("position").click();
+  expect(menuItem("reset:position").textContent).toBe("Use the video's value (Top)");
+  menuItem("position:bottom").click();
+  expect(store.entries.get("aula.captions.position")).toBe('{"position":"bottom"}');
+  expect(captionLine()?.getAttribute("data-position")).toBe("bottom");
+  menuItem("back:position").click();
+  menuItem("colors").click();
+  menuItem("colors:white-on-dark").click();
+  expect(store.entries.get("aula.captions.colors")).toBe('{"colors":"white-on-dark"}');
+  expect(captionLine()?.getAttribute("data-colors")).toBe("white-on-dark");
+  // A new page on the same store: the viewer's values win over the theme's.
+  const again = open(fakeEdge(store));
+  again.send(lowered);
+  expect(menuRow("position")).toEqual({ value: "Bottom", choice: "viewer" });
+  expect(menuRow("colors")).toEqual({ value: "White on dark", choice: "viewer" });
+  expect(menuItem("position:bottom").getAttribute("aria-checked")).toBe("true");
+  menuItem("position").click();
+  menuItem("reset:position").click();
+  menuItem("back:position").click();
+  menuItem("colors").click();
+  menuItem("reset:colors").click();
+  expect(store.entries.size).toBe(0);
+  expect(captionLine()?.getAttribute("data-position")).toBe("top");
+  expect(captionLine()?.getAttribute("data-colors")).toBe("yellow-on-dark");
+  expect(setting(again.state, "captionPosition")).toBe("top");
 });
 
 test("a pick of a speed in the menu plays at it and keeps it; a new page on the same store has it; 'Use the video's value' removes the key", () => {
@@ -551,6 +608,10 @@ test("Left goes back to the Captions row; Up on the settings button opens the me
   press("ArrowUp");
   press("ArrowUp");
   expect(focused()).toBe("words");
+  press("ArrowUp");
+  expect(focused()).toBe("colors");
+  press("ArrowUp");
+  expect(focused()).toBe("position");
   press("ArrowUp");
   expect(focused()).toBe("captions");
   press("ArrowRight");

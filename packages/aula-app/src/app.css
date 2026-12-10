@@ -496,13 +496,16 @@
     margin: 0;
     color: var(--aula-fg-2);
   }
-  /* Accessibility captions at the bottom of the picture; not storyboard text on the frame. The
-   * Captions submenu sets their size. While the controls show, the caption is above the bar: a
-   * transform, so no layout. */
+  /* Accessibility captions near the bottom of the picture (8 % of its height above its edge, as
+   * the common players), or near its top; not storyboard text on the frame. The settings menu sets
+   * their size, their place and their colours (#1159). While the controls show, the caption at
+   * the bottom is above the bar: a transform, so no layout. */
   .caption {
+    --aula-caption-fg: var(--aula-fg);
+    --aula-caption-dim: var(--aula-fg-2);
     position: absolute;
     left: 50%;
-    bottom: var(--aula-space-4);
+    bottom: max(var(--aula-space-4), 8%);
     transform: translateX(-50%);
     z-index: 2;
     box-sizing: border-box;
@@ -511,22 +514,31 @@
     padding: var(--aula-space-1) var(--aula-space-3);
     border-radius: var(--aula-radius-s);
     background: var(--aula-caption-bg);
-    color: var(--aula-fg);
+    color: var(--aula-caption-fg);
     font-size: 18px;
     line-height: 1.35;
     text-align: center;
     white-space: pre-line;
     pointer-events: none;
   }
+  .caption[data-position="top"] {
+    top: max(var(--aula-space-4), 8%);
+    bottom: auto;
+  }
+  /* Yellow text on the dark box: 9:1 on the box over a white picture, the dim words 4.8:1. */
+  .caption[data-colors="yellow-on-dark"] {
+    --aula-caption-fg: #ffe14d;
+    --aula-caption-dim: #b8a64a;
+  }
   .caption[data-size="small"] {
     font-size: 15px;
   }
   /* The mark of the spoken word (#1198): the other words of the line are dimmer. */
   .caption .word {
-    color: var(--aula-fg-2);
+    color: var(--aula-caption-dim);
   }
   .caption .word[aria-current="true"] {
-    color: var(--aula-fg);
+    color: var(--aula-caption-fg);
   }
   .caption[data-size="large"] {
     font-size: 24px;
@@ -542,7 +554,7 @@
       font-size: 18px;
     }
   }
-  .player[data-controls="shown"] .caption {
+  .player[data-controls="shown"] .caption:not([data-position="top"]) {
     transform: translate(-50%, calc(var(--aula-space-4) - var(--aula-bar-height)));
   }
   /* On a phone the picture is low: between the bar and the buttons in the middle there is no room
