@@ -7,7 +7,7 @@ import type { Diagnostic, Location } from "@beff/aula-core/text";
 export type { Diagnostic };
 
 /** An error diagnostic with its stable `code`: the text shows it as `error[<code>]:`, and
- * docs/agents/findings.md lists each code. */
+ * docs/agents/cli.md#finding-codes lists each code. */
 export function error(message: string, more: { code: string; location?: Location; hint?: string }): Diagnostic {
   return { severity: "error", message, ...more, stack: [], related: [] };
 }
