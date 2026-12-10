@@ -407,7 +407,7 @@ The counter of an allocation check is global, so a test on another thread change
 | `crates/aula-scene/tests/lifetime_memory.rs` | its own, in the file | A paragraph that ends frees its looks: each paragraph adds only its layers to the memory of the chapter (#901). |
 | `crates/aula-scene/tests/morph_memory.rs` | its own, in the file | The recording and the scene of a morph grow with its objects and their points, not with its frames (#861). |
 
-Put a new allocation check in a new `harness = false` target of the crate that it checks (a `[[test]]` entry in its `Cargo.toml`), or in the `main` of the target of that crate that already checks the same path. Do not put it in the parallel unit tests. `pnpm test` and `cargo test --workspace` (the `unit` job of CI) run the unit tests and the five targets. The rules for allocation are in [ADR 01](../adr/01-allocation-policy.md).
+Put a new allocation check in a new `harness = false` target of the crate that it checks (a `[[test]]` entry in its `Cargo.toml`), or in the `main` of the target of that crate that already checks the same path. Do not put it in the parallel unit tests. `pnpm test` and `cargo test --workspace` (the `rust` job of CI) run the unit tests and the five targets. The rules for allocation are in [ADR 01](../adr/01-allocation-policy.md).
 
 ## Spikes
 

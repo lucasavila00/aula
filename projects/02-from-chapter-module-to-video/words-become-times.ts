@@ -171,9 +171,9 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
  * and the page's worker (packages/aula-app/src/narrator/aula-voice-worker.ts) make them, shortened. */
 const SPEAK_CALL = [
   "const model = await aulaVoiceModel(",
-  "  weights,",
+  "  await weights(),",
   ");",
-  "return (words) => speakAulaVoice({ model, phonemize }, words);",
+  "return (words, text) => speakAulaVoice({ model, phonemize }, words, text);",
 ].join("\n");
 
 export default AulaChapter({

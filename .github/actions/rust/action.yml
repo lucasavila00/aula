@@ -1,0 +1,15 @@
+name: Set up Rust
+description: >
+  The pinned toolchain and the cache of the compiled dependencies (Swatinem/rust-cache).
+
+runs:
+  using: composite
+  steps:
+    # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
+    - shell: bash
+      run: rustup show active-toolchain || rustup toolchain install
+    # Only main saves: pull requests restore main's cache and do not push it out of the cache limit.
+    # The key is the job's id, so each job keeps the crates that its own commands compile.
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        save-if: ${{ github.ref == 'refs/heads/main' }}
