@@ -15,6 +15,7 @@
     "@beff/aula-bundle": "workspace:*",
     "@beff/aula-narration": "workspace:*",
     "@beff/diy": "^0.0.36",
-    "@beff/aula-core": "workspace:*"
+    "@beff/aula-core": "workspace:*",
+    "@jridgewell/trace-mapping": "^0.3.31"
   }
 }

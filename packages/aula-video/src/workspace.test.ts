@@ -159,6 +159,7 @@ describe("loadBuiltVideos", () => {
 /** A local project stub for `listedProjects` tests. */
 const listed = (name: string, draft: boolean): LocalVideo => ({
   id: name,
+  file: `${name}/index.ts`,
   sections: [],
   music: false,
   narrator: "aula/aula",
