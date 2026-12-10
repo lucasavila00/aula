@@ -20,8 +20,7 @@ import { useEngineModules, useG2pData } from "@beff/aula-core/run";
 import { narratorsOf } from "@beff/aula-narration/narrator";
 import type { PinnedFile } from "@beff/aula-narration";
 
-import { frames } from "../build/frames.ts";
-import { workerCrash } from "../crash.ts";
+import { plainFrames, workerCrash } from "../crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { voiceFileName } from "./voice-files.ts";
@@ -106,7 +105,7 @@ export function start(early: readonly MessageEvent[]): void {
         };
         return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });
       },
-      describe: (error) => workerCrash(error, frames),
+      describe: (error) => workerCrash(error, plainFrames),
     },
   );
 }

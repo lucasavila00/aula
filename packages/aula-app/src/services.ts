@@ -14,12 +14,11 @@
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import { type Voice, voices as allVoices } from "@beff/aula-core";
 import { AULA_VOICE_WEIGHTS, assetUrl, VOICES } from "@beff/aula-narration";
-import { bundleFrames } from "@beff/aula-video";
 import type { RunOptions } from "@beff/aula-video/pool";
 
 import { runApp, type Services } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
-import { crashOf, ForeignError, placeStack } from "./crash.ts";
+import { crashOf, ForeignError, placeStack, plainFrames } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
 import { RELOAD_MARK } from "./isolation/register.ts";
@@ -89,10 +88,6 @@ declare global {
     aulaVoice?: Promise<Response>;
   }
 }
-
-/** The frames of an error of the page. The page runs no bundle of the workspace: the build
- * worker maps the frames of its own errors. */
-const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 const SPEAK = browserTask("cue", "speak");
 const SPEAK_THREADS = browserTask("cue-threads", "speak");
@@ -307,11 +302,11 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
           event.error instanceof Error
             ? event.error
             : new ForeignError(event.message, placeStack(event.filename, event.lineno, event.colno));
-        crash(crashOf(error, frames));
+        crash(crashOf(error, plainFrames));
       });
       platform.addEventListener("unhandledrejection", (event) => {
         if (reloading()) return;
-        crash(crashOf(event.reason, frames));
+        crash(crashOf(event.reason, plainFrames));
       });
     },
     reload: () => {

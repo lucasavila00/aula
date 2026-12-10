@@ -1,13 +1,18 @@
 // The error screen. An error that no code handles goes up to the one handler of the page (the
 // `error` and `unhandledrejection` events of the window, and the errors of the narrator workers).
 // The handler stops the app and puts this screen in place of the page: the message with its
-// `cause` chain (one `caused by:` line for each cause, #990), the place (`file:line:col`, the
-// original place in the user's files when the error comes from a bundle) and the stack of the
-// deepest cause, a "Reload" button, and a "Copy a bug report" button with the same report in a
+// `cause` chain (one `caused by:` line for each cause, #990), the place (`file:line:col`, as the
+// browser gives it: a frame in a bundle names the bundle's URL, not the user's file) and the stack
+// of the deepest cause, a "Reload" button, and a "Copy a bug report" button with the same report in a
 // closed block, for a browser that refuses the clipboard (report.ts, #991). The app does not go
 // on in a broken state.
 
 import type { StackFrame } from "@beff/aula-core/run";
+import { bundleFrames } from "@beff/aula-video";
+
+/** The frames of an error in the browser, each at its place in its script, as the browser gives
+ * it. The app maps no frame through a source map. */
+export const plainFrames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 /** An error that comes from outside the page's own code (a worker, a script that did not load):
  * its message, and its stack as the browser gave it. */
@@ -42,8 +47,7 @@ const messageOf = (error: unknown): string => {
   return error.name === "Error" || error.name === "" ? error.message : `${error.name}: ${error.message}`;
 };
 
-/** The screen's text of `error` (any thrown value), with `frames` (the frames of an error at
- * their original places). */
+/** The screen's text of `error` (any thrown value), with `frames` (the frames of an error). */
 export function crashOf(error: unknown, frames: (error: Error) => StackFrame[]): Crash {
   // The error and its causes, in order: a cause that is in the chain already ends it.
   const chain: unknown[] = [error];
