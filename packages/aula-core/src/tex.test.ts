@@ -26,10 +26,32 @@ test("the size follows fontSize as in Manim: one em is fontSize / 96 units", () 
   expect(big.height / x.height).toBeCloseTo(2, 9);
 });
 
-test("{{ }} groups and isolated substrings become parts", () => {
+test("{{ }} groups become parts; isolated substrings stay inside their part, as in Manim CE", () => {
   expect(m.MathTex("{{a}}^2 + {{b}}^2").texStrings).toEqual(["a", "^2 +", "b", "^2"]);
-  expect(m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] }).texStrings).toEqual(["x", " + y = ", "z"]);
   expect(m.Tex("Area ", "$\\pi r^2$").texString).toBe("Area $\\pi r^2$");
+  const f = m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] });
+  expect(f.texStrings).toEqual(["x + y = z"]);
+  expect(f.submobjects.length).toBe(1);
+  const part = f.submobjects[0];
+  // The part: the group of x, the glyphs +, y and =, and the group of z.
+  expect(part?.submobjects.map((c) => c.submobjects.length)).toEqual([1, 0, 0, 0, 1]);
+  expect(f.getPartByTex("x + y = z")).toBe(part);
+  expect(f.getPartByTex("x")).toBe(part?.submobjects[0]);
+  expect(f.getPartByTex("z")).toBe(part?.submobjects[4]);
+  expect(f.getPartByTex("y")).toBeUndefined();
+  f.setColorByTex("x", m.YELLOW);
+  expect(
+    part
+      ?.getFamily()
+      .filter((g) => g.submobjects.length === 0)
+      .map((g) => g.getFillColor()),
+  ).toEqual([m.YELLOW, m.WHITE, m.WHITE, m.WHITE, m.WHITE]);
+  // Several tex strings are still several parts, and the lookup finds the nested group after a copy.
+  const g = m.MathTex("a", "b + c", { texToColorMap: { c: m.YELLOW } }).copy();
+  expect(g.submobjects.length).toBe(2);
+  expect(g.getPartByTex("c")).toBe(g.submobjects[1]?.submobjects[2]);
+  expect(g.getPartByTex("c")?.submobjects[0]?.getFillColor()).toBe(m.YELLOW);
+  expect(g.getPartByTex("b + c")?.submobjects[0]?.getFillColor()).toBe(m.WHITE);
 });
 
 test("parts are found, indexed and coloured by their LaTeX", () => {
@@ -59,7 +81,7 @@ test("every part with the LaTeX changes, and the first one is found, as in Manim
   f.setOpacityByTex("x", 0.25, 0.75);
   expect(f.submobjects.map((p) => p.submobjects[0]?.getFillOpacity())).toEqual([0.25, 0.75, 0.25, 0.75, 0.75]);
   const isolated = m.MathTex("x + y = z", { substringsToIsolate: ["x"] });
-  expect(isolated.getPartByTex("x")).toBe(isolated.submobjects[0]);
+  expect(isolated.getPartByTex("x")).toBe(isolated.submobjects[0]?.submobjects[0]);
 });
 
 test("Tex reads text mode, with math between $ signs", () => {

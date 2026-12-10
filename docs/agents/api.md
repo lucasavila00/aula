@@ -457,9 +457,9 @@ const det = m.getDetText(matrix, { determinant: 1 });
 
 ## Formulas
 
-`m.MathTex` (math mode) and `m.Tex` (text mode, math between `$` signs) take Manim's arguments and options: the LaTeX strings, `fontSize`, `color`, `argSeparator`, `substringsToIsolate` and `texToColorMap`. Each argument, each `{{ … }}` group and each isolated substring is a part: `formula.submobjects` are the parts, and the submobjects of a part are its glyphs. `texStrings` has the LaTeX of each part.
+`m.MathTex` (math mode) and `m.Tex` (text mode, math between `$` signs) take Manim's arguments and options: the LaTeX strings, `fontSize`, `color`, `argSeparator`, `substringsToIsolate` and `texToColorMap`. Each argument and each `{{ … }}` group is a part: `formula.submobjects` are the parts, and the submobjects of a part are its glyphs. `texStrings` has the LaTeX of each part. An isolated substring (`substringsToIsolate`, the keys of `texToColorMap`) stays in its part, as in Manim: it is one group of its glyphs inside the part. `m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] })` has 1 part, and `getPartByTex("x")` gives the group of `x` inside it.
 
-- `getPartByTex`, `setColorByTex`, `setOpacityByTex`, `setColorByTexToColorMap` and `indexOfPart` work as in Manim. A part matches when its LaTeX is the text: `"c"` does not match the part `"c^2"`. `getPartByTex` gives the first part that matches, or `undefined`. The others change every part that matches.
+- `getPartByTex`, `setColorByTex`, `setOpacityByTex`, `setColorByTexToColorMap` and `indexOfPart` work as in Manim. They find the parts and the isolated substrings: one matches when its LaTeX is the text, so `"c"` does not match the part `"c^2"`. `getPartByTex` gives the first that matches (each part, then the isolated substrings in it), or `undefined`. The others change every one that matches.
 - `m.TransformMatchingTex(a, b)` morphs each part of `a` into the part of `b` that has the same LaTeX. The other parts fade out or fade in. At the end, `b` takes the place of `a`.
 - `m.TransformMatchingShapes(a, b)` does the same for any two mobjects, with the shape as the key: two members with points match when their points are the same after each is centred, scaled to height 1 and rounded to 3 decimals. The glyphs of `Text` are such members, so `TransformMatchingShapes(m.Text("listen"), m.Text("silent"))` moves the letters.
 
@@ -470,6 +470,7 @@ const solved = m.MathTex("c^2", "=", "a^2", "+", "b^2", { fontSize: 60 });
 const swap = m.TransformMatchingTex(pythagoras, solved, { pathArc: m.PI / 2 });
 const words = m.Tex("the area is $\\pi r^2$");
 const named = m.MathTex("{{E}} = {{m}}{{c^2}}").getPartByTex("c^2");
+const x = m.MathTex("x + y = z", { texToColorMap: { x: m.YELLOW } }).getPartByTex("x");
 ```
 
 You do not install TeX. The glyphs are ordinary shapes, so every animation works on them. aula knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is an error at the chapter line.

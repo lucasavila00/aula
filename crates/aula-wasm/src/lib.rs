@@ -35,7 +35,7 @@ mod bindings {
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, BooleanOp, CircumscribeFrame, CircumscribeSettings, CodeSettings,
-    FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
+    FlashSettings, Guest, GuestAnimation, Mismatches, Rate, RateName, TexRun, TextSettings,
 };
 
 /// The component.
@@ -437,7 +437,11 @@ impl Guest for Component {
     fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
     }
-    fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<mobject::Handle, Diagnostic> {
+    fn tex(
+        name: String,
+        parts: Vec<Vec<TexRun>>,
+        c: String,
+    ) -> Result<mobject::Handle, Diagnostic> {
         mobject::tex(name, parts, c)
     }
     fn v_group(children: Vec<mobject::Borrow<'_>>) -> Result<mobject::Handle, Diagnostic> {

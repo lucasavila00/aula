@@ -288,11 +288,14 @@ interface engine {
   /// One glyph of a formula: SVG path data and the affine map `[a, b, c, d, e, f]` of
   /// its points (the SVG `matrix(a b c d e f)`), to frame units.
   record glyph { d: string, transform: tuple<f64, f64, f64, f64, f64, f64> }
+  /// A run of glyphs of one part of a formula: an isolated run (a substring to isolate) is
+  /// one group inside the part; the glyphs of the other runs are children of the part.
+  record tex-run { glyphs: list<glyph>, isolated: bool }
 
   // shapes
-  /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
-  /// path, centred on the origin.
-  tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
+  /// A formula (`name` is "MathTex" or "Tex"): one child per part (a list of runs), one
+  /// filled glyph per path, centred on the origin.
+  tex: func(name: string, parts: list<list<tex-run>>, color: color) -> result<mobject, diagnostic>;
   /// The slant of a text: `italic` needs an italic face of the family (the built-in
   /// families draw a faux italic); `oblique` is a faux italic, a shear of the upright face.
   enum text-slant { upright, italic, oblique }

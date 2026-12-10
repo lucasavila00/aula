@@ -16,8 +16,8 @@ The API of `m`, the mobjects, the animations and `s` is Manim CE's API, and only
 
 | Limit | Why we keep it | Issue |
 | --- | --- | --- |
-| Each isolated substring of `MathTex` (`substringsToIsolate`, the keys of `texToColorMap`) is a top-level part. `m.MathTex("x + y = z", { substringsToIsolate: ["x", "z"] })` has 3 parts. Manim keeps one part for each tex string (here 1), with the substrings as groups inside it. | Not decided yet. | #1161 |
-| The tex string of a `BulletedList` item is the item text, so `fadeAllBut("Item 1")` finds the item. Manim adds `\\` to each item, so the same call finds nothing in Manim. | Not decided yet. | #1161 |
+| An isolated substring of `MathTex` (`substringsToIsolate`, the keys of `texToColorMap`) is a group inside its part, so the part's submobjects are its loose glyphs and these groups. In Manim the part's submobjects are all its glyphs, and the group of the substring holds the same glyphs beside the tree (`id_to_vgroup_dict`). | The group is a child in the tree, so what `getPartByTex` gives is in the scene with its formula. The lookup and the colours are as in Manim; only the submobjects of the part differ. | #1161 |
+| The tex string of a `BulletedList` item is the item text, so `fadeAllBut("Item 1")` and `getPartByTex("Item 1")` find the item. Manim adds `\\` to each item, so the same calls find nothing in Manim. | The Manim calls are meant to find the item, as the example of Manim's `BulletedList` shows. | #1161 |
 | `TransformMatchingShapes` and `TransformMatchingTex` match parts one to one, and the parts with no match fade in place. Manim morphs all the parts of one key as a group, and the parts with no match move toward the other group while they fade. | Not fixed yet. | #1168 |
 | `m.Rectangle` takes `color` only as an option. In Manim, `color` is also the first positional argument. | Not fixed yet. | #1169 |
 | `Unwrite(mob, { reverse: false })` removes the mobject at the end. In Manim, it stays on the scene with no points. | Not fixed yet. | #1169 |

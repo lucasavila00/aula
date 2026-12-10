@@ -3243,50 +3243,99 @@ export interface TexOptions {
   color?: Color;
   /** Put between the arguments: " " for MathTex, "" for Tex. */
   argSeparator?: string;
-  /** Each occurrence becomes a part of its own. */
+  /** Each occurrence becomes a group of its own, inside its part. */
   substringsToIsolate?: readonly string[];
-  /** Each key becomes a part of its own, in the colour. */
+  /** Each key becomes a group of its own, inside its part, in the colour. */
   texToColorMap?: Readonly<Record<string, Color>>;
 }
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** An isolated substring inside a part: its LaTeX and the index of its group among the
+ * submobjects of the part. */
+export interface IsolatedTex {
+  readonly tex: string;
+  readonly child: number;
 }
 
-/** Manim's `_break_up_tex_strings`: `{{ … }}` groups and the isolated substrings become parts. */
-function texParts(strings: readonly string[], isolate: readonly string[]): string[] {
+/** One tex string and its runs: an isolated run is a substring to isolate. */
+interface TexPart {
+  tex: string;
+  runs: { tex: string; isolated: boolean }[];
+}
+
+/** Manim's `_locate_first_match`: the first match in `s` of the substrings, the longest one at
+ * the same place. */
+function firstMatch(isolate: readonly string[], s: string): { at: number; tex: string } | undefined {
+  let best: { at: number; tex: string } | undefined;
+  for (const x of isolate) {
+    const at = s.indexOf(x);
+    if (at < 0) continue;
+    if (best === undefined || at < best.at || (at === best.at && x.length > best.tex.length)) best = { at, tex: x };
+  }
+  return best;
+}
+
+/** Manim's `_prepare_tex_strings` and `_join_tex_strings_with_unique_deliminters`: the
+ * `{{ … }}` groups split the strings, and each tex string is cut into runs at the substrings to
+ * isolate. A substring that is the whole tex string is the part itself. */
+function texParts(strings: readonly string[], isolate: readonly string[]): TexPart[] {
   let pieces = strings.flatMap((s) => s.split(/{{(.*?)}}/));
   if (pieces.length > strings.length) pieces = pieces.map((p) => p.trim());
-  const patterns = isolate.filter((x) => x !== "").map((x) => `(${escapeRegExp(x)})`);
-  if (patterns.length > 0) {
-    const pattern = new RegExp(patterns.join("|"));
-    pieces = pieces.flatMap((p) => p.split(pattern));
-  }
-  return pieces.filter((p): p is string => typeof p === "string" && p !== "");
+  const substrings = isolate.filter((x) => x !== "");
+  return pieces
+    .filter((p) => p !== "")
+    .map((tex) => {
+      const runs: TexPart["runs"] = [];
+      let rest = tex;
+      for (let m = firstMatch(substrings, rest); m !== undefined; m = firstMatch(substrings, rest)) {
+        if (m.at > 0) runs.push({ tex: rest.slice(0, m.at), isolated: false });
+        runs.push({ tex: m.tex, isolated: m.tex !== tex });
+        rest = rest.slice(m.at + m.tex.length);
+      }
+      if (rest !== "") runs.push({ tex: rest, isolated: false });
+      return { tex, runs };
+    });
+}
+
+let readIsolated: (f: MathTexMobject) => readonly (readonly IsolatedTex[])[];
+/** The isolated substrings of each part of a formula (Manim's `id_to_vgroup_dict`); not in `m`. */
+export function isolatedOf(f: MathTexMobject): readonly (readonly IsolatedTex[])[] {
+  return readIsolated(f);
 }
 
 /** A formula: Manim's `MathTex` or `Tex`. Its submobjects are the parts, one for each
- * argument, `{{ … }}` group and isolated substring; each part's submobjects are its glyphs. */
+ * argument and `{{ … }}` group; each part's submobjects are its glyphs, and each isolated
+ * substring is a group of its glyphs inside its part. */
 export class MathTexMobject extends Mobject {
   #texStrings: readonly string[];
+  #isolated: readonly (readonly IsolatedTex[])[];
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
-  constructor(handle: RawMobject, texStrings: readonly string[], texString: string) {
+  /** `isolated[i]` are the isolated substrings of part `i`. */
+  constructor(
+    handle: RawMobject,
+    texStrings: readonly string[],
+    texString: string,
+    isolated: readonly (readonly IsolatedTex[])[] = [],
+  ) {
     super(handle);
     this.#texStrings = texStrings;
+    this.#isolated = isolated;
     this.texString = texString;
   }
   /** The LaTeX of each part (Manim `tex_strings`). */
   get texStrings(): readonly string[] {
     return this.#texStrings;
   }
+  static {
+    readIsolated = (f) => f.#isolated;
+  }
   /** The whole LaTeX (Manim `get_tex_string`). */
   getTexString(): string {
     return this.texString;
   }
-  /** Sets the opacity of the parts that match `tex`; with `remainingOpacity`, the other parts
-   * take that opacity first (Manim `set_opacity_by_tex`). */
+  /** Sets the opacity of the parts and isolated substrings that match `tex`; with
+   * `remainingOpacity`, the rest takes that opacity first (Manim `set_opacity_by_tex`). */
   setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number): this {
     if (remainingOpacity !== undefined) this.setOpacity(remainingOpacity);
     for (const part of partsByTex(this, tex)) part.setOpacity(opacity);
@@ -3294,22 +3343,28 @@ export class MathTexMobject extends Mobject {
   }
   /** Sorts the parts by their LaTeX (Manim `sort_alphabetically`). */
   sortAlphabetically(): this {
-    const parts = this.submobjects.map((part, i) => ({ part, tex: this.#texStrings[i] ?? "" }));
+    const parts = this.submobjects.map((part, i) => ({
+      part,
+      tex: this.#texStrings[i] ?? "",
+      isolated: this.#isolated[i] ?? [],
+    }));
     parts.sort((a, b) => (a.tex < b.tex ? -1 : a.tex > b.tex ? 1 : 0));
     this.remove(...parts.map((p) => p.part));
     this.add(...parts.map((p) => p.part));
     this.#texStrings = parts.map((p) => p.tex);
+    this.#isolated = parts.map((p) => p.isolated);
     return this;
   }
 
   override copy(): MathTexMobject {
-    return new MathTexMobject(raw(this).copy(), this.texStrings, this.texString);
+    return new MathTexMobject(raw(this).copy(), this.texStrings, this.texString, isolatedOf(this));
   }
-  /** The first part whose LaTeX is `tex`, or undefined (Manim `get_part_by_tex`, which gives `None`). */
+  /** The first part or isolated substring whose LaTeX is `tex`, or undefined (Manim
+   * `get_part_by_tex`, which gives `None`). */
   getPartByTex(tex: string): Mobject | undefined {
     return partsByTex(this, tex)[0];
   }
-  /** Colours every part whose LaTeX is `tex` (Manim `set_color_by_tex`). */
+  /** Colours every part and isolated substring whose LaTeX is `tex` (Manim `set_color_by_tex`). */
   setColorByTex(tex: string, color: Color): this {
     for (const part of partsByTex(this, tex)) part.setColor(color);
     return this;
@@ -3326,10 +3381,18 @@ export class MathTexMobject extends Mobject {
   }
 }
 
-/** The parts of `f` whose LaTeX is `tex`: Manim's `tex_str == tex` of `get_part_by_tex`,
- * `set_color_by_tex` and `set_opacity_by_tex`. */
+/** The parts and isolated substrings of `f` whose LaTeX is `tex`, in Manim's order: each part,
+ * then its isolated substrings (Manim's `matched_strings_and_ids` and `id_to_vgroup_dict`). */
 function partsByTex(f: MathTexMobject, tex: string): Mobject[] {
-  return f.submobjects.filter((_, i) => f.texStrings[i] === tex);
+  const out: Mobject[] = [];
+  for (const [i, part] of f.submobjects.entries()) {
+    if (f.texStrings[i] === tex) out.push(part);
+    for (const x of isolatedOf(f)[i] ?? []) {
+      const group = part.submobjects[x.child];
+      if (x.tex === tex && group !== undefined) out.push(group);
+    }
+  }
+  return out;
 }
 
 /** A formula as a type: what MathTex and Tex return. */
@@ -3347,10 +3410,36 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
     texToColorMap = {},
   } = opts;
   if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
-  const texStrings = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
-  const glyphs = texGlyphs(name, texStrings, argSeparator, fontSize);
-  const handle = engine.tex(name, glyphs, color);
-  const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
+  const parts = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
+  const runs = parts.flatMap((p, i) =>
+    p.runs.map((r, j) => ({ ...r, after: j === p.runs.length - 1 && i < parts.length - 1 ? argSeparator : "" })),
+  );
+  const glyphs = texGlyphs(
+    name,
+    runs.map((r) => r.tex),
+    runs.map((r) => r.after),
+    fontSize,
+  );
+  let next = 0;
+  const isolated: IsolatedTex[][] = [];
+  const handle = engine.tex(
+    name,
+    parts.map((p) => {
+      const inPart: IsolatedTex[] = [];
+      let child = 0;
+      const out = p.runs.map((r) => {
+        const g = glyphs[next++] ?? [];
+        if (r.isolated) inPart.push({ tex: r.tex, child });
+        child += r.isolated ? 1 : g.length;
+        return { glyphs: g, isolated: r.isolated };
+      });
+      isolated.push(inPart);
+      return out;
+    }),
+    color,
+  );
+  const texStrings = parts.map((p) => p.tex);
+  const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator), isolated);
   return f.setColorByTexToColorMap(texToColorMap);
 }
 
