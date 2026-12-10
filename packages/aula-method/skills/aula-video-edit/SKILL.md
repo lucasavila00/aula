@@ -11,11 +11,12 @@ This skill makes the changes that the person asks for in one video that exists, 
 
 1. Run `aula check <video>`. When it prints `<video> has no index.ts`, the video does not exist: follow [aula-video-new](../aula-video-new/SKILL.md).
 2. Write the list of the changes that the person asked for. When the request names no change ("make it better"), follow [aula-video-polish](../aula-video-polish/SKILL.md).
+3. When a change adds content, and the request and `notes/<video>/` give no source for it, follow [aula-video-research](../aula-video-research/SKILL.md) for that content first. A change of words, pictures or order needs no research.
 
 ## The steps
 
 1. Make each change. For a change of the script or the pictures, the [Rewrites](../../METHOD.md#rewrites) table gives the edit and the steps to do again. For a review finding, the table [Where a finding goes](../../METHOD.md#where-a-finding-goes) gives the step (step 3 or step 7).
-2. Do the steps that the table names (steps 2, 5 and 6), only on the paragraphs and chapters that it names. The rounds are those of the `draft` row of the [Effort](../../METHOD.md#effort) table: one round of each review, no review of the whole video. This skill reads no effort level from the request.
+2. Do the steps that the table names (steps 2, 5 and 6), only on the paragraphs and chapters that it names. The rounds are those of the `fast` row of the [Effort](../../METHOD.md#effort) table: one round of each review, no review of the whole video. This skill reads no effort level from the request.
 3. Apply the findings of these reviews that are about the changed rows (step 3 or step 7). No review follows.
 4. Watch (step 9). A change that the person asks for at step 9 starts this skill again.
 

@@ -1,6 +1,6 @@
 ---
 name: aula-video-polish
-description: Raise the quality of a narrated explainer video that exists in aula, with no specific change request - run the text and picture reviews on the video as it is, apply their findings, animate the moves that are still open, and have the person watch it. Use when asked to polish, finish or continue an aula video, or to raise it to normal or full quality. For a specific change, use aula-video-edit. To make a new video, use aula-video-new.
+description: Raise the quality of a narrated explainer video that exists in aula, with no specific change request - run the text and picture reviews on the video as it is, apply their findings, animate the moves that are still open, and have the person watch it. Use when asked to polish, finish or continue an aula video, or to raise it to standard or thorough quality. For a specific change, use aula-video-edit. To make a new video, use aula-video-new.
 ---
 
 # Polish a video with aula
@@ -11,7 +11,7 @@ The skill does not know which reviews ran before. It runs the reviews of the tar
 
 ## Step 0: start
 
-1. Read the target effort level from the words of the person: "full quality" is `full`. With no such words, the level is `normal`. Refer to [Effort](../../METHOD.md#effort).
+1. Read the target effort level from the words of the person: "quick", "fast" or "a draft" is `fast`; "thorough", "full quality" or "best quality" is `thorough`. With no such words, the level is `standard`. Refer to [Effort](../../METHOD.md#effort).
 2. Run `aula check <video>`. When it prints `<video> has no index.ts`, the video does not exist: follow [aula-video-new](../aula-video-new/SKILL.md).
 3. Fix each finding of `check`, as step 1 does for the texts and step 5 for the functions.
 
