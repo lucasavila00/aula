@@ -14,7 +14,7 @@ const PROJECT = "packages/aula-video/src/node.ts";
  * numbers start at the line of the call. */
 const EXCERPT = [
   "export default AulaChapter({",
-  '  heading: "Double the side",',
+  "  heading: say`Double the side`,",
   '  metaphor: "a square tiled…",',
   "  rows: () => [",
   "    paragraph(),",
