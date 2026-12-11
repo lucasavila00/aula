@@ -136,7 +136,7 @@ export default AulaChapter({
   rows: () => {
     const researchFolder = folder([-4.6, 0.7]);
     const notesFolder = folder([-0.7, -0.5], 2.7, 1.7);
-    const flyPages = [0, 1, 2].map((i) => page([-4.6, 0.7]));
+    const flyPages = [0, 1, 2].map(() => page([-4.6, 0.7]));
     const slotX = [-1.45, -0.9, -0.35, 0.2];
     const emptySlot = m
       .Rectangle({ width: 0.55, height: 0.7 })
