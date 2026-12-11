@@ -1,5 +1,3 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +8,7 @@ import { readChapter, renderChapter } from "@beff/aula-core";
 import { sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
 import type { ChapterText, Narration } from "@beff/aula-core/text";
 import type { FsCapability } from "./capabilities.ts";
+import { testFs } from "./fixtures/capabilities.ts";
 import { host, loadVideo } from "./video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -36,7 +35,7 @@ function narrate(text: ChapterText): Narration {
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to a scene against a fake narration", async () => {
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+  const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
   const project = await loadVideo(capabilities, ROOT, path.join(ROOT, "examples/two-columns"));
   const h = host(capabilities, ROOT);
 

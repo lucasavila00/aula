@@ -1,6 +1,5 @@
 import { type ChildProcess, spawn, spawnSync, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -27,6 +26,7 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { ffmpeg, ffmpegFed } from "./media.ts";
@@ -356,12 +356,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
-      fs: { ...fs, writeFile, existsSync, statSync, readFileSync },
-      log: {
-        out: (line) => void out.push(line),
-        write: (text) => void out.push(text),
-        err: (line) => void out.push(line),
-      },
+      fs: { ...testFs, writeFile },
+      log: collectingLog(out),
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -478,12 +474,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: {
-        out: (line) => void out.push(line),
-        write: (text) => void out.push(text),
-        err: (line) => void out.push(line),
-      },
+      fs: testFs,
+      log: collectingLog(out),
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -526,12 +518,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: {
-        out: (line) => void out.push(line),
-        write: (text) => void out.push(text),
-        err: (line) => void out.push(line),
-      },
+      fs: testFs,
+      log: collectingLog(out),
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -583,12 +571,8 @@ test("export stops at check on an open move", async () => {
   >({
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void out.push(line),
-    },
+    fs: testFs,
+    log: collectingLog(out),
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
@@ -626,12 +610,8 @@ test("an --srt path that does not end in .srt is an error before the narration",
   >({
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void out.push(line),
-    },
+    fs: testFs,
+    log: collectingLog(out),
     spawn,
     narrator: oneNarrator(silent),
     music: () => Promise.reject(new Error("this project has no music")),

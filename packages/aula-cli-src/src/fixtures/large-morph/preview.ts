@@ -7,8 +7,7 @@
 // `process.resourceUsage()` keeps the peak across `execve`, and Node starts this process with a
 // fork of the test's worker, whose copy holds all the memory of that worker: with Vitest's
 // `isolate: false`, also the memory of each test file that ran in it before.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
@@ -28,6 +27,7 @@ import type {
   TimerCapability,
 } from "../../capabilities.ts";
 import { stillClock } from "../clock.ts";
+import { collectingLog, testFs } from "../capabilities.ts";
 import { preview } from "../../commands.ts";
 import { nodePool } from "../../pool-node.ts";
 import { createRender } from "../../render.ts";
@@ -58,12 +58,8 @@ const base = Capabilities.create<
 >({
   clock: stillClock,
   env: { variables: process.env, temp: work, parallelism: 1 },
-  fs: { ...fs, existsSync, statSync, readFileSync },
-  log: {
-    out: (line) => void out.push(line),
-    write: (text) => void out.push(text),
-    err: (line) => void out.push(line),
-  },
+  fs: testFs,
+  log: collectingLog(out),
   thread: (entry, options) => new Worker(entry, options),
   freeMemory: () => Number.POSITIVE_INFINITY,
   timer: () => ({ [Symbol.dispose]: () => undefined }),

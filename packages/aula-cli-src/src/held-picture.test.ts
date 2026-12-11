@@ -1,34 +1,23 @@
 // `aula check`: the `held-picture-speech` warning gives the seconds of the narrator's clock, not
 // an estimate from the written words.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import {
-  type AulaVoiceModel,
-  britishPhonemizer,
-  KOKORO_VOCAB,
-  processRunStorage,
-  runStorageCapabilities,
-  tryTimeAulaVoice,
-} from "@beff/aula-narration";
+import { tryTimeAulaVoice } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabilities.ts";
 import { check } from "./commands.ts";
 import project from "./fixtures/held-picture/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** A fake model: each token lasts 10 frames (0.125 s). The words come from the real G2P. */
-const model: AulaVoiceModel = {
-  speak: (ids) => ({ audio: new Float32Array(ids.length * 3000).fill(0.25), durations: ids.map(() => 10) }),
-};
-const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
+// Each token lasts 10 frames (0.125 s). The words come from the real G2P.
+const parts = fakeParts(10);
 
 beforeAll(async () => {
   await loadEngine();
@@ -38,7 +27,7 @@ beforeAll(async () => {
 test("held-picture-speech gives the seconds of the narrator's word times", async () => {
   // The paragraph cue: the two says, as the engine splits them.
   const words = Array.from({ length: 2 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
-  const timed = await tryTimeAulaVoice(runStorageCapabilities(processRunStorage), parts, words, {
+  const timed = await tryTimeAulaVoice(fakeStorage, parts, words, {
     sentences: [0, 5],
     sentencePause: 1,
   });
@@ -51,8 +40,8 @@ test("held-picture-speech gives the seconds of the narrator's word times", async
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
+    fs: testFs,
+    log: collectingLog(out, null),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check uses tryTime")),

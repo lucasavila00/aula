@@ -1,5 +1,5 @@
 // The temporary folders of the commands: an error that stops a command removes its folder.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -18,6 +18,7 @@ import type {
   RenderCapability,
 } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { preview } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "./temp.ts";
@@ -26,13 +27,9 @@ import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const files = { ...fs, existsSync, statSync, readFileSync };
-
-const quiet = { out: () => undefined, write: () => undefined, err: () => undefined };
-
 test("an error in the scope of a temporary folder removes the folder", async () => {
   await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
-  const capabilities = Capabilities.create<FsCapability>({ fs: files });
+  const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
   let made = "";
   const fail = async (): Promise<void> => {
     await using work = await tempFolder(capabilities, path.join(parent.path, "work-"));
@@ -61,8 +58,8 @@ test("a preview that a render error stops removes its work folder", async () => 
   >({
     clock: stillClock,
     env: { variables: {}, temp: temp.path, parallelism: 1 },
-    fs: files,
-    log: quiet,
+    fs: testFs,
+    log: silentLog,
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("preview does not speak")),
       time: (words) =>
@@ -87,13 +84,13 @@ test("a project that does not load removes the folder of its loader", async () =
   const removed: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability>({
     fs: {
-      ...files,
+      ...testFs,
       rm: (folder, options) => {
         removed.push(String(folder));
         return fs.rm(folder, options);
       },
     },
-    log: quiet,
+    log: silentLog,
   });
   await expect(resolveRootProjects(capabilities, root.path, false)).rejects.toThrow("the project stopped");
   const loader = removed.filter((folder) => path.basename(folder).startsWith("aula-workspace-"));

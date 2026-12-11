@@ -14,6 +14,7 @@ import type {
   ThreadCapability,
   TimerCapability,
 } from "../capabilities.ts";
+import { silentLog } from "./capabilities.ts";
 import { nodePool } from "../pool-node.ts";
 import { createRender } from "../render.ts";
 
@@ -21,7 +22,7 @@ import { createRender } from "../render.ts";
  * go to `err`. */
 export function testPool(size = 2, err: (line: string) => void = () => undefined): Pool {
   const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
-    log: { out: () => undefined, write: () => undefined, err },
+    log: { ...silentLog, err },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
     timer: () => ({ [Symbol.dispose]: () => undefined }),

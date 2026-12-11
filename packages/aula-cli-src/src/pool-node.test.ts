@@ -14,6 +14,7 @@ import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapabi
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
+import { silentLog } from "./fixtures/capabilities.ts";
 import { testPool } from "./fixtures/test-pool.ts";
 import { LOW_PRIORITY, nodePool, nodeTask, physicalCores } from "./pool-node.ts";
 
@@ -159,8 +160,7 @@ function threadsOf(
     freeMemory: () => free,
     timer,
     log: {
-      out: () => undefined,
-      write: () => undefined,
+      ...silentLog,
       err: (line) => {
         err.push(line);
         for (const listener of listeners.splice(0)) {

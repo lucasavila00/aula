@@ -1,6 +1,4 @@
 // The notes of `aula check` (#495): one for each word whose reading is not clear.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
@@ -8,6 +6,7 @@ import { expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -20,12 +19,8 @@ async function checkNotes(only: readonly string[], json = false): Promise<{ ok: 
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void out.push(line),
-    },
+    fs: testFs,
+    log: collectingLog(out),
     // A clock of 17 characters a second, with no word times: enough for timing warnings.
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),

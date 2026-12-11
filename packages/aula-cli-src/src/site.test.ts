@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -27,6 +27,7 @@ import { renderChapter, seriesVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
 import { contentType, inside, pageHtml, site, videoHtml, within } from "./site.ts";
 
@@ -36,9 +37,9 @@ const SERIES = path.join(EXAMPLES, "series");
  * bytes are their own path (the asset cache is not used). */
 function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesCapability | LogCapability> {
   return Capabilities.create<FsCapability | HostedFilesCapability | LogCapability>({
-    fs: { ...fs, existsSync, statSync, readFileSync },
+    fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
-    log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
+    log: lineLog(lines, null),
   });
 }
 

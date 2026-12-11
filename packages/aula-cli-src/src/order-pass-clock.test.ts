@@ -2,8 +2,6 @@
 // time the cues while the order pass runs its checks, and the order pass pauses between chapters
 // (`clock.pause`) so that the pool can send them. An error of the order pass is still the result,
 // with the same output, while cues are in work.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
@@ -12,6 +10,7 @@ import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "./commands.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
@@ -47,12 +46,8 @@ function capabilities(
         return Promise.resolve();
       },
     },
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void out.push(line),
-    },
+    fs: testFs,
+    log: collectingLog(out),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => {
