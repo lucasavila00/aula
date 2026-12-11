@@ -13,11 +13,15 @@ import type { Video } from "./video-types.ts";
 
 const at = { file: "a.ts", line: 1, col: 1 };
 
-/** A paragraph with the `say` rows `says` and the notes `notes`. */
-const paragraph = (says: string[], notes: Record<string, string[]> = {}): ChapterText["paragraphs"][number] => ({
+/** A paragraph with the `say` rows `says`, the notes `notes` and one move for each of `moveNotes`. */
+const paragraph = (
+  says: string[],
+  notes: Record<string, string[]> = {},
+  moveNotes: string[] = [],
+): ChapterText["paragraphs"][number] => ({
   notes: Object.entries(notes).map(([key, values]) => ({ key, values })),
   says: says.map((text) => ({ place: at, text, spoken: text.toUpperCase(), plain: [], readers: [] })),
-  moves: [],
+  moves: moveNotes.map((note) => ({ place: at, note, timing: "25%", done: true, say: 0 })),
   embeds: [],
 });
 
@@ -60,6 +64,69 @@ test("the article: the title of the video as its one h1, a heading h2 for each c
   expect(page.querySelectorAll("a")).toHaveLength(0);
   // The heading names its section; a chapter with no paragraph has its heading only.
   expect(page.querySelector("section:nth-of-type(2)")?.children.length).toBe(1);
+});
+
+test("with the still frames (#1265): each paragraph has its text first and its empty still placeholder below it, the id on the element that holds both, and the alt of its show notes (empty when it has none)", () => {
+  const page = parse(
+    articleHtml(
+      "Start Here",
+      [
+        chapter("A dot appears", [
+          paragraph(["A dot", "appears."], {}, ["a dot fades in", "the dot stays"]),
+          paragraph(["Then it moves."]),
+        ]),
+      ],
+      [[119, 200]],
+    ),
+  );
+  const wrappers = [...page.querySelectorAll(".paragraph")];
+  expect(wrappers.map((w) => w.id)).toEqual(["c1p1", "c1p2"]);
+  // The text is first and the still below it (as a chapter's `say` rows come before its `show`
+  // rows), and the p has no id of its own.
+  expect(
+    wrappers.map((w) =>
+      [...w.children].map((child) => (child.tagName === "IMG" ? "img" : child.tagName.toLowerCase())),
+    ),
+  ).toEqual([
+    ["p", "figure"],
+    ["p", "figure"],
+  ]);
+  expect(page.querySelectorAll("p[id]")).toHaveLength(0);
+  // The placeholder is empty (the article script paints the still in the browser) and carries
+  // its chapter (0-based), its frame and its alt text.
+  expect(page.querySelectorAll("figure.still img")).toHaveLength(0);
+  const figures = [...page.querySelectorAll("figure.still")].map((figure) => [
+    figure.getAttribute("data-chapter"),
+    figure.getAttribute("data-frame"),
+    figure.getAttribute("data-alt"),
+    figure.childElementCount,
+  ]);
+  expect(figures).toEqual([
+    ["0", "119", "a dot fades in the dot stays", 0],
+    ["0", "200", "", 0],
+  ]);
+  expect(wrappers.map((w) => w.querySelector("p")?.textContent.trim())).toEqual(["A dot appears.", "Then it moves."]);
+});
+
+test("with no still frames (the default of the pure function): no placeholder, and the id is on the p as before", () => {
+  const page = parse(articleHtml("V", [chapter("One", [paragraph(["A dot appears."], {}, ["a dot fades in"])])]));
+  expect(page.querySelectorAll("figure.still, img")).toHaveLength(0);
+  expect(page.querySelector("p[id='c1p1']")?.textContent.trim()).toBe("A dot appears.");
+});
+
+test("the page loads the scripts of the view after its content (#1265)", () => {
+  const html = staticViewPage(
+    view({
+      content: articleHtml(
+        "Start Here",
+        [chapter("A dot appears", [paragraph(["A dot appears."], {}, ["a dot"])])],
+        [[119]],
+      ),
+      scripts: ["./assets/ab12cd34/article-stills.js"],
+    }),
+  );
+  expect(html).toContain('<script type="module" src="./assets/ab12cd34/article-stills.js"></script>');
+  expect(html).not.toContain("beforeprint");
 });
 
 test("the notes for the author are not on the page: no sources and no mechanism", () => {

@@ -348,13 +348,30 @@
   .article p {
     margin: 0 0 var(--aula-space-4);
   }
-  /* A print of a static view has its text only. */
+  /* The still of a paragraph (#1265), below its text: as wide as the text column, 16:9. The
+   * placeholder keeps that box even while it is empty (the article script paints the still in
+   * the browser), so the text after it does not move when the picture arrives. Its bottom
+   * margin is the paragraph gap: the gap above it is the paragraph's own bottom margin. */
+  .article .still {
+    aspect-ratio: 16 / 9;
+    margin: 0 0 var(--aula-space-4);
+  }
+  .article .still img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* A print of a static view has its text only, and a still is not on a page apart from its
+   * paragraph (#1265). */
   @media print {
     .static-page > .side {
       display: none !important;
     }
     .static-page {
       display: block;
+    }
+    .article .paragraph {
+      break-inside: avoid;
     }
   }
 

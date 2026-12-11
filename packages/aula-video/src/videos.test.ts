@@ -138,13 +138,19 @@ function setup(
       const scene = new TextEncoder().encode(`scene ${pictures[index] ?? ""}`);
       // With `wait`, the narration of the title waits `wait` samples at its start for a move.
       if (options.wait === undefined || index !== 0)
-        return { _tag: "Right", right: { scene, waits: [], embeds: [], background: "#000000", warnings: [] } };
+        return {
+          _tag: "Right",
+          right: { scene, frames: 0, moves: [], narration, waits: [], embeds: [], background: "#000000", warnings: [] },
+        };
       const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
       const embeds: PlayedEmbed[] = [
         { path: "01-demo/clips/a.mp4", image: "01-demo/clips/a.png", kind: "sound", start: 0, frames: 120 },
       ];
       const waits = [{ sample: 0, samples: options.wait }];
-      return { _tag: "Right", right: { scene, waits, embeds, background: "#000000", warnings: [warning] } };
+      return {
+        _tag: "Right",
+        right: { scene, frames: 0, moves: [], narration, waits, embeds, background: "#000000", warnings: [warning] },
+      };
     },
   });
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];

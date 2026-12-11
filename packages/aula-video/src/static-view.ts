@@ -4,12 +4,13 @@
 //
 // The page is the player page with the view in the place of the player: the same side column from
 // the same functions (side.ts) and the same style sheet (app.css). Only its panel differs: the list
-// of the chapters, each row a link to its place in the view, in the place of the tabs. Two small
+// of the chapters, each row a link to its place in the view, in the place of the tabs. Small
 // scripts: one in the head sets the mode and the accent of the page before it paints (the mode of
-// the theme, else the kept Appearance of the player, else the mode of the browser), and one at the
+// the theme, else the kept Appearance of the player, else the mode of the browser), one at the
 // end makes the header of the playlist box open its list of videos. The head also has
-// `PAGE_STYLE` (the page tokens, #1270): `app.css` does not declare them, as the player's page
-// has them inline before the splash.
+// `PAGE_STYLE` (the page
+// tokens, #1270): `app.css` does not declare them, as the player's page has them inline before
+// the splash.
 
 import type { Theme } from "@beff/aula-core";
 import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
@@ -35,6 +36,9 @@ export interface StaticView {
   page: Theme["page"];
   /** The `href` of each style sheet of the player page, from the site root. */
   styles: readonly string[];
+  /** The `src` of each module script of the view, from the site root (the article's stills,
+   * #1265): none by default. */
+  scripts?: readonly string[];
   /** The `<base href>` of the page: the site root. */
   base: string;
   /** The HTML of the view: its elements of each place have the ids `c<n>` and `c<n>p<m>`. */
@@ -149,6 +153,9 @@ export function staticViewPage(page: StaticView): string {
     ? `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(markdownHref(video.id))}" />`
     : "";
   const styles = page.styles.map((href) => `\n    <link rel="stylesheet" href="${escapeHtml(href)}" />`).join("");
+  const scripts = (page.scripts ?? [])
+    .map((src) => `\n    <script type="module" src="${escapeHtml(src)}"></script>`)
+    .join("");
   return `<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -165,7 +172,7 @@ export function staticViewPage(page: StaticView): string {
       <div class="static-view">${page.content}</div>
       ${side(page, video)}
     </main>
-    <script>(${wirePlaylist.toString()})(document);</script>
+    <script>(${wirePlaylist.toString()})(document);</script>${scripts}
   </body>
 </html>
 `;

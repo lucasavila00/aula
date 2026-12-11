@@ -99,10 +99,31 @@ test("the article has the playlist box of the player: its header opens the list 
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
 });
 
-test("a link into the article shows that paragraph", async ({ page }) => {
+test("a link into the article shows the text of that paragraph first on load, its still below the text, and the text does not move when the still is painted (#1265)", async ({
+  page,
+}) => {
   await page.goto("start-here/article/#c1p1");
-  await expect(page.locator("#c1p1")).toBeInViewport();
-  await expect(page.locator("#c1p1")).toHaveText(/^A dot appears\./);
+  const wrapper = page.locator("#c1p1");
+  await expect(wrapper).toBeInViewport();
+  await expect(wrapper).toHaveText(/^A dot appears\./);
+  // The text comes first, then the still's placeholder below it. Its box is reserved before its
+  // picture is painted, so the text after it does not move when the article script paints every
+  // still on load in document order (no scrolling).
+  const text = wrapper.locator("p");
+  const before = await text.boundingBox();
+  const figures = wrapper.locator("figure.still");
+  await expect(figures).toHaveCount(1);
+  const img = figures.locator("img");
+  await expect
+    .poll(() => img.evaluate((element) => (element instanceof HTMLImageElement ? element.naturalWidth : 0)))
+    .toBeGreaterThan(0);
+  await expect(img).toHaveAttribute("alt", "a gold dot fades in at the centre");
+  const still = await figures.boundingBox();
+  const painted = await img.boundingBox();
+  const after = await text.boundingBox();
+  expect(before?.y).toBeCloseTo(after?.y ?? -1, 0);
+  expect(Math.abs((painted?.y ?? -1) - (still?.y ?? -2))).toBeLessThan(2);
+  expect((still?.y ?? 0) >= (after?.y ?? 0) + (after?.height ?? 0) - 1).toBe(true);
 });
 
 test("a video whose theme turns the article off has no switch, and its article is not found", async ({ page }) => {

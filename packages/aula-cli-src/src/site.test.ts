@@ -84,6 +84,19 @@ const emptyProject = (id: string, title: string, draft = false): string =>
 const music = (id: string, seed: string): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: say\`T\`, chapters: [] });\n`;
 
+/** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
+ * when `article` is given as false (#1265: the stills always come with the article). */
+const chapterProject = (id: string, article?: boolean): string =>
+  [
+    'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
+    "const chapter = AulaChapter({",
+    '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
+    "  rows: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
+    "});",
+    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${article === undefined ? "" : ` theme: { page: { article: ${String(article)} } },`} chapters: [chapter] });`,
+    "",
+  ].join("\n");
+
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
 const series = (id: string, title: string, folders: readonly string[], more = ""): string =>
   [
@@ -203,9 +216,24 @@ test(
     expect([...page.querySelectorAll(".static-view h2")].map((h) => [h.id, h.textContent])).toEqual([
       ["c1", "1. A dot appears"],
     ]);
-    expect([...page.querySelectorAll("p[id]")].map((p) => [p.id, p.textContent.trim()])).toEqual([
-      ["c1p1", "A dot appears."],
+    // The still placeholder of the paragraph (#1265): below its text, its id on the wrapper
+    // element, its chapter (0-based) and frame, and its alt text; no picture file is written,
+    // and the script that paints it in the browser is loaded by the page.
+    expect(
+      [...page.querySelectorAll(".paragraph")].map((w) => [w.id, w.querySelector("p")?.textContent.trim()]),
+    ).toEqual([["c1p1", "A dot appears."]]);
+    const figures = [...page.querySelectorAll("figure.still")].map((figure) => [
+      figure.getAttribute("data-chapter"),
+      figure.getAttribute("data-frame"),
+      figure.getAttribute("data-alt"),
     ]);
+    expect(figures).toHaveLength(1);
+    expect(figures[0]?.[0]).toBe("0");
+    expect(figures[0]?.[1]).toMatch(/^\d+$/);
+    expect(Number(figures[0]?.[1])).toBeGreaterThan(0);
+    expect(figures[0]?.[2]).toBe("a gold dot fades in at the centre");
+    expect(existsSync(path.join(out, "start-here", "slides"))).toBe(false);
+    expect(html).toMatch(/<script type="module" src="\.\/assets\/[0-9a-f]+\/article-stills\.js"><\/script>/);
     // In the list of videos, the video with no article opens its player.
     expect([...page.querySelectorAll('ol[aria-label="Videos"] a.row')].map((a) => a.getAttribute("href"))).toEqual([
       "start-here/article/",
@@ -248,6 +276,50 @@ test(
     expect(contentType("llms.txt")).toBe("text/plain; charset=utf-8");
   },
 );
+
+// The stills of the article (#1265): a placeholder with chapter and frame below each paragraph's
+// text, the script that paints it in the browser, and no picture file anywhere in the site.
+test(
+  "the stills of a video: placeholders with chapter and frame, and no picture files",
+  { timeout: 60_000 },
+  async () => {
+    await using rootFolder = await temp();
+    const root = rootFolder.path;
+    await write(root, { "index.ts": chapterProject("solo") });
+    await using outFolder = await temp();
+    const out = outFolder.path;
+    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    const article = await fs.readFile(path.join(out, "solo", "article", "index.html"), "utf8");
+    const template = new Window().document.createElement("template");
+    template.innerHTML = article;
+    const page = template.content;
+    const figures = [...page.querySelectorAll("figure.still")].map((figure) => [
+      figure.getAttribute("data-chapter"),
+      figure.getAttribute("data-frame"),
+      figure.getAttribute("data-alt"),
+    ]);
+    expect(figures).toHaveLength(1);
+    expect(figures[0]?.[0]).toBe("0");
+    expect(figures[0]?.[1]).toMatch(/^\d+$/);
+    expect(figures[0]?.[2]).toBe("a square");
+    expect(page.querySelectorAll("figure.still img")).toHaveLength(0);
+    const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
+    expect(pictures).toEqual([]);
+    expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
+  },
+);
+
+// With `page.article: false` there is no article, and so no stills either (#1265).
+test("page.article: false gives neither an article nor stills", { timeout: 60_000 }, async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await write(root, { "index.ts": chapterProject("solo", false) });
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(existsSync(path.join(out, "solo", "article"))).toBe(false);
+  expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
+});
 
 // The files that `aula site examples` writes, which a static host serves (ADR 04). A path that is
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts

@@ -382,29 +382,35 @@ describe("aula web examples", () => {
     await written?.[Symbol.asyncDispose]();
   });
 
-  test("each file of the site of examples has the same bytes on aula web, apart from the hosts of the pages", async () => {
-    const paths = (await fs.readdir(out(), { recursive: true }))
-      .filter((file) => statSync(path.join(out(), file)).isFile())
-      .map((file) => file.split(path.sep).join("/"));
-    expect(paths).toContain("index.html");
-    expect(paths).toContain("bundle.json");
-    /** How the served file compares with the written file. */
-    const compare = async (file: string): Promise<string> => {
-      const response = await fetch(`${url}${urlOf(file)}`);
-      if (response.status !== 200) return `HTTP ${String(response.status)}`;
-      const served = Buffer.from(await response.arrayBuffer());
-      const own = await fs.readFile(path.join(out(), ...file.split("/")));
-      // A static page has no hosts: its bytes are the same.
-      if (!file.endsWith(".html") || !HOSTS.test(own.toString("utf8")))
-        return served.equals(own) ? "same" : "other bytes";
-      const page = (bytes: Buffer): string => bytes.toString("utf8").replace(HOSTS, "");
-      if (!HOSTS.test(served.toString("utf8"))) return "no hosts";
-      return page(served) === page(own) ? "same" : "other bytes";
-    };
-    const results: Record<string, string> = {};
-    for (const file of paths) results[file] = await compare(file);
-    expect(results).toEqual(Object.fromEntries(paths.map((file) => [file, "same"])));
-  });
+  // It fetches every file of the examples site from the server, whose article pages compute
+  // their still frames on the first request (#1265): more than the default 5 seconds.
+  test(
+    "each file of the site of examples has the same bytes on aula web, apart from the hosts of the pages",
+    { timeout: 60_000 },
+    async () => {
+      const paths = (await fs.readdir(out(), { recursive: true }))
+        .filter((file) => statSync(path.join(out(), file)).isFile())
+        .map((file) => file.split(path.sep).join("/"));
+      expect(paths).toContain("index.html");
+      expect(paths).toContain("bundle.json");
+      /** How the served file compares with the written file. */
+      const compare = async (file: string): Promise<string> => {
+        const response = await fetch(`${url}${urlOf(file)}`);
+        if (response.status !== 200) return `HTTP ${String(response.status)}`;
+        const served = Buffer.from(await response.arrayBuffer());
+        const own = await fs.readFile(path.join(out(), ...file.split("/")));
+        // A static page has no hosts: its bytes are the same.
+        if (!file.endsWith(".html") || !HOSTS.test(own.toString("utf8")))
+          return served.equals(own) ? "same" : "other bytes";
+        const page = (bytes: Buffer): string => bytes.toString("utf8").replace(HOSTS, "");
+        if (!HOSTS.test(served.toString("utf8"))) return "no hosts";
+        return page(served) === page(own) ? "same" : "other bytes";
+      };
+      const results: Record<string, string> = {};
+      for (const file of paths) results[file] = await compare(file);
+      expect(results).toEqual(Object.fromEntries(paths.map((file) => [file, "same"])));
+    },
+  );
 
   test("the list page and the page of each video are HTML, with their titles and Open Graph tags", async () => {
     const index = await fetch(`${url}/`);

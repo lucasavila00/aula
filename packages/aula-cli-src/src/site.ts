@@ -13,6 +13,9 @@
 //   article, a static page with the style sheet of the app (`staticViewPage` of @beff/aula-video).
 // - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
 //   the root listing them. Both are pure functions of @beff/aula-video (markdown.ts).
+//   Above each paragraph it has an empty still placeholder with its chapter and frame (#1265);
+//   the article script of the web app paints every still in the browser when the page loads.
+//   No picture file is written: `aula site` only computes the frame numbers.
 // - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
@@ -32,6 +35,7 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { type Either, fault } from "@beff/aula-core/errors";
+import { estimateNarration, type ChapterText } from "@beff/aula-core/text";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { isAssetFile } from "@beff/aula-core/asset";
@@ -45,6 +49,7 @@ import {
   type LocalVideo,
   markdownHref,
   pageTitle,
+  paragraphStillFrames,
   Problems,
   type SiteBundleJson,
   staticViewPage,
@@ -209,6 +214,8 @@ function articlePage(
   projects: readonly LocalVideo[],
   index: number,
   base: string | null,
+  scripts: readonly string[],
+  framesCache: Map<LocalVideo, readonly (readonly number[])[]>,
 ): string {
   const project = projects[index];
   if (project === undefined) return fault(`no video ${String(index)}`);
@@ -223,8 +230,9 @@ function articlePage(
     mode: project.mode,
     page: project.page,
     styles: stylesOf(html),
+    scripts,
     base: base ?? "../../",
-    content: articleHtml(project.title, texts.right),
+    content: articleHtml(project.title, texts.right, stillFramesOf(project, texts.right, framesCache)),
   });
 }
 
@@ -237,6 +245,45 @@ function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
   return videoMarkdown(project.title, texts.right);
+}
+
+/** The frame of the still of each paragraph of `project` (#1265), by chapter then paragraph: the
+ * last frame of the paragraph, on the estimated narration clock of its script — the same clock
+ * the article script draws its scenes on in the browser, so its frames are the ones of those
+ * scenes. Each chapter runs on the engine one time to read them (`paragraphStillFrames` of its
+ * run); no picture is drawn in Node, and the scene bytes are discarded. A chapter that cannot
+ * be read or drawn stops it with its diagnostics. */
+function stillFramesOf(
+  project: LocalVideo,
+  texts: readonly ChapterText[],
+  cache: Map<LocalVideo, readonly (readonly number[])[]>,
+): readonly (readonly number[])[] {
+  // One computation per project per `siteFiles` call: `aula web` serves the same files map for
+  // many requests, and each article request would otherwise re-run every chapter.
+  const kept = cache.get(project);
+  if (kept !== undefined) return kept;
+  if (!texts.some((chapter) => chapter.paragraphs.length > 0)) {
+    const none = texts.map(() => []);
+    cache.set(project, none);
+    return none;
+  }
+  const script = project.script();
+  if (script._tag === "Left") throw new Problems(script.left);
+  const frames = texts.map((chapter, at) => {
+    if (chapter.paragraphs.length === 0) return [];
+    const run = project.render(at + 1, estimateNarration(script.right.script[at + 1] ?? []));
+    if (run._tag === "Left") throw new Problems(run.left);
+    const byCue = new Map(
+      paragraphStillFrames(run.right.narration, chapter, run.right.frames, run.right.moves).map((s) => [
+        s.cue,
+        s.frame,
+      ]),
+    );
+    const last = byCue.get(byCue.size) ?? 0;
+    return chapter.paragraphs.map((_, p) => byCue.get(p + 1) ?? last);
+  });
+  cache.set(project, frames);
+  return frames;
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -306,9 +353,18 @@ export async function siteFiles(
     );
     files.set(`${project.id}/index.html`, text(html));
   }
+  // The script that paints the stills of an article in the browser (#1265): the entry chunk of
+  // the web app build, beside the other chunks in its build folder.
+  const stillsScripts = page.flatMap(({ file }) =>
+    /^assets\/[0-9a-f]+\/article-stills\.js$/.test(file) ? [`./${file}`] : [],
+  );
+  // The still frames of each video, computed one time for this map (`stillFramesOf`).
+  const framesCache = new Map<LocalVideo, readonly (readonly number[])[]>();
   for (const [at, project] of projects.entries()) {
     if (!project.page.article) continue;
-    files.set(`${project.id}/article/index.html`, () => text(articlePage(built, title, projects, at, options.base))());
+    files.set(`${project.id}/article/index.html`, () =>
+      text(articlePage(built, title, projects, at, options.base, stillsScripts, framesCache))(),
+    );
   }
   // Markdown (#1263), in the same gate as the article: `<video>/index.md` per video, and
   // `llms.txt` at the root when one video has it.
