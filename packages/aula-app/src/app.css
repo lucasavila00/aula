@@ -11,8 +11,8 @@
    * icons, the seek track, the chapter gaps and the focus ring 3:1 or more. */
   :root {
     /* The page tokens (`--aula-page-*`), the default accent and error: the one copy is
-     * `PAGE_TOKENS` of src/splash/markup.ts, which the build puts inline in the head before the
-     * splash (#1270), so this file does not declare them again. The accent: the default of
+     * `PAGE_TOKENS` of `@beff/aula-core/page-tokens`, which the build puts inline in the head
+     * before the splash (#1270), so this file does not declare them again. The accent: the default of
      * `theme.page.accent`; the UI sets the accent of the theme of the video in the mode of the
      * page (#1157). The soft accent (the chosen row) is 12% of the accent on the page: `aula
      * check` (`accent-contrast`) asks 4.5:1 for the accent on both. */
@@ -67,7 +67,7 @@
   /* The page in the dark mode (#1214): the UI sets `data-mode` from the Appearance setting, or
    * from the mode that the video forces. The player keeps its tokens. The same pairs as the light
    * set are on WCAG 2.2 AA. */
-  /* The dark page tokens are the dark set of `PAGE_TOKENS` (markup.ts), inline in the head. */
+  /* The dark page tokens are the dark set of `PAGE_TOKENS` (@beff/aula-core/page-tokens), inline in the head. */
   :root[data-mode="dark"] {
     color-scheme: dark;
   }

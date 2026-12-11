@@ -15,7 +15,8 @@
     "./errors": "./src/errors.ts",
     "./run": "./src/run.ts",
     "./sampler": "./src/sampler.ts",
-    "./asset": "./src/asset.ts"
+    "./asset": "./src/asset.ts",
+    "./page-tokens": "./src/page-tokens.ts"
   },
   "engines": {
     "node": ">=24"

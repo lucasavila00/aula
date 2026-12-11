@@ -75,9 +75,7 @@ test("the splash and the CLI show the same MB for a file of one size (#1270)", (
 });
 
 test("a download that is longer than its length does not show more than the length", () => {
-  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000))[3]?.detail).toBe(
-    "Downloading… 31.5 of 31.5 MB",
-  );
+  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000))[3]?.detail).toBe("Downloading… 31.5 of 31.5 MB");
   expect(progress(withVoice(started, "download", 40_000_000, 33_000_000))).toBeLessThanOrEqual(1);
 });
 

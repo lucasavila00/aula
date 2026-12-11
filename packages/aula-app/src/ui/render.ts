@@ -357,7 +357,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(root, "data-mode", pageMode(state));
   // The colours of the theme of the video (#1157): the accent of the page in its mode, and the
   // player box in the background of the picture, which does not change with the mode. Before the
-  // build loads a video, app.css has them.
+  // build loads a video, `PAGE_TOKENS` (@beff/aula-core/page-tokens) has them; a write of "" restores it.
   const colors = pageColors(state);
   writes.style(root, "--aula-accent", colors?.accent ?? "");
   writes.style(dom.player, "--aula-stage", colors?.stage ?? "");

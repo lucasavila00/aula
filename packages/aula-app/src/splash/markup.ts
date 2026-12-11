@@ -31,45 +31,11 @@ const ROWS = STAGES.map(
 /** The inside of `#splash`. */
 export const SPLASH_MARKUP = `<div class="splash-card"><p class="splash-name">aula</p><p class="splash-status" role="status">Loading aula…</p><div class="splash-bar" aria-hidden="true"><span></span></div><ul class="splash-stages">${ROWS}</ul><noscript><style>#splash .splash-status,#splash .splash-bar,#splash .splash-stages{display:none}</style><p class="splash-status">aula needs JavaScript to run.</p></noscript></div>`;
 
-/** The colours of the page in each mode (#1270): the one copy. `PAGE_STYLE` (below) puts them in
- * the page in a `<style>` before `SPLASH_STYLE`, so the splash paints with them before the app's
- * stylesheet loads, and `app.css` does not declare them again. The page tokens
- * (`--aula-page-*`), the default accent and error, and the splash's own mark colour
- * (`--splash-mark`, the ring's rest) are here; the UI still sets `--aula-accent` of the video,
- * which wins over this default. The text of the page and of the splash is `--aula-page-fg` and
- * `--aula-page-fg-2` on `--aula-page-bg`: 4.5:1 or more in each mode (`markup.test.ts`, and
- * `player-look.spec.ts` of web-tests). */
-export const PAGE_TOKENS = {
-  light: {
-    "--aula-page-bg": "#ffffff",
-    "--aula-page-fg": "#1d1d1f", // 16.8:1 on the page background
-    "--aula-page-fg-2": "#5f6368", // 6.05:1: labels, numbers, build tag, the splash's rows
-    "--aula-page-line": "#e5e5ea",
-    "--aula-page-hover": "#f2f2f7",
-    "--aula-accent": "#0b57d0", // 6.39:1; 5.3:1 on accent-soft
-    "--aula-error": "#b3261e",
-    "--splash-mark": "#c7c7cc",
-  },
-  dark: {
-    "--aula-page-bg": "#121417",
-    "--aula-page-fg": "#e8eaed", // 15.3:1 on the page background
-    "--aula-page-fg-2": "#9aa0a6", // 6.99:1: labels, numbers, build tag, the splash's rows
-    "--aula-page-line": "#2a2e35",
-    "--aula-page-hover": "#1e2228",
-    "--aula-accent": "#8ab4f8", // 8.76:1; 7.1:1 on accent-soft
-    "--aula-error": "#f2b8b5", // 10.8:1: #b3261e is 2.8:1 here
-    "--splash-mark": "#5f6368",
-  },
-} as const;
-
-/** `PAGE_TOKENS[mode]` as the rules of `:root` (light) or of `:root[data-mode="dark"]`. */
-const tokenRule = (mode: keyof typeof PAGE_TOKENS): string =>
-  `:root${mode === "dark" ? '[data-mode="dark"]' : ""}{${Object.entries(PAGE_TOKENS[mode])
-    .map(([token, colour]) => `${token}:${colour}`)
-    .join(";")}}`;
-
-/** The page tokens as CSS, for a `<style>` in the head before `SPLASH_STYLE`. */
-export const PAGE_STYLE = `${tokenRule("light")}\n${tokenRule("dark")}`;
+/** The page tokens and their CSS (`PAGE_TOKENS`, `PAGE_STYLE` of `@beff/aula-core/page-tokens`,
+ * #1270): the one copy, re-exported here for the splash's own tests. The build puts `PAGE_STYLE`
+ * in the page before `SPLASH_STYLE` (vite.ts); a static view's page puts it too
+ * (`staticViewPage`). */
+export { PAGE_STYLE, PAGE_TOKENS } from "@beff/aula-core/page-tokens";
 
 /** The CSS of the splash, for a `<style>` in the head (after `PAGE_STYLE`, whose tokens it
  * uses: no colour of its own, in either mode). A waiting row's label is `--aula-page-fg-2`, as

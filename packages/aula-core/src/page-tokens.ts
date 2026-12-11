@@ -1,0 +1,45 @@
+// The colours of the page in each mode (#1214, #1270): the one copy. The player's build puts
+// `PAGE_STYLE` inline in the head before the splash's style (aula-app's vite.ts, from
+// splash/markup.ts), so the splash paints with them before the app's stylesheet loads, and
+// `app.css` does not declare them again; a static view's page puts the same style in its head
+// (staticViewPage of @beff/aula-video), as it links the same stylesheet. In this lowest package
+// (all their users import it), so the engine's accent check (`PAGE_BACKGROUND` of theme.ts) and
+// the splash read the same values.
+//
+// The page tokens (`--aula-page-*`), the default accent and error, and the splash's own mark
+// colour (`--splash-mark`, the ring's rest). The UI still sets `--aula-accent` of the video,
+// which wins over this default. The text of the page and of the splash is `--aula-page-fg` and
+// `--aula-page-fg-2` on `--aula-page-bg`: 4.5:1 or more in each mode (the splash's markup.test.ts
+// of aula-app, and player-look.spec.ts of web-tests).
+
+export const PAGE_TOKENS = {
+  light: {
+    "--aula-page-bg": "#ffffff",
+    "--aula-page-fg": "#1d1d1f", // 16.8:1 on the page background
+    "--aula-page-fg-2": "#5f6368", // 6.05:1: labels, numbers, build tag, the splash's rows
+    "--aula-page-line": "#e5e5ea",
+    "--aula-page-hover": "#f2f2f7",
+    "--aula-accent": "#0b57d0", // 6.39:1; 5.3:1 on accent-soft
+    "--aula-error": "#b3261e",
+    "--splash-mark": "#c7c7cc",
+  },
+  dark: {
+    "--aula-page-bg": "#121417",
+    "--aula-page-fg": "#e8eaed", // 15.3:1 on the page background
+    "--aula-page-fg-2": "#9aa0a6", // 6.99:1: labels, numbers, build tag, the splash's rows
+    "--aula-page-line": "#2a2e35",
+    "--aula-page-hover": "#1e2228",
+    "--aula-accent": "#8ab4f8", // 8.76:1; 7.1:1 on accent-soft
+    "--aula-error": "#f2b8b5", // 10.8:1: #b3261e is 2.8:1 here
+    "--splash-mark": "#5f6368",
+  },
+} as const;
+
+/** `PAGE_TOKENS[mode]` as the rules of `:root` (light) or of `:root[data-mode="dark"]`. */
+const tokenRule = (mode: keyof typeof PAGE_TOKENS): string =>
+  `:root${mode === "dark" ? '[data-mode="dark"]' : ""}{${Object.entries(PAGE_TOKENS[mode])
+    .map(([token, colour]) => `${token}:${colour}`)
+    .join(";")}}`;
+
+/** The page tokens as CSS, for a `<style>` in the head (before the splash's, in the player). */
+export const PAGE_STYLE = `${tokenRule("light")}\n${tokenRule("dark")}`;

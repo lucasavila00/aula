@@ -1,6 +1,7 @@
 import { Window } from "happy-dom";
 import { expect, test } from "vitest";
 
+import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 import type { ChapterText } from "@beff/aula-core/text";
 
 import { articleHtml } from "./article.ts";
@@ -107,6 +108,9 @@ test("the page of a static view: the side column of the player page (the title, 
   expect(page.querySelector("title")?.textContent).toBe("Start Here · Article");
   expect(page.querySelector("base")?.getAttribute("href")).toBe("../../");
   expect(page.querySelector('link[rel="stylesheet"]')?.getAttribute("href")).toBe("./assets/index.css");
+  // The page tokens (#1270): app.css does not declare them, so the static page carries
+  // PAGE_STYLE in its head, as the player page does before the splash.
+  expect(page.querySelector("style")?.textContent).toBe(PAGE_STYLE);
   // The title block names the video; the one h1 is the title at the top of the view.
   expect(page.querySelector(".title-block .video-title")?.textContent).toBe("1. Start Here");
   expect([...page.querySelectorAll("h1")].map((h) => [h.id, h.textContent])).toEqual([["c0", "Start Here"]]);
