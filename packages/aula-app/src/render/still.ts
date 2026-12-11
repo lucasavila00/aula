@@ -48,13 +48,9 @@ export async function paintStills<P extends PathLike, I>(
     const textures = await Promise.all(
       sampler.plan(fit.scale).map(async (plan, i) => {
         if (plan === null) return undefined;
-        let levels: TextureLevel[];
-        try {
-          levels = sampler.texture(i, plan.width, plan.height);
-          // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that does not decode does not show, as in the live video (render-task.ts)
-        } catch {
-          return undefined;
-        }
+        // A picture that does not decode faults here: the stills task fails with the decode
+        // message (#1326), instead of a PNG with the picture missing.
+        const levels = sampler.texture(i, plan.width, plan.height);
         const made = await Promise.all(levels.map((level) => surface.bitmap(level)));
         bitmaps.push(...made);
         return { levels: made, width: levels[0]?.width ?? 0, height: levels[0]?.height ?? 0 };

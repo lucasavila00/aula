@@ -141,14 +141,9 @@ async function makeTexture(): Promise<TextureMade | null> {
       planning.delete(chapter);
       continue;
     }
-    let levels;
-    try {
-      levels = chapter.sampler.texture(i, plan.width, plan.height);
-      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that does not decode does not show; the export reports the bad file
-    } catch {
-      chapter.serves[i] = { width: Infinity, height: Infinity };
-      return null;
-    }
+    // A picture that does not decode faults here: the task fails, and the page shows the error
+    // screen with the decode message (#1326), instead of a frame with the picture missing.
+    const levels = chapter.sampler.texture(i, plan.width, plan.height);
     const bitmaps = await Promise.all(levels.map((l) => createImageBitmap(new ImageData(l.pixels, l.width, l.height))));
     if (!chapter.live) {
       close(bitmaps);
@@ -365,13 +360,9 @@ async function loadSlidePicture(key: string, scene: Uint8Array<ArrayBuffer>): Pr
     const textures = await Promise.all(
       loaded.plan(fit.scale).map(async (plan, i) => {
         if (plan === null) return undefined;
-        let levels;
-        try {
-          levels = loaded.texture(i, plan.width, plan.height);
-          // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that does not decode does not show, as in the live video
-        } catch {
-          return undefined;
-        }
+        // A picture that does not decode faults here: the catch below frees the sampler and
+        // the bitmaps made, then the failure goes up to the slide task (#1326).
+        const levels = loaded.texture(i, plan.width, plan.height);
         const made = await Promise.all(
           levels.map((level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height))),
         );
