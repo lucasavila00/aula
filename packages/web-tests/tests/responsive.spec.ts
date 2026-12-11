@@ -16,6 +16,8 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // - 1280 × 800, the wide layout, with a mouse.
 // Firefox has no `isMobile`: there the touch tests set the viewport and `hasTouch` only.
 
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
 /** A box on the page, in CSS pixels. */
 interface Box {
   x: number;

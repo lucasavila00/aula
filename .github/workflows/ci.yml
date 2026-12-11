@@ -139,7 +139,8 @@ jobs:
         timeout-minutes: 6
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
-  # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
+  # each browser, except the files that one browser carries alone (their skip says so).
+  # One job for each browser and shard, in parallel: Playwright runs one test at a
   # time, so the tests of a browser are in shards, each on its own runner with its own servers.
   # Every browser splits its files by measured time, not by count: Chromium and Firefox have 2
   # shards (the first runs the files of packages/web-tests/<browser>-shard-1.txt with

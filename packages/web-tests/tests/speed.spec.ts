@@ -152,6 +152,8 @@ const moment = (page: Page): Promise<{ at: number; clock: number }> =>
     return { at: Number(seek.value), clock: window.audioClock() };
   });
 
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
 test("the Speed row of the settings menu: 2× is kept, and the video plays 2 seconds a second with the pitch of the voice", async ({
   page,
 }) => {

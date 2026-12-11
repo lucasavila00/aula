@@ -3,20 +3,12 @@
 # every other file, a new one too. No file is in both shards or in none.
 # Playwright's `--shard` splits by count, which on Firefox put 335 s of tests in one shard and
 # 373 s in the other (CI run 48769511329), so the files here are chosen by their measured time in
-# that run (less the tests removed or folded elsewhere), about half of the time in each shard.
-clock.spec.ts
-no-dispose.spec.ts
-node.spec.ts
-offline.spec.ts
-on-demand.spec.ts
+# that run (less the tests removed, folded or carried by one browser since), about half of the
+# time in each shard.
+audio-render.spec.ts
 pages.spec.ts
-player-look.spec.ts
-routes.spec.ts
-sampler.spec.ts
-seek-bar.spec.ts
+picture-textures.spec.ts
+pool.spec.ts
+render-budget.spec.ts
 shared.spec.ts
-smooth.spec.ts
-speed.spec.ts
 voices-site.spec.ts
-voices.spec.ts
-workers.spec.ts

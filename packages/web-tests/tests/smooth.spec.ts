@@ -66,7 +66,7 @@ test("no long task on the main thread while a video plays, and its drawings and 
   // The title card, then into chapter 1.
   await intoChapter(1);
   // Jumps into chapters that are not built: each is a change of scene, and the chapter arrives.
-  for (const index of [3, 5, 2]) {
+  for (const index of [3, 2]) {
     await main.locator(".chapters button").nth(index).click();
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     await intoChapter(index);

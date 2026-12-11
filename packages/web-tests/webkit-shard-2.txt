@@ -1,15 +1,10 @@
 # The spec files of the second WebKit shard of CI (.github/workflows/ci.yml), which runs
 # `--test-list webkit-shard-2.txt`. See webkit-shard-1.txt for how the shards split the files
 # and how they were measured.
-audio-ready.spec.ts
-hold.spec.ts
+audio-render.spec.ts
+deep-links.spec.ts
+no-dispose.spec.ts
+on-demand.spec.ts
 picture-textures.spec.ts
-playback.spec.ts
-player-look.spec.ts
-render-budget.spec.ts
-responsive.spec.ts
 routes.spec.ts
-sampler.spec.ts
-shared.spec.ts
-smooth.spec.ts
-speed.spec.ts
+site.spec.ts

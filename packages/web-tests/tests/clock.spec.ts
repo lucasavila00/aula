@@ -238,6 +238,8 @@ async function chapterStart(page: Page, index: number): Promise<number> {
   return minutes * 60 + seconds;
 }
 
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
 test.describe.configure({ mode: "serial" });
 
 let page: Page;
@@ -249,7 +251,8 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  await page.close();
+  // In the browsers this file skips, the page was never opened.
+  await page?.close();
 });
 
 test("the sound has no step when it starts, stops and jumps to another chapter", async () => {

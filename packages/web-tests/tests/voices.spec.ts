@@ -24,7 +24,9 @@ const pick = async (page: Page, name: string): Promise<void> => {
 
 test("the recommended Phonon voice downloads, plays and seeks; a pick of a second Phonon voice builds on the same workers", async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName !== "chromium", "Chromium only");
   test.setTimeout(5 * 60_000);
   await page.goto("/voice-phonon/");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);

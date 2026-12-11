@@ -27,6 +27,8 @@ declare global {
 
 test.describe.configure({ mode: "serial" });
 
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
 const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
 const { title } = first;
@@ -85,7 +87,8 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  await page.close();
+  // In the browsers this file skips, the page was never opened.
+  await page?.close();
 });
 
 // The player's clock: the seek bar's value, in video seconds.

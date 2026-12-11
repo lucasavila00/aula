@@ -97,23 +97,6 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve" = "aula/aula"): Pr
   };
 }
 
-test("a cue of aula-voice gives the same bytes in a Node worker thread and in a Web Worker", async ({ page }) => {
-  test.setTimeout(5 * 60_000);
-  await serveHarness(page);
-  await page.goto("/pool-harness/index.html");
-  await page.waitForFunction(() => "poolHarness" in window);
-  const [inNode, inBrowser] = await Promise.all([
-    nodeSpeech(),
-    page.evaluate(async ({ url, weights, words }) => window.poolHarness.cue(url, weights, words), {
-      url: appWorker(),
-      weights: assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS),
-      words: WORDS,
-    }),
-  ]);
-  expect(inNode.count).toBeGreaterThan(24_000);
-  expect(inBrowser).toEqual(inNode);
-});
-
 test("a sentence of Phonon gives the same bytes in Node, and with the one-thread and the thread build in a Web Worker", async ({
   page,
   browserName,

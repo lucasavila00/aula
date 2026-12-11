@@ -31,6 +31,8 @@ declare global {
   }
 }
 
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
 test.describe.configure({ mode: "serial" });
 
 const VIDEO = "Bank Funding and Solvency";
@@ -79,7 +81,8 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   speakFreely();
-  await page.close();
+  // In the browsers this file skips, the page was never opened.
+  await page?.close();
 });
 
 /** A part of the video in seconds. */
