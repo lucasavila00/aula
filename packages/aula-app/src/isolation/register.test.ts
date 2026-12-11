@@ -44,7 +44,9 @@ class FakeContainer implements IsolationContainer {
   }
 }
 
-/** A page with `container`, and what it did: its loads again and its downloads. */
+/** A page with `container`, and what it did: its loads again and its downloads. Its document's
+ * baseURI is the site root, as a real video page's `<base href="../">` pins it there, so
+ * `isolation.js` registers at the site root. */
 function fakePage(container: FakeContainer | undefined, options: { isolated?: boolean; frame?: boolean } = {}) {
   const storage = new Map<string, string>();
   const done = { reloads: 0, downloads: 0 };
@@ -63,7 +65,7 @@ function fakePage(container: FakeContainer | undefined, options: { isolated?: bo
       },
     },
     document: {
-      baseURI: "https://example.org/videos/next-steps/",
+      baseURI: "https://example.org/videos/",
       documentElement: {
         setAttribute: (name, value) => {
           attributes.set(name, value);
@@ -113,7 +115,7 @@ test("a first visit registers the worker at the site root, does not download, an
   const { page, done, download, storage, attributes } = fakePage(container);
   registerIsolation(page, download);
   await settled();
-  expect(container.registered).toEqual(["https://example.org/videos/next-steps/isolation.js"]);
+  expect(container.registered).toEqual(["https://example.org/videos/isolation.js"]);
   expect(attributes.has(RELOAD_MARK)).toBe(false);
   container.control();
   worker.move("activated");

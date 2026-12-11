@@ -393,10 +393,17 @@ async function answer(
   }
   const site = await files();
   const file = sitePath(path);
-  const read = file === null ? undefined : site.get(file);
-  if (file !== null && read !== undefined) {
-    send(request, response, await read(), contentType(file) ?? "application/octet-stream", 200);
-    return;
+  if (file !== null) {
+    const direct = site.get(file);
+    // A bare folder path (`/start-here`) is its `index.html`, as a static host serves it.
+    const nestedFile = `${file}/index.html`;
+    const nested = direct === undefined ? site.get(nestedFile) : undefined;
+    const read = direct ?? nested;
+    if (read !== undefined) {
+      const served = direct !== undefined ? file : nestedFile;
+      send(request, response, await read(), contentType(served) ?? "application/octet-stream", 200);
+      return;
+    }
   }
   notFound(request, response);
 }

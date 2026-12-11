@@ -526,4 +526,30 @@ describe("aula web examples", () => {
     expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
     expect(await statuses(["/speak", "/time"], "POST")).toEqual({ "/speak": 404, "/time": 404 });
   });
+
+  // A bare video/article path, with no trailing slash, is the same page as with one, as a static
+  // host serves it; a genuinely missing path is still 404.
+  test("a video path without a trailing slash serves the same page as with one", async () => {
+    const video = await fetch(`${url}/start-here`);
+    expect(video.status).toBe(200);
+    expect(video.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    const videoBody = await video.text();
+    expect(videoBody).toContain("<title>Start Here</title>");
+    const slashed = await fetch(`${url}/start-here/`);
+    expect(slashed.status).toBe(200);
+    expect(await slashed.text()).toBe(videoBody);
+    const queried = await fetch(`${url}/start-here?foo=bar`);
+    expect(queried.status).toBe(200);
+    expect(await queried.text()).toBe(videoBody);
+
+    const article = await fetch(`${url}/start-here/article`);
+    expect(article.status).toBe(200);
+    expect(article.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    const articleBody = await article.text();
+    expect(articleBody).toContain("<title>Start Here · Article</title>");
+    expect(await (await fetch(`${url}/start-here/article/`)).text()).toBe(articleBody);
+
+    expect((await fetch(`${url}/nothing`)).status).toBe(404);
+    expect((await fetch(`${url}/nothing/`)).status).toBe(404);
+  });
 });
