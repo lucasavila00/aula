@@ -12,7 +12,7 @@ The transcript is the text of the parts that are ready, under the title of each 
 
 The controls are over the bottom of the picture. While the video plays, they hide after 3 seconds. Move the mouse, or tap the picture, to show them. With a mouse, a click on the picture plays or pauses. With touch, the middle of the picture has three buttons: back 10 seconds, play or pause, and forward 10 seconds. Put the pointer or a finger on the seek bar to see the time, the chapter and if that place is ready to play.
 
-Under the title of the video, the links **Video** and **Article** change the view. The article is all the text of the video on one page: the heading of each chapter, then its paragraphs. Read it to check the script, or to read faster than the narrator speaks. A video whose theme turns the article off has no switch.
+Under the title of the video, the links **Video** and **Article** change the view. The article is all the text of the video on one page: the heading of each chapter, then its paragraphs, each with the picture of its last frame above its text (the pictures load as you scroll). Read it to check the script, or to read faster than the narrator speaks. A video whose theme turns the article off has no switch.
 
 The word "aula" in the controls opens the page of aula, the tool that made the video, in a new tab.
 

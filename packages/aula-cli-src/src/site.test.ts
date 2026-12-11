@@ -26,20 +26,37 @@ import { ASSET_EXTENSIONS } from "@beff/aula-core/asset";
 import { renderChapter, seriesVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
-import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
-import { lineLog, testFs } from "./fixtures/capabilities.ts";
+import type {
+  EnvCapability,
+  FsCapability,
+  HostedFilesCapability,
+  LogCapability,
+  NarratorCapability,
+  RenderCapability,
+} from "./capabilities.ts";
+import { fakeNarrator, fakeRender, lineLog, testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
 import { contentType, inside, pageHtml, site, videoHtml, within } from "./site.ts";
 
 const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
 const SERIES = path.join(EXAMPLES, "series");
-/** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
- * bytes are their own path (the asset cache is not used). */
-function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesCapability | LogCapability> {
-  return Capabilities.create<FsCapability | HostedFilesCapability | LogCapability>({
+/** The capabilities of a site: the files, the lines it prints in `lines`, hosted files whose
+ * bytes are their own path (the asset cache is not used), and a fake narrator clock and renderer
+ * for the article stills (#1265), with no model and no worker pool. */
+function capabilities(
+  lines: string[],
+): Capabilities<
+  EnvCapability | FsCapability | HostedFilesCapability | LogCapability | NarratorCapability | RenderCapability
+> {
+  return Capabilities.create<
+    EnvCapability | FsCapability | HostedFilesCapability | LogCapability | NarratorCapability | RenderCapability
+  >({
+    env: { variables: {}, temp: os.tmpdir(), parallelism: 2 },
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, null),
+    narrator: fakeNarrator,
+    render: fakeRender,
   });
 }
 
@@ -83,6 +100,18 @@ const emptyProject = (id: string, title: string, draft = false): string =>
 /** A project with the music bed of `seed`. */
 const music = (id: string, seed: string): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: say\`T\`, chapters: [] });\n`;
+
+/** A one-chapter, one-paragraph project module, with `page.slides` as given (#1265). */
+const chapterProject = (id: string, slides: boolean): string =>
+  [
+    'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
+    "const chapter = AulaChapter({",
+    '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
+    "  rows: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
+    "});",
+    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`, theme: { page: { slides: ${String(slides)} } }, chapters: [chapter] });`,
+    "",
+  ].join("\n");
 
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
 const series = (id: string, title: string, folders: readonly string[], more = ""): string =>
@@ -203,9 +232,18 @@ test(
     expect([...page.querySelectorAll(".static-view h2")].map((h) => [h.id, h.textContent])).toEqual([
       ["c1", "1. A dot appears"],
     ]);
-    expect([...page.querySelectorAll("p[id]")].map((p) => [p.id, p.textContent.trim()])).toEqual([
-      ["c1p1", "A dot appears."],
-    ]);
+    // The still of the paragraph (#1265): above its text, its id on the wrapper element, and the
+    // file the site writes at its src (the fake renderer writes its name and frame, then the
+    // scene, so the bytes prove the chapter was drawn).
+    expect(
+      [...page.querySelectorAll(".paragraph")].map((w) => [w.id, w.querySelector("p")?.textContent.trim()]),
+    ).toEqual([["c1p1", "A dot appears."]]);
+    const stills = [...page.querySelectorAll("figure.still img")].map((img) => img.getAttribute("src") ?? "");
+    expect(stills).toEqual(["start-here/slides/c1p1.png"]);
+    for (const still of stills) {
+      const bytes = await fs.readFile(path.join(out, ...still.split("/")));
+      expect(bytes.subarray(0, 9).toString("utf8")).toBe("png c1p1 ");
+    }
     // In the list of videos, the video with no article opens its player.
     expect([...page.querySelectorAll('ol[aria-label="Videos"] a.row')].map((a) => a.getAttribute("href"))).toEqual([
       "start-here/article/",
@@ -248,6 +286,55 @@ test(
     expect(contentType("llms.txt")).toBe("text/plain; charset=utf-8");
   },
 );
+
+// The stills of the article (#1265): one PNG per paragraph at `<video>/slides/c<n>p<m>.png`, the
+// same bytes on two runs, and the stale stills of an older run removed with the video pages.
+test(
+  "the stills of a video: a PNG for each paragraph, the same bytes on two runs, and an older run's stills removed",
+  { timeout: 60_000 },
+  async () => {
+    await using rootFolder = await temp();
+    const root = rootFolder.path;
+    await write(root, { "index.ts": chapterProject("solo", true) });
+    await using outFolder = await temp();
+    const out = outFolder.path;
+    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    const still = path.join(out, "solo", "slides", "c1p1.png");
+    const first = await fs.readFile(still);
+    expect(first.subarray(0, 9).toString("utf8")).toBe("png c1p1 ");
+    const article = await fs.readFile(path.join(out, "solo", "article", "index.html"), "utf8");
+    expect(article).toContain('src="solo/slides/c1p1.png"');
+    expect(article).toContain('alt="a square"');
+    // A stale still of an older run goes with the video pages of that run.
+    await fs.writeFile(path.join(out, "solo", "slides", "c9p9.png"), "stale");
+    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    expect(existsSync(path.join(out, "solo", "slides", "c9p9.png"))).toBe(false);
+    expect(await fs.readFile(still)).toEqual(first);
+    // The same bytes in another output folder.
+    await using againFolder = await temp();
+    expect(await site(capabilities([]), { folder: root, out: againFolder.path, base: null })).toBe(true);
+    expect(await fs.readFile(path.join(againFolder.path, "solo", "slides", "c1p1.png"))).toEqual(first);
+  },
+);
+
+// With `page.slides: false` (#1265) the article is text only: no img, and the site writes no still.
+test("page.slides: false gives a text-only article and no stills", { timeout: 60_000 }, async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await write(root, { "index.ts": chapterProject("solo", false) });
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  const article = await fs.readFile(path.join(out, "solo", "article", "index.html"), "utf8");
+  const template = new Window().document.createElement("template");
+  template.innerHTML = article;
+  const page = template.content;
+  expect(page.querySelectorAll("img")).toHaveLength(0);
+  expect([...page.querySelectorAll("p[id]")].map((p) => [p.id, p.textContent.trim()])).toEqual([
+    ["c1p1", "A square appears."],
+  ]);
+  expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
+});
 
 // The files that `aula site examples` writes, which a static host serves (ADR 04). A path that is
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts

@@ -45,9 +45,12 @@ import { Problems } from "@beff/aula-video";
 import { nodeTree } from "../bundler.ts";
 import type {
   ClockCapability,
+  EnvCapability,
   FsCapability,
   LogCapability,
   MusicFilesCapability,
+  NarratorCapability,
+  RenderCapability,
   WatchCapability,
   HostedFilesCapability,
   WeightsCapability,
@@ -59,10 +62,13 @@ import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
   | ClockCapability
+  | EnvCapability
   | FsCapability
   | LogCapability
   | MusicFilesCapability
   | HostedFilesCapability
+  | NarratorCapability
+  | RenderCapability
   | WatchCapability
   | WeightsCapability
 >;

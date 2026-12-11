@@ -99,10 +99,28 @@ test("the article has the playlist box of the player: its header opens the list 
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
 });
 
-test("a link into the article shows that paragraph", async ({ page }) => {
+test("a link into the article shows the still of that paragraph at the top, and the place does not move when the still loads (#1265)", async ({
+  page,
+}) => {
   await page.goto("start-here/article/#c1p1");
-  await expect(page.locator("#c1p1")).toBeInViewport();
-  await expect(page.locator("#c1p1")).toHaveText(/^A dot appears\./);
+  const wrapper = page.locator("#c1p1");
+  await expect(wrapper).toBeInViewport();
+  await expect(wrapper).toHaveText(/^A dot appears\./);
+  // The id is on the element that holds the still and its paragraph: the still is its top.
+  const img = wrapper.locator("figure.still img");
+  await expect(img).toHaveAttribute("src", "start-here/slides/c1p1.png");
+  await expect(img).toBeVisible();
+  await expect(img).toBeInViewport();
+  const before = await wrapper.boundingBox();
+  await expect
+    .poll(() => img.evaluate((element) => (element instanceof HTMLImageElement ? element.naturalWidth : 0)))
+    .toBeGreaterThan(0);
+  const still = await img.boundingBox();
+  const paragraph = await wrapper.locator("p").boundingBox();
+  const after = await wrapper.boundingBox();
+  expect(before?.y).toBeCloseTo(after?.y ?? -1, 0);
+  expect(Math.abs((still?.y ?? -1) - (after?.y ?? -2))).toBeLessThan(2);
+  expect((paragraph?.y ?? 0) >= (still?.y ?? 0) + (still?.height ?? 0) - 1).toBe(true);
 });
 
 test("a video whose theme turns the article off has no switch, and its article is not found", async ({ page }) => {

@@ -17,13 +17,17 @@ import type { SiteBundleJson } from "@beff/aula-video";
 const LOCAL_ASSETS = `/${SITE_ASSETS}`;
 import type {
   ClockCapability,
+  EnvCapability,
   FsCapability,
   LogCapability,
   MusicFilesCapability,
+  NarratorCapability,
+  RenderCapability,
   HostedFilesCapability,
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
+import { fakeNarrator, fakeRender } from "../fixtures/capabilities.ts";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../aula-voice.ts";
@@ -67,13 +71,19 @@ describe("aula web", () => {
     const stop = new AbortController();
     const capabilities = Capabilities.create<
       | ClockCapability
+      | EnvCapability
       | FsCapability
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | NarratorCapability
+      | RenderCapability
       | WatchCapability
       | WeightsCapability
     >({
+      env: { variables: {}, temp: os.tmpdir(), parallelism: 2 },
+      narrator: fakeNarrator,
+      render: fakeRender,
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -164,13 +174,19 @@ describe("aula web", () => {
     const stop = new AbortController();
     const capabilities = Capabilities.create<
       | ClockCapability
+      | EnvCapability
       | FsCapability
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | NarratorCapability
+      | RenderCapability
       | WatchCapability
       | WeightsCapability
     >({
+      env: { variables: {}, temp: os.tmpdir(), parallelism: 2 },
+      narrator: fakeNarrator,
+      render: fakeRender,
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -223,13 +239,19 @@ describe("aula web", () => {
     const stop = new AbortController();
     const capabilities = Capabilities.create<
       | ClockCapability
+      | EnvCapability
       | FsCapability
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | NarratorCapability
+      | RenderCapability
       | WatchCapability
       | WeightsCapability
     >({
+      env: { variables: {}, temp: os.tmpdir(), parallelism: 2 },
+      narrator: fakeNarrator,
+      render: fakeRender,
       clock: {
         ...stillClock,
         timeout: () => {
@@ -352,8 +374,18 @@ describe("aula web examples", () => {
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        ClockCapability | MusicFilesCapability | HostedFilesCapability | WatchCapability | WeightsCapability
+        | ClockCapability
+        | EnvCapability
+        | MusicFilesCapability
+        | HostedFilesCapability
+        | NarratorCapability
+        | RenderCapability
+        | WatchCapability
+        | WeightsCapability
       >({
+        env: { variables: {}, temp: os.tmpdir(), parallelism: 2 },
+        narrator: fakeNarrator,
+        render: fakeRender,
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
         weights: aulaVoiceWeights(base, noDownload, CACHE),

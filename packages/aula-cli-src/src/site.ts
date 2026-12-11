@@ -13,6 +13,10 @@
 //   article, a static page with the style sheet of the app (`staticViewPage` of @beff/aula-video).
 // - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
 //   the root listing them. Both are pure functions of @beff/aula-video (markdown.ts).
+// - `<video>/slides/c<n>p<m>.png` for each paragraph of each such video whose theme has
+//   `page.slides` (#1265): the still of the last frame of the paragraph, drawn on the narrator's
+//   clock with the render task of `aula preview`, made lazily behind the file entries and cached
+//   per video, so the article text is there before any still is drawn.
 // - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
@@ -39,12 +43,16 @@ import { loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import {
   articleHtml,
+  clock,
   escapeHtml,
   listedVideo,
   llmsTxt,
   type LocalVideo,
   markdownHref,
   pageTitle,
+  paragraphStillFrames,
+  picturePages,
+  type PicturePage,
   Problems,
   type SiteBundleJson,
   staticViewPage,
@@ -53,9 +61,17 @@ import {
   wrongArgument,
 } from "@beff/aula-video";
 
-import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import type {
+  EnvCapability,
+  FsCapability,
+  HostedFilesCapability,
+  LogCapability,
+  NarratorCapability,
+  RenderCapability,
+} from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
+import { tempFolder } from "./temp.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
@@ -224,7 +240,11 @@ function articlePage(
     page: project.page,
     styles: stylesOf(html),
     base: base ?? "../../",
-    content: articleHtml(project.title, texts.right),
+    content: articleHtml(
+      project.title,
+      texts.right,
+      project.page.slides ? `${encodeURIComponent(project.id)}/slides` : null,
+    ),
   });
 }
 
@@ -237,6 +257,68 @@ function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
   return videoMarkdown(project.title, texts.right);
+/** The capabilities that draw the stills of a video: the files, the work folder, the narrator's
+ * clock and the renderer. */
+type StillsCapabilities = Capabilities<EnvCapability | FsCapability | NarratorCapability | RenderCapability>;
+
+/** The paths of the stills of `project` in a site: one per paragraph (`<video>/slides/c<n>p<m>.png`,
+ * the files the slides page of #1262 will use). Empty when a text of the video cannot be read: the
+ * article page then stops with its diagnostics, as before. */
+function stillPaths(project: LocalVideo): string[] {
+  const texts = project.texts();
+  if (texts._tag === "Left") return [];
+  return texts.right.flatMap((chapter, at) =>
+    chapter.paragraphs.map((_, p) => `${project.id}/slides/c${String(at + 1)}p${String(p + 1)}.png`),
+  );
+}
+
+/** The stills of `project`, by their paths in a site (#1265): each chapter drawn one time on the
+ * narrator's clock (`clock`, as `aula preview` times it, with no audio), its scene written to a
+ * work folder, and the last frame of each paragraph (`paragraphStillFrames`) drawn by the render
+ * task through the worker pool, the chapters in parallel. A chapter that cannot be drawn stops
+ * it with its diagnostics. */
+async function articleStills(
+  capabilities: StillsCapabilities,
+  project: LocalVideo,
+): Promise<ReadonlyMap<string, Uint8Array>> {
+  const texts = project.texts();
+  if (texts._tag === "Left") throw new Problems(texts.left);
+  const script = project.script();
+  if (script._tag === "Left") throw new Problems(script.left);
+  const files = await capabilities.narrator.files(project.narrator);
+  if (files._tag === "Left") {
+    fault(
+      `cannot download the voice ${project.narrator}: ${files.left.url}: ${files.left.reason}`,
+      "run the command again; if it fails again, report it",
+    );
+  }
+  const narrations = await clock(capabilities.narrator.of(project.narrator), script.right.script, null, project.names);
+  const drawn = new Map<string, Uint8Array>();
+  await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-"));
+  const jobs: { scene: string; page: PicturePage }[] = [];
+  for (const [at, chapter] of texts.right.entries()) {
+    // A chapter with no paragraph gives no still: it is not drawn.
+    if (chapter.paragraphs.length === 0) continue;
+    const scene = path.join(work.path, `${project.id}-c${String(at + 1)}.scene`);
+    const run = project.render(at + 1, narrations.get(at + 1) ?? fault(`no narration of chapter ${String(at + 1)}`));
+    if (run._tag === "Left") throw new Problems(run.left);
+    await capabilities.fs.writeFile(scene, run.right.scene);
+    const frames = paragraphStillFrames(run.right.narration, chapter, run.right.frames, run.right.moves);
+    const tiles = frames.map(({ cue, frame }) => ({ name: `c${String(at + 1)}p${String(cue)}`, frame }));
+    for (const page of picturePages([{ folder: `c${String(at + 1)}`, cols: 3, rows: 3, tiles }])) {
+      jobs.push({ scene, page });
+    }
+  }
+  await Promise.all(
+    jobs.map(async ({ scene, page }) => {
+      await capabilities.render.pictures({ scene, out: work.path, page });
+      for (const tile of page.tiles) {
+        const at = `${project.id}/slides/${tile.name}.png`;
+        drawn.set(at, await capabilities.fs.readFile(path.join(work.path, page.folder, `${tile.name}.png`)));
+      }
+    }),
+  );
+  return drawn;
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -263,7 +345,9 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * the media files and, with `copyAssets`, the hosted files. With diagnostics, the site has only the
  * page and `bundle.json`, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<
+    EnvCapability | FsCapability | HostedFilesCapability | NarratorCapability | RenderCapability
+  >,
   folder: string,
   resolved: Resolved,
   options: SiteFilesOptions,
@@ -309,6 +393,14 @@ export async function siteFiles(
   for (const [at, project] of projects.entries()) {
     if (!project.page.article) continue;
     files.set(`${project.id}/article/index.html`, () => text(articlePage(built, title, projects, at, options.base))());
+    if (!project.page.slides) continue;
+    // The stills of the article (#1265): made one time per video, at the first request for one of
+    // them (`aula web` shows the article text at once, and draws only when a still is asked for).
+    let stills: Promise<ReadonlyMap<string, Uint8Array>> | undefined;
+    const load = (): Promise<ReadonlyMap<string, Uint8Array>> => (stills ??= articleStills(capabilities, project));
+    for (const still of stillPaths(project)) {
+      files.set(still, async () => (await load()).get(still) ?? fault(`no still of ${project.id} at ${still}`));
+    }
   }
   // Markdown (#1263), in the same gate as the article: `<video>/index.md` per video, and
   // `llms.txt` at the root when one video has it.
@@ -365,7 +457,9 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
 
 /** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. */
 export async function site(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
+  capabilities: Capabilities<
+    EnvCapability | FsCapability | HostedFilesCapability | LogCapability | NarratorCapability | RenderCapability
+  >,
   options: SiteOptions,
 ): Promise<boolean> {
   const { folder, out, base, includeDrafts = false, copyAssets = false } = options;
@@ -397,6 +491,7 @@ export async function site(
     await capabilities.fs.rm(path.join(older, "index.html"), { force: true });
     await capabilities.fs.rm(path.join(older, "index.md"), { force: true });
     await capabilities.fs.rm(path.join(older, "article", "index.html"), { force: true });
+    await capabilities.fs.rm(path.join(older, "slides"), { recursive: true, force: true });
     await removeEmpty(capabilities, path.join(older, "article"));
     await removeEmpty(capabilities, older);
   }
