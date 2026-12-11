@@ -1,0 +1,14 @@
+# The spec files of the first Firefox shard of CI (.github/workflows/ci.yml), which runs
+# `--test-list firefox-shard-1.txt`; the second runs `--test-list-invert firefox-shard-1.txt`,
+# every other file, a new one too. No file is in both shards or in none.
+# Playwright's `--shard` splits by count, which on Firefox put 335 s of tests in one shard and
+# 373 s in the other (CI run 48769511329), so the files here are chosen by their measured time in
+# that run (less the tests removed, folded or carried by one browser since), about half of the
+# time in each shard.
+audio-render.spec.ts
+pages.spec.ts
+picture-textures.spec.ts
+pool.spec.ts
+render-budget.spec.ts
+shared.spec.ts
+voices-site.spec.ts

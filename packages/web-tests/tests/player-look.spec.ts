@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
+import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
@@ -27,13 +28,27 @@ test.skip(
   "the colors are the same in each browser; only Chromium has the metrics",
 );
 
+test.describe.configure({ mode: "serial" });
+
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  page = await newHostedPage(browser);
+  await open(page);
+});
+
+test.afterAll(async () => {
+  // In the browsers this file skips, the page was never opened.
+  await page?.close();
+});
+
 /** Opens the video; it plays. */
-async function open(page: Page): Promise<void> {
-  await fakeNarrator(page, fastNarrators, 50);
-  await page.goto("/");
-  await videosTab(page);
-  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
-  const main = page.locator("main");
+async function open(target: Page): Promise<void> {
+  await fakeNarrator(target, fastNarrators, 50);
+  await target.goto("/");
+  await videosTab(target);
+  await target.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  const main = target.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
 }
@@ -53,8 +68,8 @@ interface Pair {
 }
 
 /** The contrast of each pair, from the computed colors of the page. */
-async function contrasts(page: Page, pairs: Pair[]): Promise<{ name: string; ratio: number; least: number }[]> {
-  return page.evaluate((given) => {
+async function contrasts(target: Page, pairs: Pair[]): Promise<{ name: string; ratio: number; least: number }[]> {
+  return target.evaluate((given) => {
     type Rgba = [number, number, number, number];
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const parse = (color: string): Rgba => {
@@ -112,9 +127,8 @@ async function contrasts(page: Page, pairs: Pair[]): Promise<{ name: string; rat
   }, pairs);
 }
 
-test("the colors of the player and of the page have the contrast of WCAG 2.2 AA", async ({ page }) => {
+test("the colors of the player and of the page have the contrast of WCAG 2.2 AA", async () => {
   test.setTimeout(3 * 60_000);
-  await open(page);
   const text = 4.5;
   const shape = 3;
   const pairs: Pair[] = [
@@ -272,11 +286,8 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   expect(found.filter(({ ratio, least }) => ratio < least)).toEqual([]);
 });
 
-test("the player does 2 layouts a second or fewer while it plays, none while it is paused, and none for the menu", async ({
-  page,
-}) => {
+test("the player does 2 layouts a second or fewer while it plays, none while it is paused, and none for the menu", async () => {
   test.setTimeout(3 * 60_000);
-  await open(page);
   const main = page.locator("main");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
@@ -329,9 +340,9 @@ test("the player does 2 layouts a second or fewer while it plays, none while it 
  * in, whether its place is 8 % of the picture or more above the picture's bottom edge, whether it
  * is above the seek bar, and the colour of its text. */
 const captionLook = (
-  page: Page,
+  target: Page,
 ): Promise<{ half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string } | null> =>
-  page.evaluate(() => {
+  target.evaluate(() => {
     const caption = document.querySelector<HTMLElement>(".stage .caption");
     const stage = document.querySelector(".stage");
     const track = document.querySelector(".controls .track");
@@ -347,11 +358,8 @@ const captionLook = (
     };
   });
 
-test("the captions are 8 % of the picture above its bottom edge and white by default; the settings menu moves them to the top and makes them yellow", async ({
-  page,
-}) => {
+test("the captions are 8 % of the picture above its bottom edge and white by default; the settings menu moves them to the top and makes them yellow", async () => {
   test.setTimeout(3 * 60_000);
-  await open(page);
   const main = page.locator("main");
   // Chapter 1, with its words: a caption shows.
   await chaptersTab(page);

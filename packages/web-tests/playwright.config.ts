@@ -9,7 +9,8 @@ const base = 8768;
 const offline = 8769;
 
 // The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula web` and `aula site`
-// serve the same files (ADR 04): shared.spec.ts runs on both, on the example projects.
+// serve the same files (ADR 04): shared.spec.ts runs on `aula web` (the node group); the files of
+// the site are checked by site.test.ts of aula-cli-src and isolation.spec.ts plays its videos.
 // - "node": `aula web examples`. shared.spec.ts, and what only `aula web` does: the live edits and
 //   the files of its asset cache (node.spec.ts: the page narrates with the real aula-voice worker,
 //   with the weight file from the server; voices.spec.ts and settings-menu.spec.ts; pool.spec.ts;
@@ -18,7 +19,7 @@ const offline = 8769;
 //   aula-cli-src checks them.
 // - "pages": the site of projects/, as the public website has it. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
-// - "site": the site of the examples, made by `aula site examples`. shared.spec.ts;
+// - "site": the site of the examples, made by `aula site examples`.
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
 //   narrator that the test controls; isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
 //   a page with no isolation. seek-bar.spec.ts checks the ready parts of the seek bar;
@@ -56,7 +57,6 @@ const GROUPS = [
       "voices.spec.ts",
       "settings-menu.spec.ts",
       "responsive.spec.ts",
-      "deep-links.spec.ts",
     ],
   },
   {
@@ -67,8 +67,6 @@ const GROUPS = [
       "workers.spec.ts",
       "smooth.spec.ts",
       "render-budget.spec.ts",
-      "sampler.spec.ts",
-      "audio-ready.spec.ts",
       "hold.spec.ts",
       "clock.spec.ts",
       "player-look.spec.ts",
@@ -79,7 +77,6 @@ const GROUPS = [
     name: "site",
     port: site,
     testMatch: [
-      "shared.spec.ts",
       "site.spec.ts",
       "playback.spec.ts",
       "golden.spec.ts",

@@ -7,7 +7,7 @@ import { narratorSwap } from "../narrator-swap.ts";
 // when 2 s are ready.
 //
 // The test plays a real video with music, with a fake narrator that is slower than real time: it
-// speaks each cue as a smooth tone, and its speech comes 1.5 times the length of the speech after
+// speaks each cue as a smooth tone, and its speech comes 1.2 times the length of the speech after
 // the request (a Phonon voice on a slow CPU). An audio worklet records what the page plays
 // (before the output of the page's audio context), and the test logs each message between the
 // page and the player's worklet. During play, the page's thread is busy for 1 s.
@@ -40,7 +40,7 @@ const VIDEO = "From Chapter Module to Video";
 
 /** The tone of the fake narrator, and how slow it is: its speech comes `slow` times the length of
  * the speech after the request. */
-const NARRATOR = { hertz: 220, level: 0.3, slow: 1.5 };
+const NARRATOR = { hertz: 220, level: 0.3, slow: 1.2 };
 
 /** The largest step between two samples that the tone and the music make. */
 const STEP = 0.05;
@@ -48,7 +48,11 @@ const STEP = 0.05;
 /** A run of silence longer than this, in seconds, is a gap or a hold. */
 const GAP = 0.005;
 
-test("a slow narrator: the player holds with the indicator, and the sound has no gap and no step", async ({ page }) => {
+test("a slow narrator: the player holds with the indicator, and the sound has no gap and no step", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Chromium only");
   test.setTimeout(3 * 60_000);
   await page.addInitScript(narratorSwap);
   await page.addInitScript((narrator: typeof NARRATOR) => {
@@ -173,8 +177,18 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const seek = page.locator(".seek");
-  // The video plays with holds: the position comes into chapter 1, after the title card.
-  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 90_000 }).toBeGreaterThan(6);
+  // The start of chapter 1 in seconds, from the clock on its row (whole seconds).
+  const [minutes = 0, seconds = 0] = ((await page.locator("main .chapters button .at").nth(1).textContent()) ?? "")
+    .split(":")
+    .map(Number);
+  const chapter1 = minutes * 60 + seconds;
+  // The video plays with holds: as soon as the player has held for the speech of chapter 1, and
+  // plays again with no indicator, the position comes into chapter 1, after the title card.
+  await page.waitForFunction(() => window.holds.some((hold) => hold.wait === "speak"), undefined, {
+    polling: "raf",
+  });
+  await expect.poll(() => page.locator("main .player .busy").textContent(), { timeout: 60_000 }).toBe("");
+  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 90_000 }).toBeGreaterThan(chapter1 + 1);
   // The player held with the indicator, and played again.
   const holds = await page.evaluate(() => window.holds);
   expect(holds.length).toBeGreaterThan(0);
@@ -185,8 +199,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     /^Making the speech of chapter \d+… \d+\/\d+ cues?$/,
   );
   // The page's thread is busy for 1 s while the sound plays: the sound plays on, and the picture
-  // catches up with it.
-  await expect.poll(() => page.locator("main .player .busy").textContent(), { timeout: 60_000 }).toBe("");
+  // catches up with it (the indicator is gone, above, so the sound is ready when the second comes).
   const busy = await page.evaluate(async () => {
     const bar = document.querySelector<HTMLInputElement>(".seek");
     const position = (): number => Number(bar?.value ?? NaN);

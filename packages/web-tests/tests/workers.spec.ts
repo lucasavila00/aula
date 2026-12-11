@@ -26,7 +26,8 @@ function poolWorker(): string {
 }
 
 test("the worker of the pool reads a task posted when it starts", async ({ page }) => {
-  await page.goto("/");
+  // Only the origin matters here: the worker module comes from the site, not from the app.
+  await page.goto("/", { waitUntil: "commit" });
   const answer: unknown = await page.evaluate(
     async (url) =>
       new Promise((resolve) => {

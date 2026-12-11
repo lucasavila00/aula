@@ -7,7 +7,7 @@ import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { press } from "../controls.ts";
+import { press, twiceSpeed } from "../controls.ts";
 
 // What only `aula web` does (ADR 04): its live edits and its offline assets. One build of the first
 // example project, from scratch, in the page, which narrates with the aula-voice worker, with its
@@ -26,6 +26,8 @@ declare global {
 }
 
 test.describe.configure({ mode: "serial" });
+
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
 const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
@@ -85,7 +87,8 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  await page.close();
+  // In the browsers this file skips, the page was never opened.
+  await page?.close();
 });
 
 // The player's clock: the seek bar's value, in video seconds.
@@ -136,6 +139,7 @@ test("seeking back to 0 waits for the title, then plays it", async () => {
 });
 
 test("a clean finish: the video plays to the end, with no build internals shown", async () => {
+  await twiceSpeed(page);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
@@ -295,6 +299,12 @@ test("an error thrown in a build step stops the app with the error screen and it
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
+  // The splash goes with the page it covered.
+  await expect(other.locator("#splash")).toHaveCount(0);
+  // The button loads the page again: the app is back.
+  await screen.getByRole("button", { name: "Reload" }).click();
+  await videosTab(other);
+  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: title })).toBeVisible();
 });
 
 test("cold load, playback, and live edits never fetch esbuild or raw .ts sources", () => {

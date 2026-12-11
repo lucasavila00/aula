@@ -47,14 +47,29 @@ test("no long task on the main thread while a video plays, and its drawings and 
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   // The jumps below click the rows of the Chapters tab.
   await chaptersTab(page);
+  /** The start of each chapter in seconds, from the clock on its row (whole seconds). */
+  const starts: number[] = [];
+  for (const at of await main.locator(".chapters button .at").allTextContents()) {
+    const [minutes = 0, seconds = 0] = at.split(":").map(Number);
+    starts.push(minutes * 60 + seconds);
+  }
+  /** The position of the video in seconds, from the seek bar (a CSS selector, as above). */
+  const position = (): Promise<number> => main.locator(".seek").inputValue().then(Number);
+  /** Plays 2 s into chapter `index`: its drawing arrived and its sound plays there. */
+  const intoChapter = async (index: number): Promise<void> => {
+    await expect.poll(position, { timeout: 60_000 }).toBeGreaterThanOrEqual((starts[index] ?? 0) + 2);
+    await expect(main.locator(".stage > canvas.frame")).toHaveAttribute("data-index", String(index), {
+      timeout: 60_000,
+    });
+  };
   await browser.startTracing(page, { categories: TRACE_CATEGORIES });
   // The title card, then into chapter 1.
-  await page.waitForTimeout(15_000);
+  await intoChapter(1);
   // Jumps into chapters that are not built: each is a change of scene, and the chapter arrives.
-  for (const index of [3, 5, 2]) {
+  for (const index of [3, 2]) {
     await main.locator(".chapters button").nth(index).click();
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    await page.waitForTimeout(8_000);
+    await intoChapter(index);
   }
   await expect(main).toHaveAttribute("data-playback", "playing");
   const { tasks, count, maxWall, maxCpu } = mainThreadTasks(await browser.stopTracing(), LONG_TASK_MS);

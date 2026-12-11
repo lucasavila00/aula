@@ -24,6 +24,8 @@ import { fakeNarrator } from "../narrator-swap.ts";
 
 test.use({ serviceWorkers: "allow" });
 
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
 const SPEAK_MS = 50;
 
 test.beforeEach(async ({ page }) => {

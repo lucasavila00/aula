@@ -47,8 +47,22 @@ test("a smaller window makes no texture, and a larger one makes the textures tha
   await open(page);
   const first = await made(page);
   await page.setViewportSize({ width: 700, height: 500 });
-  // The worker gets the new size, and paints with smaller levels.
-  await page.waitForTimeout(1000);
+  // The worker gets the new size, and paints with smaller levels: it has the size of the stage
+  // and no texture waits to be made (`data-textures-ready`, view.ts of aula-app).
+  await page.waitForFunction(
+    () => {
+      const canvas = document.querySelector<HTMLCanvasElement>(".stage > canvas.frame");
+      const stage = document.querySelector<HTMLElement>("main .stage");
+      if (!canvas || !stage || canvas.getAttribute("data-textures-ready") !== "true") return false;
+      const rect = stage.getBoundingClientRect();
+      return (
+        canvas.width === Math.round(rect.width * window.devicePixelRatio) &&
+        canvas.height === Math.round(rect.height * window.devicePixelRatio)
+      );
+    },
+    undefined,
+    { polling: "raf" },
+  );
   expect(await made(page)).toBe(first);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await expect.poll(() => made(page), { timeout: 60_000 }).toBeGreaterThan(first);

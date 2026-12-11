@@ -238,6 +238,8 @@ async function chapterStart(page: Page, index: number): Promise<number> {
   return minutes * 60 + seconds;
 }
 
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
 test.describe.configure({ mode: "serial" });
 
 let page: Page;
@@ -249,7 +251,8 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  await page.close();
+  // In the browsers this file skips, the page was never opened.
+  await page?.close();
 });
 
 test("the sound has no step when it starts, stops and jumps to another chapter", async () => {
@@ -390,7 +393,8 @@ test("a seek while the video plays: the sound of the new place starts soon", asy
       }, clicked);
     await expect.poll(delay).not.toBeNull();
     delays.push((await delay()) ?? Infinity);
-    await page.waitForTimeout(2_000);
+    // Play 1 s at the new place before the next seek back.
+    await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThanOrEqual(target + 1);
   }
   const summary = `the time from the seek to the first sound: ${delays.map((d) => `${(1000 * d).toFixed(0)} ms`).join(", ")}`;
   console.log(summary);

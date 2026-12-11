@@ -3,23 +3,11 @@
 # too. Keep this list equal to webkit-shard-1.txt and webkit-shard-2.txt together: a file in
 # one of those lists but not here would run in two shards, and one here but in neither would
 # run in none of the three.
-audio-ready.spec.ts
 audio-render.spec.ts
-clock.spec.ts
-hold.spec.ts
+deep-links.spec.ts
 no-dispose.spec.ts
 on-demand.spec.ts
 pages.spec.ts
 picture-textures.spec.ts
-playback.spec.ts
-player-look.spec.ts
-render-budget.spec.ts
-responsive.spec.ts
 routes.spec.ts
-sampler.spec.ts
-settings-menu.spec.ts
-shared.spec.ts
-smooth.spec.ts
-speed.spec.ts
-voices-site.spec.ts
-voices.spec.ts
+site.spec.ts
