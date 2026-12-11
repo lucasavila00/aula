@@ -4,17 +4,7 @@ The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chap
 
 It needs Node 24. Narration (aula-voice, the voice `aula/aula`) needs only Node. A voice id is `<provider>/<voice>`: `aula/aula` or `phonon/<name>`. `aula export` needs ffmpeg. Refer to [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) for the commands and [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md) for the setup.
 
-The package has no model file.
-The first command that narrates or times a video downloads the narrator's weight file (about 34 MB), made from aula-voice's release [v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13).
-Those commands are `check`, `timeline`, `preview`, `export` and `aula web`.
-The CLI checks its SHA-256 and keeps it in `~/.cache/aula/assets/` (`AULA_CACHE` moves this folder).
-The npm package has no model and no music file.
-`aula web` narrates in the browser and serves that file to its page.
-The [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.13/MODEL_CARD.md) has the license of the model, its sources and its training data, and their attribution.
-
-The package has no music file.
-The music beds come from the release [v0.1.0 of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.1.0): `export`, `aula web` and `aula site` download the 4 stems of a bed (1.7 MB each) and check the SHA-256 of each.
-Music made with Magenta RealTime 2 (Google); the weights of the model are under CC BY 4.0. The aula-ost repository has the licenses and the credit.
+The package has no model file and no music file: the first command that narrates or times a video downloads the narrator's weight file into the asset cache (`~/.cache/aula/assets/`, which `AULA_CACHE` moves), and a video's music bed downloads its stems there too. Refer to [Narration](https://github.com/lucasavila00/aula/blob/main/docs/agents/narration.md#the-release-and-the-download) for the aula-voice release, its model card and the download, and to [The music bed](https://github.com/lucasavila00/aula/blob/main/docs/agents/narration.md#the-music-bed) for the music.
 
 ## Licenses
 

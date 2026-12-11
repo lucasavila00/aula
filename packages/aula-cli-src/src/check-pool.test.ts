@@ -8,8 +8,6 @@
 // It reads aula-voice's files from the asset cache and never downloads (fetch-assets.ts puts them
 // there). The real pool runs the model. `pnpm test` runs it with the narration tests.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +35,7 @@ import type {
   LogCapability,
 } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "./commands.ts";
 import { testPool } from "./fixtures/test-pool.ts";
 
@@ -55,7 +54,7 @@ const noDownload = (url: string): Promise<Response> =>
     ),
   );
 
-const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const files = Capabilities.create<FsCapability>({ fs: testFs });
 
 /** `aula check <folder>` on `pool`, with the narrators of the CLI: its stdout, stderr and result. */
 async function checkOn(
@@ -66,11 +65,7 @@ async function checkOn(
   const out: string[] = [];
   const err: string[] = [];
   const log = Capabilities.create<LogCapability>({
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void err.push(line),
-    },
+    log: collectingLog(out, err),
   });
   const narrators = pooledNarrators(
     Capabilities.extend(

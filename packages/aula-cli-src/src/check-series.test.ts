@@ -1,7 +1,6 @@
 // `aula check` on a folder: its `index.ts` is one video or a series, in the order of `videos`.
 // Drafts are skipped with the shared message unless `--include-drafts`; only-drafts exits 0 (#660).
 // A series prints progress and a short summary on stderr (#677).
-import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +19,7 @@ import type {
   LogCapability,
   SpawnCapability,
 } from "./capabilities.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "./commands.ts";
 import { parseArgs } from "./args.ts";
 import { checkOptions } from "./run.ts";
@@ -47,12 +47,8 @@ async function withCaps<T>(
   const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
     clock: { now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: work, parallelism },
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void err.push(line),
-    },
+    fs: testFs,
+    log: collectingLog(out, err),
     spawn: () => {
       throw new Error("check-series tests do not spawn");
     },

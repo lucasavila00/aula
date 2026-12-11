@@ -1,6 +1,5 @@
 // The kept cue times (#1224): the result of timing each cue is kept in a folder, so the next run of
 // `aula timeline` (and `check`, `preview`) times only the cues that changed.
-import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,35 +7,22 @@ import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import {
-  type AulaVoiceModel,
-  britishPhonemizer,
-  KOKORO_VOCAB,
-  type Narrators,
-  oneNarrator,
-  processRunStorage,
-  runStorageCapabilities,
-  type TextCue,
-  tryTimeAulaVoice,
-} from "@beff/aula-narration";
+import { type Narrators, oneNarrator, type TextCue, tryTimeAulaVoice } from "@beff/aula-narration";
 import { keepingCueTimes, keptCueTimes } from "@beff/aula-narration/node";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "./commands.ts";
 import project from "./fixtures/camera/index.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CHAPTERS = ["camera-push-in", "camera-drift", "camera-breathe", "camera-off"];
 
-/** A fake model: each token lasts one frame. */
-const model: AulaVoiceModel = {
-  speak: (ids) => ({ audio: new Float32Array(ids.length * 300).fill(0.25), durations: ids.map(() => 1) }),
-};
-const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
-const storage = runStorageCapabilities(processRunStorage);
-const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const parts = fakeParts();
+const storage = fakeStorage;
+const files = Capabilities.create<FsCapability>({ fs: testFs });
 
 beforeAll(async () => {
   await loadEngine();
@@ -67,7 +53,7 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
     files,
     Capabilities.create<ClockCapability | LogCapability | NarratorCapability>({
       clock: stillClock,
-      log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
+      log: collectingLog(out, null),
       narrator: narrators(folder, timed),
     }),
   );

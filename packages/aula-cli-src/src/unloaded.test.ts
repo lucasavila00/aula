@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
-import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
+import { speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
 import { diagnosticsOf } from "@beff/aula-video";
 import { Capabilities } from "@beff/diy";
@@ -22,6 +22,7 @@ import type {
   RenderCapability,
 } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { collectingLog, testFs, testPhonemize } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { host, loadVideo } from "./video.ts";
@@ -34,12 +35,8 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void out.push(line),
-    },
+    fs: testFs,
+    log: collectingLog(out),
     // A clock of 17 characters a second, with no word times.
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
@@ -76,8 +73,6 @@ const theme: m.ThemePart = {
   },
 };
 
-const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
-
 const durations = (ids: readonly number[]): number[] => ids.map((token) => (token === 0 ? 20 : 2));
 
 /** A narrator that runs the real `speakAulaVoice` and `timesOfWords` pipeline on a deterministic
@@ -90,14 +85,14 @@ function realPipelineNarrator(timed: string[]): Narrator {
     }),
   };
   return {
-    speak: (words, text) => speakAulaVoice({ model, phonemize }, words, text),
+    speak: (words, text) => speakAulaVoice({ model, phonemize: testPhonemize }, words, text),
     time: async (words, text) => {
       timed.push(words.join(" "));
-      return timingOf(await speakAulaVoice({ model, phonemize }, words, text));
+      return timingOf(await speakAulaVoice({ model, phonemize: testPhonemize }, words, text));
     },
     tryTime: (capabilities, words, text) => {
       timed.push(words.join(" "));
-      return tryTimeAulaVoice(capabilities, { model, phonemize }, words, text);
+      return tryTimeAulaVoice(capabilities, { model, phonemize: testPhonemize }, words, text);
     },
   };
 }
@@ -112,12 +107,8 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   >({
     clock: stillClock,
     env: { variables: {}, temp: work, parallelism: 2 },
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void out.push(line),
-    },
+    fs: testFs,
+    log: collectingLog(out),
     narrator: oneNarrator(realPipelineNarrator(timed)),
     render: {
       pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
@@ -139,13 +130,9 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const timelineTimed: string[] = [];
   const timelineCaps = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: { ...fs, existsSync, statSync, readFileSync },
+    fs: testFs,
     narrator: oneNarrator(realPipelineNarrator(timelineTimed)),
-    log: {
-      out: (line) => void timelineOut.push(line),
-      write: (text) => void timelineOut.push(text),
-      err: (line) => void timelineOut.push(line),
-    },
+    log: collectingLog(timelineOut),
   });
   expect(await timeline(timelineCaps, ROOT, unloaded, ["good"])).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
@@ -159,9 +146,9 @@ test("timeline of the whole video prints the chapter that does not load with its
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: { ...fs, existsSync, statSync, readFileSync },
+    fs: testFs,
     narrator: oneNarrator(realPipelineNarrator([])),
-    log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
+    log: collectingLog(out, null),
   });
   expect(await timeline(capabilities, ROOT, unloaded, [])).toBe(false);
   const text = out.join("");
@@ -220,12 +207,8 @@ test("parallel previews of separate chapters on one project succeed while a thir
     >({
       clock: stillClock,
       env: { variables: {}, temp: work, parallelism: 2 },
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: {
-        out: (line) => void out.push(line),
-        write: (text) => void out.push(text),
-        err: (line) => void out.push(line),
-      },
+      fs: testFs,
+      log: collectingLog(out),
       narrator: oneNarrator(realPipelineNarrator(timed)),
       render: {
         pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
@@ -262,7 +245,7 @@ test("when a module-level error in another chapter stops loading the project, th
     path.join(work, "index.ts"),
     `import good from "./good.ts";\nimport editing from "./editing.ts";\nexport default { chapters: [good, editing] };\n`,
   );
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+  const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
   const h = host(capabilities, work);
 
   const other = await importUserModule(() => loadVideo(capabilities, work, work, ["good-chapter"]));
@@ -298,9 +281,9 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: { ...fs, existsSync, statSync, readFileSync },
+    fs: testFs,
     narrator: oneNarrator(realPipelineNarrator([])),
-    log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
+    log: collectingLog(out, null),
   });
   expect(await timeline(capabilities, ROOT, project, ["silent"])).toBe(false);
   const lines = out.join("").split("\n");

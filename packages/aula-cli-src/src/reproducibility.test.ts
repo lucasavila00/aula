@@ -5,8 +5,6 @@
 // packages/dev-scripts/fetch-assets.ts puts them there. It runs the model. `pnpm test` runs it with
 // the narration tests, after fetch-assets.ts.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import os from "node:os";
 
 import { Capabilities } from "@beff/diy";
@@ -14,6 +12,7 @@ import { assetCache } from "@beff/aula-narration/node";
 import { expect, test } from "vitest";
 
 import type { FsCapability, LogCapability } from "./capabilities.ts";
+import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { createAulaVoice } from "./aula-voice.ts";
 
 const ASSETS = assetCache(process.env, os.homedir());
@@ -23,8 +22,8 @@ const WORDS = SENTENCE.split(" ");
 const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
 
 const capabilities = Capabilities.create<FsCapability | LogCapability>({
-  fs: { ...fs, existsSync, statSync, readFileSync },
-  log: { out: () => undefined, write: () => undefined, err: () => undefined },
+  fs: testFs,
+  log: silentLog,
 });
 
 /** The narrator's `fetch`: a file that is not in the asset cache is an error that names it. The

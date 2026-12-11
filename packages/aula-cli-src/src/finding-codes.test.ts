@@ -1,6 +1,4 @@
 // Every finding of `aula check --json` has a stable `code` (#640 item 4), and the text shows it (#1141).
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
@@ -8,6 +6,7 @@ import { expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "./commands.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
@@ -31,12 +30,8 @@ function findingsOf(result: unknown): readonly { code: unknown; message: unknown
 function capabilities(out: string[]) {
   return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: {
-      out: (line) => void out.push(line),
-      write: (text) => void out.push(text),
-      err: (line) => void out.push(line),
-    },
+    fs: testFs,
+    log: collectingLog(out),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) =>

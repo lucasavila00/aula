@@ -1,7 +1,7 @@
 // The errors of the voice of a run (#934): a voice that is not in the table is `voice-unknown`
 // where it was given, and a file of the voice that cannot be had is `voice-download` at the
 // project's AulaVideo call, with the URL and the HTTP status.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -14,6 +14,7 @@ import { expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { voiceOption } from "./run.ts";
@@ -29,14 +30,13 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 });
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
-  const fsCapability = { ...fs, existsSync, statSync, readFileSync };
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: fsCapability,
-    log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    narrator: narrators(Capabilities.create<FsCapability>({ fs: fsCapability }), {
+    fs: testFs,
+    log: silentLog,
+    narrator: narrators(Capabilities.create<FsCapability>({ fs: testFs }), {
       fetch: (url) => {
         asked.push(url);
         return Promise.resolve(new Response("not here", { status: 404 }));

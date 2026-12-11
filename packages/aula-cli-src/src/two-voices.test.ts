@@ -1,8 +1,6 @@
 // `aula check` with a voice other than aula-voice times two clocks (#1068): the cues of both
 // voices go to the narrator at once, before the check reads either clock. So the pool has the
 // cues of both voices at the same time.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
@@ -12,6 +10,7 @@ import { expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
+import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 
@@ -22,8 +21,8 @@ test("check with another voice gives the cues of both voices before either clock
   const held: { voice: Voice; end: () => void }[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    log: { out: () => undefined, write: () => undefined, err: () => undefined },
+    fs: testFs,
+    log: silentLog,
     narrator: {
       files: () => Promise.resolve({ _tag: "Right", right: undefined }),
       of: (voice) => ({

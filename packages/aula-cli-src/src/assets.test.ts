@@ -5,7 +5,7 @@
 // clips, and the place of each error.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -35,6 +35,7 @@ import { loadIndex, loadVideo as loadNodeProject } from "@beff/aula-video/node";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import type { FsCapability } from "./capabilities.ts";
+import { testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
 import across from "./fixtures/assets/across/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
@@ -46,7 +47,7 @@ import titleLogo from "./fixtures/assets/title-logo/index.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = "packages/aula-cli-src/src/fixtures/assets";
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
 const disk: Host = host(capabilities, ROOT);
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

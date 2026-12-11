@@ -15,7 +15,7 @@
 // test-results/golden-frames/, and CI keeps them. `pnpm golden:update` writes the files again
 // (docs/agents/development.md).
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,12 +29,13 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { render } from "./generated/aula-render.js";
+import { testFs } from "./fixtures/capabilities.ts";
 import { type Bitmap, decodePng, encodePng } from "./png.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("./fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
 
 /** `AULA_GOLDEN=update` writes the files again instead of comparing. */
 const UPDATE = process.env["AULA_GOLDEN"] === "update";

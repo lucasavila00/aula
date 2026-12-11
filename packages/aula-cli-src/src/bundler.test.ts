@@ -1,7 +1,6 @@
 // The Node bundler: `await using` stops esbuild at the end of the scope, also after an error.
 // And `nodeTree`: its `diskPath` is the one of @beff/aula-video/node, so `aula site`/`web`
 // and `aula export` read the same copy of a nested package.
-import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +11,7 @@ import { expect, test } from "vitest";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
 import type { FsCapability } from "./capabilities.ts";
+import { testFs } from "./fixtures/capabilities.ts";
 
 test("a build error in the scope of a bundler stops esbuild", async () => {
   let stops = 0;
@@ -40,7 +40,7 @@ test("a nested package is the copy the host loaded, in the tree and in diskPath"
   await fs.writeFile(path.join(nested, "logo.svg"), "nested");
   await fs.writeFile(path.join(top, "logo.svg"), "top");
   const capabilities = Capabilities.create<FsCapability>({
-    fs: { ...fs, existsSync, statSync, readFileSync },
+    fs: testFs,
   });
   const tree = nodeTree(capabilities, root);
   // The host of Node loaded the package from the nested copy (its `name` records the folder):

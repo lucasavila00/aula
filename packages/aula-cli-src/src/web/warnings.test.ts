@@ -1,7 +1,6 @@
 // A chapter with a slow move: its timing warning appears in `aula check`, and the page markup has
 // no `.warnings` box (#612). Timing warnings are not reported through `aula web`.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -15,6 +14,7 @@ import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
 import { stillClock } from "../fixtures/clock.ts";
+import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { check } from "../commands.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
@@ -87,12 +87,8 @@ describe("aula check timing warnings", () => {
     const checkOut: string[] = [];
     const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
       clock: stillClock,
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: {
-        out: (line) => void checkOut.push(line),
-        write: (text) => void checkOut.push(text),
-        err: (line) => void checkOut.push(line),
-      },
+      fs: testFs,
+      log: collectingLog(checkOut),
       narrator: oneNarrator(fakeClock()),
     });
     expect(await check(capabilities, work, project, [])).toBe(true);

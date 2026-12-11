@@ -2,8 +2,6 @@
 // drawing it on its estimated narration), then of loading the broken project module, as JSON (a
 // list of strings). runner.test.ts runs it under plain Node: Vitest transforms modules, so its stack
 // lines and columns would not be the chapter's.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
@@ -11,6 +9,7 @@ import { Capabilities } from "@beff/diy";
 import { AulaVideo, checkTitle, m, readChapter, renderChapter, say } from "@beff/aula-core";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula-core/text";
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
+import { testFs } from "../capabilities.ts";
 import { host, loadVideo } from "../../video.ts";
 import { diagnosticsOf, printDiagnostics } from "../../problems.ts";
 import { importUserModule, initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
@@ -24,7 +23,7 @@ await loadTex();
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 let printed: string[] = [];
 const capabilities = Capabilities.create<FsCapability | LogCapability>({
-  fs: { ...fs, existsSync, statSync, readFileSync },
+  fs: testFs,
   log: { out: (line) => void printed.push(line), write: () => undefined, err: () => undefined },
 });
 const h = host(capabilities, ROOT);

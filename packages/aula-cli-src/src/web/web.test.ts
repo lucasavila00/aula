@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -25,6 +25,7 @@ import type {
   WeightsCapability,
 } from "../capabilities.ts";
 import { stillClock } from "../fixtures/clock.ts";
+import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../aula-voice.ts";
 import { site } from "../site.ts";
 import { openHost, serve, sitePath } from "./server.ts";
@@ -74,8 +75,8 @@ describe("aula web", () => {
       | WeightsCapability
     >({
       clock: stillClock,
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
+      fs: testFs,
+      log: lineLog(lines, null),
       watch: (folder) => {
         watched.push(folder);
         return { close: () => undefined };
@@ -171,8 +172,8 @@ describe("aula web", () => {
       | WeightsCapability
     >({
       clock: stillClock,
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
+      fs: testFs,
+      log: lineLog(lines, null),
       watch: () => ({ close: () => undefined }),
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
       musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
@@ -237,8 +238,8 @@ describe("aula web", () => {
           return controller.signal;
         },
       },
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: { out: (line) => lines.push(line), write: () => undefined, err: (line) => lines.push(line) },
+      fs: testFs,
+      log: lineLog(lines),
       watch: (_folder, listener) => {
         changed = listener;
         return { close: () => undefined };
@@ -345,8 +346,8 @@ describe("aula web examples", () => {
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
     const base = Capabilities.create<FsCapability | LogCapability>({
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: { out: (line) => lines.push(line), write: () => undefined, err: (line) => lines.push(line) },
+      fs: testFs,
+      log: lineLog(lines),
     });
     const capabilities = Capabilities.extend(
       base,
