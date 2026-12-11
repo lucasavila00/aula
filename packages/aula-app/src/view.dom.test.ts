@@ -657,12 +657,14 @@ test("the view switch: under the title, above the tabs, a link for each view of 
   expect(views()).toEqual([
     { name: "Video", href: "intro/", current: "page" },
     { name: "Article", href: "intro/article/", current: null },
+    { name: "MD", href: "intro/index.md", current: null },
   ]);
-  // A video whose theme turns the article off has no switch.
+  // A video whose theme turns the article off has no switch, and so no MD segment.
   page.pick("rates");
   expect(views()).toEqual([]);
+  // Back on a video with its article, the MD segment is in the nav again.
   page.pick("intro");
-  expect(views().map((view) => view.name)).toEqual(["Video", "Article"]);
+  expect(views().map((view) => view.name)).toEqual(["Video", "Article", "MD"]);
 });
 
 test("the chapter at the position is the current one", () => {
@@ -777,15 +779,16 @@ test("a static view renders the side column from the same parts as the player pa
   expect(
     both((root) => [...(root.querySelector(".title-block")?.children ?? [])].map((child) => child.className)),
   ).toEqual([
-    ["video-title", "views", "markdown"],
-    ["video-title", "views", "markdown"],
+    ["video-title", "views"],
+    ["video-title", "views"],
   ]);
-  // The Markdown link (#1263): the same in the player and in the static view, and not a view.
-  expect(both((root) => root.querySelector(".title-block a.markdown")?.getAttribute("href"))).toEqual([
+  // The MD segment (#1263): inside the switch in the player and in the static view, and not a view.
+  expect(both((root) => root.querySelector(".title-block .views a.markdown")?.textContent)).toEqual(["MD", "MD"]);
+  expect(both((root) => root.querySelector(".title-block .views a.markdown")?.getAttribute("href"))).toEqual([
     "banks/index.md",
     "banks/index.md",
   ]);
-  expect(both((root) => root.querySelector(".title-block a.markdown")?.getAttribute("aria-current"))).toEqual([
+  expect(both((root) => root.querySelector(".title-block .views a.markdown")?.getAttribute("aria-current"))).toEqual([
     null,
     null,
   ]);
@@ -794,8 +797,8 @@ test("a static view renders the side column from the same parts as the player pa
     "3. Banks",
   ]);
   expect(both((root) => [...root.querySelectorAll(".views a")].map((a) => a.getAttribute("href")))).toEqual([
-    ["banks/", "banks/article/"],
-    ["banks/", "banks/article/"],
+    ["banks/", "banks/article/", "banks/index.md"],
+    ["banks/", "banks/article/", "banks/index.md"],
   ]);
   // The chapter rows: the same lead and title; the player adds the times.
   const rows = both((root) =>

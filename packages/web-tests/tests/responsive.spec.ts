@@ -72,12 +72,12 @@ async function sceneShape(page: Page): Promise<void> {
 }
 
 /** Checks the view switch (#1260): under the title, above the tab bar, in the title block and in
- * sight with no scroll; Video and Article, Video open; each link `height` px high or more; no
- * sideways scroll. */
+ * sight with no scroll; Video and Article with a small MD segment (#1263), Video open; each link
+ * `height` px high or more; no sideways scroll. */
 async function viewSwitch(page: Page, height: number): Promise<void> {
   const nav = page.getByRole("navigation", { name: "Views" });
   const links = nav.getByRole("link");
-  await expect(links).toHaveText(["Video", "Article"]);
+  await expect(links).toHaveText(["Video", "Article", "MD"]);
   await expect(links.first()).toHaveAttribute("aria-current", "page");
   const shown = await box(nav);
   const title = await box(page.locator(".video-title"));

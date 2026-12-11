@@ -198,6 +198,7 @@ test(
     ).toEqual([
       ["Video", "start-here/"],
       ["Article", "start-here/article/"],
+      ["MD", "start-here/index.md"],
     ]);
     expect([...page.querySelectorAll(".static-view h2")].map((h) => [h.id, h.textContent])).toEqual([
       ["c1", "1. A dot appears"],
@@ -239,10 +240,10 @@ test(
     expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain(alternate);
     expect(await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8")).toContain(alternate);
     expect(await fs.readFile(path.join(out, "next-steps/index.html"), "utf8")).not.toContain('rel="alternate"');
-    // The Markdown button is in the article page (a static page); the player renders it in the
-    // browser (view.dom.test.ts, pages.spec.ts).
+    // The MD segment is in the switch of the article page (a static page); the player renders it in
+    // the browser (view.dom.test.ts, pages.spec.ts).
     const article = await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8");
-    expect(article).toContain('<a class="markdown" href="start-here/index.md">Markdown</a>');
+    expect(article).toContain('<a class="markdown" href="start-here/index.md">MD</a>');
     expect(contentType("start-here/index.md")).toBe("text/markdown; charset=utf-8");
     expect(contentType("llms.txt")).toBe("text/plain; charset=utf-8");
   },

@@ -968,13 +968,14 @@ test("the splash paints from index.html before any script, and goes when the fir
   await page.unroute("**/*.wasm");
 });
 
-// The Markdown button (#1263): in the title block next to the view switch, 44 px high at 360 px,
-// it opens the Markdown file of the video as text in the browser.
-test("the Markdown button opens the Markdown of the video as text at 360px", async ({ browser }) => {
+// The MD segment (#1263): in the view switch in the title block, 44 px high at 360 px, it opens
+// the Markdown file of the video as text in the browser.
+test("the MD segment of the view switch opens the Markdown of the video as text at 360px", async ({ browser }) => {
   await using other = await newHostedPage(browser);
   await other.setViewportSize({ width: 360, height: 640 });
   await other.goto("/");
-  const markdown = other.locator(".title-block a.markdown");
+  const markdown = other.locator(".title-block .views a.markdown");
+  await expect(markdown).toHaveText("MD");
   await expect(markdown).toBeVisible({ timeout: 60_000 });
   await expect(markdown).toHaveAttribute("href", "from-request-to-video/index.md");
   await expect(markdown).not.toHaveAttribute("aria-current", /./);

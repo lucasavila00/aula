@@ -28,22 +28,24 @@ function links(html: string): { name: string; href: string | null; current: bool
   }));
 }
 
-test("the switch: a link for each view, the open one marked; no switch for one view", () => {
+test("the switch: a link for each view, the open one marked, and the MD segment when the article is on; no switch for one view", () => {
   expect(links(viewSwitch("a&b", ["video", "article"], "video"))).toEqual([
     { name: "Video", href: "a%26b/", current: true },
     { name: "Article", href: "a%26b/article/", current: false },
+    { name: "MD", href: "a%26b/index.md", current: false },
   ]);
   expect(links(viewSwitch("a", ["video", "article"], "article"))).toEqual([
     { name: "Video", href: "a/", current: false },
     { name: "Article", href: "a/article/", current: true },
+    { name: "MD", href: "a/index.md", current: false },
   ]);
   expect(viewSwitch("a", ["video"], "video")).toBe("");
 });
 
-test("the Markdown link: a plain link to index.md when the article is on, nothing when it is off; it is not a view", () => {
+test("the MD segment: a plain link to index.md when the article is on, nothing when it is off; it is not a view", () => {
   expect(markdownHref("start-here")).toBe("start-here/index.md");
   expect(markdownLink("start-here", ["video", "article"])).toBe(
-    '<a class="markdown" href="start-here/index.md">Markdown</a>',
+    '<a class="markdown" href="start-here/index.md">MD</a>',
   );
   expect(markdownLink("start-here", ["video"])).toBe("");
   expect(VIEWS.map((view) => view.name)).toEqual(["video", "article"]);
