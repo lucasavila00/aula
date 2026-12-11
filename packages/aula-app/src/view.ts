@@ -861,7 +861,7 @@ export class Page implements View {
   }
 
   /** Shows or hides the caption line from the latest text and the captions of the UI state. With
-   * the Spoken word setting on (#1198), the line is a span for each word of the current block of the
+   * the Highlight spoken word setting on (#1198), the line is a span for each word of the current block of the
    * transcript, and the word at the position is marked, as in the transcript. */
   private paintCaption(): void {
     const text = setting(this.ui.state, "captions").on ? (this.captionText ?? "") : "";

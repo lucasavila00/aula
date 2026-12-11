@@ -21,7 +21,8 @@
 //
 // The settings menu is made from the tables of settings.ts (#1268): a row of MENU_ROWS is one row
 // of a panel (or the dialog of the voices), and the groups of MENU_OPTIONS are the radio items of
-// its submenu. A new speed, or a new size of the captions, is one edit in that file.
+// its submenu. A new speed, or a new size of the captions, is one edit in that file. Each submenu
+// starts with the note of its row (#1266), after its Back row.
 
 import { playlistHtml, titleBlockHtml } from "@beff/aula-video";
 
@@ -50,11 +51,13 @@ const rowsIn = (panel: "main" | "advanced"): Row[] =>
     .filter((row) => MENU_ROWS[row].panel === panel);
 
 /** The row of the settings `row`: its label, and the submenu (or, for the narrator, the dialog)
- * that it opens. */
+ * that it opens. A row with a submenu describes itself with the note of that submenu (#1266). */
 const row = (id: Row): string => {
-  const { label } = MENU_ROWS[id];
+  const entry = MENU_ROWS[id];
+  const { label } = entry;
   const dialog = id === "narrator";
-  return `<button type="button" role="menuitem" aria-haspopup="${dialog ? "dialog" : "menu"}" tabindex="-1" data-open="${id}" data-item="${id}"${dialog ? " hidden" : ""}>
+  const described = "note" in entry ? ` aria-describedby="settings-note-${id}"` : "";
+  return `<button type="button" role="menuitem" aria-haspopup="${dialog ? "dialog" : "menu"}" tabindex="-1" data-open="${id}" data-item="${id}"${described}${dialog ? " hidden" : ""}>
                   <span class="name">${label}</span><span class="value"></span>${CHEVRON}
                 </button>`;
 };
@@ -63,7 +66,17 @@ const row = (id: Row): string => {
 const back = (id: Row): string =>
   `<button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:${id}" aria-label="Back: ${MENU_ROWS[id].label}">${CHEVRON_BACK}${MENU_ROWS[id].label}</button>`;
 
-/** The "Use the video's value" row of the submenu `id`: render.ts writes its text. */
+/** The note at the top of the submenu `id` (#1266): what the setting does. It is not a menu item,
+ * so Up and Down skip it; `aria-hidden` keeps it out of the menu's children, and the row that
+ * opens the submenu and the menu itself read it through `aria-describedby`. */
+const note = (id: Row): string => {
+  const entry = MENU_ROWS[id];
+  return "note" in entry
+    ? `<p class="settings-note" id="settings-note-${id}" aria-hidden="true">${entry.note}</p>`
+    : "";
+};
+
+/** The reset ("Auto: …") row of the submenu `id`: render.ts writes its text. */
 const reset = (id: Row): string =>
   `<button type="button" role="menuitem" tabindex="-1" data-item="reset:${id}"></button>`;
 
@@ -79,11 +92,12 @@ const group = (options: MenuGroup<unknown>, heading: boolean): string =>
                     .join("\n                  ")}
                 </div>`;
 
-/** The submenu of the row `id`: Back, the reset, and its groups of options. */
+/** The submenu of the row `id`: Back, its note, the reset, and its groups of options. */
 const optionsPanel = (id: OptionsRow): string => {
   const groups = MENU_OPTIONS[id];
   return `<div class="panel" data-panel="${id}" hidden>
                 ${back(id)}
+                ${note(id)}
                 ${reset(id)}
                 ${groups.map((options) => group(options, groups.length > 1)).join("\n                ")}
               </div>`;
@@ -92,6 +106,7 @@ const optionsPanel = (id: OptionsRow): string => {
 /** The submenu of the pauses: a field for each pause, in seconds. */
 const pausesPanel = `<div class="panel" data-panel="pauses" hidden>
                 ${back("pauses")}
+                ${note("pauses")}
                 ${reset("pauses")}
                 <div role="group" aria-label="${MENU_ROWS.pauses.label}">
                   <label class="field"><span class="name">Between paragraphs (s)</span><input type="number" tabindex="-1" data-item="pause:paragraph" min="0" step="0.1" /></label>
@@ -102,6 +117,7 @@ const pausesPanel = `<div class="panel" data-panel="pauses" hidden>
 /** The submenu of the music: the level, the duck of each instrument and the times of the duck. */
 const mixPanel = `<div class="panel" data-panel="mix" hidden>
                 ${back("mix")}
+                ${note("mix")}
                 ${reset("mix")}
                 <div role="group" aria-label="Level">
                   <label class="field"><span class="name">Level (dB)</span><input type="number" tabindex="-1" data-item="mix:level" step="0.1" /></label>
@@ -137,6 +153,7 @@ const MENU = `<div class="settings-menu" id="settings-menu" role="menu" aria-lab
               </div>
               <div class="panel" data-panel="advanced" hidden>
                 ${back("advanced")}
+                ${note("advanced")}
                 ${rowsIn("advanced").map(row).join("\n                ")}
               </div>
               ${Object.keys(MENU_OPTIONS).filter(isOptionsRow).map(optionsPanel).join("\n              ")}

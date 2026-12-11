@@ -1164,6 +1164,17 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
+  /* The note at the top of a submenu (#1266): what the setting does. It wraps to the width of
+   * the rows, so on a wide menu it does not make the menu wider than its rows. */
+  .settings-note {
+    box-sizing: border-box;
+    width: 0;
+    min-width: 100%;
+    margin: 0;
+    padding: 0 var(--aula-space-4);
+    color: var(--aula-fg-2);
+    font-size: 12px;
+  }
   .controls .settings-menu button {
     position: relative;
     display: flex;

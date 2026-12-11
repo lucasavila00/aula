@@ -423,7 +423,7 @@ const pick = (id: string): void => document.querySelector<HTMLElement>(`[data-it
 /** A moment at `now` of a video of 70 s whose caption is the second block. */
 const secondBlockAt = (now: number): Moment => moment({ now, duration: 70, caption: BLOCKS[1]?.text ?? null });
 
-test("the captions on the video: plain text by default; with the Spoken word setting on, a span for each word, and the word at the position marked", () => {
+test("the captions on the video: plain text by default; with the Highlight spoken word setting on, a span for each word, and the word at the position marked", () => {
   page.transcript(TRANSCRIPT);
   const line = page.captionLine;
   const at = secondBlockAt;

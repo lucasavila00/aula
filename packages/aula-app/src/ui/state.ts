@@ -156,7 +156,7 @@ type PositionId = `position:${CaptionPosition}`;
 /** An item of the Caption colours submenu that sets the colours of the captions (#1159). */
 type ColorsId = `colors:${CaptionColors}`;
 
-/** An item of the Spoken word submenu that sets the mark of the spoken word in the captions. */
+/** An item of the Highlight spoken word submenu that sets the mark of the spoken word in the captions. */
 type WordsId = "words:off" | "words:on";
 
 /** An item of the Appearance submenu that sets the mode of the page (#1214). */
@@ -165,7 +165,8 @@ type ModeId = `mode:${Mode}`;
 /** An item of the Speed submenu that sets the speed. */
 type SpeedId = `speed:${Speed}`;
 
-/** The item of a submenu that sets its setting to the video's value: "Use the video's value". */
+/** The item of a submenu that sets its setting to Auto: "Auto: the video's value" (for the mode,
+ * "Auto: the browser's mode"). */
 export type ResetId = `reset:${SettingRow}`;
 
 /** A number field of the Pauses or the Music submenu (#1115): an input in the markup. */
@@ -737,8 +738,8 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
 }
 
 /** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices and the
- * Info row the Info dialog (the menu closes), the other rows open their submenus, "Back" goes back to the panel of its row, "Use the
- * video's value" sets the setting of its submenu to the video's value, and the other items of a
+ * Info row the Info dialog (the menu closes), the other rows open their submenus, "Back" goes back to the panel of its row, the
+ * "Auto: …" item sets the setting of its submenu to the video's value, and the other items of a
  * submenu set the captions or the speed. A click in a number field changes nothing: its change
  * does (`field change`). */
 function menuClick(state: UiState, item: ItemId): Step {

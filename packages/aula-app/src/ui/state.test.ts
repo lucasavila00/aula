@@ -203,7 +203,7 @@ test("the button and 'Show' of the menu are one setting: each changes what the o
   expect(on.effects).toEqual([KEEP, KEEP]);
 });
 
-test("the Spoken word submenu: On and Off are the viewer's value, and 'Use the video's value' the video's; each is kept", () => {
+test("the Highlight spoken word submenu: On and Off are the viewer's value, and 'Auto: the video's value' the video's; each is kept", () => {
   const keep = [{ kind: "keep", setting: "captionWords" }];
   const on = after(start(), { type: "menu click", item: "words" }, { type: "menu click", item: "words:on" });
   expect(on.state.settings.captionWords).toEqual(viewer(true));
@@ -478,7 +478,7 @@ test("each setting with no kept key is the video's value: the captions of the th
   });
 });
 
-test("'Use the video's value' of the Captions and the Speed submenus sets the video's value, and keeps it (its key goes)", () => {
+test("'Auto: the video's value' of the Captions and the Speed submenus sets the video's value, and keeps it (its key goes)", () => {
   const theme: VideoTheme = {
     narrator: "aula/aula",
     captions: { on: false, size: "small", position: "bottom", colors: "white-on-dark" },
