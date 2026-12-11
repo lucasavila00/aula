@@ -9,7 +9,9 @@ import { fakeNarrator } from "../narrator-swap.ts";
 //
 // The test plays a chapter of a real video of the Pages build, with captions on. On each animation
 // frame it reads the markup of the player and takes the DOM changes (a MutationObserver) since the
-// frame before. A frame where the markup is the same must have no DOM change. The seek bar moves
+// frame before. A frame where the markup is the same must have no DOM change, and a frame with a
+// change must be one where something that shows changed in that frame: the time or caption text,
+// the current word of the transcript (or chapter), or the seek bar by a pixel. The seek bar moves
 // with a transform only: its input gets no style. In Chromium, the layouts and the style
 // recalculations of the page are counted too (the DevTools protocol): about one layout for each
 // change of the time text or of the caption, and no layout on the other frames.
@@ -34,6 +36,8 @@ interface Frames {
   changed: number;
   /** The frames with a DOM change but the same markup: writes that change nothing that shows. */
   idleWrites: string[];
+  /** The frames with a DOM change where no text, current word or seek bar pixel changed. */
+  unexplainedWrites: string[];
   /** The changes of the time text and of the caption. */
   texts: number;
   /** The style writes of the seek bar's input, by the style before each. */
@@ -104,31 +108,65 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     });
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const shown = (selector: string): string => document.querySelector(selector)?.textContent ?? "";
-    const result: Frames = { frames: 0, changed: 0, idleWrites: [], texts: 0, seekWrites: [] };
+    const result: Frames = { frames: 0, changed: 0, idleWrites: [], unexplainedWrites: [], texts: 0, seekWrites: [] };
     let markup = root.outerHTML;
     let texts = `${shown(".time")}\n${shown(".caption")}`;
+    // The seek bar shows the playhead to the nearest device pixel (view.ts paintBar): the played
+    // part's scaleX is that pixel step over the bar's pixels. A frame explains a bar write only
+    // when the step changes, not when any transform changes.
+    const played = root.querySelector<HTMLElement>(".played");
+    const bar = root.querySelector(".bar");
+    const pixels = Math.round((bar?.clientWidth ?? seek.clientWidth) * (window.devicePixelRatio || 1));
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+    const barStep = (): number => {
+      const scale = Number.parseFloat(/scaleX\(([\d.]+)\)/.exec(played?.style.transform ?? "")?.[1] ?? "0");
+      return pixels > 0 ? Math.round(scale * pixels) : scale;
+    };
+    // What shows as current: the chapter button, the transcript block and its word (view.ts).
+    // By the element's place in the list of the page's aria-current elements, so two equal words
+    // in a row still differ.
+    const currentAll = [...root.querySelectorAll("[aria-current]")];
+    const currentIds = new Map(currentAll.map((element, index) => [element, index] as const));
+    let currentNext = currentAll.length;
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+    const current = (): string =>
+      [...root.querySelectorAll('[aria-current="true"]')]
+        .map((element) => {
+          // A word span has no aria-current until it is current: it joins the map when it first is.
+          if (!currentIds.has(element)) currentIds.set(element, currentNext++);
+          return currentIds.get(element);
+        })
+        .join(",");
+    let step = barStep();
+    let markers = current();
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+    const describe = (records: MutationRecord[]): string =>
+      records
+        .map(
+          (r) =>
+            `${r.type} ${r.attributeName ?? ""} on ${r.target instanceof Element ? r.target.className : r.target.nodeName}`,
+        )
+        .join(", ");
     // Takes the changes since the last call.
     const take = (): void => {
       const records = [...pending, ...observer.takeRecords()];
       pending = [];
       const now = root.outerHTML;
       const nowTexts = `${shown(".time")}\n${shown(".caption")}`;
+      const nowStep = barStep();
+      const nowMarkers = current();
       if (records.length > 0) result.changed++;
-      if (records.length > 0 && now === markup)
-        result.idleWrites.push(
-          records
-            .map(
-              (r) =>
-                `${r.type} ${r.attributeName ?? ""} on ${r.target instanceof Element ? r.target.className : r.target.nodeName}`,
-            )
-            .join(", "),
-        );
+      if (records.length > 0 && now === markup) result.idleWrites.push(describe(records));
+      if (records.length > 0 && nowTexts === texts && nowStep === step && nowMarkers === markers && now !== markup)
+        result.unexplainedWrites.push(describe(records));
       for (const record of records) {
         if (record.target === seek && record.attributeName === "style") result.seekWrites.push(record.oldValue ?? "");
       }
       if (nowTexts !== texts) result.texts++;
       markup = now;
       texts = nowTexts;
+      step = nowStep;
+      markers = nowMarkers;
     };
     let request = 0;
     const frame = (): void => {
@@ -152,7 +190,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   const count = (name: string): number => (after[name] ?? 0) - (before[name] ?? 0);
   const layouts = count("LayoutCount");
   const styles = count("RecalcStyleCount");
-  const line = `${String(frames.frames)} frames, ${String(frames.changed)} with a DOM change, ${String(frames.texts)} changes of the time or the caption${cdp ? `, ${String(layouts)} layouts, ${String(styles)} style recalculations` : ""}.`;
+  const line = `${String(frames.frames)} frames, ${String(frames.changed)} with a DOM change, ${String(frames.unexplainedWrites.length)} with no change that shows, ${String(frames.texts)} changes of the time or the caption${cdp ? `, ${String(layouts)} layouts, ${String(styles)} style recalculations` : ""}.`;
   console.log(line);
   test.info().annotations.push({ type: "DOM writes", description: line });
 
@@ -164,8 +202,14 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   // The seek bar's input gets no style while it plays (before #837 the page wrote a gradient as
   // its background on each frame): the bar moves with a transform on its own elements.
   expect(frames.seekWrites).toEqual([]);
-  // Most frames touch nothing: the time changes once a second, the bar by a pixel now and then.
-  expect(frames.changed).toBeLessThan(frames.frames / 4);
+  // No write on a frame where nothing that shows changed in that frame. The old form of this
+  // check, changed frames under a quarter of all frames, counted writes per second against
+  // frames per second: the time text changes once a second and the bar by a pixel whenever the
+  // playhead crosses one, in video time, so the same page wrote about 40 changed frames in the
+  // window on a fast machine (188 frames) and on a slow one (133 frames in CI, 76 on one shared
+  // CPU), and the ratio failed only where the browser was slow. Whether a frame's change is
+  // explained does not depend on how many frames the browser drew.
+  expect(frames.unexplainedWrites).toEqual([]);
   if (cdp) {
     // About one layout for each change of a text: no layout on the other frames. Before #837 the
     // page did a layout on each frame.

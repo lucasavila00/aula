@@ -474,12 +474,18 @@ test("the time from a click on another video to its sound", async () => {
 });
 
 test("one click plays a video while it narrates, stops where the narration is late, and goes on when the speech comes", async () => {
+  // The wait for the build before this test is a full build, the one the first test of this file
+  // waits 3 minutes for. On a slow CI browser that build took more than the general limit of
+  // this file (60 s), so the test failed at the wait, still building, before it could click. Its
+  // limit covers that wait and the polls after it, as the other tests that wait for a build set
+  // theirs (golden.spec.ts, clock.spec.ts).
+  test.setTimeout(4 * 60_000);
   const main = page.locator("main");
   // The build of the video before this test may still ask for speech after the click: a build
   // cannot stop in the middle of a chapter. That speech would take the place of a cue of this
   // video in the allowance, and in a slow browser the video then never starts. So the click comes
   // when that build is done.
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   // A slow narrator: it speaks the first 3 cues, and holds the next one until the test releases it.
   allowance = { left: 3, ...holding() };
   await videosTab(page);
