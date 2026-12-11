@@ -1,5 +1,22 @@
 # @beff/aula
 
+## 0.25.0
+
+### Minor Changes
+
+- c5ca8f6: There is no `<video>/article.json` anymore (#1283). `aula site` writes no data file of an article and `aula web` serves none: the article route reads the title, the chapter headings, the paragraphs and the theme from the loaded video, as the player does, and the loading splash stays until the video loads. A link to a section of the article (`#c<n>p<m>`) still scrolls there, also opened cold. `<video>/index.md` stays, with the same text as Markdown.
+- 4a061b2: The web app paints the article stills (#1281). The build worker draws each chapter on the estimated clock of its script, and the render worker paints its stills. Each still is kept in RAM, so it is painted one time. `aula site` writes no picture files for the stills now.
+- 4a061b2: The web app of `aula web` and `aula site` is one app (#1281). A move between the videos and their views (the player, the article) changes the URL and does not load the page again, so the engine and the narrator start one time. The URLs do not change: `<video>/` and `<video>/article/`, with `#c<n>` and `#c<n>p<m>` for a section of the article. A link opened cold works on any static host, with no rewrite rule: `aula site` writes the same app page at each path, and the data of each article in `<video>/article.json`. The article now needs JavaScript. It shows before the engine is ready.
+
+  On a phone, a tablet or a short landscape window, the chapter list of the article is a part of the page: a wheel or a swipe over it scrolls the page.
+
+- f3b7f26: A slides page for each video (#1262): `<video>/slides/`, with one slide for the title, one for each chapter and one for each paragraph — its last frame, with its text and a shadow in the same frame, painted live in the browser by the video renderer. A theme field `page.slides` (on by default) turns it off, with no Slides entry in the view switch. With it on, `aula check` gives `slide-empty` for a paragraph whose last frame has no picture.
+
+### Patch Changes
+
+- 4ca4a22: The MD link of the view switch (and the Markdown alternate link in the head of each page) pointed at `<video>/index.md` from the site root, so from a page below the root it landed on a doubled path (`<video>/article/<video>/index.md`) and 404ed on a deployed site. Each href is now built from the site root of its context — absolute from the router's basepath in the app, like the Video and Article links, and relative to its page (or absolute from `--base`) in the static head — so it resolves to `<video>/index.md` from the list, the player and the article alike.
+- 889e7af: The stills of an article no longer show the docked heading (the chapter title and its number): each still is the picture of its paragraph alone (#1284). The player and the exported video keep the docked heading.
+
 ## 0.24.0
 
 ### Minor Changes
