@@ -305,6 +305,17 @@ test("a plain string title or heading is an error at the line of its call, with 
   ]);
 });
 
+test("a title reading the narrator cannot read fails the narration script, not spoken as written", () => {
+  const project = AulaVideo({
+    id: "video",
+    music: false,
+    // A say of more than 4,300 digits is one misaki cannot read.
+    title: say`The ${pronounce("lead", { say: "9".repeat(4301) })} story`,
+    chapters: [],
+  });
+  expect(diagnosticOfCall(() => narrationScript(project, [])).code).toBe("misaki-read-error");
+});
+
 /** The diagnostic of the error that `run` throws. It is at the end of the file, so the lines
  * that the tests above name do not move. */
 function diagnosticOfCall(run: () => unknown) {

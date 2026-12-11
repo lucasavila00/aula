@@ -1028,7 +1028,7 @@ impl Guest for Component {
         texts: Vec<bindings::aula::engine::types::ChapterText>,
         paragraph_pause: f64,
         sentence_pause: f64,
-    ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
+    ) -> Result<Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>>, Diagnostic> {
         let pauses = aula_video::narration::Pauses {
             paragraphs: paragraph_pause,
             sentences: sentence_pause,
