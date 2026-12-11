@@ -1,13 +1,13 @@
 # Review
 
-The aula method has two reviews: the text review (step 2 of [METHOD.md](METHOD.md)), before any animation code, and the picture review (step 6), on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
+The aula method has two reviews, and each one is the check of an asset (refer to [The assets](METHOD.md#the-assets)). The text review is the check of the script and the storyboard, on the finished text, before any animation code. The picture review is the check of the animation of one chapter, on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
 
 ## The reviewer
 
-- The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
+- The reviewer reads in a context that did not make the asset. An agent that made an asset reads what it meant, not what is there (refer to [When a new agent pays off](METHOD.md#when-a-new-agent-pays-off)).
 - The reviewer edits nothing. It reads, and it gives a verdict.
 - The reviewer does not open the chapter modules: the text and the pictures must work as the commands print them.
-- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. In a later round, it also gives the earlier findings. It does not tell the reviewer what to find. Refer to [Briefs](METHOD.md#briefs).
+- The reviewer reads only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. When the check runs again after a fix, it also reads the earlier findings. Its brief does not tell it what to find.
 - The rules that RULES.md tags [check] and [core] are the work of aula: `aula timeline` prints each of their findings under its row. These rules passed when the count line has no warnings. The reviewer does not check them again.
 
 ## Blocking and polish
@@ -19,7 +19,7 @@ A **blocking** finding stops the video until it is fixed:
 - key content that a viewer cannot read;
 - an item that the project skill adds as blocking.
 
-A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other agent looks for polish findings. The animator fixes them in step 7, with the blocking findings, when the effort level has it (refer to [Effort](METHOD.md#effort)). The warnings of `aula check` and `aula preview` are not polish findings: the writer and the animator fix them in their own steps (refer to [The warnings](METHOD.md#the-warnings)).
+A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other check looks for polish findings. They are fixed with the blocking findings, unless the effort level is `fast` (refer to [Effort](METHOD.md#effort)). The warnings of `aula check` and `aula preview` are not polish findings: the agent that makes the script or the animation fixes them (refer to [The warnings](METHOD.md#the-warnings)).
 
 A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking.
 
@@ -38,7 +38,7 @@ A finding that is a matter of taste, with no rule, is not a finding.
 
 ## The text review
 
-Read the output of `aula timeline <video>` and the sources. In a later round, the coordinator names the paragraphs that changed. Review only the changed paragraphs, and say for each earlier finding if it is fixed. A new finding on a paragraph that did not change does not block: report it as a note.
+The check of the script and the storyboard. Read the output of `aula timeline <video>` and the sources. When the check runs again after a fix, or after a small change (refer to [Rewrites](METHOD.md#rewrites)), the brief names the paragraphs that changed. Review only the changed paragraphs, and say for each earlier finding if it is fixed. A new finding on a paragraph that did not change does not block: report it as a note.
 
 1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)?
 2. **Read each paragraph aloud,** at the pace of the narrator, one time. The listener hears it one time too (Scripts 5, 8 and 14). Mark:
@@ -63,17 +63,16 @@ Read the output of `aula timeline <video>` and the sources. In a later round, th
    5. Is a note a slide (Storyboards 3, Pictures 10)?
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
    7. Does the `camera` of the chapter fit its metaphor (Storyboards 8)? `aula timeline` gives it in the `Camera:` line of the chapter. One mode on every chapter of the video is a finding. Do not choose `"off"` because the content is near the edges: move the content into the safe area (Pictures 11).
-4. **The video:** Does the video module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The coordinator gives the `music` line of the video module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
+4. **The video:** Does the video module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The brief gives the `music` line of the video module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
 5. **Verdict:** `PASS`, or the list of findings.
 
 ## The picture review
 
-Review one chapter as soon as its animator finishes. Read the folder of `aula preview <video> <folder> <chapter>`. Each chapter folder has the stills (`stills/`, named by the line of each move), the frames every 0.5 seconds (`motion/t*.png`), and the contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`). Open each contact sheet with your image tool (in Claude Code: `Read` on the PNG). Open a single still or motion frame at full size when a sheet is too small to read. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview).
+The check of the animation of one chapter. Review the chapter as soon as its animation is finished. Read the folder of `aula preview <video> <folder> <chapter>`. Each chapter folder has the stills (`stills/`, named by the line of each move), the frames every 0.5 seconds (`motion/t*.png`), and the contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`). Open each contact sheet with your image tool (in Claude Code: `Read` on the PNG). Open a single still or motion frame at full size when a sheet is too small to read. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview).
 
-1. **The sheets first.** Open each contact sheet of each chapter before you run `aula timeline <video> <chapter>` and read the words of each move. Write, for each chapter, what it shows in three sentences or fewer: the sound-off test (Storyboards 4). These sentences are part of the result. The report has one line for each sheet that you opened: the file and what it shows, or the defect that you found on it. A report with no such line is not a pass.
-2. **Compare.** Run `aula timeline <video> <chapter>` (the line, second, words and note of each move, and the findings under it) and read RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)? Is the content inside the blue dashed line of the safe area, and clear of the docked heading (Pictures 11)? On the motion sheets, does the camera mode fit the picture (Storyboards 8)? A wrong mode is polish: give the change of the `camera`.
+1. **The sheets first.** Open each contact sheet of each chapter before you run `aula timeline <video> <chapter>` and read the words of each move. Write, for each chapter, what it shows in three sentences or fewer: the sound-off test (Storyboards 4). These sentences are part of the result.
+2. **Compare.** Run `aula timeline <video> <chapter>` (the line, second, words and note of each move, and the findings under it) and read RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)? Is the content inside the blue dashed line of the safe area, and clear of the docked heading (Pictures 11)? On the motion sheets, does the camera mode fit the picture (Storyboards 8)? A wrong mode is polish: give the change of the `camera`. Does each recurring object, symbol and colour keep the look and the meaning that the `storyboard` header gives it (Storyboards 5)? The header makes the chapters agree, so no review of the whole video follows.
 3. **Verdict:** `PASS` (no blocking finding) or `FAIL`, with the sound-off sentences and the findings, each blocking or polish.
 
-In a later round, review the full chapter again, because a fix can break another move, write the sound-off sentences again, and say for each earlier finding if it is fixed.
+When the check runs again after a fix, review the full chapter again, because a fix can break another move, write the sound-off sentences again, and say for each earlier finding if it is fixed.
 
-**The whole video.** When each chapter ended its review, and the effort level has a review of the whole video (refer to [Effort](METHOD.md#effort)), one new reviewer opens the contact sheets of the last preview folder of each chapter, and checks only what crosses chapters: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again. Its report has one line for each sheet that it opened: the file and the recurring objects that it shows.

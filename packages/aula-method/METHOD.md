@@ -1,6 +1,6 @@
-# The aula method: the shared steps
+# The aula method
 
-The four skills of `@beff/aula-method` use this file. [aula-video-research](skills/aula-video-research/SKILL.md) finds and saves the sources for a video. [aula-video-new](skills/aula-video-new/SKILL.md) makes a new video. [aula-video-edit](skills/aula-video-edit/SKILL.md) makes the changes that the person asks for in a video that exists. [aula-video-polish](skills/aula-video-polish/SKILL.md) raises the quality of a video that exists, with no specific request. Each skill gives its step 0 and the order of the steps. This file gives the words, the roles, the effort levels, the commands, steps 1 to 9, the briefs, the loop limits and the rewrites. [RULES.md](RULES.md) has the rules for scripts, storyboards and pictures. [REVIEW.md](REVIEW.md) has the review rubric.
+The two skills of `@beff/aula-method` use this file. [aula-video-research](skills/aula-video-research/SKILL.md) finds and saves the sources for a video. [aula-video](skills/aula-video/SKILL.md) makes a video, or changes a video that exists. This file gives the words, the assets of a video and the check of each one, the commands, the effort levels, when a new agent pays off, the rewrites, and how a project adds to the skills. [RULES.md](RULES.md) has the rules for scripts, storyboards and pictures. [REVIEW.md](REVIEW.md) has the text review and the picture review.
 
 The skills keep no state. `aula check` tells where a video is.
 
@@ -18,37 +18,132 @@ The docs give the full format: [Chapters](https://github.com/lucasavila00/aula/b
 - **Pronunciation**: write each word as the screen and the code show it. A word that the narrator reads badly goes in the video lexicon (`theme.narration.lexicon`) or in a `pronounce` (Scripts 12).
 - **Imports**: a chapter module imports `m`, `AulaChapter`, `say`, `show` and, when it needs it, `pronounce` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `AulaVideo` from `@beff/aula`, and `theme` and `lexicon` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
-- **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
+- **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an agent adds functions. When a later fix uses an earlier finding, find the row by its quoted text, not by its old line.
 - **Clock**: the word times. `check`, `timeline` and `preview` time the moves on the narrator's clock, with no audio. `aula web` and `aula export` narrate. The narrator (aula-voice) gives the same times on both.
 
-## Roles
+## The assets
 
-- The **coordinator** starts the other agents, each with a [brief](#briefs), runs the commands of steps 0 and 9, and runs the gates.
-- The **writer** writes the texts: the video module, and in each chapter the `heading`, the `metaphor`, the `camera` and the rows, with no functions.
-- An **animator** writes the function of each `show` of a chapter, and applies the picture findings of that chapter (steps 5 and 7).
-- A **reviewer** is a new agent in each round, and edits nothing. Refer to [The reviewer](REVIEW.md#the-reviewer).
+A video is a chain of four assets. Each one is made from the one before it:
 
-**Who does what.** The coordinator decides how to give the work to agents. The rule is the context: an agent that animates a chapter must hold in its context the chapter module, the `aula timeline` output of the chapter and each contact sheet that it opens (refer to [What costs context](#what-costs-context)). When the chapters do not fit in one context, give each chapter its own animator. Chapters in parallel also save time. The coordinator can also take the writer and animator roles, and a project can join or split roles. It does not wait for a group of agents: each chapter goes to its next step when its agent finishes, and the coordinator acts on each report before other work.
+| Asset | What it is | Where it is |
+| --- | --- | --- |
+| Sources | the extracts that the facts come from | `notes/<video>/`, or the place that the project skill gives |
+| Script | the chapters, the paragraphs and the spoken words | each `paragraph` (`mechanism`, `sources`) and each `say` row |
+| Storyboard | the visual idea: the recurring objects, the metaphor of each chapter, what each move shows | the `storyboard` header, each `metaphor` and `camera`, the note and the timing of each `show` |
+| Animation | the code that draws each move | the function of each `show`, and the kit functions of the recurring objects |
 
-The rule of the reviewer does not change: one new reviewer for each chapter, because it has no memory of the work and has room for each sheet of its chapter. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
+A fifth asset is outside the chain: **the look** (the theme, the voice, the music and the title, in the video module). No other asset is made from it, and it is made from none.
+
+```mermaid
+flowchart LR
+    S[Sources] --> SC[Script] --> SB[Storyboard] --> A[Animation] --> W((Watch))
+    L[Look] --> W
+```
+
+This order matters: an asset is made from the asset before it, and it is checked before the next one is built on it. A defect that a check finds late deletes each asset that was built on it. Inside an asset, the order of the work is free.
+
+### The cost of rework
+
+When a person rejects an asset, that asset and each asset after it in the chain are made again, because they were made from the rejected one. Each asset before it stays as it is: the person did not reject it.
+
+| The person rejects | Made again | Kept | Cost |
+| --- | --- | --- | --- |
+| Some rows ("the date is wrong", "that arrow points the wrong way", "it says G-B") | those rows, with the checks of [Rewrites](#rewrites) | everything else | lowest |
+| The look ("a darker background", "a male voice") | the video module | everything else | low: the pictures are drawn again, and nothing is written again |
+| The animation, and the notes are fine ("keep the plan, the moves are ugly") | animation | sources, script, storyboard | medium: the picture review of each chapter is most of the time of a video |
+| The pictures ("the pictures are bad", "redo the animation from scratch") | storyboard and animation | sources, script | medium, plus the text review of the new notes |
+| The script ("the facts are right, but it explains nothing") | script, storyboard and animation | sources | high |
+| The research ("it missed the main paper") | everything | nothing | highest |
+
+The cost column is a ranking, not a measure. Each row makes again more than the row above it. The size of the part multiplies it: some rows < a paragraph < a chapter < the video. A picture change also reaches past its paragraph: the later paragraphs of the chapter start from the picture that it leaves, so they are drawn and checked again too.
+
+The right response is the latest asset that is wrong, in the smallest part that holds the problem. Too far back wastes work and loses what the person liked: a new script for a bad picture throws away a good script. Not far enough back loops: fixes inside a bad visual idea fix one move at a time, and each new review finds the same defect in another move.
+
+## Make each asset
+
+### Sources
+
+The sources are the files that the script states facts from. The request gives them (files, a folder, a repository, links or a pasted text), or `notes/<video>/` already has them, or the skill [aula-video-research](skills/aula-video-research/SKILL.md) finds them. Save a pasted text as a file in `notes/<video>/`, so that the text review can read it. Only aula-video-research adds a source: do not search while you write the script.
+
+**Check**: each file has a URL or a path, and word-for-word extracts (refer to aula-video-research). The script states only what the sources say.
+
+### Script and storyboard
+
+The script and the storyboard are written together (Scripts 6), in the video module and the chapter modules, with no functions. The goal: a script that the sources support, for the ear, and a storyboard whose pictures show each mechanism with no text, that obey RULES.md and the project guide.
+
+- Read the sources. List the claims, numbers and examples that the video can use.
+- Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
+- Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
+- For each chapter, write the `heading`, the `metaphor`, the `camera` (Storyboards 8) and the rows. Write the `say` rows and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8).
+
+**Check**: `aula check <video>` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md. This check is worth its cost before any animation: a text finding on an animated paragraph deletes its functions.
+
+When the project skill has a text gate, the person approves the text here: give the person the `aula web` link, where they read and listen to the script.
+
+### Animation
+
+The animation is the function of each `show`, and one kit function for each recurring object of the `storyboard` header. The goal: each note becomes the picture that it says, and nothing more.
+
+Make the kit functions of the recurring objects first. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). Then the chapters are independent, and they can be animated in parallel. A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
+
+**Where to look**: the names and signatures of the API are in `node_modules/@beff/aula/dist/index.d.ts`: the mobjects, the animations and the scene `s`. The block `declare namespace m` at the end of the file lists the names of `m`. `grep` it; do not read it all. When `node_modules/@beff/aula` is a link to a source checkout of aula, which has no `dist/` folder, `grep` `packages/aula-core/src/engine.ts` and `packages/aula-core/src/manim.ts` of the checkout. The docs: [Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words), [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes), [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times), [Safe area](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#safe-area) and [Updaters in a move](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#updaters-in-a-move) (for motion that goes on in a hold).
+
+- Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. As Manim's `construct()`, the function runs one time for each drawing.
+- The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11). Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
+- Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes. When a note cannot be drawn, the storyboard is wrong: refer to [Checks and findings](#checks-and-findings).
+- `tsc --noEmit` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
+- After each change, run `aula timeline <video> <chapter>` for the findings, and fix each finding under its row. Then run `aula preview <video> <folder> <chapter>:<line>` (one paragraph) or `<chapter>` (the chapter) for the pictures, and open the still of the line (`stills/L<line>.png`) and the contact sheets `sheet-*.png` of `stills/` and `motion/` with your image tool (in Claude Code: `Read` on the PNG), as [What costs context](#what-costs-context) plans them. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview).
+
+**Check**: `tsc --noEmit` has no error in the chapter module, and the count line of `aula timeline <video> <chapter>` has no open move and no findings, other than the narration waits that only new words can fix. Then one [picture review](REVIEW.md#the-picture-review) of each finished chapter, against its notes and the `storyboard` header. The picture review of a chapter checks the recurring objects against the header, so the chapters agree with no review of the whole video.
+
+### The look
+
+The look is the theme, the voice, the music and the title, in the video module. A change of the look writes no script and no note, but each picture is drawn again.
+
+**Check**: `aula check <video>` has no error; a preview of each chapter when a colour or a font changed. The person listens for the voice and the music in `aula web`.
+
+### Watch
+
+Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change goes to the asset that it rejects (refer to [The cost of rework](#the-cost-of-rework)). The project skill can give a different watch gate. With no person and no gate, the video is done when each check passed or its open findings are listed.
+
+**Share, only when the person asks**: after the person approved the video in `aula web`, run `aula export <video> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video: the person in `aula web` is the check of the narration and the whole video.
+
+## Checks and findings
+
+Each asset has one check, and it runs on the finished asset, not on parts of it while they are made. A finding goes to the asset that it rejects:
+
+- The animation is wrong, and the note is correct: fix the function.
+- The picture needs a new object, or a move must show something else, and the words stay: a new note and a new function. The note always says what the picture shows. The new note gets the text review of [Rewrites](#rewrites).
+- The note or the words are wrong, or the picture cannot show the mechanism: the script or the storyboard of that paragraph is made again, with its text review, and then its animation. Do not hide a bad script with a picture.
+- A finding names one move, but its rule applies to the full chapter: fix each move of the chapter that breaks the same rule, in the same edit.
+- A kit component could prevent the defect in all videos: correct the kit first.
+- aula could prevent it with a check or a better default: report it (refer to [When aula is wrong](#when-aula-is-wrong)), then continue.
+
+A check that fails sends its specific findings back to the agent that made the asset. That agent fixes them, and the check runs again on the changed parts, with the earlier findings. After 3 checks of one asset, stop: the findings that are left are **open findings**. Give the open findings, and the polish findings that the [effort](#effort) level does not fix, to the person with the video. Do not hide them.
 
 ## Effort
 
-The effort level sets the number of review rounds. Each round starts a new reviewer, so the rounds take most of the time and cost of a video. A round is the same at each level. After the last round, step 3 or step 7 applies its findings, and no review follows.
+The effort level says whether to finish fast or to use the time and the resources that the work can use. Read it from the words of the person: "quick", "fast" or "a draft" is `fast`; "thorough", "full quality" or "best quality" is `thorough`. With no such words, the level is `standard`.
 
-- A level sets the review rounds, the review of the whole video and the polish fixes. Nothing more.
-- These are the same at each level: the research (when there is one), step 1, each rule of RULES.md (Scripts 2 to 4 included), and one text review of the full video against the sources. `thorough` only adds rounds after it. No level has less.
-- A `fast` video has the same claims and the same sources as a `thorough` video. It has fewer picture reviews, and its open polish findings are listed for the person.
-- A level never makes the research smaller or larger. A person who wants less content names a smaller subject or gives the sources.
-- The research skill and the writer of step 1 do the same work at each level. The brief of a research gives no level.
+| Level | Polish findings | Time |
+| --- | --- | --- |
+| `fast` | Not fixed: they go to the person as open findings. | Finish fast. |
+| `standard` (default) | Fixed with the blocking findings. | Use the time that the checks need. |
+| `thorough` | Fixed with the blocking findings. | Use more time on each asset. |
 
-| Level | Text review (step 2) | Picture review (step 6) | Polish findings (step 7) |
-| --- | --- | --- | --- |
-| `fast` | 1 round. | 1 round on each chapter. No review of the whole video. | Not fixed. |
-| `standard` (default) | 1 round. | 1 round on each chapter, then the review of the whole video. | Fixed with the blocking findings. |
-| `thorough` | 3 failed rounds at most. | 3 rounds at most on each chapter, then the review of the whole video. | Fixed with the blocking findings. |
+- Each check runs at each level, and each blocking finding is fixed. A `fast` video has the same claims and the same sources as a `thorough` video.
+- A level never makes the research smaller or larger. A person who wants less content names a smaller subject or gives the sources. The research skill does the same work at each level.
 
-[Loop limits](#loop-limits) tells what to do after the last round. The warnings of `aula check` are not review rounds (refer to [The warnings](#the-warnings)).
+## When a new agent pays off
+
+No role is fixed. Divide the work by the context that each part needs:
+
+- **A check needs no memory of the work.** An agent that made an asset reads what it meant, not what is there. So a check runs in a context that did not make the asset: a new agent, or, with no way to start one, a pass that reads only what [the reviewer](REVIEW.md#the-reviewer) reads.
+- **The pictures of a chapter fill a context.** `aula preview` writes about 10 contact sheets for each minute of a chapter, so one agent can hold the sheets of a chapter or two, not of a video (refer to [What costs context](#what-costs-context)).
+- **Chapters are independent after the storyboard.** They can be animated, and their pictures reviewed, in parallel. Do not wait for a group: each chapter goes on when its agent finishes.
+- **A new version of an asset must not see the old version.** An agent that reads the old version makes a small variation of it.
+
+A new agent knows only its brief. Give it the goal and the reasons, the asset and the part (the video, the chapter and its file), the effort level, the paths of the method files (in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`), the project skill with its guide, its kit and its extra rubric items, the sources, the last line of `aula check <video>`, and the findings to fix. Do not tell an agent that checks what to find. End each brief with: "If aula is wrong, follow "When aula is wrong" in METHOD.md and say so in your report."
 
 ## The commands
 
@@ -72,7 +167,7 @@ The arguments and the options of each command are in [CLI](https://github.com/lu
 | the text, the moves in time order, and each finding at its row | `aula timeline` |
 | is it clean? (errors, open moves, timing warnings) | `aula check` |
 | the pictures | `aula preview` (stills, motion stills, contact sheets) |
-| the narration and the whole video, with sound | the person, in `aula web` (step 9) |
+| the narration and the whole video, with sound | the person, in `aula web` (refer to [Watch](#watch)) |
 
 Keep the two audiences apart. The agent reads `timeline` and opens the `preview` pictures. The person watches and listens in `aula web`. Do not give the person `timeline` output. Do not use `aula web` to check the work.
 
@@ -91,119 +186,30 @@ The only cost is what an agent reads into its context: each picture that it open
 
 ### The warnings
 
-When the order pass has no error, `aula timeline` times the moves on the narrator's clock and prints these warnings, each one under its row (`aula check` prints the same warnings). These rules passed when the count line has no warnings. They are not review findings: the writer and the animator fix them in their own steps, at each effort level. Refer to [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes).
+When the order pass has no error, `aula timeline` times the moves on the narrator's clock and prints these warnings, each one under its row (`aula check` prints the same warnings). These rules passed when the count line has no warnings. They are not review findings: the agent that makes the script or the animation fixes them, at each effort level. Refer to [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes).
 
-| Warning | Who | Fix |
+| Warning | Asset | Fix |
 | --- | --- | --- |
-| Long paragraph: `this paragraph speaks 66 words (19 s) with no pause` | writer | Split the paragraph into paragraphs of 2 to 4 sentences, one idea each (Scripts 8). |
-| Fast chapter: `this chapter speaks 196 words a minute (204 words in 62 s)` | writer | Cut words, not pauses: remove words, or split a long paragraph (Scripts 8). |
-| Narration wait: `the narration waits 2.1 s for this move` | animator | Give the move fewer parts or a smaller share. When only more words in its `say` fix it, report it to the writer. |
-| Slow move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly` | animator | Give the move a smaller share. |
-| Safe area: `out of the safe area: "label"` | animator | Move the object into the safe area (Pictures 11). The camera mode does not change this check. |
+| Long paragraph: `this paragraph speaks 66 words (19 s) with no pause` | script | Split the paragraph into paragraphs of 2 to 4 sentences, one idea each (Scripts 8). |
+| Fast chapter: `this chapter speaks 196 words a minute (204 words in 62 s)` | script | Cut words, not pauses: remove words, or split a long paragraph (Scripts 8). |
+| Narration wait: `the narration waits 2.1 s for this move` | animation | Give the move fewer parts or a smaller share. When only more words in its `say` fix it, it is a script finding. |
+| Slow move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly` | animation | Give the move a smaller share. |
+| Safe area: `out of the safe area: "label"` | animation | Move the object into the safe area (Pictures 11). The camera mode does not change this check. |
 
-An animator does not change the words: it reports a warning that only the writer can fix. A narration wait that the animator reported does not stop its step.
+## Rewrites
 
-## The steps
+A small change gets the checks of what it changed, not a new review of the asset. It gets a text review only when it adds a claim or changes what a picture shows.
 
-Each step gives its role, its goal, the reason and its exit. The exit is the result of tool calls that the coordinator can check: the count line of `aula check` or `aula timeline`, the output of `aula preview`, a verdict, and one line for each contact sheet that the agent opened. Do the steps in their order only where the order is given.
-
-## Step 1: write
-
-**Role**: writer. **Edits**: the video module and the chapter modules, with no functions. **Goal**: a script and a storyboard that the sources support, for the ear, that obey RULES.md and the project guide.
-
-1. Read the sources. List the claims, numbers and examples that the video can use. Do not search: only the skill [aula-video-research](skills/aula-video-research/SKILL.md) adds a source.
-2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
-3. Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
-4. For each chapter, write the `heading`, the `metaphor`, the `camera` (Storyboards 8) and the rows. Write the `say` rows and the notes together (Scripts 6), for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8).
-
-**Exit**: `aula check <video>` has no error and no [warning](#the-warnings) of the writer. It also checks that each path in `sources` is a file. Then step 2.
-
-## Step 2: review the text
-
-**Role**: a new reviewer. **Edits**: nothing. **Goal**: find each defect of the text before any animation exists, because a text finding on an animated paragraph deletes its functions. Follow [The text review](REVIEW.md#the-text-review) on the output of `aula timeline <video>`.
-
-**Exit**: `PASS`, or findings. With findings, go to step 3.
-
-## Step 3: apply the text findings
-
-**Role**: writer. **Edits**: the texts that the findings cite. **Goal**: fix each finding, with the change that it gives.
-
-**Exit**: `aula check <video>` has no error and no warning of the writer. Then step 2 again, with a new reviewer, for the changed paragraphs only, if the [Effort](#effort) level has a round left. If not, go to step 4.
-
-## Step 4: text gate
-
-**Role**: coordinator. The person approves the text, if the project skill gives a text gate. With no gate, continue. The coordinator gives the person the `aula web` link. The person reads and listens to the script in `aula web`.
-
-## Step 5: animate
-
-**Role**: animator. **Edits**: the function of each open move of its chapter, and the rows that the writer sends (refer to [Rewrites](#rewrites)). The animator owns its chapter module until it reports. **Goal**: each note becomes the picture that it says, and nothing more.
-
-**Order**: a chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. Before the animators start, the coordinator makes one kit function for each recurring object of the storyboard header. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5).
-
-**Where to look**: the names and signatures of the API are in `node_modules/@beff/aula/dist/index.d.ts`: the mobjects, the animations and the scene `s`. The block `declare namespace m` at the end of the file lists the names of `m`. `grep` it; do not read it all. When `node_modules/@beff/aula` is a link to a source checkout of aula, which has no `dist/` folder, `grep` `packages/aula-core/src/engine.ts` and `packages/aula-core/src/manim.ts` of the checkout. The docs: [Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words), [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes), [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times), [Safe area](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#safe-area) and [Updaters in a move](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#updaters-in-a-move) (for motion that goes on in a hold).
-
-1. Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. As Manim's `construct()`, the function runs one time for each drawing.
-2. The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11). Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
-3. Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
-4. `tsc --noEmit` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
-5. After each change, run `aula timeline <video> <chapter>` for the findings, and fix each finding under its row. Then run `aula preview <video> <folder> <chapter>:<line>` (one paragraph) or `<chapter>` (the chapter) for the pictures, and open the still of the line (`stills/L<line>.png`). Open the contact sheets `sheet-*.png` of `stills/` and `motion/` in the chapter folder with your image tool (in Claude Code: `Read` on the PNG), as [What costs context](#what-costs-context) plans them. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). A line about a sheet proves that you read its pixels; a file name alone proves only the tool call, and a line that you could write with no picture ("looks fine") does not count.
-
-**Exit**: `tsc --noEmit` has no error in the chapter module, the count line of `aula timeline <video> <chapter>` has no open move and no findings, other than the narration waits that the animator reported, and the report has one line for each contact sheet that it opened after its last preview: the file and what it shows, or the defect on it. A report with no such line is not done. Then step 6 for that chapter, also when other animators did not finish.
-
-## Step 6: review the pictures
-
-**Role**: a new reviewer for each chapter, as soon as its animator finishes. **Edits**: nothing. **Goal**: find what a viewer with the sound off would not learn, and each picture that breaks RULES.md. Follow [The picture review](REVIEW.md#the-picture-review) on the output of `aula preview <video> <folder> <chapter>`: open its contact sheets first, then run `aula timeline <video> <chapter>`.
-
-**Exit**: the sound-off sentences, one line for each opened sheet, and `PASS` or findings, each blocking or polish. With findings, go to step 7 for that chapter.
-
-When each chapter ended this step, and the [Effort](#effort) level has a review of the whole video, one more new reviewer reviews the whole video (refer to [The whole video](REVIEW.md#the-picture-review)). It reads the last preview folder of each chapter. Do not make a new preview of the whole video. Each of its findings goes to step 7 for its chapter.
-
-## Step 7: apply the picture findings
-
-**Role**: the animator of the chapter, as in step 5. **Goal**: fix the blocking findings and, when the [Effort](#effort) level has them, the polish findings, in one pass.
-
-- A finding names one move, but its rule applies to the full chapter: fix each move of the chapter that breaks the same rule, in the same edit.
-- When a blocking finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows.
-- A polish fix adds no object, does not change what a move shows, and adds no ideas. Report a polish finding that needs more, and do not fix it.
-- Do not change the narration, other chapters or the kit. When no word of the narration changes, step 2 does not run again.
-
-**Exit**: as step 5, after one more preview of the chapter, because the checks do not find each collision: no findings other than the reported narration waits, each finding fixed or reported, and one line for each sheet opened after the last preview. Then step 6 again for the chapter, with a new reviewer and the earlier blocking findings, only when there were blocking findings and the [Effort](#effort) level has a round left (only `thorough`).
-
-## Step 8: polish
-
-Step 8 is now part of step 7: the animator fixes the polish findings with the blocking findings, in one pass.
-
-## Step 9: watch
-
-**Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)): the skill aula-video-edit makes it. The project skill can give a different watch gate. With no person and no gate, the video is done when step 7 is done.
-
-**Share, only when the person asks**: after the person approved the video in `aula web`, run `aula export <video> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video: step 9 is the check of the narration and the whole video.
-
-## Briefs
-
-The coordinator writes each brief. Each brief has:
-
-- the name of the effort level (`fast`, `standard` or `thorough`), and the step to do, by its number in METHOD.md. Do not copy the words of the person about speed into a brief;
-- the path of each file of the method (in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`), and, with a project skill, its guide, its kit and its extra rubric items;
-- the video, the chapter and its file, and the sources;
-- the last line of `aula check <video>`;
-- the preview folder of the chapter;
-- for an animator: the kit functions of the recurring objects, the findings to apply, and "No review follows this round." in the last round of the level;
-- for a reviewer in a later round: the earlier findings, and the changed paragraphs of a text review. Do not tell a reviewer what to find;
-- "If aula is wrong, follow "When aula is wrong" in METHOD.md and say so in your report."
-
-For the review of the whole video, give the last preview folder of each chapter in place of one folder.
-
-## Where a finding goes
-
-| Finding | Go to |
-| --- | --- |
-| Step 6: the animation is wrong, and the note is correct | step 7 |
-| Step 6: the picture needs a new object, or a move must show something else, and the words stay | step 7, with a new note. No step 2. |
-| Step 6: the note or the words are wrong, or the picture cannot show the mechanism | delete the function, correct the texts (step 3), and do step 2 for that paragraph. An animator does not hide a bad script. |
-| A kit component could prevent the defect in all videos | correct the kit first, then step 7 |
-| aula could prevent it with a check or a better default | report it on aula (refer to [When aula is wrong](#when-aula-is-wrong)), then continue with step 7 |
-| A polish finding | step 7, with the blocking findings, when the [Effort](#effort) level has it. It does not block. |
+| Change | Edit | Check again |
+| --- | --- | --- |
+| The words of a sentence | the `say` text | `aula check`; `preview <chapter>:<line>`, because the timing moved. A text review of the paragraph only when the sentence adds a claim |
+| Many spoken lines after the pictures exist | the `say` texts | a text review of each changed paragraph; then the picture review of the chapter. A clean `aula check` is not enough |
+| The narrator reads one word wrong in its context | wrap the word in `pronounce` (Scripts 12) | `preview <chapter>:<line>`, because the timing moved |
+| One animation | the function of one `show` | `preview <chapter>:<line>`; the picture review of the chapter |
+| The picture of one move | delete the function, write a new note | a text review of the note; then the animation and the picture review of the chapter |
+| Move or remove paragraphs | the rows from one `paragraph` to the next | a text review of the chapter; the picture review of the moved paragraphs and each later paragraph of the chapter, because the picture state moves with them |
+| Move or remove chapters | the `chapters` list | a text review of the recap and of each sentence that refers to another chapter |
+| The theme, the voice, the music or the title | the video module | `aula check`; a preview of each chapter when a colour or a font changed; the person listens for the voice and the music |
 
 ## When aula is wrong
 
@@ -215,7 +221,7 @@ aula can be wrong: an engine bug, a crash, a doc that names a file or an option 
 4. Show the report to the person, and ask before you file it: the repository is public. With a yes, file it with `gh issue create -R lucasavila00/aula --title "<title>" --body "<report>"`. When `gh` is not available, give the person the text and the link https://github.com/lucasavila00/aula/issues/new.
 5. Continue the work with a workaround. Put a code comment at the workaround that names the issue, for example `// Workaround for lucasavila00/aula#123: <what it does>`.
 
-An agent that another agent started does not ask the person and does not file. It writes the report in its own report. The coordinator searches, asks and files.
+An agent that another agent started does not ask the person and does not file. It writes the report in its own report. The agent that talks to the person searches, asks and files.
 
 **The form of a report**:
 
@@ -228,41 +234,16 @@ An agent that another agent started does not ask the person and does not file. I
 
 **No private content.** The report has no text, names, logos or files of the person's project, unless the person says yes. Make the smallest example, with neutral content.
 
-## Loop limits
-
-The [Effort](#effort) table gives the number of rounds.
-
-- **Step 2**: the first round reads the full video. A later round (only `thorough`) reviews only the paragraphs that step 3 changed. With `fast` and `standard`, step 3 applies the findings of the one round, and no review follows. With `thorough`, a round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
-- **Step 6**: with `fast` and `standard`, step 7 applies the findings of the one round on a chapter, and no review follows. With `thorough`, when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that writes the sound-off sentences, checks the fixes and finds no new blocking finding is a pass.
-- **Open findings**: a finding that step 3 or step 7 did not fix, and a polish finding at `fast`, are open. The coordinator gives the open findings to the person with the video. It does not hide them.
-
-## Rewrites
-
-A rewrite uses the same steps. The size of the change selects the first step.
-
-| Change | Edit | Do again |
-| --- | --- | --- |
-| A text change during step 5 | the writer sends the new rows to the animator of the chapter. The animator inserts them word for word, with no function | step 2 for that paragraph only; then the animator animates it (step 5) |
-| The words of a sentence | the `say` text | step 2 for the paragraph; `preview <chapter>:<line>`, because the timing moved |
-| Many spoken lines after the pictures exist | the `say` texts | step 2 for each changed paragraph; then step 6 for the chapter. A clean `aula check` is not enough |
-| The narrator reads one word wrong in its context | wrap the word in `pronounce` (Scripts 12) | `preview <chapter>:<line>`, because the timing moved |
-| One animation | the function of one `show` | `preview <chapter>:<line>`; step 6 for the chapter |
-| The picture of one move | delete the function, write a new note | step 2 for the note; steps 5 and 6 for the chapter |
-| Move or remove paragraphs | the rows from one `paragraph` to the next | step 2 for the chapter; step 6 for the moved paragraphs and each later paragraph of the chapter, because the picture state moves with them |
-| Move or remove chapters | the `chapters` list | step 2 for the recap and for each sentence that refers to another chapter |
-| A new script for a chapter | delete each function, then write | from step 2 |
-| A new video | a new video folder | from step 1, with aula-video-new |
-
 ## How a project adds to the skills
 
-A project writes its own short skill. It names the skill that it wraps: "follow the skill `aula-video-new`" (`node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md`), `aula-video-edit`, `aula-video-polish` or `aula-video-research`. A project skill for more than one job names each of these skills, and says which request goes to which skill. It adds only what is about the project:
+A project writes its own short skill. It names the skill that it wraps: "follow the skill `aula-video`" (`node_modules/@beff/aula-method/skills/aula-video/SKILL.md`), or `aula-video-research`. A project skill for both names each one, and says which request goes to which skill. It adds only what is about the project:
 
 - **Where things are**: the folders of the videos, the kit, the project guide.
 - **Sources**: what a source is, how a paragraph names it, and the place of the source files (with no place, `notes/<video>/`). `aula check` checks that a path is a file, not the reviewer.
 - **Rules**: the project guide adds rules. A rule that replaces a rule of RULES.md names it.
-- **Rubric**: extra review items. Each item is blocking or polish.
-- **Pipeline**: extra inputs, commands or gates for a step, by the number of the step. The order of the steps does not change.
-- **Gates**: what the text gate (step 4) and the watch gate (step 9) are. With no gate, the step continues.
+- **Rubric**: extra review items, each blocking or polish, and the review that has them (the text review or the picture review).
+- **Pipeline**: extra inputs, commands or gates for an asset. The order of the assets does not change.
+- **Gates**: the text gate (after the check of the script and the storyboard) and the watch gate. With no gate, the work continues.
 
 The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`(notes, check)`` of `@beff/aula-method` with a check that calls `findings(p, chapter, notes)` and adds or removes findings. These checks have no settings.
 
@@ -270,7 +251,7 @@ The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`
 
 aula needs Node 24 or later. aula does not install Node. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`. Add the `tsconfig.json` of [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md#install-the-packages).
 
-The skills are the four folders `skills/aula-video-research/`, `skills/aula-video-new/`, `skills/aula-video-edit/` and `skills/aula-video-polish/` of `@beff/aula-method`. To let the agent find them, link each folder into the skills folder of the agent, for example `ln -s ../../node_modules/@beff/aula-method/skills/aula-video-new .claude/skills/aula-video-new`. A skill reads METHOD.md, RULES.md and REVIEW.md from the package, so keep the folders in the package: a link, not a copy.
+The skills are the two folders `skills/aula-video-research/` and `skills/aula-video/` of `@beff/aula-method`. To let the agent find them, link each folder into the skills folder of the agent, for example `ln -s ../../node_modules/@beff/aula-method/skills/aula-video .claude/skills/aula-video`. A skill reads METHOD.md, RULES.md and REVIEW.md from the package, so keep the folders in the package: a link, not a copy.
 
 A repository has these files:
 

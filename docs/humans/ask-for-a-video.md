@@ -16,7 +16,7 @@ Ask your agent in plain words. There are three ways to ask.
 
 You can also say who watches the video, what they know before, and how long the video can be.
 
-You can ask for a fast video ("a quick video"). A `fast` video has fewer picture reviews, and the same facts.
+You can ask for a fast video ("a quick video"). A `fast` video has the same facts and the same checks. The agent does not fix the small defects of the pictures: it lists them for you.
 
 The agent writes the script, has it reviewed, narrates it and makes the pictures. It can take some time. When the video is ready, the agent gives you the address of `aula web`.
 

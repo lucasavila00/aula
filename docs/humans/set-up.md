@@ -8,7 +8,7 @@ Tell your coding agent:
 
 > Install the aula skills from https://github.com/lucasavila00/aula/tree/main/packages/aula-method
 
-The skills tell the agent how to make a video. One skill makes a new video. The other continues, changes or polishes a video that exists. The agent installs the packages and the tools that aula needs. You do not install them.
+The skills tell the agent how to make a video. One skill finds the sources for a video. The other makes a new video, or continues, changes or polishes a video that exists. The agent installs the packages and the tools that aula needs. You do not install them.
 
 ## Your sources
 

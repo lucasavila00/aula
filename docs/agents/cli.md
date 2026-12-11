@@ -50,7 +50,7 @@ The clock of each cue (its word times and its length) is kept between runs in `n
 | is it clean? (errors, open moves, timing warnings), every video | `aula check` | `export` |
 | the text, the moves in time order, and each finding at its row | `aula timeline` | `export` |
 | the pictures | `aula preview` (stills, motion stills, contact sheets) | `export` |
-| the narration and the whole video, with sound | the person, in `aula web` (step 9 of [METHOD.md](../../packages/aula-method/METHOD.md#step-9-watch)) | `export` |
+| the narration and the whole video, with sound | the person, in `aula web` (refer to [Watch](../../packages/aula-method/METHOD.md#watch)) | `export` |
 
 ## check
 
