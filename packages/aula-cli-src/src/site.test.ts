@@ -43,6 +43,14 @@ function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesC
   });
 }
 
+/** The href of the alternate link of the page `page` in `folder`: the Markdown of its video. */
+async function alternateOf(folder: string, page: string): Promise<string> {
+  const html = await fs.readFile(path.join(folder, page), "utf8");
+  const href = /<link rel="alternate" type="text\/markdown" href="([^"]+)"/.exec(html)?.[1];
+  if (href === undefined) throw new Error(`the page ${page} has no alternate link`);
+  return href;
+}
+
 /** The hosts of the page `html`: the JSON of its element `HOSTS_ID`. */
 function hostsOf(html: string): unknown {
   const element = new RegExp(`<script id="${HOSTS_ID}"[^>]*>([^<]*)</script>`).exec(html);
@@ -233,9 +241,27 @@ test(
     expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
       "# Series\n\n- [Start Here](start-here/index.md)\n",
     );
-    const alternate = '<link rel="alternate" type="text/markdown" href="start-here/index.md" />';
-    expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain(alternate);
-    expect(await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8")).toContain(alternate);
+    // The alternate link of each page, resolved against the URL of that page, is the Markdown
+    // file of its video, which the site wrote.
+    for (const [page, at] of [
+      ["start-here/index.html", "https://host.example/start-here/"],
+      ["start-here/article/index.html", "https://host.example/start-here/article/"],
+    ] as const) {
+      const resolved = new URL(await alternateOf(out, page), at);
+      expect(resolved.pathname).toBe("/start-here/index.md");
+      expect(existsSync(path.join(out, ...resolved.pathname.split("/").filter((part) => part !== "")))).toBe(true);
+    }
+    // With a base path, the alternate link is absolute from it, on the player and the article.
+    await using baseFolder = await temp();
+    await site(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
+    for (const page of ["start-here/index.html", "start-here/article/index.html"]) {
+      const resolved = new URL(
+        await alternateOf(baseFolder.path, page),
+        `https://host.example/videos/${page.replace(/index\.html$/, "")}`,
+      );
+      expect(resolved.pathname).toBe("/videos/start-here/index.md");
+    }
+    expect(existsSync(path.join(baseFolder.path, "start-here/index.md"))).toBe(true);
     expect(await fs.readFile(path.join(out, "next-steps/index.html"), "utf8")).not.toContain('rel="alternate"');
     expect(contentType("start-here/index.md")).toBe("text/markdown; charset=utf-8");
     expect(contentType("llms.txt")).toBe("text/plain; charset=utf-8");

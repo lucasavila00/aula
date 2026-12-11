@@ -73,10 +73,30 @@ export const appPages = (videos: readonly Pick<Video, "id" | "views">[]): AppPag
 export const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-/** The URL of the Markdown file of the video `video`, from the site root: the pages have a
- * `<base href>` there. The file is written when its theme leaves the article on. The view switch
- * has a link to it, the `MD` segment (#1263), when the video has its article: it is not a view. */
-export const markdownHref = (video: string): string => `${encodeURIComponent(video)}/index.md`;
+/** The URL of the Markdown file of the video `video`, relative to the route `from` (the site
+ * root when `from` is null, or its video is null): from the player of the same video it is
+ * `index.md`, from its article `../index.md`. It resolves from every route without a `<base>`
+ * to lean on: the root page has none, and after a move in the app a page with none has the URL
+ * of its route as its base. A caller that knows the site root (the app, from its router's
+ * basepath) prefixes the form from the root, as the view links do. The file is written when its
+ * theme leaves the article on. The view switch has a link to it, the `MD` segment (#1263), when
+ * the video has its article: it is not a view. */
+export const markdownHref = (video: string, from: Pick<AppPage, "video" | "view"> | null = null): string => {
+  const target = [encodeURIComponent(video), "index.md"];
+  if (from === null || from.video === null) return target.join("/");
+  const here = [
+    encodeURIComponent(from.video),
+    ...viewOf(from.view)
+      .path.split("/")
+      .filter((part) => part !== ""),
+  ];
+  let common = 0;
+  while (common < here.length && common < target.length && here[common] === target[common]) common += 1;
+  const parts: string[] = [];
+  for (let at = common; at < here.length; at += 1) parts.push("..");
+  parts.push(...target.slice(common));
+  return parts.join("/");
+};
 
 /** The title of the page of the view `view` of a video on the site with the title `site`: the
  * player has the title of its video (`pageTitle`; the site's title for the list, `video` null),

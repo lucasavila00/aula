@@ -79,6 +79,11 @@ test("the article of a video opens cold from its folder and from its index.html,
   await expect(page.locator("#splash")).toBeHidden();
   await expect(page).toHaveTitle("Start Here · Article");
   await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
+  // The MD segment, opened cold on the article (its page has a `<base>` at the site root):
+  // its href resolved against the URL of the page is the Markdown file of the video.
+  const markdown = views(page).getByRole("link", { name: "MD" });
+  await expect(markdown).toHaveAttribute("href", /\/index\.md$/);
+  expect(new URL((await markdown.getAttribute("href")) ?? "", page.url()).pathname).toBe(`${root}start-here/index.md`);
   await expect(page.locator("main > .player")).toBeHidden();
   await expect(page.locator("#c1p1")).toBeInViewport();
   expect(asked).toEqual([]);
@@ -141,6 +146,11 @@ test("a move between the videos and the views keeps the page: no load, the same 
   await expect(page).toHaveTitle("Start Here · Article");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here");
   await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
+  // After the move in the app, the MD href resolved against the article's URL is still the
+  // Markdown file of the video.
+  const markdown = views(page).getByRole("link", { name: "MD" });
+  await expect(markdown).toHaveAttribute("href", /\/index\.md$/);
+  expect(new URL((await markdown.getAttribute("href")) ?? "", page.url()).pathname).toBe(`${root}start-here/index.md`);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/`);
   await expect(page.locator(".video-title")).toHaveText(/Start Here$/, { timeout: 60_000 });

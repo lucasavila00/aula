@@ -12,7 +12,7 @@
 // tokens of the page (`@theme` of app.css); the class names without a utility (`side`, `row`,
 // `playlist`…) name the parts for the tests.
 
-import { Link, useMatches, useRouterState } from "@tanstack/react-router";
+import { Link, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Fragment, type KeyboardEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
@@ -232,6 +232,12 @@ const SEGMENT =
 function ViewSwitch(props: { video: Video }) {
   const { video } = props;
   const atRoot = useRouterState({ select: (state) => state.location.pathname === "/" });
+  // The site root, captured when the router was made (router.ts): the MD href is absolute from
+  // it, as the links of the views are, so it resolves from every route, under every base path,
+  // and against a page's `<base>` or none (the root page has none; after a move in the app, a
+  // page with none has the URL of its route as its base).
+  const basepath = useRouter().basepath;
+  const root = basepath.endsWith("/") ? basepath : `${basepath}/`;
   if (video.views.length < 2) return null;
   return (
     <nav className="views mt-aula-2 flex overflow-hidden rounded-round border border-page-line" aria-label="Views">
@@ -247,7 +253,7 @@ function ViewSwitch(props: { video: Video }) {
         </Link>
       ))}
       {video.views.includes("article") ? (
-        <a className={`markdown ${SEGMENT} flex-none px-aula-3`} href={markdownHref(video.id)}>
+        <a className={`markdown ${SEGMENT} flex-none px-aula-3`} href={`${root}${markdownHref(video.id)}`}>
           MD
         </a>
       ) : null}

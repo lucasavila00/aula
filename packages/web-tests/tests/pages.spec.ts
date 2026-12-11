@@ -897,10 +897,22 @@ test("the MD segment of the view switch opens the Markdown of the video as text 
   const markdown = page.locator(".title-block .views a.markdown");
   await expect(markdown).toHaveText("MD");
   await expect(markdown).toBeVisible({ timeout: 60_000 });
-  await expect(markdown).toHaveAttribute("href", "from-request-to-video/index.md");
+  // Its href, resolved against the URL of the page, is the Markdown file of the video.
+  const resolved = async (): Promise<string> =>
+    new URL((await markdown.getAttribute("href")) ?? "", page.url()).pathname;
+  expect(await resolved()).toBe("/from-request-to-video/index.md");
   await expect(markdown).not.toHaveAttribute("aria-current", /./);
   const box = await markdown.boundingBox();
   expect(box?.height).toBeGreaterThanOrEqual(44);
+  // A move to the article in the app (the page does not load again, and this site's root page
+  // has no `<base>`): the MD href still resolves to the same file from the article's URL.
+  await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
+  await expect(page).toHaveURL(/\/from-request-to-video\/article\/$/);
+  await expect(page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(await resolved()).toBe("/from-request-to-video/index.md");
   await markdown.click();
   await page.waitForURL(/\/from-request-to-video\/index\.md$/);
   const text = await page.locator("body").innerText();

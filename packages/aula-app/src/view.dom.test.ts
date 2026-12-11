@@ -831,10 +831,15 @@ test("the view switch: under the title, above the tabs, a link for each view of 
     "Lists",
   ]);
   expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(query(".video-title"));
-  expect(views()).toEqual([
+  // Each href resolved against the URL of this page (the player of intro): the MD segment
+  // points at the Markdown file of the video, whatever the route of the page.
+  const at = "https://host.example/site/intro/";
+  expect(
+    views().map((view) => ({ ...view, href: view.href === null ? null : new URL(view.href, at).pathname })),
+  ).toEqual([
     { name: "Video", href: "/site/intro/", current: "page" },
     { name: "Article", href: "/site/intro/article/", current: null },
-    { name: "MD", href: "intro/index.md", current: null },
+    { name: "MD", href: "/site/intro/index.md", current: null },
   ]);
   // A video whose theme turns the article off has no switch, and so no MD segment.
   shown(() => {

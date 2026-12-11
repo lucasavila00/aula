@@ -50,6 +50,11 @@ const links = (selector: string): (string | null)[][] =>
     a.getAttribute("aria-current"),
   ]);
 
+/** `rows` (from `links`) with each href resolved against `at`, the URL of the page: a link is
+ * right when the URL it lands on is, from whatever route the page shows. */
+const resolvedLinks = (rows: (string | null)[][], at: string): (string | null)[][] =>
+  rows.map((row) => [row[0] ?? null, row[1] == null ? null : new URL(row[1], at).pathname, row[2] ?? null]);
+
 test("the article waits for the loaded video (#1283): no text, and the splash stays, until its timeline and its paragraphs come; then it shows and the splash ends", async () => {
   open = await openPage("intro/article/", { intro: LOADED });
   shown(() => {
@@ -127,10 +132,12 @@ test("the side column of the article: the title as a p, the switch with Article 
   open = await article();
   const side = document.querySelector("main > .side");
   expect(side?.querySelector(".title-block > p.video-title")?.textContent).toBe("1. Intro");
-  expect(links('.title-block nav[aria-label="Views"] a')).toEqual([
+  expect(
+    resolvedLinks(links('.title-block nav[aria-label="Views"] a'), "https://host.example/site/intro/article/"),
+  ).toEqual([
     ["Video", "/site/intro/", null],
     ["Article", "/site/intro/article/", "page"],
-    ["MD", "intro/index.md", null],
+    ["MD", "/site/intro/index.md", null],
   ]);
   expect(side?.querySelector(".playlist .series-name")?.textContent).toBe("Course");
   expect(side?.querySelector(".playlist .video-meta")?.textContent).toBe("Video 1 of 2");
@@ -164,12 +171,46 @@ test("at the site root, the player of the first video shows, and its Video segme
     open?.page.videos(VIDEOS);
     open?.page.pick("intro");
   });
-  expect(links('.title-block nav[aria-label="Views"] a')).toEqual([
+  expect(resolvedLinks(links('.title-block nav[aria-label="Views"] a'), "https://host.example/site/")).toEqual([
     ["Video", "/site/", "page"],
     ["Article", "/site/intro/article/", null],
-    ["MD", "intro/index.md", null],
+    ["MD", "/site/intro/index.md", null],
   ]);
   expect(document.querySelector(".title-block > h1.video-title")?.textContent).toBe("1. Intro");
+});
+
+test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the MD one to its file)", async () => {
+  open = await openPage("", { intro: LOADED });
+  const { router } = open;
+  shown(() => {
+    open?.page.siteTitle("Course");
+    open?.page.videos(VIDEOS);
+    open?.page.pick("intro");
+    open?.page.chapters(
+      LOADED.titles.map((title, at) => ({ title, start: at })),
+      LOADED.titles.length,
+    );
+    open?.page.paragraphs(LOADED.paragraphs);
+  });
+  // A click on the Article segment; it resolves when React shows the new place.
+  const segment = document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="/site/intro/article/"]');
+  if (!segment) throw new Error("the page has no Article segment");
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const off = router.subscribe("onRendered", () => {
+    off();
+    resolve();
+  });
+  segment.click();
+  await promise;
+  expect(router.history.location.pathname).toBe("/site/intro/article/");
+  // The URL in the history is the article's, and the page never loaded again: each href
+  // resolved against it lands on its own page or file, none doubled below the article.
+  const at = `https://host.example${router.history.location.pathname}`;
+  expect(resolvedLinks(links('.title-block nav[aria-label="Views"] a'), at)).toEqual([
+    ["Video", "/site/intro/", null],
+    ["Article", "/site/intro/article/", "page"],
+    ["MD", "/site/intro/index.md", null],
+  ]);
 });
 
 test("a click on a link of the side column moves in the app: a chapter to its section, then the switch to the player", async () => {
