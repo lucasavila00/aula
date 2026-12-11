@@ -36,6 +36,23 @@ async function paints(page: Page): Promise<number> {
   throw new Error("no worker paints the frames");
 }
 
+/** True when the canvas has the backing size of the stage and no texture waits to be made
+ * (`data-textures-ready`, view.ts): after the window grows the stage, the render worker makes
+ * textures again and paints between them, which takes longer than a screenshot, so a picture
+ * of the stage settles only then. */
+async function settled(page: Page): Promise<boolean> {
+  return page.evaluate<boolean>(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(".stage > canvas.frame");
+    const stage = document.querySelector<HTMLElement>("main .stage");
+    if (!canvas || !stage || canvas.getAttribute("data-textures-ready") !== "true") return false;
+    const rect = stage.getBoundingClientRect();
+    return (
+      canvas.width === Math.round(rect.width * window.devicePixelRatio) &&
+      canvas.height === Math.round(rect.height * window.devicePixelRatio)
+    );
+  });
+}
+
 /** Two frames of the page go by. */
 const frames = (page: Page): Promise<void> =>
   page.evaluate(
@@ -145,7 +162,15 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   await seek.fill(String(Number(await seek.getAttribute("max")) * 0.5));
   await page.setViewportSize({ width: 1000, height: 640 });
   await frames(page);
-  await expect.poll(async () => (await stage.screenshot()).equals(await stage.screenshot())).toBe(true);
+  // Settled is the condition, not a clock: the worker has the size of the stage, no texture
+  // waits, and its last paint is drawn. Two frames and then equal screenshots wait for the
+  // browser to present that paint (a screenshot can still catch the canvas before it does):
+  // the equality is the condition, at any machine speed.
+  await expect.poll(() => settled(page), { timeout: 60_000 }).toBe(true);
+  await frames(page);
+  await expect
+    .poll(async () => (await stage.screenshot()).equals(await stage.screenshot()), { timeout: 60_000 })
+    .toBe(true);
   const small = await stage.screenshot();
   await page.setViewportSize({ width: 1280, height: 720 });
   await frames(page);
@@ -163,6 +188,13 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   // Back: the player paints the same frame at the size of its stage now, with its textures.
   await page.goBack();
   await expect(main.locator("> .player")).toBeVisible();
-  await expect.poll(async () => (await stage.screenshot()).equals(small)).toBe(true);
+  await expect.poll(() => settled(page), { timeout: 60_000 }).toBe(true);
+  await frames(page);
+  await expect
+    .poll(async () => (await stage.screenshot()).equals(small), {
+      message: "the same picture at the size of its stage",
+      timeout: 60_000,
+    })
+    .toBe(true);
   await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-textures", textures ?? "");
 });

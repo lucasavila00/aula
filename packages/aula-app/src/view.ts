@@ -406,11 +406,20 @@ export class Page implements View {
 
   /** Gives the canvas to `worker`, and keeps its size in pixels the size of the stage. */
   private startRenderer(worker: RenderLike): void {
-    worker.listen(({ index, id, made }) => {
-      // The textures that the worker made: the web tests wait for them.
-      if (this.loaded.get(index) !== id) return;
-      this.textures.set(index, made);
-      this.mark();
+    worker.listen((texture, more) => {
+      // The textures that the worker made: the web tests wait for them. And whether textures
+      // wait to be made (`data-textures-ready` on the canvas, below): after a change of size
+      // the worker makes textures again, and paints between them, so a picture of the stage is
+      // settled only when none wait and the canvas has the size of the stage.
+      if (texture !== null && this.loaded.get(texture.index) === texture.id) {
+        this.textures.set(texture.index, texture.made);
+        this.mark();
+      }
+      if (more) {
+        if (this.canvas.dataset["texturesReady"] !== undefined) delete this.canvas.dataset["texturesReady"];
+      } else if (this.canvas.dataset["texturesReady"] === undefined) {
+        this.canvas.dataset["texturesReady"] = "true";
+      }
     });
     // The backing size of the canvas: the CSS size of the stage times the device pixel ratio.
     // The worker plans the textures of the pictures for it, and makes them again when it grows.
@@ -446,7 +455,7 @@ export class Page implements View {
 
   /** Marks the canvas with the loaded chapters and the id of each scene ("0:1 1:4"), and the
    * textures that the worker made for each one ("1:5"): the canvas shows the chapter of its `data-index`. The web
-   * tests read these marks. */
+   * tests read these marks, and `data-textures-ready` (in `startRenderer`): no texture waits to be made. */
   private mark(): void {
     this.canvas.dataset["scenes"] = [...this.loaded].map(([index, id]) => `${String(index)}:${String(id)}`).join(" ");
     this.canvas.dataset["textures"] = [...this.textures]

@@ -12,8 +12,9 @@ import type { Rendered, TextureMade, ToRender } from "./protocol.ts";
 export interface RenderLike {
   /** Gives `message` to the render task. Its buffers, canvas and bitmaps move. */
   post(message: ToRender): void;
-  /** Calls `listener` with each texture that the render task makes. */
-  listen(listener: (made: TextureMade) => void): void;
+  /** Calls `listener` after each task of the render task: with the texture that it made (none
+   * for a task that makes none), and whether textures wait to be made. */
+  listen(listener: (made: TextureMade | null, more: boolean) => void): void;
 }
 
 /** The render task on `run` (a task on the pool, with its affinity). A task that fails goes up to
@@ -25,19 +26,20 @@ export function renderClient(run: (message: ToRender) => Promise<Rendered>): Ren
   let next: ToRender | null = null;
   /** A "texture" task runs now. */
   let making = false;
-  let listener: ((made: TextureMade) => void) | null = null;
+  let listener: ((made: TextureMade | null, more: boolean) => void) | null = null;
   /** Asks for "texture" tasks while textures wait. */
   const make = async (): Promise<void> => {
     making = true;
     let more = true;
     while (more) {
       const answer = await run({ kind: "texture" });
-      if (answer.made) listener?.(answer.made);
+      listener?.(answer.made, answer.more);
       more = answer.more;
     }
     making = false;
   };
   const answered = (answer: Rendered): void => {
+    listener?.(answer.made, answer.more);
     if (answer.more && !making) void make();
   };
   const show = async (message: ToRender): Promise<void> => {
