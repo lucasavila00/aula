@@ -793,7 +793,7 @@ test("a current page does not load again", async ({ browser }) => {
   expect(documents).toHaveLength(1);
 });
 
-test("index.html is the only file with a fixed name: the entry chunks are in the build's folder", async ({
+test("one held load: the splash paints before any script, the voice downloads from the HTML, the sidebar renders from bundle.json before the engine, and the pool workers start from the build's folder", async ({
   browser,
 }) => {
   const id = buildId();
@@ -813,17 +813,7 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
   for (const name of readdirSync(assets)) expect(name === id || /-[\w-]{8}\.\w+$/.test(name), name).toBe(true);
   for (const entry of ["pool-worker.js", "build-task.js", "aula.js", "aula-method.js"])
     expect(existsSync(join(assets, entry)), entry).toBe(false);
-  // The page starts the workers of its pool from the build's folder.
-  await using other = await newHostedPage(browser);
-  await fakeNarrator(other, idleNarrators);
-  const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
-  await other.goto("/");
-  expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/pool-worker.js`);
-});
 
-test("the sidebar renders from bundle.json before WASM loads, the cue workers wait for loadVideos, and zero esbuild requests occur", async ({
-  browser,
-}) => {
   await using other = await newHostedPage(browser);
   // The real narrator: the workers of the pool, by name.
   await other.addInitScript(() => {
@@ -842,33 +832,81 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
   other.on("request", (request) => {
     requests.push(new URL(request.url()).pathname);
   });
-  // Hold every .wasm request (aula.core5.wasm): the sidebar must still populate from bundle.json,
-  // and no worker of the cues may start until loadBuiltVideos() finishes: only the build and the
-  // render run.
+  const weights: string[] = [];
+  other.on("request", (request) => {
+    if (request.url() === HOSTED_WEIGHTS) weights.push(request.url());
+  });
+  const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
+  // Held: the entry script and the wasm files. Only the inline script of the HTML can ask for the
+  // voice file, and only the HTML paints the splash.
+  const scripts = holding();
+  await other.route("**/assets/**/*.js", async (route) => {
+    await scripts.released;
+    await route.continue();
+  });
   const wasmGate = holding();
   await other.route("**/*.wasm", async (route) => {
     await wasmGate.released;
     await route.continue();
   });
-  await other.goto("/");
-  // Each button is named by its number and its title; its id is its description.
+  await other.goto("/", { waitUntil: "commit" });
+  // No script has run: the HTML alone shows the splash, over the whole window, with its rows.
+  const splash = other.locator("#splash");
+  await expect(splash).toBeVisible();
+  await expect(other.locator("#splash .splash-status")).toHaveText("Loading aula…");
+  expect(await other.locator("#splash li").evaluateAll((items) => items.map((item) => item.textContent ?? ""))).toEqual(
+    ["AppLoading…", "EngineWaiting", "VideosWaiting", "VoiceWaiting"],
+  );
+  const viewport = other.viewportSize();
+  expect(await splash.boundingBox()).toMatchObject({ x: 0, y: 0, ...viewport });
+  await expect(other.locator("main")).toHaveCount(0);
+  // The voice download starts from the HTML, before the scripts and the engine.
+  await expect.poll(() => weights.length, { timeout: 30_000 }).toBe(1);
+  await expect(other.locator('#splash li[data-stage="app"]')).not.toHaveAttribute("data-mode", "done");
+
+  // The script runs, and the engine's wasm is in flight: each stage says what it waits for.
+  scripts.release();
+  await expect(other.locator("#splash .splash-status")).toHaveText("Loading the engine…");
+  await expect(other.locator('#splash li[data-stage="app"]')).toHaveAttribute("data-mode", "done");
+  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
+  await expect(other.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
+  // The page's script reads the request in flight: the splash shows the download while the engine
+  // has not loaded.
+  await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText(/^Downloaded$|^Downloading/, {
+    timeout: 60_000,
+  });
+  // The sidebar renders from bundle.json while the engine wasm is held, and no worker of the cues
+  // may start until loadBuiltVideos() finishes: only the build and the render run.
   await videosTab(other);
   const list = other.getByRole("list", { name: "Videos" }).getByRole("button");
   await expect(list).toHaveCount(LISTED.length);
-  for (const [index, { name, id }] of LISTED.entries()) {
+  for (const [index, { name, id: videoId }] of LISTED.entries()) {
     await expect(list.nth(index)).toHaveAccessibleName(name);
-    await expect(list.nth(index)).toHaveAccessibleDescription(id);
+    await expect(list.nth(index)).toHaveAccessibleDescription(videoId);
   }
   await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
-  // The splash tells the same: the list is here, the engine is not.
-  await expect(other.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
-  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
-  await expect(other.locator("#splash .splash-status")).toHaveText("Loading the engine…");
   const before = await other.evaluate(() => window.workerUrls ?? []);
   expect(before).toEqual(["aula-pool", "aula-pool"]);
   // While the engine WASM is held, chapter code has not run: no MathJax yet (#626). After the
   // engine loads, the first video is chosen paused and its build may await loadTex.
   expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
+  // The page starts the workers of its pool from the build's folder.
+  expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/pool-worker.js`);
+  // The page behind the splash is laid out already: the player and the side column do not move
+  // when the splash goes. (The side column is as high as the viewport, #1202, and the first scene
+  // gives the player its height: #1039. The player is centred in its column, #1204: its middle
+  // stays.)
+  const laidOut = other.locator("main .player, main .side");
+  const boxes = (): Promise<{ x: number; middle: number; width: number }[]> =>
+    laidOut.evaluateAll((all) =>
+      all.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, middle: y + height / 2, width };
+      }),
+    );
+  const laidOutBefore = await boxes();
+  expect(laidOutBefore).toHaveLength(2);
+  await expect(splash).not.toHaveAttribute("data-state", "done");
 
   wasmGate.release();
   // The first cues of the build start more workers: one for each cue in work, up to the size of
@@ -877,114 +915,31 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
     .poll(() => other.evaluate(() => (window.workerUrls ?? []).length), { timeout: 60_000 })
     .toBeGreaterThan(before.length);
   expect((await other.evaluate(() => window.workerUrls ?? [])).slice(0, before.length)).toEqual(before);
+  // The splash goes when the first picture shows, and the layout behind it did not move.
+  await expect(other.locator(".stage > canvas[data-index]:not([hidden])")).toHaveCount(1, { timeout: 60_000 });
+  await expect(splash).toHaveAttribute("data-state", "done");
+  await expect(splash).toBeHidden();
+  expect(await boxes()).toEqual(laidOutBefore);
+  // The engine is ready, and the voice download happened once.
+  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Ready", {
+    timeout: 60_000,
+  });
+  // With the real narrator the voice stage goes on from Downloaded to Ready, when its worker has
+  // the model: the download is still the one request above.
+  await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Ready", {
+    timeout: 60_000,
+  });
+  expect(weights).toHaveLength(1);
   expect(requests.filter((p) => p === "/bundle.json")).toHaveLength(1);
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
 
-test("the voice download starts from the HTML, before the scripts and the engine, and happens once", async ({
-  browser,
-}) => {
-  await using other = await newHostedPage(browser);
-  await fakeNarrator(other, idleNarrators);
-  const weights: string[] = [];
-  other.on("request", (request) => {
-    if (request.url() === HOSTED_WEIGHTS) weights.push(request.url());
-  });
-  // Held: the entry script and the wasm files. Only the inline script of the HTML can ask.
-  const scripts = holding();
-  await other.route("**/assets/**/*.js", async (route) => {
-    await scripts.released;
-    await route.continue();
-  });
-  const wasm = holding();
-  await other.route("**/*.wasm", async (route) => {
-    await wasm.released;
-    await route.continue();
-  });
-  await other.goto("/", { waitUntil: "commit" });
-  await expect.poll(() => weights.length, { timeout: 30_000 }).toBe(1);
-  await expect(other.locator('#splash li[data-stage="app"]')).not.toHaveAttribute("data-mode", "done");
-  // The page's script reads the request in flight: the splash shows the download while the engine
-  // has not loaded.
-  scripts.release();
-  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
-  await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText(/^Downloaded$|^Downloading/, {
-    timeout: 60_000,
-  });
-  wasm.release();
-  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Ready", {
-    timeout: 60_000,
-  });
-  // The narrator worker starts now, and does not ask for the file again.
-  await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded");
-  expect(weights).toHaveLength(1);
-});
-
-/** The splash's line of each row, as `label: detail`. */
-const splashRows = (target: Page): Promise<string[]> =>
-  target.locator("#splash li").evaluateAll((items) => items.map((item) => item.textContent ?? ""));
-
-test("the splash paints from index.html before any script, and goes when the first picture shows", async () => {
-  const scripts = holding();
-  await page.route("**/assets/**/*.js", async (route) => {
-    await scripts.released;
-    await route.continue();
-  });
-  const wasm = holding();
-  await page.route("**/*.wasm", async (route) => {
-    await wasm.released;
-    await route.continue();
-  });
-  await page.reload({ waitUntil: "commit" });
-  const splash = page.locator("#splash");
-  // No script has run: the HTML alone shows the splash, over the whole window, with its rows.
-  await expect(splash).toBeVisible();
-  await expect(page.locator("#splash .splash-status")).toHaveText("Loading aula…");
-  expect(await splashRows(page)).toEqual(["AppLoading…", "EngineWaiting", "VideosWaiting", "VoiceWaiting"]);
-  const viewport = page.viewportSize();
-  expect(await splash.boundingBox()).toMatchObject({ x: 0, y: 0, ...viewport });
-  await expect(page.locator("main")).toHaveCount(0);
-
-  // The script runs, and the engine's wasm is in flight: each stage says what it waits for.
-  scripts.release();
-  await expect(page.locator("#splash .splash-status")).toHaveText("Loading the engine…");
-  await expect(page.locator('#splash li[data-stage="app"]')).toHaveAttribute("data-mode", "done");
-  await expect(page.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
-  await expect(page.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
-  // The page behind the splash is laid out already: the player and the side column do not move
-  // when the splash goes. (The side column is as high as the viewport, #1202, and the first scene
-  // gives the player its height: #1039. The player is centred in its column, #1204: its middle
-  // stays.)
-  const laidOut = page.locator("main .player, main .side");
-  const boxes = () =>
-    laidOut.evaluateAll((all) =>
-      all.map((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        return { x, middle: y + height / 2, width };
-      }),
-    );
-  const before = await boxes();
-  expect(before).toHaveLength(2);
-  await expect(splash).not.toHaveAttribute("data-state", "done");
-
-  wasm.release();
-  await expect(picture()).toHaveCount(1, { timeout: 60_000 });
-  await expect(splash).toHaveAttribute("data-state", "done");
-  await expect(splash).toBeHidden();
-  expect(await boxes()).toEqual(before);
-  await page.unroute("**/assets/**/*.js");
-  await page.unroute("**/*.wasm");
-});
-
-// The MD segment (#1263): in the view switch in the title block, 44 px high at 360 px, it opens
-// the Markdown file of the video as text in the browser.
-test("the MD segment of the view switch opens the Markdown of the video as text at 360px", async ({ browser }) => {
-  await using other = await newHostedPage(browser);
-  await other.setViewportSize({ width: 360, height: 640 });
-  await other.goto("/");
-  const markdown = other.locator(".title-block .views a.markdown");
+test("the MD segment of the view switch opens the Markdown of the video as text at 360px", async () => {
+  // The shared page already shows the first video, chosen and paused: only the width changes.
+  await page.setViewportSize({ width: 360, height: 640 });
+  const markdown = page.locator(".title-block .views a.markdown");
   await expect(markdown).toHaveText("MD");
   await expect(markdown).toBeVisible({ timeout: 60_000 });
   await expect(markdown).toHaveAttribute("href", "from-request-to-video/index.md");
@@ -992,8 +947,8 @@ test("the MD segment of the view switch opens the Markdown of the video as text 
   const box = await markdown.boundingBox();
   expect(box?.height).toBeGreaterThanOrEqual(44);
   await markdown.click();
-  await other.waitForURL(/\/from-request-to-video\/index\.md$/);
-  const text = await other.locator("body").innerText();
+  await page.waitForURL(/\/from-request-to-video\/index\.md$/);
+  const text = await page.locator("body").innerText();
   expect(text).toContain("# From Request to Video");
   expect(text).toContain("## 1. One request, three layers");
   expect(text).toContain("A person asks a coding agent for a video.");
