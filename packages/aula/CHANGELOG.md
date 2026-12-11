@@ -1,5 +1,21 @@
 # @beff/aula
 
+## 0.24.0
+
+### Minor Changes
+
+- 2fc505c: Article stills (#1265). The article of each video shows a picture below each paragraph's text: the last frame that shows only that paragraph's completed picture, painted in the browser by the web app when the article page loads, one still at a time in document order, with the player's engine (sampler and painter), and kept in RAM so each still is painted once. `aula site` writes only the placeholders (chapter and frame) and no picture files; `aula web` serves the same pages. The stills always come with the article (no new theme field), and no view changes yet (the slides page comes with #1262).
+- 94991a1: Views of a video (#1260, #1261). `aula site` and `aula web` write an article for each video: `<video>/article/`, with all its text on one page: a heading for each chapter, then its paragraphs. It shows no sources and no other notes for the author. The player and the article have a view switch (Video, Article) under the title. Under the title, the playlist box shows the series and the place of the video, and opens the list of videos. The tabs are Chapters and Transcript. The title card has the chapter row "0.". The theme field `page.article` (default `true`) turns the article off.
+- dfcd7b7: The Node and CLI packages keep one copy of each shared helper, in the lowest package all its users import, and the copies that disagreed now act the same (#1269):
+
+  - `@beff/aula` exports `tagText`, and `@beff/aula-method`'s `paragraph` uses it: a bad escape or a line break in its text is the core tag error at its line, not a plain error with no mechanism message.
+  - `aula check` prints the total time of a series with `formatDuration`: 119.6 seconds is `2 min 0 s`, never `1m 60s` (`0.0s` is now `0.0 s`).
+  - A missing ffmpeg is the same `AulaError` (`ffmpeg is not on the PATH`, hint `install ffmpeg`) from `aula export` and from a render task's ffmpeg: one spawn helper in the CLI, with an optional stdin feeder.
+  - `aula site` and `aula web` read a package in `node_modules` where the host really loaded it (the nested copy `aula export` uses), and a file named `..x` inside a folder is inside it.
+
+- 6b987f9: Text export for agents (#1263): `aula site` writes `<video>/index.md` for each video whose theme leaves `page.article` on — its title, chapter headings and paragraph text as Markdown — and `llms.txt` at the site root listing them; `aula web` serves the same files. Each page of such a video links the file with `<link rel="alternate" type="text/markdown">`, and the title block's Markdown button (next to the Video/Article switch) opens it in the browser as text. A video with `page.article: false` has none of these.
+- 9d31c5f: The Markdown link (#1263) is now a segment of the view switch: Video, Article and the small `MD` segment sit in one `nav`, and `MD` opens `<video>/index.md` as text. It shows only when the video has its article, and it is not a view (no `aria-current`).
+
 ## 0.23.0
 
 ### Minor Changes
