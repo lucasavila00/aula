@@ -195,7 +195,8 @@ test("an error thrown in a build step stops the app with the error screen and it
 });
 
 test("cold load, playback, and live edits never fetch esbuild or raw .ts sources", () => {
-  expect(requestedPaths).toContain("/bundle.json");
+  expect(requestedPaths.some((p) => /^\/bundle-[0-9a-f]+\.json$/.test(p))).toBe(true);
+  expect(requestedPaths).not.toContain("/bundle.json");
   expect(requestedPaths.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requestedPaths.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(requestedPaths.filter((p) => p === "/name" || p.startsWith("/folders"))).toEqual([]);

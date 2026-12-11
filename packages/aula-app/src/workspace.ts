@@ -19,6 +19,10 @@
 //   its player.
 // - The title of the page follows its URL (`title`), as each page of a site has its own.
 // - The first error stops the app. No event changes the state after it.
+// - A stale site bundle (#1314) stops the app the same way, with the reload screen in place of
+//   the error screen: the bundle did not decode as this build reads it, so a reload (a fresh
+//   `index.html`) is the recovery. No event changes the state after it either, so the errors of
+//   the stopped work (a closed pool, a question of the build that gets no answer) show nothing.
 
 import type { Either } from "@beff/aula-core/errors";
 import { type Video, type ViewName, viewTitle } from "@beff/aula-video";
@@ -44,14 +48,17 @@ export interface Open {
   url: string | null;
   /** The view of the page's URL: the player, or another view of the video of the URL. */
   view: ViewName;
-  /** The site's title, from `bundle.json`: null while it is not known, or with no `bundle.json`. */
+  /** The site's title, from the site bundle: null while it is not known, or with no bundle. */
   site: string | null;
 }
 
 export type Workspace =
   | Open
   /** An error stopped the app: no event changes the state. */
-  | { kind: "crashed" };
+  | { kind: "crashed" }
+  /** A stale site bundle stopped the app (#1314): no event changes the state, and a later error
+   * shows nothing (the reload screen has no bug report to add it to). */
+  | { kind: "stale" };
 
 export type WorkspaceEvent =
   /** The module's files changed. */
@@ -65,7 +72,10 @@ export type WorkspaceEvent =
    * and the view `view`. */
   | { type: "url changed"; name: string | null; view: ViewName }
   /** An error stopped the app: the page shows `crash`. */
-  | { type: "crashed"; crash: Crash };
+  | { type: "crashed"; crash: Crash }
+  /** The site bundle did not decode as this build reads it (#1314): the page shows the reload
+   * screen. */
+  | { type: "stale" };
 
 /** What app.ts does after an event. */
 export type Effect =
@@ -85,6 +95,8 @@ export type Effect =
   | { kind: "view"; view: ViewName }
   /** The first error: the app stops, and the error screen shows `crash`. */
   | { kind: "stop"; crash: Crash }
+  /** The site bundle is stale: the app stops, and the reload screen shows (#1314). */
+  | { kind: "stale" }
   /** An error after the first one: the bug report gets `crash`. */
   | { kind: "later"; crash: Crash };
 
@@ -141,9 +153,12 @@ export function next(state: Workspace, event: WorkspaceEvent): Step {
   if (state.kind === "crashed") {
     return { state, effects: event.type === "crashed" ? [{ kind: "later", crash: event.crash }] : [] };
   }
+  if (state.kind === "stale") return { state, effects: [] };
   switch (event.type) {
     case "crashed":
       return { state: { kind: "crashed" }, effects: [{ kind: "stop", crash: event.crash }] };
+    case "stale":
+      return { state: { kind: "stale" }, effects: [{ kind: "stale" }] };
     case "module changed":
       // The build makes its chapters again, and the list stays.
       return { state, effects: [{ kind: "refresh" }] };

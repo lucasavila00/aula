@@ -30,6 +30,23 @@ import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../aula-voice
 import { site } from "../site.ts";
 import { openHost, serve, sitePath } from "./server.ts";
 
+/** The name of the site bundle served at `url`: `bundle-<id>.json`, `<id>` the folder of the
+ * entry chunk the list page names (#1314). */
+async function bundleNameAt(url: string): Promise<string> {
+  const html = await (await fetch(`${url}/`)).text();
+  const id = /<script type="module"[^>]*src="[^"]*assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
+  if (id === undefined) throw new Error("the list page has no entry chunk under assets/<id>/");
+  return `bundle-${id}.json`;
+}
+
+/** The name of the site bundle written in `folder`: its one `bundle-<id>.json` (#1314). */
+async function bundleFileIn(folder: string): Promise<string> {
+  const names = (await fs.readdir(folder)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name));
+  const [name] = names;
+  if (name === undefined || names.length !== 1) throw new Error(`no single site bundle in ${folder}`);
+  return name;
+}
+
 describe("aula web", () => {
   test("a URL path is the path of a file of the site: a folder is its index.html", () => {
     expect(sitePath("/")).toBe("index.html");
@@ -47,7 +64,7 @@ describe("aula web", () => {
     expect(openHost("192.168.1.5")).toBe("192.168.1.5");
   });
 
-  test("serves the files of the site: the pages, bundle.json and the media files, and 404 for each other path", async () => {
+  test("serves the files of the site: the pages, the site bundle and the media files, and 404 for each other path", async () => {
     await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
     const root = rootFolder.path;
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
@@ -92,7 +109,7 @@ describe("aula web", () => {
     const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
     expect(url).toBeDefined();
     try {
-      const bundleRes = await fetch(`${url}/bundle.json`);
+      const bundleRes = await fetch(`${url}/${await bundleNameAt(url ?? "")}`);
       expect(bundleRes.status).toBe(200);
       expect(bundleRes.headers.get("content-type")).toBe("application/json");
       const bundled = await bundleRes.json();
@@ -186,7 +203,7 @@ describe("aula web", () => {
     const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
     expect(url).toBeDefined();
     try {
-      expect((await fetch(`${url}/bundle.json`)).status).toBe(200);
+      expect((await fetch(`${url}/${await bundleNameAt(url ?? "")}`)).status).toBe(200);
     } finally {
       stop.abort();
       await running;
@@ -253,16 +270,17 @@ describe("aula web", () => {
     while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
     const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
     if (url === undefined) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
+    const bundle = await bundleNameAt(url);
     /** The files `files` change, the quiet time passes, and the server makes its files again: the
      * lines that it printed. */
     const change = async (...files: string[]): Promise<string[]> => {
-      expect((await fetch(`${url}/bundle.json`, { method: "HEAD" })).status).toBe(200);
+      expect((await fetch(`${url}/${bundle}`, { method: "HEAD" })).status).toBe(200);
       const start = lines.length;
       for (const file of files) changed?.(path.join(root, file));
       const due = timers;
       timers = [];
       for (const controller of due) controller.abort();
-      expect((await fetch(`${url}/bundle.json`, { method: "HEAD" })).status).toBe(200);
+      expect((await fetch(`${url}/${bundle}`, { method: "HEAD" })).status).toBe(200);
       return lines.slice(start);
     };
     try {
@@ -372,8 +390,8 @@ describe("aula web examples", () => {
     if (open === undefined) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
     url = open;
     // The server makes its files once, at its start: the tests wait for them here.
-    const bundle = await fetch(`${url}/bundle.json`, { method: "HEAD" });
-    if (!bundle.ok) throw new Error(`aula web: bundle.json is HTTP ${String(bundle.status)}: ${lines.join("\n")}`);
+    const bundle = await fetch(`${url}/${await bundleNameAt(url)}`, { method: "HEAD" });
+    if (!bundle.ok) throw new Error(`aula web: the site bundle is HTTP ${String(bundle.status)}: ${lines.join("\n")}`);
   }, 60_000);
 
   afterAll(async () => {
@@ -387,7 +405,7 @@ describe("aula web examples", () => {
       .filter((file) => statSync(path.join(out(), file)).isFile())
       .map((file) => file.split(path.sep).join("/"));
     expect(paths).toContain("index.html");
-    expect(paths).toContain("bundle.json");
+    expect(paths.filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name))).toEqual([await bundleFileIn(out())]);
     /** How the served file compares with the written file. */
     const compare = async (file: string): Promise<string> => {
       const response = await fetch(`${url}${urlOf(file)}`);
@@ -452,11 +470,11 @@ describe("aula web examples", () => {
     expect((await fetch(`${url}/next-steps/index.md`)).status).toBe(404);
   });
 
-  test("bundle.json is JSON with the workspace; each media file of its list is served, and no other file of the folder", async () => {
-    const response = await fetch(`${url}/bundle.json`);
+  test("the site bundle is JSON with the workspace; each media file of its list is served, and no other file of the folder", async () => {
+    const response = await fetch(`${url}/${await bundleNameAt(url)}`);
     expect(response.headers.get("content-type")).toBe("application/json");
     const json: SiteBundleJson = JSON.parse(await response.text());
-    if (json._tag === "Left") throw new Error("bundle.json of examples has diagnostics");
+    if (json._tag === "Left") throw new Error("the site bundle of examples has diagnostics");
     const { name, title, media } = json.right;
     expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
     expect(media).toContain("embed-clip/clips/demo.mp4");
@@ -468,8 +486,8 @@ describe("aula web examples", () => {
   });
 
   test("the app pages of the site are the pages of its views (`appPages`), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
-    const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), "bundle.json"), "utf8"));
-    if (json._tag === "Left") throw new Error("bundle.json of examples has diagnostics");
+    const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), await bundleFileIn(out())), "utf8"));
+    if (json._tag === "Left") throw new Error("the site bundle of examples has diagnostics");
     const pages = appPages(json.right.videos).map((page) => page.path);
     const files = (await fs.readdir(out(), { recursive: true }))
       .map((file) => file.split(path.sep).join("/"))
@@ -494,14 +512,30 @@ describe("aula web examples", () => {
   });
 
   test("a path that is not a file of the site is 404: a name that is not a video, a missing asset, a missing file", async () => {
-    const others = ["/nothing/", "/nothing", "/x.png", "/assets/00000000/index.js", "/isolation.jsx", "/a/b/c"];
+    const others = [
+      "/nothing/",
+      "/nothing",
+      "/x.png",
+      "/assets/00000000/index.js",
+      "/isolation.jsx",
+      "/a/b/c",
+      // The site bundle has no fixed name (#1314): only `bundle-<id>.json`, from the entry chunk.
+      "/bundle.json",
+    ];
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
 
   test("each answer has the headers of cross-origin isolation (#933): the page is isolated on its first load", async () => {
     const script = /<script type="module"[^>]*src="([^"]+)"/.exec(await (await fetch(`${url}/`)).text())?.[1];
     if (script === undefined) throw new Error("the list page has no module script");
-    const routes = ["/", "/start-here/", "/bundle.json", `/${script.replace(/^\.?\//, "")}`, "/nothing/"];
+    const bundleId = script.replace(/^\.\//, "").split("/").at(-2);
+    const routes = [
+      "/",
+      "/start-here/",
+      `/bundle-${bundleId ?? ""}.json`,
+      `/${script.replace(/^\.?\//, "")}`,
+      "/nothing/",
+    ];
     const isolation: Record<string, (string | null)[]> = {};
     for (const route of routes) {
       const { headers } = await fetch(`${url}${route}`);
