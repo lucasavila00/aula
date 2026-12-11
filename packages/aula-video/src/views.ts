@@ -1,9 +1,10 @@
 // The views of a video (#1260): the player (`<site>/<video>/`) and the views beside it, such as the
 // article (`<site>/<video>/article/`, #1261). Each view is a route of the one app (#1281). `VIEWS`
 // is the one list of them, plain data: the app makes its routes from it (aula-app's
-// src/pages/router.ts), `aula site` writes the page and the data file of each view that is on
-// (`siteFiles`), and `aula web` serves those files and no other path. A new view is one more entry
-// here, its field of `theme.page` and its component in the app.
+// src/pages/router.ts), `aula site` writes the page of each view that is on (`siteFiles`), and
+// `aula web` serves those files and no other path. A view reads the loaded video, as the player
+// does (#1283): no view has a data file of its own. A new view is one more entry here, its field
+// of `theme.page` and its component in the app.
 
 import type { Theme } from "@beff/aula-core";
 
@@ -22,16 +23,14 @@ export interface ViewSpec {
   /** The path of its page below the folder of the video: `""` (the player) or a folder that ends
    * with `/`. */
   readonly path: string;
-  /** The file of its data below the folder of the video, which its route reads; null: none. */
-  readonly data: string | null;
   /** The field of `theme.page` that turns it on; null: always on. */
   readonly flag: PageFlag | null;
 }
 
 /** The views, in the order of the switch. */
 export const VIEWS = [
-  { name: "video", label: "Video", path: "", data: null, flag: null },
-  { name: "article", label: "Article", path: "article/", data: "article.json", flag: "article" },
+  { name: "video", label: "Video", path: "", flag: null },
+  { name: "article", label: "Article", path: "article/", flag: "article" },
 ] as const satisfies readonly ViewSpec[];
 
 /** The name of a view of a video. */

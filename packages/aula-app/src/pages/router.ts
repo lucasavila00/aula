@@ -4,12 +4,13 @@
 // - `<root>/`: the player with the first video;
 // - `<root>/<video>/<path>` for each view of `VIEWS` (@beff/aula-video, the one list of the views
 //   and their paths, which `aula site` and `aula web` read too): the player at `<video>/`, the
-//   article at `<video>/article/`. Each route names its view in its static data, and its loader
-//   reads the data of its view.
+//   article at `<video>/article/`. Each route names its view in its static data. A view reads
+//   the loaded video, as the player does (#1283): no route reads a file of its own.
 //
 // `<path>/index.html` is the same page: the router replaces it with `<path>/`. The hash of a URL is
 // never a route: it is a section of the article (`#c<n>`, `#c<n>p<m>`). The router scrolls to it
-// after the article shows, and gives each entry of the history its scroll back (Back, Forward).
+// after the article shows (and the article scrolls to it when it shows late, #1283), and gives
+// each entry of the history its scroll back (Back, Forward).
 // A path that no route has (a
 // deeper path, as `<video>/a/b/`) is the router's own "not found", at the root route: it is an
 // error (root.tsx).
@@ -20,14 +21,14 @@
 
 import {
   createBrowserHistory,
-  createRootRouteWithContext,
+  createRootRoute,
   createRoute,
   createRouter,
   redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
 
-import { type ArticleData, type ViewName, VIEWS } from "@beff/aula-video";
+import { type ViewName, VIEWS } from "@beff/aula-video";
 
 import type { Place, Router } from "../route.ts";
 import type { ReactNode } from "react";
@@ -35,33 +36,26 @@ import type { ReactNode } from "react";
 import { Article } from "./article.tsx";
 import { Failed, NotFound, Root } from "./root.tsx";
 
-/** What the routes read: the data of the article of a video (`<video>/article.json`). */
-export interface RouteContext {
-  article(video: string): Promise<ArticleData>;
-}
-
-/** The data of a view, which its route loads before it shows. */
-export type ViewData = { view: "video" } | { view: "article"; article: ArticleData };
+/** The data of a view, which its route loads before it shows: the view itself. What the view
+ * shows (the article's text, #1283) comes from the loaded video in the shell. */
+export type ViewData = { view: "video" } | { view: "article" };
 
 /** What each view of `VIEWS` shows in the app: its component beside the player (none: the player
  * is the view) and its data. */
 const VIEW_PAGES: {
   [V in ViewName]: {
     component?: () => ReactNode;
-    load(context: RouteContext, video: string | null): Promise<Extract<ViewData, { view: V }>>;
+    load(): Promise<Extract<ViewData, { view: V }>>;
   };
 } = {
   video: { load: () => Promise.resolve({ view: "video" }) },
   article: {
     component: Article,
-    load: async (context, video) => {
-      if (video === null) throw new Error("the article of no video");
-      return { view: "article", article: await context.article(video) };
-    },
+    load: () => Promise.resolve({ view: "article" }),
   },
 };
 
-const rootRoute = createRootRouteWithContext<RouteContext>()({
+const rootRoute = createRootRoute({
   component: Root,
   notFoundComponent: NotFound,
   errorComponent: Failed,
@@ -72,7 +66,7 @@ const listRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   staticData: { view: "video" },
-  loader: ({ context }): Promise<ViewData> => VIEW_PAGES.video.load(context, null),
+  loader: (): Promise<ViewData> => VIEW_PAGES.video.load(),
 });
 const listFile = createRoute({
   getParentRoute: () => rootRoute,
@@ -92,7 +86,7 @@ function viewRoutes(spec: (typeof VIEWS)[number]) {
     getParentRoute: () => rootRoute,
     path: folder,
     staticData: { view },
-    loader: ({ params, context }): Promise<ViewData> => VIEW_PAGES[view].load(context, params.video),
+    loader: (): Promise<ViewData> => VIEW_PAGES[view].load(),
     ...(VIEW_PAGES[view].component === undefined ? {} : { component: VIEW_PAGES[view].component }),
   });
   const file = createRoute({
@@ -108,13 +102,12 @@ function viewRoutes(spec: (typeof VIEWS)[number]) {
 
 const routeTree = rootRoute.addChildren([listRoute, listFile, ...VIEWS.flatMap((view) => viewRoutes(view))]);
 
-/** The router of the site at `root` (`siteRoot`), with `context`. `history` is the browser's by
- * default; the tests give one in memory. */
-export function siteRouter(root: URL, context: RouteContext, history: RouterHistory = createBrowserHistory()) {
+/** The router of the site at `root` (`siteRoot`). `history` is the browser's by default; the
+ * tests give one in memory. */
+export function siteRouter(root: URL, history: RouterHistory = createBrowserHistory()) {
   return createRouter({
     routeTree,
     history,
-    context,
     basepath: root.pathname,
     trailingSlash: "always",
     scrollRestoration: true,

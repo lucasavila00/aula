@@ -180,6 +180,9 @@ export class Page implements View {
   /** The chapters of the transcript, and all their caption blocks in video seconds, in order (null
    * for a block with no times). */
   private transcribed: readonly Transcribed[] = [];
+  /** The paragraphs that the side column shows now (#1283): a call with the same ones shows
+   * nothing again. */
+  private shownParagraphs: readonly string[][] = [];
   private blocks: readonly (Subtitle | null)[] = [];
   /** The number of the last request to move the focus into the side column. */
   private focusId = 0;
@@ -275,7 +278,7 @@ export class Page implements View {
   }
 
   /** The app as the React part of the page sees it: this island, and what `app` gives. */
-  shell(app: Pick<Shell, "article" | "settled" | "changed" | "stills">): Shell {
+  shell(app: Pick<Shell, "settled" | "changed" | "stills">): Shell {
     return {
       main: this.main,
       side: this.side,
@@ -611,7 +614,8 @@ export class Page implements View {
     this.moment = null;
     this.paintReady(null);
     this.paintTip();
-    this.publish({ chapters: [], duration: 0, error: null });
+    this.publish({ chapters: [], duration: 0, error: null, paragraphs: [] });
+    this.shownParagraphs = [];
   }
 
   /** The chapters, and their gaps on the seek bar: each chapter is a segment of the bar. The side
@@ -643,6 +647,22 @@ export class Page implements View {
     this.block = -1;
     this.word = -1;
     this.publish({ transcript: chapters, current: { chapter: this.current, block: -1, word: -1 } });
+  }
+
+  /** The text of each paragraph of each chapter (#1283): the article of the chosen video reads
+   * it from the side state, as the transcript panel reads `transcript`. The same paragraphs
+   * again publish nothing. */
+  paragraphs(paragraphs: readonly string[][]): void {
+    const same =
+      paragraphs.length === this.shownParagraphs.length &&
+      paragraphs.every(
+        (chapter, i) =>
+          chapter.length === this.shownParagraphs[i]?.length &&
+          chapter.every((text, j) => text === this.shownParagraphs[i]?.[j]),
+      );
+    if (same) return;
+    this.shownParagraphs = paragraphs;
+    this.publish({ paragraphs });
   }
 
   /** Marks the caption block at video second `now` as the current one (the block that the

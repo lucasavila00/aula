@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
@@ -69,6 +69,23 @@ const frames = (page: Page): Promise<void> =>
         });
       }),
   );
+
+/** The picture of `stage` as the browser presents it: captures until two in a row are the same
+ * bytes. Each capture is what presents the worker's last paint (the hidden-player test below),
+ * and how many stale captures come first is not a fixed count: measured locally one blank
+ * capture (9,660 bytes) then the full picture (57,521 bytes) with the paint count unchanged
+ * in between, and CI has seen the third capture still differ from the fourth. Two equal
+ * captures in a row are the presentation itself, so the loop stops on that condition alone;
+ * the limit that the config sets on every test is the only guard against a picture that
+ * never settles. */
+async function presented(stage: Locator): Promise<Buffer> {
+  let previous = await stage.screenshot();
+  for (;;) {
+    const next = await stage.screenshot();
+    if (next.equals(previous)) return next;
+    previous = next;
+  }
+}
 
 test("a video, its article, the article of another video, that video, its article, then Back and Forward: the player is at its place, and the build does not run again", async ({
   page,
@@ -172,14 +189,13 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   // captureStream video presents frames whether or not the canvas was repainted): the first
   // captures after the paint still catch the surface before the browser presents it
   // (measured blank, then the full picture, with no paint in between), and a capture is what
-  // presents it; Chromium and WebKit present it by the first capture already. So capture
-  // twice to present, then take the picture and assert the next capture is the same.
+  // presents it — extra frames of the page do not; Chromium and WebKit present it by the
+  // first capture already. So the picture is taken by presented(): captures until two in a
+  // row are the same bytes, however many that takes under load, instead of a fixed count of
+  // presenting captures that CI load has already exceeded.
   await settled(page);
   await frames(page);
-  await stage.screenshot();
-  await stage.screenshot();
-  const small = await stage.screenshot();
-  expect((await stage.screenshot()).equals(small)).toBe(true);
+  const small = await presented(stage);
   await page.setViewportSize({ width: 1280, height: 720 });
   await frames(page);
   const textures = await page.locator(".stage > canvas.frame").getAttribute("data-textures");
@@ -198,9 +214,8 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   await expect(main.locator("> .player")).toBeVisible();
   await settled(page);
   await frames(page);
-  // As above: captures to present the paint, then the picture itself.
-  await stage.screenshot();
-  await stage.screenshot();
-  expect((await stage.screenshot()).equals(small)).toBe(true);
+  // As above: captures until the presented picture stands two captures in a row, then assert
+  // it is byte for byte the picture taken before the player hid.
+  expect((await presented(stage)).equals(small)).toBe(true);
   await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-textures", textures ?? "");
 });

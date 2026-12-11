@@ -2,15 +2,15 @@ import { expect, test } from "vitest";
 
 import type { ChapterText } from "@beff/aula-core/text";
 
-import { escapeMarkdown, llmsTxt, videoMarkdown } from "./markdown.ts";
+import { escapeMarkdown, llmsTxt, paragraphText, videoMarkdown } from "./markdown.ts";
 
 // The Markdown of a video (#1263) and `llms.txt` of a site: pure functions of the chapter texts.
 
 const at = { file: "a.ts", line: 1, col: 1 };
 
-/** A paragraph with the `say` rows `says`. */
-const paragraph = (says: string[]): ChapterText["paragraphs"][number] => ({
-  notes: [],
+/** A paragraph with the `say` rows `says` and the notes `notes`. */
+const paragraph = (says: string[], notes: Record<string, string[]> = {}): ChapterText["paragraphs"][number] => ({
+  notes: Object.entries(notes).map(([key, values]) => ({ key, values })),
   says: says.map((text) => ({ place: at, text, spoken: text.toUpperCase(), plain: [], readers: [] })),
   moves: [],
   embeds: [],
@@ -24,6 +24,21 @@ const chapter = (heading: string, paragraphs: ChapterText["paragraphs"]): Chapte
   headingReaders: [],
   metaphor: "",
   paragraphs,
+});
+
+test("the text of a paragraph: the written words of its say rows; the notes for the author are not in it", () => {
+  const text = paragraphText(
+    paragraph(["Rates rise."], {
+      mechanism: ["the bank sells bonds"],
+      sources: ["https://example.org/rates", "/home/maker/notes/rates.md"],
+    }),
+  );
+  expect(text).toBe("Rates rise.");
+  expect(text).not.toContain("the bank sells bonds");
+  expect(text).not.toContain("example.org");
+  expect(text).not.toContain("rates.md");
+  // The spoken words are not the written ones: two rows join with one space.
+  expect(paragraphText(paragraph(["A dot", "appears."]))).toBe("A dot appears.");
 });
 
 test("the Markdown: the title as #, a numbered ## per chapter, one paragraph per paragraph, in order", () => {

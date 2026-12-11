@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { ArticleData, PlayerTheme, Video } from "@beff/aula-video";
-import { openPage, shown, type TestPage } from "../fixtures/page.ts";
+import type { Video } from "@beff/aula-video";
+import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "./router.ts";
 
 // The React part of the page (#1281) in each view: the side column, the same components in the
@@ -13,22 +13,11 @@ afterEach(() => {
   open = null;
 });
 
-const THEME: PlayerTheme = {
-  narrator: "aula/aula",
-  captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
-  pauses: { paragraphPauseSeconds: 0.6, sentencePauseSeconds: 0.25 },
-  mode: "dark",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
-  background: "#0F1318",
-};
-
-const ARTICLE: ArticleData = {
-  title: "Intro",
-  chapters: [
-    { heading: "A dot appears", paragraphs: ["A dot appears.", "It moves."] },
-    { heading: "Two dots", paragraphs: ["Two dots."] },
-  ],
-  theme: THEME,
+/** The loaded video of intro (#1283): its timeline titles (the title card first) and the text
+ * of each paragraph of each chapter, by chapter index. */
+const LOADED: LoadedText = {
+  titles: ["Intro", "A dot appears", "Two dots"],
+  paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
 const VIDEOS: Video[] = [
@@ -36,13 +25,19 @@ const VIDEOS: Video[] = [
   { id: "rates", title: "Rates", sections: [], views: ["video"] },
 ];
 
-/** The page at the article of intro, with the list of videos and intro chosen. */
+/** The page at the article of intro, with the list of videos, intro chosen and loaded (its
+ * timeline and its paragraphs, as the build gives them). */
 async function article(): Promise<TestPage> {
-  const page = await openPage("intro/article/", { intro: ARTICLE });
+  const page = await openPage("intro/article/", { intro: LOADED });
   shown(() => {
     page.page.siteTitle("Course");
     page.page.videos(VIDEOS);
     page.page.pick("intro");
+    page.page.chapters(
+      LOADED.titles.map((title, at) => ({ title, start: at })),
+      LOADED.titles.length,
+    );
+    page.page.paragraphs(LOADED.paragraphs);
   });
   return page;
 }
@@ -60,7 +55,34 @@ const links = (selector: string): (string | null)[][] =>
 const resolvedLinks = (rows: (string | null)[][], at: string): (string | null)[][] =>
   rows.map((row) => [row[0] ?? null, row[1] == null ? null : new URL(row[1], at).pathname, row[2] ?? null]);
 
-test("the article: the title of the video is its one h1, each chapter a section with its numbered h2 and a paragraph for each paragraph, with the ids of the sections; it shows with the look of its video, and the splash ends", async () => {
+test("the article waits for the loaded video (#1283): no text, and the splash stays, until its timeline and its paragraphs come; then it shows and the splash ends", async () => {
+  open = await openPage("intro/article/", { intro: LOADED });
+  shown(() => {
+    open?.page.siteTitle("Course");
+    open?.page.videos(VIDEOS);
+    open?.page.pick("intro");
+  });
+  expect(document.querySelector("main article")).toBeNull();
+  expect(open.settled()).toBe(0);
+  // The timeline alone is not the loaded video: its paragraphs come with it, from the same state.
+  shown(() => {
+    open?.page.chapters(
+      LOADED.titles.map((title, at) => ({ title, start: at })),
+      LOADED.titles.length,
+    );
+  });
+  expect(document.querySelector("main article")).toBeNull();
+  expect(open.settled()).toBe(0);
+  shown(() => {
+    open?.page.paragraphs(LOADED.paragraphs);
+  });
+  expect(document.querySelector("main article h1")?.textContent).toBe("Intro");
+  await vi.waitFor(() => {
+    expect(open?.settled()).toBeGreaterThan(0);
+  });
+});
+
+test("the article: the title of the video is its one h1, each chapter a section with its numbered h2 and a paragraph for each paragraph, with the ids of the sections; and the splash ends", async () => {
   open = await article();
   expect(document.querySelector("main")?.dataset["view"]).toBe("article");
   const view = document.querySelector("main article");
@@ -81,11 +103,9 @@ test("the article: the title of the video is its one h1, each chapter a section 
   ]);
   // No sources, no Next link and no play links.
   expect(view?.querySelectorAll("a, button, pre")).toHaveLength(0);
-  // (React's strict mode runs an effect two times in a test.)
-  expect(new Set(open.articles.map((one) => JSON.stringify(one)))).toEqual(
-    new Set([JSON.stringify({ name: "intro", theme: THEME })]),
-  );
-  expect(open.settled()).toBeGreaterThan(0);
+  await vi.waitFor(() => {
+    expect(open?.settled()).toBeGreaterThan(0);
+  });
 });
 
 test("the still of each paragraph (#1265): below its text, in the element of its id; each chapter is asked for one time, in the order of the page, and its picture comes with the notes of its show rows as its alt text", async () => {
@@ -160,12 +180,17 @@ test("at the site root, the player of the first video shows, and its Video segme
 });
 
 test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the MD one to its file)", async () => {
-  open = await openPage("", { intro: ARTICLE });
+  open = await openPage("", { intro: LOADED });
   const { router } = open;
   shown(() => {
     open?.page.siteTitle("Course");
     open?.page.videos(VIDEOS);
     open?.page.pick("intro");
+    open?.page.chapters(
+      LOADED.titles.map((title, at) => ({ title, start: at })),
+      LOADED.titles.length,
+    );
+    open?.page.paragraphs(LOADED.paragraphs);
   });
   // A click on the Article segment; it resolves when React shows the new place.
   const segment = document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="/site/intro/article/"]');

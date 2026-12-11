@@ -195,11 +195,11 @@ test(
   },
 );
 
-// The article of a video (#1261, #1281): the same app page at `<video>/article/`, with the title of
-// the article and its base at the site root, and its data at `<video>/article.json`, written for
-// each video whose theme leaves `page.article` on.
+// The article of a video (#1261, #1281, #1283): the same app page at `<video>/article/`, with the
+// title of the article and its base at the site root, written for each video whose theme leaves
+// `page.article` on. It has no data file: the app reads the loaded video, as the player does.
 test(
-  "each video of examples/series has its article page and its data, but the one whose theme turns it off",
+  "each video of examples/series has its article page, but the one whose theme turns it off; no video has an article.json",
   { timeout: 60_000 },
   async () => {
     const { out } = await builtSeries();
@@ -213,13 +213,8 @@ test(
     expect(page.querySelector("base")?.getAttribute("href")).toBe("../../");
     const script = /<script type="module"[^>]*src="([^"]+)"/;
     expect(html.match(script)?.[1]).toBe((await fs.readFile(path.join(out, "index.html"), "utf8")).match(script)?.[1]);
-    // The data of the article: the title, the text of each chapter and the fields of its theme.
-    const data: unknown = JSON.parse(await fs.readFile(path.join(out, "start-here/article.json"), "utf8"));
-    expect(data).toMatchObject({
-      title: "Start Here",
-      chapters: [{ heading: "A dot appears", paragraphs: ["A dot appears."] }],
-      theme: { page: { article: true } },
-    });
+    // No article.json for any video (#1283): its text is in the loaded video and in `index.md`.
+    expect(existsSync(path.join(out, "start-here/article.json"))).toBe(false);
     expect(existsSync(path.join(out, "next-steps/article"))).toBe(false);
     expect(existsSync(path.join(out, "next-steps/article.json"))).toBe(false);
     // With a base path, the base of the article is the base path.
@@ -325,9 +320,8 @@ test(
     expect(start).toContain('<meta property="og:title" content="Start Here" />');
     expect(start).toContain('<meta property="og:description" content="A dot appears." />');
     expect(start).toContain('<base href="../" />');
-    // The article of a video whose chapters make formulas.
-    const formula: unknown = JSON.parse(await fs.readFile(path.join(out, "equity-formula/article.json"), "utf8"));
-    expect(formula).toMatchObject({ title: expect.any(String), chapters: expect.any(Array) });
+    // No article.json, also of a video whose chapters make formulas (#1283).
+    expect(existsSync(path.join(out, "equity-formula/article.json"))).toBe(false);
     const { name, title, code, map, videos, media } = await bundleJson(out);
     expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
     expect(code.length).toBeGreaterThan(0);

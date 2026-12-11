@@ -18,8 +18,6 @@ import { shallow } from "@tanstack/store";
 import { Fragment, type KeyboardEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 
 import {
-  type ArticleData,
-  articleTitles,
   chapterLabel,
   chapterNumber,
   markdownHref,
@@ -594,12 +592,13 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, RefObject<HTMLButtonElem
   );
 }
 
-/** The list of the chapters of the article: the rows of the player, with no times, each a link to
+/** The list of the chapters of the article: the rows of the player (the titles of its timeline:
+ * the title card first, then each heading, #1283), with no times, each a link to
  * its section. It is a part of the page: a wheel or a swipe over it scrolls the page. Only in the
  * two columns of the wide layout (`columns`), where the side column is as high as the viewport, is
  * it a panel with its own scroll. */
-function ArticleChapters(props: { video: string; article: ArticleData }) {
-  const titles = articleTitles(props.article);
+function ArticleChapters(props: { video: string; titles: readonly string[] }) {
+  const { titles } = props;
   return (
     <div
       className="article-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
@@ -648,9 +647,9 @@ function Errors() {
 /** The side column of the view of the URL. */
 export function Side() {
   const shell = useShell();
-  const { videos, chosen, focus } = useSelector(
+  const { videos, chosen, focus, chapters } = useSelector(
     shell.side,
-    (side) => ({ videos: side.videos, chosen: side.chosen, focus: side.focus }),
+    (side) => ({ videos: side.videos, chosen: side.chosen, focus: side.focus, chapters: side.chapters }),
     { compare: shallow },
   );
   const shown = shownView(useMatches({ select: (matches) => matches.at(-1) }));
@@ -697,7 +696,7 @@ export function Side() {
       {shown.data.view === "video" ? (
         <Tabs tabRefs={{ chapters: chaptersTabRef, transcript: transcriptTabRef }} />
       ) : (
-        <ArticleChapters video={shown.video ?? ""} article={shown.data.article} />
+        <ArticleChapters video={shown.video ?? ""} titles={chapters.map((chapter) => chapter.title)} />
       )}
     </aside>
   );

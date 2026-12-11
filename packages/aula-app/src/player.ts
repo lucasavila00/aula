@@ -176,6 +176,9 @@ export interface View {
   /** Shows every chapter, each with the text of its caption blocks, and their times in video
    * seconds once it is drawn, in order (the transcript). */
   transcript(chapters: readonly Transcribed[]): void;
+  /** Shows the text of each paragraph of each chapter, by chapter index (the title card first,
+   * with none): the article of the video (#1283). */
+  paragraphs(paragraphs: readonly string[][]): void;
 }
 
 /** A chapter in the transcript: its title, its start in video seconds, the text of its caption
@@ -308,6 +311,8 @@ interface Video {
   speeches: (Progress | null)[];
   /** The build's `texts`: the text of the caption blocks of each chapter. */
   texts: CaptionText[][];
+  /** The build's `paragraphs`: the text of each paragraph of each chapter (#1283). */
+  paragraphs: string[][];
   /** True while the build runs (the build's `building`). */
   building: boolean;
   /** The ready parts (`readyParts`), from the timeline, the drawn chapters and the pick of a voice.
@@ -642,6 +647,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.speed = build.speed;
     current.speeches = build.speeches;
     current.texts = build.texts;
+    current.paragraphs = build.paragraphs;
     current.building = build.building;
     if (current.expected === build.voice) current.expected = null;
     const timeline = build.timeline;
@@ -667,6 +673,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (chapter !== current.loaded[index]?.source) take(current, index, chapter);
     }
     view.transcript(transcriptOf(current));
+    view.paragraphs(current.paragraphs);
     refresh(current, speed);
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
@@ -699,6 +706,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         expected: pending,
         speeches: [],
         texts: [],
+        paragraphs: [],
         building: true,
         parts: [],
       };

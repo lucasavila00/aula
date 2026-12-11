@@ -38,15 +38,22 @@ test("the player of a video opens cold from its folder and from its index.html",
   }
 });
 
-test("the article of a video opens cold from its folder and from its index.html, at its section; it shows before the engine is ready", async ({
+test("the article of a video opens cold from its folder and from its index.html, at its section; it waits for the engine, then shows there (#1283)", async ({
   page,
   baseURL,
 }) => {
   const root = rootOf(baseURL);
-  // The engine waits: the article needs only its own data.
+  // The engine waits: the article reads the loaded video, so it shows nothing yet — the splash
+  // stays, and no file of its own is asked for.
+  let release = false;
   const held: Route[] = [];
-  await page.route("**/*.wasm", (route) => {
-    held.push(route);
+  await page.route("**/*.wasm", async (route) => {
+    if (release) await route.continue();
+    else held.push(route);
+  });
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("article.json")) asked.push(request.url());
   });
   const forms: [string, string][] = [
     ["start-here/article/", ""],
@@ -55,28 +62,34 @@ test("the article of a video opens cold from its folder and from its index.html,
     ["start-here/article/index.html#c1p1", "#c1p1"],
   ];
   for (const [path, hash] of forms) {
+    held.length = 0;
     await page.goto(path);
     await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/article/` && url.hash === hash);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here");
-    await expect(page.locator("#splash")).toBeHidden();
-    await expect(page).toHaveTitle("Start Here · Article");
-    await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
-    // The MD segment, opened cold on the article (its page has a `<base>` at the site root):
-    // its href resolved against the URL of the page is the Markdown file of the video.
-    const markdown = views(page).getByRole("link", { name: "MD" });
-    await expect(markdown).toHaveAttribute("href", /\/index\.md$/);
-    expect(new URL((await markdown.getAttribute("href")) ?? "", page.url()).pathname).toBe(
-      `${root}start-here/index.md`,
-    );
-    await expect(page.locator("main > .player")).toBeHidden();
-    if (hash !== "") await expect(page.locator(hash)).toBeInViewport();
+    await expect(page.locator("#splash")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
     await expect(page.locator("main")).not.toHaveAttribute("data-build", "done");
   }
-  // The engine was asked for, and still waits.
-  expect(held.length).toBeGreaterThan(0);
+  // The engine was asked for, and still waits. Only the routes of the last load are released:
+  // the ones of the loads before it went away with their navigation.
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  // Let it load: the article shows, at the section of the cold link.
+  release = true;
+  await Promise.all(held.splice(0).map(async (route) => route.continue()));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here");
+  await expect(page.locator("#splash")).toBeHidden();
+  await expect(page).toHaveTitle("Start Here · Article");
+  await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
+  // The MD segment, opened cold on the article (its page has a `<base>` at the site root):
+  // its href resolved against the URL of the page is the Markdown file of the video.
+  const markdown = views(page).getByRole("link", { name: "MD" });
+  await expect(markdown).toHaveAttribute("href", /\/index\.md$/);
+  expect(new URL((await markdown.getAttribute("href")) ?? "", page.url()).pathname).toBe(`${root}start-here/index.md`);
+  await expect(page.locator("main > .player")).toBeHidden();
+  await expect(page.locator("#c1p1")).toBeInViewport();
+  expect(asked).toEqual([]);
 });
 
-test("a move between the videos and the views keeps the page: no load, the same player, the same workers, no new engine or weight file; the player plays after it", async ({
+test("a move between the videos and the views keeps the page: no load, the same player, the same workers, no new engine, weight file or article.json; the player plays after it", async ({
   page,
   baseURL,
 }) => {
@@ -97,7 +110,8 @@ test("a move between the videos and the views keeps the page: no load, the same 
   page.on("request", (request) => {
     if (request.resourceType() === "document") documents.push(request.url());
     const url = request.url();
-    if (url === HOSTED_WEIGHTS || new URL(url).pathname.endsWith(".wasm")) files.push(url);
+    const pathname = new URL(url).pathname;
+    if (url === HOSTED_WEIGHTS || pathname.endsWith(".wasm") || pathname.endsWith("article.json")) files.push(url);
   });
   const closed: string[] = [];
   const workers = page.workers();
@@ -154,7 +168,13 @@ test("a move between the videos and the views keeps the page: no load, the same 
 });
 
 test("a path that is not a page of the site is the 404 of its host", async ({ page }) => {
-  const paths = ["nothing/", "start-here/nothing/", "next-steps/article/", "next-steps/article.json"];
+  const paths = [
+    "nothing/",
+    "start-here/nothing/",
+    "start-here/article.json",
+    "next-steps/article/",
+    "next-steps/article.json",
+  ];
   const statuses = await Promise.all(paths.map(async (path) => (await page.request.get(path)).status()));
   expect(statuses).toEqual(paths.map(() => 404));
 });
