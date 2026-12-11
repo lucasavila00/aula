@@ -343,8 +343,11 @@ function Playlist({
   );
 }
 
-/** The look of a panel: the one box with its own scroll, the height that is left, 240 px or more. */
-const PANEL = "panel min-h-60 flex-1 overflow-y-auto overscroll-contain focus-visible:-outline-offset-2";
+/** The look of a panel: the one box with its own scroll, the height that is left, 240 px or more.
+ * The basis is a length (`0px`), not the `0%` of Tailwind's `flex-1`: in the narrow and medium
+ * layouts `main` has only a min-height, so a percentage basis against that indefinite height
+ * takes the size of the content, and the panel grows with the page instead of scrolling. */
+const PANEL = "panel min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain focus-visible:-outline-offset-2";
 
 /** The rows of the chapters of the player: the number of each (the number of its card: the title
  * card is 0), its title, its start under the title and its length. A click plays from its start.
