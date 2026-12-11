@@ -31,6 +31,8 @@ const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
   [".js", "text/javascript"],
   [".css", "text/css"],
   [".json", "application/json"],
+  [".md", "text/markdown; charset=utf-8"],
+  [".txt", "text/plain; charset=utf-8"],
   [".wasm", "application/wasm"],
   [".bin", "application/octet-stream"],
   [".svg", "image/svg+xml"],

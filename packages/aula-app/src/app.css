@@ -294,6 +294,29 @@
       background: var(--aula-page-hover);
     }
   }
+  /* The Markdown link (#1263): under the view switch, styled with it, opening the Markdown file
+   * of the video as text. It is not a view. */
+  .markdown {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--aula-control);
+    margin-top: var(--aula-space-2);
+    border: 1px solid var(--aula-page-line);
+    border-radius: var(--aula-radius-round);
+    color: var(--aula-page-fg);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .markdown:focus-visible {
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .markdown:hover {
+      background: var(--aula-page-hover);
+    }
+  }
   /* A static view (#1260): the player page with the view in the place of the player. The same
    * side column (the same parts and rules) is in the column of the player page: the view is in the
    * column of the player in the wide layout, and under the side column in the other layouts, where

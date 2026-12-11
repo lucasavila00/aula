@@ -17,6 +17,7 @@ import {
   chapterLabel,
   chapterRowHtml,
   contentType,
+  markdownLink,
   nextOf,
   readyEnd,
   type Span,
@@ -803,15 +804,24 @@ export class Page implements View {
     const { title, meta } = titleOf(this.listed, at);
     this.writes.text(this.videoTitle, title);
     this.writes.text(this.videoMeta, meta);
-    // The view switch (#1260), under the title and the place: the links of the views of the video.
+    // The view switch (#1260), under the title and the place: the links of the views of the video,
+    // then the Markdown link (#1263), which is not a view.
     const html = viewSwitch(video.id, video.views, "video");
-    if (html === this.switch?.html) return;
-    this.switch?.nav.remove();
-    this.switch = null;
+    const markdown = markdownLink(video.id, video.views);
+    if (html + markdown === this.switch?.html) return;
+    if (this.switch !== null) {
+      const old = this.switch.nav.nextElementSibling;
+      this.switch.nav.remove();
+      if (old instanceof HTMLElement && old.classList.contains("markdown")) old.remove();
+      this.switch = null;
+    }
     if (html === "") return;
     this.videoTitle.insertAdjacentHTML("afterend", html);
     const nav = this.videoTitle.nextElementSibling;
-    if (nav instanceof HTMLElement) this.switch = { html, nav };
+    if (nav instanceof HTMLElement) {
+      if (markdown !== "") nav.insertAdjacentHTML("afterend", markdown);
+      this.switch = { html: html + markdown, nav };
+    }
   }
 
   /** Scrolls the tab panel of `row`, the one box with its own scroll, to show `row`. The page

@@ -1,7 +1,7 @@
 import { Window } from "happy-dom";
 import { expect, test } from "vitest";
 
-import { nextOf, titleOf, viewHref, viewsOf, viewSwitch } from "./views.ts";
+import { markdownHref, markdownLink, nextOf, titleOf, viewHref, viewsOf, viewSwitch, VIEWS } from "./views.ts";
 
 test("the URL of each view of a video, from the site root", () => {
   expect(viewHref("start-here", "video")).toBe("start-here/");
@@ -38,6 +38,16 @@ test("the switch: a link for each view, the open one marked; no switch for one v
     { name: "Article", href: "a/article/", current: true },
   ]);
   expect(viewSwitch("a", ["video"], "video")).toBe("");
+});
+
+test("the Markdown link: a plain link to index.md when the article is on, nothing when it is off; it is not a view", () => {
+  expect(markdownHref("start-here")).toBe("start-here/index.md");
+  expect(markdownLink("start-here", ["video", "article"])).toBe(
+    '<a class="markdown" href="start-here/index.md">Markdown</a>',
+  );
+  expect(markdownLink("start-here", ["video"])).toBe("");
+  expect(VIEWS.map((view) => view.name)).toEqual(["video", "article"]);
+  expect(markdownLink("a&b", ["video", "article"])).not.toContain("aria-current");
 });
 
 test("the title block and the next video of a list: a number and a place only in a list of more than one", () => {

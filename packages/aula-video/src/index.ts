@@ -24,3 +24,4 @@ export * from "./views.ts";
 export * from "./side.ts";
 export * from "./static-view.ts";
 export * from "./article.ts";
+export * from "./markdown.ts";

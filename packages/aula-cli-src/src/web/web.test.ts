@@ -425,6 +425,20 @@ describe("aula web examples", () => {
     expect(page).toContain('<base href="../" />');
   });
 
+  // The Markdown of a video (#1263) and `llms.txt`: the same bytes as `aula site` writes (the
+  // test above compares each file), served as Markdown and plain text.
+  test("the Markdown of a video and llms.txt are served as Markdown and plain text (#1263)", async () => {
+    const markdown = await fetch(`${url}/start-here/index.md`);
+    expect(markdown.status).toBe(200);
+    expect(markdown.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(await markdown.text()).toBe("# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n");
+    const list = await fetch(`${url}/llms.txt`);
+    expect(list.status).toBe(200);
+    expect(list.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await list.text()).toContain("- [Start Here](start-here/index.md)\n");
+    expect((await fetch(`${url}/next-steps/index.md`)).status).toBe(404);
+  });
+
   test("bundle.json is JSON with the workspace; each media file of its list is served, and no other file of the folder", async () => {
     const response = await fetch(`${url}/bundle.json`);
     expect(response.headers.get("content-type")).toBe("application/json");
