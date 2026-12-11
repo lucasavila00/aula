@@ -1,5 +1,16 @@
 # @beff/aula-method
 
+## 0.27.0
+
+### Patch Changes
+
+- Updated dependencies [ca0fda8]
+- Updated dependencies [2e1ec32]
+- Updated dependencies [aa1272c]
+- Updated dependencies [46fd228]
+- Updated dependencies [29e4694]
+  - @beff/aula@0.27.0
+
 ## 0.26.0
 
 ### Minor Changes
