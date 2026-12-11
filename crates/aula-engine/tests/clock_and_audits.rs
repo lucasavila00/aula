@@ -695,14 +695,47 @@ fn text_rules() {
 
 #[test]
 fn missing_glyph_rule() {
-    let lines = audit(vec![
-        rectangle(9.0, 4.0),
-        label("ʃˈɛlf ə→", 21.0).move_to([0.0, 1.0]),
-        label("ok 日本", 21.0).move_to([0.0, -1.0]),
-    ]);
-    assert!(!lines.iter().any(|l| l.contains("ʃˈɛlf")), "{lines:#?}");
+    let s = order(&|s| {
+        let objects = [
+            rectangle(9.0, 4.0),
+            label("ʃˈɛlf ə→", 21.0).move_to([0.0, 1.0]),
+            label("ok 日本", 21.0).move_to([0.0, -1.0]),
+        ];
+        s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
+        s.hold(&here!(), None).unwrap();
+    });
+    assert!(!s.report().iter().any(|d| d.message.contains("ʃˈɛlf")), "{:#?}", s.report());
     let want = "no glyph for \"日本\" (a box is drawn): \"ok日本\"";
-    assert!(lines.iter().any(|l| l.ends_with(want)), "missing {want:?} in {lines:#?}");
+    let hit = s
+        .report()
+        .iter()
+        .find(|d| d.code.as_deref() == Some("layout-glyph"))
+        .expect("missing glyph is an error, so aula check fails and aula export stops");
+    assert_eq!(hit.severity, Severity::Error, "{hit:#?}");
+    assert!(hit.message.ends_with(want), "missing {want:?} in {}", hit.message);
+}
+
+#[test]
+fn other_layout_findings_stay_warnings() {
+    let s = order(&|s| {
+        let objects = [
+            rectangle(9.0, 4.0),
+            label("tiny", 10.0).move_to([0.0, -1.8]),
+            label("edge", 21.0).move_to([7.0, -1.5]),
+            label("cash", 21.0).move_to([0.0, 1.0]),
+            label("debt", 21.0).move_to([0.1, 1.05]),
+        ];
+        s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
+        s.hold(&here!(), None).unwrap();
+    });
+    for code in ["layout-tiny", "layout-frame", "layout-overlap"] {
+        let hit = s
+            .report()
+            .iter()
+            .find(|d| d.code.as_deref() == Some(code))
+            .unwrap_or_else(|| panic!("no {code} finding in {:#?}", s.report()));
+        assert_eq!(hit.severity, Severity::Warning, "{hit:#?}");
+    }
 }
 
 #[test]

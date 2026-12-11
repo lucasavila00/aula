@@ -99,10 +99,14 @@ impl Layout {
                 new
             })
             .map(|(key, place, message)| {
-                aula_diagnostic::Diagnostic::warning(message.trim_start())
-                    .code(layout_code(key))
-                    .at(place.clone())
-                    .hint(fix(key))
+                // A missing glyph draws a box that export and the player would ship, so it is
+                // an error; the other layout findings are judgment calls and stay warnings.
+                let diagnostic = if key.split('|').next() == Some("glyph") {
+                    aula_diagnostic::Diagnostic::error(message.trim_start())
+                } else {
+                    aula_diagnostic::Diagnostic::warning(message.trim_start())
+                };
+                diagnostic.code(layout_code(key)).at(place.clone()).hint(fix(key))
             })
             .collect()
     }

@@ -588,6 +588,51 @@ test("export stops at check on an open move", async () => {
   expect(out.join("\n")).toContain('show: the move "a move to come" has no animation yet');
 });
 
+test("export stops at check on a missing glyph (#1330)", async () => {
+  const glyph = AulaChapter({
+    id: "missing-glyph",
+    heading: say`Missing glyph`,
+    metaphor: "a box",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`A word shows on the page.`,
+      show`the word fades in``25%`((s) => {
+        s.play(m.FadeIn(m.Text("ok 日本")));
+      }),
+    ],
+  });
+  const out: string[] = [];
+  const capabilities = Capabilities.create<
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | MusicCapability
+    | NarratorCapability
+    | LogCapability
+    | RenderCapability
+    | SpawnCapability
+  >({
+    clock: stillClock,
+    env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
+    fs: testFs,
+    log: collectingLog(out),
+    spawn,
+    narrator: oneNarrator(narrator),
+    music: () => Promise.reject(new Error("this project has no music")),
+    render: testRender(),
+  });
+  const ok = await exportVideo(
+    capabilities,
+    ROOT,
+    AulaVideo({ id: "missing-glyph", music: false, title: say`Missing glyph`, theme, chapters: [glyph] }),
+    "x.mp4",
+  );
+  expect(ok).toBe(false);
+  expect(out.join("\n")).toContain('error[layout-glyph]: no glyph for "日本" (a box is drawn): "ok日本"');
+  expect(out.join("\n")).toContain("export missing-glyph: stopped at check: fix the errors above");
+});
+
 test("an --srt path that does not end in .srt is an error before the narration", async () => {
   let spoken = 0;
   const silent: Narrator = {
