@@ -10,9 +10,12 @@
 // - FILL (1): path id, path word, the transform a b c d e f, red, green, blue, opacity;
 // - STROKE (2): as FILL, then the width and `cap | join << 8`;
 // - PICTURE (3): the picture, the transform, the opacity.
-// A slide (`SceneSampler.slide`, #1262) is these commands with the commands of a text scene
-// over them, their outlines copied into the frame's geometry with id 0: the same painter
-// draws the picture, the text and its shadow, and no other op is needed.
+// A slide (`SceneSampler.slide`, #1262, #1311) is these commands scaled into a frame's top
+// part, a solid band across its bottom third (one fill of the frame's background colour), and
+// the commands of a text scene in the band, their outlines copied into the frame's geometry
+// with id 0: the same painter draws the picture and the text beyond the band, and no other op
+// is needed. The text scene puts its text centred, sized to the band's inner box; the sampler
+// moves it into the band.
 // A path id that is not 0 is outline `id - 1` of the scene: it is at that word of the words of
 // the scene (`SceneInfo.words`), and it is the same on each frame that shows it. Id 0 is an
 // outline between two outlines, at that word of the frame's geometry. An outline is the number of
@@ -242,10 +245,12 @@ export class SceneSampler implements Disposable {
     return this.#sample(k, camera, true);
   }
 
-  /** A slide (#1262): like `frame` (with the chrome when `chrome`), with frame 0 of the text
-   * scene `text` over it — the paragraph text and its shadow in the same frame, at the
-   * camera taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax).
-   * With `text` null, the frame of this scene alone. */
+  /** A slide (#1262, #1311): like `frame` (with the chrome when `chrome`) scaled into the
+   * frame's top part, a solid band across its bottom third, and frame 0 of the text scene
+   * `text` in the band — the paragraph text with no shadow in the same frame, at the camera
+   * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text
+   * scene centres its text; the sampler moves it into the band. With `text` null, the frame
+   * of this scene alone, unscaled and without a band. */
   slide(k: number, camera: number, chrome: boolean, text: SceneSampler | null): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;

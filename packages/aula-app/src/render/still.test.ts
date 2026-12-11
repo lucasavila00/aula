@@ -129,7 +129,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   expect(text).toContain("fill rgb(255 0 0)");
 });
 
-test("a slide paints its paragraph's text and shadow in the same frame as its picture, with no chrome (#1262)", async () => {
+test("a slide paints its paragraph's text in a solid band in the same frame as its picture, with no chrome and no shadow (#1262, #1311)", async () => {
   await loadEngine();
   const chapter = AulaChapter({
     id: "bank",
@@ -174,10 +174,15 @@ test("a slide paints its paragraph's text and shadow in the same frame as its pi
     },
   );
   const text = await canvas.blob().then((blob) => blob.text());
-  // The picture, the text in the ink of the theme, and its shadow under it — one frame.
+  // The picture in the top part, the solid band (the scene's background colour) across the
+  // bottom, and the text in the ink of the theme in the band — one frame, with no shadow.
   expect(text).toContain("fill rgb(255 0 0)");
   expect(text).toContain("fill rgb(255 255 255)");
-  expect(text).toContain("fill rgb(0 0 0)");
+  expect(text).toContain(`fill ${cssRgb(m.theme.picture.background)}`);
+  expect(text).not.toContain("fill rgb(0 0 0)");
+  const at = (needle: string) => text.indexOf(needle);
+  expect(at("fill rgb(255 0 0)")).toBeLessThan(at(`fill ${cssRgb(m.theme.picture.background)}`));
+  expect(at(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(at("fill rgb(255 255 255)"));
   // No chrome: no docked heading (its colour) in the frame.
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
 });

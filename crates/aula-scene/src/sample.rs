@@ -31,10 +31,12 @@
 //! after the first frame, a frame allocates only for the kinds that compute a path with the
 //! functions of `aula-core` (`partial`, `border-fill` and `along`).
 //!
-//! A slide (#1262) is one of these frames with the frame of a text scene drawn over it
-//! ([`Sampler::frame_with_text`]): the text's outlines are copied into this frame's geometry
-//! and take the camera at a nearer depth ([`TEXT_DEPTH`]), so the picture, the text and
-//! their shadows are one frame, painted by the same painter.
+//! A slide (#1262, #1311) is one of these frames split in two
+//! ([`Sampler::frame_with_text`]): the picture, scaled to fit the top part of the frame, a
+//! solid band across the bottom part, and the frame of a text scene in the band. The text's
+//! outlines are copied into this frame's geometry and take the camera at a nearer depth
+//! ([`TEXT_DEPTH`]), so the picture and the text are one frame, painted by the same painter,
+//! and never overlap.
 
 use aula_core::declare::Window;
 use aula_core::path::{part_piece, part_range, point_at_share};
@@ -168,6 +170,20 @@ pub struct OwnedFrame {
 /// (#1262): the same existing camera, at a nearer depth, so in a camera move the text and
 /// the picture move at different speeds (parallax).
 pub const TEXT_DEPTH: f64 = 1.5;
+
+/// The share of the frame's height that a paragraph slide's text band takes (#1311): the
+/// bottom third (240 of 720 pixels). The picture takes the top two thirds, scaled to fit.
+/// `slideTextScene` (`@beff/aula-video`) sizes its text to the band's inner box by this share:
+/// at most 12.8 by 2.2 scene units (a frame is 14.22 by 8), centred in its own scene, and this
+/// sampler moves that centred text into the band.
+pub const SLIDE_BAND_SHARE: f64 = 1.0 / 3.0;
+
+/// The margin, as a share of the frame's height, kept inside the top part around a slide's
+/// picture (#1311): 12 of 480 pixels. A chapter camera pulse (a push-in of 1.04 at most) moves
+/// a scaled picture at most about 7 of those pixels past its fit, so the picture never reaches
+/// the band, even at the frame's edge and even mid-pulse; its content keeps the safe area's
+/// larger margin on top of this.
+const SLIDE_PICTURE_MARGIN_SHARE: f64 = 0.025;
 
 /// The camera `cam` taken `depth` times as far from rest (the identity): a scale of `s`
 /// becomes `1 + depth (s − 1)`, and a translation is taken `depth` times.
@@ -322,12 +338,16 @@ impl Sampler {
         OwnedFrame { commands, geometry, words, outlines }
     }
 
-    /// The commands of output frame `k` of this scene, with the frame `text` of a text scene
-    /// drawn over it: a slide (#1262), its paragraph text in the same frame as its picture.
-    /// The text takes the camera of `camera` at [`TEXT_DEPTH`]: the same existing camera
-    /// path as the picture, taken farther from rest, so the text and the picture move at
-    /// different speeds in a camera move (parallax). With `chrome`, the card and the docked
-    /// heading show and the text still draws over them; a paragraph slide asks without.
+    /// The commands of output frame `k` of this scene, split in two for a paragraph slide
+    /// (#1311): this frame's picture scaled to fit the top part of the frame, a solid band
+    /// (the frame's background colour) across the bottom part, and the frame `text` of a text
+    /// scene in the band, with no shadow. The text scene puts its text centred in its frame,
+    /// sized to the band's inner box; the translation below moves that centre to the band's
+    /// centre. The text then takes the camera of `camera` at [`TEXT_DEPTH`]: the same existing
+    /// camera path as the picture, taken farther from rest, so the text and the picture move
+    /// at different speeds in a camera move (parallax). With `chrome`, the card and the docked
+    /// heading are scaled with the picture; a paragraph slide asks without chrome. An empty
+    /// `text` gives this frame alone, unscaled and without a band.
     pub fn frame_with_text(
         &mut self,
         k: u32,
@@ -335,13 +355,75 @@ impl Sampler {
         chrome: bool,
         text: &OwnedFrame,
     ) -> Frame<'_> {
-        let cam = {
+        let (cam, size) = {
             let scene = SceneView::new(&self.bytes).expect("checked in `new`");
-            camera_at(&scene, camera)
+            (camera_at(&scene, camera), (f64::from(scene.width()), f64::from(scene.height())))
         };
         self.sample(k, camera, chrome);
-        self.append_text(text, depth_of(cam, TEXT_DEPTH));
+        if !(text.commands.len() <= 4 || text.words.is_empty()) {
+            let (w, h) = size;
+            self.fit_picture_to_top(w, h);
+            self.append_band(w, h);
+            let band_centre = h - h * SLIDE_BAND_SHARE / 2.0;
+            let into_band: Affine = [1.0, 0.0, 0.0, 1.0, 0.0, band_centre - h / 2.0];
+            self.append_text(text, mul(into_band, depth_of(cam, TEXT_DEPTH)));
+        }
         Frame { commands: &self.commands, geometry: &self.geometry }
+    }
+
+    /// Premultiplies every command of this frame (after its clear) by `fit`: the whole frame
+    /// scaled to fit the top part of the frame, centred in it with [`SLIDE_PICTURE_MARGIN_SHARE`]
+    /// to spare around, so the picture keeps its aspect and letterboxes inside the top part.
+    fn fit_picture_to_top(&mut self, w: f64, h: f64) {
+        let margin = h * SLIDE_PICTURE_MARGIN_SHARE;
+        let top = h * (1.0 - SLIDE_BAND_SHARE);
+        let (aw, ah) = (w - 2.0 * margin, top - 2.0 * margin);
+        let s = (aw / w).min(ah / h);
+        let fit: Affine =
+            [s, 0.0, 0.0, s, margin + (aw - w * s) / 2.0, margin + (ah - h * s) / 2.0];
+        let mut i = 4;
+        while i < self.commands.len() {
+            let (size, at) = match self.commands[i] {
+                op::FILL => (13, i + 3),
+                op::STROKE => (15, i + 3),
+                op::PICTURE => (9, i + 2),
+                _ => return,
+            };
+            if i + size > self.commands.len() {
+                return;
+            }
+            let t: Affine =
+                std::array::from_fn(|k| f64::from(f32::from_bits(self.commands[at + k])));
+            push_transform_at(&mut self.commands, at, mul(fit, t));
+            i += size;
+        }
+    }
+
+    /// Appends the band: one fill of outline (0, top) to (w, h) in this frame's geometry, in
+    /// the background colour of its clear, at full opacity. It draws after the picture and
+    /// before the text, so no picture command can show under the text.
+    fn append_band(&mut self, w: f64, h: f64) {
+        let top = h * (1.0 - SLIDE_BAND_SHARE);
+        let at = self.geometry.len() as u32;
+        // One closed path of 13 points: four straight edges, by thirds.
+        let corners = [[0.0, top], [w, top], [w, h], [0.0, h]];
+        self.geometry.extend([1, 13, 1]);
+        self.geometry.extend([(corners[0][0] as f32).to_bits(), (corners[0][1] as f32).to_bits()]);
+        for edge in 0..4 {
+            let (a, b) = (corners[edge], corners[(edge + 1) % 4]);
+            for part in 1..=3 {
+                let t = f64::from(part) / 3.0;
+                self.geometry.extend([
+                    ((a[0] + t * (b[0] - a[0])) as f32).to_bits(),
+                    ((a[1] + t * (b[1] - a[1])) as f32).to_bits(),
+                ]);
+            }
+        }
+        let background: [u32; 3] = [self.commands[1], self.commands[2], self.commands[3]];
+        self.commands.extend([op::FILL, 0, at]);
+        push_transform(&mut self.commands, IDENTITY);
+        self.commands.extend(background);
+        self.commands.push(1.0f32.to_bits());
     }
 
     /// Appends the commands of `text` (after its clear) to this frame's commands, under the
@@ -525,6 +607,13 @@ fn camera_at(scene: &SceneView, t: f64) -> Affine {
 
 fn push_transform(commands: &mut Vec<u32>, m: Affine) {
     commands.extend(m.map(|x| (x as f32).to_bits()));
+}
+
+/// Rewrites the transform at word `at` of `commands` to `m`.
+fn push_transform_at(commands: &mut [u32], at: usize, m: Affine) {
+    for (k, x) in m.iter().enumerate() {
+        commands[at + k] = (*x as f32).to_bits();
+    }
 }
 
 /// The transform (its pixels to the frame's) and the opacity of picture layer `layer` at time
@@ -1027,6 +1116,45 @@ mod tests {
         commands(frame).into_iter().filter(|c| c.op == op::FILL).collect()
     }
 
+    /// The points of the outline at word `at` of `geometry` (path id 0 commands).
+    fn outline_points(geometry: &[u32], at: u32) -> Vec<[f64; 2]> {
+        let mut out = vec![];
+        let mut i = at as usize + 1;
+        for _ in 0..geometry[at as usize] {
+            let points = geometry[i] as usize;
+            i += 2;
+            for k in 0..points {
+                out.push([
+                    f64::from(f(geometry[i + 2 * k])),
+                    f64::from(f(geometry[i + 2 * k + 1])),
+                ]);
+            }
+            i += 2 * points;
+        }
+        out
+    }
+
+    /// The bounds of command `c` (path id 0, in the frame's geometry) under its transform.
+    fn bounds(frame: Frame, c: &Command) -> ([f64; 2], [f64; 2]) {
+        let t = c.transform;
+        let mapped = outline_points(frame.geometry, c.path[1]).into_iter().map(|[x, y]| {
+            [
+                f64::from(t[0]) * x + f64::from(t[2]) * y + f64::from(t[4]),
+                f64::from(t[1]) * x + f64::from(t[3]) * y + f64::from(t[5]),
+            ]
+        });
+        mapped.fold(
+            ([f64::INFINITY, f64::INFINITY], [f64::NEG_INFINITY, f64::NEG_INFINITY]),
+            |(lo, hi), p| ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])]),
+        )
+    }
+
+    /// The scale of a slide's picture fit (its top part), for a frame of `w` by `h` (#1311).
+    fn top_fit(w: f64, h: f64) -> f64 {
+        let margin = h * SLIDE_PICTURE_MARGIN_SHARE;
+        ((w - 2.0 * margin) / w).min(((h * (1.0 - SLIDE_BAND_SHARE)) - 2.0 * margin) / h)
+    }
+
     fn sampler(r: &Recording) -> Sampler {
         let bytes = r.scene([0.0, 0.0, 0.0]).to_bytes();
         Sampler::new(bytes).unwrap()
@@ -1215,7 +1343,7 @@ mod tests {
     }
 
     #[test]
-    fn a_slide_draws_its_text_over_its_picture_at_a_nearer_depth() {
+    fn a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth() {
         use aula_engine::camera::{EASE, Key, View};
         // The picture: a red box, with the camera of `the_camera_moves_the_content_and_not_the_chrome`.
         let recording = Rc::new(RefCell::new(Recording::default()));
@@ -1230,26 +1358,97 @@ mod tests {
             Key { frame: 60, view: away, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
-        // The text: a green box in its own scene, with no camera.
+        // The text: a green box centred in its own scene, with no camera (as `slideTextScene`
+        // puts its text).
         let mut text_recording = Recording::default();
         let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
         let owned = text.owned_text_frame(0);
-        let drawn = commands(s.frame_with_text(75, 75.0, false, &owned));
+        let frame = s.frame_with_text(75, 75.0, false, &owned);
+        let drawn = commands(frame);
         assert_eq!(
             drawn.len(),
-            4,
-            "the picture (fill, stroke) and its text (fill, stroke): {drawn:?}"
+            5,
+            "the picture (fill, stroke), the band (fill) and its text (fill, stroke): {drawn:?}"
         );
         assert_eq!(drawn[0].color, [1.0, 0.0, 0.0, 1.0], "the picture first");
-        assert_eq!(drawn[2].color, [0.0, 1.0, 0.0, 1.0], "the text over it");
-        // The picture at the camera (a scale of 1.5); the text at the same camera taken
-        // TEXT_DEPTH times as far from rest: 1 + 1.5 × 0.5.
-        assert_eq!(drawn[0].transform[0], 1.5);
-        assert_eq!(drawn[2].transform[0], (1.0 + TEXT_DEPTH * 0.5) as f32);
-        // The text's outline is in this frame's geometry (id 0), not in its own scene.
-        assert_eq!(drawn[2].path[0], 0);
+        // The band: the background colour (black in this scene), at full opacity, before the text.
+        assert_eq!(drawn[2].color, [0.0, 0.0, 0.0, 1.0], "the solid band");
+        assert_eq!(drawn[3].color, [0.0, 1.0, 0.0, 1.0], "the text in the band");
+        // The picture at the camera (a scale of 1.5), scaled into the top part; the text at
+        // the same camera taken TEXT_DEPTH times as far from rest: 1 + 1.5 × 0.5.
+        let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
+        assert_eq!(drawn[0].transform[0], (1.5 * top_fit(w, h)) as f32);
+        assert_eq!(drawn[3].transform[0], (1.0 + TEXT_DEPTH * 0.5) as f32);
+        // The text's outline is in this frame's geometry (id 0), not in its own scene, and it
+        // is drawn once: no shadow copy.
+        assert_eq!(drawn[3].path[0], 0);
+        assert_eq!(drawn.iter().filter(|c| c.color == [0.0, 1.0, 0.0, 1.0]).count(), 1);
+    }
+
+    #[test]
+    fn a_slide_puts_its_picture_in_the_top_and_its_text_in_the_band() {
+        // At rest: the picture frame scaled into the top part (its corners mapped by its
+        // transform stay above the band), the band across the bottom third, and the centred
+        // text moved into the band, drawn once with no shadow.
+        let mut recording = Recording::default();
+        let red = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        for _ in 0..3 {
+            recording.frame(std::slice::from_ref(&red));
+        }
+        let mut s = sampler(&recording);
+        let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
+        let top = h * (1.0 - SLIDE_BAND_SHARE);
+        let plain = commands(s.frame_without_chrome(0, 0.0));
+        let mut text_recording = Recording::default();
+        let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
+        text_recording.frame(std::slice::from_ref(&green));
+        let mut text = sampler(&text_recording);
+        let owned = text.owned_text_frame(0);
+        let frame = s.frame_with_text(0, 0.0, false, &owned);
+        let drawn = commands(frame);
+        assert_eq!(drawn.len(), 5, "{drawn:?}");
+        // The picture: its transform is the plain frame's transform under the fit into the
+        // top part, and that fit takes the frame's corners into the top part.
+        let margin = h * SLIDE_PICTURE_MARGIN_SHARE;
+        let (aw, ah) = (w - 2.0 * margin, top - 2.0 * margin);
+        let scale = top_fit(w, h);
+        let fit: Affine = [
+            scale,
+            0.0,
+            0.0,
+            scale,
+            margin + (aw - w * scale) / 2.0,
+            margin + (ah - h * scale) / 2.0,
+        ];
+        for [x, y] in [[0.0, 0.0], [w, 0.0], [0.0, h], [w, h]] {
+            let (px, py) = (fit[0] * x + fit[4], fit[3] * y + fit[5]);
+            assert!(
+                px >= 0.0 && px <= w && py >= 0.0 && py < top,
+                "the corner ({px}, {py}) is in the top part"
+            );
+        }
+        let plain_t: Affine = std::array::from_fn(|k| f64::from(plain[0].transform[k]));
+        let expect = mul(fit, plain_t);
+        let got: Affine = std::array::from_fn(|k| f64::from(drawn[0].transform[k]));
+        assert_eq!(got, expect.map(|x| f64::from(x as f32)), "scaled to fit, aspect kept");
+        // The band: one solid fill, its outline across the whole bottom third.
+        let band = &drawn[2];
+        assert_eq!(band.color, [0.0, 0.0, 0.0, 1.0], "the background colour, opaque");
+        assert_eq!(&frame.geometry[band.path[1] as usize..band.path[1] as usize + 3], &[1, 13, 1]);
+        let (lo, hi) = bounds(frame, band);
+        assert!(
+            (lo[0] - 0.0).abs() < 1e-3 && (lo[1] - top).abs() < 1e-3,
+            "the band starts at ({lo:?})"
+        );
+        assert!((hi[0] - w).abs() < 1e-3 && (hi[1] - h).abs() < 1e-3, "the band ends at ({hi:?})");
+        // The text: in the band only, once (no shadow copy).
+        let greens: Vec<_> = drawn.iter().filter(|c| c.color == [0.0, 1.0, 0.0, 1.0]).collect();
+        assert_eq!(greens.len(), 1, "one text fill, no shadow: {drawn:?}");
+        let (lo, hi) = bounds(frame, greens[0]);
+        assert!(lo[1] >= top && hi[1] <= h, "the text ({lo:?}..{hi:?}) is in the band");
+        assert!(lo[0] >= 0.0 && hi[0] <= w, "the text is in the frame");
     }
 
     #[test]

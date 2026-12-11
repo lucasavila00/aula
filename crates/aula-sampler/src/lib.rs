@@ -12,8 +12,9 @@
 //!   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
 //!   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
 //!   `geometry_ptr(handle)`.
-//! - `slide(handle, text, k, camera, chrome) -> words`: samples frame `k` of `handle` with
-//!   the frame of the text scene `text` over it (a slide, #1262: the paragraph text and its
+//! - `slide(handle, text, k, camera, chrome) -> words`: samples frame `k` of `handle` scaled
+//!   into the frame's top part, with a solid band across its bottom third and the frame of
+//!   the text scene `text` in the band (a slide, #1262, #1311: the paragraph text with no
 //!   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
 //!   at `commands_ptr(handle)`.
 //! - `release(handle)`: frees the sampler.
@@ -137,9 +138,10 @@ pub extern "C" fn frame_without_chrome(handle: u32, k: u32, camera: f64) -> u32 
 }
 
 /// Samples frame `k` of the scene `handle`, with the camera at output frame `camera` and the
-/// chrome when `chrome` is not 0, with frame 0 of the text scene `text` over it (a slide,
-/// #1262) — or with no text when `text` is `u32::MAX`: the number of words of its commands,
-/// at `commands_ptr(handle)`.
+/// chrome when `chrome` is not 0: with a text scene `text`, its picture scaled into the top
+/// part, a solid band across the bottom third and frame 0 of the text scene in the band (a
+/// slide, #1262, #1311) — or with no text when `text` is `u32::MAX`: the number of words of
+/// its commands, at `commands_ptr(handle)`.
 #[unsafe(no_mangle)]
 pub extern "C" fn slide(handle: u32, text: u32, k: u32, camera: f64, chrome: u32) -> u32 {
     let text_frame =

@@ -109,7 +109,7 @@ export interface LocalVideo {
   texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
-  /** The scene of a paragraph's slide text (#1262): its words with a shadow, shaped with
+  /** The scene of a paragraph's slide text (#1262): its words, centred for the band, shaped with
    * the fonts of this video. Undefined in a host that gives none (the slides then have no
    * text scene: the page falls back to no text over the picture). */
   slideText?(text: string): Uint8Array;

@@ -1,11 +1,72 @@
 // The slides of a video (#1262): their ids and order, the wrapping of a paragraph's text,
-// and its text scene (the words and their shadow, shaped by the engine).
+// and its text scene (the words, with no shadow, centred and sized to the band's inner box;
+// the sampler moves them into the band, #1311).
 
 import { m } from "@beff/aula-core";
-import { loadSampler, OP, sceneInfo } from "@beff/aula-core/sampler";
+import { loadSampler, OP, sceneInfo, type FrameCommands } from "@beff/aula-core/sampler";
 import { expect, test } from "vitest";
 
 import { slideOf, slideRefs, slideTextScene, wrapSlideText } from "./slides.ts";
+
+/** The points of the outline at word `at` of `words`/`floats`. */
+function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {
+  const out: [number, number][] = [];
+  let i = at + 1;
+  for (let p = 0; p < (words[at] ?? 0); p++) {
+    const points = words[i] ?? 0;
+    i += 2;
+    for (let k = 0; k < points; k++) out.push([floats[i + 2 * k] ?? 0, floats[i + 2 * k + 1] ?? 0]);
+    i += 2 * points;
+  }
+  return out;
+}
+
+/** The bounds and colour of each fill of `frame`, in its scene's pixels (854×480). Outlines of
+ * the scene itself (id ≠ 0) come from `info`; outlines between keys (id 0) from the frame. */
+function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
+  const { words, floats } = frame;
+  const out: { rgb: [number, number, number]; lo: [number, number]; hi: [number, number] }[] = [];
+  let i = frame.commands;
+  while (i < frame.commands + frame.length) {
+    const op = words[i];
+    if (op === OP.CLEAR) i += 4;
+    else if (op === OP.FILL || op === OP.STROKE) {
+      if (op === OP.FILL) {
+        const id = words[i + 1] ?? 0;
+        const at = words[i + 2] ?? 0;
+        const points =
+          id === 0
+            ? outlinePoints(words, floats, frame.geometry + at)
+            : outlinePoints(info.words, info.floats, info.outlines[id - 1] ?? 0);
+        const t = [0, 1, 2, 3, 4, 5].map((k) => floats[i + 3 + k] ?? 0);
+        let lo: [number, number] = [Infinity, Infinity];
+        let hi: [number, number] = [-Infinity, -Infinity];
+        for (const [x, y] of points) {
+          const px = (t[0] ?? 0) * x + (t[2] ?? 0) * y + (t[4] ?? 0);
+          const py = (t[1] ?? 0) * x + (t[3] ?? 0) * y + (t[5] ?? 0);
+          lo = [Math.min(lo[0], px), Math.min(lo[1], py)];
+          hi = [Math.max(hi[0], px), Math.max(hi[1], py)];
+        }
+        out.push({
+          rgb: [floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0],
+          lo,
+          hi,
+        });
+      }
+      i += op === OP.FILL ? 13 : 15;
+    } else i += 9;
+  }
+  return out;
+}
+
+/** The white (ink) fills of the text scene of `text`, with their bounds. */
+async function inkBounds(text: string) {
+  const scene = slideTextScene(text, m.theme);
+  const info = sceneInfo(scene);
+  const module = await loadSampler();
+  using sampler = module.load(scene);
+  return fillBounds(sampler.frame(0, 0), info).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
+}
 
 test("the slides of a video: the title, each chapter card, then each paragraph", () => {
   const slides = slideRefs([0, 2, 1]);
@@ -21,23 +82,33 @@ test("a paragraph's text wraps at spaces", () => {
   expect(wrapSlideText("One.")).toBe("One.");
 });
 
-test("the text scene of a slide has the words and their shadow (#1262)", async () => {
+test("the text scene of a slide has the words and no shadow (#1262, #1311)", async () => {
+  const ink = await inkBounds("A gold dot appears at the centre.");
+  // The words in the ink of the theme (white by default), and no black shadow copy under them.
+  expect(ink.length).toBeGreaterThan(0);
   const scene = slideTextScene("A gold dot appears at the centre.", m.theme);
-  expect(sceneInfo(scene).frames).toBeGreaterThan(0);
-  using sampler = (await loadSampler()).load(scene);
-  const frame = sampler.frame(0, 0);
-  const { words, floats } = frame;
-  const colors: [number, number, number][] = [];
-  let i = frame.commands;
-  while (i < frame.commands + frame.length) {
-    const op = words[i];
-    if (op === OP.CLEAR) i += 4;
-    else if (op === OP.FILL || op === OP.STROKE) {
-      colors.push([floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0]);
-      i += op === OP.FILL ? 13 : 15;
-    } else i += 9;
+  const info = sceneInfo(scene);
+  const module = await loadSampler();
+  using sampler = module.load(scene);
+  const fills = fillBounds(sampler.frame(0, 0), info);
+  expect(fills.some((f) => f.rgb[0] === 0 && f.rgb[1] === 0 && f.rgb[2] === 0)).toBe(false);
+});
+
+test("the text of a slide is centred and fits the band's inner box, even at the longest paragraph (#1311)", async () => {
+  // The longest paragraph of "Bitcoin and Centralized Digital Money" (354 characters).
+  const longest =
+    "It could also take tax out of every payment. Rick's example was a bill he already pays under today's system: Zoom, fifteen thousand six hundred and fifty-four pesos. On top came four thousand four hundred and fifteen pesos of tax on spending in dollars, and five thousand one hundred and fifty-one of income-tax withholding. About sixty-one percent more.";
+  for (const text of ["A gold dot appears at the centre.", longest]) {
+    const ink = await inkBounds(text);
+    expect(ink.length).toBeGreaterThan(0);
+    // The band's inner box in the scene's pixels (854×480, 60.05 px a unit): 12.8 × 2.2 units,
+    // centred on the frame (427, 240). The sampler moves that centre into the band.
+    for (const f of ink) {
+      expect(f.hi[0] - f.lo[0]).toBeLessThanOrEqual(12.8 * 60.05 + 1);
+      expect(f.hi[1] - f.lo[1]).toBeLessThanOrEqual(2.2 * 60.05 + 1);
+      expect((f.lo[0] + f.hi[0]) / 2).toBeGreaterThan(427 - 12.8 * 60.05);
+      expect(f.lo[1]).toBeGreaterThanOrEqual(240 - 2.2 * 60.05);
+      expect(f.hi[1]).toBeLessThanOrEqual(240 + 2.2 * 60.05);
+    }
   }
-  // The words in the ink of the theme (white by default), over their black shadow.
-  expect(colors).toContainEqual([1, 1, 1]);
-  expect(colors).toContainEqual([0, 0, 0]);
 });
