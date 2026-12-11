@@ -630,51 +630,6 @@ test("an error in the narrator worker stops the app with the error screen", asyn
   failure = null;
 });
 
-test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
-  // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
-  // request on a port. So the narrator speaks no cue. The narrator starts when the page opens:
-  // here its worker is a fake that does nothing, so that CI downloads no model.
-  await using other = await newHostedPage(browser);
-  await fakeNarrator(other, idleNarrators);
-  // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
-  // of them (the render task uses no port).
-  const changed: Promise<unknown>[] = [];
-  other.on("worker", (worker) => {
-    // The first two: the build and the render. A later worker (a cue) may start while the page
-    // closes.
-    if (changed.length === 2 || !/\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url())) return;
-    changed.push(
-      worker.evaluate(() => {
-        Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
-      }),
-    );
-  });
-  // The engine (the .wasm file) waits until the test changes the build worker: the build asks for
-  // no cue before it.
-  const engine = Promise.withResolvers<void>();
-  await other.route("**/*.wasm", async (route) => {
-    await engine.promise;
-    await route.continue();
-  });
-  await other.goto("/");
-  // With no `postMessage` on the ports, the build's code throws. The page builds the first
-  // video when it opens: its first cue throws, with no click.
-  // The build and the render start when the page opens.
-  await expect.poll(() => changed.length, { timeout: 60_000 }).toBe(2);
-  await Promise.all(changed);
-  engine.resolve();
-  const screen = other.getByRole("alert");
-  await expect(screen).toContainText("The app stopped because of an error.", { timeout: 60_000 });
-  await expect(screen).toContainText(/postMessage is not a function/);
-  await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
-  await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
-  await expect(other.locator("main")).toHaveCount(0);
-  // The button loads the page again: the app is back.
-  await screen.getByRole("button", { name: "Reload" }).click();
-  await videosTab(other);
-  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
-});
-
 test("a sound that does not start stops the app with the error screen", async () => {
   // The app stopped in the test before: load the page again and play the first video.
   await page.reload();

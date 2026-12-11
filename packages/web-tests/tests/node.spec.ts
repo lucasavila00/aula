@@ -296,6 +296,12 @@ test("an error thrown in a build step stops the app with the error screen and it
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
+  // The splash goes with the page it covered.
+  await expect(other.locator("#splash")).toHaveCount(0);
+  // The button loads the page again: the app is back.
+  await screen.getByRole("button", { name: "Reload" }).click();
+  await videosTab(other);
+  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: title })).toBeVisible();
 });
 
 test("cold load, playback, and live edits never fetch esbuild or raw .ts sources", () => {
