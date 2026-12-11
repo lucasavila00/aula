@@ -1,11 +1,11 @@
 ---
 name: aula-video-research
-description: Find and save the sources for a narrated explainer video in aula - search for a subject, open each source, and write one file of word-for-word extracts for each source, so that the writer and the reviewer can read them. Use when asked to research a subject for an aula video, or to find sources for one. aula-video-new follows this skill first when a request gives a subject and no sources. It writes no script.
+description: Find and save the sources for a narrated explainer video in aula - search for a subject, open each source, and write one file of word-for-word extracts for each source, so that the writer and the reviewer can read them. Use when asked to research a subject for an aula video, or to find sources for one. aula-video follows this skill first when a request gives a subject and no sources. It writes no script.
 ---
 
 # Research a video with aula
 
-This skill finds the sources for one video and saves them as files. It writes no script. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has the other steps of the method.
+This skill finds the sources for one video and saves them as files. It writes no script. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has the other assets of a video and their checks.
 
 **Input**: a subject. Optional: the questions that the video must answer, and the sources that the person already has.
 
@@ -55,5 +55,5 @@ The skill ends with this report. There is no approval step. When the person aske
 - Do not write a claim that you did not read in an opened source. A result line of a search is not a source. A fact that you know is not a source.
 - Do not change the words of an extract, or join two passages into one.
 - Do not write a URL that you did not open. When a fetch fails, do not use the source, and say so in the report.
-- Do not fill a gap. A gap goes to the person. The writer then leaves the claim out (Scripts 2).
+- Do not fill a gap. A gap goes to the person. The script then leaves the claim out (Scripts 2).
 - Do not read an effort level. The brief gives none, and the work is the same at each level.
