@@ -1,5 +1,5 @@
 // The entry file of the page of `aula site` and `aula web` (ADR 04): the app with the files of the
-// site root (`bundle.json`, `media/` and the data of each article), and the change events of
+// site root (`bundle.json` and `media/`), and the change events of
 // `aula web` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
 // its router (aula-app's src/pages/router.ts) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
@@ -23,8 +23,8 @@ const files = siteFiles(
   },
 );
 
-// The router reads the URL of the page; the article route reads `<video>/article.json`.
-const router = siteRouter(root, { article: (video) => files.article(video) });
+// The router reads the URL of the page; each view reads the loaded video (#1283).
+const router = siteRouter(root);
 
 const shell = startApp(
   window,

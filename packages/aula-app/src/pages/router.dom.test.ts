@@ -1,33 +1,16 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 
-import { appPages, type ArticleData, VIEWS } from "@beff/aula-video";
+import { appPages, VIEWS } from "@beff/aula-video";
 import { placeOf, siteRouter } from "./router.ts";
 
 // The routes of the site (#1281): each URL form of a site, under a base path, opened cold.
 
 const ROOT = new URL("https://host.example/videos/");
 
-const INTRO: ArticleData = {
-  title: "Intro",
-  chapters: [],
-  theme: {
-    narrator: "aula/aula",
-    captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
-    pauses: { paragraphPauseSeconds: 0.6, sentencePauseSeconds: 0.25 },
-    mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
-    background: "#0F1318",
-  },
-};
-
-/** The data of the article of `video`: only intro has one. */
-const article = (video: string): Promise<ArticleData> =>
-  video === "intro" ? Promise.resolve(INTRO) : Promise.reject(new Error(`no article for ${video}`));
-
 /** The router of the site at `path` (from the host), loaded. */
 async function at(path: string) {
-  const router = siteRouter(ROOT, { article }, createMemoryHistory({ initialEntries: [path] }));
+  const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [path] }));
   await router.load();
   return router;
 }

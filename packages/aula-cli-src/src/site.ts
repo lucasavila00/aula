@@ -11,8 +11,8 @@
 //   page, with a `<base href>` at the site root (`../`, `../../`, or the `--base` path), the title
 //   of the view and the video's Open Graph tags. The app makes its routes from the same list and
 //   opens the route of its URL, so each path opens cold on any static host, with no rewrite rule.
-// - `<video>/<data>` for each such view that has a data file (`article.json`: `articleData` of
-//   @beff/aula-video), which the route of the view reads.
+//   A view reads the loaded video, as the player does (#1283): the site writes no data file for
+//   the view, and an older run's `<video>/article.json` goes with the pages it replaces.
 // - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
 //   the root listing them. Both are pure functions of @beff/aula-video (markdown.ts).
 // - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
@@ -40,14 +40,12 @@ import { isAssetFile } from "@beff/aula-core/asset";
 import { loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import {
-  articleData,
   escapeHtml,
   listedVideo,
   llmsTxt,
   type LocalVideo,
   markdownHref,
   pageTitle,
-  playerTheme,
   Problems,
   type SiteBundleJson,
   type Video,
@@ -209,24 +207,8 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** `<video>/article.json` of `project` (#1261, #1281): its title, the text of its chapters and the
- * fields of its theme. The text of a chapter that the engine cannot read stops it with the
- * diagnostics. */
-function articleOf(project: LocalVideo): string {
-  const texts = project.texts();
-  if (texts._tag === "Left") throw new Problems(texts.left);
-  return JSON.stringify(articleData(project.title, texts.right, playerTheme(project)));
-}
-
-/** A view that has a data file. */
-type DataView = Extract<(typeof VIEWS)[number], { data: string }>;
-
-/** The data file of each view that has one, from its video. */
-const DATA: Record<DataView["name"], (project: LocalVideo) => string> = { article: articleOf };
-
-// Markdown (#1263): `<video>/index.md` and `llms.txt`. Kept in this section of its own, apart
-// from the article above; the text of a chapter that the engine cannot read stops it with the
-// diagnostics, as the article does.
+// Markdown (#1263): `<video>/index.md` and `llms.txt`. The text of a chapter that the engine
+// cannot read stops it with the diagnostics.
 
 /** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of @beff/aula-video). */
 function markdownOf(project: LocalVideo): string {
@@ -295,12 +277,11 @@ export async function siteFiles(
       description: firstParagraph(project),
       markdown: project.page.article ? markdownHref(project.id) : null,
     };
-    // Each view that its theme leaves on: the same app page at its path, and its data file.
+    // Each view that its theme leaves on: the same app page at its path.
     const on = viewsOf(project.page);
     for (const view of VIEWS) {
       if (!on.includes(view.name)) continue;
       files.set(pageOf(project.id, view.name), text(videoHtml(built, title, video, options.base, view.name)));
-      if (view.data !== null) files.set(`${project.id}/${view.data}`, () => text(DATA[view.name](project))());
     }
   }
   // Markdown (#1263), in the same gate as the article: `<video>/index.md` per video, and
@@ -388,10 +369,12 @@ export async function site(
   for (const name of await olderVideos(capabilities, out)) {
     const older = path.join(out, name);
     await capabilities.fs.rm(path.join(older, "index.md"), { force: true });
-    // The page and the data file of each view, then the folders of the views.
+    // The data file that an older run wrote for the article (#1283: the article reads the loaded
+    // video now, and no run writes it).
+    await capabilities.fs.rm(path.join(older, "article.json"), { force: true });
+    // The page of each view, then the folders of the views.
     for (const view of VIEWS) {
       await capabilities.fs.rm(path.join(out, ...pageOf(name, view.name).split("/")), { force: true });
-      if (view.data !== null) await capabilities.fs.rm(path.join(older, view.data), { force: true });
     }
     for (const view of VIEWS.toReversed()) await removeEmpty(capabilities, path.join(older, view.path));
   }

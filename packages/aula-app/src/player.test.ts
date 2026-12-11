@@ -197,6 +197,7 @@ function setup() {
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null, speed)),
       speeches: lengths.map(() => null),
       texts: lengths.map(() => []),
+      paragraphs: lengths.map(() => []),
     };
   };
   const shown: (number | null)[] = [];
@@ -340,6 +341,7 @@ function setup() {
     },
     build: () => undefined,
     caption: () => undefined,
+    paragraphs: () => undefined,
     transcript: (chapters) => {
       transcripts.push(
         chapters.flatMap(({ title, start, texts, blocks }) => [
