@@ -257,9 +257,10 @@ impl Player {
         crate::encode::png(self.pixmap.clone())
     }
 
-    /// Renders frame `frame` as a review still: the picture of [`Player::png`], with the safe
-    /// area ([`aula_engine::camera::safe_area`]) drawn over it as a thin dashed line.
-    pub fn still(&mut self, frame: u32) -> Pixmap {
+    /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
+    /// `guides`) the safe area ([`aula_engine::camera::safe_area`]) drawn over it as a thin
+    /// dashed line. Without `guides` it is the frame as the player and the export show it.
+    pub fn still(&mut self, frame: u32, guides: bool) -> Pixmap {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
         let Player { sampler, pictures, paths, resources, context, pixmap, .. } = self;
         draw(
@@ -270,7 +271,11 @@ impl Player {
             frame,
             Affine::IDENTITY,
             (context, pixmap),
-            |c| guide(c, w, h),
+            |c| {
+                if guides {
+                    guide(c, w, h);
+                }
+            },
         );
         self.pixmap.clone()
     }
@@ -511,14 +516,17 @@ mod tests {
     }
 
     /// A review still (#775) is the frame with the edge of the safe area drawn on it: the pixels
-    /// on its edge change, and the pixels away from it do not.
+    /// on its edge change, and the pixels away from it do not. A still without the guide
+    /// (#1308) is the frame itself, pixel for pixel.
     #[test]
     fn a_review_still_draws_the_edge_of_the_safe_area() {
         let mut player = camera_scene(&[]);
         let png =
             |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
         let frame = png(player.png(10));
-        let still = player.still(10);
+        let still = player.still(10, true);
+        let clean = player.still(10, false);
+        assert_eq!(clean.data_as_u8_slice(), frame.data_as_u8_slice());
         let (w, h) = (frame.width() as usize, frame.height() as usize);
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
             p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()

@@ -17,6 +17,7 @@ import {
 
 import { render } from "./generated/aula-render.js";
 import { type FsCapability, type LogCapability } from "./capabilities.ts";
+import { decodePng } from "./png.ts";
 import { testFs, lineLog } from "./fixtures/capabilities.ts";
 import { testRender } from "./fixtures/test-pool.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
@@ -76,9 +77,9 @@ test("the still of a move is just before the next move", () => {
   const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0057 frame 588: the tiles arrive one by one",
-      "L0062 frame 802: the floor flashes",
-      "L0065 frame 830: the floor dims",
+      "L0058 frame 588: the tiles arrive one by one",
+      "L0063 frame 802: the floor flashes",
+      "L0066 frame 830: the floor dims",
     ]
   `);
 });
@@ -278,7 +279,9 @@ test(
 );
 
 // The preview writes each still from the scene at the frame of its move: the same PNG file
-// as the renderer's review still there (the frame with the guide of the safe area).
+// as the renderer's review still there (the frame with the guide of the safe area). With no
+// guides (#1308) each still is the frame itself, as `png` draws it: the guide pixels of the
+// guided still are absent, and no other pixel changes.
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
   const project = AulaVideo({
     id: "pixels",
@@ -313,13 +316,49 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves);
   const renderer = testRender();
   for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
-    await renderer.pictures({ scene, out, page });
+    await renderer.pictures({ scene, out, page, guides: true });
+  }
+  const clean = path.join(out, "clean");
+  for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
+    await renderer.pictures({ scene, out: clean, page, guides: false });
   }
   using player = render.Player.load(await fs.readFile(scene));
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);
   for (const still of stills) {
     const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));
-    using picture = player.still(still.frame);
+    using picture = player.still(still.frame, true);
     expect(png).toEqual(picture.png());
+    const cleanPng = new Uint8Array(await fs.readFile(path.join(clean, "stills", `${still.name}.png`)));
+    // Without the guide the still is the frame itself.
+    expect(cleanPng).toEqual(player.png(still.frame));
+    const guided = decodePng(png);
+    const plain = decodePng(cleanPng);
+    expect(plain.width).toBe(guided.width);
+    expect(plain.height).toBe(guided.height);
+    const { width, height } = guided;
+    const changed: [number, number][] = [];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const at = (y * width + x) * 4;
+        if (
+          guided.rgba[at] !== plain.rgba[at] ||
+          guided.rgba[at + 1] !== plain.rgba[at + 1] ||
+          guided.rgba[at + 2] !== plain.rgba[at + 2]
+        )
+          changed.push([x, y]);
+      }
+    }
+    // The guide is there by default: it changes pixels, and only on the border of its rectangle.
+    expect(changed.length).toBeGreaterThan(0);
+    const xs = changed.map(([x]) => x);
+    const ys = changed.map(([, y]) => y);
+    const [left, right] = [Math.min(...xs), Math.max(...xs)];
+    const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+    for (const [x, y] of changed) {
+      expect(x <= left + 1 || x >= right - 1 || y <= top + 1 || y >= bottom - 1).toBe(true);
+    }
+    // Away from the border nothing changes.
+    const centre = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;
+    expect(guided.rgba.subarray(centre, centre + 3)).toEqual(plain.rgba.subarray(centre, centre + 3));
   }
 });
