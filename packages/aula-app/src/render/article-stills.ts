@@ -3,8 +3,12 @@
 // `bundle.json` — the same file and decoder as the player (`site-bundle.ts`) — draws the scene
 // of each chapter of this video on the estimated narration clock of its script (the clock the
 // frame numbers of the placeholders were computed on), and paints every still placeholder with
-// `stillBlob`: an `<img>` in the figure, its `alt` from the figure. The text is already there:
-// a failure anywhere (no script, no engine, a chapter that does not draw) leaves empty figures.
+// `stillBlob`: an `<img>` in the figure, its `alt` from the figure. The figures are painted in
+// document order, one at a time, and a chapter's scene is drawn only when its first figure is
+// reached, so the first stills (above the fold) appear as soon as their chapter is drawn instead
+// of after every scene is built and every still started at once. Every still still loads on page
+// load — there is no scroll trigger. The text is already there: a failure anywhere (no script,
+// no engine, a chapter that does not draw) leaves empty figures.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
@@ -37,27 +41,36 @@ function videoId(): string | undefined {
 }
 
 /** The scenes of `project`, one per chapter (the title card excluded, as the placeholders count
- * chapters: an empty scene for a chapter with no paragraph or one that does not draw). `read`
+ * chapters), drawn one chapter at a time: `build(at)` draws chapter `at` the first time it is
+ * asked for and puts its scene in `scenes[at]` (an empty scene for a chapter with no paragraph
+ * or one that does not draw), so the caller can paint that chapter's figures before the next
+ * chapter is drawn. `scenes` is one array for the page: `stillBlob` keeps its painter by that
+ * array and reads the chapter's scene when it paints, so a scene drawn later is seen. `read`
  * runs a pass over a chapter and, while it wants a file of the site's `media/`, gets it and runs
- * again (build/host.ts). */
-async function scenesOf(project: LocalVideo, read: <T>(run: () => T) => Promise<T>): Promise<Uint8Array[]> {
+ * again (build/host.ts). Undefined when the project has no script or no texts. */
+async function chapterScenesOf(
+  project: LocalVideo,
+  read: <T>(run: () => T) => Promise<T>,
+): Promise<{ scenes: Uint8Array[]; build(at: number): Promise<void> } | undefined> {
   await loadTex();
   const script = await read(() => project.script());
-  if (script._tag === "Left") return [];
+  if (script._tag === "Left") return undefined;
   const texts = project.texts();
-  if (texts._tag === "Left") return [];
-  const scenes: Uint8Array[] = [];
-  for (const [at, chapter] of texts.right.entries()) {
-    if (chapter.paragraphs.length === 0) {
-      scenes.push(new Uint8Array(0));
-      continue;
-    }
+  if (texts._tag === "Left") return undefined;
+  const chapters = texts.right;
+  const scenes: Uint8Array[] = chapters.map(() => new Uint8Array(0));
+  const built = new Set<number>();
+  const build = async (at: number): Promise<void> => {
+    if (built.has(at)) return;
+    built.add(at);
+    const chapter = chapters[at];
+    if (chapter === undefined || chapter.paragraphs.length === 0) return;
     await loadTex();
     await read(() => project.walk?.(at + 1));
     const drawn = project.render(at + 1, estimateNarration(script.right.script[at + 1] ?? []));
-    scenes.push(drawn._tag === "Right" ? drawn.right.scene : new Uint8Array(0));
-  }
-  return scenes;
+    scenes[at] = drawn._tag === "Right" ? drawn.right.scene : new Uint8Array(0);
+  };
+  return { scenes, build };
 }
 
 /** Paints every still placeholder of the page. */
@@ -104,24 +117,28 @@ async function paintAll(): Promise<void> {
   if (loaded._tag === "Left") return;
   const project = loaded.right.projects.find((one) => one.id === id);
   if (project === undefined) return;
-  const scenes = await scenesOf(project, read);
-  await Promise.all(
-    figures.map(async (figure) => {
-      try {
-        const chapter = Number(figure.dataset["chapter"]);
-        const frame = Number(figure.dataset["frame"]);
-        if (!Number.isInteger(chapter) || !Number.isInteger(frame)) return;
-        const blob = await stillBlob(scenes, chapter, frame);
-        const img = document.createElement("img");
-        img.alt = figure.dataset["alt"] ?? "";
-        img.src = URL.createObjectURL(blob);
-        figure.append(img);
-        // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a still that does not paint leaves its empty figure; the text is unaffected (#1265)
-      } catch {
-        return;
-      }
-    }),
-  );
+  const drawn = await chapterScenesOf(project, read);
+  if (drawn === undefined) return;
+  // One figure at a time, in document order: the scene of a chapter is drawn when its first
+  // figure is reached and that figure's `<img>` is appended as soon as it is painted, before the
+  // next figure — so the first stills show early, and a still that does not paint (or a chapter
+  // that does not draw) leaves its empty figure and the rest continue.
+  for (const figure of figures) {
+    try {
+      const chapter = Number(figure.dataset["chapter"]);
+      const frame = Number(figure.dataset["frame"]);
+      if (!Number.isInteger(chapter) || !Number.isInteger(frame)) continue;
+      await drawn.build(chapter);
+      const blob = await stillBlob(drawn.scenes, chapter, frame);
+      const img = document.createElement("img");
+      img.alt = figure.dataset["alt"] ?? "";
+      img.src = URL.createObjectURL(blob);
+      figure.append(img);
+      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a still that does not paint leaves its empty figure; the text is unaffected (#1265)
+    } catch {
+      continue;
+    }
+  }
 }
 
 // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- no engine or no scenes: the article stays text only (#1265)
