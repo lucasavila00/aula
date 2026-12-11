@@ -229,36 +229,65 @@ test("the slides of a video: a cold link to a paragraph lands settled on it, its
   // The text is in the painted frame, in its own band (#1311): bright ink pixels in the
   // canvas's bottom third, where the slide's text sits on the solid band — and none above
   // it, over the picture (the gold dot is at the centre, in the top part).
-  const shot = await canvas.screenshot();
-  const bright = await page.evaluate(async (base64) => {
-    const img = new Image();
-    await new Promise((resolve, reject) => {
-      img.addEventListener("load", () => resolve(true), { once: true });
-      img.addEventListener("error", () => reject(new Error("the screenshot did not decode")), { once: true });
-      img.src = `data:image/png;base64,${base64}`;
-    });
-    const copy = document.createElement("canvas");
-    copy.width = img.naturalWidth;
-    copy.height = img.naturalHeight;
-    const context = copy.getContext("2d");
-    if (!context) return { band: -1, above: -1 };
-    context.drawImage(img, 0, 0);
-    const data = context.getImageData(0, 0, copy.width, copy.height).data;
-    const bandTop = Math.floor((copy.height * 2) / 3);
-    let band = 0;
-    let above = 0;
-    // Two pixels in from every edge: the screenshot carries the canvas's own border there.
-    for (let y = 2; y < copy.height - 2; y++) {
-      for (let x = 2; x < copy.width - 2; x++) {
-        const at = (y * copy.width + x) * 4;
-        if ((data[at] ?? 0) > 200 && (data[at + 1] ?? 0) > 200 && (data[at + 2] ?? 0) > 200) {
-          if (y >= bandTop) band += 1;
-          else above += 1;
+  //
+  // The capture must be of the presented picture, not of the canvas before it presents: in
+  // WebKit the first capture after the worker paints is a blank white surface (measured
+  // 1568×882, every pixel 255,255,255), and the next capture is the picture, stable from
+  // then on — the same stale captures as in view-moves.spec.ts (`presented` there). So
+  // capture until two in a row are the same bytes and that picture is known to be in the
+  // shot: its dark background and its gold dot (#EBB24C). The test's own limit is the only
+  // guard against a picture that never presents.
+  const measure = async (shot: Buffer): Promise<{ band: number; above: number; dark: number; gold: number }> =>
+    page.evaluate(async (base64) => {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.addEventListener("load", () => resolve(true), { once: true });
+        img.addEventListener("error", () => reject(new Error("the screenshot did not decode")), { once: true });
+        img.src = `data:image/png;base64,${base64}`;
+      });
+      const copy = document.createElement("canvas");
+      copy.width = img.naturalWidth;
+      copy.height = img.naturalHeight;
+      const context = copy.getContext("2d");
+      if (!context) return { band: -1, above: -1, dark: 0, gold: 0 };
+      context.drawImage(img, 0, 0);
+      const data = context.getImageData(0, 0, copy.width, copy.height).data;
+      const bandTop = Math.floor((copy.height * 2) / 3);
+      let band = 0;
+      let above = 0;
+      let dark = 0;
+      let gold = 0;
+      // Two pixels in from every edge: the screenshot carries the canvas's own border there.
+      for (let y = 2; y < copy.height - 2; y++) {
+        for (let x = 2; x < copy.width - 2; x++) {
+          const at = (y * copy.width + x) * 4;
+          const r = data[at] ?? 0;
+          const g = data[at + 1] ?? 0;
+          const b = data[at + 2] ?? 0;
+          if (r > 200 && g > 200 && b > 200) {
+            if (y >= bandTop) band += 1;
+            else above += 1;
+          }
+          if (r < 80 && g < 80 && b < 80) dark += 1;
+          if (Math.abs(r - 235) < 30 && Math.abs(g - 178) < 30 && Math.abs(b - 76) < 30) gold += 1;
         }
       }
+      return { band, above, dark, gold };
+    }, shot.toString("base64"));
+  let shot = await canvas.screenshot();
+  let bright = await measure(shot);
+  for (;;) {
+    const next = await canvas.screenshot();
+    const measured = await measure(next);
+    shot = next;
+    bright = measured;
+    if (measured.dark > 0 && measured.gold > 0) {
+      const again = await canvas.screenshot();
+      if (again.equals(shot)) break;
+      shot = again;
+      bright = await measure(shot);
     }
-    return { band, above };
-  }, shot.toString("base64"));
+  }
   expect(bright.band).toBeGreaterThan(0);
   expect(bright.above).toBe(0);
 });
