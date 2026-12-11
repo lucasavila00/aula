@@ -1,0 +1,20 @@
+# The spec files of the first Chromium shard of CI (.github/workflows/ci.yml), which runs
+# `--test-list chromium-shard-1.txt`; the second runs `--test-list-invert chromium-shard-1.txt`,
+# every other file, a new one too. No file is in both shards or in none.
+# Playwright's `--shard` splits by count, which on Chromium put 354 s of tests in one shard and
+# 254 s in the other (CI run 48769511329), so the files here are chosen by their measured time in
+# that run (less the tests removed or folded elsewhere), about half of the time in each shard.
+deep-links.spec.ts
+golden.spec.ts
+offline.spec.ts
+on-demand.spec.ts
+pages.spec.ts
+player-look.spec.ts
+routes.spec.ts
+sampler.spec.ts
+seek-bar.spec.ts
+shared.spec.ts
+site.spec.ts
+speed.spec.ts
+voices.spec.ts
+workers.spec.ts
