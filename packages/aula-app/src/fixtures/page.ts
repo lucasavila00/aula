@@ -85,7 +85,7 @@ export async function openPage(path: string, data: Record<string, ArticleData> =
       return Promise.resolve({ scene, frames: at, alts: at.map((p) => `notes of ${String(chapter)}.${String(p)}`) });
     },
     paint: (_scene, frames) => Promise.resolve(frames.map((frame) => new Blob([String(frame)]))),
-    url: () => `still:${String((painted.count += 1))}`,
+    url: () => Promise.resolve(`still:${String((painted.count += 1))}`),
     drop: () => undefined,
   });
   const shell = page.shell({

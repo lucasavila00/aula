@@ -67,8 +67,8 @@ export interface Services {
   /** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), painted by the
    * render task. */
   paintStills(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
-  /** A URL of `blob` (`URL.createObjectURL`), and its end. */
-  blobUrl(blob: Blob): string;
+  /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded, and its end. */
+  blobUrl(blob: Blob): Promise<string>;
   dropUrl(url: string): void;
   /** The download of aula-voice's weight file, which the page's HTML started before this script
    * ran. `progress` gets the bytes that arrived and the length of the pinned file. */

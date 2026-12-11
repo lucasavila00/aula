@@ -24,8 +24,9 @@ export interface StillsEnv {
   ask(name: string, chapter: number): Promise<ChapterStills | null>;
   /** The PNG of each frame of `frames` of `scene` (render-task.ts). */
   paint(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
-  /** A URL of `blob` for an `img`, until it is dropped. */
-  url(blob: Blob): string;
+  /** A URL of `blob` for an `img`, until it is dropped, once its picture is decoded: an `img`
+   * with it paints the picture at once, and never its alt text first. */
+  url(blob: Blob): Promise<string>;
   drop(url: string): void;
 }
 
@@ -50,7 +51,8 @@ export function articleStills(env: StillsEnv): Stills {
     const found = await env.ask(name, chapter);
     if (found === null) return null;
     const blobs = await env.paint(found.scene, found.frames);
-    return blobs.map((blob, at) => ({ src: env.url(blob), alt: found.alts[at] ?? "" }));
+    const urls = await Promise.all(blobs.map((blob) => env.url(blob)));
+    return urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" }));
   };
   return {
     revision,

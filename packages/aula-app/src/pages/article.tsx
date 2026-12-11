@@ -29,7 +29,10 @@ function Still({ video, chapter, paragraph }: { video: string; chapter: number; 
   const { stills } = useShell();
   const revision = useSelector(stills.revision, (now) => now);
   const still = use(stills.still(video, chapter, paragraph, revision));
-  return still === null ? null : <img src={still.src} alt={still.alt} className="block size-full" />;
+  // The picture has the size of the still (1280×720): its box is the figure's from its first frame.
+  return still === null ? null : (
+    <img src={still.src} alt={still.alt} width={1280} height={720} className="block size-full" />
+  );
 }
 
 export function Article() {
@@ -57,7 +60,7 @@ export function Article() {
               {chapter.paragraphs.map((paragraph, p) => (
                 <div key={p} id={`${id}p${String(p + 1)}`} className="print:break-inside-avoid">
                   <p className="mt-0 mb-aula-4">{paragraph}</p>
-                  <figure className="m-0 mb-aula-4 aspect-video">
+                  <figure className="m-0 mb-aula-4 aspect-video w-full">
                     <Suspense>
                       <Still video={video} chapter={at} paragraph={p} />
                     </Suspense>

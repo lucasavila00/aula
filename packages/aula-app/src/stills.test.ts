@@ -21,7 +21,7 @@ function stillsOf() {
       painted.push(frames);
       return Promise.resolve(frames.map((frame) => new Blob([String(frame)])));
     },
-    url: () => `blob:${String((made += 1))}`,
+    url: () => Promise.resolve(`blob:${String((made += 1))}`),
     drop: (url) => {
       dropped.push(url);
     },

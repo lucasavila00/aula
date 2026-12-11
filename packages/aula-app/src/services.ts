@@ -225,7 +225,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
     // The stills of an article (#1265): on the worker of the render task, with its sampler.
     paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
-    blobUrl: (blob) => platform.URL.createObjectURL(blob),
+    blobUrl: async (blob) => {
+      const url = platform.URL.createObjectURL(blob);
+      const image = platform.document.createElement("img");
+      image.src = url;
+      await image.decode();
+      return url;
+    },
     dropUrl: (url) => {
       platform.URL.revokeObjectURL(url);
     },
