@@ -85,7 +85,7 @@ const music = (id: string, seed: string): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: say\`T\`, chapters: [] });\n`;
 
 /** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
- * when `article` is given as false (#1265: the stills always come with the article). */
+ * when `article` is given as false. */
 const chapterProject = (id: string, article?: boolean): string =>
   [
     'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
@@ -187,10 +187,11 @@ test(
   },
 );
 
-// The article of a video (#1261): a static page beside its player, with the style sheet of the
-// app, written for each video whose theme leaves `page.article` on.
+// The article of a video (#1261, #1281): the same app page at `<video>/article/`, with the title of
+// the article and its base at the site root, and its data at `<video>/article.json`, written for
+// each video whose theme leaves `page.article` on.
 test(
-  "each video of examples/series has its article, but the one whose theme turns it off",
+  "each video of examples/series has its article page and its data, but the one whose theme turns it off",
   { timeout: 60_000 },
   async () => {
     const { out } = await builtSeries();
@@ -199,47 +200,20 @@ test(
     template.innerHTML = html;
     const page = template.content;
     expect(page.querySelector("title")?.textContent).toBe("Start Here · Article");
-    // Its base is the site root, and its style sheet is the one of the app.
+    expect(page.querySelector('meta[property="og:title"]')?.getAttribute("content")).toBe("Start Here · Article");
+    // Its base is the site root, and it is the app: the same entry script as the root page.
     expect(page.querySelector("base")?.getAttribute("href")).toBe("../../");
-    const styles = [...page.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.getAttribute("href") ?? "");
-    expect(styles).toHaveLength(1);
-    expect(styles.every((href) => existsSync(path.join(out, href)))).toBe(true);
-    expect(page.querySelector(".title-block .video-title")?.textContent).toBe("1. Start Here");
-    expect([...page.querySelectorAll("h1")].map((h) => h.textContent)).toEqual(["Start Here"]);
-    expect(
-      [...page.querySelectorAll('nav[aria-label="Views"] a')].map((a) => [a.textContent, a.getAttribute("href")]),
-    ).toEqual([
-      ["Video", "start-here/"],
-      ["Article", "start-here/article/"],
-      ["MD", "start-here/index.md"],
-    ]);
-    expect([...page.querySelectorAll(".static-view h2")].map((h) => [h.id, h.textContent])).toEqual([
-      ["c1", "1. A dot appears"],
-    ]);
-    // The still placeholder of the paragraph (#1265): below its text, its id on the wrapper
-    // element, its chapter (0-based) and frame, and its alt text; no picture file is written,
-    // and the script that paints it in the browser is loaded by the page.
-    expect(
-      [...page.querySelectorAll(".paragraph")].map((w) => [w.id, w.querySelector("p")?.textContent.trim()]),
-    ).toEqual([["c1p1", "A dot appears."]]);
-    const figures = [...page.querySelectorAll("figure.still")].map((figure) => [
-      figure.getAttribute("data-chapter"),
-      figure.getAttribute("data-frame"),
-      figure.getAttribute("data-alt"),
-    ]);
-    expect(figures).toHaveLength(1);
-    expect(figures[0]?.[0]).toBe("0");
-    expect(figures[0]?.[1]).toMatch(/^\d+$/);
-    expect(Number(figures[0]?.[1])).toBeGreaterThan(0);
-    expect(figures[0]?.[2]).toBe("a gold dot fades in at the centre");
-    expect(existsSync(path.join(out, "start-here", "slides"))).toBe(false);
-    expect(html).toMatch(/<script type="module" src="\.\/assets\/[0-9a-f]+\/article-stills\.js"><\/script>/);
-    // In the list of videos, the video with no article opens its player.
-    expect([...page.querySelectorAll('ol[aria-label="Videos"] a.row')].map((a) => a.getAttribute("href"))).toEqual([
-      "start-here/article/",
-      "next-steps/",
-    ]);
+    const script = /<script type="module"[^>]*src="([^"]+)"/;
+    expect(html.match(script)?.[1]).toBe((await fs.readFile(path.join(out, "index.html"), "utf8")).match(script)?.[1]);
+    // The data of the article: the title, the text of each chapter and the fields of its theme.
+    const data: unknown = JSON.parse(await fs.readFile(path.join(out, "start-here/article.json"), "utf8"));
+    expect(data).toMatchObject({
+      title: "Start Here",
+      chapters: [{ heading: "A dot appears", paragraphs: ["A dot appears."] }],
+      theme: { page: { article: true } },
+    });
     expect(existsSync(path.join(out, "next-steps/article"))).toBe(false);
+    expect(existsSync(path.join(out, "next-steps/article.json"))).toBe(false);
     // With a base path, the base of the article is the base path.
     await using baseFolder = await temp();
     await site(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
@@ -268,19 +242,15 @@ test(
     expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain(alternate);
     expect(await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8")).toContain(alternate);
     expect(await fs.readFile(path.join(out, "next-steps/index.html"), "utf8")).not.toContain('rel="alternate"');
-    // The MD segment is in the switch of the article page (a static page); the player renders it in
-    // the browser (view.dom.test.ts, pages.spec.ts).
-    const article = await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8");
-    expect(article).toContain('<a class="markdown" href="start-here/index.md">MD</a>');
     expect(contentType("start-here/index.md")).toBe("text/markdown; charset=utf-8");
     expect(contentType("llms.txt")).toBe("text/plain; charset=utf-8");
   },
 );
 
-// The stills of the article (#1265): a placeholder with chapter and frame below each paragraph's
-// text, the script that paints it in the browser, and no picture file anywhere in the site.
+// The stills of the article (#1265): the app draws and paints them in the browser, so no picture
+// file is anywhere in the site.
 test(
-  "the stills of a video: placeholders with chapter and frame, and no picture files",
+  "the stills of a video: the site writes no picture file, as the app paints them",
   { timeout: 60_000 },
   async () => {
     await using rootFolder = await temp();
@@ -289,20 +259,7 @@ test(
     await using outFolder = await temp();
     const out = outFolder.path;
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
-    const article = await fs.readFile(path.join(out, "solo", "article", "index.html"), "utf8");
-    const template = new Window().document.createElement("template");
-    template.innerHTML = article;
-    const page = template.content;
-    const figures = [...page.querySelectorAll("figure.still")].map((figure) => [
-      figure.getAttribute("data-chapter"),
-      figure.getAttribute("data-frame"),
-      figure.getAttribute("data-alt"),
-    ]);
-    expect(figures).toHaveLength(1);
-    expect(figures[0]?.[0]).toBe("0");
-    expect(figures[0]?.[1]).toMatch(/^\d+$/);
-    expect(figures[0]?.[2]).toBe("a square");
-    expect(page.querySelectorAll("figure.still img")).toHaveLength(0);
+    expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
     const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
     expect(pictures).toEqual([]);
     expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
@@ -343,8 +300,8 @@ test(
     expect(start).toContain('<meta property="og:description" content="A dot appears." />');
     expect(start).toContain('<base href="../" />');
     // The article of a video whose chapters make formulas.
-    const formula = await fs.readFile(path.join(out, "equity-formula/article/index.html"), "utf8");
-    expect(formula).toContain('<h1 id="c0">');
+    const formula: unknown = JSON.parse(await fs.readFile(path.join(out, "equity-formula/article.json"), "utf8"));
+    expect(formula).toMatchObject({ title: expect.any(String), chapters: expect.any(Array) });
     const { name, title, code, map, videos, media } = await bundleJson(out);
     expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
     expect(code.length).toBeGreaterThan(0);

@@ -1,18 +1,21 @@
-# The spec files of the first WebKit shard of CI (.github/workflows/ci.yml). That shard runs
-# `--test-list webkit-shard-1.txt`, and the second shard `--test-list-invert webkit-shard-1.txt`:
-# every other spec file, a new one too. No file is in both shards or in none.
+# The spec files of the first and second WebKit shards of CI (.github/workflows/ci.yml): the
+# first shard runs `--test-list webkit-shard-1.txt`, the second `--test-list
+# webkit-shard-2.txt`, and the third `--test-list-invert webkit-shards-1-2.txt` (both lists
+# together): every other spec file, a new one too. No file is in two shards or in none. Add a
+# file moved here to webkit-shards-1-2.txt too, and remove it there when it moves to the third
+# shard.
 # Playwright's `--shard` splits by count, and a few WebKit files are much slower than the others,
-# so the files here are chosen by their measured time in CI: about half of the WebKit time.
-# Move a file between the shards when one becomes slower than the other. A line is a file of
-# tests/, as Playwright's test list names it. Measured in CI run 48699966630: this shard took
-# 318 s and the other passed the 510 s global limit with its last test (offline.spec.ts) not yet
-# run, so responsive.spec.ts and voices.spec.ts move here.
-pages.spec.ts
-golden.spec.ts
-hold.spec.ts
+# so the files here are chosen by their measured time in CI: about a third of the WebKit time in
+# each shard. Move a file between the shards when one becomes slower than the other. A line is a
+# file of tests/, as Playwright's test list names it. Measured as the worst of CI runs
+# 48717157462 and 48718913604 (#1282) per file: 998 s in all, so no two shards stay under the
+# 510 s global limit with margin (the best two-shard split still puts 499 s in its larger
+# shard); in three shards the worst shard is 335 s, about 343 s with the suite's startup.
+audio-render.spec.ts
 clock.spec.ts
-render-budget.spec.ts
-workers.spec.ts
 no-dispose.spec.ts
-responsive.spec.ts
+on-demand.spec.ts
+pages.spec.ts
+settings-menu.spec.ts
+voices-site.spec.ts
 voices.spec.ts

@@ -23,6 +23,7 @@ import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
 import { RELOAD_MARK } from "./isolation/register.ts";
 import type { Router } from "./route.ts";
+import type { Shell } from "./shell.ts";
 import { phononFiles, readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
@@ -81,6 +82,8 @@ export interface Platform {
   crypto: { readonly subtle?: SubtleCrypto };
   /** The player's settings are kept here (src/settings.ts, #1024). An error of the storage goes up. */
   localStorage: SettingStore;
+  /** The URLs of the pictures of the stills of an article (#1265). */
+  URL: { createObjectURL(blob: Blob): string; revokeObjectURL(url: string): void };
 }
 
 declare global {
@@ -100,6 +103,7 @@ const PHONON_WORKERS = ["phonon-threads", "phonon-1", "phonon-2"] as const;
 /** The Phonon workers for `cpus` CPUs: the thread build takes 3 of them, each other worker one. */
 const phononWorkers = (cpus: number): number => Math.max(1, Math.min(PHONON_WORKERS.length, cpus - 4));
 const RENDER = browserTask("render", "take");
+const STILLS = browserTask("render", "stills");
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -107,8 +111,8 @@ const POOL_WORKER = "aula-pool";
 /** Starts the app on `platform`, with the entry's files module. `worker` is the URL of a worker of
  * the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts), beside the entry file's chunk.
  * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. `router`
- * gives each video a URL (route.ts). */
-export function startApp(platform: Platform, files: FilesModule, worker: URL, router: Router): void {
+ * gives the place of the URL (route.ts). It gives the React part of the page its `Shell`. */
+export function startApp(platform: Platform, files: FilesModule, worker: URL, router: Router): Shell {
   const { AudioContext, AudioWorkletNode } = platform;
   const isolated = platform.crossOriginIsolated;
   // The hosts resolve now, against the site root: a relative host (`aula web`, `aula site
@@ -219,6 +223,18 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       return channel.port2;
     },
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
+    // The stills of an article (#1265): on the worker of the render task, with its sampler.
+    paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
+    blobUrl: async (blob) => {
+      const url = platform.URL.createObjectURL(blob);
+      const image = platform.document.createElement("img");
+      image.src = url;
+      await image.decode();
+      return url;
+    },
+    dropUrl: (url) => {
+      platform.URL.revokeObjectURL(url);
+    },
     // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with the
     // engine: the page reads that request here, checks the SHA-256 of the bytes, keeps
     // them in its Cache Storage (src/asset-cache.ts), and gives them to the workers of the cues.
@@ -320,5 +336,5 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       await clipboard.writeText(text);
     },
   };
-  runApp(services, files, router);
+  return runApp(services, files, router);
 }

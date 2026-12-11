@@ -11,7 +11,7 @@
 
 import { isVoice, type Mode, type Theme, type Voice } from "@beff/aula-core";
 import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
-import { MODE_KEY, type Pauses } from "@beff/aula-video";
+import type { Pauses } from "@beff/aula-video";
 
 import { type CaptionColors, type CaptionPosition, type CaptionSize, type KeptCaptions, Parsers } from "./parsers.ts";
 
@@ -85,6 +85,9 @@ export interface VideoTheme {
   page: Theme["page"];
   background: Theme["picture"]["background"];
 }
+
+/** The key of the player's Appearance setting in `localStorage`: `{ "mode": "dark" }` (#1214). */
+const MODE_KEY = "aula.mode";
 
 /** The kept shape of a viewer's value that is the value itself (the captions, the speed). */
 const plain =

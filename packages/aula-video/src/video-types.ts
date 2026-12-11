@@ -18,7 +18,7 @@ export interface Video {
   title: string;
   /** The nested series that hold it, from the root down: the headings of its sections. */
   sections: SeriesSection[];
-  /** Its views (`viewsOf`): the player, and each static page that its theme leaves on. */
+  /** Its views (`viewsOf`): the player, and each other view (`VIEWS`) that its theme leaves on. */
   views: ViewName[];
 }
 

@@ -1,8 +1,9 @@
 import { loadEngine, m, renderScene } from "@beff/aula-core";
+import { loadSampler } from "@beff/aula-core/sampler";
 import { expect, test } from "vitest";
 
 import { type ContextLike, type PathLike } from "./paint.ts";
-import { StillPainter, type StillSurface } from "./still.ts";
+import { paintStills, type StillSurface } from "./still.ts";
 
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {
@@ -19,8 +20,9 @@ class Path implements PathLike {
 }
 
 /** A fake surface: canvases whose context records what it paints, and whose blob is the record. */
-function surface(): { made: StillSurface<Path, string>; painted: string[][] } {
+function surface(): { made: StillSurface<Path, string>; painted: string[][]; closed: string[] } {
   const painted: string[][] = [];
+  const closed: string[] = [];
   const made: StillSurface<Path, string> = {
     makeCanvas: () => {
       const ops: string[] = [];
@@ -50,29 +52,27 @@ function surface(): { made: StillSurface<Path, string>; painted: string[][] } {
     },
     newPath: () => new Path(),
     bitmap: () => Promise.resolve("bitmap"),
+    close: (image) => closed.push(image),
   };
-  return { made, painted };
+  return { made, painted, closed };
 }
 
-test("stillBlob paints a frame of a scene on its canvas, and never paints the same still twice (#1265)", async () => {
+test("paintStills paints each frame of a scene on its canvas, a frame two times one time, and a frame past the end as the last (#1265)", async () => {
   await loadEngine();
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   });
-  const { made, painted } = surface();
-  const painter = new StillPainter([run.scene], made);
-  const first = painter.blob(0, 59);
-  const blob = await first;
-  expect(blob.type).toBe("image/png");
-  const ops = await blob.text();
-  expect(ops.split("\n")[0]).toBe("clear rgb(0 0 0)");
-  expect(ops.split("\n").at(-1)).toMatch(/ 1\.00$/);
-  // The same still again: the kept promise, and no new paint.
-  const before = painted.flat().length;
-  expect(painter.blob(0, 59)).toBe(first);
-  await painter.blob(0, 59);
-  expect(painted.flat().length).toBe(before);
-  // A frame past the end paints the last frame.
-  const clamped = await (await painter.blob(0, 9999)).text();
-  expect(clamped.split("\n").at(-1)).toMatch(/ 1\.00$/);
+  const { made, painted, closed } = surface();
+  const blobs = await paintStills(await loadSampler(), run.scene, [0, 0, 9999], made);
+  expect(blobs).toHaveLength(3);
+  const [first, again, past] = blobs;
+  expect(first?.type).toBe("image/png");
+  expect((await first?.text())?.split("\n")[0]).toBe("clear rgb(0 0 0)");
+  // The same frame again: the same blob, painted one time.
+  expect(again).toBe(first);
+  expect(painted).toHaveLength(2);
+  // A frame past the end paints the last frame: the circle in full.
+  expect((await past?.text())?.split("\n").at(-1)).toMatch(/ 1\.00$/);
+  // No picture: no bitmap to free.
+  expect(closed).toEqual([]);
 });

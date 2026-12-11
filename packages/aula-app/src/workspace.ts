@@ -14,11 +14,14 @@
 // - A click on a video puts its URL in the history and plays it. A click on the chosen video plays
 //   it, and the build does not start again.
 // - Back and forward choose the video of the URL, paused (the first video for the list).
+// - The URL has a view too (#1281): the player, or another view of its video (the article). A move
+//   to another view shows it (`view`): the player hides and pauses there. A click on a video opens
+//   its player.
 // - The title of the page follows its URL (`title`), as each page of a site has its own.
 // - The first error stops the app. No event changes the state after it.
 
 import type { Either } from "@beff/aula-core/errors";
-import { pageTitle, type Video } from "@beff/aula-video";
+import { type Video, type ViewName, viewTitle } from "@beff/aula-video";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { Crash } from "./crash.ts";
@@ -39,6 +42,8 @@ export interface Open {
   chosen: Chosen;
   /** The video of the page's URL: null for the list. */
   url: string | null;
+  /** The view of the page's URL: the player, or another view of the video of the URL. */
+  view: ViewName;
   /** The site's title, from `bundle.json`: null while it is not known, or with no `bundle.json`. */
   site: string | null;
 }
@@ -56,8 +61,9 @@ export type WorkspaceEvent =
   | { type: "listed"; result: Either<Diagnostic[], readonly Video[]>; site: string | null }
   /** The viewer clicked the video `name`: in the list, or "Next". */
   | { type: "chose"; name: string }
-  /** The URL changed with back or forward: it has the video `name` (null: the list). */
-  | { type: "url changed"; name: string | null }
+  /** The URL changed: back or forward, or a link of a view. It has the video `name` (null: the list)
+   * and the view `view`. */
+  | { type: "url changed"; name: string | null; view: ViewName }
   /** An error stopped the app: the page shows `crash`. */
   | { type: "crashed"; crash: Crash };
 
@@ -75,6 +81,8 @@ export type Effect =
   | { kind: "push"; name: string }
   /** The title of the page is `text`. */
   | { kind: "title"; text: string }
+  /** The page shows the view `view`: the player shows only in its own view. */
+  | { kind: "view"; view: ViewName }
   /** The first error: the app stops, and the error screen shows `crash`. */
   | { kind: "stop"; crash: Crash }
   /** An error after the first one: the bug report gets `crash`. */
@@ -87,22 +95,24 @@ interface Step {
 }
 
 /** The state at the start: the list loads, and the video `name` of the page's URL is chosen,
- * paused (null: no video is chosen). When the list comes without it, the first video is chosen. */
-export const start = (name: string | null = null): Open => ({
+ * paused (null: no video is chosen), in the view `view`. When the list comes without it, the first
+ * video is chosen. */
+export const start = (name: string | null = null, view: ViewName = "video"): Open => ({
   kind: "open",
   list: { kind: "loading" },
   chosen: name === null ? { kind: "none" } : { kind: "chosen", name, play: false },
   url: name,
+  view,
   site: null,
 });
 
-/** The title of the page in `state` (`pageTitle`, as `aula site` writes it in the page): the title
- * of the video of the URL, or the site's title. Null while the site's title or the list is not
- * known: the page keeps its title. */
+/** The title of the page in `state` (`viewTitle`, as `aula site` writes it in the page): the title
+ * of the view of the video of the URL, or the site's title. Null while the site's title or the
+ * list is not known: the page keeps its title. */
 export function title(state: Workspace): string | null {
   if (state.kind !== "open" || state.site === null || state.list.kind !== "listed") return null;
   const { url } = state;
-  return pageTitle(state.site, state.list.videos.find((video) => video.id === url) ?? null);
+  return viewTitle(state.site, state.list.videos.find((video) => video.id === url) ?? null, state.view);
 }
 
 /** The video to choose when the list `videos` comes. */
@@ -147,26 +157,28 @@ export function next(state: Workspace, event: WorkspaceEvent): Step {
       return { state: after, effects: [{ kind: "show", list }, ...watch(chosen), ...retitle(after)] };
     }
     case "chose": {
+      // A click on a video opens its player: "Next" and the rows of the player.
       const { name } = event;
       const again = state.chosen.kind === "chosen" && state.chosen.name === name;
-      const after: Open = { ...state, chosen: { kind: "chosen", name, play: true }, url: name };
-      const push: Effect[] = state.url === name ? [] : [{ kind: "push", name }];
+      const after: Open = { ...state, chosen: { kind: "chosen", name, play: true }, url: name, view: "video" };
+      const push: Effect[] = state.url === name && state.view === "video" ? [] : [{ kind: "push", name }];
       const play: Effect[] = again ? [{ kind: "play" }] : watch(after.chosen);
       return { state: after, effects: [...push, ...retitle(after), ...play] };
     }
     default: {
-      // Back or forward: the video of the URL, or the first video for the list, paused.
+      // Back or forward, or a link: the video of the URL, or the first video for the list, paused.
       const url = event.name;
+      const shown: Effect[] = event.view === state.view ? [] : [{ kind: "view", view: event.view }];
       if (state.list.kind === "loading") {
         // The list comes later, and chooses the video of the URL then.
-        return { state: { ...start(url), site: state.site }, effects: [] };
+        return { state: { ...start(url, event.view), site: state.site }, effects: shown };
       }
       const videos = state.list.kind === "listed" ? state.list.videos : [];
       const target = videos.some((video) => video.id === url) ? url : (videos[0]?.id ?? null);
       const same = target === null || (state.chosen.kind === "chosen" && state.chosen.name === target);
       const chosen: Chosen = same ? state.chosen : { kind: "chosen", name: target, play: false };
-      const after: Open = { ...state, chosen, url };
-      return { state: after, effects: [...(same ? [] : watch(chosen)), ...retitle(after)] };
+      const after: Open = { ...state, chosen, url, view: event.view };
+      return { state: after, effects: [...shown, ...(same ? [] : watch(chosen)), ...retitle(after)] };
     }
   }
 }

@@ -13,7 +13,7 @@ import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { FilesLike } from "../capabilities.ts";
-import type { FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
+import type { ChapterStills, FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
 
 /** The page's port to the build. */
 export interface BuildPort {
@@ -40,6 +40,9 @@ export interface BuildClient {
   /** The player's pauses and mix are now `tuning` (#1115), with the player at `place`: the build
    * makes the video again with them. */
   tune(tuning: Tuning, place: Place): void;
+  /** The stills of chapter `chapter` (0: the first after the title card) of the video `name`, for
+   * its article (#1265). */
+  stills(name: string, chapter: number): Promise<ChapterStills | null>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -62,6 +65,9 @@ export function buildClient(
   let watch = 0;
   let watcher: BuildWatcher | null = null;
   let chapters: (BuiltChapter | undefined)[] = [];
+  /** The requests of stills that wait for their answer, by their id. */
+  let stilling = 0;
+  const stilled = new Map<number, (stills: ChapterStills | null) => void>();
 
   const snapshot = (tree: number): FilesLike | null => {
     if (!trees.has(tree)) {
@@ -121,6 +127,10 @@ export function buildClient(
       case "stage":
         onStage(message.stage);
         return;
+      case "stilled":
+        stilled.get(message.id)?.(message.stills);
+        stilled.delete(message.id);
+        return;
     }
   });
   worker.start();
@@ -161,6 +171,13 @@ export function buildClient(
     },
     tune: (tuning, place) => {
       post({ kind: "tune", tuning, place });
+    },
+    stills: (name, chapter) => {
+      const id = stilling++;
+      const { promise, resolve } = Promise.withResolvers<ChapterStills | null>();
+      stilled.set(id, resolve);
+      post({ kind: "stills", id, name, chapter });
+      return promise;
     },
     stop: () => {
       watcher = null;

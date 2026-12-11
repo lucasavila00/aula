@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS, assetUrl, HOSTS_ID, MUSIC_LIBRARY, SITE_ASSETS, VOICES } from "@beff/aula-narration";
 import { assetCache } from "@beff/aula-narration/node";
-import type { SiteBundleJson } from "@beff/aula-video";
+import { appPages, type SiteBundleJson, VIEWS } from "@beff/aula-video";
 
 /** The path of the hosted files on the server. */
 const LOCAL_ASSETS = `/${SITE_ASSETS}`;
@@ -382,35 +382,29 @@ describe("aula web examples", () => {
     await written?.[Symbol.asyncDispose]();
   });
 
-  // It fetches every file of the examples site from the server, whose article pages compute
-  // their still frames on the first request (#1265): more than the default 5 seconds.
-  test(
-    "each file of the site of examples has the same bytes on aula web, apart from the hosts of the pages",
-    { timeout: 60_000 },
-    async () => {
-      const paths = (await fs.readdir(out(), { recursive: true }))
-        .filter((file) => statSync(path.join(out(), file)).isFile())
-        .map((file) => file.split(path.sep).join("/"));
-      expect(paths).toContain("index.html");
-      expect(paths).toContain("bundle.json");
-      /** How the served file compares with the written file. */
-      const compare = async (file: string): Promise<string> => {
-        const response = await fetch(`${url}${urlOf(file)}`);
-        if (response.status !== 200) return `HTTP ${String(response.status)}`;
-        const served = Buffer.from(await response.arrayBuffer());
-        const own = await fs.readFile(path.join(out(), ...file.split("/")));
-        // A static page has no hosts: its bytes are the same.
-        if (!file.endsWith(".html") || !HOSTS.test(own.toString("utf8")))
-          return served.equals(own) ? "same" : "other bytes";
-        const page = (bytes: Buffer): string => bytes.toString("utf8").replace(HOSTS, "");
-        if (!HOSTS.test(served.toString("utf8"))) return "no hosts";
-        return page(served) === page(own) ? "same" : "other bytes";
-      };
-      const results: Record<string, string> = {};
-      for (const file of paths) results[file] = await compare(file);
-      expect(results).toEqual(Object.fromEntries(paths.map((file) => [file, "same"])));
-    },
-  );
+  test("each file of the site of examples has the same bytes on aula web, apart from the hosts of the pages", async () => {
+    const paths = (await fs.readdir(out(), { recursive: true }))
+      .filter((file) => statSync(path.join(out(), file)).isFile())
+      .map((file) => file.split(path.sep).join("/"));
+    expect(paths).toContain("index.html");
+    expect(paths).toContain("bundle.json");
+    /** How the served file compares with the written file. */
+    const compare = async (file: string): Promise<string> => {
+      const response = await fetch(`${url}${urlOf(file)}`);
+      if (response.status !== 200) return `HTTP ${String(response.status)}`;
+      const served = Buffer.from(await response.arrayBuffer());
+      const own = await fs.readFile(path.join(out(), ...file.split("/")));
+      // A static page has no hosts: its bytes are the same.
+      if (!file.endsWith(".html") || !HOSTS.test(own.toString("utf8")))
+        return served.equals(own) ? "same" : "other bytes";
+      const page = (bytes: Buffer): string => bytes.toString("utf8").replace(HOSTS, "");
+      if (!HOSTS.test(served.toString("utf8"))) return "no hosts";
+      return page(served) === page(own) ? "same" : "other bytes";
+    };
+    const results: Record<string, string> = {};
+    for (const file of paths) results[file] = await compare(file);
+    expect(results).toEqual(Object.fromEntries(paths.map((file) => [file, "same"])));
+  });
 
   test("the list page and the page of each video are HTML, with their titles and Open Graph tags", async () => {
     const index = await fetch(`${url}/`);
@@ -429,6 +423,19 @@ describe("aula web examples", () => {
     expect(page).toContain('<meta property="og:title" content="Start Here" />');
     expect(page).toContain('<meta property="og:description" content="A dot appears." />');
     expect(page).toContain('<base href="../" />');
+    // The article of a video (#1281): the same app page, with the title of the article, and its data
+    // as JSON; a video with no article has neither.
+    const article = await fetch(`${url}/start-here/article/`);
+    expect(article.status).toBe(200);
+    expect(article.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await article.text()).toContain("<title>Start Here · Article</title>");
+    const data = await fetch(`${url}/start-here/article.json`);
+    expect(data.headers.get("content-type")).toBe("application/json");
+    expect(JSON.parse(await data.text())).toMatchObject({ title: "Start Here" });
+    expect(await statuses(["/next-steps/article/", "/next-steps/article.json"], "GET")).toEqual({
+      "/next-steps/article/": 404,
+      "/next-steps/article.json": 404,
+    });
   });
 
   // The Markdown of a video (#1263) and `llms.txt`: the same bytes as `aula site` writes (the
@@ -457,6 +464,32 @@ describe("aula web examples", () => {
     const listed = media.map((file) => urlOf(`media/${file}`));
     expect(await statuses(listed, "HEAD")).toEqual(Object.fromEntries(listed.map((route) => [route, 200])));
     const others = ["/media/embed-clip/index.ts", "/media/.git/config", "/media/..%2Fexamples%2Fpackage.json"];
+    expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
+  });
+
+  test("the app pages of the site are the pages of its views (`appPages`), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
+    const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), "bundle.json"), "utf8"));
+    if (json._tag === "Left") throw new Error("bundle.json of examples has diagnostics");
+    const pages = appPages(json.right.videos).map((page) => page.path);
+    const files = (await fs.readdir(out(), { recursive: true }))
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => file.endsWith(".html"))
+      .map((file) => file.slice(0, -"index.html".length));
+    expect(files.toSorted()).toEqual(pages.toSorted());
+    expect(
+      await statuses(
+        pages.map((page) => `/${page}`),
+        "GET",
+      ),
+    ).toEqual(Object.fromEntries(pages.map((page) => [`/${page}`, 200])));
+    // Each view that a video does not have, and each path below a view: no page.
+    const others = json.right.videos.flatMap((video) =>
+      VIEWS.flatMap((view) => [
+        ...(video.views.includes(view.name) ? [] : [`/${video.id}/${view.path}`]),
+        `/${video.id}/${view.path}x/`,
+      ]),
+    );
+    expect(others.length).toBeGreaterThan(json.right.videos.length);
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
 

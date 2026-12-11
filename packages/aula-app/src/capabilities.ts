@@ -16,7 +16,7 @@ import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
-import type { Video } from "@beff/aula-video";
+import type { ArticleData, Video } from "@beff/aula-video";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The result of fetching a prebuilt workspace bundle: diagnostics on build error, or the bundle. */
@@ -32,6 +32,9 @@ export interface FilesLike {
   /** The site's title and its videos, from `bundle.json`, so the list shows before the engine
    * loads; null when `bundle.json` has diagnostics, and the build worker lists them. */
   listing(): Promise<{ title: string; videos: Video[] } | null>;
+  /** The data of the article of the video `video` (`<video>/article.json`, #1281). It rejects when
+   * the site has no article for it. */
+  article(video: string): Promise<ArticleData>;
   /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;
 }

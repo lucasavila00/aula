@@ -44,8 +44,9 @@ export type ListPanel = "chapters" | "transcript";
 export const TABS: readonly ListPanel[] = ["chapters", "transcript"];
 
 /** The keys of the tab list that move the selection (the WAI-ARIA tabs pattern). */
-export const TAB_KEYS = ["ArrowLeft", "ArrowRight", "Home", "End"] as const;
+const TAB_KEYS = ["ArrowLeft", "ArrowRight", "Home", "End"] as const;
 export type TabKey = (typeof TAB_KEYS)[number];
+export const isTabKey = (key: string): key is TabKey => TAB_KEYS.some((known) => known === key);
 
 /** How long the controls show after the last move of a mouse, the last touch or a key. */
 export const AWAKE_MS = 3000;

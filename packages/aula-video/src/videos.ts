@@ -132,7 +132,7 @@ import type {
   Tuning,
   VoiceCapability,
 } from "./video-types.ts";
-import { type LocalVideo, listedVideo } from "./workspace.ts";
+import { type LocalVideo, listedVideo, playerTheme } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
  * rename, a removal, or an empty list). The player shows it and keeps the app running. */
@@ -989,14 +989,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     const [project, script] = result.right;
     build.project = project;
-    build.theme = {
-      narrator: project.narrator,
-      captions: project.captions,
-      pauses: project.pauses,
-      mode: project.mode,
-      page: project.page,
-      background: project.background,
-    };
+    build.theme = playerTheme(project);
     const voice = capabilities.voice.effective(project.narrator);
     const tuned = JSON.stringify(tuning);
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player

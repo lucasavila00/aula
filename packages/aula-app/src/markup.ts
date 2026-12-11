@@ -1,10 +1,6 @@
-// The page's markup, the same in `aula web` and on a site (#1039). `main` has the player, then the
-// side column (#1202, #1260): the title block of the chosen video, the errors, the playlist box
-// with the list of videos (the parts that a static view shares come from @beff/aula-video), then
-// the tab list (Chapters, Transcript) and the panel of each tab. The Transcript panel has the caption blocks of
-// every chapter as text (grey, with no times, until the chapter is drawn), under the heading of
-// each chapter; the Videos panel has the title of the site as its heading. app.css lays them out
-// for each width.
+// The page's markup, the same in `aula web` and on a site (#1039): `main` with the player, the one
+// island of the page that is not React (#1281). React renders the view of the URL and the side
+// column beside it in `main` (src/pages/). app.css lays them out for each width.
 //
 // The player is the banner of a picked voice that is not the voice that the video recommends
 // (#1038), then the picture with the controls over it: the stage (with the loading indicator,
@@ -23,8 +19,6 @@
 // of a panel (or the dialog of the voices), and the groups of MENU_OPTIONS are the radio items of
 // its submenu. A new speed, or a new size of the captions, is one edit in that file. Each submenu
 // starts with the note of its row (#1266), after its Back row.
-
-import { playlistHtml, titleBlockHtml } from "@beff/aula-video";
 
 import { MENU_OPTIONS, MENU_ROWS, type MenuGroup } from "./settings.ts";
 
@@ -262,18 +256,5 @@ export const MARKUP = `
         </dialog>
         <button class="next" hidden></button>
       </div>
-      <aside class="side">
-        ${titleBlockHtml({ title: "", heading: "h1", views: "" })}
-        <div class="error" role="alert" hidden></div>
-        ${playlistHtml({ series: "", meta: "", many: false, rows: "" })}
-        <div class="tabs" role="tablist" aria-label="Lists">
-          <button type="button" role="tab" id="tab-chapters" data-tab="chapters" aria-controls="panel-chapters" aria-selected="true" tabindex="0">Chapters</button>
-          <button type="button" role="tab" id="tab-transcript" data-tab="transcript" aria-controls="panel-transcript" aria-selected="false" tabindex="-1">Transcript</button>
-        </div>
-        <div class="panel" role="tabpanel" id="panel-chapters" aria-labelledby="tab-chapters" tabindex="0">
-          <ol class="chapters" aria-label="Chapters"></ol>
-        </div>
-        <div class="panel transcript" role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" tabindex="0" hidden></div>
-      </aside>
     </main>
 `;

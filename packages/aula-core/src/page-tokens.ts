@@ -1,10 +1,9 @@
 // The colours of the page in each mode (#1214, #1270): the one copy. The player's build puts
 // `PAGE_STYLE` inline in the head before the splash's style (aula-app's vite.ts, from
 // splash/markup.ts), so the splash paints with them before the app's stylesheet loads, and
-// `app.css` does not declare them again; a static view's page puts the same style in its head
-// (staticViewPage of @beff/aula-video), as it links the same stylesheet. In this lowest package
-// (all their users import it), so the engine's accent check (`PAGE_BACKGROUND` of theme.ts) and
-// the splash read the same values.
+// `app.css` does not declare them again. Each page of a site is the same app page (#1281). In
+// this lowest package (all their users import it), so the engine's accent check
+// (`PAGE_BACKGROUND` of theme.ts) and the splash read the same values.
 //
 // The page tokens (`--aula-page-*`), the default accent and error, and the splash's own mark
 // colour (`--splash-mark`, the ring's rest). The UI still sets `--aula-accent` of the video,

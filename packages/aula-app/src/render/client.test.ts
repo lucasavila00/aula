@@ -34,7 +34,9 @@ test("while a task says that textures wait, one texture task at a time goes, and
     return Promise.resolve({ made: { index: 1, id: 7, made: 3 - left }, more: left > 0 });
   });
   const made: number[] = [];
-  client.listen((texture) => made.push(texture.made));
+  client.listen((texture) => {
+    if (texture) made.push(texture.made);
+  });
   client.post({ kind: "size", width: 4, height: 4 });
   client.post({ kind: "size", width: 8, height: 8 });
   for (let i = 0; i < 30; i++) await Promise.resolve();

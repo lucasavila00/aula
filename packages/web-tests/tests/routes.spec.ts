@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
@@ -7,8 +7,9 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
 // The URL of each video (#904), on the site of examples/series that `aula site --base` made,
-// served under a base path (sites.ts). A click in the list puts the URL and the title of the video
-// in the page, and back and forward move between the list and the videos. The rules of the URL and
+// served under a base path (sites.ts). The site is one app (#1281): a click in the list puts the
+// URL and the title of the video in the page, and back and forward move between the list and the
+// videos, with no load (deep-links.spec.ts). The rules of the URL and
 // the title are in aula-app's workspace.test.ts: this test checks them with the real history and
 // base path. A fake narrator speaks silence at once (fast-narrator.ts).
 
@@ -62,7 +63,6 @@ test("the switch opens the article of the video, and back returns to the player;
   await expect(page.locator(".video-title")).toHaveText("1. Start Here", { timeout: 60_000 });
   await expect(views(page).getByRole("link", { name: "Video" })).toHaveAttribute("aria-current", "page");
   const article = views(page).getByRole("link", { name: "Article" });
-  await expect(article).toHaveAttribute("href", "start-here/article/");
   await article.click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/`);
   await expect(page).toHaveTitle("Start Here · Article");
@@ -89,7 +89,7 @@ test("the article has the playlist box of the player: its header opens the list 
   await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
   const list = page.getByRole("list", { name: "Videos" });
   const current = list.getByRole("link", { name: "1. Start Here" });
-  await expect(current).toHaveAttribute("aria-current", "true");
+  await expect(current).toHaveAttribute("aria-current", "page");
   await expect(current).toBeFocused();
   await header.click();
   await expect(header).toBeFocused();
@@ -97,6 +97,78 @@ test("the article has the playlist box of the player: its header opens the list 
   await header.click();
   await list.getByRole("link", { name: "2. Next Steps" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
+});
+
+test("a chapter of the article moves to its section and puts its hash in the URL; back returns to the top; a move to another view has no hash", async ({
+  page,
+}) => {
+  await page.goto("start-here/article/");
+  const chapters = page.getByRole("list", { name: "Chapters" });
+  await chapters.getByRole("link", { name: "1. A dot appears" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "#c1");
+  await expect(page.locator("#c1")).toBeInViewport();
+  await expect(chapters.getByRole("link", { name: "1. A dot appears" })).toHaveAttribute("aria-current", "page");
+  await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "");
+  await chapters.getByRole("link", { name: "1. A dot appears" }).click();
+  await views(page).getByRole("link", { name: "Video" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
+});
+
+/** Opens the article of start-here in a window of `size`, scrolls it by `by` px with the wheel
+ * over `over`, and checks that the page moved, then that Back from the player gives the article
+ * back at its scroll. The click on "Video" must not scroll the page first (a click on a link out of
+ * view scrolls to it, and Back then gives that scroll back): the link is in view at the scroll. */
+async function backKeepsScroll(
+  page: Page,
+  size: { width: number; height: number },
+  over: (page: Page) => Locator,
+  by: number,
+): Promise<void> {
+  await page.setViewportSize(size);
+  await page.goto("start-here/article/");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Start Here");
+  const top = async (): Promise<number> => (await title.boundingBox())?.y ?? Number.NaN;
+  const start = await top();
+  await over(page).hover();
+  await page.mouse.wheel(0, by);
+  await expect.poll(top).toBeLessThan(start - by / 2);
+  // The scroll has ended: two reads one frame apart are the same.
+  await expect
+    .poll(async () => {
+      const first = await top();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+      return (await top()) === first;
+    })
+    .toBe(true);
+  const scrolled = await top();
+  const video = views(page).getByRole("link", { name: "Video" });
+  await expect(video).toBeInViewport({ ratio: 1 });
+  await video.click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/`);
+  await expect.poll(top).toBe(scrolled);
+}
+
+test("Back to the article gives it back at its scroll", async ({ page }) => {
+  // A short desktop window: the links of the views are below the article, and stay in view.
+  await backKeepsScroll(page, { width: 1280, height: 500 }, (p) => p.getByRole("heading", { level: 1 }), 300);
+});
+
+test("on a phone, a wheel over the chapter list of the article scrolls the page, and Back gives that scroll back", async ({
+  page,
+}) => {
+  // The side column is above the article: its chapter list is a part of the page, not a box with
+  // its own scroll that keeps the wheel. A short scroll keeps the links of the views in view.
+  await backKeepsScroll(
+    page,
+    { width: 390, height: 600 },
+    (p) => p.locator(".side").getByRole("list", { name: "Chapters" }),
+    40,
+  );
 });
 
 test("a link into the article shows the text of that paragraph first on load, its still below the text, and the text does not move when the still is painted (#1265)", async ({
@@ -107,12 +179,12 @@ test("a link into the article shows the text of that paragraph first on load, it
   await expect(wrapper).toBeInViewport();
   await expect(wrapper).toHaveText(/^A dot appears\./);
   // The text comes first, then the still's placeholder below it. Its box is reserved before its
-  // picture is painted, so nothing moves when the article script paints every still on load in
+  // picture is painted, so nothing moves when the app paints every still on load in
   // document order (no scrolling): the placeholder's height and place before painting are the
   // painted figure's, the text's place is the same before and after, and the inserted image
   // carries its painted size (1280×720) so its box is that box from the first frame.
   const text = wrapper.locator("p");
-  const figures = wrapper.locator("figure.still");
+  const figures = wrapper.locator("figure");
   await expect(figures).toHaveCount(1);
   const before = await text.boundingBox();
   const reserved = await figures.boundingBox();

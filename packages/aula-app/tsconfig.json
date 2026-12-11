@@ -4,8 +4,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["es2024", "dom", "dom.iterable", "dom.asynciterable", "webworker.importscripts"],
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "jsx": "react-jsx"
   },
-  "include": ["src/**/*.ts", "vite.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.ts"],
   "exclude": ["node_modules"]
 }

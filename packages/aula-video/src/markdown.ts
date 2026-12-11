@@ -2,7 +2,7 @@
 // an LLM to read with one request instead of running the app. The text only: `#` title, then per
 // chapter its heading (`##`, numbered as its card) and one paragraph per paragraph (the written
 // words of its `say` rows, as the article has them). No pictures, no sources, no notes for the
-// author. Pure functions of the chapter texts, like `articleHtml`.
+// author. Pure functions of the chapter texts, like `articleData`.
 
 import type { ChapterText } from "@beff/aula-core/text";
 

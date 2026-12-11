@@ -6,16 +6,15 @@
 // - `index.html` and `assets/`: the web app (packages/aula-web-pages, built into web/site/).
 //   `index.html` has the site's title (the title of the root `index.ts`), and `<base>` with a base
 //   path.
-// - `<video>/index.html` for each video (#904), where `<video>` is the id of the video: the same
-//   page, with a `<base href>` at the site root (`../`, or the `--base` path), the video's title
-//   and its Open Graph tags. The app opens the video of its URL (aula-app's route.ts).
-// - `<video>/article/index.html` for each video whose theme has `page.article` (#1261): the
-//   article, a static page with the style sheet of the app (`staticViewPage` of @beff/aula-video).
+// - `<video>/<path>index.html` for each view of each video that its theme leaves on (`VIEWS` of
+//   @beff/aula-video, the one list of the views and their paths; #904, #1261, #1281): the same app
+//   page, with a `<base href>` at the site root (`../`, `../../`, or the `--base` path), the title
+//   of the view and the video's Open Graph tags. The app makes its routes from the same list and
+//   opens the route of its URL, so each path opens cold on any static host, with no rewrite rule.
+// - `<video>/<data>` for each such view that has a data file (`article.json`: `articleData` of
+//   @beff/aula-video), which the route of the view reads.
 // - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
 //   the root listing them. Both are pure functions of @beff/aula-video (markdown.ts).
-//   Above each paragraph it has an empty still placeholder with its chapter and frame (#1265);
-//   the article script of the web app paints every still in the browser when the page loads.
-//   No picture file is written: `aula site` only computes the frame numbers.
 // - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
@@ -35,26 +34,29 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { type Either, fault } from "@beff/aula-core/errors";
-import { estimateNarration, type ChapterText } from "@beff/aula-core/text";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { isAssetFile } from "@beff/aula-core/asset";
 import { loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import {
-  articleHtml,
+  articleData,
   escapeHtml,
   listedVideo,
   llmsTxt,
   type LocalVideo,
   markdownHref,
   pageTitle,
-  paragraphStillFrames,
+  playerTheme,
   Problems,
   type SiteBundleJson,
-  staticViewPage,
   type Video,
+  type ViewName,
+  viewOf,
+  VIEWS,
   videoMarkdown,
+  viewsOf,
+  viewTitle,
   wrongArgument,
 } from "@beff/aula-video";
 
@@ -156,26 +158,34 @@ const openGraph = (title: string, description: string | null): string =>
     .map((tag) => `\n    ${tag}`)
     .join("");
 
-/** `<video>/index.html` of the page of the site with the title `siteTitle`: the video's title (`pageTitle`,
- * as the app sets it after a click) and Open Graph tags, and a `<base href>` at the site root
- * (`base`, or `../` with no base path). With `markdown` (the href of its Markdown file, #1263), a
+/** `<video>/<path>index.html` of the view `view` (the player by default) of a video, on the site with
+ * the title `siteTitle`: the title of the view (`viewTitle`, as the app sets it after a click) and
+ * the video's Open Graph tags, and a `<base href>` at the site root (`base`, or `../` for each
+ * folder of its path with no base path). With `markdown` (the href of its Markdown file, #1263), a
  * `<link rel="alternate">` to it, for an agent that reads the head of the page. */
 export function videoHtml(
   html: string,
   siteTitle: string,
   video: { title: string; description: string | null; markdown?: string | null },
   base: string | null,
+  view: ViewName = "video",
 ): string {
-  const title = pageTitle(siteTitle, video);
+  const title = viewTitle(siteTitle, video, view);
   const alternate =
     video.markdown === undefined || video.markdown === null
       ? ""
       : `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(video.markdown)}" />`;
-  return setTitle(html, title, base ?? "../").replace(
+  return setTitle(html, title, base ?? rootOf(view)).replace(
     /<\/title>/,
     () => `</title>${openGraph(title, video.description)}${alternate}`,
   );
 }
+
+/** The path of the page of the view `view` of the video `id`, from the site root. */
+const pageOf = (id: string, view: ViewName): string => `${id}/${viewOf(view).path}index.html`;
+
+/** The site root from the page of the view `view` of a video: `../` for each of its folders. */
+const rootOf = (view: ViewName): string => "../".repeat(pageOf("video", view).split("/").length - 1);
 
 /** The text of the first paragraph of `project`, or null when it has none. */
 function firstParagraph(project: LocalVideo): string | null {
@@ -199,42 +209,20 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The style sheets of the page `html`: the `href` of each, from the site root. */
-const stylesOf = (html: string): string[] =>
-  [...html.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].flatMap(([, href]) =>
-    href === undefined ? [] : [href],
-  );
-
-/** `<video>/article/index.html` of the video at `index` of `projects` (#1261) of the site with
- * the title `siteTitle`, with the base path `base` (null: `../../`). The text of a chapter that the engine cannot read stops it with the
+/** `<video>/article.json` of `project` (#1261, #1281): its title, the text of its chapters and the
+ * fields of its theme. The text of a chapter that the engine cannot read stops it with the
  * diagnostics. */
-function articlePage(
-  html: string,
-  siteTitle: string,
-  projects: readonly LocalVideo[],
-  index: number,
-  base: string | null,
-  scripts: readonly string[],
-  framesCache: Map<LocalVideo, readonly (readonly number[])[]>,
-): string {
-  const project = projects[index];
-  if (project === undefined) return fault(`no video ${String(index)}`);
+function articleOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
-  return staticViewPage({
-    videos: projects.map(listedVideo),
-    index,
-    view: "article",
-    site: siteTitle,
-    chapters: project.titles,
-    mode: project.mode,
-    page: project.page,
-    styles: stylesOf(html),
-    scripts,
-    base: base ?? "../../",
-    content: articleHtml(project.title, texts.right, stillFramesOf(project, texts.right, framesCache)),
-  });
+  return JSON.stringify(articleData(project.title, texts.right, playerTheme(project)));
 }
+
+/** A view that has a data file. */
+type DataView = Extract<(typeof VIEWS)[number], { data: string }>;
+
+/** The data file of each view that has one, from its video. */
+const DATA: Record<DataView["name"], (project: LocalVideo) => string> = { article: articleOf };
 
 // Markdown (#1263): `<video>/index.md` and `llms.txt`. Kept in this section of its own, apart
 // from the article above; the text of a chapter that the engine cannot read stops it with the
@@ -245,45 +233,6 @@ function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
   return videoMarkdown(project.title, texts.right);
-}
-
-/** The frame of the still of each paragraph of `project` (#1265), by chapter then paragraph: the
- * last frame of the paragraph, on the estimated narration clock of its script — the same clock
- * the article script draws its scenes on in the browser, so its frames are the ones of those
- * scenes. Each chapter runs on the engine one time to read them (`paragraphStillFrames` of its
- * run); no picture is drawn in Node, and the scene bytes are discarded. A chapter that cannot
- * be read or drawn stops it with its diagnostics. */
-function stillFramesOf(
-  project: LocalVideo,
-  texts: readonly ChapterText[],
-  cache: Map<LocalVideo, readonly (readonly number[])[]>,
-): readonly (readonly number[])[] {
-  // One computation per project per `siteFiles` call: `aula web` serves the same files map for
-  // many requests, and each article request would otherwise re-run every chapter.
-  const kept = cache.get(project);
-  if (kept !== undefined) return kept;
-  if (!texts.some((chapter) => chapter.paragraphs.length > 0)) {
-    const none = texts.map(() => []);
-    cache.set(project, none);
-    return none;
-  }
-  const script = project.script();
-  if (script._tag === "Left") throw new Problems(script.left);
-  const frames = texts.map((chapter, at) => {
-    if (chapter.paragraphs.length === 0) return [];
-    const run = project.render(at + 1, estimateNarration(script.right.script[at + 1] ?? []));
-    if (run._tag === "Left") throw new Problems(run.left);
-    const byCue = new Map(
-      paragraphStillFrames(run.right.narration, chapter, run.right.frames, run.right.moves).map((s) => [
-        s.cue,
-        s.frame,
-      ]),
-    );
-    const last = byCue.get(byCue.size) ?? 0;
-    return chapter.paragraphs.map((_, p) => byCue.get(p + 1) ?? last);
-  });
-  cache.set(project, frames);
-  return frames;
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -341,30 +290,18 @@ export async function siteFiles(
   };
   files.set("bundle.json", text(JSON.stringify(json)));
   for (const project of projects) {
-    const html = videoHtml(
-      built,
-      title,
-      {
-        title: project.title,
-        description: firstParagraph(project),
-        markdown: project.page.article ? markdownHref(project.id) : null,
-      },
-      options.base,
-    );
-    files.set(`${project.id}/index.html`, text(html));
-  }
-  // The script that paints the stills of an article in the browser (#1265): the entry chunk of
-  // the web app build, beside the other chunks in its build folder.
-  const stillsScripts = page.flatMap(({ file }) =>
-    /^assets\/[0-9a-f]+\/article-stills\.js$/.test(file) ? [`./${file}`] : [],
-  );
-  // The still frames of each video, computed one time for this map (`stillFramesOf`).
-  const framesCache = new Map<LocalVideo, readonly (readonly number[])[]>();
-  for (const [at, project] of projects.entries()) {
-    if (!project.page.article) continue;
-    files.set(`${project.id}/article/index.html`, () =>
-      text(articlePage(built, title, projects, at, options.base, stillsScripts, framesCache))(),
-    );
+    const video = {
+      title: project.title,
+      description: firstParagraph(project),
+      markdown: project.page.article ? markdownHref(project.id) : null,
+    };
+    // Each view that its theme leaves on: the same app page at its path, and its data file.
+    const on = viewsOf(project.page);
+    for (const view of VIEWS) {
+      if (!on.includes(view.name)) continue;
+      files.set(pageOf(project.id, view.name), text(videoHtml(built, title, video, options.base, view.name)));
+      if (view.data !== null) files.set(`${project.id}/${view.data}`, () => text(DATA[view.name](project))());
+    }
   }
   // Markdown (#1263), in the same gate as the article: `<video>/index.md` per video, and
   // `llms.txt` at the root when one video has it.
@@ -450,11 +387,13 @@ export async function site(
   // The video pages of an older run: the videos of its `bundle.json`.
   for (const name of await olderVideos(capabilities, out)) {
     const older = path.join(out, name);
-    await capabilities.fs.rm(path.join(older, "index.html"), { force: true });
     await capabilities.fs.rm(path.join(older, "index.md"), { force: true });
-    await capabilities.fs.rm(path.join(older, "article", "index.html"), { force: true });
-    await removeEmpty(capabilities, path.join(older, "article"));
-    await removeEmpty(capabilities, older);
+    // The page and the data file of each view, then the folders of the views.
+    for (const view of VIEWS) {
+      await capabilities.fs.rm(path.join(out, ...pageOf(name, view.name).split("/")), { force: true });
+      if (view.data !== null) await capabilities.fs.rm(path.join(older, view.data), { force: true });
+    }
+    for (const view of VIEWS.toReversed()) await removeEmpty(capabilities, path.join(older, view.path));
   }
   for (const name of WRITTEN) await capabilities.fs.rm(path.join(out, name), { recursive: true, force: true });
   for (const entry of await capabilities.fs.readdir(out, { withFileTypes: true })) {

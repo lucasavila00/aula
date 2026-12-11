@@ -2,6 +2,8 @@
 // edge does the effects. An effect with a result (`prepare`) sends a new event with the id of its
 // pick, so the result of an old pick changes nothing.
 
+import { createStore, type Store } from "@tanstack/store";
+
 import { attempt } from "@beff/aula-video/pool";
 
 import { keepChoice } from "../settings.ts";
@@ -11,7 +13,9 @@ import { render, type UiDom } from "./render.ts";
 import { type Effect, reduce, setting, tuning, type UiEvent, type UiState } from "./state.ts";
 
 export interface Ui {
-  /** The state that shows. */
+  /** The state that shows: the one copy, which the side column reads too (src/pages/side.tsx). */
+  readonly store: Store<UiState>;
+  /** The state that shows now. */
   readonly state: UiState;
   /** Gives `event` to the state, shows the new state and does its effects. */
   send(event: UiEvent): void;
@@ -20,11 +24,12 @@ export interface Ui {
 /** The UI on `dom`, from `state`: it shows `state` now. */
 export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
   const writes = new Writes();
-  let shown = state;
+  const store = createStore(state);
   /** The download of the pick that loads: an effect `cancel load` stops it. */
   let download: AbortController | null = null;
   /** Does `effect` of the state that shows through `edge`. */
   const run = (effect: Effect): void => {
+    const shown = store.state;
     switch (effect.kind) {
       case "keep":
         keepChoice(edge.settings, effect.setting, shown.settings[effect.setting]);
@@ -94,16 +99,19 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
     }
   };
   const ui: Ui = {
+    store,
     get state() {
-      return shown;
+      return store.state;
     },
     send(event) {
-      const { state: next, effects } = reduce(shown, event);
-      shown = next;
-      render(dom, shown, writes);
+      const { state: next, effects } = reduce(store.state, event);
+      // The state first: the render can send an event at once (`showModal` moves the focus, and
+      // the `focusin` of the player is an event), which must reduce from this state.
+      store.setState(() => next);
+      render(dom, store.state, writes);
       for (const effect of effects) run(effect);
     },
   };
-  render(dom, shown, writes);
+  render(dom, state, writes);
   return ui;
 }

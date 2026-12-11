@@ -6,6 +6,7 @@ import type { Tuning, VoiceChoice } from "@beff/aula-video";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";
 import type { SettingStore, Speed } from "../settings.ts";
+import { isSideFocus, type SideFocus } from "../shell.ts";
 import type { UiDom } from "./render.ts";
 import { type FocusTarget, isItem } from "./state.ts";
 
@@ -59,24 +60,25 @@ export type FullscreenDocument = Pick<Document, "fullscreenElement" | "exitFulls
 };
 
 /** The edge of the page on `dom`, with what the app gives (`outside`). The page gives the output of
- * the sound (`volume`) and its timers (`after`). */
+ * the sound (`volume`), its timers (`after`), and the focus in the side column (`sideFocus`): React
+ * renders it (src/pages/side.tsx), and moves the focus there after it shows the new state. */
 export function browserEdge(
   document: FullscreenDocument,
   dom: UiDom,
   outside: Outside,
-  page: Pick<UiEdge, "volume" | "after" | "now" | "toggle" | "jump">,
+  page: Pick<UiEdge, "volume" | "after" | "now" | "toggle" | "jump"> & { sideFocus(target: SideFocus): void },
 ): UiEdge {
   return {
     settings: outside.settings,
     focus: (target) => {
+      if (isSideFocus(target)) {
+        page.sideFocus(target);
+        return;
+      }
       const element = ((): HTMLElement | null | undefined => {
         if (target === "settings") return dom.settings;
         if (target === "current voice") return dom.voiceList.querySelector<HTMLElement>("[aria-current=true]");
         if (target === "context") return dom.contextInfo;
-        if (target === "playlist") return dom.playlist.button;
-        if (target === "current video")
-          return dom.playlist.list.querySelector<HTMLElement>("[aria-current=true]") ?? dom.playlist.list;
-        for (const [id, { tab }] of dom.tabs) if (target === `tab:${id}`) return tab;
         return isItem(target) ? dom.items.get(target) : undefined;
       })();
       if (!element) throw new Error(`the page has no element for the focus target ${target}`);
