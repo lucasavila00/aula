@@ -1,8 +1,10 @@
 // The stills of a chapter for its article (#1265), painted with the player's painter: the sampler
 // of `@beff/aula-core/sampler` reads a frame of the scene and `paint.ts` draws it on a canvas of
 // 1280×720, the size of the exported video, with the textures of its pictures made first as the
-// render task makes them. The render task (render-task.ts) runs it on its worker with
-// OffscreenCanvas, so the page has one sampler; the unit tests give a fake surface.
+// render task makes them. A still is the picture of its paragraph alone (#1284): the sampler
+// gives it without the chrome, so no docked heading (the title and its chapter number) is in it.
+// The render task (render-task.ts) runs it on its worker with OffscreenCanvas, so the page has
+// one sampler; the unit tests give a fake surface.
 
 import { sceneInfo, type SamplerModule, type TextureLevel } from "@beff/aula-core/sampler";
 
@@ -75,8 +77,9 @@ export async function paintStills<P extends PathLike, I>(
         let found = blobs.get(at);
         if (found === undefined) {
           const canvas = surface.makeCanvas(STILL_WIDTH, STILL_HEIGHT);
-          // At 1× the camera frame is the frame itself, as in the live video at speed 1.
-          paint(canvas.context, sampler.frame(at, at), painted, fit, tools);
+          // At 1× the camera frame is the frame itself, as in the live video at speed 1. Without
+          // the chrome (#1284): no docked heading in a still.
+          paint(canvas.context, sampler.frameWithoutChrome(at, at), painted, fit, tools);
           found = canvas.blob();
           blobs.set(at, found);
         }

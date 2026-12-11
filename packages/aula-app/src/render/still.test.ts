@@ -1,5 +1,17 @@
-import { loadEngine, m, renderScene } from "@beff/aula-core";
-import { loadSampler } from "@beff/aula-core/sampler";
+import {
+  AulaChapter,
+  AulaVideo,
+  loadEngine,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  renderScene,
+  say,
+  show,
+} from "@beff/aula-core";
+import { loadSampler, sceneInfo } from "@beff/aula-core/sampler";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { type ContextLike, type PathLike } from "./paint.ts";
@@ -57,6 +69,11 @@ function surface(): { made: StillSurface<Path, string>; painted: string[][]; clo
   return { made, painted, closed };
 }
 
+/** The CSS colour of a hex colour, as paint.ts writes it: `rgb(255 0 0)` for `#FF0000`. */
+function cssRgb(hex: string): string {
+  return `rgb(${[1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(" ")})`;
+}
+
 test("paintStills paints each frame of a scene on its canvas, a frame two times one time, and a frame past the end as the last (#1265)", async () => {
   await loadEngine();
   const run = renderScene((s) => {
@@ -75,4 +92,38 @@ test("paintStills paints each frame of a scene on its canvas, a frame two times 
   expect((await past?.text())?.split("\n").at(-1)).toMatch(/ 1\.00$/);
   // No picture: no bitmap to free.
   expect(closed).toEqual([]);
+});
+
+test("a still has no docked heading: the title and its chapter number do not paint, and the picture of the paragraph does (#1284)", async () => {
+  await loadEngine();
+  const chapter = AulaChapter({
+    id: "bank",
+    heading: say`A bank in two columns`,
+    metaphor: "two columns",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`A red dot appears.`,
+      show`a red dot fades in``25%`((s) => {
+        s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
+      }),
+    ],
+  });
+  const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
+  const read = readChapter(project, 1);
+  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  const drawn = renderChapter(project, 1, {
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+  });
+  expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  const scene = drawn.value?.scene;
+  if (scene === undefined) throw new Error("chapter 1 did not draw");
+  const { made } = surface();
+  const blobs = await paintStills(await loadSampler(), scene, [sceneInfo(scene).frames - 1], made);
+  const text = await blobs[0]?.text();
+  // No docked heading (the title, in the docked colour) and no chapter number (in the accent).
+  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
+  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.accent)}`);
+  // The picture of the paragraph paints: the red dot.
+  expect(text).toContain("fill rgb(255 0 0)");
 });

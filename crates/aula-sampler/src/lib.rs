@@ -8,7 +8,8 @@
 //! - `stage(len) -> ptr`: the place in memory where the caller writes the `len` bytes of a scene.
 //! - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
 //!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
-//! - `frame(handle, k) -> words`: samples frame `k`. Its commands are `words` `u32` at
+//! - `frame(handle, k) -> words`: samples frame `k`. `frame_without_chrome(handle, k)` samples
+//!   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
 //!   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
 //!   `geometry_ptr(handle)`.
 //! - `release(handle)`: frees the sampler.
@@ -121,6 +122,14 @@ fn sampler<T>(handle: u32, f: impl FnOnce(&mut Sampler) -> T) -> T {
 #[unsafe(no_mangle)]
 pub extern "C" fn frame(handle: u32, k: u32, camera: f64) -> u32 {
     sampler(handle, |s| s.frame(k, camera).commands.len() as u32)
+}
+
+/// Samples frame `k` of the scene `handle` without the chrome, with the camera at output frame
+/// `camera`: the number of words of its commands. The stills of an article (#1284) show the
+/// picture of a paragraph alone.
+#[unsafe(no_mangle)]
+pub extern "C" fn frame_without_chrome(handle: u32, k: u32, camera: f64) -> u32 {
+    sampler(handle, |s| s.frame_without_chrome(k, camera).commands.len() as u32)
 }
 
 /// The address of the commands of the last frame of `handle`.

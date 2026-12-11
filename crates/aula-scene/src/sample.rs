@@ -237,6 +237,18 @@ impl Sampler {
     /// `camera` (issue #1247). The export and the player at 1× give `k`; the player at speed `s`
     /// gives `k / s`, so the camera moves at its 1× pace in real time.
     pub fn frame(&mut self, k: u32, camera: f64) -> Frame<'_> {
+        self.sample(k, camera, true)
+    }
+
+    /// Like [`Sampler::frame`], without the chrome: the card and the docked heading do not show.
+    /// The stills of an article (#1284) are the picture of a paragraph alone, so the web app
+    /// paints them with this; the player and the export keep `frame`.
+    pub fn frame_without_chrome(&mut self, k: u32, camera: f64) -> Frame<'_> {
+        self.sample(k, camera, false)
+    }
+
+    /// The commands of output frame `k`, with the chrome when `chrome`.
+    fn sample(&mut self, k: u32, camera: f64, chrome: bool) -> Frame<'_> {
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let t = f64::from(k);
         self.stamp = self.stamp.wrapping_add(1);
@@ -264,6 +276,9 @@ impl Sampler {
         for &id in &self.layers {
             let layer = scene.layer(id as usize);
             if k < layer.start || k >= layer.stop {
+                continue;
+            }
+            if !chrome && layer.flags & CHROME != 0 {
                 continue;
             }
             let view = if layer.flags & CHROME != 0 { IDENTITY } else { camera };
@@ -1034,6 +1049,26 @@ mod tests {
         let e = 427.0 + aula_core::SCALE - 1.5 * 427.0;
         let x = f64::from(rest[1].transform[4]);
         assert!((f64::from(moved[1].transform[4]) - (1.5 * x + e)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_frame_without_chrome_drops_the_chrome_and_keeps_the_content() {
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        let mut sink = Recorder(recording.clone());
+        let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
+        let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
+        sink.chrome(&ids);
+        for at in 0..10 {
+            sink.frame(&[bar.clone(), box_.clone()], Some(at), &HashSet::new());
+        }
+        let mut s = sampler(&recording.borrow());
+        let whole = fills(s.frame(5, 5.0));
+        assert_eq!(whole.len(), 2, "the chrome and the content");
+        assert!(whole.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "the chrome shows");
+        let still = fills(s.frame_without_chrome(5, 5.0));
+        assert_eq!(still.len(), 1, "only the content");
+        assert_eq!(still[0].color, [1.0, 0.0, 0.0, 1.0]);
     }
 
     #[test]

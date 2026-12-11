@@ -153,6 +153,41 @@ test("a link into the article shows the text of that paragraph first on load, it
   expect(Math.abs((painted?.y ?? -1) - (still?.y ?? -2))).toBeLessThan(2);
   expect(Math.abs((painted?.height ?? -1) - (still?.height ?? -2))).toBeLessThan(2);
   expect((still?.y ?? 0) >= (after?.y ?? 0) + (after?.height ?? 0) - 1).toBe(true);
+  // The still is the picture of the paragraph only (#1284): no docked heading (the chapter
+  // title and its number, top left) in it. The gold dot is at the centre, so the top-left band
+  // is the background alone, and the centre still has the dot.
+  const pixels = await img.evaluate((element) => {
+    if (!(element instanceof HTMLImageElement)) return { band: -1, centre: -1 };
+    const canvas = document.createElement("canvas");
+    canvas.width = element.naturalWidth;
+    canvas.height = element.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) return { band: -1, centre: -1 };
+    context.drawImage(element, 0, 0);
+    // The background of the example kit, #11151B.
+    const background = [0x11, 0x15, 0x1b];
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const at = (x: number, y: number): number => (y * canvas.width + x) * 4;
+    const isBackground = (i: number): boolean =>
+      background.every((channel, k) => Math.abs((data[i + k] ?? 0) - channel) <= 8);
+    let band = 0;
+    for (let y = 0; y < 100; y++) {
+      for (let x = 0; x < 640; x++) {
+        if (!isBackground(at(x, y))) band++;
+      }
+    }
+    // The gold dot (#EBB24C) at the centre.
+    let centre = 0;
+    for (let y = canvas.height / 2 - 40; y < canvas.height / 2 + 40; y++) {
+      for (let x = canvas.width / 2 - 40; x < canvas.width / 2 + 40; x++) {
+        const i = at(x, y);
+        if (!isBackground(i)) centre++;
+      }
+    }
+    return { band, centre };
+  });
+  expect(pixels.band).toBe(0);
+  expect(pixels.centre).toBeGreaterThan(0);
 });
 
 test("a video whose theme turns the article off has no switch", async ({ page }) => {
