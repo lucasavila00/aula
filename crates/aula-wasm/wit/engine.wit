@@ -824,12 +824,13 @@ interface engine {
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
   /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry that
-  /// `check-lexicon` refuses is left out). A `pronounce` whose reading has no phonemes is spoken
-  /// as it is written (`check-title` gives the error). The words of each heading are the words
-  /// of the `heading-spoken` of its chapter text. `paragraph-pause` and `sentence-pause` are the
-  /// seconds between two paragraphs and between two sentences (`paragraphPauseSeconds` and
-  /// `sentencePauseSeconds` of the theme of the project).
-  narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<list<script-cue>>;
+  /// `check-lexicon` refuses is left out). A `pronounce` whose reading the narrator cannot
+  /// read is the error of this call: no title part is spoken as written or dropped. The words
+  /// of each heading are the words of the `heading-spoken` of its chapter text.
+  /// `paragraph-pause` and `sentence-pause` are the seconds between two paragraphs and between
+  /// two sentences (`paragraphPauseSeconds` and `sentencePauseSeconds` of the theme of the
+  /// project).
+  narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
   /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
   /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
   /// for a clock with no word times: an estimate), and the number of words that the narrator

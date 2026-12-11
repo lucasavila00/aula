@@ -70,7 +70,9 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
  * readings of its `pronounce` words and of the lexicon of the theme, as each `say` of `texts`
  * has. The spoken text of each heading is the `headingSpoken` of its chapter text. The pause
  * after each paragraph is `paragraphPauseSeconds`, and each cue has `sentencePauseSeconds` as its
- * `sentencePause`. The CLI and the browser make the script with this call. */
+ * `sentencePause`. The CLI and the browser make the script with this call. A `pronounce` word of
+ * the title whose reading the narrator cannot read throws that error: no title part is spoken as
+ * written or dropped. */
 export function narrationScript(
   project: {
     readonly titleParts: readonly SayPart[];

@@ -40,17 +40,17 @@ fn line(c: ScriptCue) -> narration::Line {
 }
 
 /// The texts of the title: its parts with the readings of `pronounce` and of the project
-/// lexicon, as a `say` row has them. A part whose reading has no phonemes is spoken as it is
-/// written (`check-title` gives its error).
-fn title_texts(parts: Vec<SayPart>, project: &crate::lexicon::Project) -> aula_engine::SayTexts {
+/// lexicon, as a `say` row has them. A part whose reading the narrator cannot read is the
+/// error, never the part as written and never dropped: the script fails with it.
+fn title_texts(
+    parts: Vec<SayPart>,
+    project: &crate::lexicon::Project,
+) -> Result<aula_engine::SayTexts, Diagnostic> {
     let mut all = Vec::new();
     for part in parts {
-        let plain = SayPart { text: part.text.clone(), reading: None };
-        let one = crate::lexicon::say_parts(vec![part], project)
-            .or_else(|_| crate::lexicon::say_parts(vec![plain], project));
-        all.extend(one.unwrap_or_default());
+        all.extend(crate::lexicon::say_parts(vec![part], project)?);
     }
-    aula_engine::say_texts(&all)
+    Ok(aula_engine::say_texts(&all))
 }
 
 /// True when `spoken` has a sound in Kokoro's token table (`timesOfWords`'s `isSound`): without
@@ -245,9 +245,9 @@ pub(crate) fn narration_script(
     lexicon: Vec<LexiconEntry>,
     t: Vec<ChapterText>,
     pauses: narration::Pauses,
-) -> Vec<Vec<ScriptCue>> {
+) -> Result<Vec<Vec<ScriptCue>>, Diagnostic> {
     let project = crate::lexicon::project(lexicon).0;
-    let title = title_texts(title, &project);
+    let title = title_texts(title, &project)?;
     let t = texts(t);
     // The text for a voice that reads text, in the order of the cues: the title, then the
     // heading and the paragraphs of each chapter.
@@ -258,7 +258,7 @@ pub(crate) fn narration_script(
         cues.extend(c.paragraphs.iter().map(|p| (p.plain_words(), p.readers())));
         plain.push(cues);
     }
-    narration::script(&title.text, &title.spoken, &t, pauses)
+    Ok(narration::script(&title.text, &title.spoken, &t, pauses)
         .into_iter()
         .zip(plain)
         .map(|(chapter, plain)| {
@@ -292,7 +292,7 @@ pub(crate) fn narration_script(
                 })
                 .collect()
         })
-        .collect()
+        .collect())
 }
 
 /// The narration of a chapter from its script cues and the speech of each cue.
@@ -546,4 +546,77 @@ pub(crate) fn unclear_words_from(
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{narration_script, title_texts};
+    use crate::bindings::exports::aula::engine::engine::{SayPart, WordReading};
+    use aula_video::narration::Pauses;
+
+    fn part(text: &str, reading: Option<WordReading>) -> SayPart {
+        SayPart { text: text.to_string(), reading }
+    }
+
+    /// A reading in words that the narrator cannot read: a number of more than 4,300 digits
+    /// (with the G2P data loaded, misaki's error; without it, the not-loaded error first).
+    fn unreadable() -> WordReading {
+        WordReading { say: Some("9".repeat(4301)), phonemes: None }
+    }
+
+    fn pauses() -> Pauses {
+        Pauses { paragraphs: 2.0, sentences: 1.0 }
+    }
+
+    #[test]
+    fn a_title_reading_that_cannot_be_read_is_an_error_not_the_part_as_written() {
+        let parts =
+            vec![part("The ", None), part("lead", Some(unreadable())), part(" pipes", None)];
+        let err = title_texts(parts, &crate::lexicon::Project::default())
+            .expect_err("a failing title reading must fail");
+        assert!(
+            matches!(err.code.as_deref(), Some("misaki-read-error" | "g2p-not-loaded")),
+            "the say_parts error, not a written-text retry: {err:?}"
+        );
+    }
+
+    #[test]
+    fn a_failing_title_reading_fails_the_narration_script() {
+        let err = narration_script(
+            vec![part("The ", None), part("lead", Some(unreadable()))],
+            vec![],
+            vec![],
+            pauses(),
+        )
+        .expect_err("a failing title reading must fail the script");
+        assert!(matches!(err.code.as_deref(), Some("misaki-read-error" | "g2p-not-loaded")));
+    }
+
+    #[test]
+    fn a_title_with_a_reading_keeps_each_part() {
+        let parts = vec![
+            part("The ", None),
+            part(
+                "lead",
+                Some(WordReading {
+                    say: Some("led".to_string()),
+                    phonemes: Some("lˈɛd".to_string()),
+                }),
+            ),
+            part(" pipes.", None),
+        ];
+        let texts = title_texts(parts, &crate::lexicon::Project::default())
+            .expect("a readable title reading must succeed");
+        assert_eq!(texts.text, "The lead pipes.");
+        assert_eq!(texts.spoken, "The [lead](/lˈɛd/) pipes.");
+    }
+
+    #[test]
+    fn a_plain_title_still_makes_a_script() {
+        let script = narration_script(vec![part("Pipes", None)], vec![], vec![], pauses())
+            .expect("a plain title must succeed");
+        let cue = &script[0][0];
+        assert_eq!(cue.text, "Pipes.");
+        assert_eq!(cue.words, ["Pipes."]);
+    }
 }
