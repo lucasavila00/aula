@@ -131,8 +131,20 @@ async function paintAll(): Promise<void> {
       await drawn.build(chapter);
       const blob = await stillBlob(drawn.scenes, chapter, frame);
       const img = document.createElement("img");
-      img.alt = figure.dataset["alt"] ?? "";
+      // The still is painted at 1280×720 (still.ts): the attributes give the image that ratio
+      // before its blob decodes, so its box is the placeholder's 16:9 box (`.still img` fills
+      // it with width/height 100%) from the first frame and nothing moves when it paints.
+      img.width = 1280;
+      img.height = 720;
       img.src = URL.createObjectURL(blob);
+      // Decode before the image (and its alt) shows: appended at once, an image whose blob has
+      // not decoded yet paints its alt text for a frame in some browsers — the show notes
+      // flashing inside the placeholder, still by still. Decoded first, the placeholder stays
+      // empty until the picture itself can paint; a still that does not decode is still
+      // appended below, with its alt, as before.
+      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a still that does not decode still appends, with its alt (#1265)
+      await img.decode().catch(() => undefined);
+      img.alt = figure.dataset["alt"] ?? "";
       figure.append(img);
       // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a still that does not paint leaves its empty figure; the text is unaffected (#1265)
     } catch {
