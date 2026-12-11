@@ -99,15 +99,16 @@ test("the article has the playlist box of the player: its header opens the list 
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
 });
 
-test("a link into the article shows the still of that paragraph at the top on load, and the text does not move when the still is painted (#1265)", async ({
+test("a link into the article shows the text of that paragraph first on load, its still below the text, and the text does not move when the still is painted (#1265)", async ({
   page,
 }) => {
   await page.goto("start-here/article/#c1p1");
   const wrapper = page.locator("#c1p1");
   await expect(wrapper).toBeInViewport();
   await expect(wrapper).toHaveText(/^A dot appears\./);
-  // The placeholder's box is reserved before its picture is painted, so the text below it
-  // does not move when the article script paints every still on load (no scrolling).
+  // The text comes first, then the still's placeholder below it. Its box is reserved before its
+  // picture is painted, so the text after it does not move when the article script paints every
+  // still on load in document order (no scrolling).
   const text = wrapper.locator("p");
   const before = await text.boundingBox();
   const figures = wrapper.locator("figure.still");
@@ -122,7 +123,7 @@ test("a link into the article shows the still of that paragraph at the top on lo
   const after = await text.boundingBox();
   expect(before?.y).toBeCloseTo(after?.y ?? -1, 0);
   expect(Math.abs((painted?.y ?? -1) - (still?.y ?? -2))).toBeLessThan(2);
-  expect((after?.y ?? 0) >= (still?.y ?? 0) + (still?.height ?? 0) - 1).toBe(true);
+  expect((still?.y ?? 0) >= (after?.y ?? 0) + (after?.height ?? 0) - 1).toBe(true);
 });
 
 test("a video whose theme turns the article off has no switch, and its article is not found", async ({ page }) => {

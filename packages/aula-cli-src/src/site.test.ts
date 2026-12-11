@@ -216,7 +216,7 @@ test(
     expect([...page.querySelectorAll(".static-view h2")].map((h) => [h.id, h.textContent])).toEqual([
       ["c1", "1. A dot appears"],
     ]);
-    // The still placeholder of the paragraph (#1265): above its text, its id on the wrapper
+    // The still placeholder of the paragraph (#1265): below its text, its id on the wrapper
     // element, its chapter (0-based) and frame, and its alt text; no picture file is written,
     // and the script that paints it in the browser is loaded by the page.
     expect(
@@ -277,8 +277,8 @@ test(
   },
 );
 
-// The stills of the article (#1265): a placeholder with chapter and frame above each paragraph,
-// the script that paints it in the browser, and no picture file anywhere in the site.
+// The stills of the article (#1265): a placeholder with chapter and frame below each paragraph's
+// text, the script that paints it in the browser, and no picture file anywhere in the site.
 test(
   "the stills of a video: placeholders with chapter and frame, and no picture files",
   { timeout: 60_000 },

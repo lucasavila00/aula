@@ -5,12 +5,13 @@
 // captions. No links into the video (the view switch has the place) and no notes for the author
 // (the sources, the mechanism): the text needs no drawing. `staticViewPage` puts it in the page.
 //
-// With the frames of the stills (`stillFrames` given, #1265), each paragraph has an empty still
-// placeholder above its text — `<figure class="still" data-chapter data-frame data-alt>` — and
-// the id is on the element that holds both, so a link to `#c2p3` shows the still first. The
-// web app's article script paints each placeholder in the browser when the page loads (no
-// picture file is ever written); `data-alt` is the notes of its `show` rows joined, or empty
-// when it has none — the text below the still says as much.
+// With the frames of the stills (`stillFrames` given, #1265), each paragraph has its text first
+// and an empty still placeholder below it — `<figure class="still" data-chapter data-frame
+// data-alt>` — both in a wrapper that carries the id, so a link to `#c2p3` shows its text first,
+// as a chapter's rows do (its `say` rows come before its `show` rows). The web app's article
+// script paints each placeholder in the browser when the page loads (no picture file is ever
+// written); `data-alt` is the notes of its `show` rows joined, or empty when it has none — the
+// text above the still says as much.
 
 import type { ChapterText } from "@beff/aula-core/text";
 
@@ -36,7 +37,7 @@ export function articleHtml(
       const frame = stillFrames[at]?.[p] ?? 0;
       const alt = paragraph.moves.map((move) => move.note).join(" ");
       const still = `<figure class="still" data-chapter="${String(at)}" data-frame="${String(frame)}" data-alt="${escapeHtml(alt)}"></figure>`;
-      return `<div class="paragraph" id="${pid}">${still}${body}</div>`;
+      return `<div class="paragraph" id="${pid}">${body}${still}</div>`;
     });
     return `<section aria-labelledby="${id}"><h2 id="${id}">${String(number)}. ${escapeHtml(chapter.heading)}</h2>${paragraphs.join("")}</section>`;
   });

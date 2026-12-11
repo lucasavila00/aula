@@ -66,7 +66,7 @@ test("the article: the title of the video as its one h1, a heading h2 for each c
   expect(page.querySelector("section:nth-of-type(2)")?.children.length).toBe(1);
 });
 
-test("with the still frames (#1265): each paragraph has its empty still placeholder before its text, the id on the element that holds both, and the alt of its show notes (empty when it has none)", () => {
+test("with the still frames (#1265): each paragraph has its text first and its empty still placeholder below it, the id on the element that holds both, and the alt of its show notes (empty when it has none)", () => {
   const page = parse(
     articleHtml(
       "Start Here",
@@ -81,14 +81,15 @@ test("with the still frames (#1265): each paragraph has its empty still placehol
   );
   const wrappers = [...page.querySelectorAll(".paragraph")];
   expect(wrappers.map((w) => w.id)).toEqual(["c1p1", "c1p2"]);
-  // The still is before the text, and the p has no id of its own.
+  // The text is first and the still below it (as a chapter's `say` rows come before its `show`
+  // rows), and the p has no id of its own.
   expect(
     wrappers.map((w) =>
       [...w.children].map((child) => (child.tagName === "IMG" ? "img" : child.tagName.toLowerCase())),
     ),
   ).toEqual([
-    ["figure", "p"],
-    ["figure", "p"],
+    ["p", "figure"],
+    ["p", "figure"],
   ]);
   expect(page.querySelectorAll("p[id]")).toHaveLength(0);
   // The placeholder is empty (the article script paints the still in the browser) and carries

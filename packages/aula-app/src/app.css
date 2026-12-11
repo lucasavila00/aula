@@ -348,12 +348,13 @@
   .article p {
     margin: 0 0 var(--aula-space-4);
   }
-  /* The still of a paragraph (#1265): as wide as the text column, 16:9. The placeholder keeps
-   * that box even while it is empty (the article script paints the still in the browser), so
-   * the text below it does not move when the picture arrives. */
+  /* The still of a paragraph (#1265), below its text: as wide as the text column, 16:9. The
+   * placeholder keeps that box even while it is empty (the article script paints the still in
+   * the browser), so the text after it does not move when the picture arrives. Its bottom
+   * margin is the paragraph gap: the gap above it is the paragraph's own bottom margin. */
   .article .still {
     aspect-ratio: 16 / 9;
-    margin: 0 0 var(--aula-space-3);
+    margin: 0 0 var(--aula-space-4);
   }
   .article .still img {
     display: block;
