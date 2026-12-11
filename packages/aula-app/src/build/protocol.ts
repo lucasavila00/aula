@@ -80,7 +80,7 @@ export interface ChapterStills {
  * of its script like the stills; the frame of its card (the title or chapter slide) and of
  * each paragraph's slide (`paragraphStillFrame` of `@beff/aula-video`); the window of each
  * paragraph; the alt text of each paragraph (the notes of its `show` rows); whether each
- * paragraph has an `embed`; and the text scene of each paragraph (its words with a shadow,
+ * paragraph has an `embed`; and the text scene of each paragraph (its words, no shadow,
  * shaped in the engine, or null when the host gives none). The title card (chapter 0) has
  * only its card frame. */
 export interface ChapterSlides {

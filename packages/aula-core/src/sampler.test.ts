@@ -5,19 +5,56 @@ import { m } from "./index.ts";
 import { renderScene } from "./run.ts";
 import { loadSampler, OP, sceneInfo, type FrameCommands, type SceneSampler } from "./sampler.ts";
 
-/** The fill colours (red, green, blue) of `frame`, in order, with each fill's path id. */
-function fills(frame: FrameCommands): { id: number; rgb: [number, number, number] }[] {
+interface Fill {
+  id: number;
+  rgb: [number, number, number];
+  /** The transform (a b c d e f) of the fill. */
+  transform: number[];
+  /** The bounds of the fill in the frame's pixels, when its outline is in this frame (id 0). */
+  bounds?: { lo: [number, number]; hi: [number, number] } | undefined;
+}
+
+/** The points of the outline at word `at` of `words`/`floats`. */
+function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {
+  const out: [number, number][] = [];
+  let i = at + 1;
+  for (let p = 0; p < (words[at] ?? 0); p++) {
+    const points = words[i] ?? 0;
+    i += 2;
+    for (let k = 0; k < points; k++) out.push([floats[i + 2 * k] ?? 0, floats[i + 2 * k + 1] ?? 0]);
+    i += 2 * points;
+  }
+  return out;
+}
+
+/** Whether `fill` is the red of the test picture. */
+const red = (fill: Fill): boolean => fill.rgb[0] === 1 && fill.rgb[1] === 0 && fill.rgb[2] === 0;
+
+/** The fills of `frame`, in order: their colours, path ids and transforms, with their bounds
+ * when the outline is in the frame's geometry (id 0: the band, and the copied text). */
+function fills(frame: FrameCommands): Fill[] {
   const { words, floats } = frame;
-  const out: { id: number; rgb: [number, number, number] }[] = [];
+  const out: Fill[] = [];
   let i = frame.commands;
   while (i < frame.commands + frame.length) {
     const op = words[i];
     if (op === OP.CLEAR) i += 4;
     else if (op === OP.FILL || op === OP.STROKE) {
-      out.push({
-        id: words[i + 1] ?? 0,
-        rgb: [floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0],
-      });
+      const id = words[i + 1] ?? 0;
+      const transform = [0, 1, 2, 3, 4, 5].map((k) => floats[i + 3 + k] ?? 0);
+      let bounds: Fill["bounds"];
+      if (id === 0) {
+        let lo: [number, number] = [Infinity, Infinity];
+        let hi: [number, number] = [-Infinity, -Infinity];
+        for (const [x, y] of outlinePoints(words, floats, frame.geometry + (words[i + 2] ?? 0))) {
+          const px = (transform[0] ?? 0) * x + (transform[2] ?? 0) * y + (transform[4] ?? 0);
+          const py = (transform[1] ?? 0) * x + (transform[3] ?? 0) * y + (transform[5] ?? 0);
+          lo = [Math.min(lo[0], px), Math.min(lo[1], py)];
+          hi = [Math.max(hi[0], px), Math.max(hi[1], py)];
+        }
+        bounds = { lo, hi };
+      }
+      out.push({ id, rgb: [floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0], transform, bounds });
       i += op === OP.FILL ? 13 : 15;
     } else if (op === OP.PICTURE) i += 9;
     else throw new Error(`unknown op ${String(op)}`);
@@ -42,10 +79,11 @@ test("an error in the scope of a sampler frees the sampler", async () => {
   expect(() => kept?.frame(0, 0)).toThrow("unreachable");
 });
 
-test("a slide frame draws its text over its picture, its outlines in the frame's geometry (#1262)", async () => {
+test("a slide frame splits in two: its picture scaled into the top, its text in a solid band (#1262, #1311)", async () => {
   const picture = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: "#FF0000" })), { runTime: 1 });
   });
+  // The text scene centres its text (as `slideTextScene` does); the sampler moves it into the band.
   const text = renderScene((s) => {
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);
@@ -53,17 +91,52 @@ test("a slide frame draws its text over its picture, its outlines in the frame's
   const module = await loadSampler();
   using pic = module.load(picture.scene);
   using words = module.load(text.scene);
-  const last = Math.max(sceneInfo(picture.scene).frames - 1, 0);
+  const info = sceneInfo(picture.scene);
+  const last = Math.max(info.frames - 1, 0);
   const settled = fills(pic.frameWithoutChrome(last, last));
   const slide = fills(pic.slide(last, last, false, words));
-  // The picture alone, then the picture with the white text over it.
-  expect(settled.some((fill) => fill.rgb[0] === 1 && fill.rgb[1] === 0 && fill.rgb[2] === 0)).toBe(true);
-  expect(slide.some((fill) => fill.rgb[0] === 1 && fill.rgb[1] === 0 && fill.rgb[2] === 0)).toBe(true);
   const white = slide.filter((fill) => fill.rgb[0] === 1 && fill.rgb[1] === 1 && fill.rgb[2] === 1);
+  // The picture alone, then the picture in the top part, a solid band, and the white text in it.
+  expect(settled.some(red)).toBe(true);
+  expect(slide.some(red)).toBe(true);
   expect(white.length).toBeGreaterThan(0);
   expect(settled.some((fill) => fill.rgb[0] === 1 && fill.rgb[1] === 1 && fill.rgb[2] === 1)).toBe(false);
-  // The text's outlines are in this frame's geometry (path id 0), not in its own scene.
+  // The picture is scaled to fit the top two thirds (with the sampler's margin), at rest here:
+  // its transform's scale is the fit, where the plain frame's is 1.
+  const margin = info.height * 0.025;
+  const top = info.height * (2 / 3);
+  const fit = Math.min((info.width - 2 * margin) / info.width, (top - 2 * margin) / info.height);
+  const plainRed = settled.find(red);
+  const slideRed = slide.find(red);
+  expect(slideRed?.transform[0]).toBeCloseTo(fit, 5);
+  expect(plainRed?.transform[0]).toBeCloseTo(1, 5);
+  // The band: one solid fill in the background colour, across the bottom third, drawn after
+  // the picture and before the text.
+  const bandAt = slide.findIndex(
+    (fill) =>
+      fill.rgb[0] === info.background[0] && fill.rgb[1] === info.background[1] && fill.rgb[2] === info.background[2],
+  );
+  expect(bandAt).toBeGreaterThanOrEqual(0);
+  expect(bandAt).toBeLessThan(slide.findIndex((fill) => white.includes(fill)));
+  expect(bandAt).toBeGreaterThan(slide.findIndex(red));
+  const band = slide[bandAt];
+  expect(band?.bounds?.lo[0]).toBeCloseTo(0, 3);
+  expect(band?.bounds?.lo[1]).toBeCloseTo(top, 3);
+  expect(band?.bounds?.hi[0]).toBeCloseTo(info.width, 3);
+  expect(band?.bounds?.hi[1]).toBeCloseTo(info.height, 3);
+  // The text's outlines are in this frame's geometry (path id 0), not in its own scene, and each
+  // lands only in the band: no word over the picture, and no part outside the frame.
   expect(white.every((fill) => fill.id === 0)).toBe(true);
+  for (const fill of white) {
+    expect(fill.bounds?.lo[1]).toBeGreaterThanOrEqual(top - 1e-3);
+    expect(fill.bounds?.hi[1]).toBeLessThanOrEqual(info.height + 1e-3);
+    expect(fill.bounds?.lo[0]).toBeGreaterThanOrEqual(-1e-3);
+    expect(fill.bounds?.hi[0]).toBeLessThanOrEqual(info.width + 1e-3);
+  }
+  // No shadow copy: no black fill paints the text a second time (the band itself is the
+  // background colour, black only when the scene's background is).
+  const black = slide.filter((fill) => fill.rgb[0] === 0 && fill.rgb[1] === 0 && fill.rgb[2] === 0);
+  expect(black.length).toBeLessThanOrEqual(info.background.every((v) => v === 0) ? 1 : 0);
   // Without a text scene, a slide is the frame itself.
   expect(pic.slide(last, last, false, null).length).toBe(pic.frameWithoutChrome(last, last).length);
 });

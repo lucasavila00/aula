@@ -202,7 +202,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   };
   /** The slides of timeline chapter `chapter` of the video `name` (#1262), from the videos of
    * the last load: like the stills, and for each paragraph its window, whether it has an
-   * `embed`, and its text scene (the engine shapes its words, with a shadow). The title card
+   * `embed`, and its text scene (the engine shapes its words, centred for the band). The title card
    * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
   const slides = async (name: string, chapter: number): Promise<ChapterSlides | null> => {
     const loaded = await (last ?? projects());

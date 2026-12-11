@@ -226,8 +226,9 @@ test("the slides of a video: a cold link to a paragraph lands settled on it, its
   await expect(page.locator("main > .player")).toBeHidden();
   await expect(slides(page).getByRole("button", { name: "Play" })).toHaveCount(0);
   await expect(slides(page).getByRole("button", { name: "Previous" })).toBeVisible();
-  // The text is in the painted frame: bright ink pixels in the canvas's bottom band, where
-  // the slide's text sits (the gold dot is at the centre).
+  // The text is in the painted frame, in its own band (#1311): bright ink pixels in the
+  // canvas's bottom third, where the slide's text sits on the solid band — and none above
+  // it, over the picture (the gold dot is at the centre, in the top part).
   const shot = await canvas.screenshot();
   const bright = await page.evaluate(async (base64) => {
     const img = new Image();
@@ -240,19 +241,26 @@ test("the slides of a video: a cold link to a paragraph lands settled on it, its
     copy.width = img.naturalWidth;
     copy.height = img.naturalHeight;
     const context = copy.getContext("2d");
-    if (!context) return -1;
+    if (!context) return { band: -1, above: -1 };
     context.drawImage(img, 0, 0);
     const data = context.getImageData(0, 0, copy.width, copy.height).data;
-    let count = 0;
-    for (let y = Math.floor((copy.height * 4) / 5); y < copy.height; y++) {
-      for (let x = 0; x < copy.width; x++) {
+    const bandTop = Math.floor((copy.height * 2) / 3);
+    let band = 0;
+    let above = 0;
+    // Two pixels in from every edge: the screenshot carries the canvas's own border there.
+    for (let y = 2; y < copy.height - 2; y++) {
+      for (let x = 2; x < copy.width - 2; x++) {
         const at = (y * copy.width + x) * 4;
-        if ((data[at] ?? 0) > 200 && (data[at + 1] ?? 0) > 200 && (data[at + 2] ?? 0) > 200) count += 1;
+        if ((data[at] ?? 0) > 200 && (data[at + 1] ?? 0) > 200 && (data[at + 2] ?? 0) > 200) {
+          if (y >= bandTop) band += 1;
+          else above += 1;
+        }
       }
     }
-    return count;
+    return { band, above };
   }, shot.toString("base64"));
-  expect(bright).toBeGreaterThan(0);
+  expect(bright.band).toBeGreaterThan(0);
+  expect(bright.above).toBe(0);
 });
 
 test("the slides: Previous, the keys and Home move between slides by replace (Back leaves the slides), and the play link opens the player paused", async ({

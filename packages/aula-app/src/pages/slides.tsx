@@ -1,7 +1,7 @@
 // The slides of a video (#1262), a route of the app (#1281): one slide for the title card
 // (`#c0`), one for each chapter (`#c<n>`, its card frame, with the chrome) and one for each
 // paragraph (`#c<n>p<m>`, the last frame that shows only its picture, `paragraphStillFrame`,
-// with its text and shadow in the same frame). The page paints one slide at a time, live,
+// with its text in a solid bottom band in the same frame, #1311). The page paints one slide at a time, live,
 // on its canvas with the render task's sampler and painter (render/render-task.ts): no
 // slide picture is made or kept for slides the viewer has not reached, and the site
 // writes no slide picture files. There is no new camera or render mechanism: a move between
