@@ -7,7 +7,9 @@ import { expect, test } from "vitest";
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { check, timeline } from "./commands.ts";
+import { theme } from "./fixtures/errors/theme.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
 import notice from "./fixtures/notice/index.ts";
@@ -85,6 +87,41 @@ test("the text of aula check shows the code of each finding: the first line is s
     });
     expect(fromText.toSorted()).toEqual(fromJson.toSorted());
   }
+});
+
+test("a missing glyph is an error: aula check fails (#1330)", async () => {
+  const chapter = AulaChapter({
+    id: "missing-glyph",
+    heading: say`Missing glyph`,
+    metaphor: "a box",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`A word shows on the page.`,
+      show`the word fades in``25%`((s) => {
+        s.play(m.FadeIn(m.Text("ok 日本")));
+      }),
+    ],
+  });
+  const project = AulaVideo({
+    id: "missing-glyph",
+    music: false,
+    title: say`Missing glyph`,
+    theme,
+    chapters: [chapter],
+  });
+  const message = 'no glyph for "日本" (a box is drawn): "ok日本"';
+  const out: string[] = [];
+  expect(await check(capabilities(out), ROOT, project, [], true)).toBe(false);
+  expect(out).toHaveLength(1);
+  const result: unknown = JSON.parse(out[0] ?? "");
+  if (typeof result !== "object" || result === null) throw new Error("check --json is not an object");
+  const findings = Reflect.get(result, "findings");
+  expect(findings).toContainEqual(expect.objectContaining({ severity: "error", code: "layout-glyph", message }));
+  expect(Reflect.get(result, "errors")).toBeGreaterThan(0);
+  const text: string[] = [];
+  expect(await check(capabilities(text), ROOT, project, [])).toBe(false);
+  expect(text.join("\n")).toContain(`error[layout-glyph]: ${message}`);
 });
 
 test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {

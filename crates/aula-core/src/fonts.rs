@@ -13,7 +13,7 @@
 //!
 //! The built-in faces are private to this module: no other code can read them. A face of the
 //! project never falls back to a built-in face: a character that it has no glyph for is
-//! listed in [`crate::mobject::Mob::missing_glyphs`] (a warning of `aula check`). Only the
+//! listed in [`crate::mobject::Mob::missing_glyphs`] (an error of `aula check`). Only the
 //! built-in faces draw the characters that they lack (IPA letters, Greek letters, arrows)
 //! with the built-in fallback face, a subset of Noto Sans.
 //!
