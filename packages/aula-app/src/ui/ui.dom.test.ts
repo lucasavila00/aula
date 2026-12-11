@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
+import { fakePlayer } from "../fixtures/page.ts";
 import { AULA_URL, MARKUP } from "../markup.ts";
 import { ShellContext } from "../pages/context.ts";
 import { PlayerDialogs } from "../pages/settings.tsx";
@@ -564,6 +565,7 @@ const pageOn = (settings: SettingStore): Page => {
   unmountDialogs();
   document.body.innerHTML = MARKUP;
   const page = new Page(document, fakeEdge(settings).outside);
+  page.wire(fakePlayer, () => undefined);
   // Each event shows its new state at once, as in `open`.
   const sent = page.send.bind(page);
   page.send = (event) => {
