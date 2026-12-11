@@ -149,6 +149,11 @@ jobs:
   # shards: the first runs the files of webkit-shard-1.txt (`--test-list`), the second those of
   # webkit-shard-2.txt (`--test-list`), and the third every other file (`--test-list-invert` of
   # webkit-shards-1-2.txt, both lists together).
+  # Chromium and Firefox run two tests at a time (`--workers=2` in their select): most of a test's
+  # time is waiting on builds and playback, so the runner's other cores are idle then (measured on
+  # 4 cores: a shard's wall time falls by about a third, its CPU time unchanged). WebKit keeps one
+  # test at a time: its first shard is the serial pages.spec.ts alone, and a timing test flaked
+  # under two workers locally.
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ubuntu-24.04
@@ -157,10 +162,10 @@ jobs:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         include:
-          - { browser: chromium, shard: 1, shards: 2, select: --test-list=chromium-shard-1.txt }
-          - { browser: chromium, shard: 2, shards: 2, select: --test-list-invert=chromium-shard-1.txt }
-          - { browser: firefox, shard: 1, shards: 2, select: --test-list=firefox-shard-1.txt }
-          - { browser: firefox, shard: 2, shards: 2, select: --test-list-invert=firefox-shard-1.txt }
+          - { browser: chromium, shard: 1, shards: 2, select: --test-list=chromium-shard-1.txt --workers=2 }
+          - { browser: chromium, shard: 2, shards: 2, select: --test-list-invert=chromium-shard-1.txt --workers=2 }
+          - { browser: firefox, shard: 1, shards: 2, select: --test-list=firefox-shard-1.txt --workers=2 }
+          - { browser: firefox, shard: 2, shards: 2, select: --test-list-invert=firefox-shard-1.txt --workers=2 }
           - { browser: webkit, shard: 1, shards: 3, select: --test-list=webkit-shard-1.txt }
           - { browser: webkit, shard: 2, shards: 3, select: --test-list=webkit-shard-2.txt }
           - { browser: webkit, shard: 3, shards: 3, select: --test-list-invert=webkit-shards-1-2.txt }
