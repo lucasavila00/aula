@@ -7,7 +7,7 @@ import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { press } from "../controls.ts";
+import { press, twiceSpeed } from "../controls.ts";
 
 // What only `aula web` does (ADR 04): its live edits and its offline assets. One build of the first
 // example project, from scratch, in the page, which narrates with the aula-voice worker, with its
@@ -136,6 +136,7 @@ test("seeking back to 0 waits for the title, then plays it", async () => {
 });
 
 test("a clean finish: the video plays to the end, with no build internals shown", async () => {
+  await twiceSpeed(page);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();

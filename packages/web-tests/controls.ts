@@ -1,7 +1,7 @@
 // A click on a control of the player, as a viewer with a mouse does it. During play the controls
 // over the picture hide, and a hidden control takes no click (#1039): the viewer moves the mouse
 // over the player first, which shows them.
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /** Moves the mouse over the player of `target`'s page, then clicks `target`. */
 export async function press(target: Locator): Promise<void> {
@@ -10,4 +10,13 @@ export async function press(target: Locator): Promise<void> {
     .locator("main .player .stage")
     .hover({ position: { x: 8, y: 8 } });
   await target.click();
+}
+
+/** Picks 2× in the Speed row of the settings menu of `page`, and closes the menu: a video that
+ * plays to its end then takes half the time (speed.spec.ts checks the rate and the pitch). */
+export async function twiceSpeed(page: Page): Promise<void> {
+  await press(page.getByRole("button", { name: "Settings" }));
+  await page.getByRole("menuitem", { name: /^Speed/ }).click();
+  await page.getByRole("menuitemradio", { name: "2×" }).click();
+  await page.keyboard.press("Escape");
 }
