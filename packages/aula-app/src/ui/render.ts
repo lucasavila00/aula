@@ -156,8 +156,8 @@ export function uiDom(root: ParentNode): UiDom {
 }
 
 /** True or false when the item `item` is a radio item of a submenu (the Captions, the Caption
- * position, the Caption colours, the Spoken word, the Speed, the Appearance) and is checked in
- * `state`; null for the other items. */
+ * position, the Caption colours, the Highlight spoken word, the Speed, the Appearance) and is
+ * checked in `state`; null for the other items. */
 const checked = (state: UiState, item: ItemId): boolean | null => {
   const captions = setting(state, "captions");
   const speed = setting(state, "speed");
@@ -216,7 +216,7 @@ const isResetRow = (id: string): id is Exclude<keyof typeof MENU_ROWS, "advanced
   id in MENU_ROWS && id !== "advanced" && id !== "narrator";
 
 /** The reset item of the submenu of each row that has one, and the words of its value: the mode's
- * Auto is the browser's mode (#1214). */
+ * Auto is the browser's mode (#1214); each other setting's Auto is the video's value. */
 const RESETS: readonly (readonly [ResetId, Exclude<SettingName, "narrator">, string])[] = Object.keys(MENU_ROWS)
   .filter(isResetRow)
   .map(
@@ -336,7 +336,7 @@ function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typ
  * the banner and the toast; the settings button and the panel of the menu that shows
  * (the main panel while the menu is closed, so that the next open shows it), the value of each row
  * (the Narrator row, the Captions row "On · Medium" or "Off", the Speed row "1.5×"; "Auto · " first
- * for the video's value), the "Use the video's value" items, the captions button, the checked items
+ * for the video's value), the "Auto: …" items, the captions button, the checked items
  * of the submenus, the size, the place and the colours of the caption line, the mute button and the volume
  * slider. The menu
  * is always laid out: it opens and closes with its visibility (app.css), so the stage needs no
@@ -346,6 +346,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   const panel = menu.open ? menu.panel : "main";
   writes.attribute(dom.settings, "aria-expanded", String(menu.open));
   writes.attribute(dom.menu, "aria-label", panelName(panel));
+  // The note of the panel that shows is the description of the menu (#1266); the main panel has none.
+  writes.attribute(dom.menu, "aria-describedby", panel === "main" ? null : `settings-note-${panel}`);
   for (const [id, element] of dom.panels) writes.hidden(element, id !== panel);
   // A page that runs one voice has no setting to show: the menu has no Narrator row. Its reset is
   // "Use recommended" in the dialog of the voices, where there is room for the word.
@@ -373,8 +375,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
     if (field instanceof HTMLInputElement && field !== field.ownerDocument.activeElement)
       writes.value(field, String(fieldValue(state, id)));
   }
-  // "Use the video's value (<value>)" of the submenus.
-  for (const [id, name, words] of RESETS) writes.text(item(dom, id), `Use ${words} (${videoText(state, name)})`);
+  // "Auto: the video's value (<value>)" of the submenus ("Auto: the browser's mode (<value>)" for the mode).
+  for (const [id, name, words] of RESETS) writes.text(item(dom, id), `Auto: ${words} (${videoText(state, name)})`);
   const { on, size } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
   for (const [id, element] of dom.items) {

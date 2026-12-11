@@ -3,8 +3,8 @@
 // choices (`Choice`): the video's value, with no key, or the viewer's value, with a key. The video's
 // value comes from the theme of the video (`VideoTheme`); a setting with no field in the theme (the
 // speed, the mark of the spoken word, the mix of the music) has its hard-wired default as the video's value. The app reads each key once, before the
-// first build, and writes it when the viewer changes the setting: a pick keeps a key, and "Use the
-// video's value" (the reset) removes it. A kept value that is not valid here (bad JSON, a shape
+// first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
+// ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
 // that its Beff parser rejects, for example from a newer version, or a voice id that is not in
 // `NARRATORS`) is ignored: the setting is the video's value, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
@@ -230,28 +230,75 @@ export const SPEED_OPTIONS: readonly (MenuOption<Speed> & { id: `speed:${Speed}`
   label: `${speed}×`,
 }));
 
-/** A row of the settings menu: the label of its row and of its panel, the panel that holds it, and
- * the setting that it shows (none for the Advanced row). */
+/** A row of the settings menu: the label of its row and of its panel, the panel that holds it, the
+ * setting that it shows (none for the Advanced row), and the note at the top of its submenu
+ * (#1266: it is also the accessible description of the row; none for the Narrator row, whose
+ * dialog explains itself). */
 interface MenuRow {
   label: string;
   panel: "main" | "advanced";
   setting?: SettingName;
+  note?: string;
 }
 
 /** The rows of the settings menu, in the order of each panel: the main panel has the rows that a
  * viewer uses, and the Advanced panel has the others (#1245). A row with a setting shows the
  * value of the setting, and opens its submenu (or, for the narrator, its dialog). */
 export const MENU_ROWS = {
-  captions: { label: "Captions", panel: "main", setting: "captions" },
+  captions: {
+    label: "Captions",
+    panel: "main",
+    setting: "captions",
+    note: "Show or hide the captions on the video, and set their size. The C key also shows or hides them.",
+  },
   narrator: { label: "Narrator", panel: "main", setting: "narrator" },
-  speed: { label: "Speed", panel: "main", setting: "speed" },
-  advanced: { label: "Advanced", panel: "main" },
-  words: { label: "Spoken word", panel: "advanced", setting: "captionWords" },
-  position: { label: "Caption position", panel: "advanced", setting: "captionPosition" },
-  colors: { label: "Caption colours", panel: "advanced", setting: "captionColors" },
-  pauses: { label: "Pauses", panel: "advanced", setting: "pauses" },
-  mix: { label: "Music", panel: "advanced", setting: "mix" },
-  mode: { label: "Appearance", panel: "advanced", setting: "mode" },
+  speed: {
+    label: "Speed",
+    panel: "main",
+    setting: "speed",
+    note: "How fast the video plays. The voice keeps its pitch.",
+  },
+  advanced: {
+    label: "Advanced",
+    panel: "main",
+    note: "Settings that most viewers do not change: the look of the captions, the pauses, the music and the light or dark page.",
+  },
+  words: {
+    label: "Highlight spoken word",
+    panel: "advanced",
+    setting: "captionWords",
+    note: "Marks each word in the captions on the video while the narrator says it. The transcript always marks it.",
+  },
+  position: {
+    label: "Caption position",
+    panel: "advanced",
+    setting: "captionPosition",
+    note: "Shows the captions at the bottom or at the top of the video.",
+  },
+  colors: {
+    label: "Caption colours",
+    panel: "advanced",
+    setting: "captionColors",
+    note: "The colour of the caption text and the box behind it.",
+  },
+  pauses: {
+    label: "Pauses",
+    panel: "advanced",
+    setting: "pauses",
+    note: "The silence between paragraphs and between sentences of the narration, in seconds. A change makes the video again.",
+  },
+  mix: {
+    label: "Music",
+    panel: "advanced",
+    setting: "mix",
+    note: 'The level of the background music, and how much it goes down ("ducks") while the narrator speaks or a title card shows. A change makes the video again.',
+  },
+  mode: {
+    label: "Appearance",
+    panel: "advanced",
+    setting: "mode",
+    note: "A light or a dark page.",
+  },
 } as const satisfies Record<string, MenuRow>;
 
 /** The id of a row of the settings menu. */

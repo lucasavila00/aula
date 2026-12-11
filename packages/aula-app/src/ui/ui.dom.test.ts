@@ -181,7 +181,7 @@ const settled = async (): Promise<void> => {
   for (let hop = 0; hop < 10; hop += 1) await Promise.resolve();
 };
 
-test("a click on the captions button keeps the viewer's value, even the video's own; 'Use the video's value' removes its key", () => {
+test("a click on the captions button keeps the viewer's value, even the video's own; 'Auto: the video's value' removes its key", () => {
   const store = memory();
   const ui = open(fakeEdge(store));
   expect(rowValue()).toBe("Auto · On · Medium");
@@ -240,7 +240,7 @@ test("the captions with no key are the video's value: the captions of its theme,
   expect(store.entries.size).toBe(0);
 });
 
-test("the caption position and colours (#1159): the theme's with no key, on the caption line too; a pick keeps the viewer's value for a new page; 'Use the video's value' removes its key", () => {
+test("the caption position and colours (#1159): the theme's with no key, on the caption line too; a pick keeps the viewer's value for a new page; 'Auto: the video's value' removes its key", () => {
   const store = memory();
   const lowered = {
     type: "video",
@@ -266,7 +266,7 @@ test("the caption position and colours (#1159): the theme's with no key, on the 
   expect(captionLine()?.getAttribute("data-position")).toBe("top");
   expect(captionLine()?.getAttribute("data-colors")).toBe("yellow-on-dark");
   menuItem("position").click();
-  expect(menuItem("reset:position").textContent).toBe("Use the video's value (Top)");
+  expect(menuItem("reset:position").textContent).toBe("Auto: the video's value (Top)");
   menuItem("position:bottom").click();
   expect(store.entries.get("aula.captions.position")).toBe('{"position":"bottom"}');
   expect(captionLine()?.getAttribute("data-position")).toBe("bottom");
@@ -292,7 +292,7 @@ test("the caption position and colours (#1159): the theme's with no key, on the 
   expect(setting(again.state, "captionPosition")).toBe("top");
 });
 
-test("a pick of a speed in the menu plays at it and keeps it; a new page on the same store has it; 'Use the video's value' removes the key", () => {
+test("a pick of a speed in the menu plays at it and keeps it; a new page on the same store has it; 'Auto: the video's value' removes the key", () => {
   const store = memory();
   const fake = fakeEdge(store);
   const ui = open(fake);
@@ -631,9 +631,9 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
   press("ArrowDown");
   expect(focused()).toBe("words");
   press("ArrowRight");
-  expect(menuName()).toBe("Spoken word");
+  expect(menuName()).toBe("Highlight spoken word");
   expect(focused()).toBe("words:off");
-  // Left: back to Advanced, on the Spoken word row; the caption rows follow it. Left again: back to
+  // Left: back to Advanced, on the Highlight spoken word row; the caption rows follow it. Left again: back to
   // the main panel, on Advanced.
   press("ArrowLeft");
   expect(menuName()).toBe("Advanced");
@@ -855,7 +855,7 @@ test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value 
   const field = menuItem("pause:sentence");
   if (!(field instanceof HTMLInputElement)) throw new Error("the sentence pause is not an input");
   expect(field.value).toBe("0.5");
-  expect(menuItem("reset:pauses").textContent).toBe("Use the video's value (3 s · 0.5 s)");
+  expect(menuItem("reset:pauses").textContent).toBe("Auto: the video's value (3 s · 0.5 s)");
   field.value = "0.25";
   field.dispatchEvent(new Event("change", { bubbles: true }));
   expect(row.querySelector(".value")?.textContent).toBe("3 s · 0.25 s");

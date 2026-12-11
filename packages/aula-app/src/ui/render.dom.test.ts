@@ -127,7 +127,7 @@ test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", () =>
   expect(item("speed").getAttribute("aria-label")).toBe("Speed: 1.5×");
 });
 
-test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Use the video's value'", () => {
+test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Auto: the video's value'", () => {
   const writes = new Writes();
   const theme = {
     narrator: "phonon/maeve",
@@ -161,8 +161,8 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
     "mode:light",
   ]);
   expect(dom.captionLine.getAttribute("data-size")).toBe("large");
-  expect(item("reset:captions").textContent).toBe("Use the video's value (Off)");
-  expect(item("reset:speed").textContent).toBe("Use the video's value (1×)");
+  expect(item("reset:captions").textContent).toBe("Auto: the video's value (Off)");
+  expect(item("reset:speed").textContent).toBe("Auto: the video's value (1×)");
   // The viewer's values: the value alone, with the mark.
   render(
     dom,
@@ -176,10 +176,10 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
   expect(shown("captions")).toEqual({ value: "On · Small", label: "Captions: On · Small", choice: "viewer" });
   expect(shown("speed")).toEqual({ value: "1×", label: "Speed: 1×", choice: "viewer" });
   // The reset still names the video's value.
-  expect(item("reset:captions").textContent).toBe("Use the video's value (Off)");
+  expect(item("reset:captions").textContent).toBe("Auto: the video's value (Off)");
 });
 
-test("a click on 'Use the video's value' of a submenu is an event", () => {
+test("a click on 'Auto: the video's value' of a submenu is an event", () => {
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -211,6 +211,61 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
   // A closed menu shows its main panel on the next open.
   render(dom, start(), writes);
   expect(shows()).toEqual({ expanded: "false", label: "Settings", main: true, captions: false });
+});
+
+test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", () => {
+  const submenus = ["captions", "speed", "advanced", "words", "position", "colors", "pauses", "mix", "mode"] as const;
+  // The list is each row of the table with a note.
+  expect(submenus).toHaveLength(Object.values(MENU_ROWS).filter((entry) => "note" in entry).length);
+  expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
+  for (const id of submenus) {
+    const element = item(id);
+    expect(element.getAttribute("data-open")).toBe(id);
+    expect(element.getAttribute("aria-describedby")).toBe(`settings-note-${id}`);
+    const noted = document.getElementById(`settings-note-${id}`);
+    if (noted === null) throw new Error(`the page has no #settings-note-${id}`);
+    expect(noted.textContent).toBe(MENU_ROWS[id].note);
+    expect(noted.textContent?.trim()).not.toBe("");
+    expect(noted.getAttribute("aria-hidden")).toBe("true");
+    expect(noted.hasAttribute("data-item")).toBe(false);
+    expect(noted.closest("[data-panel]")?.getAttribute("data-panel")).toBe(id);
+    // The note is under the Back row of its panel.
+    expect(item(`back:${id}`).compareDocumentPosition(noted) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  }
+});
+
+test("the open menu is described by the note of the panel that shows (#1266); the main panel has none", () => {
+  const writes = new Writes();
+  const showing = (panelId: Panel): string | null => {
+    render(dom, state({ menu: { open: true, panel: panelId } }), writes);
+    return dom.menu.getAttribute("aria-describedby");
+  };
+  expect(showing("main")).toBeNull();
+  for (const panelId of [
+    "advanced",
+    "captions",
+    "position",
+    "colors",
+    "words",
+    "speed",
+    "pauses",
+    "mix",
+    "mode",
+  ] as const)
+    expect(showing(panelId)).toBe(`settings-note-${panelId}`);
+  render(dom, start(), writes);
+  expect(dom.menu.getAttribute("aria-describedby")).toBeNull();
+});
+
+test("the 'Highlight spoken word' row opens the submenu with that name (#1266)", () => {
+  render(dom, state({ menu: { open: true, panel: "words" } }), new Writes());
+  expect(item("words").querySelector(".name")?.textContent).toBe("Highlight spoken word");
+  expect(item("words").getAttribute("aria-label")).toBe("Highlight spoken word: Auto · Off");
+  expect(item("words").getAttribute("aria-describedby")).toBe("settings-note-words");
+  expect(dom.menu.getAttribute("aria-label")).toBe("Highlight spoken word");
+  expect(item("back:words").getAttribute("aria-label")).toBe("Back: Highlight spoken word");
+  expect(panel("words").hidden).toBe(false);
+  expect(panel("words").querySelector("[role=group]")?.getAttribute("aria-label")).toBe("Highlight spoken word");
 });
 
 test("the Narrator row shows only when the page runs 2 voices or more; the radio items only have aria-checked", () => {
@@ -695,7 +750,7 @@ test("the mode of the page is the `data-mode` of the root (#1214); the Appearanc
   expect(root.getAttribute("data-mode")).toBe("dark");
   expect(item("mode").querySelector(".value")?.textContent).toBe("Auto · Dark");
   expect(item("mode").hidden).toBe(false);
-  expect(item("reset:mode").textContent).toBe("Use the browser's mode (Dark)");
+  expect(item("reset:mode").textContent).toBe("Auto: the browser's mode (Dark)");
   expect(checked()).toContain("mode:dark");
   render(dom, choosing({ mode: viewer("light") }, dark), writes);
   expect(root.getAttribute("data-mode")).toBe("light");
