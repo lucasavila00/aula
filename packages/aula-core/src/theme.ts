@@ -187,7 +187,8 @@ const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
 };
 
-/** The background of the page in each mode: `--aula-page-bg` of the player's `app.css`. */
+/** The background of the page in each mode: `--aula-page-bg` (`PAGE_TOKENS` of the player's
+ * splash/markup.ts, #1270). */
 const PAGE_BACKGROUND: ColorPair = { light: "#FFFFFF", dark: "#121417" };
 
 /** The share of the accent in the soft accent of the page (the chosen row): `--aula-accent-soft` of

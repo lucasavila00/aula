@@ -3,6 +3,12 @@
 // follow from it. A state only moves forward: a message that comes late, or a second load of the
 // projects after an edit, never takes a stage back.
 
+import { megabytes } from "@beff/aula-core/run";
+
+/** `bytes` in MB: the one function of `@beff/aula-core/run` (1024², one decimal), re-exported
+ * for this file's tests; the same number the CLI's messages show (#1270). */
+export { megabytes };
+
 /** The stages of the engine row, in order. `engine`: the engine's WebAssembly loads; `project`:
  * the project's code runs. */
 const ENGINE_PHASES = ["engine", "project", "done"] as const;
@@ -44,12 +50,6 @@ export interface Row {
   label: string;
   mode: "waiting" | "loading" | "done";
   detail: string;
-}
-
-/** `bytes` in megabytes, with one decimal under 10 MB: `3.4`, `12`. */
-export function megabytes(bytes: number): string {
-  const mb = bytes / 1_000_000;
-  return mb < 10 ? mb.toFixed(1) : String(Math.round(mb));
 }
 
 const voiceDetail = (state: SplashState): string => {

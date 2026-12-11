@@ -30,8 +30,10 @@ const view = (bytes: Uint8Array): DataView => new DataView(bytes.buffer, bytes.b
 
 const SIGNATURE_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** The MB of `bytes`, for a message. */
-const megabytes = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);
+/** `bytes` in MB (1024² bytes), with one decimal: the one copy, for the messages of the CLI
+ * (`probeMedia`, `probePicture`) and for the splash's voice row, so a file of one size shows
+ * the same number of MB in each (#1270). */
+export const megabytes = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);
 
 /** What the file `source` is, or why aula cannot play it (a problem that fits after the path of
  * the file). The size is checked before the read. */

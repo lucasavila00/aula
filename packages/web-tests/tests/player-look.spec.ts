@@ -194,8 +194,52 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     { name: "playlist: series", fg: [".playlist .series-name", "color"], bg: ".playlist", least: text },
     { name: "playlist: place", fg: [".playlist .video-meta", "color"], bg: ".playlist", least: text },
     { name: "build tag", fg: [".build-tag", "color"], bg: ".build-tag", least: text },
+    // The splash (#1270): its text is the page tokens (`PAGE_TOKENS` of markup.ts), checked here
+    // in the light mode and, below, in the dark mode. It has faded out by now, but its computed
+    // colours are the ones it painted with; a row is put back to waiting, as it starts.
+    { name: "splash: name", fg: ["#splash .splash-name", "color"], bg: "#splash", least: text },
+    { name: "splash: status", fg: ["#splash .splash-status", "color"], bg: "#splash", least: text },
+    {
+      name: "splash: waiting label",
+      fg: ['#splash li[data-mode="waiting"] .splash-label', "color"],
+      bg: "#splash",
+      least: text,
+    },
+    {
+      name: "splash: waiting detail",
+      fg: ['#splash li[data-mode="waiting"] .splash-detail', "color"],
+      bg: "#splash",
+      least: text,
+    },
   ];
+  await page.evaluate(() =>
+    document.querySelector('#splash li[data-stage="engine"]')?.setAttribute("data-mode", "waiting"),
+  );
   const found = await contrasts(page, pairs);
+
+  // The same splash text in the dark mode (#1214, #1270): Auto follows the browser's mode.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "dark", { timeout: 10_000 });
+  found.push(
+    ...(await contrasts(page, [
+      { name: "splash (dark): name", fg: ["#splash .splash-name", "color"], bg: "#splash", least: text },
+      { name: "splash (dark): status", fg: ["#splash .splash-status", "color"], bg: "#splash", least: text },
+      {
+        name: "splash (dark): waiting label",
+        fg: ['#splash li[data-mode="waiting"] .splash-label', "color"],
+        bg: "#splash",
+        least: text,
+      },
+      {
+        name: "splash (dark): waiting detail",
+        fg: ['#splash li[data-mode="waiting"] .splash-detail', "color"],
+        bg: "#splash",
+        least: text,
+      },
+    ])),
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "light", { timeout: 10_000 });
 
   // The focus ring: on the bar, in the menu and on the page. A key before the focus makes it a
   // keyboard focus, which shows the ring.

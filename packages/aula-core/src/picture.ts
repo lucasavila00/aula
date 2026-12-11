@@ -5,7 +5,7 @@
 // with an EXIF rotation, and an SVG whose picture depends on the viewer (scripts, animation,
 // text, other files) are refused, with the fix.
 
-import type { MediaSource } from "./media.ts";
+import { megabytes, type MediaSource } from "./media.ts";
 
 /** The most bytes of one picture file. */
 export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
@@ -24,8 +24,6 @@ export interface Picture {
   readonly height: number;
   readonly bytes: Uint8Array;
 }
-
-const megabytes = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);
 
 const byteAt = (bytes: Uint8Array, at: number): number => bytes[at] ?? 0;
 const ascii = (bytes: Uint8Array, at: number, length: number): string =>

@@ -10,16 +10,12 @@
    * light here, and dark under `data-mode="dark"` (below); the player is dark in both. The contrast of each pair is on WCAG 2.2 AA: text 4.5:1 or more;
    * icons, the seek track, the chapter gaps and the focus ring 3:1 or more. */
   :root {
-    /* page */
-    --aula-page-bg: #fff;
-    --aula-page-fg: #1d1d1f; /* 16.8:1 */
-    --aula-page-fg-2: #5f6368; /* 6.05:1: labels, numbers, build tag */
-    --aula-page-line: #e5e5ea;
-    --aula-page-hover: #f2f2f7;
-    /* The accent: the default of `theme.page.accent`; the UI sets the accent of the theme of the
-     * video in the mode of the page (#1157). The soft accent (the chosen row) is 12% of the accent
-     * on the page: `aula check` (`accent-contrast`) asks 4.5:1 for the accent on both. */
-    --aula-accent: #0b57d0; /* 6.39:1; 5.3:1 on accent-soft */
+    /* The page tokens (`--aula-page-*`), the default accent and error: the one copy is
+     * `PAGE_TOKENS` of src/splash/markup.ts, which the build puts inline in the head before the
+     * splash (#1270), so this file does not declare them again. The accent: the default of
+     * `theme.page.accent`; the UI sets the accent of the theme of the video in the mode of the
+     * page (#1157). The soft accent (the chosen row) is 12% of the accent on the page: `aula
+     * check` (`accent-contrast`) asks 4.5:1 for the accent on both. */
     --aula-accent-soft: color-mix(in srgb, var(--aula-accent) 12%, var(--aula-page-bg));
     /* player */
     /* The player box: the default `theme.picture.background`; the UI sets the one of the theme of
@@ -38,7 +34,6 @@
     --aula-menu-hover: #2e333c;
     --aula-caption-bg: #000000c7;
     --aula-focus: #8ab4f8; /* 10:1 on the bar, 7.5:1 on the menu */
-    --aula-error: #b3261e;
     /* shape and space */
     --aula-radius-s: 6px;
     --aula-radius-m: 8px;
@@ -72,14 +67,8 @@
   /* The page in the dark mode (#1214): the UI sets `data-mode` from the Appearance setting, or
    * from the mode that the video forces. The player keeps its tokens. The same pairs as the light
    * set are on WCAG 2.2 AA. */
+  /* The dark page tokens are the dark set of `PAGE_TOKENS` (markup.ts), inline in the head. */
   :root[data-mode="dark"] {
-    --aula-page-bg: #121417;
-    --aula-page-fg: #e8eaed; /* 15.3:1 */
-    --aula-page-fg-2: #9aa0a6; /* 6.99:1: labels, numbers, build tag */
-    --aula-page-line: #2a2e35;
-    --aula-page-hover: #1e2228;
-    --aula-accent: #8ab4f8; /* 8.76:1; 7.1:1 on accent-soft */
-    --aula-error: #f2b8b5; /* 10.8:1: #b3261e is 2.8:1 here */
     color-scheme: dark;
   }
   body {

@@ -35,7 +35,7 @@ import { barStep, chapterAt, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
-import { listen, uiDom } from "./ui/render.ts";
+import { find, listen, uiDom } from "./ui/render.ts";
 import { level, type ListPanel, setting, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
@@ -44,12 +44,6 @@ const DRIFT = 0.25;
 
 /** The media type of a clip file, from its extension (`contentType` of @beff/aula-video). */
 const mime = (path: string): string => contentType(path) ?? "application/octet-stream";
-
-const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
-  const found = root.querySelector(selector);
-  if (!(found instanceof kind)) throw new Error(`the page has no ${selector}`);
-  return found;
-};
 
 /** `done/total`, after a space; nothing when the total is not known. */
 const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>

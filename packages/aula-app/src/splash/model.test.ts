@@ -1,3 +1,4 @@
+import { MAX_CLIP_BYTES, megabytes as coreMegabytes, probeMedia } from "@beff/aula-core/run";
 import { expect, test } from "vitest";
 
 import {
@@ -50,20 +51,33 @@ test("the videos row counts the videos", () => {
 
 test("the voice row shows the download in megabytes", () => {
   expect(rows(withVoice(started, "download"))[3]).toMatchObject({ mode: "loading", detail: "Downloading…" });
-  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000))[3]?.detail).toBe("Downloading… 5.3 of 33 MB");
-  expect(rows(withVoice(started, "download", 12_000_000))[3]?.detail).toBe("Downloading… 12 MB");
+  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000))[3]?.detail).toBe("Downloading… 5.1 of 31.7 MB");
+  expect(rows(withVoice(started, "download", 12_000_000))[3]?.detail).toBe("Downloading… 11.4 MB");
   expect(rows(withVoice(started, "downloaded", 33_228_000, 33_228_000))[3]).toMatchObject({
     mode: "loading",
     detail: "Downloaded",
   });
   expect(rows(withVoice(started, "start"))[3]?.detail).toBe("Starting…");
   expect(rows(withVoice(started, "done"))[3]).toMatchObject({ mode: "done", detail: "Ready" });
+  // 1024² bytes is 1 MB (#1270): 1_049_000 bytes is 1.0 MB, as the CLI counts it.
+  expect(megabytes(1024 * 1024)).toBe("1.0");
   expect(megabytes(1_049_000)).toBe("1.0");
-  expect(megabytes(9_960_000)).toBe("10.0");
+  expect(megabytes(9_960_000)).toBe("9.5");
+});
+
+test("the splash and the CLI show the same MB for a file of one size (#1270)", () => {
+  // One function (@beff/aula-core/run), so the splash and the messages of `aula check` agree.
+  expect(megabytes(33_228_000)).toBe(coreMegabytes(33_228_000));
+  const size = MAX_CLIP_BYTES + 5 * 1024 * 1024;
+  const problem = probeMedia({ size, read: () => new Uint8Array() });
+  expect(problem).toBe(`is ${megabytes(size)} MB, and the limit is ${megabytes(MAX_CLIP_BYTES)} MB`);
+  expect(problem).toContain("the limit is 50.0 MB");
 });
 
 test("a download that is longer than its length does not show more than the length", () => {
-  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000))[3]?.detail).toBe("Downloading… 33 of 33 MB");
+  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000))[3]?.detail).toBe(
+    "Downloading… 31.5 of 31.5 MB",
+  );
   expect(progress(withVoice(started, "download", 40_000_000, 33_000_000))).toBeLessThanOrEqual(1);
 });
 

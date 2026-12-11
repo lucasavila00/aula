@@ -92,8 +92,9 @@ const panelName = (panel: Panel): string => (panel === "main" ? "Settings" : MEN
 /** True when `id` is a row of the menu. */
 const isRow = (id: string): id is keyof typeof MENU_ROWS => id in MENU_ROWS;
 
-/** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
-const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
+/** The element `selector` in `root`, of the kind `kind`; a missing element is an error. The one
+ * copy (#1270): `view.ts` uses it too. */
+export const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
   const found = root.querySelector(selector);
   if (!(found instanceof kind)) throw new Error(`the page has no ${selector}`);
   return found;
