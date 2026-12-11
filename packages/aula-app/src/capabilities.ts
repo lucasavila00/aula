@@ -2,8 +2,9 @@
 // replace with plain fakes.
 //
 // Two kinds come from outside the shared app:
-// - `files`, the workspace source, which the entry injects: the `bundle.json` and `media/` of the
-//   site root, as `aula site` writes them and `aula web` serves them (src/site-bundle.ts). The
+// - `files`, the workspace source, which the entry injects: the site bundle (`bundle-<build
+//   id>.json`) and `media/` of the site root, as `aula site` writes them and `aula web` serves
+//   them (src/site-bundle.ts). The
 //   browser never bundles code.
 // - The browser's services (time, sound, the narrator, modules, storage) come from src/services.ts,
 //   from the `platform` (`window`) that the entry gives to `startApp`.
@@ -29,8 +30,8 @@ export interface FilesLike {
   /** The bytes of `path` (a clip of an `embed` or a picture of `m.Image`), or null when there is
    * no such file. */
   bytes(path: string): Promise<Uint8Array | null>;
-  /** The site's title and its videos, from `bundle.json`, so the list shows before the engine
-   * loads; null when `bundle.json` has diagnostics, and the build worker lists them. */
+  /** The site's title and its videos, from the site bundle, so the list shows before the engine
+   * loads; null when the bundle has diagnostics, and the build worker lists them. */
   listing(): Promise<{ title: string; videos: Video[] } | null>;
   /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;

@@ -74,10 +74,30 @@ async function write(root: string, files: Record<string, string>): Promise<void>
   }
 }
 
-/** The workspace of the site in `out`: the `Right` of its `bundle.json`, which a site always has. */
+/** The name of the site bundle of the site in `out`: `bundle-<id>.json`, the one such file at its
+ * root (#1314). */
+async function bundleFile(out: string): Promise<string> {
+  const names = (await fs.readdir(out)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name));
+  const [name] = names;
+  if (name === undefined || names.length !== 1) {
+    throw new Error(`the site in ${out} has no single bundle-<id>.json: ${names.join(", ")}`);
+  }
+  return name;
+}
+
+/** The build id the entry script of the page `html` names: the folder of `assets/<id>/index.js`
+ * (#504), from which the entry script names the site bundle (`bundle-<id>.json`, #1314). */
+function entryId(html: string): string {
+  const src = /<script type="module"[^>]*src="[^"]*assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
+  if (src === undefined) throw new Error("the page has no entry chunk under assets/<id>/");
+  return src;
+}
+
+/** The workspace of the site in `out`: the `Right` of its site bundle, which a site always has. */
 async function bundleJson(out: string): Promise<SiteBundle> {
-  const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out, "bundle.json"), "utf8"));
-  if (json._tag === "Left") throw new Error("the site's bundle.json has diagnostics");
+  const file = await bundleFile(out);
+  const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out, file), "utf8"));
+  if (json._tag === "Left") throw new Error("the site's bundle has diagnostics");
   return json.right;
 }
 
@@ -140,7 +160,7 @@ function builtSeries(): Promise<{ out: string; lines: string[]; ok: boolean }> {
 // It builds the site of examples/series (esbuild and the engine): more than the default 5
 // seconds on a CI runner.
 test(
-  "the site of examples/series: prebuilt bundle.json, no tree/ or tree.json, drafts omitted",
+  "the site of examples/series: prebuilt site bundle, no tree/ or tree.json, drafts omitted",
   { timeout: 60_000 },
   async () => {
     const { out, lines, ok } = await builtSeries();
@@ -165,6 +185,10 @@ test(
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
+    // The site bundle at the build's name (#1314): `bundle-<id>.json`, `<id>` the folder of the
+    // entry chunk the page names, and no bundle at the fixed name.
+    expect(await bundleFile(out)).toBe(`bundle-${entryId(html)}.json`);
+    expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
     expect(lines).toContain(draftSkipMessage("wip"));
     expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 videos, \d+ files, \d+ kB$/));
   },
@@ -290,7 +314,7 @@ test(
     expect(pictures).toEqual([]);
     const slidesHtml = await fs.readFile(path.join(out, "solo", "slides", "index.html"), "utf8");
     expect(slidesHtml).toContain("<title>Solo · Slides</title>");
-    expect(JSON.parse(await fs.readFile(path.join(out, "bundle.json"), "utf8")).right.videos).toEqual([
+    expect((await bundleJson(out)).videos).toEqual([
       { id: "solo", title: "Solo", sections: [], views: ["video", "article", "slides"] },
     ]);
   },
@@ -324,7 +348,7 @@ test(
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
-    expect(JSON.parse(await fs.readFile(path.join(out, "bundle.json"), "utf8")).right.videos).toEqual([
+    expect((await bundleJson(out)).videos).toEqual([
       { id: "solo", title: "Solo", sections: [], views: ["video", "article"] },
     ]);
   },
@@ -334,7 +358,7 @@ test(
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts
 // checks the same site on `aula web`.
 test(
-  "the site of examples: the list page, a page for each video, bundle.json, only the listed media files, and no other file",
+  "the site of examples: the list page, a page for each video, the site bundle, only the listed media files, and no other file",
   { timeout: 60_000 },
   async () => {
     await using outFolder = await temp();
@@ -478,6 +502,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   expect(await site(capabilities(lines), { folder: root, out, base: null })).toBe(true);
   expect(lines).toEqual([draftSkipMessage("wip")]);
   expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
+  expect((await fs.readdir(out)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name))).toEqual([]);
   const kept: string[] = [];
   expect(await site(capabilities(kept), { folder: root, out, base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
@@ -508,6 +533,31 @@ test("a second run replaces the files of the first", async () => {
   expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
   expect(existsSync(path.join(out, "b"))).toBe(false);
+});
+
+// The site bundle at the build's name (#1314): same app build, same name on each run (the id is
+// a hash of the app build's files, vite.ts); a run removes a bundle at the fixed name of an older
+// version and one at another build's name, with the pages of the videos it listed.
+test("the site bundle is named from the entry chunk, the same on each run, and older bundles go", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(root, { "index.ts": emptyProject("a", "A") });
+  await write(out, {
+    "bundle.json": JSON.stringify({ videos: [{ id: "old-one" }] }),
+    "bundle-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-two" }] } }),
+    "old-one/index.html": "old page",
+  });
+  await site(capabilities([]), { folder: root, out, base: null });
+  const html = await fs.readFile(path.join(out, "index.html"), "utf8");
+  expect(await bundleFile(out)).toBe(`bundle-${entryId(html)}.json`);
+  expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
+  expect(existsSync(path.join(out, "bundle-deadbeef.json"))).toBe(false);
+  expect(existsSync(path.join(out, "old-one"))).toBe(false);
+  await using againFolder = await temp();
+  await site(capabilities([]), { folder: root, out: againFolder.path, base: null });
+  expect(await bundleFile(againFolder.path)).toBe(await bundleFile(out));
 });
 
 test("a run removes the weight files and the stems of an older version, and writes none", async () => {
@@ -723,7 +773,7 @@ const kitVideo = (id: string): string =>
   `import { AulaVideo, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
 
 // A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
-test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in bundle.json", async () => {
+test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in the site bundle", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -748,9 +798,9 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
 });
 
 // A video is a series of one (#1072): a root that exports a video and a root that is a series of
-// that one video go through the same code path, so their sites have the same `bundle.json` shape,
+// that one video go through the same code path, so their sites have the same site bundle shape,
 // the same videos and the same media.
-test("a root that exports a video and a root that is a series of that video give the same bundle.json shape and media", async () => {
+test("a root that exports a video and a root that is a series of that video give the same site bundle shape and media", async () => {
   const video = `import { AulaVideo, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
   await using videoRoot = await temp();
@@ -765,7 +815,9 @@ test("a root that exports a video and a root that is a series of that video give
   for (const root of [videoRoot.path, seriesRoot.path]) {
     await using outFolder = await temp();
     expect(await site(capabilities([]), { folder: root, out: outFolder.path, base: null })).toBe(true);
-    const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(outFolder.path, "bundle.json"), "utf8"));
+    const json: SiteBundleJson = JSON.parse(
+      await fs.readFile(path.join(outFolder.path, await bundleFile(outFolder.path)), "utf8"),
+    );
     const files = (await fs.readdir(outFolder.path, { recursive: true }))
       .filter((file) => !file.startsWith("assets") && statSync(path.join(outFolder.path, file)).isFile())
       .map((file) => file.split(path.sep).join("/"))

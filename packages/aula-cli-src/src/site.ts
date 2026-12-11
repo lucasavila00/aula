@@ -1,6 +1,6 @@
 // The files of a site (ADR 04): `siteFiles` makes the map from each path of a site to its bytes.
 // `aula site` writes the map to its output folder; `aula web` serves it (web/server.ts). So the two
-// have the same pages, the same `bundle.json` and the same media files, by construction.
+// have the same pages, the same site bundle and the same media files, by construction.
 //
 // The map:
 // - `index.html` and `assets/`: the web app (packages/aula-web-pages, built into web/site/).
@@ -15,9 +15,13 @@
 //   the view, and an older run's `<video>/article.json` goes with the pages it replaces.
 // - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
 //   the root listing them. Both are pure functions of @beff/aula-video (markdown.ts).
-// - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
-//   site's title, the list of its videos (so the page lists them before the engine loads) and the
-//   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
+// - `bundle-<id>.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`,
+//   the site's title, the list of its videos (so the page lists them before the engine loads) and
+//   the paths of its static media files. In `aula web`, the diagnostics of the code, when it has
+//   any. `<id>` is the app build's id (the folder of its entry chunk, `assets/<id>/index.js`):
+//   the entry script names the bundle from its own folder, so a new `index.js` never reads a
+//   bundle of another build by a fixed name (#1314, as #504), and `index.html` is the only fixed
+//   name that pairs them.
 // - `media/`: only the files that the code imports for its scenes (clips, pictures and fonts:
 //   `import logo from "./logo.svg"`), the inputs of the bundle with an extension of
 //   `ASSET_EXTENSIONS`, never `.ts` sources or other files. Each file has one name (#1072), so
@@ -101,8 +105,9 @@ const PAGE_FOLDER = fileURLToPath(PAGE);
 export { contentType } from "@beff/aula-video";
 
 /** What the command writes in the output folder, and what older versions wrote there (`tree`,
- * `tree.json`, `music/` and the weight files `aula-voice-<hash>.avw`): it removes them before
- * writing the new site. */
+ * `tree.json`, `music/`, the weight files `aula-voice-<hash>.avw` and the site bundle at its
+ * fixed name, `bundle.json`, before #1314): it removes them before writing the new site. A site
+ * bundle at its build name (`bundle-<id>.json`) goes with the loop of `site` over the folder. */
 const WRITTEN = [
   "index.html",
   "isolation.js",
@@ -117,6 +122,23 @@ const WRITTEN = [
 ];
 
 const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
+
+/** The name of a site bundle at the site root: `bundle-<id>.json`, `<id>` the app build's id
+ * (8 hex digits, `buildFolder` of aula-app's vite.ts). */
+const BUNDLE_FILE = /^bundle-[0-9a-f]+\.json$/;
+
+/** The name of the site bundle of a site whose page files are `page` (the built page, as
+ * `pageFiles` lists it): `bundle-<id>.json`, `<id>` from the page's entry chunk
+ * (`assets/<id>/index.js`), the name the entry script makes from its own folder (#1314). */
+function bundleName(page: readonly { file: string }[]): string {
+  const entry = page.find((one) => /^assets\/[^/]+\/index\.js$/.test(one.file));
+  if (entry === undefined) {
+    return fault("the site page has no entry chunk", "run `pnpm --filter aula-web-pages build`");
+  }
+  const id = entry.file.split("/")[1];
+  if (id === undefined || id === "") return fault("the site page has no entry chunk");
+  return `bundle-${id}.json`;
+}
 
 /** `html` with the title `title` and, with a base path, `<base href>`. */
 function setTitle(html: string, title: string, base: string | null): string {
@@ -239,9 +261,9 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<{ fi
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
-/** The files of the site of `folder` (ADR 04): the page, a page for each video, `bundle.json`,
- * the media files and, with `copyAssets`, the hosted files. With diagnostics, the site has only the
- * page and `bundle.json`, which carries them. */
+/** The files of the site of `folder` (ADR 04): the page, a page for each video, the site bundle
+ * (`bundle-<id>.json`), the media files and, with `copyAssets`, the hosted files. With
+ * diagnostics, the site has only the page and the bundle, which carries them. */
 export async function siteFiles(
   capabilities: Capabilities<FsCapability | HostedFilesCapability>,
   folder: string,
@@ -257,9 +279,11 @@ export async function siteFiles(
   // A site with errors has no title: the page shows the errors.
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";
   files.set("index.html", text(pageHtml(built, title, options.base)));
+  // The site bundle at the build's name (#1314): the entry script names it from its folder.
+  const bundleFileName = bundleName(page);
   if (resolved._tag === "Left") {
     const json: SiteBundleJson = resolved;
-    files.set("bundle.json", text(JSON.stringify(json)));
+    files.set(bundleFileName, text(JSON.stringify(json)));
     return files;
   }
   const { projects, bundle, inputs } = resolved.right;
@@ -272,7 +296,7 @@ export async function siteFiles(
     _tag: "Right",
     right: { ...bundle, title, videos: projects.map(listedVideo), media },
   };
-  files.set("bundle.json", text(JSON.stringify(json)));
+  files.set(bundleFileName, text(JSON.stringify(json)));
   for (const project of projects) {
     const description = firstParagraph(project);
     // Each view that its theme leaves on: the same app page at its path.
@@ -314,13 +338,26 @@ export async function siteFiles(
   return files;
 }
 
-/** The names of the videos of the site that an older run wrote in `out` (its `bundle.json`): their
+/** The name of the site bundle that an older run wrote in `out`, or null: its `bundle-<id>.json`
+ * (#1314), or its `bundle.json` from before (#1314), which the run also removes. */
+async function olderBundle(capabilities: Capabilities<FsCapability>, out: string): Promise<string | null> {
+  if (!capabilities.fs.existsSync(out)) return null;
+  if (capabilities.fs.existsSync(path.join(out, "bundle.json"))) return "bundle.json";
+  const entries = await capabilities.fs.readdir(out, { withFileTypes: true });
+  const names = entries
+    .filter((entry) => entry.isFile() && BUNDLE_FILE.test(entry.name))
+    .map((entry) => entry.name)
+    .toSorted();
+  return names[0] ?? null;
+}
+
+/** The names of the videos of the site that an older run wrote in `out` (its site bundle): their
  * pages go before the new run writes its own. An older version wrote the bundle with no `Right`. */
 async function olderVideos(capabilities: Capabilities<FsCapability>, out: string): Promise<string[]> {
-  const file = path.join(out, "bundle.json");
-  if (!capabilities.fs.existsSync(file)) return [];
+  const bundle = await olderBundle(capabilities, out);
+  if (bundle === null) return [];
   const parsed: { videos?: Video[]; right?: { videos?: Video[] } } = JSON.parse(
-    await capabilities.fs.readFile(file, "utf8"),
+    await capabilities.fs.readFile(path.join(out, bundle), "utf8"),
   );
   return (parsed.right?.videos ?? parsed.videos ?? [])
     .map((video) => video.id)
@@ -372,7 +409,7 @@ export async function site(
   const written = await Promise.all([...files].map(async ([file, bytes]) => ({ file, bytes: await bytes() })));
 
   await capabilities.fs.mkdir(out, { recursive: true });
-  // The video pages of an older run: the videos of its `bundle.json`.
+  // The video pages of an older run: the videos of its site bundle.
   for (const name of await olderVideos(capabilities, out)) {
     const older = path.join(out, name);
     await capabilities.fs.rm(path.join(older, "index.md"), { force: true });
@@ -387,7 +424,7 @@ export async function site(
   }
   for (const name of WRITTEN) await capabilities.fs.rm(path.join(out, name), { recursive: true, force: true });
   for (const entry of await capabilities.fs.readdir(out, { withFileTypes: true })) {
-    if (entry.isFile() && WEIGHT_FILE.test(entry.name)) {
+    if (entry.isFile() && (WEIGHT_FILE.test(entry.name) || BUNDLE_FILE.test(entry.name))) {
       await capabilities.fs.rm(path.join(out, entry.name), { force: true });
     }
   }
