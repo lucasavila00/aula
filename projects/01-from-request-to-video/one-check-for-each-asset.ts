@@ -160,18 +160,7 @@ export default AulaChapter({
 
     const waitTiles = m.VGroup(sayTile([-3.9, TY + 0.35]), sayTile([-3.9, TY - 0.3]));
     const waitGate = gate(-1.2);
-    const waitPlugs = m.VGroup(
-      m
-        .RoundedRectangle({ width: 0.34, height: 0.3, cornerRadius: 0.04 })
-        .setStroke(CODE, { width: 0 })
-        .setFill(CODE, { opacity: 1 })
-        .moveTo([-5.6, TY + 0.35]),
-      m
-        .RoundedRectangle({ width: 0.34, height: 0.3, cornerRadius: 0.04 })
-        .setStroke(CODE, { width: 0 })
-        .setFill(CODE, { opacity: 1 })
-        .moveTo([-5.6, TY - 0.3]),
-    );
+    const waitPlugs = m.VGroup(noteTile([-4.7, TY + 0.35], true).group, noteTile([-4.7, TY - 0.3], true).group);
     const faultTile = sayTile([2.6, TY + 0.5]);
     const faultPlug = m
       .RoundedRectangle({ width: 0.34, height: 0.32, cornerRadius: 0.04 })
@@ -226,20 +215,20 @@ export default AulaChapter({
     });
 
     const lookFrame = m
-      .RoundedRectangle({ width: 10.6, height: 2.2, cornerRadius: 0.16 })
+      .RoundedRectangle({ width: 12.2, height: 2.2, cornerRadius: 0.16 })
       .setStroke(GREY, { width: 3 })
-      .moveTo([-0.8, TY + 1.0]);
+      .moveTo([-0.2, TY + 1.0]);
     const lookChain = m.VGroup(
       ...TX.map((x) =>
         m
           .RoundedRectangle({ width: 1.9, height: 1.7, cornerRadius: 0.1 })
           .setStroke(GREY, { width: 2 })
           .setFill(FAINT, { opacity: 0.6 })
-          .moveTo([x - 0.8, TY + 1.0]),
+          .moveTo([x - 0.2, TY + 1.0]),
       ),
     );
     const lookGate = ((): { group: m.Mobject; lamp: m.Mobject } => {
-      const x = 5.3;
+      const x = 6.2;
       const postL = m.Line([x - 0.28, TY - 0.1], [x - 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
       const postR = m.Line([x + 0.28, TY - 0.1], [x + 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
       const bar = m.Line([x - 0.28, TY + 2.1], [x + 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
@@ -415,7 +404,7 @@ export default AulaChapter({
           m.FadeIn(lookChain),
           m.FadeIn(lookGate.group),
         );
-        s.play(m.VGroup(lookFrame, lookChain).animate.shift([1.6, 0]), green(lookGate.lamp));
+        s.play(m.VGroup(lookFrame, lookChain).animate.shift([0.8, 0]), green(lookGate.lamp));
       }),
       say`A colour or font change previews each chapter, and the person listens for the voice and the music in the browser.`,
       show`a blue browser window opens beside the frame and a green block fills in its play bar``40%`((s) => {

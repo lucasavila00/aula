@@ -137,7 +137,7 @@ export default AulaChapter({
     const researchFolder = folder([-4.6, 0.7]);
     const notesFolder = folder([-0.7, -0.5], 2.7, 1.7);
     const flyPages = [0, 1, 2].map((i) => page([-4.6, 0.7]));
-    const slotX = [-2.35, -1.6, -0.85, -0.1];
+    const slotX = [-1.45, -0.9, -0.35, 0.2];
     const emptySlot = m
       .Rectangle({ width: 0.55, height: 0.7 })
       .setStroke(GREY, { width: 2 })
@@ -156,8 +156,8 @@ export default AulaChapter({
     const subjectPage = page([-5.2, 0.8]);
     const folder3 = folder([-2.6, 0.8]);
     const notesFolder3 = folder([1.6, -0.7], 2.9, 1.8);
-    const stacks3 = [-0.15, 0.85, 1.85].map((x) => stack([x, -0.62]));
-    const slot4 = m.Rectangle({ width: 0.55, height: 0.7 }).setStroke(GREY, { width: 2 }).moveTo([2.6, -0.62]);
+    const stacks3 = [0.65, 1.4, 2.15].map((x) => stack([x, -0.62]));
+    const slot4 = m.Rectangle({ width: 0.55, height: 0.7 }).setStroke(GREY, { width: 2 }).moveTo([2.72, -0.62]);
     const chain3Trays = TX.map((x) => tray([x, 0.95], 2.4, 1.9));
     const chain3Pages = m.VGroup(page([TX[0] ?? 0, 1.15]), page([(TX[0] ?? 0) + 0.16, 1.3]));
     const chain3Script = m.VGroup(sayTile([TX[1] ?? 0, 1.25]), sayTile([TX[1] ?? 0, 0.75]));
@@ -187,9 +187,9 @@ export default AulaChapter({
     const recapFirstPages = page([RX[0] ?? 0, 1.1]);
     const recapScript = sayTile([RX[1] ?? 0, 1.1]);
     const recapNotes = noteTile([RX[2] ?? 0, 1.1], false);
-    const recapFolder1 = folder([-6.05, 1.75], 1.35, 0.95);
-    const recapFolder2 = folder([-6.05, 0.55], 1.35, 0.95);
-    const recapBrowser = browserWindow([5.15, -1.55], 3.0, 1.9);
+    const recapFolder1 = folder([-5.8, 1.75], 1.35, 0.95);
+    const recapFolder2 = folder([-5.8, 0.55], 1.35, 0.95);
+    const recapBrowser = browserWindow([4.9, -1.55], 3.0, 1.9);
 
     return [
       paragraph`aula-video-research finds and saves the sources as extract files, and it writes no script.`({

@@ -129,10 +129,10 @@ export default AulaChapter({
       .setStroke(HOST, { width: 2.5 })
       .moveTo([TX[2] ?? 0, TY])
       .scale(1.25, { aboutPoint: [TX[2] ?? 0, TY] });
-    const pieC: m.Point = [(TX[2] ?? 0) + 0.88, TY - 0.9];
-    const pie = m.Circle({ radius: 0.2 }).setStroke(CODE, { width: 2 }).moveTo(pieC);
+    const pieC: m.Point = [(TX[2] ?? 0) + 0.82, TY - 0.92];
+    const pie = m.Circle({ radius: 0.16 }).setStroke(CODE, { width: 2 }).moveTo(pieC);
     const wedge = m
-      .Sector({ radius: 0.2, angle: m.PI / 2 })
+      .Sector({ radius: 0.16, angle: m.PI / 2 })
       .setStroke(CODE, { width: 0 })
       .setFill(CODE, { opacity: 0.85 })
       .moveTo(pieC);

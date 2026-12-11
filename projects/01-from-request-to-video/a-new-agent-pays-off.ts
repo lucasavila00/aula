@@ -9,7 +9,7 @@ const { AUDIO, CODE, FAINT, GREY, INK } = kit.aula;
 /** A dashed context box centred at `center`. */
 function contextBox(center: m.Point, w = 2.7, h = 2.6): m.Mobject {
   return m.DashedVMobject(m.Rectangle({ width: w, height: h }).setStroke(GREY, { width: 2.5 }).moveTo(center), {
-    numDashes: 18,
+    numDashes: 36,
   });
 }
 
@@ -140,7 +140,7 @@ export default AulaChapter({
       .moveTo([0.9, 0.25]);
     const goalArrow = kit.aula.arrow([-3.3, 0.25], [-1.4, 0.25], INK);
     const goalFigure = figure().moveTo([-3.0, -0.75]);
-    const freshTray = m.VGroup(miniTray([1.6, 0.25], 1.9, 1.6), page([1.4, 0.35]), page([1.75, 0.5]));
+    const freshTray = m.VGroup(miniTray([0.2, 0.25], 1.9, 1.6), page([0.0, 0.35]), page([0.35, 0.5]));
 
     return [
       paragraph`no role is fixed, and the work divides by the context that each part needs.`({
@@ -177,7 +177,7 @@ export default AulaChapter({
       }),
       say`A new agent reads the finished asset and the sources, with no making behind it.`,
       show`the fresh figure opens the tray alone, the sources beside it open too``40%`((s) => {
-        s.play(fresh.animate.shift([-1.3, 0]));
+        s.play(workTray.animate.shift([-0.9, 0]), workPages.animate.shift([-0.9, 0]));
       }),
 
       paragraph`chapter pictures fill a context with about ten contact sheets a minute, so one agent holds a chapter or two.`(
@@ -278,7 +278,7 @@ export default AulaChapter({
       }),
       say`The brief gives the goal and the reasons, and the old version stays outside.`,
       show`a goal arrow enters the blank box and a fresh tray grows from it``40%`((s) => {
-        s.play(m.FadeIn(goalFigure), m.GrowArrow(goalArrow));
+        s.play(m.FadeOut(partition), m.FadeIn(goalFigure), m.GrowArrow(goalArrow));
         s.play(m.GrowFromCenter(freshTray));
       }),
     ];

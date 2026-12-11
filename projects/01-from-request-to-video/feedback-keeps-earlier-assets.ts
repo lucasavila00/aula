@@ -174,10 +174,10 @@ export default AulaChapter({
     const tiles = [TY + 0.62, TY + 0.12, TY - 0.38].map((y) => sayTile([-4.2, y]));
     const freshTile = sayTile([-4.2, TY + 1.9]);
     const miniGate = ((): { group: m.Mobject; lamp: m.Mobject } => {
-      const cx = -2.4;
-      const postL = m.Line([cx - 0.22, TY - 0.45], [cx - 0.22, TY + 0.95]).setStroke(GREY, { width: 2.5 });
-      const postR = m.Line([cx + 0.22, TY - 0.45], [cx + 0.22, TY + 0.95]).setStroke(GREY, { width: 2.5 });
-      const barTop = m.Line([cx - 0.22, TY + 0.95], [cx + 0.22, TY + 0.95]).setStroke(GREY, { width: 2.5 });
+      const cx = -4.2;
+      const postL = m.Line([cx - 1.15, TY - 0.45], [cx - 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
+      const postR = m.Line([cx + 1.15, TY - 0.45], [cx + 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
+      const barTop = m.Line([cx - 1.15, TY + 0.95], [cx + 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
       const lamp = m
         .Circle({ radius: 0.09 })
         .setStroke(GREY, { width: 0 })
@@ -188,18 +188,19 @@ export default AulaChapter({
 
     const c4 = chain();
     const lookFrame4 = m
-      .RoundedRectangle({ width: 11.4, height: 3.1, cornerRadius: 0.16 })
+      .RoundedRectangle({ width: 12.6, height: 3.1, cornerRadius: 0.16 })
       .setStroke(GREY, { width: 3 })
       .moveTo([0, TY]);
     const glyphs4 = glyphs();
     const newGlyphs4 = newGlyphs();
 
-    const nb1 = noteBody([-1.8, TY + 0.4]);
-    const nb2 = noteBody([-1.8, TY - 0.35]);
+    const storyTray = tray(TX[2] ?? 0);
+    const nb1 = noteBody([TX[2] ?? 0, TY + 0.4]);
+    const nb2 = noteBody([TX[2] ?? 0, TY - 0.35]);
     const oldPlugs = [plugAt(nb1.socket), plugAt(nb2.socket)];
     const newPlugs = [plugAt([nb1.socket[0] + 1.2, nb1.socket[1]]), plugAt([nb2.socket[0] + 1.2, nb2.socket[1]])];
-    const nb3 = noteBody([-1.8, TY + 0.4]);
-    const nb4 = noteBody([-1.8, TY - 0.35]);
+    const nb3 = noteBody([TX[2] ?? 0, TY + 0.4]);
+    const nb4 = noteBody([TX[2] ?? 0, TY - 0.35]);
     const freshPlugs = [plugAt([nb3.socket[0] + 1.2, nb3.socket[1]]), plugAt([nb4.socket[0] + 1.2, nb4.socket[1]])];
 
     const c6 = chain();
@@ -285,9 +286,10 @@ export default AulaChapter({
         );
         const middle = tiles[1];
         if (middle !== undefined) {
-          s.play(middle.animate.shift([0, -1.1]).setOpacity(0));
+          const slot = middle.getCenter();
+          s.play(m.FadeOut(middle, { shift: m.mul(m.DOWN, 0.7) }));
           s.play(m.FadeIn(freshTile, { runTime: 0.3 }));
-          s.play(freshTile.animate.moveTo(middle.getCenter()));
+          s.play(freshTile.animate.moveTo(slot));
         }
       }),
       say`A small change gets the checks for what it changed, and nothing more.`,
@@ -338,6 +340,7 @@ export default AulaChapter({
           m.FadeOut(c4.pluggedTiles),
           ...c4.plugs.map((p) => m.FadeOut(p)),
           ...glyphs4.map((g) => m.FadeOut(g)),
+          m.FadeIn(storyTray),
           m.LaggedStart(m.FadeIn(nb1.group), m.FadeIn(nb2.group), { lagRatio: 0.3 }),
           m.LaggedStart(...oldPlugs.map((p) => m.FadeIn(p)), { lagRatio: 0.3 }),
         );
@@ -359,6 +362,7 @@ export default AulaChapter({
       say`A wrong script takes the storyboard and the animation with it. The sources stay, and the cost runs high.`,
       show`the script tray empties, and the storyboard and animation trays empty behind it``50%`((s) => {
         s.play(
+          m.FadeOut(storyTray),
           m.FadeOut(nb3.group),
           m.FadeOut(nb4.group),
           ...freshPlugs.map((p) => m.FadeOut(p)),
