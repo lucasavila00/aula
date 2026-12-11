@@ -70,20 +70,57 @@ const frames = (page: Page): Promise<void> =>
       }),
   );
 
+/** The distinct colors of the pixels of a capture (the picture is decoded by the browser, as in
+ * routes.spec.ts). */
+async function colors(page: Page, shot: Buffer): Promise<number> {
+  return page.evaluate(async (base64) => {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.addEventListener("load", () => resolve(true), { once: true });
+      img.addEventListener("error", () => reject(new Error("the screenshot did not decode")), { once: true });
+      img.src = `data:image/png;base64,${base64}`;
+    });
+    const copy = document.createElement("canvas");
+    copy.width = img.naturalWidth;
+    copy.height = img.naturalHeight;
+    const context = copy.getContext("2d");
+    if (!context) return -1;
+    context.drawImage(img, 0, 0);
+    const data = context.getImageData(0, 0, copy.width, copy.height).data;
+    const seen = new Set<number>();
+    for (let i = 0; i < data.length; i += 4) {
+      seen.add(((data[i] ?? 0) << 24) | ((data[i + 1] ?? 0) << 16) | ((data[i + 2] ?? 0) << 8) | (data[i + 3] ?? 0));
+    }
+    return seen.size;
+  }, shot.toString("base64"));
+}
+
 /** The picture of `stage` as the browser presents it: captures until two in a row are the same
- * bytes. Each capture is what presents the worker's last paint (the hidden-player test below),
- * and how many stale captures come first is not a fixed count: measured locally one blank
- * capture (9,660 bytes) then the full picture (57,521 bytes) with the paint count unchanged
- * in between, and CI has seen the third capture still differ from the fourth. Two equal
- * captures in a row are the presentation itself, so the loop stops on that condition alone;
- * the limit that the config sets on every test is the only guard against a picture that
- * never settles. */
-async function presented(stage: Locator): Promise<Buffer> {
+ * bytes, and that picture is not the blank surface. Each capture is what presents the worker's
+ * last paint (the hidden-player test below), and how many stale captures come first is not a
+ * fixed count. The blank surface is itself stable — measured in Firefox, the only captures are
+ * the blank surface (9,660 bytes, 483 colors) and the presented picture (57,521 bytes, 5,308
+ * colors), and under contention (one core, a spinner) the surface stayed blank for two captures
+ * in a row at either step of that test, paint count unchanged — so a repeated pair alone can be
+ * the blank surface presented twice, which the color count rejects: 1,500 sits between 483 and
+ * 5,308, more than three times each. The loop stops on its condition alone; the limit that the
+ * config sets on every test is the only guard against a picture that never presents. */
+async function presented(page: Page, stage: Locator): Promise<Buffer> {
   let previous = await stage.screenshot();
   for (;;) {
     const next = await stage.screenshot();
-    if (next.equals(previous)) return next;
+    if (next.equals(previous) && (await colors(page, next)) > 1_500) return next;
     previous = next;
+  }
+}
+
+/** Captures of `stage` until one is byte for byte `expected`: the picture shown again after the
+ * player hid, known from before it hid. A blank surface can repeat itself, but it is not that
+ * picture, so this loop cannot stop on it. */
+async function untilEquals(stage: Locator, expected: Buffer): Promise<Buffer> {
+  for (;;) {
+    const next = await stage.screenshot();
+    if (next.equals(expected)) return next;
   }
 }
 
@@ -191,11 +228,12 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   // (measured blank, then the full picture, with no paint in between), and a capture is what
   // presents it — extra frames of the page do not; Chromium and WebKit present it by the
   // first capture already. So the picture is taken by presented(): captures until two in a
-  // row are the same bytes, however many that takes under load, instead of a fixed count of
-  // presenting captures that CI load has already exceeded.
+  // row are the same bytes and are not the blank surface (itself stable under contention),
+  // however many that takes under load, instead of a fixed count of presenting captures
+  // that CI load has already exceeded.
   await settled(page);
   await frames(page);
-  const small = await presented(stage);
+  const small = await presented(page, stage);
   await page.setViewportSize({ width: 1280, height: 720 });
   await frames(page);
   const textures = await page.locator(".stage > canvas.frame").getAttribute("data-textures");
@@ -214,8 +252,9 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   await expect(main.locator("> .player")).toBeVisible();
   await settled(page);
   await frames(page);
-  // As above: captures until the presented picture stands two captures in a row, then assert
-  // it is byte for byte the picture taken before the player hid.
-  expect((await presented(stage)).equals(small)).toBe(true);
+  // As above: captures until one is byte for byte the picture taken before the player hid,
+  // then assert that equality. The picture is known here, so no stable pair is needed — and
+  // none is trusted: the blank surface repeats itself under contention, but it is not `small`.
+  expect((await untilEquals(stage, small)).equals(small)).toBe(true);
   await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-textures", textures ?? "");
 });

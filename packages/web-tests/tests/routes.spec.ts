@@ -210,7 +210,10 @@ const settled = async (page: Page, id: string): Promise<void> => {
 
 const slides = (page: Page) => page.locator("section.slides");
 
-test("the slides of a video: a cold link to a paragraph lands settled on it, its text the name of the canvas, with the count and no player control", async ({
+/** The centre line of a box. */
+const centreOf = (box: { y: number; height: number }): number => box.y + box.height / 2;
+
+test("the slides of a video: a cold link to a paragraph lands settled on it, its text the name of the canvas, with progress dots and no player control", async ({
   page,
 }) => {
   await page.goto("start-here/slides/#c1p1");
@@ -221,11 +224,33 @@ test("the slides of a video: a cold link to a paragraph lands settled on it, its
   await expect(canvas).toHaveAttribute("aria-label", "A dot appears.");
   await expect(canvas).toHaveAttribute("aria-describedby", "slide-alt");
   await expect(slides(page).locator("#slide-alt")).toHaveText("a gold dot fades in at the centre");
-  await expect(slides(page).locator(".count")).toHaveText("3 / 3");
+  // No count and no "Play this paragraph in the video" link: the dots show the place.
+  await expect(slides(page).locator(".count")).toHaveCount(0);
+  await expect(slides(page).getByText(/Play this paragraph in the video|Play this chapter in the video/)).toHaveCount(
+    0,
+  );
+  // One dot for each slide, grouped by chapter; each dot is named for its slide. This is the
+  // last slide, so the dots before it are "before" and its own dot is "current".
+  const dots = slides(page).locator(".slide-dot");
+  await expect(dots).toHaveCount(3);
+  await expect(slides(page).locator(".slide-dots-group")).toHaveCount(2);
+  await expect(slides(page).locator(".slide-dots-group").nth(0)).toHaveAttribute("data-chapter", "0");
+  await expect(slides(page).locator(".slide-dots-group").nth(1)).toHaveAttribute("data-chapter", "1");
+  await expect(dots.nth(0)).toHaveAttribute("data-slide", "c0");
+  await expect(dots.nth(0)).toHaveAttribute("data-state", "before");
+  await expect(dots.nth(1)).toHaveAttribute("data-slide", "c1");
+  await expect(dots.nth(1)).toHaveAttribute("data-state", "before");
+  await expect(dots.nth(2)).toHaveAttribute("data-slide", "c1p1");
+  await expect(dots.nth(2)).toHaveAttribute("data-state", "current");
+  await expect(dots.nth(2)).toHaveAttribute("aria-current", "true");
+  await expect(slides(page).getByRole("button", { name: "A dot appears.", exact: true })).toHaveAttribute(
+    "data-state",
+    "current",
+  );
   // The player is hidden and paused; none of its controls show. The carousel's own do.
   await expect(page.locator("main > .player")).toBeHidden();
   await expect(slides(page).getByRole("button", { name: "Play" })).toHaveCount(0);
-  await expect(slides(page).getByRole("button", { name: "Previous" })).toBeVisible();
+  await expect(slides(page).getByRole("button", { name: "Previous slide" })).toBeVisible();
   // The text is in the painted frame, in its own band (#1311): bright ink pixels in the
   // canvas's bottom third, where the slide's text sits on the solid band — and none above
   // it, over the picture (the gold dot is at the centre, in the top part).
@@ -292,7 +317,7 @@ test("the slides of a video: a cold link to a paragraph lands settled on it, its
   expect(bright.above).toBe(0);
 });
 
-test("the slides: Previous, the keys and Home move between slides by replace (Back leaves the slides), and the play link opens the player paused", async ({
+test("the slides: Previous, the keys, Home and the progress dots move between slides by replace (Back leaves the slides)", async ({
   page,
 }) => {
   await page.goto("start-here/");
@@ -300,7 +325,7 @@ test("the slides: Previous, the keys and Home move between slides by replace (Ba
   await views(page).getByRole("link", { name: "Slides" }).click();
   await settled(page, "c0");
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/`);
-  await slides(page).locator(".next").click();
+  await slides(page).getByRole("button", { name: "Next slide" }).click();
   await settled(page, "c1");
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1");
   // The keys work with the focus out of a control.
@@ -315,15 +340,19 @@ test("the slides: Previous, the keys and Home move between slides by replace (Ba
   await settled(page, "c0");
   await page.keyboard.press("End");
   await settled(page, "c1p1");
-  // The play link opens the player at this paragraph, paused: no playback starts.
-  await slides(page).getByRole("link", { name: "Play this paragraph in the video" }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "#c1p1");
-  await expect(page.locator("main > .player")).toBeVisible();
-  await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
-  // Back returns to the slides (the view link pushed), and Back again leaves them: the
-  // slide moves between them replaced the fragment, adding no entry of their own.
-  await page.goBack();
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/`);
+  // A click on a dot goes to its slide, by replace like the keys and Next. On this last
+  // slide the round next control is the link to the next video's slides, not a Next button.
+  await expect(slides(page).getByRole("button", { name: "Next slide" })).toHaveCount(0);
+  await expect(slides(page).locator(".next-video")).toBeVisible();
+  await slides(page).getByRole("button", { name: "A dot appears", exact: true }).click();
+  await settled(page, "c1");
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1");
+  await expect(slides(page).getByRole("button", { name: "Next slide" })).toBeVisible();
+  await slides(page).getByRole("button", { name: "A dot appears.", exact: true }).click();
+  await settled(page, "c1p1");
+  await expect(page).toHaveURL((url) => url.hash === "#c1p1");
+  // Back leaves the slides: the view link pushed one entry, and every slide move between
+  // them (Next, the keys, the dots) replaced the fragment, adding no entry of their own.
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
 });
@@ -334,10 +363,18 @@ test("the slides on a phone: a swipe moves between slides, the buttons are 44 px
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("start-here/slides/#c1p1");
   await settled(page, "c1p1");
-  for (const control of [".previous", ".next, .next-video"]) {
+  for (const control of [".previous-slide", ".next-slide, .next-video"]) {
     const box = await slides(page).locator(control).boundingBox();
     expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   }
+  // On a phone only the current chapter's dots show (chapter 1: its card and its one
+  // paragraph), flanked by the previous chapter's number on the left. There is no chapter
+  // after this one, so no number shows on the right.
+  await expect(slides(page).locator(".slide-dot:visible")).toHaveCount(2);
+  await expect(slides(page).locator(".slide-dot[data-slide='c0']")).toBeHidden();
+  await expect(slides(page).locator(".slide-chapter-before")).toBeVisible();
+  await expect(slides(page).locator(".slide-chapter-before")).toHaveText("0");
+  await expect(slides(page).locator(".slide-chapter-after")).toHaveCount(0);
   // A swipe right on the canvas goes to the previous slide.
   await slides(page)
     .locator(".slides-frame")
@@ -356,4 +393,62 @@ test("the slides on a phone: a swipe moves between slides, the buttons are 44 px
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(fits).toBe(true);
   await expect(slides(page).locator("canvas")).toBeVisible();
+});
+
+test("the slides controls are one row under the frame at the wide, medium and phone widths, and Next is never in the side column", async ({
+  page,
+}) => {
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto("start-here/slides/#c1");
+    await settled(page, "c1");
+    const frame = await slides(page).locator(".slides-frame").boundingBox();
+    const controls = await slides(page).locator(".slides-controls").boundingBox();
+    const previous = await slides(page).getByRole("button", { name: "Previous slide" }).boundingBox();
+    const dots = await slides(page).locator(".slide-dots").boundingBox();
+    const nextControl = await slides(page).locator(".next-slide").boundingBox();
+    expect(frame).not.toBeNull();
+    expect(previous).not.toBeNull();
+    expect(dots).not.toBeNull();
+    expect(nextControl).not.toBeNull();
+    if (!frame || !previous || !dots || !nextControl || !controls) throw new Error("a slide control has no box");
+    // One row: Previous, the dots and Next share a centre line, in that order, and the row
+    // is under the frame, as wide as the frame.
+    expect(Math.abs(centreOf(previous) - centreOf(nextControl))).toBeLessThanOrEqual(1);
+    expect(Math.abs(centreOf(dots) - centreOf(nextControl))).toBeLessThanOrEqual(1);
+    expect(previous.x).toBeLessThan(dots.x);
+    expect(dots.x + dots.width).toBeLessThanOrEqual(nextControl.x + 1);
+    expect(controls.y).toBeGreaterThanOrEqual(frame.y + frame.height - 1);
+    expect(Math.abs(controls.x - frame.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(controls.width - frame.width)).toBeLessThanOrEqual(2);
+    // Next ends at the frame's right edge: it is under the frame, not in the side column
+    // (in the wide layout the side column is the 360 px at the right of the viewport).
+    expect(Math.abs(nextControl.x + nextControl.width - (frame.x + frame.width))).toBeLessThanOrEqual(2);
+    if (size.width >= 1100) {
+      expect(nextControl.x + nextControl.width).toBeLessThanOrEqual(size.width - 360 + 2);
+    }
+    // The dots after the current slide are grey and the one before is in the accent: the
+    // current dot is the larger mark. (Computed colours, not pixels of the canvas.)
+    const colours = await page.evaluate(
+      (ids) => {
+        const marks: Record<string, { color: string; width: number } | null> = {};
+        for (const slide of ids) {
+          const dot = document.querySelector(`.slide-dot[data-slide="${slide}"] > span`);
+          marks[slide] =
+            dot instanceof HTMLElement
+              ? { color: getComputedStyle(dot).backgroundColor, width: dot.getBoundingClientRect().width }
+              : null;
+        }
+        return marks;
+      },
+      ["c0", "c1", "c1p1"],
+    );
+    expect(colours["c0"]?.color).toBe(colours["c1"]?.color);
+    expect(colours["c1p1"]?.color).not.toBe(colours["c1"]?.color);
+    expect(colours["c1"]?.width ?? 0).toBeGreaterThan(colours["c0"]?.width ?? 0);
+  }
 });

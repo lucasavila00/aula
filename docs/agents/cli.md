@@ -31,7 +31,7 @@ Each command reads the video's modules. A result goes to the path that the comma
 | --- | --- |
 | [`aula check <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
 | [`aula timeline <folder> [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
-| [`aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--voice <voice>]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
+| [`aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--voice <voice>] [--no-guides]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
 | [`aula export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
 | [`aula web <folder> [--port <port>] [--host <host>] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. After each change of the files, it prints one line for each fact that it saw: a video added or removed, a new order or new titles in the list, the changed files of each video, and each changed file that no video folder holds. |
 | [`aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
@@ -112,7 +112,11 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 | `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
 | `motion/sheet-00.png` | Contact sheets (4 × 4) of these frames. |
 
-Each still and each motion still shows the edge of the [safe area](./chapters.md#safe-area) as a thin blue dashed line. Keep the content inside it. The guide is only in the pictures of `preview`: `export` and `aula web` do not draw it.
+Each still and each motion still shows the edge of the [safe area](./chapters.md#safe-area) as a thin blue dashed line. Keep the content inside it. The guide is only in the pictures of `preview`: `export` and `aula web` do not draw it. With `--no-guides`, `preview` leaves the guide out, and each still is the frame as the player and the export show it, for example to show a still to a person.
+
+```bash
+pnpm aula preview examples/first-video out --no-guides
+```
 
 A reviewer opens the contact sheets of the chapter folders, then runs `timeline` on the chapter. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
 

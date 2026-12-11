@@ -11,8 +11,9 @@
 // as the video cuts to a card. The browser only holds the canvas and the navigation: it
 // sends the target slide to the engine, and the fragment follows the slide by replace (no
 // history entry), so Back leaves the slides. The player hides and pauses here, and `main`
-// has `data-view="slides"`. The controls are the carousel's own — Previous/Next, the
-// Left/Right/Home/End keys, swipe and the count — never the player's.
+// has `data-view="slides"`. The controls are the carousel's own — Previous/Next and the
+// progress dots, grouped by chapter, on one row under the frame, the Left/Right/Home/End
+// keys and swipe — never the player's.
 
 import { Link, useParams, useRouter, useRouterState } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
@@ -235,12 +236,23 @@ export function Slides() {
     (videos ?? []).findIndex((one) => one.id === video),
   );
   const embed = current.paragraph === null ? false : (here?.embeds[current.paragraph] ?? false);
-  const playLabel =
-    current.paragraph === null
-      ? current.chapter === 0
-        ? "Play in the video"
-        : "Play this chapter in the video"
-      : "Play this paragraph in the video";
+  /** The name of a slide for assistive tools: its chapter title, or its paragraph text. */
+  const nameOf = (slide: SlideRef): string =>
+    slide.paragraph === null
+      ? (chapters[slide.chapter]?.title ?? title)
+      : (paragraphs[slide.chapter]?.[slide.paragraph] ?? "");
+  // The dots, grouped by chapter in slide order.
+  const groups: { chapter: number; items: { slide: SlideRef; position: number }[] }[] = [];
+  slides.forEach((slide, position) => {
+    const group = groups.find((one) => one.chapter === slide.chapter);
+    if (group) group.items.push({ slide, position });
+    else groups.push({ chapter: slide.chapter, items: [{ slide, position }] });
+  });
+  // On a phone only the current chapter's dots show, flanked by the numbers of the chapter
+  // before and the chapter after it (app.css).
+  const groupChapters = groups.map((group) => group.chapter);
+  const beforeChapter = groupChapters.filter((chapter) => chapter < current.chapter).at(-1) ?? null;
+  const afterChapter = groupChapters.find((chapter) => chapter > current.chapter) ?? null;
   return (
     <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
       <section
@@ -279,51 +291,77 @@ export function Slides() {
             This paragraph has a clip in the video. The clip is not in the slides.
           </p>
         ) : null}
-        <div className="mt-aula-3 flex items-center gap-aula-2">
+        <div className="slides-controls mt-aula-3 flex items-center gap-aula-2">
           <button
             type="button"
-            className="previous min-h-control min-w-control cursor-pointer rounded-m border border-page-line px-aula-3 text-row font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
+            className="previous-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
             disabled={index === 0}
+            aria-label="Previous slide"
             onClick={() => {
               go(index - 1);
             }}
           >
-            Previous
+            ‹
           </button>
-          <output className="count flex-1 text-center text-row text-page-fg-2 tabular-nums" aria-live="polite">
-            {`${String(index + 1)} / ${String(slides.length)}`}
-          </output>
+          <div
+            className="slide-dots flex min-w-0 flex-1 items-center justify-center gap-aula-2"
+            data-current-chapter={current.chapter}
+          >
+            {beforeChapter === null ? null : (
+              <span className="slide-chapter-before shrink-0 text-row text-page-fg-2">{beforeChapter}</span>
+            )}
+            {groups.map((group) => (
+              <span
+                key={group.chapter}
+                className="slide-dots-group"
+                data-chapter={group.chapter}
+                data-current-group={group.chapter === current.chapter}
+              >
+                {group.items.map(({ slide, position }) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    className="slide-dot"
+                    data-slide={slide.id}
+                    data-state={position < index ? "before" : position === index ? "current" : "after"}
+                    aria-label={nameOf(slide)}
+                    aria-current={position === index ? true : undefined}
+                    onClick={() => {
+                      go(position);
+                    }}
+                  >
+                    <span aria-hidden="true" />
+                  </button>
+                ))}
+              </span>
+            ))}
+            {afterChapter === null ? null : (
+              <span className="slide-chapter-after shrink-0 text-row text-page-fg-2">{afterChapter}</span>
+            )}
+          </div>
           {index === slides.length - 1 && next !== null ? (
             <Link
               to="/$video/slides/"
               params={{ video: next.video.id }}
-              className="next-video flex min-h-control min-w-control items-center rounded-m border border-page-line px-aula-3 text-row font-semibold text-page-fg no-underline hover:bg-page-hover"
+              aria-label={next.label}
+              className="next-video flex h-control w-control shrink-0 items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg no-underline hover:bg-page-hover"
             >
-              {next.label}
+              ›
             </Link>
           ) : (
             <button
               type="button"
-              className="next min-h-control min-w-control cursor-pointer rounded-m border border-page-line px-aula-3 text-row font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
+              className="next-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
               disabled={index === slides.length - 1}
+              aria-label="Next slide"
               onClick={() => {
                 go(index + 1);
               }}
             >
-              Next
+              ›
             </button>
           )}
         </div>
-        <p className="mt-aula-2">
-          <Link
-            to="/$video/"
-            params={{ video }}
-            hash={current.id}
-            className="play-paragraph text-row font-semibold text-accent underline hover:bg-accent-soft"
-          >
-            {playLabel}
-          </Link>
-        </p>
       </section>
     </div>
   );

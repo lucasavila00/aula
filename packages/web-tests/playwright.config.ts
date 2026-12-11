@@ -11,12 +11,16 @@ const offline = 8769;
 // The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula web` and `aula site`
 // serve the same files (ADR 04): shared.spec.ts runs on `aula web` (the node group); the files of
 // the site are checked by site.test.ts of aula-cli-src and isolation.spec.ts plays its videos.
-// - "node": `aula web examples`. shared.spec.ts, and what only `aula web` does: the live edits and
-//   the files of its asset cache (node.spec.ts: the page narrates with the real aula-voice worker,
-//   with the weight file from the server; voices.spec.ts and settings-menu.spec.ts; pool.spec.ts;
+// - "node": `aula web examples`. shared.spec.ts, and what only `aula web` does: the files of its
+//   asset cache (node.spec.ts: the page narrates with the real aula-voice worker, with the weight
+//   file from the server; voices.spec.ts and settings-menu.spec.ts; pool.spec.ts;
 //   responsive.spec.ts: the layout of the page on a phone, a tablet and a desktop).
 //   The HTTP answers of `aula web` (its routes, headers and files) need no browser: web.test.ts of
 //   aula-cli-src checks them.
+// - "edit": the same server as "node" (`aula web examples`, its port), after the node project of
+//   its browser. Its tests (edit.spec.ts) write broken chapter and kit files into examples/ while
+//   that server serves them (#1304), so nothing may read it while a file is broken. The other
+//   groups read built sites, not those files, so they can run next to it.
 // - "pages": the site of projects/, as the public website has it. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`.
@@ -59,6 +63,7 @@ const GROUPS = [
       "responsive.spec.ts",
     ],
   },
+  { name: "edit", port: node, afterNode: true, testMatch: ["edit.spec.ts"] },
   {
     name: "pages",
     port: pages,
@@ -110,8 +115,9 @@ export default defineConfig({
   // `page.route`, and loads the page again one time. Only isolation.spec.ts allows it.
   use: { trace: "retain-on-failure", serviceWorkers: "block" },
   projects: Object.entries(BROWSERS).flatMap(([browser, device]) =>
-    GROUPS.map(({ name, port, path = "/", testMatch }) => ({
+    GROUPS.map(({ name, port, path = "/", testMatch, afterNode }) => ({
       name: `${name}-${browser}`,
+      ...(afterNode ? { dependencies: [`node-${browser}`] } : {}),
       testMatch,
       use: { ...device, baseURL: `http://127.0.0.1:${String(port)}${path}` },
     })),

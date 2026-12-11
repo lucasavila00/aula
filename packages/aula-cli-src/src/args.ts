@@ -48,6 +48,9 @@ export const OPTIONS = {
     about:
       "put the voice files and the music stems that the videos use in the site, so it needs no host of aula (default: the page loads them from aula's hosts)",
   },
+  "--no-guides": {
+    about: "leave out the dashed guide of the safe area from the stills (default: draw it)",
+  },
 } as const satisfies Readonly<Record<`--${string}`, Option>>;
 
 /** The name of an option. */
@@ -101,7 +104,7 @@ export const COMMANDS = {
   },
   preview: {
     arguments: [FOLDER, { name: "<out>", about: "the folder of the pictures" }, CHAPTER_LINE],
-    options: ["--video", "--include-drafts", "--voice"],
+    options: ["--video", "--include-drafts", "--voice", "--no-guides"],
     summary: "The pictures: PNG stills of each move, motion stills and contact sheets.",
     description: `The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints the errors that stop it or the paths of the sheets, then the count line (run timeline to see the findings). ${ONE_VIDEO}`,
   },
