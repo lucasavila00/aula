@@ -20,9 +20,7 @@ export default AulaChapter({
       }),
       paragraph(),
       say`GB is Great Britain. Pronounce comes first, and here the file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
-      show`the box and the word fade out``25%`((s) => {
-        s.play(m.FadeOut(label), m.FadeOut(box));
-      }),
+      show`the box and the word stay``25%`(() => {}),
     ];
   },
 });

@@ -12,6 +12,8 @@ import { mountPages } from "../pages/mount.tsx";
 import { appRouter, type SiteRouter, siteRouter } from "../pages/router.ts";
 import type { SettingStore } from "../settings.ts";
 import type { Outside } from "../ui/edge.ts";
+import type { ToSlide } from "../render/protocol.ts";
+import { videoSlides } from "../slides.ts";
 import { articleStills } from "../stills.ts";
 import { Page } from "../view.ts";
 
@@ -50,6 +52,9 @@ export interface TestPage {
   settled(): number;
   /** The chapters whose stills the article asked for, as `<video>/<chapter>`. */
   stilled: string[];
+  /** The chapters whose slides the slides page asked for, as `<video>/<chapter>`, and the
+   * slide frames it painted, in order. */
+  slid: { asked: string[]; shown: Extract<ToSlide, { kind: "show" }>[] };
 }
 
 /** The site root of the tests. */
@@ -84,15 +89,36 @@ export async function openPage(path: string, loaded: Record<string, LoadedText> 
     url: () => Promise.resolve(`still:${String((painted.count += 1))}`),
     drop: () => undefined,
   });
+  const slid: TestPage["slid"] = { asked: [], shown: [] };
+  const slides = videoSlides({
+    ask: (name, chapter) => {
+      slid.asked.push(`${name}/${String(chapter)}`);
+      const paragraphs = loaded[name]?.paragraphs[chapter] ?? [];
+      return Promise.resolve({
+        scene: new Uint8Array(new ArrayBuffer(0)),
+        cardFrame: 0,
+        frames: paragraphs.map((_, p) => p),
+        windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
+        alts: paragraphs.map((_, p) => `notes of ${String(chapter)}.${String(p)}`),
+        embeds: paragraphs.map(() => false),
+        texts: paragraphs.map(() => null),
+      });
+    },
+    paint: (message) => {
+      if (message.kind === "show") slid.shown.push(message);
+      return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });
+    },
+  });
   const shell = page.shell({
     settled: () => {
       settled.count += 1;
     },
     changed: () => undefined,
     stills,
+    slides,
   });
   const root = flushSync(() => mountPages(document, shell, router));
-  return { page, router, root, settled: () => settled.count, stilled };
+  return { page, router, root, settled: () => settled.count, stilled, slid };
 }
 
 /** Runs `change` (a call of the island, or an event of the viewer), and shows its result in the

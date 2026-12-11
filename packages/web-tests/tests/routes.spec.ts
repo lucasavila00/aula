@@ -190,8 +190,133 @@ test("a link into the article shows the text of that paragraph first on load, it
   expect(pixels.centre).toBeGreaterThan(0);
 });
 
-test("a video whose theme turns the article off has no switch", async ({ page }) => {
+test("a video whose theme turns the article off has a switch with Video and Slides, and no Article", async ({
+  page,
+}) => {
   await page.goto("next-steps/");
   await expect(page.locator(".video-title")).toHaveText("2. Next Steps", { timeout: 60_000 });
-  await expect(views(page)).toHaveCount(0);
+  await expect(views(page).getByRole("link", { name: "Video" })).toBeVisible();
+  await expect(views(page).getByRole("link", { name: "Slides" })).toBeVisible();
+  await expect(views(page).getByRole("link", { name: "Article" })).toHaveCount(0);
+});
+
+/** Waits until the slide `id` is settled (painted live on the canvas). */
+const settled = async (page: Page, id: string): Promise<void> => {
+  await page.waitForFunction(
+    (want) => document.querySelector("section.slides")?.getAttribute("data-settled") === want,
+    id,
+  );
+};
+
+const slides = (page: Page) => page.locator("section.slides");
+
+test("the slides of a video: a cold link to a paragraph lands settled on it, its text the name of the canvas, with the count and no player control", async ({
+  page,
+}) => {
+  await page.goto("start-here/slides/#c1p1");
+  await settled(page, "c1p1");
+  await expect(page).toHaveTitle("Start Here · Slides");
+  await expect(slides(page)).toHaveAttribute("data-slide", "c1p1");
+  const canvas = slides(page).locator("canvas");
+  await expect(canvas).toHaveAttribute("aria-label", "A dot appears.");
+  await expect(canvas).toHaveAttribute("aria-describedby", "slide-alt");
+  await expect(slides(page).locator("#slide-alt")).toHaveText("a gold dot fades in at the centre");
+  await expect(slides(page).locator(".count")).toHaveText("3 / 3");
+  // The player is hidden and paused; none of its controls show. The carousel's own do.
+  await expect(page.locator("main > .player")).toBeHidden();
+  await expect(slides(page).getByRole("button", { name: "Play" })).toHaveCount(0);
+  await expect(slides(page).getByRole("button", { name: "Previous" })).toBeVisible();
+  // The text is in the painted frame: bright ink pixels in the canvas's bottom band, where
+  // the slide's text sits (the gold dot is at the centre).
+  const shot = await canvas.screenshot();
+  const bright = await page.evaluate(async (base64) => {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.addEventListener("load", () => resolve(true), { once: true });
+      img.addEventListener("error", () => reject(new Error("the screenshot did not decode")), { once: true });
+      img.src = `data:image/png;base64,${base64}`;
+    });
+    const copy = document.createElement("canvas");
+    copy.width = img.naturalWidth;
+    copy.height = img.naturalHeight;
+    const context = copy.getContext("2d");
+    if (!context) return -1;
+    context.drawImage(img, 0, 0);
+    const data = context.getImageData(0, 0, copy.width, copy.height).data;
+    let count = 0;
+    for (let y = Math.floor((copy.height * 4) / 5); y < copy.height; y++) {
+      for (let x = 0; x < copy.width; x++) {
+        const at = (y * copy.width + x) * 4;
+        if ((data[at] ?? 0) > 200 && (data[at + 1] ?? 0) > 200 && (data[at + 2] ?? 0) > 200) count += 1;
+      }
+    }
+    return count;
+  }, shot.toString("base64"));
+  expect(bright).toBeGreaterThan(0);
+});
+
+test("the slides: Previous, the keys and Home move between slides by replace (Back leaves the slides), and the play link opens the player paused", async ({
+  page,
+}) => {
+  await page.goto("start-here/");
+  await expect(page.locator("main > .player")).toBeVisible();
+  await views(page).getByRole("link", { name: "Slides" }).click();
+  await settled(page, "c0");
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/`);
+  await slides(page).locator(".next").click();
+  await settled(page, "c1");
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1");
+  // The keys work with the focus out of a control.
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  });
+  await page.keyboard.press("ArrowRight");
+  await settled(page, "c1p1");
+  await expect(page).toHaveURL((url) => url.hash === "#c1p1");
+  await page.keyboard.press("Home");
+  await settled(page, "c0");
+  await page.keyboard.press("End");
+  await settled(page, "c1p1");
+  // The play link opens the player at this paragraph, paused: no playback starts.
+  await slides(page).getByRole("link", { name: "Play this paragraph in the video" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "#c1p1");
+  await expect(page.locator("main > .player")).toBeVisible();
+  await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
+  // Back returns to the slides (the view link pushed), and Back again leaves them: the
+  // slide moves between them replaced the fragment, adding no entry of their own.
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/`);
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
+});
+
+test("the slides on a phone: a swipe moves between slides, the buttons are 44 px, and at 360 px the canvas fits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("start-here/slides/#c1p1");
+  await settled(page, "c1p1");
+  for (const control of [".previous", ".next, .next-video"]) {
+    const box = await slides(page).locator(control).boundingBox();
+    expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  }
+  // A swipe right on the canvas goes to the previous slide.
+  await slides(page)
+    .locator(".slides-frame")
+    .evaluate((element) => {
+      const at = (type: string, x: number): void => {
+        element.dispatchEvent(
+          new PointerEvent(type, { pointerType: "touch", bubbles: true, clientX: x, clientY: 100 }),
+        );
+      };
+      at("pointerdown", 120);
+      at("pointerup", 320);
+    });
+  await settled(page, "c1");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await settled(page, "c1");
+  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(fits).toBe(true);
+  await expect(slides(page).locator("canvas")).toBeVisible();
 });

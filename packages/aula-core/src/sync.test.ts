@@ -19,6 +19,8 @@ const theme: m.ThemePart = {
     dockedSize: 24,
     numberSize: 16,
   },
+  // These chapters are drawn for their timing, not as videos: several end with no picture.
+  page: { slides: false },
 };
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */

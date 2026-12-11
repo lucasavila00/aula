@@ -5,13 +5,16 @@ import { chapterLabel, markdownHref, nextOf, titleOf, viewHref, viewsOf, viewTit
 test("the URL of each view of a video, from the site root", () => {
   expect(viewHref("start-here", "video")).toBe("start-here/");
   expect(viewHref("start-here", "article")).toBe("start-here/article/");
+  expect(viewHref("start-here", "slides")).toBe("start-here/slides/");
   expect(viewHref("next steps", "video")).toBe("next%20steps/");
 });
 
-test("the views of a video: the player, and the article unless its theme turns it off", () => {
+test("the views of a video: the player, and the article and the slides unless its theme turns them off (#1262)", () => {
   const accent = { light: "#0B57D0", dark: "#8AB4F8" };
-  expect(viewsOf({ accent, article: true })).toEqual(["video", "article"]);
-  expect(viewsOf({ accent, article: false })).toEqual(["video"]);
+  expect(viewsOf({ accent, article: true, slides: true })).toEqual(["video", "article", "slides"]);
+  expect(viewsOf({ accent, article: false, slides: true })).toEqual(["video", "slides"]);
+  expect(viewsOf({ accent, article: true, slides: false })).toEqual(["video", "article"]);
+  expect(viewsOf({ accent, article: false, slides: false })).toEqual(["video"]);
 });
 
 test("the Markdown file of a video, resolved from the root and from each of its routes, and the MD segment is not a view (#1263)", () => {
@@ -39,7 +42,7 @@ test("the Markdown file of a video, resolved from the root and from each of its 
     new URL(markdownHref("a&b", { video: "a&b", view: "article" }), "https://host.example/site/a%26b/article/")
       .pathname,
   ).toBe("/site/a%26b/index.md");
-  expect(VIEWS.map((view) => view.name)).toEqual(["video", "article"]);
+  expect(VIEWS.map((view) => view.name)).toEqual(["video", "article", "slides"]);
 });
 
 test("the title of each view: the player has the title of its video, or the site's for the list; the article adds its label", () => {
@@ -47,6 +50,7 @@ test("the title of each view: the player has the title of its video, or the site
   expect(viewTitle("Course", video, "video")).toBe("Start Here");
   expect(viewTitle("Course", null, "video")).toBe("Course");
   expect(viewTitle("Course", video, "article")).toBe("Start Here · Article");
+  expect(viewTitle("Course", video, "slides")).toBe("Start Here · Slides");
 });
 
 test("the name of a chapter row: its number (0 for the title card), its start in the player, and its title", () => {

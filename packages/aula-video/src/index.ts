@@ -22,3 +22,4 @@ export * from "./timelines.ts";
 export * from "./site.ts";
 export * from "./views.ts";
 export * from "./markdown.ts";
+export * from "./slides.ts";

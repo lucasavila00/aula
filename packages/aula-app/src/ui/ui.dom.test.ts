@@ -33,7 +33,7 @@ const themeOf = (narrator: Voice): VideoTheme => ({
   captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   mode: "viewer",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
   background: "#0F1318",
 });
 
@@ -215,7 +215,7 @@ test("the captions with no key are the video's value: the captions of its theme,
       captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   });
@@ -234,7 +234,7 @@ test("the captions with no key are the video's value: the captions of its theme,
       captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   });
@@ -255,7 +255,7 @@ test("the caption position and colours (#1159): the theme's with no key, on the 
       captions: { on: true, size: "medium", position: "top", colors: "yellow-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   } as const;

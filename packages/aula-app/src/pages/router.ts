@@ -4,7 +4,7 @@
 // - `<root>/`: the player with the first video;
 // - `<root>/<video>/<path>` for each view of `VIEWS` (@beff/aula-video, the one list of the views
 //   and their paths, which `aula site` and `aula web` read too): the player at `<video>/`, the
-//   article at `<video>/article/`. Each route names its view in its static data. A view reads
+//   article at `<video>/article/`, the slides at `<video>/slides/`. Each route names its view in its static data. A view reads
 //   the loaded video, as the player does (#1283): no route reads a file of its own.
 //
 // `<path>/index.html` is the same page: the router replaces it with `<path>/`. The hash of a URL is
@@ -35,10 +35,11 @@ import type { ReactNode } from "react";
 
 import { Article } from "./article.tsx";
 import { Failed, NotFound, Root } from "./root.tsx";
+import { Slides } from "./slides.tsx";
 
 /** The data of a view, which its route loads before it shows: the view itself. What the view
  * shows (the article's text, #1283) comes from the loaded video in the shell. */
-export type ViewData = { view: "video" } | { view: "article" };
+export type ViewData = { view: "video" } | { view: "article" } | { view: "slides" };
 
 /** What each view of `VIEWS` shows in the app: its component beside the player (none: the player
  * is the view) and its data. */
@@ -52,6 +53,10 @@ const VIEW_PAGES: {
   article: {
     component: Article,
     load: () => Promise.resolve({ view: "article" }),
+  },
+  slides: {
+    component: Slides,
+    load: () => Promise.resolve({ view: "slides" }),
   },
 };
 

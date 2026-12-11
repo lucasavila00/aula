@@ -104,6 +104,7 @@ const PHONON_WORKERS = ["phonon-threads", "phonon-1", "phonon-2"] as const;
 const phononWorkers = (cpus: number): number => Math.max(1, Math.min(PHONON_WORKERS.length, cpus - 4));
 const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
+const SLIDE = browserTask("render", "slide");
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -225,6 +226,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
     // The stills of an article (#1265): on the worker of the render task, with its sampler.
     paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
+    // A slide frame, live (#1262): on the same worker, with the same sampler module.
+    slidePaint: (message) => pool.run(SLIDE, message, { affinity: "render" }),
     blobUrl: async (blob) => {
       const url = platform.URL.createObjectURL(blob);
       const image = platform.document.createElement("img");

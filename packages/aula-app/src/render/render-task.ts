@@ -21,7 +21,7 @@ import { loadSampler, sceneInfo, type SamplerModule, type SceneSampler } from "@
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, type StillSurface } from "./still.ts";
-import type { Rendered, ToRender, TextureMade } from "./protocol.ts";
+import type { Rendered, ToRender, ToSlide, TextureMade } from "./protocol.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
 
@@ -264,4 +264,131 @@ export async function stills(
 ): Promise<Blob[]> {
   sampler ??= loadSampler();
   return paintStills(await sampler, scene, frames, STILLS);
+}
+
+// The slides of a video (#1262): the slide task paints one slide at a time, live, on the
+// slides page's canvas, with this worker's one sampler module and the player's painter
+// (paint.ts) — the same mechanics as the stills (still.ts), but on the canvas instead of
+// blobs, and with the text scene over the picture in the sampler's frame (`slide`). A
+// chapter's sampler loads when navigation needs it and is freed when another chapter's
+// comes; there is no sampler per slide. The page asks for the frames of a move between
+// slides along the chapter's own timeline (the existing engine/camera path, scrubbed like
+// the player at a speed), and for the settled frame when it lands; across chapters it cuts,
+// as the video cuts to a chapter card.
+
+/** The slide canvas and what it shows now. */
+let slideCanvas: OffscreenCanvas | null = null;
+let slideContext: OffscreenCanvasRenderingContext2D | null = null;
+/** The picture scene loaded on the slide canvas, with its textures made. */
+let slidePicture: (PaintedScene<Path2D, Image> & { key: string; sampler: SceneSampler; last: number }) | null = null;
+/** The text scene loaded over the picture, by its key. */
+let slideText: { key: string; sampler: SceneSampler } | null = null;
+/** The last slide shown: its paint again on a resize. */
+let slideShown: Extract<ToSlide, { kind: "show" }> | null = null;
+
+/** Frees the picture scene of the slide canvas and its textures. */
+function dropSlidePicture(): void {
+  if (!slidePicture) return;
+  slidePicture.sampler.release();
+  for (const texture of slidePicture.textures) close(texture?.levels);
+  slidePicture = null;
+}
+
+/** Loads the picture scene `scene` (of key `key`) for the slide canvas and makes its
+ * textures for the canvas's size, as `paintStills` does. */
+async function loadSlidePicture(key: string, scene: Uint8Array<ArrayBuffer>): Promise<void> {
+  const module = await (sampler ??= loadSampler());
+  dropSlidePicture();
+  const info = sceneInfo(scene);
+  const loaded = module.load(scene);
+  if (!slideCanvas) throw new Error("the slide canvas is not given yet");
+  const fit = fitOf(info.width, info.height, slideCanvas.width, slideCanvas.height);
+  const bitmaps: Image[] = [];
+  try {
+    const textures = await Promise.all(
+      loaded.plan(fit.scale).map(async (plan, i) => {
+        if (plan === null) return undefined;
+        let levels;
+        try {
+          levels = loaded.texture(i, plan.width, plan.height);
+          // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that does not decode does not show, as in the live video
+        } catch {
+          return undefined;
+        }
+        const made = await Promise.all(
+          levels.map((level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height))),
+        );
+        bitmaps.push(...made);
+        return { levels: made, width: levels[0]?.width ?? 0, height: levels[0]?.height ?? 0 };
+      }),
+    );
+    slidePicture = {
+      key,
+      info,
+      paths: new Map(),
+      textures,
+      sampler: loaded,
+      last: Math.max(info.frames - 1, 0),
+    };
+    // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- the sampler and the bitmaps are freed, then the failure goes up
+  } catch (error) {
+    loaded.release();
+    for (const bitmap of bitmaps) if (bitmap instanceof ImageBitmap) bitmap.close();
+    throw error;
+  }
+}
+
+/** Paints the wanted slide frame on the slide canvas. */
+function paintSlide(message: Extract<ToSlide, { kind: "show" }>, module: SamplerModule): void {
+  if (!slidePicture || !slideCanvas || !slideContext) return;
+  tools ??= {
+    newPath: () => new Path2D(),
+    pick: (...args) => module.pick(...args),
+    scratch: scratchOf,
+  };
+  const frame = Math.min(Math.max(Math.round(message.frame), 0), slidePicture.last);
+  const fit = fitOf(slidePicture.info.width, slidePicture.info.height, slideCanvas.width, slideCanvas.height);
+  paint(
+    slideContext,
+    slidePicture.sampler.slide(frame, message.camera, message.chrome, slideText?.sampler ?? null),
+    slidePicture,
+    fit,
+    tools,
+  );
+}
+
+/** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */
+export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame: number }> {
+  const module = await (sampler ??= loadSampler());
+  switch (message.kind) {
+    case "canvas":
+      slideCanvas = message.canvas;
+      slideCanvas.width = message.width;
+      slideCanvas.height = message.height;
+      slideContext = slideCanvas.getContext("2d", { alpha: false });
+      return { frame: -1 };
+    case "size":
+      if (slideCanvas && (slideCanvas.width !== message.width || slideCanvas.height !== message.height)) {
+        slideCanvas.width = message.width;
+        slideCanvas.height = message.height;
+        if (slideShown && slidePicture) paintSlide(slideShown, module);
+      }
+      return { frame: slideShown?.frame ?? -1 };
+    case "show": {
+      if (message.scene !== null && message.scene.byteLength > 0 && slidePicture?.key !== message.key) {
+        await loadSlidePicture(message.key, message.scene);
+      }
+      if (message.textKey !== (slideText?.key ?? null)) {
+        slideText?.sampler.release();
+        slideText = null;
+        if (message.textKey !== null && message.text !== null && message.text.byteLength > 0) {
+          slideText = { key: message.textKey, sampler: module.load(message.text) };
+        }
+      }
+      slideShown = message;
+      paintSlide(message, module);
+      return { frame: message.frame };
+    }
+  }
+  return { frame: -1 };
 }

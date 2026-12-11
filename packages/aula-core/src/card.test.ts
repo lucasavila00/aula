@@ -75,7 +75,8 @@ function frames(played: Card): Seen[] {
     id: "gaps",
     music: false,
     title: say`Gaps`,
-    theme: { picture: { card: watched } },
+    // No slides: the paragraph's move holds (the card is what is drawn here).
+    theme: { picture: { card: watched }, page: { slides: false } },
     chapters,
   });
   const texts = [1, 2, 3, 4].map((i) => {

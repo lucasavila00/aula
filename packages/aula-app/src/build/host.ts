@@ -32,6 +32,8 @@ import {
   type MusicLike,
   type NowCapability,
   paragraphStillFrames,
+  paragraphText,
+  paragraphWindow,
   type Pauses,
   type VoiceCapability,
   type VoiceChoice,
@@ -43,6 +45,7 @@ import { plainFrames } from "../crash.ts";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
+  type ChapterSlides,
   type ChapterStills,
   type FilesAnswer,
   type FilesQuestion,
@@ -197,6 +200,44 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
     };
   };
+  /** The slides of timeline chapter `chapter` of the video `name` (#1262), from the videos of
+   * the last load: like the stills, and for each paragraph its window, whether it has an
+   * `embed`, and its text scene (the engine shapes its words, with a shadow). The title card
+   * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
+  const slides = async (name: string, chapter: number): Promise<ChapterSlides | null> => {
+    const loaded = await (last ?? projects());
+    if (loaded._tag === "Left") return null;
+    const project = loaded.right.find((one) => one.id === name);
+    if (project === undefined) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
+    const script = await (project.readScript?.() ?? project.script());
+    if (script._tag === "Left") return null;
+    await project.readChapter?.(chapter);
+    const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? []));
+    if (drawn._tag === "Left") return null;
+    const { scene, narration, frames, moves } = drawn.right;
+    const cardFrame = (end: number): number => Math.min(Math.max(Math.floor(0.6 * end), 0), Math.max(frames - 1, 0));
+    if (chapter === 0) {
+      return { scene, cardFrame: cardFrame(frames), frames: [], windows: [], alts: [], embeds: [], texts: [] };
+    }
+    const texts = project.texts();
+    if (texts._tag === "Left") return null;
+    const text = texts.right[chapter - 1];
+    if (text === undefined) return null;
+    const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
+    const headingEnd = narration.cues[0]?.endFrame ?? 0;
+    return {
+      scene,
+      cardFrame: cardFrame(headingEnd),
+      frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
+      windows: text.paragraphs.map((_, at) => paragraphWindow(narration, text, at + 1, frames, moves)),
+      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
+      embeds: text.paragraphs.map((paragraph) => paragraph.embeds.length > 0),
+      texts: text.paragraphs.map((paragraph) => {
+        const made = project.slideText?.(paragraphText(paragraph));
+        return made === undefined ? null : new Uint8Array(made);
+      }),
+    };
+  };
   /** The player's setting of the voice now: a `voices` message changes it. */
   let voices = env.voices;
   const built = localVideos(
@@ -296,6 +337,15 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       case "stills":
         void stills(message.name, message.chapter).then((found) => {
           env.post({ kind: "stilled", id: message.id, stills: found }, found === null ? [] : [found.scene.buffer]);
+        });
+        return;
+      case "slides":
+        void slides(message.name, message.chapter).then((found) => {
+          const transfer: Transferable[] =
+            found === null
+              ? []
+              : [found.scene.buffer, ...found.texts.flatMap((text) => (text === null ? [] : [text.buffer]))];
+          env.post({ kind: "slided", id: message.id, slides: found }, transfer);
         });
         return;
       case "files": {

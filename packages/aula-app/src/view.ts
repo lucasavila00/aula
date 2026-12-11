@@ -278,7 +278,7 @@ export class Page implements View {
   }
 
   /** The app as the React part of the page sees it: this island, and what `app` gives. */
-  shell(app: Pick<Shell, "settled" | "changed" | "stills">): Shell {
+  shell(app: Pick<Shell, "settled" | "changed" | "stills" | "slides">): Shell {
     return {
       main: this.main,
       side: this.side,

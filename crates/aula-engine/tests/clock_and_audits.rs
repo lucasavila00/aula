@@ -882,7 +882,14 @@ fn brief() {
         s.play(&here!(), fade_out(&note)).unwrap();
     });
     let lines = layout(&s);
-    assert_eq!(lines, ["brief: \"cash\" leaves in the move that shows it"]);
+    // The paragraph also ends empty (the text left in its move): its slide is empty (#1262).
+    assert_eq!(
+        lines,
+        [
+            "this paragraph ends with no picture: its last frame is empty",
+            "brief: \"cash\" leaves in the move that shows it"
+        ]
+    );
 }
 
 /// The hooks of the card: the times of the heading cue, and the chrome that `clear` and

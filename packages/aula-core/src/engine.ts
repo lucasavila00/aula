@@ -4615,7 +4615,7 @@ export function checkRows(
     diagnostics: [
       ...files,
       ...handle.problems(),
-      ...handle.report(),
+      ...reportOf(handle, theme.page.slides),
       ...(cardScene?.warnings ?? []),
       ...scene.warnings,
       ...findings(rows, text, slot, handle.screens(), exists),
@@ -4635,7 +4635,7 @@ export function checkTitleCard(
   const handle = ofRun(engine.Chapter.orderPass(0, slot.count + 1));
   const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
   handle.finish();
-  return { diagnostics: [...handle.report(), ...scene.warnings] };
+  return { diagnostics: [...reportOf(handle, theme.page.slides), ...scene.warnings] };
 }
 
 /** How a chapter is drawn against a narration. */
@@ -4680,10 +4680,16 @@ export interface ChapterRun {
   pace: Pace | undefined;
 }
 
-function finished(handle: RawChapter, files: readonly Diagnostic[] = []): ChapterRun {
+/** The engine's findings, without `slide-empty` (#1262) when the theme turns the slides off
+ * (`page.slides: false`): the engine does not know the theme, so it gives the finding and
+ * this drops it. */
+const reportOf = (handle: RawChapter, slides: boolean): Diagnostic[] =>
+  slides ? [...handle.report()] : handle.report().filter((d) => d.code !== "slide-empty");
+
+function finished(handle: RawChapter, files: readonly Diagnostic[] = [], slides = true): ChapterRun {
   handle.finish();
   return {
-    diagnostics: [...files, ...handle.problems(), ...handle.report()],
+    diagnostics: [...files, ...handle.problems(), ...reportOf(handle, slides)],
     scene: handle.sceneBytes(),
     frames: handle.frames(),
     chapterSeconds: handle.chapterSeconds(),
@@ -4718,7 +4724,7 @@ export function drawRows(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, 
   const files = write(handle, chapter, rows, slot, scene, () => {
     playCard(handle, slot, placeIn(chapter.call, slot), heading);
   });
-  return finished(handle, files);
+  return finished(handle, files, theme.page.slides);
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
@@ -4737,7 +4743,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
-  return finished(handle);
+  return finished(handle, [], theme.page.slides);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */

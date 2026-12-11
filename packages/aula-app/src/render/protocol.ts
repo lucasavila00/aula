@@ -23,6 +23,25 @@ export type ToRender =
   /** Every chapter is gone. */
   | { kind: "clear" };
 
+/** A message from the page to the slide task (render-task.ts, #1262): the same sampler and
+ * painter as the player, on the slides page's own canvas, one slide at a time. `show` paints
+ * frame `frame` of the picture scene `key` (its bytes ride along when the chapter changes,
+ * null when it is the one loaded), with the chrome when `chrome` (a chapter slide), and the
+ * text scene `textKey` over it when it has one (its bytes ride along when it changes). */
+export type ToSlide =
+  | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
+  | { kind: "size"; width: number; height: number }
+  | {
+      kind: "show";
+      key: string;
+      scene: Uint8Array<ArrayBuffer> | null;
+      frame: number;
+      camera: number;
+      chrome: boolean;
+      textKey: string | null;
+      text: Uint8Array<ArrayBuffer> | null;
+    };
+
 /** A texture that the worker made for the scene `id` of chapter `index`: `made` textures of that
  * scene in all, the ones it made again too (the web tests read the number). */
 export interface TextureMade {

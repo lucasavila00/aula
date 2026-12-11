@@ -16,6 +16,10 @@ The exports, in the order of use:
   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
   `geometry_ptr(handle)`.
+- `slide(handle, text, k, camera, chrome) -> words`: samples frame `k` of `handle` with
+  the frame of the text scene `text` over it (a slide, #1262: the paragraph text and its
+  shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
+  at `commands_ptr(handle)`.
 - `release(handle)`: frees the sampler.
 
 The textures of the pictures (`aula-texture`, #896), with the same code as the export:

@@ -30,6 +30,11 @@
 //! The sampler keeps its buffers ([`Sampler::new`] sizes them for the frame that needs the most):
 //! after the first frame, a frame allocates only for the kinds that compute a path with the
 //! functions of `aula-core` (`partial`, `border-fill` and `along`).
+//!
+//! A slide (#1262) is one of these frames with the frame of a text scene drawn over it
+//! ([`Sampler::frame_with_text`]): the text's outlines are copied into this frame's geometry
+//! and take the camera at a nearer depth ([`TEXT_DEPTH`]), so the picture, the text and
+//! their shadows are one frame, painted by the same painter.
 
 use aula_core::declare::Window;
 use aula_core::path::{part_piece, part_range, point_at_share};
@@ -143,6 +148,51 @@ pub struct Frame<'a> {
     pub geometry: &'a [u32],
 }
 
+/// A frame copied out of a sampler, to compose into another sampler's frame
+/// ([`Sampler::frame_with_text`]): its commands and geometry, and, of a text scene, the
+/// words and the word where each outline starts, so its outlines can be copied into the
+/// other frame's geometry.
+#[derive(Clone, Debug, Default)]
+pub struct OwnedFrame {
+    /// The commands of the frame, with their clear first.
+    pub commands: Vec<u32>,
+    /// The outlines between keys of the frame.
+    pub geometry: Vec<u32>,
+    /// The words of its scene (a text scene only; empty for a picture frame).
+    pub words: Vec<u32>,
+    /// The word where each outline of its scene starts (a text scene only).
+    pub outlines: Vec<u32>,
+}
+
+/// How far past rest the camera of a slide's text goes, in times the camera of its picture
+/// (#1262): the same existing camera, at a nearer depth, so in a camera move the text and
+/// the picture move at different speeds (parallax).
+pub const TEXT_DEPTH: f64 = 1.5;
+
+/// The camera `cam` taken `depth` times as far from rest (the identity): a scale of `s`
+/// becomes `1 + depth (s − 1)`, and a translation is taken `depth` times.
+fn depth_of(cam: Affine, depth: f64) -> Affine {
+    [
+        1.0 + depth * (cam[0] - 1.0),
+        depth * cam[1],
+        depth * cam[2],
+        1.0 + depth * (cam[3] - 1.0),
+        depth * cam[4],
+        depth * cam[5],
+    ]
+}
+
+/// The number of words of the outline that starts at word `at` of `words`.
+fn outline_len(words: &[u32], at: u32) -> u32 {
+    let paths = words[at as usize];
+    let mut k = at + 1;
+    for _ in 0..paths {
+        let points = words[k as usize];
+        k += 2 + 2 * points;
+    }
+    k - at
+}
+
 /// The words of the geometry that segment `seg` can need on one frame.
 fn geometry_words(scene: &SceneView, seg: &SegmentRef) -> u32 {
     match seg.kind {
@@ -245,6 +295,99 @@ impl Sampler {
     /// paints them with this; the player and the export keep `frame`.
     pub fn frame_without_chrome(&mut self, k: u32, camera: f64) -> Frame<'_> {
         self.sample(k, camera, false)
+    }
+
+    /// An owned copy of frame `k`: its commands and geometry (no scene words). For composing
+    /// a frame of this scene into another sampler's frame ([`Sampler::frame_with_text`]
+    /// takes one of a text scene, which also carries its words).
+    pub fn owned_frame(&mut self, k: u32, camera: f64, chrome: bool) -> OwnedFrame {
+        let frame = self.sample(k, camera, chrome);
+        OwnedFrame {
+            commands: frame.commands.to_vec(),
+            geometry: frame.geometry.to_vec(),
+            words: Vec::new(),
+            outlines: Vec::new(),
+        }
+    }
+
+    /// An owned copy of frame `k` of a text scene, with the words of its scene: the frame a
+    /// slide paints over its picture ([`Sampler::frame_with_text`]). The camera is the
+    /// identity (the picture's sampler gives the camera, at a depth).
+    pub fn owned_text_frame(&mut self, k: u32) -> OwnedFrame {
+        let frame = self.sample(k, 0.0, true);
+        let (commands, geometry) = (frame.commands.to_vec(), frame.geometry.to_vec());
+        let scene = SceneView::new(&self.bytes).expect("checked in `new`");
+        let words = (0..scene.words() as u32).map(|i| scene.word(i)).collect();
+        let outlines = (0..scene.outlines()).map(|i| scene.outline(i)).collect();
+        OwnedFrame { commands, geometry, words, outlines }
+    }
+
+    /// The commands of output frame `k` of this scene, with the frame `text` of a text scene
+    /// drawn over it: a slide (#1262), its paragraph text in the same frame as its picture.
+    /// The text takes the camera of `camera` at [`TEXT_DEPTH`]: the same existing camera
+    /// path as the picture, taken farther from rest, so the text and the picture move at
+    /// different speeds in a camera move (parallax). With `chrome`, the card and the docked
+    /// heading show and the text still draws over them; a paragraph slide asks without.
+    pub fn frame_with_text(
+        &mut self,
+        k: u32,
+        camera: f64,
+        chrome: bool,
+        text: &OwnedFrame,
+    ) -> Frame<'_> {
+        let cam = {
+            let scene = SceneView::new(&self.bytes).expect("checked in `new`");
+            camera_at(&scene, camera)
+        };
+        self.sample(k, camera, chrome);
+        self.append_text(text, depth_of(cam, TEXT_DEPTH));
+        Frame { commands: &self.commands, geometry: &self.geometry }
+    }
+
+    /// Appends the commands of `text` (after its clear) to this frame's commands, under the
+    /// transform `m`. An outline of the text scene (a path id that is not 0) is copied into
+    /// this frame's geometry and drawn with id 0: a painter resolves an id in one scene only,
+    /// and the geometry of the frame is its own. A picture command of the text scene does not
+    /// draw: a text scene has no picture.
+    fn append_text(&mut self, text: &OwnedFrame, m: Affine) {
+        if text.commands.len() <= 4 || text.words.is_empty() {
+            return;
+        }
+        let geo_base = self.geometry.len() as u32;
+        self.geometry.extend_from_slice(&text.geometry);
+        let mut i = 4;
+        while i < text.commands.len() {
+            let op = text.commands[i];
+            let size = match op {
+                op::FILL => 13,
+                op::STROKE => 15,
+                op::PICTURE => 9,
+                _ => return,
+            };
+            if i + size > text.commands.len() {
+                return;
+            }
+            if op != op::PICTURE && f32::from_bits(text.commands[i + 12]) > 0.0 {
+                let (id, at) = (text.commands[i + 1], text.commands[i + 2]);
+                let (id, at) = if id == 0 {
+                    (0, at + geo_base)
+                } else {
+                    // The outline of the text scene at word `text_at` of its words.
+                    let text_at = text.outlines[(id - 1) as usize];
+                    let len = outline_len(&text.words, text_at) as usize;
+                    let at = self.geometry.len() as u32;
+                    self.geometry
+                        .extend_from_slice(&text.words[text_at as usize..text_at as usize + len]);
+                    (0, at)
+                };
+                let t: Affine =
+                    std::array::from_fn(|k| f64::from(f32::from_bits(text.commands[i + 3 + k])));
+                self.commands.extend([op, id, at]);
+                push_transform(&mut self.commands, mul(m, t));
+                self.commands.extend_from_slice(&text.commands[i + 9..i + size]);
+            }
+            i += size;
+        }
     }
 
     /// The commands of output frame `k`, with the chrome when `chrome`.
@@ -1069,6 +1212,44 @@ mod tests {
         let still = fills(s.frame_without_chrome(5, 5.0));
         assert_eq!(still.len(), 1, "only the content");
         assert_eq!(still[0].color, [1.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn a_slide_draws_its_text_over_its_picture_at_a_nearer_depth() {
+        use aula_engine::camera::{EASE, Key, View};
+        // The picture: a red box, with the camera of `the_camera_moves_the_content_and_not_the_chrome`.
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        let mut sink = Recorder(recording.clone());
+        let red = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        for at in 0..120 {
+            sink.frame(std::slice::from_ref(&red), Some(at), &HashSet::new());
+        }
+        let away = View { zoom: 0.5, shift: [1.0, 0.0] };
+        sink.camera(&[
+            Key { frame: 30, view: View::default(), ease: EASE },
+            Key { frame: 60, view: away, ease: EASE },
+        ]);
+        let mut s = sampler(&recording.borrow());
+        // The text: a green box in its own scene, with no camera.
+        let mut text_recording = Recording::default();
+        let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
+        text_recording.frame(std::slice::from_ref(&green));
+        let mut text = sampler(&text_recording);
+        let owned = text.owned_text_frame(0);
+        let drawn = commands(s.frame_with_text(75, 75.0, false, &owned));
+        assert_eq!(
+            drawn.len(),
+            4,
+            "the picture (fill, stroke) and its text (fill, stroke): {drawn:?}"
+        );
+        assert_eq!(drawn[0].color, [1.0, 0.0, 0.0, 1.0], "the picture first");
+        assert_eq!(drawn[2].color, [0.0, 1.0, 0.0, 1.0], "the text over it");
+        // The picture at the camera (a scale of 1.5); the text at the same camera taken
+        // TEXT_DEPTH times as far from rest: 1 + 1.5 × 0.5.
+        assert_eq!(drawn[0].transform[0], 1.5);
+        assert_eq!(drawn[2].transform[0], (1.0 + TEXT_DEPTH * 0.5) as f32);
+        // The text's outline is in this frame's geometry (id 0), not in its own scene.
+        assert_eq!(drawn[2].path[0], 0);
     }
 
     #[test]
