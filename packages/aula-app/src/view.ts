@@ -15,7 +15,7 @@ import { createStore } from "@tanstack/store";
 import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import { NARRATORS, type Voice } from "@beff/aula-core";
+import { NARRATORS, NOTICE_BAND_SHARE, type Voice } from "@beff/aula-core";
 import {
   contentType,
   nextOf,
@@ -185,6 +185,9 @@ export class Page implements View {
   /** The chapters of the transcript, and all their caption blocks in video seconds, in order (null
    * for a block with no times). */
   private transcribed: readonly Transcribed[] = [];
+  /** The share of the height of the picture that the notice band of the video takes, at its
+   * bottom edge: 0 for a video with no notice. A clip stops above it. */
+  private noticeBand = 0;
   /** The paragraphs that the side column shows now (#1283): a call with the same ones shows
    * nothing again. */
   private shownParagraphs: readonly string[][] = [];
@@ -543,6 +546,13 @@ export class Page implements View {
     return found;
   }
 
+  /** The notice of the video that the build loaded (`theme.picture.notice`, null for none): the
+   * side column shows it, and the clips of the video stop above its band. */
+  notice(text: string | null): void {
+    this.noticeBand = text === null ? 0 : NOTICE_BAND_SHARE;
+    if (text !== this.side.state.notice) this.publish({ notice: text });
+  }
+
   embed(clip: Clip | null): void {
     if (!clip) {
       this.clip?.element.remove();
@@ -570,8 +580,19 @@ export class Page implements View {
       for (const picture of pictures) {
         picture.style.cssText = "width:100%;height:100%;object-fit:contain;display:block";
       }
-      if (pictures.length > 0) element.style.background = clip.background;
-      element.append(...pictures);
+      if (pictures.length === 0 || this.noticeBand === 0) {
+        if (pictures.length > 0) element.style.background = clip.background;
+        element.append(...pictures);
+      } else {
+        // The box of the picture in the stage (in full screen the stage is wider or higher than
+        // the picture), less the notice band at its bottom edge: the notice shows under the clip.
+        const picture = "min(100cqh, 100cqw / (var(--aula-ratio)))";
+        const box = this.document.createElement("div");
+        box.style.cssText = `position:absolute;left:0;width:100%;top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - this.noticeBand)});background:${clip.background}`;
+        box.append(...pictures);
+        element.style.containerType = "size";
+        element.append(box);
+      }
       if (clip.kind === "sound") element.append(media);
       this.stage.append(element);
       this.clip = { key: clip.key, element, media };

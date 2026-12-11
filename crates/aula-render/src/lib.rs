@@ -54,9 +54,15 @@ impl Guest for Component {
         held: PictureBorrow<'_>,
         picture: Option<Vec<u8>>,
         lines: Vec<String>,
+        notice_band: f64,
     ) -> Result<Picture, String> {
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        let still = embed::still(&held.get::<PictureResource>().0, picture.as_deref(), &lines)?;
+        let still = embed::still(
+            &held.get::<PictureResource>().0,
+            picture.as_deref(),
+            &lines,
+            notice_band,
+        )?;
         Ok(Picture::new(PictureResource(still)))
     }
 }
@@ -87,8 +93,8 @@ impl GuestPlayer for PlayerResource {
         self.0.borrow_mut().png(frame)
     }
 
-    fn still(&self, frame: u32, guides: bool) -> Picture {
-        Picture::new(PictureResource(self.0.borrow_mut().still(frame, guides)))
+    fn still(&self, frame: u32, guides: bool, notice_band: f64) -> Picture {
+        Picture::new(PictureResource(self.0.borrow_mut().still(frame, guides, notice_band)))
     }
 
     fn rgba(&self, frame: u32, width: u32, height: u32) -> Vec<u8> {

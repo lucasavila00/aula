@@ -80,6 +80,20 @@ export function fileArgument(cwd: string, value: string, options: FileArgumentOp
   return file;
 }
 
+/** The text of `--notice`, or undefined without it: one line that is not empty. */
+function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined {
+  const given = values.get("--notice");
+  if (given === undefined) return undefined;
+  const text = String(given);
+  if (text.trim() === "" || /[\r\n]/.test(text)) {
+    throw wrongArgument(
+      "aula export: --notice needs one line of text that is not empty",
+      "only notice: false in the theme of the video removes its notice",
+    );
+  }
+  return text;
+}
+
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
  * `rest` after its folder; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
  * working directory of the command line: paths are relative to it. */
@@ -119,7 +133,7 @@ export async function run(
       const srt = values.get("--srt");
       const captions =
         srt === undefined ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
-      return commands.exportVideo(capabilities, cwd, project, file, captions, voice);
+      return commands.exportVideo(capabilities, cwd, project, file, captions, voice, noticeOption(values));
     }
     case "timeline":
       return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"), voice);

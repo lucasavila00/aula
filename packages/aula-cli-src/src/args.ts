@@ -29,6 +29,11 @@ export const OPTIONS = {
     about: "the video of a series, by the id of AulaVideo({ id }); a series needs it",
   },
   "--srt": { value: "<file.srt>", about: "also write the captions to this SRT file" },
+  "--notice": {
+    value: "<text>",
+    about:
+      "the text of the notice of this file, in place of theme.picture.notice of the video (default: the notice of the theme)",
+  },
   "--include-drafts": { about: "keep the videos with draft: true (default: skip them)" },
   "--voice": {
     value: "<voice>",
@@ -110,7 +115,7 @@ export const COMMANDS = {
   },
   export: {
     arguments: [FOLDER, { name: "<file.mp4>", about: "the video file to write" }],
-    options: ["--srt", "--video", "--include-drafts", "--voice"],
+    options: ["--srt", "--notice", "--video", "--include-drafts", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
       "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",

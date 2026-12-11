@@ -4,7 +4,7 @@
 // check of a part.
 import { isAsset, notAsset } from "./asset.ts";
 import { card } from "./card.ts";
-import { type Card, type Color, type Weight, weightNumber } from "./engine.ts";
+import { type Card, type Color, type Notice, type Weight, weightNumber } from "./engine.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { Lexicon } from "./lexicon.ts";
 import { PAGE_TOKENS } from "./page-tokens.ts";
@@ -84,6 +84,14 @@ export interface Theme {
     /** The chapter card and the docked heading of each chapter and of the title card: the one
      * component that aula calls. */
     card: Card;
+    /** The notice of the video: a short text that says who can see it, such as
+     * `"Confidential — do not share"`, or `false` for no notice (the default). It shows on every
+     * frame, the title card too, in a band 0.4 units high at the bottom edge of the frame, in the
+     * `docked` colour at `numberSize`. The content stays above the band: `toEdge` and `toCorner`
+     * take its top as the bottom edge, and `aula check` warns at content in it
+     * (`notice-overlap`). The pages of the video show the text too. In the part of a video,
+     * `false` removes the notice of its series. */
+    notice: Notice;
   };
   /** What the narrator speaks. The same in the player and in the export. */
   narration: {
@@ -170,6 +178,7 @@ export const theme: Theme = {
     monoWeight: 400,
     fonts: [],
     card,
+    notice: false,
   },
   narration: {
     narrator: DEFAULT_VOICE,
@@ -322,6 +331,14 @@ const component: FieldCheck = (at, value) => {
   if (typeof value !== "function") fault(`${at} must be a function (s, heading) => void`, "card: m.card");
 };
 
+const notice: FieldCheck = (at, value) => {
+  if (value === false) return;
+  const usage = 'notice: "Confidential — do not share", notice: { text: "…" }, or notice: false for no notice';
+  const text = isObject(value) && Object.keys(value).length === 1 ? Reflect.get(value, "text") : value;
+  if (typeof text !== "string") fault(`${at} must be a string, { text: string } or false`, usage);
+  if (text.trim() === "" || /[\r\n]/.test(text)) fault(`${at}: the text must be one line that is not empty`, usage);
+};
+
 const narrator: FieldCheck = (at, value, call) => {
   if (isVoice(value)) return;
   throw new AulaError(
@@ -386,6 +403,7 @@ const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof 
     monoWeight: weight,
     fonts,
     card: component,
+    notice,
   },
   narration: { narrator, paragraphPauseSeconds: pause, sentencePauseSeconds: pause, lexicon },
   captions: {

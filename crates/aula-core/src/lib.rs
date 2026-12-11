@@ -47,6 +47,24 @@ pub const FRAME_HEIGHT: f64 = 8.0;
 /// Frame width in units: Manim's `config.frame_width`, 16:9 of the height.
 pub const FRAME_WIDTH: f64 = FRAME_HEIGHT * 16.0 / 9.0;
 
+thread_local! {
+    static NOTICE_BAND: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
+/// The height of the notice band of the video that runs ([`set_notice_band`]), in scene units:
+/// the part of the frame at its bottom edge that holds the notice of the video. 0 when the video
+/// has no notice, and outside a run. The content stays above it: `to_edge` and `to_corner` take
+/// its top as the bottom edge of the frame, and the layout checks keep the content off it.
+pub fn notice_band() -> f64 {
+    NOTICE_BAND.with(std::cell::Cell::get)
+}
+
+/// Sets the height of the notice band of the video that runs: the host sets it before each run
+/// of a chapter, with the fonts and the ink, and puts 0 back after it.
+pub fn set_notice_band(height: f64) {
+    NOTICE_BAND.with(|band| band.set(height));
+}
+
 /// Directions, as in Manim.
 pub const ORIGIN: P = [0.0, 0.0];
 /// Up.

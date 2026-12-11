@@ -1,5 +1,6 @@
 // The side column of the page (#1202, #1260, #1281): one set of components for each view. It has
-// the title block of the video (its title, then the view switch with its MD segment), the errors,
+// the title block of the video (its title, its notice when it has one (`theme.picture.notice`),
+// then the view switch with its MD segment), the errors,
 // the playlist box (the level of the series), then the parts of the video: in the player, the tabs
 // (Chapters, Transcript) and the panel of the selected tab; in the article, the list of its
 // chapters, each a link to its section. The island (view.ts) keeps what it shows in the store
@@ -677,9 +678,15 @@ function Errors() {
 /** The side column of the view of the URL. */
 export function Side() {
   const shell = useShell();
-  const { videos, chosen, focus, chapters } = useSelector(
+  const { videos, chosen, focus, chapters, notice } = useSelector(
     shell.side,
-    (side) => ({ videos: side.videos, chosen: side.chosen, focus: side.focus, chapters: side.chapters }),
+    (side) => ({
+      videos: side.videos,
+      chosen: side.chosen,
+      focus: side.focus,
+      chapters: side.chapters,
+      notice: side.notice,
+    }),
     { compare: shallow },
   );
   const shown = shownView(useMatches({ select: (matches) => matches.at(-1) }));
@@ -719,6 +726,7 @@ export function Side() {
     >
       <div className="title-block wide:px-aula-3">
         <Title className="video-title mt-aula-3 text-title leading-title font-semibold">{title}</Title>
+        {notice === null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}
         {video === undefined ? null : <ViewSwitch video={video} />}
       </div>
       <Errors />

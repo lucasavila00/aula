@@ -203,6 +203,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
             voiceInUse = now.voice;
             page.playingVoice(now.voice);
             page.send({ type: "video", name, theme: now.theme });
+            page.notice(now.theme?.notice ?? null);
             watching.changed(now);
           },
         });

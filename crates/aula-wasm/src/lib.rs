@@ -423,6 +423,9 @@ impl Guest for Component {
     fn ink() -> String {
         hex(aula_core::color::ink())
     }
+    fn set_notice_band(height: f64) {
+        aula_core::set_notice_band(height);
+    }
     fn shape_text(
         content: String,
         face: bindings::exports::aula::engine::engine::FaceStyle,

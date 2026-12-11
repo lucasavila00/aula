@@ -9,7 +9,9 @@
 // sections: the router scrolls to the one of the URL when the article is there at its first
 // render, and this view scrolls to it when the article shows late (a cold link, #1283). The
 // figure of a still keeps its 16:9 box while its picture is painted (stills.ts), so the text
-// below it does not move. The player is hidden and paused here, and `main` has
+// below it does not move. The notice of the video (`theme.picture.notice`) is in the title block
+// of the side column, which a print leaves out: the print has it at the top of the article. The
+// player is hidden and paused here, and `main` has
 // `data-view="article"`.
 
 import { useParams, useRouterState } from "@tanstack/react-router";
@@ -34,9 +36,9 @@ export function Article() {
   const shell = useShell();
   const video = useParams({ strict: false }).video;
   const hash = useRouterState({ select: (state) => state.location.hash });
-  const { chapters, paragraphs, chosen } = useSelector(
+  const { chapters, paragraphs, chosen, notice } = useSelector(
     shell.side,
-    (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen }),
+    (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen, notice: side.notice }),
     { compare: shallow },
   );
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the
@@ -64,6 +66,7 @@ export function Article() {
   return (
     <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:bg-page-bg wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
       <article className="article mx-auto max-w-reading text-reading leading-reading">
+        {notice === null ? null : <p className="notice m-0 hidden text-note print:block">{notice}</p>}
         <h1 id="c0" className="mt-aula-6 mb-0 text-display leading-tight">
           {title}
         </h1>

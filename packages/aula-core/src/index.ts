@@ -7,7 +7,19 @@
 // readChapter, checkChapter and renderChapter run a chapter, as the CLI and the web app do.
 // renderScene runs a Manim construct, with no narration.
 export * as m from "./manim.ts";
-export { AulaChapter, embed, isAulaChapter, paragraph, pronounce, say, show, tagText } from "./engine.ts";
+export {
+  AulaChapter,
+  embed,
+  isAulaChapter,
+  NOTICE_BAND_SHARE,
+  noticeBand,
+  noticeText,
+  paragraph,
+  pronounce,
+  say,
+  show,
+  tagText,
+} from "./engine.ts";
 export { AulaSeries, AulaVideo, isAulaSeries, isAulaVideo, seriesVideos } from "./video.ts";
 export type {
   AulaSeriesFields,

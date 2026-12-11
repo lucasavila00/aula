@@ -302,6 +302,7 @@ An unknown group or field, or a value of the wrong kind, is an error at the call
 | `monoWeight` | 400 | The weight of the mono role. |
 | `fonts` | none | The font files: refer to [API](./api.md#fonts). |
 | `card` | `m.card` | The chapter card and the docked heading: refer to [Replace the card](#replace-the-card). |
+| `notice` | `false` (none) | The notice of the video: a short text on every frame, such as `"Confidential — do not share"`. Refer to [The notice](#the-notice). |
 
 `narration`: what the narrator speaks, refer to [Narration](./narration.md).
 
@@ -319,6 +320,28 @@ An unknown group or field, or a value of the wrong kind, is an error at the call
 A theme font is a family of the font files of the theme or a built-in family. A kit that has brand fonts gives the files and the role fonts in its part. The font files are in the kit package: refer to [Files of a kit](#files-of-a-kit).
 
 Keep one meaning for each colour in all videos. Write the meanings in the palette's doc comment.
+
+## The notice
+
+A notice says who can see the video: `"Confidential — do not share"`, `"Internal — do not distribute"`. It is a field of the theme, so a kit, a series or a video sets it, and it merges as the other fields: the video's value wins, then the nearest series above it.
+
+```ts
+export default AulaSeries({
+  id: "internal",
+  title: "Internal videos",
+  theme: { picture: { notice: "Confidential — do not share" } },
+  videos: [roadmap, publicIntro],
+});
+```
+
+The value is a text, `{ text: "…" }` or `false`. `false` in the theme of a video removes the notice of its series, for a public video in a confidential series: `theme: { picture: { notice: false } }`. The text is one line.
+
+- **Where it shows.** The engine draws the text on every frame, the title card and the chapter cards too, so a still or a clip cut from any point has it. It is in the picture of `aula web`, `aula site`, `aula preview` and `aula export`. The page also shows the text in the title block, under the title of the video, and the article, `index.md` and `llms.txt` have it ([Web](./web.md)). The captions do not have it.
+- **The look.** A band 0.4 units high across the bottom edge of the frame holds the text, at the left, in the `docked` colour at `numberSize`. It does not move.
+- **The content stays above the band.** With a notice, the [safe area](./chapters.md#safe-area) ends above the band: `toEdge` and `toCorner` take the top of the band as the bottom edge, and `aula check` warns at content in the band (`notice-overlap`). A [clip](./chapters.md#clips-between-says) fits above the band too.
+- **One file with another text.** `aula export --notice "<text>"` gives the file that text in place of the notice of the theme ([CLI](./cli.md#export)). The MP4 has the notice in its `comment` and `copyright` tags.
+
+A notice is a visible mark. It tells a viewer that the video is not for others, but a person can crop it out of a copy. The access to a video is the job of the host that serves the site or the file.
 
 ## Lexicon
 

@@ -86,6 +86,42 @@ fn content_out_of_the_safe_area_is_a_finding_with_every_mode() {
 }
 
 #[test]
+fn content_in_the_notice_band_is_a_finding() {
+    use aula_core::shapes::rectangle;
+    let band = 0.4;
+    let margin = aula_engine::camera::safe_area().margin[1];
+    // The lowest place of the content: above the band by the margin.
+    let lowest = band - aula_core::FRAME_HEIGHT / 2.0 + margin;
+    let at = |bottom: f64| {
+        let note = label("note");
+        let height = note.height();
+        note.move_to([0.0, bottom + height / 2.0])
+    };
+    // In the safe area of a video with no notice: no finding.
+    assert!(findings("off", &[at(lowest - 0.02)]).is_empty());
+    aula_core::set_notice_band(band);
+    for camera in ["push-in", "off"] {
+        assert_eq!(findings(camera, &[at(lowest - 0.02)]), vec!["notice-overlap".to_string()]);
+        assert!(findings(camera, &[at(lowest + 0.02)]).is_empty(), "{camera}");
+    }
+    let low = rectangle(1.0, 1.0).move_to([0.0, lowest + 0.4]);
+    assert_eq!(findings("off", &[low]), vec!["notice-overlap".to_string()]);
+    // The notice of the video is chrome in the band: no finding.
+    let mark = label("Confidential").move_to([-5.0, band / 2.0 - aula_core::FRAME_HEIGHT / 2.0]);
+    let mut s = Chapter::order_pass(1, 3);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
+    s.set_chrome(vec![mark.clone()]);
+    s.play(&here!(), fade_in(&mark)).unwrap();
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    s.show(&here!(), "a label fades in", Some("25%")).unwrap();
+    s.play(&here!(), fade_in(&at(lowest + 0.02))).unwrap();
+    s.finish().unwrap();
+    aula_core::set_notice_band(0.0);
+    assert!(s.report().is_empty(), "{:?}", s.report());
+}
+
+#[test]
 fn a_shape_out_of_the_safe_area_is_a_finding() {
     use aula_core::shapes::rectangle;
     let x = safe()[0];

@@ -50,6 +50,18 @@ test("the Markdown: the title as #, a numbered ## per chapter, one paragraph per
   ).toBe("# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n\nThen it moves.\n\n## 2. Empty\n");
 });
 
+test("the notice of a video is the first line of its Markdown, and is after its link in llms.txt", () => {
+  expect(videoMarkdown("Start Here", [chapter("A dot appears", [paragraph(["A dot appears."])])], "Draft *1*")).toBe(
+    "Draft \\*1\\*\n\n# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n",
+  );
+  expect(
+    llmsTxt("My Course", [
+      { id: "start-here", title: "Start Here", notice: "Confidential — do not share" },
+      { id: "next", title: "Next", notice: null },
+    ]),
+  ).toBe("# My Course\n\n- [Start Here](start-here/index.md): Confidential — do not share\n- [Next](next/index.md)\n");
+});
+
 test("the Markdown marks of the words are escaped", () => {
   expect(escapeMarkdown("2 * 3 = 6")).toBe("2 \\* 3 = 6");
   expect(escapeMarkdown("#tag _x_ [a](b) `c` \\d >q |p| ~s~")).toBe(

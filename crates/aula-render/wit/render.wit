@@ -22,9 +22,10 @@ interface render {
     /// Frame `frame` as a PNG file.
     png: func(frame: u32) -> list<u8>;
     /// Frame `frame` as a review still: the frame of `png`, with (when `guides`) the edge of the
-    /// safe area of the camera modes drawn as a thin dashed line. Without `guides` it is the
-    /// frame as the player and the export show it.
-    still: func(frame: u32, guides: bool) -> picture;
+    /// safe area of the camera modes drawn as a thin dashed line: its bottom edge is higher by
+    /// `notice-band`, the height of the notice band of the video in scene units (0: no notice).
+    /// Without `guides` it is the frame as the player and the export show it.
+    still: func(frame: u32, guides: bool, notice-band: f64) -> picture;
     /// The RGBA pixels of frame `frame` at `width`×`height` (`width * height * 4` bytes, opaque):
     /// the picture is scaled to `height` from the top left corner, and cut at the right edge.
     rgba: func(frame: u32, width: u32, height: u32) -> list<u8>;
@@ -38,8 +39,9 @@ interface render {
 
   /// The review still of an `embed`, from `held` (the picture that stays): with `picture` (a PNG
   /// or JPEG file) fitted 16:9 on its background; or with `lines` as a card (the first line big);
-  /// or `held` as it is when there is neither.
-  embed-still: func(held: borrow<picture>, picture: option<list<u8>>, lines: list<string>) -> result<picture, string>;
+  /// or `held` as it is when there is neither. The notice band of the video (`notice-band` scene
+  /// units at the bottom edge, 0 for none) stays as `held` has it, and the picture fits above it.
+  embed-still: func(held: borrow<picture>, picture: option<list<u8>>, lines: list<string>, notice-band: f64) -> result<picture, string>;
 }
 
 world aula-render {
