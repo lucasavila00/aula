@@ -511,7 +511,7 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Use recommended (Maeve)");
   // Escape: the browser closes the dialog.
   dialog?.close();
-  expect(page.uiState.get().dialog).toBe(false);
+  expect(page.ui.state.dialog).toBe(false);
   expect(document.activeElement).toBe(page.settings);
   // A pick closes the dialog, and gives the focus back to the settings button.
   row?.click();

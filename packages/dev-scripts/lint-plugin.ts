@@ -1,4 +1,4 @@
-// The local oxlint rules (`.oxlintrc.json` "jsPlugins").
+// The local oxlint rules (`oxlint.config.ts` "jsPlugins").
 //
 // `aula/no-catch`: a failure that goes up to the top is thrown where it happens, and nothing
 // between catches it; a failure that a caller handles is an `Either` (docs/agents/development.md#errors).

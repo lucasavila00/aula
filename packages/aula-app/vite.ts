@@ -206,7 +206,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
     },
     plugins: [
-      babel({ include: /\.tsx$/, plugins: [reactCompiler] }),
+      babel({ include: /\/src\/pages\/[^?]*\.tsx?$/, plugins: [reactCompiler] }),
       tailwindcss(),
       splash(),
       polyfills(),

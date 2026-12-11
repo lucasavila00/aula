@@ -3,12 +3,14 @@
 // (src/ui/) shows or hides the controls over the picture. React renders the rest of the page
 // (src/pages/): the island keeps what the side column shows (the title of the site, the list of
 // videos, the chosen one, the errors, the chapters, the transcript and the place in them) in the
-// store `side`, and the UI state in the store `uiState`. The island never starts again: a move to
+// store `side`; the side column reads the UI state from its one store (`ui.store`). The island never starts again: a move to
 // another video or view keeps it, and another view than the player hides it.
 //
 // The pictures are on one canvas on the stage, which the render worker (src/render/) controls: the
 // page gives it the scene of each chapter and, on each animation frame, the frame to show. The
 // worker samples and paints it off the page's thread.
+
+import { createStore } from "@tanstack/store";
 
 import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
@@ -29,11 +31,11 @@ import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
-import { Box, type Shell, SIDE_START, type SideFocus, type SideState, transcriptBlocks } from "./shell.ts";
+import { type Shell, SIDE_START, type SideFocus, type SideState, transcriptBlocks } from "./shell.ts";
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { find, listen, uiDom } from "./ui/render.ts";
-import { level, setting, start as startState, type UiEvent, type UiState } from "./ui/state.ts";
+import { level, setting, start as startState, type UiEvent } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
@@ -157,9 +159,7 @@ export class Page implements View {
   /** The center play button of touch. */
   readonly centerPlay: HTMLButtonElement;
   /** What the side column shows (src/pages/side.tsx). */
-  readonly side = new Box<SideState>(SIDE_START);
-  /** The UI state that shows, for the side column: the tab, the playlist box. */
-  readonly uiState: Box<UiState>;
+  readonly side = createStore<SideState>(SIDE_START);
   /** The chapters of the video, for the label of the seek bar. */
   private timeline: readonly TimelineChapter[] = [];
   /** The chapter at the position on the last frame. */
@@ -172,8 +172,9 @@ export class Page implements View {
    * text changes. */
   private tipWidth = { text: "", width: 0 };
   /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
-   * the voice setting and its dialog, the banner and the toast. */
-  private readonly ui: Ui;
+   * the voice setting and its dialog, the banner and the toast, and the tab and the playlist box
+   * of the side column. Its store is the one copy of the state. */
+  readonly ui: Ui;
   /** The voice that speaks the video, in the build tag of the Info dialog. */
   private voiceTag: HTMLElement | null = null;
   /** The chapters of the transcript, and all their caption blocks in video seconds, in order (null
@@ -251,18 +252,21 @@ export class Page implements View {
   send(event: UiEvent): void {
     this.ui.send(event);
     this.paintCaption();
-    this.uiState.set(this.ui.state);
   }
 
   /** Writes `change` into what the side column shows. */
   private publish(change: Partial<SideState>): void {
-    this.side.set({ ...this.side.get(), ...change });
+    this.side.setState((side) => ({ ...side, ...change }));
   }
 
-  /** Shows the view `view` of the URL: the player shows in its own view only. */
+  /** Shows the view `view` of the URL: the player shows in its own view only. While it is hidden,
+   * the render worker gets no frame and no size (`show`, `startRenderer`); when it shows again, it
+   * draws the frame of the clock at once, at the size of the stage. */
   showView(view: ViewName): void {
-    this.box.hidden = view !== "video";
-    this.main.classList.toggle("static-page", view !== "video");
+    const hidden = view !== "video";
+    if (this.box.hidden && !hidden) this.shown = -1;
+    this.box.hidden = hidden;
+    this.main.dataset["view"] = view;
   }
 
   /** Plays from `seconds`: a click on a chapter, a block or a word of the side column. */
@@ -275,7 +279,7 @@ export class Page implements View {
     return {
       main: this.main,
       side: this.side,
-      ui: this.uiState,
+      ui: this.ui.store,
       send: (event) => {
         this.send(event);
       },
@@ -357,7 +361,6 @@ export class Page implements View {
       },
     });
     this.ui = createUi(dom, edge, startState());
-    this.uiState = new Box(this.ui.state);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({
@@ -419,7 +422,10 @@ export class Page implements View {
     };
     const offscreen = this.canvas.transferControlToOffscreen();
     worker.post({ kind: "canvas", canvas: offscreen, ...size() });
-    const resize = (): void => worker.post({ kind: "size", ...size() });
+    // A hidden stage (another view) has no size: the canvas keeps its size and its picture.
+    const resize = (): void => {
+      if (!this.box.hidden) worker.post({ kind: "size", ...size() });
+    };
     new ResizeObserver(resize).observe(this.stage);
     // A change of the device pixel ratio (a zoom of the page, a move to another screen) is a
     // change of the backing size, with no change of the CSS size.
@@ -477,6 +483,7 @@ export class Page implements View {
   }
 
   show(index: number | null, frame: number, camera: number): void {
+    if (this.box.hidden) return;
     const shown = index !== null && this.loaded.has(index) ? index : null;
     // The frame of the scene (60 a second) nearest to the clock, as the export draws it, and the
     // frame of the camera nearest to its time (#1247): the camera is drawn as at 1×.
@@ -734,7 +741,7 @@ export class Page implements View {
   private indicate(moment: Moment | null): void {
     const wait = moment?.loading ? moment.wait : null;
     const chapter = (wait ? ("chapter" in wait ? wait.chapter : moment?.chapter) : null) ?? null;
-    if (chapter !== this.side.get().busy) this.publish({ busy: chapter });
+    if (chapter !== this.side.state.busy) this.publish({ busy: chapter });
     const error = moment?.error ?? null;
     this.writes.text(this.busy, error ?? (wait ? waitText(wait) : ""));
     this.writes.attribute(this.busy, "data-wait", error === null ? (wait?.kind ?? null) : "failed");

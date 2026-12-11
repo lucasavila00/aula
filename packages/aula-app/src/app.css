@@ -28,14 +28,64 @@
   --spacing-aula-4: var(--aula-space-4);
   --spacing-aula-6: var(--aula-space-6);
   --spacing-control: var(--aula-control);
+  /* The edges of the page: the gutters, and the ends of a panel and of the column above the safe
+   * areas of a phone. */
+  --spacing-gutter-left: var(--aula-gutter-left);
+  --spacing-gutter-right: var(--aula-gutter-right);
+  --spacing-end-2: calc(var(--aula-space-2) + var(--aula-inset-bottom));
+  --spacing-end-6: calc(var(--aula-space-6) + var(--aula-inset-bottom));
+  --spacing-end-12: calc(var(--aula-space-6) * 2 + var(--aula-inset-bottom));
+  --spacing-wide-right: calc(var(--aula-space-2) + var(--aula-inset-right));
+  --spacing-wide-left: calc(var(--aula-space-6) + var(--aula-inset-left));
+  /* The line under the selected tab. */
+  --shadow-tab: inset 0 -2px 0 var(--aula-accent);
 }
 
-/* The layouts of the page (below): medium (600 px or more), wide (1100 px or more), under wide, and
- * short (a landscape phone, 500 px high or less), which wins over the others: it comes last. */
-@custom-variant medium (@media (width >= 600px));
-@custom-variant wide (@media (width >= 1100px));
-@custom-variant below-wide (@media (width < 1100px));
+/* The type and the marks of the side column and of the article. */
+@theme {
+  /* The layouts of the page (#1039, #1202): compact (under 420 px: the player hides its aula
+   * link), medium (600 px or more) and wide (1100 px or more). The one copy of the widths: the
+   * classes (`medium:`, `wide:`, `max-wide:`) and the rules below (`@variant`) read them. */
+  --breakpoint-*: initial;
+  --breakpoint-compact: 420px;
+  --breakpoint-medium: 600px;
+  --breakpoint-wide: 1100px;
+  --text-note: 0.75rem;
+  --text-small: 0.8rem;
+  --text-meta: 0.85rem;
+  --text-switch: 0.9rem;
+  --text-row: 0.95rem;
+  --text-body: 1rem;
+  --text-reading: 1.0625rem;
+  --text-title: 1.25rem;
+  --text-heading: 1.375rem;
+  --text-display: 1.75rem;
+  --leading-tight: 1.25;
+  --leading-title: 1.3;
+  --leading-heading: 1.35;
+  --leading-reading: 1.6;
+  --tracking-caps: 0.06em;
+  --radius-mark: 3px;
+  --container-reading: 70ch;
+  /* The ring of a chapter that loads. */
+  --spacing-ring: 0.8rem;
+  --animate-ring: spin 0.9s linear infinite;
+}
+
+/* The short layout: a landscape phone, 500 px high or less. It wins over the layouts of the width:
+ * it comes after them. */
 @custom-variant short (@media (orientation: landscape) and (height <= 500px));
+
+/* The narrow and the short layouts: there the settings menu is a bottom sheet, and a dialog covers
+ * the viewport. */
+@custom-variant sheet {
+  @variant max-medium {
+    @slot;
+  }
+  @variant short {
+    @slot;
+  }
+}
 
 /* The page's own rules, under Tailwind's utilities. */
 @layer components {
@@ -91,6 +141,11 @@
     --aula-inset-bottom: env(safe-area-inset-bottom, 0px);
     --aula-gutter-left: calc(var(--aula-space-4) + var(--aula-inset-left));
     --aula-gutter-right: calc(var(--aula-space-4) + var(--aula-inset-right));
+    /* The columns of a row of a list (the lead, the title, the trail) and of a block of the
+     * transcript (its time, its text), and the height of the open list of the playlist box. */
+    --aula-row-columns: 2.75rem minmax(0, 1fr) auto;
+    --aula-cue-columns: 3.25rem minmax(0, 1fr);
+    --aula-playlist-height: min(40dvh, 420px);
 
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: var(--aula-page-fg);
@@ -144,7 +199,7 @@
   }
   /* The parts beside the player (the view and the side column, src/pages/) have the same layout in
    * their Tailwind classes. */
-  @media (width >= 600px) {
+  @variant medium {
     main {
       padding-top: var(--aula-space-4);
     }
@@ -154,7 +209,7 @@
       margin-right: auto;
     }
   }
-  @media (width >= 1100px) {
+  @variant wide {
     :root {
       --aula-control: 40px;
       --aula-seek-row: 16px;
@@ -175,10 +230,10 @@
       align-self: center;
     }
   }
-  /* Another view than the player (`static-page`: the article): a print has its text only, and the
-   * side column hides itself (src/pages/side.tsx). */
+  /* Another view than the player (`data-view`, view.ts: the article): a print has its text only,
+   * and the side column hides itself (src/pages/side.tsx). */
   @media print {
-    .static-page {
+    main:not([data-view="video"]) {
       display: block;
     }
   }
@@ -198,18 +253,20 @@
     overflow: hidden;
     color: var(--aula-fg);
   }
-  @media (width < 600px) {
+  @variant max-medium {
     .player {
       border-radius: 0;
     }
   }
-  @media (width < 600px) and (orientation: portrait) {
-    .player {
-      position: sticky;
-      top: 0;
+  @variant max-medium {
+    @variant portrait {
+      .player {
+        position: sticky;
+        top: 0;
+      }
     }
   }
-  @media (orientation: landscape) and (height <= 500px) {
+  @variant short {
     main {
       display: block;
       padding-top: 0;
@@ -282,7 +339,7 @@
     }
   }
   /* On a phone the text wraps, and the two buttons are on their own row, each half of the width. */
-  @media (width < 600px) {
+  @variant max-medium {
     .recommend-text {
       flex-basis: 100%;
     }
@@ -380,7 +437,7 @@
   .caption[data-size="large"] {
     font-size: 24px;
   }
-  @media (width < 600px) {
+  @variant max-medium {
     .caption {
       font-size: 15px;
     }
@@ -396,7 +453,7 @@
   }
   /* On a phone the picture is low: between the bar and the buttons in the middle there is no room
    * for a caption. While those buttons show, the caption goes to the top of the picture. */
-  @media (width < 600px) {
+  @variant max-medium {
     .player[data-input="touch"][data-controls="shown"] .caption {
       top: var(--aula-space-2);
       bottom: auto;
@@ -492,7 +549,7 @@
   .player:fullscreen .controls {
     padding-bottom: calc(var(--aula-space-1) + var(--aula-inset-bottom));
   }
-  @media (orientation: landscape) and (height <= 500px) {
+  @variant short {
     .controls {
       padding-bottom: calc(var(--aula-space-1) + var(--aula-inset-bottom));
     }
@@ -502,7 +559,7 @@
     align-items: center;
     gap: var(--aula-space-1);
   }
-  @media (width < 600px) {
+  @variant max-medium {
     .controls .track {
       order: 1;
     }
@@ -573,7 +630,7 @@
       background: var(--aula-menu-hover);
     }
   }
-  @media (width < 420px) {
+  @variant max-compact {
     .player[data-input="mouse"] .controls .aula-link {
       display: none;
     }
@@ -810,7 +867,7 @@
     visibility: visible;
   }
   /* In the narrow and short layouts the menu is a bottom sheet, over the whole width. */
-  @media (width < 600px), (orientation: landscape) and (height <= 500px) {
+  @variant sheet {
     .settings-menu {
       position: fixed;
       left: 0;
@@ -966,7 +1023,7 @@
     flex-direction: column;
   }
   /* In the narrow and short layouts the dialog covers the viewport. */
-  @media (width < 600px), (orientation: landscape) and (height <= 500px) {
+  @variant sheet {
     .voices,
     .info {
       width: 100vw;

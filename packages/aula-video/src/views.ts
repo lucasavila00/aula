@@ -1,32 +1,57 @@
 // The views of a video (#1260): the player (`<site>/<video>/`) and the views beside it, such as the
-// article (`<site>/<video>/article/`, #1261). Each view is a route of the one app (#1281), with the
-// same view switch in the title block. A new view is one more entry of `VIEWS`, a field of
-// `theme.page`, its route in the app and its page in `siteFiles`.
+// article (`<site>/<video>/article/`, #1261). Each view is a route of the one app (#1281). `VIEWS`
+// is the one list of them, plain data: the app makes its routes from it (aula-app's
+// src/pages/router.ts), `aula site` writes the page and the data file of each view that is on
+// (`siteFiles`), and `aula web` serves those files and no other path. A new view is one more entry
+// here, its field of `theme.page` and its component in the app.
 
 import type { Theme } from "@beff/aula-core";
 
 import { pageTitle } from "./site.ts";
 import type { Video } from "./video-types.ts";
 
-/** The name of a view of a video. */
-export type ViewName = "video" | "article";
+/** A field of `theme.page` that turns a view on or off. */
+type PageFlag = { [K in keyof Theme["page"]]: Theme["page"][K] extends boolean ? K : never }[keyof Theme["page"]];
 
-/** The views, in the order of the switch: the name of each, its label, and its folder below the
- * folder of the video. */
-export const VIEWS: readonly { name: ViewName; label: string; folder: string }[] = [
-  { name: "video", label: "Video", folder: "" },
-  { name: "article", label: "Article", folder: "article/" },
-];
+/** A view of a video, as data. */
+export interface ViewSpec {
+  /** Its name. */
+  readonly name: string;
+  /** The label of its link in the view switch. */
+  readonly label: string;
+  /** The path of its page below the folder of the video: `""` (the player) or a folder that ends
+   * with `/`. */
+  readonly path: string;
+  /** The file of its data below the folder of the video, which its route reads; null: none. */
+  readonly data: string | null;
+  /** The field of `theme.page` that turns it on; null: always on. */
+  readonly flag: PageFlag | null;
+}
+
+/** The views, in the order of the switch. */
+export const VIEWS = [
+  { name: "video", label: "Video", path: "", data: null, flag: null },
+  { name: "article", label: "Article", path: "article/", data: "article.json", flag: "article" },
+] as const satisfies readonly ViewSpec[];
+
+/** The name of a view of a video. */
+export type ViewName = (typeof VIEWS)[number]["name"];
+
+/** The view `name`. */
+export function viewOf(name: ViewName): (typeof VIEWS)[number] {
+  const view = VIEWS.find((one) => one.name === name);
+  if (view === undefined) throw new Error(`no view ${name}`);
+  return view;
+}
 
 /** The views of a video with the page group `page` of its theme: the player, and each other view
  * that the theme leaves on. `aula site` writes the app page at the path of each, and the switch
  * links to each. */
-export const viewsOf = (page: Theme["page"]): ViewName[] => ["video", ...(page.article ? (["article"] as const) : [])];
+export const viewsOf = (page: Theme["page"]): ViewName[] =>
+  VIEWS.filter((view) => view.flag === null || page[view.flag]).map((view) => view.name);
 
-/** The URL of the view `view` of the video `video`, from the site root: the pages have a
- * `<base href>` there. */
-export const viewHref = (video: string, view: ViewName): string =>
-  `${encodeURIComponent(video)}/${VIEWS.find((one) => one.name === view)?.folder ?? ""}`;
+/** The path of the view `view` of the video `video`, from the site root. */
+export const viewHref = (video: string, view: ViewName): string => `${encodeURIComponent(video)}/${viewOf(view).path}`;
 
 /** `text` with `&`, `<`, `>` and `"` escaped, for HTML. */
 export const escapeHtml = (text: string): string =>
@@ -42,7 +67,7 @@ export const markdownHref = (video: string): string => `${encodeURIComponent(vid
  * and another view the title of the video and the label of the view ("Start Here · Article"). */
 export function viewTitle(site: string, video: Pick<Video, "title"> | null, view: ViewName): string {
   if (view === "video" || video === null) return pageTitle(site, video);
-  return `${video.title} · ${VIEWS.find((one) => one.name === view)?.label ?? ""}`;
+  return `${video.title} · ${viewOf(view).label}`;
 }
 
 /** The number of the chapter `index`: the number on its card, and 0 for the title card (`c0`). */

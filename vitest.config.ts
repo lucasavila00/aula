@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 import { aulaFiles } from "./packages/aula/src/vite.ts";
 
 // One Vitest run from the workspace root over every aula package. Mocks are forbidden
-// (.oxlintrc.json): tests pass plain fake DIY capabilities.
+// (oxlint.config.ts): tests pass plain fake DIY capabilities.
 //
 // Three projects. "node": every test in Node, with the engine loaded before each file. "dom": the
 // render tests of the app (`*.dom.test.ts`, #1049) in happy-dom, a DOM with no browser; they do

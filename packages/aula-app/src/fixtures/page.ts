@@ -9,7 +9,7 @@ import type { Root } from "react-dom/client";
 import type { ArticleData, PlayerTheme } from "@beff/aula-video";
 import { MARKUP } from "../markup.ts";
 import { mountPages } from "../pages/mount.tsx";
-import { type SiteRouter, siteRouter } from "../pages/router.ts";
+import { appRouter, type SiteRouter, siteRouter } from "../pages/router.ts";
 import type { SettingStore } from "../settings.ts";
 import type { Outside } from "../ui/edge.ts";
 import { Page } from "../view.ts";
@@ -62,6 +62,12 @@ export async function openPage(path: string, data: Record<string, ArticleData> =
     createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }),
   );
   await router.load();
+  // The view of the URL shows, as the app shows it (app.ts).
+  const app = appRouter(router);
+  page.showView(app.current().view);
+  app.changed(() => {
+    page.showView(app.current().view);
+  });
   const articles: { name: string; theme: PlayerTheme }[] = [];
   const settled = { count: 0 };
   const shell = page.shell({

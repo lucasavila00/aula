@@ -19,7 +19,7 @@
       "entry": ["index.ts", "*/index.ts", "*/*/index.ts"]
     },
     "packages/dev-scripts": {
-      // The root package.json and .oxlintrc.json run these files by their paths.
+      // The root package.json and oxlint.config.ts run these files by their paths.
       "entry": ["*.ts"]
     },
     "packages/tts-tests": {

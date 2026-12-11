@@ -1,7 +1,7 @@
 {
   "name": "dev-scripts",
   "private": true,
-  "description": "The scripts of this repository: the test runner, the benchmarks, the spike detector, the oxlint plugin and the boundary test of the packages. The root package.json and .oxlintrc.json run them.",
+  "description": "The scripts of this repository: the test runner, the benchmarks, the spike detector, the oxlint plugin and the boundary test of the packages. The root package.json and oxlint.config.ts run them.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

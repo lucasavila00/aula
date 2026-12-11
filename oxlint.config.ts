@@ -1,0 +1,504 @@
+// The lint of the repository (`pnpm lint`): oxlint, with type-aware rules, the local rules of
+// packages/dev-scripts/lint-plugin.ts and the rule sets of the React plugins.
+//
+// The React part of the web app (aula-app's src/pages/, #1281) has the recommended rule sets of
+// eslint-plugin-react (with its `jsx-runtime` set: the JSX needs no React in scope),
+// eslint-plugin-react-hooks (`recommended-latest`: the rules of hooks and of the React Compiler)
+// and eslint-plugin-jsx-a11y, loaded from the plugins as oxlint JS plugins, each rule an error. A
+// TypeScript config can import them; oxlint reads a JSON config with no import.
+
+import jsxA11y from "eslint-plugin-jsx-a11y";
+import react from "eslint-plugin-react";
+import reactHooks from "eslint-plugin-react-hooks";
+import { defineConfig } from "oxlint";
+
+/** The JS plugins of the React rules, by their names here. */
+const REACT_PLUGINS = [
+  { name: "react-js", specifier: "eslint-plugin-react" },
+  { name: "react-hooks-js", specifier: "eslint-plugin-react-hooks" },
+  { name: "jsx-a11y-js", specifier: "eslint-plugin-jsx-a11y" },
+];
+
+/** A rule setting of an ESLint config: a level, or a level and its options. */
+type Setting = number | string | readonly unknown[];
+
+/** The rules `rules` of the plugin `from`, by the name `to` of its JS plugin here: a rule that is
+ * on is an error, with its options. */
+function errors(rules: Readonly<Record<string, Setting>> | undefined, from: string, to: string) {
+  if (rules === undefined) throw new Error(`the plugin ${from} has no such rule set`);
+  return Object.fromEntries(
+    Object.entries(rules).map(([name, setting]) => {
+      const [level, ...options] = Array.isArray(setting) ? setting : [setting];
+      const on = level !== 0 && level !== "off";
+      return [`${to}/${name.slice(from.length + 1)}`, on ? ["error", ...options] : "off"];
+    }),
+  );
+}
+
+/** The React part of the web app: its recommended rule sets. */
+const REACT = {
+  files: ["packages/aula-app/src/pages/**/*.ts", "packages/aula-app/src/pages/**/*.tsx"],
+  rules: {
+    ...errors(react.configs.flat.recommended.rules, "react", "react-js"),
+    ...errors(react.configs.flat["jsx-runtime"].rules, "react", "react-js"),
+    ...errors(reactHooks.configs["recommended-latest"].rules, "react-hooks", "react-hooks-js"),
+    ...errors(jsxA11y.flatConfigs.recommended.rules, "jsx-a11y", "jsx-a11y-js"),
+  },
+};
+
+export default defineConfig({
+  plugins: ["typescript", "unicorn", "oxc", "import", "vitest"],
+  jsPlugins: ["./packages/dev-scripts/lint-plugin.ts", ...REACT_PLUGINS],
+  categories: {
+    correctness: "error",
+    suspicious: "error",
+  },
+  rules: {
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-ignore": "allow-with-description",
+        "ts-expect-error": "allow-with-description",
+      },
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        object: "vi",
+        property: "mock",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "doMock",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "doUnmock",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "unmock",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "hoisted",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "spyOn",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "stubGlobal",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "stubEnv",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "useFakeTimers",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "importMock",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "importActual",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "fn",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+      {
+        object: "vi",
+        property: "mocked",
+        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+      },
+    ],
+    "no-global-assign": "error",
+    "no-extend-native": "error",
+    "no-restricted-globals": [
+      "error",
+      {
+        name: "process",
+        message:
+          "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it.",
+      },
+      {
+        name: "globalThis",
+        message:
+          "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it.",
+      },
+      {
+        name: "Date",
+        message:
+          "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it.",
+      },
+      {
+        name: "performance",
+        message:
+          "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it.",
+      },
+    ],
+    "no-empty": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "no-underscore-dangle": [
+      "error",
+      {
+        allow: ["_tag"],
+      },
+    ],
+    "no-unused-vars": [
+      "error",
+      {
+        ignoreUsingDeclarations: true,
+        varsIgnorePattern: "^_",
+        argsIgnorePattern: "^_",
+        caughtErrorsIgnorePattern: "^_",
+        destructuredArrayIgnorePattern: "^_",
+      },
+    ],
+    "aula/no-swallow": "error",
+    "aula/no-catch": [
+      "error",
+      {
+        files: [
+          "packages/aula-bundle/src/index.ts",
+          "packages/aula-app/src/webaudio.ts",
+          "packages/aula-app/src/isolation/register.ts",
+          "packages/aula-cli-src/src/aula-resolve-hook.ts",
+          "packages/aula-cli-src/src/cli.ts",
+          "packages/aula-cli-src/src/render-task.ts",
+          "packages/aula-cli-src/src/fixtures/pool-tasks/kinds.ts",
+          "packages/aula-cli-src/src/web/server.ts",
+          "packages/aula-core/src/user-code.ts",
+          "packages/aula-core/src/errors.ts",
+          "packages/dev-scripts/fetch-assets.ts",
+          "packages/aula-video/src/pool.ts",
+          "packages/web-tests/pool-harness/tasks.ts",
+          "packages/web-tests/pool-harness/page.ts",
+        ],
+      },
+    ],
+  },
+  ignorePatterns: ["**/generated/**", "crates/**"],
+  overrides: [
+    REACT,
+    {
+      files: ["packages/aula-app/src/**/*.ts", "packages/aula-app/src/**/*.tsx"],
+      rules: {
+        "no-restricted-globals": [
+          "error",
+          {
+            name: "process",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "globalThis",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "Date",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "performance",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "window",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "document",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "fetch",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "requestAnimationFrame",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "setTimeout",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "setInterval",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "AudioContext",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "navigator",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "location",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "localStorage",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "Worker",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "indexedDB",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "crypto",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+          {
+            name: "self",
+            message:
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+          },
+        ],
+      },
+    },
+    {
+      files: ["packages/aula-app/src/**/*.dom.test.ts", "packages/aula-app/src/fixtures/page.ts"],
+      rules: {
+        "no-restricted-globals": [
+          "error",
+          {
+            name: "process",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "globalThis",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "Date",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "performance",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "window",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "fetch",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "requestAnimationFrame",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "setTimeout",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "setInterval",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "AudioContext",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "navigator",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "location",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "localStorage",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "Worker",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "indexedDB",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "crypto",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+          {
+            name: "self",
+            message:
+              "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global.",
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        "packages/aula-cli-src/src/cli.ts",
+        "packages/aula-cli-src/src/pool-worker.ts",
+        "packages/aula-cli-src/src/pool-node.test.ts",
+        "packages/aula-cli-src/src/fixtures/test-pool.ts",
+        "packages/aula-cli-src/src/fixtures/pool-tasks/*.ts",
+        "packages/aula-cli-src/src/export.test.ts",
+        "packages/aula-cli-src/src/fixtures/large-morph/preview.ts",
+        "packages/aula-cli-src/src/reproducibility.test.ts",
+        "packages/aula-cli-src/src/check-pool.test.ts",
+        "packages/aula-cli-src/src/web/web.test.ts",
+        "packages/tts-tests/test/release.test.ts",
+        "packages/aula-cli-src/src/manim-parity.test.ts",
+        "packages/aula-cli-src/src/golden-frames.test.ts",
+        "packages/aula-cli-src/src/compile-cache.test.ts",
+        "packages/aula-core/scripts/engine-build.ts",
+        "packages/aula-core/scripts/components-cache.ts",
+        "packages/aula/scripts/*.ts",
+        "packages/dev-scripts/*.ts",
+        "packages/tts-tests/scripts/*.ts",
+        "packages/web-tests/playwright.config.ts",
+        "packages/web-tests/build-sites.ts",
+        "packages/web-tests/tests/pool.spec.ts",
+        "packages/aula-web-pages/src/**/*.ts",
+        "packages/aula-app/vite.ts",
+        "packages/aula-app/src/pool/pool-worker-main.ts",
+        "packages/aula-app/src/pool/pool-worker.ts",
+        "packages/aula-app/src/build/build-task.ts",
+        "packages/aula-app/src/render/render-task.ts",
+        "packages/aula-app/src/isolation/isolation-worker.ts",
+      ],
+      rules: {
+        "no-restricted-globals": "off",
+      },
+    },
+    {
+      files: [
+        "packages/aula/**/*.ts",
+        "packages/aula-core/**/*.ts",
+        "packages/aula-cli-src/**/*.ts",
+        "packages/aula-narration/**/*.ts",
+        "packages/aula-video/**/*.ts",
+        "packages/aula-app/**/*.ts",
+        "packages/aula-app/**/*.tsx",
+        "packages/aula-web-pages/**/*.ts",
+      ],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "@beff/aula-method",
+                message:
+                  "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core.",
+              },
+            ],
+            patterns: [
+              {
+                group: ["**/aula-method/**", "@beff/aula-method/*"],
+                message:
+                  "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        "packages/aula-cli-src/src/*-task.ts",
+        "packages/aula-narration/src/cue-task.ts",
+        "packages/aula-app/src/build/build-task.ts",
+        "packages/aula-app/src/render/render-task.ts",
+      ],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "node:child_process",
+                message:
+                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
+              },
+              {
+                name: "@beff/aula-video/pool",
+                message:
+                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
+                allowTypeImports: true,
+              },
+            ],
+            patterns: [
+              {
+                group: ["**/pool-node.ts", "**/pool-worker.ts", "**/pool.ts", "**/pool-browser.ts"],
+                message:
+                  "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+  settings: {
+    react: {
+      version: "19.3",
+    },
+  },
+});

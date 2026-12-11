@@ -492,7 +492,7 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
     await test.step("the view switch is in the side column, above the tabs; the article has the side column of 360 px", async () => {
       await viewSwitch(page, 40);
       await article(page, async () => {
-        const side = await box(page.locator(".static-page > .side"));
+        const side = await box(page.locator('main[data-view="article"] > .side'));
         const width = await page.evaluate(() => document.documentElement.clientWidth);
         expect(side).toMatchObject({ y: 0, width: 360, height: 800 });
         expect(Math.abs(side.x + side.width - width)).toBeLessThanOrEqual(1);

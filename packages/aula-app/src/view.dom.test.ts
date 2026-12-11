@@ -362,7 +362,7 @@ test("the transcript is text: for each drawn chapter its title as a heading, the
   expect(text.children).toHaveLength(0);
 });
 
-test("the transcript marks the word at the position: the last one that starts at or before it, in the current block; a click on a word gives its start, and a click on the time of a block its start", () => {
+test("the transcript marks the word at the position: the last one that starts at or before it, in the current block; a click on the time of a block gives its start, and the text is not a control", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
   shown(() => {
@@ -401,17 +401,17 @@ test("the transcript marks the word at the position: the last one that starts at
     "line.",
     "Later.",
   ]);
+  // The time of a block is its control. A word and the text are text: a click there gives nothing.
   shown(() => {
     words[4]?.click();
   });
   shown(() => {
     text.querySelectorAll<HTMLElement>("button.at")[2]?.click();
   });
-  // A click between two words (on the text of the block, not on a word) gives nothing.
   shown(() => {
     text.querySelectorAll<HTMLElement>(".text")[1]?.click();
   });
-  expect(clicked).toEqual([3, 64]);
+  expect(clicked).toEqual([64]);
 });
 
 test("a new chapter keeps the rows of the drawn chapters: the focused button keeps the focus, and the marks stay right", () => {
@@ -455,7 +455,7 @@ const later = (b: Subtitle): Subtitle => ({
   words: b.words.map((w) => ({ ...w, start: w.start + 1 })),
 });
 
-test("a chapter with no times shows its text in grey rows with no time and no marks; its times come into the same rows, and a click on a grey row gives the start of its chapter", () => {
+test("a chapter with no times shows its text in grey rows with no time, no marks and no control; its times come into the same rows", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
   const untimed = TRANSCRIPT.map((c) => ({ ...c, blocks: null }));
@@ -483,14 +483,15 @@ test("a chapter with no times shows its text in grey rows with no time and no ma
   });
   expect(marked(text, "p")).toEqual([]);
   expect(marked(text, ".word")).toEqual([]);
-  // A click on a grey row, or on a word of it, gives the start of its chapter.
+  // A grey row has no control: a click on it, or on a word of it, gives nothing.
+  expect(text.querySelectorAll("button.at:not([hidden])")).toHaveLength(0);
   shown(() => {
     rows()[1]?.click();
   });
   shown(() => {
     text.querySelectorAll<HTMLElement>(".word")[6]?.click();
   });
-  expect(clicked).toEqual([0, 60]);
+  expect(clicked).toEqual([]);
   const sections = [...text.querySelectorAll("section")];
   const before = rows();
   const words = [...text.querySelectorAll(".word")];
@@ -526,7 +527,7 @@ test("a chapter with no times shows its text in grey rows with no time and no ma
   });
   expect(rows().every((row, i) => row === before[i])).toBe(true);
   expect(lines().at(-1)).toBe("untimed no time | Later.");
-  expect(clicked).toEqual([0, 60]);
+  expect(clicked).toEqual([]);
 });
 
 /** A click on the item `id` of the settings menu. */
@@ -871,11 +872,11 @@ test("the controls hide while the video plays, and show when it does not; the ce
   shown(() => {
     page.pick("intro");
   });
-  expect(page.uiState.get().chosen).toBe(true);
+  expect(page.ui.state.chosen).toBe(true);
   shown(() => {
     page.render(moment());
   });
-  expect(page.uiState.get().controls.playing).toBe(true);
+  expect(page.ui.state.controls.playing).toBe(true);
   expect(page.box.getAttribute("data-controls")).toBe("hidden");
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Pause");
   shown(() => {
@@ -951,7 +952,7 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
   });
   // No key reached the shortcuts of the player: a shortcut (Left, Right: a jump) shows the
   // controls for their time.
-  expect(page.uiState.get().controls.awake).toBe(false);
+  expect(page.ui.state.controls.awake).toBe(false);
   // Another video: the open list stays.
   shown(() => {
     page.pick("rates");

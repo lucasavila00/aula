@@ -1,15 +1,18 @@
 // The router of the page (#1281): TanStack Router, with the routes in code (no code generator). The
 // site root is its base path, so a site works under any path on any static host. The routes:
 //
-// | Path                       | View                                                       |
-// | -------------------------- | ---------------------------------------------------------- |
-// | `<root>/`                  | the player with the first video                            |
-// | `<root>/<video>/`          | the player with that video                                 |
-// | `<root>/<video>/article/`  | the article of that video, when its theme has `page.article` |
+// - `<root>/`: the player with the first video;
+// - `<root>/<video>/<path>` for each view of `VIEWS` (@beff/aula-video, the one list of the views
+//   and their paths, which `aula site` and `aula web` read too): the player at `<video>/`, the
+//   article at `<video>/article/`. Each route names its view in its static data, and its loader
+//   reads the data of its view.
 //
 // `<path>/index.html` is the same page: the router replaces it with `<path>/`. The hash of a URL is
 // never a route: it is a section of the article (`#c<n>`, `#c<n>p<m>`). The router scrolls to it
 // after the article shows, and gives each entry of the history its scroll back (Back, Forward).
+// A path that no route has (a
+// deeper path, as `<video>/a/b/`) is the router's own "not found", at the root route: it is an
+// error (root.tsx).
 //
 // `aula site` writes the app page at each path (ADR 04), so a path opens cold on any host; a path
 // that the site does not have is the 404 of the host. After the first load, each move is in the
@@ -24,9 +27,11 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 
-import type { ArticleData, ViewName } from "@beff/aula-video";
+import { type ArticleData, type ViewName, VIEWS } from "@beff/aula-video";
 
 import type { Place, Router } from "../route.ts";
+import type { ReactNode } from "react";
+
 import { Article } from "./article.tsx";
 import { Failed, NotFound, Root } from "./root.tsx";
 
@@ -35,6 +40,27 @@ export interface RouteContext {
   article(video: string): Promise<ArticleData>;
 }
 
+/** The data of a view, which its route loads before it shows. */
+export type ViewData = { view: "video" } | { view: "article"; article: ArticleData };
+
+/** What each view of `VIEWS` shows in the app: its component beside the player (none: the player
+ * is the view) and its data. */
+const VIEW_PAGES: {
+  [V in ViewName]: {
+    component?: () => ReactNode;
+    load(context: RouteContext, video: string | null): Promise<Extract<ViewData, { view: V }>>;
+  };
+} = {
+  video: { load: () => Promise.resolve({ view: "video" }) },
+  article: {
+    component: Article,
+    load: async (context, video) => {
+      if (video === null) throw new Error("the article of no video");
+      return { view: "article", article: await context.article(video) };
+    },
+  },
+};
+
 const rootRoute = createRootRouteWithContext<RouteContext>()({
   component: Root,
   notFoundComponent: NotFound,
@@ -42,42 +68,45 @@ const rootRoute = createRootRouteWithContext<RouteContext>()({
 });
 
 /** The list: the player with the first video. */
-const listRoute = createRoute({ getParentRoute: () => rootRoute, path: "/" });
+const listRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  staticData: { view: "video" },
+  loader: ({ context }): Promise<ViewData> => VIEW_PAGES.video.load(context, null),
+});
 const listFile = createRoute({
   getParentRoute: () => rootRoute,
   path: "/index.html",
+  staticData: { view: "video" },
   beforeLoad: () => {
     throw redirect({ to: "/", replace: true });
   },
 });
 
-/** The player of a video: the player island is the view, so the route renders nothing of its own. */
-const videoRoute = createRoute({ getParentRoute: () => rootRoute, path: "/$video" });
-const videoFile = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/$video/index.html",
-  beforeLoad: ({ params }) => {
-    throw redirect({ to: "/$video/", params, replace: true, hash: true });
-  },
-});
+/** The route of the view `view` of a video, at its path below the folder of the video, and the
+ * route of its `index.html`, which goes to its folder. */
+function viewRoutes(spec: (typeof VIEWS)[number]) {
+  const view: ViewName = spec.name;
+  const folder = `/$video/${spec.path}` as const;
+  const page = createRoute({
+    getParentRoute: () => rootRoute,
+    path: folder,
+    staticData: { view },
+    loader: ({ params, context }): Promise<ViewData> => VIEW_PAGES[view].load(context, params.video),
+    ...(VIEW_PAGES[view].component === undefined ? {} : { component: VIEW_PAGES[view].component }),
+  });
+  const file = createRoute({
+    getParentRoute: () => rootRoute,
+    path: `${folder}index.html`,
+    staticData: { view },
+    beforeLoad: ({ params }) => {
+      throw redirect({ to: folder, params, replace: true, hash: true });
+    },
+  });
+  return [page, file] as const;
+}
 
-/** The article of a video: its loader reads `<video>/article.json`, and does not wait for the
- * engine. */
-const articleRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/$video/article",
-  loader: ({ params, context }) => context.article(params.video),
-  component: Article,
-});
-const articleFile = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/$video/article/index.html",
-  beforeLoad: ({ params }) => {
-    throw redirect({ to: "/$video/article/", params, replace: true, hash: true });
-  },
-});
-
-const routeTree = rootRoute.addChildren([listRoute, listFile, videoRoute, videoFile, articleRoute, articleFile]);
+const routeTree = rootRoute.addChildren([listRoute, listFile, ...VIEWS.flatMap((view) => viewRoutes(view))]);
 
 /** The router of the site at `root` (`siteRoot`), with `context`. `history` is the browser's by
  * default; the tests give one in memory. */
@@ -89,6 +118,8 @@ export function siteRouter(root: URL, context: RouteContext, history: RouterHist
     basepath: root.pathname,
     trailingSlash: "always",
     scrollRestoration: true,
+    // A path of no route is not found at the root: no route of a video takes a deeper path.
+    notFoundMode: "root",
     // An error of a route goes up to the error screen of the page (`Failed`).
     disableGlobalCatchBoundary: true,
   });
@@ -96,29 +127,12 @@ export function siteRouter(root: URL, context: RouteContext, history: RouterHist
 
 export type SiteRouter = ReturnType<typeof siteRouter>;
 
-/** The view of each route that shows one, by the id of the route (its path). */
-const VIEW_OF: ReadonlyMap<string, ViewName> = new Map([
-  ["/", "video"],
-  ["/index.html", "video"],
-  ["/$video", "video"],
-  ["/$video/index.html", "video"],
-  ["/$video/article", "article"],
-  ["/$video/article/index.html", "article"],
-]);
-
-/** The number of folders of `path`. */
-const folders = (path: string): number => path.split("/").filter((part) => part !== "").length;
-
-/** The place of the URL that `router` shows. A URL of no route is an error: the host has no page
- * at such a path. */
+/** The place of the URL that `router` shows: the view of its route, and its video. */
 export function placeOf(router: SiteRouter): Place {
-  const { location } = router.state;
-  const leaf = router.matchRoutes(location).at(-1);
-  const view = leaf === undefined ? undefined : VIEW_OF.get(leaf.routeId);
-  // A path deeper than its route (`<video>/a/b/`) matches the route of its first folders: it is
-  // not the route's own path.
-  if (leaf === undefined || view === undefined || folders(leaf.routeId) !== folders(location.pathname))
-    throw new Error(`the page has no view at ${location.href}`);
+  const leaf = router.matchRoutes(router.state.location).at(-1);
+  const view = leaf?.staticData.view;
+  if (leaf === undefined || view === undefined)
+    throw new Error(`the page has no view at ${router.state.location.href}`);
   const params: Partial<Record<string, string>> = leaf.params;
   return { video: params["video"] ?? null, view };
 }
@@ -141,5 +155,9 @@ export const appRouter = (router: SiteRouter): Router => ({
 declare module "@tanstack/react-router" {
   interface Register {
     router: SiteRouter;
+  }
+  interface StaticDataRouteOption {
+    /** The view that the route shows. */
+    view?: ViewName;
   }
 }

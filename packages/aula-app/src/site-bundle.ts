@@ -6,7 +6,7 @@
 // the files; a static host has no `changes`, so the page gets no event there. The article of a video
 // is its own file, `<video>/article.json`: the article shows before the engine loads (#1281).
 
-import type { ArticleData, SiteBundleJson } from "@beff/aula-video";
+import { type ArticleData, type SiteBundleJson, viewOf } from "@beff/aula-video";
 
 import type { FilesLike } from "./capabilities.ts";
 
@@ -50,7 +50,7 @@ export function siteFiles(
       return json._tag === "Right" ? { title: json.right.title, videos: json.right.videos } : null;
     },
     article: async (video) => {
-      const data: ArticleData = JSON.parse(text.decode(await download(`${encode(video)}/article.json`)));
+      const data: ArticleData = JSON.parse(text.decode(await download(`${encode(video)}/${viewOf("article").data}`)));
       return data;
     },
     watch: (changed) => {

@@ -8,8 +8,8 @@
 - The JS packages have layers: shells (the CLI and the app) do only I/O, core packages have all the logic, and userspace builds on the core. Imports go down only. [Packages](docs/agents/development.md#packages) has the role, the layer and the allowed imports of each package, and `packages/dev-scripts/boundary.test.ts` checks them. Put new logic in a core package, not in a shell.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. Refer to [The layers](docs/agents/development.md#the-layers-engine-m-and-kits). `kit` is only an example of one: add to it only what the videos and examples need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
-- Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
-- Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).
+- Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`oxlint.config.ts`).
+- Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`oxlint.config.ts`).
 - A value that must be closed (a folder, a bundler, a mixer) has `[Symbol.dispose]` or `[Symbol.asyncDispose]`. Close it with `using` or `await using`, not with `try` / `finally`: an error then also closes it. In a test, make a temporary folder with `fs.mkdtempDisposable`.
 - Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
 - Keep inference imports lazy (`packages/aula-narration/src/node.ts`).

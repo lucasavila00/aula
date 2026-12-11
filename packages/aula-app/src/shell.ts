@@ -1,55 +1,17 @@
 // What the app gives the React part of the page (#1281): the player is one island of TypeScript on
 // the DOM (view.ts), and React renders the rest (src/pages/): the side column and the article. The
-// island keeps what the side column shows in a store, and React reads it with
-// `useSyncExternalStore`; React sends the viewer's events back to the app through `Shell`. A value
+// island keeps what the side column shows in a store of TanStack Store, and React reads it with
+// `useSelector` of `@tanstack/react-store`; React sends the viewer's events back to the app through `Shell`. A value
 // that changes on each frame (the seek bar, the clock) stays in the island: the store changes only
 // when the current chapter, block or word changes.
+
+import type { Readable } from "@tanstack/store";
 
 import type { Diagnostic } from "@beff/aula-core/text";
 import type { PlayerTheme, Subtitle, TimelineChapter, Video } from "@beff/aula-video";
 
 import type { Transcribed } from "./player.ts";
 import type { FocusTarget, UiEvent, UiState } from "./ui/state.ts";
-
-/** A value that changes, and the listeners of its changes. */
-export interface Store<T> {
-  get(): T;
-  /** Calls `listener` after each change; the function that it returns removes it. */
-  subscribe(listener: () => void): () => void;
-}
-
-/** A store that its owner changes with `set`. */
-export class Box<T> implements Store<T> {
-  private value: T;
-  private readonly listeners = new Set<() => void>();
-
-  constructor(value: T) {
-    this.value = value;
-  }
-
-  get(): T {
-    return this.value;
-  }
-
-  /** Sets the value, and tells each listener when it is a new value. */
-  set(value: T): void {
-    if (Object.is(value, this.value)) return;
-    this.value = value;
-    for (const listener of this.listeners) listener();
-  }
-
-  /** Sets the fields `change` of the value. */
-  patch(this: Box<T & object>, change: Partial<T>): void {
-    this.set({ ...this.value, ...change });
-  }
-
-  subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-}
 
 /** The targets of the focus that are in the side column: React moves the focus there after it
  * shows the new state. */
@@ -106,9 +68,10 @@ export interface Shell {
   /** The `main` element of the page: the player is in it, and React renders the views and the side
    * column beside it. */
   main: HTMLElement;
-  side: Store<SideState>;
-  /** The UI state of the controls (src/ui/): the tab, the playlist box, the number of videos. */
-  ui: Store<UiState>;
+  side: Readable<SideState>;
+  /** The UI state of the controls (src/ui/): the one store of it, which the island writes. The side
+   * column reads the tab, the playlist box and the number of videos. */
+  ui: Readable<UiState>;
   /** Gives `event` to the UI state: a click or a key on a tab, a click on the playlist box. */
   send(event: UiEvent): void;
   /** The viewer clicked the video `name` in the list of the player: it plays there. */

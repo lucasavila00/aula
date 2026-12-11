@@ -57,7 +57,8 @@ const links = (selector: string): (string | null)[][] =>
 
 test("the article: the title of the video is its one h1, each chapter a section with its numbered h2 and a paragraph for each paragraph, with the ids of the sections; it shows with the look of its video, and the splash ends", async () => {
   open = await article();
-  const view = document.querySelector("main > .static-view");
+  expect(document.querySelector("main")?.dataset["view"]).toBe("article");
+  const view = document.querySelector("main article");
   expect([...(view?.querySelectorAll("h1") ?? [])].map((h) => [h.id, h.textContent])).toEqual([["c0", "Intro"]]);
   expect([...document.querySelectorAll("h1")]).toHaveLength(1);
   expect([...(view?.querySelectorAll("section") ?? [])].map((s) => s.getAttribute("aria-labelledby"))).toEqual([
@@ -116,6 +117,21 @@ test("the side column of the article: the title as a p, the switch with Article 
   expect(document.querySelectorAll("ol.chapters [aria-current]")).toHaveLength(0);
 });
 
+test("at the site root, the player of the first video shows, and its Video segment is the current one: it links to the root", async () => {
+  open = await openPage("");
+  shown(() => {
+    open?.page.siteTitle("Course");
+    open?.page.videos(VIDEOS);
+    open?.page.pick("intro");
+  });
+  expect(links('.title-block nav[aria-label="Views"] a')).toEqual([
+    ["Video", "/site/", "page"],
+    ["Article", "/site/intro/article/", null],
+    ["MD", "intro/index.md", null],
+  ]);
+  expect(document.querySelector(".title-block > h1.video-title")?.textContent).toBe("1. Intro");
+});
+
 test("a click on a link of the side column moves in the app: a chapter to its section, then the switch to the player", async () => {
   open = await article();
   const { router } = open;
@@ -144,7 +160,8 @@ test("a click on a link of the side column moves in the app: a chapter to its se
   // The player view: the tabs, and the title as the h1.
   expect(document.querySelector("[role=tablist]")).not.toBeNull();
   expect(document.querySelector(".title-block > h1.video-title")?.textContent).toBe("1. Intro");
-  expect(document.querySelector("main > .static-view")).toBeNull();
+  expect(document.querySelector("main article")).toBeNull();
+  expect(document.querySelector("main")?.dataset["view"]).toBe("video");
   // A click with a modifier is the browser's: it opens a tab, and the page does not move.
   const segment = document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="/site/intro/article/"]');
   const event = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });

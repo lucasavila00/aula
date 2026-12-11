@@ -170,7 +170,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       player.voice(load);
     },
   );
-  const built = buildClient(services.build(narrator, voiceChoice(page.uiState.get())), current, (stage) => {
+  const built = buildClient(services.build(narrator, voiceChoice(page.ui.state)), current, (stage) => {
     splash.engine(stage === "engine" ? "project" : "done");
   });
   // The build mixes the sound at the rate of the audio context (#1110): it gets the rate when the
@@ -209,9 +209,9 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     built.speed(speed);
   };
   // The kept speed, before the first video.
-  useSpeed(setting(page.uiState.get(), "speed"));
+  useSpeed(setting(page.ui.state, "speed"));
   // The kept pauses and mix (#1115), before the first video.
-  built.tune(tuning(page.uiState.get()), player.place());
+  built.tune(tuning(page.ui.state), player.place());
   /** The errors after the first one, for the bug report; and the function that writes the report
    * of the error screen again. */
   const later: Crash[] = [];
@@ -265,7 +265,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
               tag,
               commit,
               url: document.URL,
-              voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.uiState.get()).picked ?? "recommended"})`,
+              voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "recommended"})`,
               browser: services.browser,
               crash: first,
               later,
