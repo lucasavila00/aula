@@ -167,13 +167,19 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   await page.setViewportSize({ width: 1000, height: 640 });
   await frames(page);
   // Settled is the condition, not a clock: the worker has the size of the stage, no texture
-  // waits, and its last paint is drawn. Two frames and then equal screenshots wait for the
-  // browser to present that paint (a screenshot can still catch the canvas before it does):
-  // the equality is the condition, at any machine speed.
+  // waits, and its last paint is drawn. Presenting that paint has no signal in Firefox here
+  // (the canvas has no requestVideoFrameCallback in any browser in this environment, and a
+  // captureStream video presents frames whether or not the canvas was repainted): the first
+  // captures after the paint still catch the surface before the browser presents it
+  // (measured blank, then the full picture, with no paint in between), and a capture is what
+  // presents it; Chromium and WebKit present it by the first capture already. So capture
+  // twice to present, then take the picture and assert the next capture is the same.
   await settled(page);
   await frames(page);
-  await expect.poll(async () => (await stage.screenshot()).equals(await stage.screenshot())).toBe(true);
+  await stage.screenshot();
+  await stage.screenshot();
   const small = await stage.screenshot();
+  expect((await stage.screenshot()).equals(small)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
   await frames(page);
   const textures = await page.locator(".stage > canvas.frame").getAttribute("data-textures");
@@ -192,6 +198,9 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   await expect(main.locator("> .player")).toBeVisible();
   await settled(page);
   await frames(page);
-  await expect.poll(async () => (await stage.screenshot()).equals(small)).toBe(true);
+  // As above: captures to present the paint, then the picture itself.
+  await stage.screenshot();
+  await stage.screenshot();
+  expect((await stage.screenshot()).equals(small)).toBe(true);
   await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-textures", textures ?? "");
 });
