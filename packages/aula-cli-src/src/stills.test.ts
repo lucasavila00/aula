@@ -1,14 +1,25 @@
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
+import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import { estimateNarration, type Narration, narrationScript, type ThemePart } from "@beff/aula-core/text";
+import {
+  estimateNarration,
+  type Narration,
+  narrationScript,
+  paragraphFrames,
+  type ThemePart,
+} from "@beff/aula-core/text";
 
 import { render } from "./generated/aula-render.js";
+import { type FsCapability, type LogCapability } from "./capabilities.ts";
+import { testFs, lineLog } from "./fixtures/capabilities.ts";
 import { testRender } from "./fixtures/test-pool.ts";
+import { resolveRootProjects } from "./workspace-load.ts";
 import {
   paragraphStillFrame,
   paragraphStillFrames,
@@ -65,9 +76,9 @@ test("the still of a move is just before the next move", () => {
   const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0046 frame 588: the tiles arrive one by one",
-      "L0051 frame 802: the floor flashes",
-      "L0054 frame 830: the floor dims",
+      "L0057 frame 588: the tiles arrive one by one",
+      "L0062 frame 802: the floor flashes",
+      "L0065 frame 830: the floor dims",
     ]
   `);
 });
@@ -172,6 +183,99 @@ test("the still of a paragraph is the last frame of its window, also for the las
     { cue: 3, frame: 299 },
   ]);
 });
+
+// A J-cut (#1265): the next paragraph's first move starts before its cue (a lead), during the
+// previous paragraph's last cue — as in "Bank Funding and Solvency", where the ruler of the
+// second paragraph starts drawing before the first paragraph's cue ends. The still of the first
+// paragraph is the last frame before that move starts (113), not the last frame before its cue
+// (119): at 119 the next move is already on screen. When the next move is clamped to the end of
+// the move before it, or starts after its cue, the window's end is the cue and the still is the
+// frame before it.
+test("the still of a paragraph is before the next move, also when that move starts before its cue (a J-cut)", () => {
+  const chapter = AulaChapter({
+    id: "jcuts",
+    heading: say`Jcuts`,
+    metaphor: "the floor",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`One.`,
+      show`one``25%`,
+      paragraph(),
+      say`Two.`,
+      show`two``25%`,
+      paragraph(),
+      say`Three.`,
+      show`three``25%`,
+    ],
+  });
+  const project = AulaVideo({ id: "jcuts", music: false, title: say`Jcuts`, theme, chapters: [chapter] });
+  const { value: text } = readChapter(project, 1);
+  if (text === undefined) throw new Error("the chapter did not read");
+  const narration: Narration = {
+    sampleRate: 1000,
+    endFrame: 5000,
+    cues: [cueAt("Jcuts.", 0, 500), cueAt("One.", 1000, 2000), cueAt("Two.", 2000, 3000), cueAt("Three.", 3000, 5000)],
+  };
+  // The cues start at frames 60, 120 and 180. The second move starts at 114: six frames (a lead)
+  // before its cue, while the first cue is still playing. The third starts at 174, likewise.
+  expect(paragraphWindow(narration, text, 1, 300, [70, 114, 174])).toEqual([60, 114]);
+  expect(paragraphStillFrame(narration, text, 1, 300, [70, 114, 174])).toBe(113);
+  expect(paragraphStillFrame(narration, text, 2, 300, [70, 114, 174])).toBe(173);
+  expect(paragraphStillFrames(narration, text, 300, [70, 114, 174])).toEqual([
+    { cue: 1, frame: 113 },
+    { cue: 2, frame: 173 },
+    { cue: 3, frame: 299 },
+  ]);
+  // The next move starts after its cue (the move before it ends late and clamps it): the still
+  // is the last frame before the cue, as before.
+  expect(paragraphStillFrame(narration, text, 1, 300, [70, 130, 174])).toBe(119);
+});
+
+// The clock of `aula site`/`aula web` must be the clock of the browser (#1265): the CLI loads a
+// workspace with `@beff/aula-method` stubbed (no check runs), and the stub must keep the
+// method's lead, or every move of a method paragraph starts here on its word and in the browser
+// 0.1 s before it — and the still frame computed here (the frame before the next move) lands
+// inside that move in the browser, showing its first frames in the previous paragraph's still
+// (the deposits ruler tick of "Bank Funding and Solvency"). Loaded as the CLI loads it, the
+// second paragraph's first move starts six frames before its cue, and the first still is the
+// frame before it.
+test(
+  "the still frames computed by the CLI exclude the next move: its clock keeps the method lead",
+  { timeout: 180_000 },
+  async () => {
+    const bank = fileURLToPath(new URL("../../../examples/bank-funding-and-solvency", import.meta.url));
+    const capabilities = Capabilities.create<FsCapability | LogCapability>({
+      fs: testFs,
+      log: lineLog([], null),
+    });
+    const { projects } = await resolveRootProjects(capabilities, bank, false);
+    const project = projects.find((one) => one.id === "bank-funding-and-solvency");
+    if (project === undefined) throw new Error("the bank project did not load");
+    const texts = project.texts();
+    if (texts._tag === "Left") throw new Error("the bank texts did not read");
+    const text = texts.right[0];
+    if (text === undefined) throw new Error("the bank chapter did not read");
+    const script = project.script();
+    if (script._tag === "Left") throw new Error("the bank script did not read");
+    const run = project.render(1, estimateNarration(script.right.script[1] ?? []));
+    if (run._tag === "Left") throw new Error("the bank chapter did not draw");
+    const cues = paragraphFrames(run.right.narration, text);
+    // Paragraph 1 has three moves; the next move is the fourth, the first of paragraph 2.
+    const nextStart = run.right.moves[3];
+    expect(nextStart).toBeDefined();
+    expect(paragraphFrames(run.right.narration, text)[1]).toBeDefined();
+    // The lead: the move starts before its cue, by the method's 0.1 s (6 frames at 60 a second).
+    expect((cues[1] ?? 0) - (nextStart ?? 0)).toBe(6);
+    expect(paragraphStillFrame(run.right.narration, text, 1, run.right.frames, run.right.moves)).toBe(
+      (nextStart ?? 0) - 1,
+    );
+    expect(paragraphStillFrames(run.right.narration, text, run.right.frames, run.right.moves)[0]).toEqual({
+      cue: 1,
+      frame: (nextStart ?? 0) - 1,
+    });
+  },
+);
 
 // The preview writes each still from the scene at the frame of its move: the same PNG file
 // as the renderer's review still there (the frame with the guide of the safe area).

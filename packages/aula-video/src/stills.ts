@@ -72,9 +72,16 @@ export function stillsOf(
 }
 
 /** The frame of the still of paragraph `cue` (1 is the first) of a chapter (#1262, #1265): the
- * last frame of its window (`paragraphWindow`): the frame before the next paragraph starts, or
- * the last frame of the chapter. At that frame every move of the paragraph has ended, so a
- * paragraph with no move shows its held picture. */
+ * last frame that shows only this paragraph's completed picture — after its last move has ended
+ * and before the next move starts. `paragraphWindow` ends at the next paragraph's start (its cue,
+ * or its first move when a lead starts that move before the cue: a J-cut), and the frame is also
+ * clamped before that first move's start (`starts`, counted over the paragraphs before it) even
+ * when the window ends later. The clamp matters when the next move starts during this paragraph's
+ * last cue (its lead overlaps the end of the paragraph) or is clamped to the end of this
+ * paragraph's last move: excluding the next move wins over completing this one, because a still
+ * that shows the next move's first frames (an outline just starting, a tick) does not show this
+ * paragraph. The last paragraph's still is the last frame of the chapter. A paragraph with no
+ * move shows its held picture at that frame. */
 export function paragraphStillFrame(
   narration: Narration,
   text: ChapterText,
@@ -83,7 +90,9 @@ export function paragraphStillFrame(
   starts: readonly number[],
 ): number {
   const [, to] = paragraphWindow(narration, text, cue, frames, starts);
-  return Math.max(0, to - 1);
+  const beforeNext = text.paragraphs.slice(0, cue).reduce((n, p) => n + p.moves.length, 0);
+  const nextStart = text.paragraphs[cue]?.moves.length === 0 ? undefined : starts[beforeNext];
+  return Math.max(0, Math.min(to - 1, ...(nextStart === undefined ? [] : [nextStart - 1])));
 }
 
 /** The still of each narrated paragraph of a chapter (#1265): its cue (1 is the first paragraph)
