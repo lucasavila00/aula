@@ -71,6 +71,35 @@ export function stillsOf(
   return [...ofMoves, ...ofEmbeds].toSorted((a, b) => a.frame - b.frame);
 }
 
+/** The frame of the still of paragraph `cue` (1 is the first) of a chapter (#1262, #1265): the
+ * last frame of its window (`paragraphWindow`): the frame before the next paragraph starts, or
+ * the last frame of the chapter. At that frame every move of the paragraph has ended, so a
+ * paragraph with no move shows its held picture. */
+export function paragraphStillFrame(
+  narration: Narration,
+  text: ChapterText,
+  cue: number,
+  frames: number,
+  starts: readonly number[],
+): number {
+  const [, to] = paragraphWindow(narration, text, cue, frames, starts);
+  return Math.max(0, to - 1);
+}
+
+/** The still of each narrated paragraph of a chapter (#1265): its cue (1 is the first paragraph)
+ * and the frame of `paragraphStillFrame`. */
+export function paragraphStillFrames(
+  narration: Narration,
+  text: ChapterText,
+  frames: number,
+  starts: readonly number[],
+): { cue: number; frame: number }[] {
+  return Array.from({ length: paragraphFrames(narration, text).length }, (_, at) => ({
+    cue: at + 1,
+    frame: paragraphStillFrame(narration, text, at + 1, frames, starts),
+  }));
+}
+
 /** The frames `[from, to)` of the scene of paragraph `cue` (1 is the first) of a chapter: from its
  * start to the start of the next paragraph, or to the end of the chapter (`frames`). A paragraph
  * starts at its cue, or at its first move when the lead of the move starts it earlier (`starts`:

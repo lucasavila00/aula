@@ -4,12 +4,13 @@
 //
 // The page is the player page with the view in the place of the player: the same side column from
 // the same functions (side.ts) and the same style sheet (app.css). Only its panel differs: the list
-// of the chapters, each row a link to its place in the view, in the place of the tabs. Two small
+// of the chapters, each row a link to its place in the view, in the place of the tabs. Small
 // scripts: one in the head sets the mode and the accent of the page before it paints (the mode of
-// the theme, else the kept Appearance of the player, else the mode of the browser), and one at the
-// end makes the header of the playlist box open its list of videos. The head also has
-// `PAGE_STYLE` (the page tokens, #1270): `app.css` does not declare them, as the player's page
-// has them inline before the splash.
+// the theme, else the kept Appearance of the player, else the mode of the browser), one at the
+// end makes the header of the playlist box open its list of videos, and one makes the lazy
+// stills of the view load before a print (#1265). The head also has `PAGE_STYLE` (the page
+// tokens, #1270): `app.css` does not declare them, as the player's page has them inline before
+// the splash.
 
 import type { Theme } from "@beff/aula-core";
 import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
@@ -85,6 +86,18 @@ interface Part {
   addEventListener(type: "click", listener: () => void): void;
   focus(): void;
   querySelector(selector: string): Part | null;
+}
+
+/** A still of a static view (`<img>` of a figure): what a print needs of it. */
+interface StillImage {
+  setAttribute(name: string, value: string): void;
+}
+
+/** Makes every lazy still of the page load at once (#1265): a print needs each still of the
+ * view, also the ones that were never scrolled into view. The page runs it on `beforeprint`:
+ * it uses only its argument. */
+export function eagerStills(root: { querySelectorAll(selector: string): Iterable<StillImage> }): void {
+  for (const img of root.querySelectorAll('img[loading="lazy"]')) img.setAttribute("loading", "eager");
 }
 
 /** Makes the playlist box of the page `root` work as in the player: a click on its header opens
@@ -166,6 +179,7 @@ export function staticViewPage(page: StaticView): string {
       ${side(page, video)}
     </main>
     <script>(${wirePlaylist.toString()})(document);</script>
+    <script>addEventListener("beforeprint", () => (${eagerStills.toString()})(document));</script>
   </body>
 </html>
 `;

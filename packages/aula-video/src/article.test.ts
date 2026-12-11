@@ -5,7 +5,7 @@ import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 import type { ChapterText } from "@beff/aula-core/text";
 
 import { articleHtml } from "./article.ts";
-import { applyLook, type Look, staticViewPage, type StaticView, wirePlaylist } from "./static-view.ts";
+import { applyLook, eagerStills, type Look, staticViewPage, type StaticView, wirePlaylist } from "./static-view.ts";
 import type { Video } from "./video-types.ts";
 
 // The article of a video (#1261) and the page of a static view (#1260), parsed as a browser parses
@@ -13,11 +13,15 @@ import type { Video } from "./video-types.ts";
 
 const at = { file: "a.ts", line: 1, col: 1 };
 
-/** A paragraph with the `say` rows `says` and the notes `notes`. */
-const paragraph = (says: string[], notes: Record<string, string[]> = {}): ChapterText["paragraphs"][number] => ({
+/** A paragraph with the `say` rows `says`, the notes `notes` and one move for each of `moveNotes`. */
+const paragraph = (
+  says: string[],
+  notes: Record<string, string[]> = {},
+  moveNotes: string[] = [],
+): ChapterText["paragraphs"][number] => ({
   notes: Object.entries(notes).map(([key, values]) => ({ key, values })),
   says: says.map((text) => ({ place: at, text, spoken: text.toUpperCase(), plain: [], readers: [] })),
-  moves: [],
+  moves: moveNotes.map((note) => ({ place: at, note, timing: "25%", done: true, say: 0 })),
   embeds: [],
 });
 
@@ -62,6 +66,69 @@ test("the article: the title of the video as its one h1, a heading h2 for each c
   expect(page.querySelector("section:nth-of-type(2)")?.children.length).toBe(1);
 });
 
+test("with the stills (#1265): each paragraph has its still before its text, the id on the element that holds both, and the alt of its show notes (empty when it has none)", () => {
+  const page = parse(
+    articleHtml(
+      "Start Here",
+      [
+        chapter("A dot appears", [
+          paragraph(["A dot", "appears."], {}, ["a dot fades in", "the dot stays"]),
+          paragraph(["Then it moves."]),
+        ]),
+      ],
+      "start-here/slides",
+    ),
+  );
+  const wrappers = [...page.querySelectorAll(".paragraph")];
+  expect(wrappers.map((w) => w.id)).toEqual(["c1p1", "c1p2"]);
+  // The still is before the text, and the p has no id of its own.
+  expect(
+    wrappers.map((w) =>
+      [...w.children].map((child) => (child.tagName === "IMG" ? "img" : child.tagName.toLowerCase())),
+    ),
+  ).toEqual([
+    ["figure", "p"],
+    ["figure", "p"],
+  ]);
+  expect(page.querySelectorAll("p[id]")).toHaveLength(0);
+  const imgs = [...page.querySelectorAll("figure.still img")].map((img) => [
+    img.getAttribute("src"),
+    img.getAttribute("width"),
+    img.getAttribute("height"),
+    img.getAttribute("loading"),
+    img.getAttribute("decoding"),
+    img.getAttribute("alt"),
+  ]);
+  expect(imgs).toEqual([
+    ["start-here/slides/c1p1.png", "1280", "720", "lazy", "async", "a dot fades in the dot stays"],
+    ["start-here/slides/c1p2.png", "1280", "720", "lazy", "async", ""],
+  ]);
+  expect(wrappers.map((w) => w.querySelector("p")?.textContent.trim())).toEqual(["A dot appears.", "Then it moves."]);
+});
+
+test("without the stills (page.slides off, #1265): no img, and the id is on the p as before", () => {
+  const page = parse(articleHtml("V", [chapter("One", [paragraph(["A dot appears."], {}, ["a dot fades in"])])], null));
+  expect(page.querySelectorAll("img")).toHaveLength(0);
+  expect(page.querySelector("p[id='c1p1']")?.textContent.trim()).toBe("A dot appears.");
+});
+
+test("before a print, every lazy still loads at once (#1265)", () => {
+  const html = staticViewPage(
+    view({
+      content: articleHtml(
+        "Start Here",
+        [chapter("A dot appears", [paragraph(["A dot appears."], {}, ["a dot"])])],
+        "start-here/slides",
+      ),
+    }),
+  );
+  expect(html).toContain("beforeprint");
+  const window = new Window();
+  window.document.body.innerHTML = html;
+  eagerStills(window.document);
+  expect([...window.document.querySelectorAll("img")].map((img) => img.getAttribute("loading"))).toEqual(["eager"]);
+});
+
 test("the notes for the author are not on the page: no sources and no mechanism", () => {
   const page = parse(
     articleHtml("V", [
@@ -96,7 +163,7 @@ const view = (changes: Partial<StaticView>): StaticView => ({
   site: "Course",
   chapters: ["Start Here", "A dot appears", "A dot moves"],
   mode: "viewer",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
   styles: ["./assets/index.css"],
   base: "../../",
   content: articleHtml("Start Here", [chapter("A dot appears", [])]),

@@ -112,7 +112,7 @@ function setup(
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
-    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true },
+    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
     background: "#F6F1E7",
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
@@ -138,13 +138,19 @@ function setup(
       const scene = new TextEncoder().encode(`scene ${pictures[index] ?? ""}`);
       // With `wait`, the narration of the title waits `wait` samples at its start for a move.
       if (options.wait === undefined || index !== 0)
-        return { _tag: "Right", right: { scene, waits: [], embeds: [], background: "#000000", warnings: [] } };
+        return {
+          _tag: "Right",
+          right: { scene, frames: 0, moves: [], narration, waits: [], embeds: [], background: "#000000", warnings: [] },
+        };
       const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
       const embeds: PlayedEmbed[] = [
         { path: "01-demo/clips/a.mp4", image: "01-demo/clips/a.png", kind: "sound", start: 0, frames: 120 },
       ];
       const waits = [{ sample: 0, samples: options.wait }];
-      return { _tag: "Right", right: { scene, waits, embeds, background: "#000000", warnings: [warning] } };
+      return {
+        _tag: "Right",
+        right: { scene, frames: 0, moves: [], narration, waits, embeds, background: "#000000", warnings: [warning] },
+      };
     },
   });
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
@@ -318,7 +324,7 @@ describe("the app's build", () => {
       captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "dark",
-      page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true },
+      page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
       background: "#F6F1E7",
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);

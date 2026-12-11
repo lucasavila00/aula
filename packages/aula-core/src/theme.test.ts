@@ -18,7 +18,7 @@ test("m.theme gives every field of every group", () => {
     lexicon: {},
   });
   expect(m.theme.captions).toEqual({ on: true, size: "medium", position: "bottom", colors: "white-on-dark" });
-  expect(m.theme.page).toEqual({ accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true });
+  expect(m.theme.page).toEqual({ accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true });
   expect(m.theme.picture).toMatchObject({
     ink: "#FFFFFF",
     headingFont: "Nunito Sans",
@@ -43,7 +43,7 @@ test("the last part that gives a field wins; a part leaves the other fields", ()
   const full = m.mergeTheme(m.theme, merged);
   expect(full.picture).toEqual({ ...m.theme.picture, background: "#101010", accent: "#00FF00" });
   expect(full.captions).toEqual({ on: true, size: "large", position: "bottom", colors: "white-on-dark" });
-  expect(full.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: true });
+  expect(full.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: true, slides: true });
   expect(full.mode).toBe("viewer");
 });
 
@@ -79,10 +79,21 @@ test("each mode of a page colour merges on its own; a plain colour is the colour
 
 test("a series turns the article off, a video of it turns it on again, and the accent of the series stays", () => {
   const series = m.mergeTheme(m.theme, { page: { article: false, accent: { light: "#123456" } } });
-  expect(series.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: false });
+  expect(series.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: false, slides: true });
   expect(m.mergeTheme(series, { page: { article: true } }).page).toEqual({
     accent: { light: "#123456", dark: "#8AB4F8" },
     article: true,
+    slides: true,
+  });
+});
+
+test("a series turns the slides off, a video of it turns them on again, and the article stays", () => {
+  const series = m.mergeTheme(m.theme, { page: { slides: false } });
+  expect(series.page).toEqual({ accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: false });
+  expect(m.mergeTheme(series, { page: { slides: true } }).page).toEqual({
+    accent: { light: "#0B57D0", dark: "#8AB4F8" },
+    article: true,
+    slides: true,
   });
 });
 
@@ -151,6 +162,7 @@ test("a group, a field or a value that a theme does not have is an error at the 
     'theme.captions.colors must be "white-on-dark" or "yellow-on-dark"; it is "#FFFF00"',
   );
   expect(() => videoWith({ page: { article: "no" } })).toThrow('theme.page.article must be true or false; it is "no"');
+  expect(() => videoWith({ page: { slides: "no" } })).toThrow('theme.page.slides must be true or false; it is "no"');
   expect(() => videoWith({ page: { accent: null } })).toThrow(
     "theme.page.accent must be a colour string or a pair of colours",
   );

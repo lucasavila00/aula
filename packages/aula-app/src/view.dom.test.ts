@@ -752,7 +752,7 @@ test("a static view renders the side column from the same parts as the player pa
     site: "Course",
     chapters: CHAPTERS.map((chapter) => chapter.title),
     mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     styles: [],
     base: "../../",
     content: "",

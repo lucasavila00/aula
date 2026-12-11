@@ -9,7 +9,14 @@ import { estimateNarration, type Narration, narrationScript, type ThemePart } fr
 
 import { render } from "./generated/aula-render.js";
 import { testRender } from "./fixtures/test-pool.ts";
-import { paragraphWindow, pictureGroups, picturePages, stillsOf } from "@beff/aula-video";
+import {
+  paragraphStillFrame,
+  paragraphStillFrames,
+  paragraphWindow,
+  pictureGroups,
+  picturePages,
+  stillsOf,
+} from "@beff/aula-video";
 
 const theme: ThemePart = {
   picture: {
@@ -110,6 +117,60 @@ test("the still of a move is the frame before the next move starts in the drawin
   expect(paragraphWindow(narration, text, 1, 300, [60, 120])).toEqual([60, 300]);
   // A first move that starts before its cue (a lead) starts the window.
   expect(paragraphWindow(narration, text, 1, 300, [54, 120])).toEqual([54, 300]);
+});
+
+/** A narration cue at `start` to `end` samples (1 s is frame 60 at 1000 samples a second). */
+const cueAt = (cueText: string, start: number, end: number): Narration["cues"][number] => ({
+  text: cueText,
+  startFrame: start,
+  speechStartFrame: start,
+  endFrame: end,
+  sentences: [],
+  words: [],
+});
+
+// The still of a paragraph (#1265) is the last frame of its window: the frame before the next
+// paragraph starts, or the last frame of the chapter for the last paragraph. A paragraph with
+// no move shows its held picture at that frame.
+test("the still of a paragraph is the last frame of its window, also for the last paragraph and a held picture", () => {
+  const chapter = AulaChapter({
+    id: "paras",
+    heading: say`Paras`,
+    metaphor: "the floor",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`One.`,
+      show`one``25%`,
+      paragraph(),
+      say`Two.`,
+      paragraph(),
+      say`Three.`,
+      show`three``25%`,
+    ],
+  });
+  const project = AulaVideo({ id: "paras", music: false, title: say`Paras`, theme, chapters: [chapter] });
+  const { value: text } = readChapter(project, 1);
+  if (text === undefined) throw new Error("the chapter did not read");
+  const narration: Narration = {
+    sampleRate: 1000,
+    endFrame: 5000,
+    cues: [cueAt("Paras.", 0, 500), cueAt("One.", 1000, 2000), cueAt("Two.", 2000, 3000), cueAt("Three.", 3000, 5000)],
+  };
+  // The first paragraph runs to the second cue (frame 120); the second has no move, so it starts
+  // at its cue and ends where the third starts; the last runs to the chapter end (frame 300).
+  expect(text.paragraphs).toHaveLength(3);
+  expect(paragraphWindow(narration, text, 1, 300, [70, 190])).toEqual([60, 120]);
+  expect(paragraphWindow(narration, text, 2, 300, [70, 190])).toEqual([120, 180]);
+  expect(paragraphWindow(narration, text, 3, 300, [70, 190])).toEqual([180, 300]);
+  expect(paragraphStillFrame(narration, text, 1, 300, [70, 190])).toBe(119);
+  expect(paragraphStillFrame(narration, text, 2, 300, [70, 190])).toBe(179);
+  expect(paragraphStillFrame(narration, text, 3, 300, [70, 190])).toBe(299);
+  expect(paragraphStillFrames(narration, text, 300, [70, 190])).toEqual([
+    { cue: 1, frame: 119 },
+    { cue: 2, frame: 179 },
+    { cue: 3, frame: 299 },
+  ]);
 });
 
 // The preview writes each still from the scene at the frame of its move: the same PNG file
