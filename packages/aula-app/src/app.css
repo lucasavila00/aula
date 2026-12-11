@@ -807,11 +807,7 @@
     inset: 0;
   }
   .making {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--aula-ready) 0 4px,
-      transparent 4px 8px
-    );
+    background: repeating-linear-gradient(-45deg, var(--aula-ready) 0 4px, transparent 4px 8px);
     background-size: 11.32px 100%;
     animation: making 0.8s linear infinite;
   }
@@ -880,7 +876,7 @@
     visibility: hidden;
     contain: layout paint;
   }
-  .settings-button[aria-expanded="true"] + .settings-menu {
+  .settings-menu[data-open="true"] {
     visibility: visible;
   }
   /* In the narrow and short layouts the menu is a bottom sheet, over the whole width. */
@@ -921,7 +917,7 @@
     color: var(--aula-fg-2);
     font-size: 12px;
   }
-  .controls .settings-menu button {
+  .settings-menu button {
     position: relative;
     display: flex;
     align-items: center;
@@ -936,11 +932,11 @@
     text-align: left;
     white-space: nowrap;
   }
-  .controls .settings-menu button:focus-visible {
+  .settings-menu button:focus-visible {
     background: var(--aula-menu-hover);
   }
   @media (hover: hover) {
-    .controls .settings-menu button:hover {
+    .settings-menu button:hover {
       background: var(--aula-menu-hover);
     }
   }
@@ -973,7 +969,7 @@
     font-size: 0.6em;
     vertical-align: middle;
   }
-  .controls .settings-menu svg {
+  .settings-menu svg {
     flex: none;
     width: 18px;
     height: 18px;
@@ -986,7 +982,7 @@
     border-bottom: 1px solid var(--aula-menu-hover);
     font-weight: 600;
   }
-  .controls .settings-menu [role="menuitemradio"] {
+  .settings-menu [role="menuitemradio"] {
     padding-left: calc(var(--aula-space-4) * 2 + var(--aula-space-1));
   }
   .settings-menu [role="menuitemradio"][aria-checked="true"]::before {

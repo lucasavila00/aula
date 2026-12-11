@@ -1,159 +1,21 @@
 // The page's markup, the same in `aula web` and on a site (#1039): `main` with the player, the one
 // island of the page that is not React (#1281). React renders the view of the URL and the side
-// column beside it in `main` (src/pages/). app.css lays them out for each width.
+// column beside it in `main` (src/pages/), and the settings menu, the dialog of the voices and
+// the Info dialog in the player box, through a portal (src/pages/settings.tsx), from the tables
+// of settings.ts. app.css lays them out for each width.
 //
 // The player is the banner of a picked voice that is not the voice that the video recommends
 // (#1038), then the picture with the controls over it: the stage (with the loading indicator,
 // which is empty when nothing loads, with the "Cancel" of the load of a voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
-// being made and the label of a place, then a row of buttons)
-// with the settings menu and its panels (#987; the Advanced panel has the rows that most viewers do
-// not use, #1245; the Pauses and the Music panels have number fields,
-// #1115), the dialog of the voices that the Narrator row
-// opens, the player's own context menu and the Info dialog that it and the last row of the settings
-// menu open (the versions of aula and aula-voice, and the commit: #1203), and the "Next" button at
-// the end of a video. The row of buttons ends with the aula link (#1253), before full screen, and
-// the Info dialog starts with a "Made with aula" line with the same link.
-//
-// The settings menu is made from the tables of settings.ts (#1268): a row of MENU_ROWS is one row
-// of a panel (or the dialog of the voices), and the groups of MENU_OPTIONS are the radio items of
-// its submenu. A new speed, or a new size of the captions, is one edit in that file. Each submenu
-// starts with the note of its row (#1266), after its Back row.
-
-import { MENU_OPTIONS, MENU_ROWS, type MenuGroup } from "./settings.ts";
+// being made and the label of a place, then a row of buttons with the settings button, the aula
+// link(#1253) and full screen), the player's own context menu (whose item opens the Info
+// dialog), and the "Next" button at the end of a video.
 
 /** Where the aula link of the bar and of the Info dialog goes: the repository, for now. */
 export const AULA_URL = "https://github.com/lucasavila00/aula";
 /** The name and the tooltip of the aula link of the bar. */
 export const AULA_LINK_NAME = "Made with aula. How to make a video like this (GitHub, opens in a new tab)";
-
-/** A row of the settings menu, or an option panel of it. */
-type Row = keyof typeof MENU_ROWS;
-/** A row whose submenu is a group of options. */
-type OptionsRow = keyof typeof MENU_OPTIONS;
-
-const CHEVRON = `<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>`;
-const CHEVRON_BACK = `<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>`;
-
-/** True when `id` is a row of the menu. */
-const isRow = (id: string): id is Row => id in MENU_ROWS;
-
-/** The rows of the panel `panel`, in the order of the menu. */
-const rowsIn = (panel: "main" | "advanced"): Row[] =>
-  Object.keys(MENU_ROWS)
-    .filter(isRow)
-    .filter((row) => MENU_ROWS[row].panel === panel);
-
-/** The row of the settings `row`: its label, and the submenu (or, for the narrator, the dialog)
- * that it opens. A row with a submenu describes itself with the note of that submenu (#1266). */
-const row = (id: Row): string => {
-  const entry = MENU_ROWS[id];
-  const { label } = entry;
-  const dialog = id === "narrator";
-  const described = "note" in entry ? ` aria-describedby="settings-note-${id}"` : "";
-  return `<button type="button" role="menuitem" aria-haspopup="${dialog ? "dialog" : "menu"}" tabindex="-1" data-open="${id}" data-item="${id}"${described}${dialog ? " hidden" : ""}>
-                  <span class="name">${label}</span><span class="value"></span>${CHEVRON}
-                </button>`;
-};
-
-/** The Back row of the submenu `id`. */
-const back = (id: Row): string =>
-  `<button type="button" role="menuitem" tabindex="-1" class="back" data-item="back:${id}" aria-label="Back: ${MENU_ROWS[id].label}">${CHEVRON_BACK}${MENU_ROWS[id].label}</button>`;
-
-/** The note at the top of the submenu `id` (#1266): what the setting does. It is not a menu item,
- * so Up and Down skip it; `aria-hidden` keeps it out of the menu's children, and the row that
- * opens the submenu and the menu itself read it through `aria-describedby`. */
-const note = (id: Row): string => {
-  const entry = MENU_ROWS[id];
-  return "note" in entry
-    ? `<p class="settings-note" id="settings-note-${id}" aria-hidden="true">${entry.note}</p>`
-    : "";
-};
-
-/** The reset ("Auto: …") row of the submenu `id`: render.ts writes its text. */
-const reset = (id: Row): string =>
-  `<button type="button" role="menuitem" tabindex="-1" data-item="reset:${id}"></button>`;
-
-/** The radio items of a group of options; `heading` shows its label above them. */
-const group = (options: MenuGroup<unknown>, heading: boolean): string =>
-  `<div role="group" aria-label="${options.label}">
-                  ${heading ? `<span class="settings-group" aria-hidden="true">${options.label}</span>` : ""}
-                  ${options.options
-                    .map(
-                      (option) =>
-                        `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="${option.id}">${option.label}</button>`,
-                    )
-                    .join("\n                  ")}
-                </div>`;
-
-/** The submenu of the row `id`: Back, its note, the reset, and its groups of options. */
-const optionsPanel = (id: OptionsRow): string => {
-  const groups = MENU_OPTIONS[id];
-  return `<div class="panel" data-panel="${id}" hidden>
-                ${back(id)}
-                ${note(id)}
-                ${reset(id)}
-                ${groups.map((options) => group(options, groups.length > 1)).join("\n                ")}
-              </div>`;
-};
-
-/** The submenu of the pauses: a field for each pause, in seconds. */
-const pausesPanel = `<div class="panel" data-panel="pauses" hidden>
-                ${back("pauses")}
-                ${note("pauses")}
-                ${reset("pauses")}
-                <div role="group" aria-label="${MENU_ROWS.pauses.label}">
-                  <label class="field"><span class="name">Between paragraphs (s)</span><input type="number" tabindex="-1" data-item="pause:paragraph" min="0" step="0.1" /></label>
-                  <label class="field"><span class="name">Between sentences (s)</span><input type="number" tabindex="-1" data-item="pause:sentence" min="0" step="0.1" /></label>
-                </div>
-              </div>`;
-
-/** The submenu of the music: the level, the duck of each instrument and the times of the duck. */
-const mixPanel = `<div class="panel" data-panel="mix" hidden>
-                ${back("mix")}
-                ${note("mix")}
-                ${reset("mix")}
-                <div role="group" aria-label="Level">
-                  <label class="field"><span class="name">Level (dB)</span><input type="number" tabindex="-1" data-item="mix:level" step="0.1" /></label>
-                </div>
-                <div role="group" aria-label="Duck under speech">
-                  <span class="settings-group" aria-hidden="true">Duck under speech</span>
-                  <label class="field"><span class="name">Pulse (dB)</span><input type="number" tabindex="-1" data-item="mix:pulse" step="0.1" /></label>
-                  <label class="field"><span class="name">Piano (dB)</span><input type="number" tabindex="-1" data-item="mix:piano" step="0.1" /></label>
-                  <label class="field"><span class="name">Pad (dB)</span><input type="number" tabindex="-1" data-item="mix:pad" step="0.1" /></label>
-                  <label class="field"><span class="name">Bass (dB)</span><input type="number" tabindex="-1" data-item="mix:bass" step="0.1" /></label>
-                  <label class="field"><span class="name">Title card (dB)</span><input type="number" tabindex="-1" data-item="mix:card" step="0.1" /></label>
-                </div>
-                <div role="group" aria-label="Duck times">
-                  <span class="settings-group" aria-hidden="true">Duck times</span>
-                  <label class="field"><span class="name">Hold (s)</span><input type="number" tabindex="-1" data-item="mix:hold" min="0" step="0.1" /></label>
-                  <label class="field"><span class="name">Lead (s)</span><input type="number" tabindex="-1" data-item="mix:lead" min="0" step="0.1" /></label>
-                  <label class="field"><span class="name">Release delay (s)</span><input type="number" tabindex="-1" data-item="mix:delay" min="0" step="0.1" /></label>
-                  <label class="field"><span class="name">Release (s)</span><input type="number" tabindex="-1" data-item="mix:release" min="0" step="0.1" /></label>
-                </div>
-              </div>`;
-
-/** True when `id` is the row of an option panel. */
-const isOptionsRow = (id: string): id is OptionsRow => id in MENU_OPTIONS;
-
-/** The settings menu: the main panel (with Info last), the Advanced panel, and the submenu of each
- * row. */
-const MENU = `<div class="settings-menu" id="settings-menu" role="menu" aria-label="Settings">
-              <div class="panel" data-panel="main">
-                ${rowsIn("main").map(row).join("\n                ")}
-                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-item="info">
-                  <span class="name">Info</span>
-                </button>
-              </div>
-              <div class="panel" data-panel="advanced" hidden>
-                ${back("advanced")}
-                ${note("advanced")}
-                ${rowsIn("advanced").map(row).join("\n                ")}
-              </div>
-              ${Object.keys(MENU_OPTIONS).filter(isOptionsRow).map(optionsPanel).join("\n              ")}
-              ${pausesPanel}
-              ${mixPanel}
-            </div>`;
 
 export const MARKUP = `
     <main data-build="idle" data-playback="idle">
@@ -216,7 +78,6 @@ export const MARKUP = `
                 <path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
               </svg>
             </button>
-            ${MENU}
             <a class="aula-link" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${AULA_LINK_NAME}" title="${AULA_LINK_NAME}">
               <span>aula</span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -232,28 +93,9 @@ export const MARKUP = `
             </button>
           </div>
         </div>
-        <dialog class="voices" aria-labelledby="voices-title">
-          <div class="voices-head">
-            <h2 id="voices-title">Narrator</h2>
-            <button type="button" class="voices-close" aria-label="Close">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
-          </div>
-          <div class="voices-list"></div>
-        </dialog>
         <div class="context-menu" role="menu" aria-label="Player" hidden>
           <button type="button" role="menuitem" aria-haspopup="dialog">Info</button>
         </div>
-        <dialog class="info" aria-labelledby="info-title">
-          <div class="info-head">
-            <h2 id="info-title">Info</h2>
-            <button type="button" class="info-close" aria-label="Close">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
-          </div>
-          <p class="made-with">Made with aula. <a href="${AULA_URL}" target="_blank" rel="noopener noreferrer">How to make a video like this</a></p>
-          <p class="build-tag"></p>
-        </dialog>
         <button class="next" hidden></button>
       </div>
     </main>

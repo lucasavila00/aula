@@ -35,7 +35,7 @@ import { type Shell, SIDE_START, type SideFocus, type SideState, transcriptBlock
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { find, listen, uiDom } from "./ui/render.ts";
-import { level, setting, start as startState, type UiEvent } from "./ui/state.ts";
+import { type FocusTarget, level, setting, start as startState, type UiEvent } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
@@ -155,7 +155,6 @@ export class Page implements View {
    * (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
    * and sets their size. */
   readonly settings: HTMLButtonElement;
-  readonly menu: HTMLElement;
   /** The center play button of touch. */
   readonly centerPlay: HTMLButtonElement;
   /** What the side column shows (src/pages/side.tsx). */
@@ -175,8 +174,14 @@ export class Page implements View {
    * the voice setting and its dialog, the banner and the toast, and the tab and the playlist box
    * of the side column. Its store is the one copy of the state. */
   readonly ui: Ui;
-  /** The voice that speaks the video, in the build tag of the Info dialog. */
-  private voiceTag: HTMLElement | null = null;
+  /** The voice that speaks the video, in the build tag of the Info dialog (pages/settings.tsx):
+   * null before its first build. */
+  readonly voiceInUse = createStore<Voice | null>(null);
+  /** The last request to move the focus in the player: React puts it after the new state shows
+   * (pages/settings.tsx), as it does the targets of the side column. */
+  readonly playerFocus = createStore<{ target: FocusTarget; id: number } | null>(null);
+  /** The number of the last request to move the focus in the player. */
+  private playerFocusId = 0;
   /** The chapters of the transcript, and all their caption blocks in video seconds, in order (null
    * for a block with no times). */
   private transcribed: readonly Transcribed[] = [];
@@ -278,9 +283,12 @@ export class Page implements View {
   }
 
   /** The app as the React part of the page sees it: this island, and what `app` gives. */
-  shell(app: Pick<Shell, "settled" | "changed" | "stills" | "slides">): Shell {
+  shell(app: Pick<Shell, "settled" | "changed" | "stills" | "slides" | "buildTag">): Shell {
     return {
       main: this.main,
+      player: this.box,
+      playingVoice: this.voiceInUse,
+      playerFocus: this.playerFocus,
       side: this.side,
       ui: this.ui.store,
       send: (event) => {
@@ -304,15 +312,7 @@ export class Page implements View {
 
   /** Names the voice that speaks the video in the build tag of the Info dialog. */
   playingVoice(voice: Voice): void {
-    if (!this.voiceTag) {
-      const tag = this.main.querySelector(".build-tag");
-      if (!(tag instanceof HTMLElement)) return;
-      this.voiceTag = this.document.createElement("span");
-      this.voiceTag.className = "playing-voice";
-      tag.append(" · ", this.voiceTag);
-    }
-    const text = `voice ${voice}`;
-    if (this.voiceTag.textContent !== text) this.voiceTag.textContent = text;
+    if (this.voiceInUse.state !== voice) this.voiceInUse.setState(() => voice);
   }
 
   constructor(document: Document, outside: Outside, renderer?: () => RenderLike) {
@@ -338,7 +338,6 @@ export class Page implements View {
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
-    this.menu = find(this.box, ".settings-menu", HTMLElement);
     this.centerPlay = find(this.box, ".center-play", HTMLButtonElement);
     const dom = uiDom(this.main);
     const view = document.defaultView;
@@ -361,6 +360,11 @@ export class Page implements View {
       sideFocus: (target: SideFocus) => {
         this.focusId += 1;
         this.publish({ focus: { target, id: this.focusId } });
+      },
+      playerFocus: (target: FocusTarget) => {
+        this.playerFocusId += 1;
+        const id = this.playerFocusId;
+        this.playerFocus.setState(() => ({ target, id }));
       },
     });
     this.ui = createUi(dom, edge, startState());

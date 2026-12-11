@@ -1,5 +1,6 @@
 // What the app gives the React part of the page (#1281): the player is one island of TypeScript on
-// the DOM (view.ts), and React renders the rest (src/pages/): the side column and the article. The
+// the DOM (view.ts), and React renders the rest (src/pages/): the side column, the article, and
+// the settings menu and its dialogs in the player box (a portal). The
 // island keeps what the side column shows in a store of TanStack Store, and React reads it with
 // `useSelector` of `@tanstack/react-store`; React sends the viewer's events back to the app through `Shell`. A value
 // that changes on each frame (the seek bar, the clock) stays in the island: the store changes only
@@ -7,6 +8,7 @@
 
 import type { Readable } from "@tanstack/store";
 
+import type { Voice } from "@beff/aula-core";
 import type { Diagnostic } from "@beff/aula-core/text";
 import type { Subtitle, TimelineChapter, Video } from "@beff/aula-video";
 
@@ -70,14 +72,33 @@ export const SIDE_START: SideState = {
 export const transcriptBlocks = (transcript: readonly Transcribed[]): (Subtitle | null)[] =>
   transcript.flatMap((chapter): (Subtitle | null)[] => [...(chapter.blocks ?? chapter.texts.map(() => null))]);
 
+/** The build tag of the Info dialog (build-tag.ts): the aula and aula-voice versions this page
+ * was built with, and the commit of a Pages build ("" outside one). */
+interface BuildTag {
+  tag: string;
+  commit: string;
+}
+
 /** The app, as the React part of the page sees it. */
 export interface Shell {
   /** The `main` element of the page: the player is in it, and React renders the views and the side
    * column beside it. */
   main: HTMLElement;
+  /** The player box (`.player`): the container element of the settings menu and its dialogs
+   * (pages/settings.tsx puts them there with a portal, so they show in full screen). */
+  player: HTMLElement;
+  /** The build tag of the Info dialog, from the build of the page. */
+  buildTag: BuildTag;
+  /** The voice that speaks the video, for the build tag of the Info dialog: null before its
+   * first build. */
+  playingVoice: Readable<Voice | null>;
+  /** The last request to move the focus in the player (a menu item, the current voice of its
+   * dialog, the context menu, or the settings button): a new `id` is a new request. */
+  playerFocus: Readable<{ target: FocusTarget; id: number } | null>;
   side: Readable<SideState>;
   /** The UI state of the controls (src/ui/): the one store of it, which the island writes. The side
-   * column reads the tab, the playlist box and the number of videos. */
+   * column reads the tab, the playlist box and the number of videos; the settings menu and its
+   * dialogs (pages/settings.tsx) read the menu, the settings and the dialogs. */
   ui: Readable<UiState>;
   /** Gives `event` to the UI state: a click or a key on a tab, a click on the playlist box. */
   send(event: UiEvent): void;

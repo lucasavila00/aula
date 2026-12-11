@@ -24,7 +24,6 @@ import { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
 import type { BuildCapability, VoiceChoice } from "@beff/aula-video";
 import { type BuildPort, buildClient } from "./build/client.ts";
-import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
@@ -114,15 +113,13 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
   const splash = new Splash(document);
   document.body.insertAdjacentHTML("afterbegin", MARKUP);
-  const buildTag = document.querySelector(".build-tag");
-  if (!(buildTag instanceof HTMLElement)) throw new Error("the page has no .build-tag");
   // Vite's `appBuild` inlines the version tag and an optional commit SHA (Pages sets
-  // `AULA_COMMIT_SHA`; npm and local builds leave it empty).
+  // `AULA_COMMIT_SHA`; npm and local builds leave it empty). The React part shows them in the
+  // build tag of the Info dialog, through the shell (`buildTag` below).
   const tagEnv = import.meta.env.AULA_BUILD_TAG;
   const commitEnv = import.meta.env.AULA_COMMIT_SHA;
   const tag = typeof tagEnv === "string" ? tagEnv : "";
   const commit = typeof commitEnv === "string" ? commitEnv : "";
-  fillBuildTag(buildTag, tag, commit);
   splash.start();
   // The weight file has been downloading since the first byte of the HTML, in parallel with this
   // script and the engine. The workers of the cues, which start with the first cue of the
@@ -378,5 +375,6 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     },
     stills,
     slides,
+    buildTag: { tag, commit },
   });
 }
