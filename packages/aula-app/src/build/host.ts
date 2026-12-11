@@ -66,7 +66,7 @@ export interface BuildHostEnv {
   music: MusicLike;
   /** The port to the page's narrator (narrator/port.ts). */
   narrator: MessagePort;
-  /** The player's setting of the voice, and the voices that the page can run. */
+  /** The player's setting of the voice. */
   voices: VoiceChoice;
   /** The workers of the page that speak the cues of each family of voices. */
   workers: NarratorWorkers;

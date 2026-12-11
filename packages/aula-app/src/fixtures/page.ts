@@ -52,6 +52,7 @@ const outside: Outside = {
   cancelLoad: noVoice,
   expect: noVoice,
   useVoice: noVoice,
+  crash: noVoice,
   useSpeed: noVoice,
   useTuning: noVoice,
 };

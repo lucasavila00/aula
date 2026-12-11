@@ -22,7 +22,7 @@ The settings button (the cog) has the speed: 1×, 1.25×, 1.5×, 1.75× or 2×. 
 
 The list is numbered: 1., 2., 3. When a video ends, a **Next** button names the next video. Click it to watch that video: it does not start alone. A set of videos, such as a course, can have sections: each section has a heading above its videos. To change the order, ask the agent: the agent changes the list of the series.
 
-The default narrator is aula-voice (the voice id `aula/aula`), a female British voice. Your browser speaks, in `aula web` and on the site. It starts to download the narrator (34 MB) as soon as the page opens, while the rest of the app loads. The narration is the same in both places.
+The default narrator is aula-voice (the voice id `aula/aula`), a female British voice. Your browser speaks, in `aula web` and on the site. It starts to download the narrator (34 MB) as soon as the page opens, while the rest of the app loads. The narration is the same in both places. The page needs to be cross-origin isolated for the voices to run (in `aula web` its server takes care of that; on a site the page takes care of it on your first visit). If it cannot be isolated, the page shows an error with a Reload button instead of playing the video with a different voice.
 
 ## Ask for changes
 

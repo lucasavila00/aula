@@ -58,6 +58,9 @@ const fakeOutside = (settings: SettingStore) => {
     useVoice: (choice: VoiceChoice) => {
       calls.push(`use ${String(choice.picked)}`);
     },
+    crash: (message) => {
+      calls.push(`crash ${message}`);
+    },
     useSpeed: (speed: Speed) => {
       calls.push(`speed ${String(speed)}`);
     },
@@ -67,17 +70,15 @@ const fakeOutside = (settings: SettingStore) => {
 };
 type Fake = ReturnType<typeof fakeOutside>;
 
-/** The page at intro, with the kept settings of `store` and the voices `runnable` (each one by
- * default, as an isolated page runs them), and its fake outside. */
+/** The page at intro, with the kept settings of `store`, and its fake outside. */
 async function settingsPage(
   store: SettingStore & { entries: Map<string, string> } = memory(),
-  runnable: readonly Voice[] = allVoices,
 ): Promise<{ page: TestPage["page"]; fake: Fake; store: SettingStore & { entries: Map<string, string> } }> {
   const fake = fakeOutside(store);
   current = await openPage("intro/", {}, fake.outside);
   const page = current.page;
   shown(() => {
-    page.send({ type: "kept", settings: readSettings(store), runnable });
+    page.send({ type: "kept", settings: readSettings(store) });
   });
   return { page, fake, store };
 }
@@ -200,7 +201,6 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, captions: viewer({ on: false, size: "small" }) },
-      runnable: allVoices,
     });
   });
   expect(checked()).toEqual([
@@ -219,7 +219,6 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, captions: viewer({ on: true, size: "large" }) },
-      runnable: allVoices,
     });
   });
   expect(checked()).toEqual([
@@ -241,7 +240,6 @@ test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", async
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, speed: viewer(1.5) },
-      runnable: allVoices,
     });
   });
   expect(checked()).toContain("speed:1.5");
@@ -279,7 +277,6 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
         captions: viewer({ on: true, size: "small" }),
         speed: viewer(1),
       },
-      runnable: allVoices,
     });
   });
   expect(shownRow("narrator")).toEqual({ value: "Hugh", label: "Narrator: Hugh", choice: "viewer" });
@@ -383,17 +380,13 @@ test("the 'Highlight spoken word' row opens the submenu with that name (#1266)",
   expect(panel("words").querySelector("[role=group]")?.getAttribute("aria-label")).toBe("Highlight spoken word");
 });
 
-test("the Narrator row shows only when the page runs 2 voices or more; the radio items only have aria-checked", async () => {
-  const { page } = await settingsPage(memory(), []);
-  expect(item("narrator").hidden).toBe(true);
-  shown(() => {
-    page.send({ type: "kept", settings: page.ui.state.settings, runnable: ["aula/aula", "phonon/hugh"] });
-  });
+test("the Narrator row always shows; the radio items only have aria-checked", async () => {
+  const { page } = await settingsPage(memory());
   expect(item("narrator").hidden).toBe(false);
   shown(() => {
-    page.send({ type: "kept", settings: page.ui.state.settings, runnable: ["aula/aula"] });
+    page.send({ type: "kept", settings: page.ui.state.settings });
   });
-  expect(item("narrator").hidden).toBe(true);
+  expect(item("narrator").hidden).toBe(false);
   for (const id of ["narrator", "captions", "back:captions"] as const)
     expect(item(id).hasAttribute("aria-checked")).toBe(false);
 });
@@ -437,7 +430,7 @@ test("a key in the menu is an event with the item that has the focus; Tab keeps 
 });
 
 test("the keyboard alone: Down from the Captions row is the Narrator row, Right opens a submenu, Left goes back, Escape gives the focus back", async () => {
-  const { page } = await settingsPage(memory(), ["aula/aula", "phonon/hugh"]);
+  const { page } = await settingsPage(memory());
   shown(() => {
     settingsButton().focus();
   });
@@ -490,7 +483,6 @@ test("the Narrator row shows the setting: 'Auto · <recommended>', or the name o
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: viewer("phonon/hugh") },
-      runnable: allVoices,
     });
   });
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Hugh");
@@ -498,7 +490,6 @@ test("the Narrator row shows the setting: 'Auto · <recommended>', or the name o
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: viewer("phonon/elodie-rose") },
-      runnable: allVoices,
     });
   });
   // The longest name: the full text is in the name and the tooltip of the row.
@@ -508,7 +499,6 @@ test("the Narrator row shows the setting: 'Auto · <recommended>', or the name o
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: VIDEO },
-      runnable: allVoices,
     });
     page.send({ type: "video", name: "start-here", theme: { ...maeveTheme, narrator: "aula/aula" } });
   });
@@ -531,6 +521,13 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   expect(description?.textContent).toMatch(/^A sparky, attentive British English/);
   expect(maeve.dataset["voice"]).toBe("phonon/maeve");
   expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
+  // Each voice of the table has its row, after "Use recommended".
+  expect(
+    voiceRows()
+      .slice(1)
+      .map((row) => row.dataset["voice"]),
+  ).toEqual(expect.arrayContaining([...allVoices]));
+  expect(voiceRows()).toHaveLength(allVoices.length + 1);
 });
 
 test("the row of the setting is the current one", async () => {
@@ -541,7 +538,6 @@ test("the row of the setting is the current one", async () => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: viewer("aula/aula") },
-      runnable: allVoices,
     });
   });
   expect(currentVoices()).toEqual(["aula-voice (female)"]);
@@ -549,7 +545,6 @@ test("the row of the setting is the current one", async () => {
     page.send({
       type: "kept",
       settings: { ...page.ui.state.settings, narrator: viewer("phonon/hugh") },
-      runnable: allVoices,
     });
   });
   expect(currentVoices()).toEqual(["Hugh (male)"]);
@@ -558,7 +553,7 @@ test("the row of the setting is the current one", async () => {
 test("the Narrator row closes the menu and opens the dialog on the voice of the setting; Escape, Close and the backdrop close it, each giving the focus back", async () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
-  const { page } = await settingsPage(store, ["aula/aula", "phonon/hugh"]);
+  const { page } = await settingsPage(store);
   const voices = dialog("voices");
   click(settingsButton());
   click(item("narrator"));

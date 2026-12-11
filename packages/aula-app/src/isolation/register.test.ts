@@ -44,12 +44,12 @@ class FakeContainer implements IsolationContainer {
   }
 }
 
-/** A page with `container`, and what it did: its loads again and its downloads. Its document's
- * baseURI is the site root, as a real video page's `<base href="../">` pins it there, so
- * `isolation.js` registers at the site root. */
+/** A page with `container`, and what it did: its loads again, its downloads and its failures. Its
+ * document's baseURI is the site root, as a real video page's `<base href="../">` pins it there,
+ * so `isolation.js` registers at the site root. */
 function fakePage(container: FakeContainer | undefined, options: { isolated?: boolean; frame?: boolean } = {}) {
   const storage = new Map<string, string>();
-  const done = { reloads: 0, downloads: 0 };
+  const done = { reloads: 0, downloads: 0, failed: 0 };
   const attributes = new Map<string, string>();
   const self = {};
   const page: IsolationPage = {
@@ -81,7 +81,10 @@ function fakePage(container: FakeContainer | undefined, options: { isolated?: bo
   const download = (): void => {
     done.downloads += 1;
   };
-  return { page, done, download, storage, attributes };
+  const failed = (): void => {
+    done.failed += 1;
+  };
+  return { page, done, download, failed, storage, attributes };
 }
 
 /** Lets the promise callbacks of the page run. */
@@ -91,92 +94,93 @@ async function settled(): Promise<void> {
 
 test("an isolated page downloads at once and registers no worker", () => {
   const container = new FakeContainer({ installing: new FakeWorker(), waiting: null });
-  const { page, done, download } = fakePage(container, { isolated: true });
-  registerIsolation(page, download);
-  expect(done).toEqual({ reloads: 0, downloads: 1 });
+  const { page, done, download, failed } = fakePage(container, { isolated: true });
+  registerIsolation(page, download, failed);
+  expect(done).toEqual({ reloads: 0, downloads: 1, failed: 0 });
   expect(container.registered).toEqual([]);
 });
 
-test("a page with no service workers, or in a frame, downloads at once and never loads again", () => {
+test("a page with no service workers, or in a frame, fails at once, downloads nothing and never loads again", () => {
   for (const [container, frame] of [
     [undefined, false],
     [new FakeContainer({ installing: new FakeWorker(), waiting: null }), true],
   ] as const) {
-    const { page, done, download } = fakePage(container, { frame });
-    registerIsolation(page, download);
-    expect(done).toEqual({ reloads: 0, downloads: 1 });
+    const { page, done, download, failed } = fakePage(container, { frame });
+    registerIsolation(page, download, failed);
+    expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
     expect(container?.registered ?? []).toEqual([]);
   }
 });
 
-test("a first visit registers the worker at the site root, does not download, and loads again when the worker controls it", async () => {
+test("a first visit registers the worker at the site root, does not download or fail, and loads again when the worker controls it", async () => {
   const worker = new FakeWorker();
   const container = new FakeContainer({ installing: worker, waiting: null });
-  const { page, done, download, storage, attributes } = fakePage(container);
-  registerIsolation(page, download);
+  const { page, done, download, failed, storage, attributes } = fakePage(container);
+  registerIsolation(page, download, failed);
   await settled();
   expect(container.registered).toEqual(["https://example.org/videos/isolation.js"]);
   expect(attributes.has(RELOAD_MARK)).toBe(false);
+  expect(done).toEqual({ reloads: 0, downloads: 0, failed: 0 });
   container.control();
   worker.move("activated");
-  expect(done).toEqual({ reloads: 1, downloads: 0 });
+  expect(done).toEqual({ reloads: 1, downloads: 0, failed: 0 });
   expect(storage.get("aula-isolation-reload")).toBe("1");
   // The errors of the work that the reload stops show no error screen (#1149).
   expect(attributes.has(RELOAD_MARK)).toBe(true);
 });
 
-test("after one load again, the page never loads again: it downloads, isolated or not", () => {
+test("after one load again, the page never loads again: not isolated, it fails", () => {
   const container = new FakeContainer({ installing: null, waiting: null });
   container.controller = {};
-  const { page, done, download, storage } = fakePage(container);
+  const { page, done, download, failed, storage } = fakePage(container);
   storage.set("aula-isolation-reload", "1");
-  registerIsolation(page, download);
-  expect(done).toEqual({ reloads: 0, downloads: 1 });
+  registerIsolation(page, download, failed);
+  expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
 });
 
-test("a failed registration, a worker that fails, or one that never controls the page: the page downloads and does not load again", async () => {
+test("a failed registration, a worker that fails, or one that never controls the page: the page fails and does not load again", async () => {
   {
-    const { page, done, download } = fakePage(new FakeContainer(null));
-    registerIsolation(page, download);
+    const { page, done, download, failed } = fakePage(new FakeContainer(null));
+    registerIsolation(page, download, failed);
     await settled();
-    expect(done).toEqual({ reloads: 0, downloads: 1 });
+    expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
   }
   {
     const worker = new FakeWorker();
-    const { page, done, download } = fakePage(new FakeContainer({ installing: worker, waiting: null }));
-    registerIsolation(page, download);
+    const { page, done, download, failed } = fakePage(new FakeContainer({ installing: worker, waiting: null }));
+    registerIsolation(page, download, failed);
     await settled();
     worker.move("redundant");
-    expect(done).toEqual({ reloads: 0, downloads: 1 });
+    expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
   }
   {
     const worker = new FakeWorker();
-    const { page, done, download } = fakePage(new FakeContainer({ installing: worker, waiting: null }));
-    registerIsolation(page, download);
+    const { page, done, download, failed } = fakePage(new FakeContainer({ installing: worker, waiting: null }));
+    registerIsolation(page, download, failed);
     await settled();
     worker.move("activated");
-    expect(done).toEqual({ reloads: 0, downloads: 1 });
+    expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
   }
 });
 
-test("a hard reload (the worker is active but does not control the page) downloads and does not load again", async () => {
-  const { page, done, download } = fakePage(new FakeContainer({ installing: null, waiting: null }));
-  registerIsolation(page, download);
+test("a hard reload (the worker is active but does not control the page) fails and does not load again", async () => {
+  const { page, done, download, failed } = fakePage(new FakeContainer({ installing: null, waiting: null }));
+  registerIsolation(page, download, failed);
   await settled();
-  expect(done).toEqual({ reloads: 0, downloads: 1 });
+  expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
 });
 
-test("a page that a worker controls but that is not isolated loads again one time", () => {
+test("a page that a worker controls but that is not isolated loads again one time, without downloading or failing", () => {
   const container = new FakeContainer({ installing: null, waiting: null });
   container.controller = {};
-  const { page, done, download } = fakePage(container);
-  registerIsolation(page, download);
-  expect(done).toEqual({ reloads: 1, downloads: 0 });
+  const { page, done, download, failed } = fakePage(container);
+  registerIsolation(page, download, failed);
+  expect(done).toEqual({ reloads: 1, downloads: 0, failed: 0 });
 });
 
-test("a register that gives no registration (service workers blocked by a tool) downloads and does not load again", async () => {
-  const { page, done, download } = fakePage(new FakeContainer(undefined));
-  registerIsolation(page, download);
+test("a register that gives no registration (service workers blocked by a tool) fails and does not load again", async () => {
+  const { page, done, download, failed } = fakePage(new FakeContainer(undefined));
+  registerIsolation(page, download, failed);
   await settled();
-  expect(done).toEqual({ reloads: 0, downloads: 1 });
+  expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
 });

@@ -29,7 +29,9 @@ export type Voice = Narrator;
 /** True when `value` is the id of a voice. */
 export const isVoice = (value: unknown): value is Voice => typeof value === "string" && Object.hasOwn(NARRATORS, value);
 
-/** The ids of the voices, in the order of `NARRATORS`: `aula/aula`, then the Phonon voices. */
+/** The ids of the voices, in the order of `NARRATORS`: `aula/aula`, then the Phonon voices.
+ * (`aula/aula` is the default of a theme with no narrator; it is not a fallback for a voice that
+ * a page cannot run: such a page shows an error instead (#1315).) */
 export const voices: readonly Voice[] = Object.keys(NARRATORS).filter(isVoice);
 
 /** The narrator of `m.theme`: the voice of a run that gives none, when no part of the theme

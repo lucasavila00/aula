@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
 import { press } from "../controls.ts";
+import { voices } from "../../aula-core/src/voices.ts";
 
 // The one test that downloads a Phonon voice (#1049), on the isolated page of `aula web examples`,
 // with the real narrators: examples/voice-phonon recommends phonon/maeve. The rules of the voice
@@ -48,6 +49,18 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
     await expect(main).toHaveAttribute("data-playback", "playing");
     await press(page.locator("main .play"));
     await expect(main).toHaveAttribute("data-playback", "paused");
+  });
+  await test.step("the Narrator row always shows on an isolated page, with each voice of the table (#1315)", async () => {
+    await press(page.getByRole("button", { name: "Settings" }));
+    const row = page.getByRole("menuitem", { name: /^Narrator/ });
+    await expect(row).toBeVisible();
+    await row.click();
+    const dialog = page.getByRole("dialog", { name: "Narrator" });
+    await expect(dialog).toBeVisible();
+    // "Use recommended", then each voice of the table.
+    await expect(dialog.locator(".voices-list button")).toHaveCount(voices.length + 1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
   });
   await test.step("a pick of Hugh downloads his voice file; the workers keep the runtime and the model, and the build ends in 2 minutes", async () => {
     await pick(page, "Hugh (male)");

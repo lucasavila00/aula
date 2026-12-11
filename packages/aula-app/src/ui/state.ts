@@ -52,7 +52,7 @@ export const isTabKey = (key: string): key is TabKey => TAB_KEYS.some((known) =>
 export const AWAKE_MS = 3000;
 
 /** How long a toast shows. */
-export const TOAST_MS = 8000;
+const TOAST_MS = 8000;
 
 /** The seconds of a jump of the center buttons and of the Left and Right keys. */
 export const JUMP = 10;
@@ -105,9 +105,6 @@ export interface UiState {
   muted: boolean;
   /** The value of the volume slider, from 0 to 1. */
   volume: number;
-  /** The voices that this page can run. The Narrator row shows when the page runs 2 voices or
-   * more. */
-  runnable: readonly Voice[];
   /** The dialog of the voices shows. */
   dialog: boolean;
   /** The Info dialog shows: the versions of aula and aula-voice, and the commit (#1203). */
@@ -128,7 +125,7 @@ export interface UiState {
   /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
    * choice that it gives when its files are here. */
   picking: { id: number; voice: Voice; picked: Choice<Voice> } | null;
-  /** The toast of a voice that did not load: its id, and its text. */
+  /** The toast: its id, and its text. */
   toast: { id: number; text: string } | null;
   /** The last id of a pick or a toast: the result of an old pick, or the end of an old toast,
    * changes nothing. */
@@ -367,8 +364,8 @@ export type UiEvent =
   // The app.
   /** The browser's mode (`prefers-color-scheme`), at the start and at each change. */
   | { type: "scheme"; mode: Mode }
-  /** The kept settings, read one time at the start, and the voices that this page can run. */
-  | { type: "kept"; settings: Choices; runnable: readonly Voice[] }
+  /** The kept settings, read one time at the start. */
+  | { type: "kept"; settings: Choices }
   /** The build watches the video `name`, with the fields `theme` of its theme (null before the
    * build loads it). */
   | { type: "video"; name: string; theme: VideoTheme | null }
@@ -449,6 +446,8 @@ export type Effect =
   | { kind: "cancel load" }
   /** The build makes the video again with `choice`, from the place that plays. */
   | { kind: "use voice"; choice: VoiceChoice }
+  /** The load of a voice failed: the app stops, and the error screen shows `message` (#1315). */
+  | { kind: "crash"; message: string }
   /** The toast `id` hides after `ms`. */
   | { kind: "toast timer"; id: number; ms: number }
   /** The player plays or pauses. */
@@ -485,7 +484,6 @@ export function start(): UiState {
     videoValues: videoValues(null, SETTINGS.mode.default),
     muted: false,
     volume: 1,
-    runnable: [],
     dialog: false,
     info: false,
     context: null,
@@ -552,13 +550,12 @@ export const pageColors = (state: UiState): { accent: string; stage: string } | 
 
 /** The player's setting of the voice for the build, with the narrator `narrator`: the video's
  * value is "Use recommended" (null). */
-const choiceOf = (narrator: Choice<Voice>, runnable: readonly Voice[]): VoiceChoice => ({
+const choiceOf = (narrator: Choice<Voice>): VoiceChoice => ({
   picked: narrator._tag === "video" ? null : narrator.value,
-  runnable,
 });
 
 /** The player's setting of the voice in `state`, as the build takes it. */
-export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.runnable);
+export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator);
 
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
  * are null, so the build uses the pauses of the theme of each video. */
@@ -568,20 +565,18 @@ export const tuning = (state: UiState): Tuning => {
 };
 
 /** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
- * voices, or null when it hides. It shows until the viewer chooses a voice for the video. A
- * recommended voice that this page cannot run gives no banner: the viewer cannot use it here. */
-export function banner({ video, answered, settings, runnable }: UiState): { recommended: Voice; picked: Voice } | null {
+ * voices, or null when it hides. It shows until the viewer chooses a voice for the video. */
+export function banner({ video, answered, settings }: UiState): { recommended: Voice; picked: Voice } | null {
   if (video === null || video.theme === null || answered.includes(video.name)) return null;
   const recommended = video.theme.narrator;
   const { narrator } = settings;
-  if (narrator._tag === "video" || narrator.value === recommended || !runnable.includes(recommended)) return null;
+  if (narrator._tag === "video" || narrator.value === recommended) return null;
   return { recommended, picked: narrator.value };
 }
 
-/** True when the row `item` of the menu shows: the Narrator row when the page runs 2 voices
- * or more, the Appearance row when the video does not force a mode. */
-export const rowShown = (state: UiState, item: ItemId): boolean =>
-  (item !== "narrator" || state.runnable.length > 1) && (item !== "mode" || forcedMode(state) === null);
+/** True when the row `item` of the menu shows: the Narrator row always, the Appearance row when
+ * the video does not force a mode. */
+export const rowShown = (state: UiState, item: ItemId): boolean => item !== "mode" || forcedMode(state) === null;
 
 /** The items of the menu panel that shows, in order; none while the menu is closed. */
 export function items(state: UiState): readonly ItemId[] {
@@ -1013,7 +1008,7 @@ const choose = (state: UiState, picked: Choice<Voice>): Step => {
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<Voice>): Step {
   const before: Effect[] = state.picking ? [{ kind: "cancel load" }] : [];
-  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.runnable));
+  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked));
   before.push({ kind: "expect", voice });
   if (VOICES[voice].provider === "aula") {
     const chosen = choose(state, picked);
@@ -1047,29 +1042,25 @@ function cancel(state: UiState): Step {
   };
 }
 
-/** The kept settings. A kept voice that this page cannot run: the setting goes back to the video's
- * value (its key goes), and a toast says so. */
+/** The kept settings, as they are. A kept voice is never deleted because of a load failure
+ * (#1315): its key stays, and the voice it names is the voice of the next build. */
 function kept(state: UiState, event: Extract<UiEvent, { type: "kept" }>): Step {
-  const { settings, runnable } = event;
-  const read = { ...state, settings, runnable };
-  const { narrator } = settings;
-  if (narrator._tag === "video" || runnable.includes(narrator.value)) return same(read);
-  const shown = toast(
-    withChoice(read, "narrator", VIDEO),
-    `The voice ${NARRATORS[narrator.value].name} is not available here. The video uses its recommended voice.`,
-  );
-  return { state: shown.state, effects: [{ kind: "keep", setting: "narrator" }, ...shown.effects] };
+  return same({ ...state, settings: event.settings });
 }
 
-/** The download of the files of the pick `id` failed: the voice that played stays, and the toast
- * says what failed. The result of an old pick changes nothing. */
+/** The download of the files of the pick `id` failed: the app stops, and the error screen shows
+ * what failed, as a worker crash does (#1315). It does not keep the voice that played. The result
+ * of an old pick changes nothing. ("Cancel" of a load is the viewer's choice, and stays.) */
 function failed(state: UiState, id: number, message: string): Step {
   if (state.picking?.id !== id) return same(state);
-  const shown = toast(
-    { ...state, picking: null },
-    `The voice ${NARRATORS[state.picking.voice].name} did not load: ${message}`,
-  );
-  return { state: shown.state, effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }, ...shown.effects] };
+  return {
+    state: { ...state, picking: null },
+    effects: [
+      { kind: "cancel load" },
+      { kind: "expect", voice: null },
+      { kind: "crash", message: `The voice ${NARRATORS[state.picking.voice].name} did not load: ${message}` },
+    ],
+  };
 }
 
 /** The one place that changes the state. Pure. The captions button and "Show" of the menu are one

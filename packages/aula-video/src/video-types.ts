@@ -208,7 +208,7 @@ export type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences" | "senten
  * The clock of a cue is its speech: the length and the word times of its samples. */
 export interface VoiceLike {
   /** The voice that speaks a video whose project recommends `recommended`: the setting of the
-   * player, and aula-voice when the page cannot run the voice. */
+   * player (a picked voice, else the recommended one). */
   effective(recommended: Voice): Voice;
   /** The audio and the word times of `cue` with `voice`. */
   speak(cue: VoiceCue, voice: Voice): Promise<Speech>;

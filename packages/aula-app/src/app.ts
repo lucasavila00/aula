@@ -26,6 +26,7 @@ import type { BuildCapability, VoiceChoice } from "@beff/aula-video";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
+import { ISOLATION_ERROR } from "./isolation/register.ts";
 import { MARKUP } from "./markup.ts";
 import type { Shell } from "./shell.ts";
 import { bugReport } from "./report.ts";
@@ -47,12 +48,9 @@ import { type Effect, type List, next, start, type Workspace, type WorkspaceEven
 /** The browser's services (src/services.ts). */
 export interface Services {
   document: Document;
-  /** Whether the page is cross-origin isolated (src/isolation/), read one time at the start: the
-   * one signal that says if a narrator can use WebAssembly threads (#934). */
-  isolated: boolean;
-  /** The voices that this page can run (#934): each voice of the table on an isolated page, else
-   * only aula-voice. */
-  voices: readonly Voice[];
+  /** The page will not be cross-origin isolated and will not load again to become so (#1315,
+   * src/isolation/register.ts): the app shows the error screen and plays no video. */
+  isolationFailed: boolean;
   /** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`. */
   settings: SettingStore;
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
@@ -152,6 +150,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       useVoice: (choice) => {
         built.voices(choice, player.place());
       },
+      // The load of a picked voice failed (#1315): the error screen, as a worker crash.
+      crash: (message) => {
+        send({ type: "crashed", crash: { message, place: null, stack: [] } });
+      },
       useSpeed: (speed) => {
         useSpeed(speed);
       },
@@ -164,12 +166,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   page.showView(place.view);
   /** The voice of the video that plays, for the bug report: null before its first build. */
   let voiceInUse: Voice | null = null;
-  // The kept settings (#1024), read once before the first build. A kept voice that this page cannot
-  // run is removed, and a toast says so.
+  // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
     settings: readSettings(services.settings),
-    runnable: services.voices,
   });
   const narrator = services.narrator(
     weights,
@@ -316,6 +316,12 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       send({ type: "stale" });
     },
   );
+  // A page that is not cross-origin isolated after its one isolation reload (#1315): the same
+  // error screen as each other crash, before the list comes or a video plays. There is no
+  // fallback voice.
+  if (services.isolationFailed) {
+    send({ type: "crashed", crash: { message: ISOLATION_ERROR, place: null, stack: [] } });
+  }
   // A click on a video chooses it, and a link, back and forward choose the video of the URL.
   page.onViewerChoice = (name) => {
     send({ type: "chose", name });
@@ -387,8 +393,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     slides.forget();
     for (const changed of changes) changed();
   });
-  page.listing(true);
-  void list();
+  if (!services.isolationFailed) {
+    page.listing(true);
+    void list();
+  }
   return page.shell({
     settled: () => {
       splash.end();

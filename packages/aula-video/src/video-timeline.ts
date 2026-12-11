@@ -119,7 +119,7 @@ interface VoiceClock {
 }
 
 /** The cues on the clock of `voice`, and also on the clock of aula-voice when `voice` is another
- * voice: a viewer can get either (a page that cannot run the voice plays aula-voice). The cues of
+ * voice: a viewer can get either (a viewer can pick aula-voice in the player). The cues of
  * both voices go to the pool at once. */
 function clockVoices(
   narrators: Narrators,

@@ -20,3 +20,8 @@ export const BASE_PATH = "/videos/";
 /** A project with a music bed, with the files of aula's hosts in the site: `aula site
  * packages/aula-cli-src/src/fixtures/offline-site --copy-assets` (#958). */
 export const OFFLINE_SITE = here("site/offline");
+
+/** The site of the examples served with no isolation headers, as a static host serves it
+ * (isolation.spec.ts, voices-site.spec.ts): its page registers the isolation service worker, or
+ * shows the error screen when it cannot be isolated (#1315). */
+export const ISOLATION_SITE = "http://127.0.0.1:8770/";

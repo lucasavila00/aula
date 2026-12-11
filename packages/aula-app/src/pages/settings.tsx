@@ -14,7 +14,7 @@ import { useSelector } from "@tanstack/react-store";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { NARRATORS, type Voice } from "@beff/aula-core";
+import { NARRATORS, type Voice, voices as allVoices } from "@beff/aula-core";
 import type { MusicMix } from "@beff/aula-narration";
 import type { Pauses } from "@beff/aula-video";
 
@@ -510,7 +510,7 @@ function useDialog(ref: { current: HTMLDialogElement | null }, open: boolean, cl
 
 /** The dialog of the voices that the Narrator row opens: "Use recommended (<name>)", then a
  * section for each group (British English with aula-voice first, then American English), with
- * each voice that the page can run: its name, its gender and its description. The row of the
+ * each voice of the table: its name, its gender and its description. The row of the
  * setting is the current one. A pick closes the dialog (the state); "Close", a click on the
  * backdrop or Escape closes it. */
 function VoicesDialog({ state, send }: { state: UiState; send: (event: UiEvent) => void }) {
@@ -522,7 +522,7 @@ function VoicesDialog({ state, send }: { state: UiState; send: (event: UiEvent) 
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
   for (const [index, group] of GROUPS.entries()) {
-    const shown = state.runnable.filter((voice) => NARRATORS[voice].language === group.language);
+    const shown = allVoices.filter((voice) => NARRATORS[voice].language === group.language);
     if (shown.length === 0) continue;
     // Female voices first, as the demo of Phonon lists them.
     const sorted = [
@@ -653,7 +653,6 @@ export function PlayerDialogs() {
       before.menu === after.menu &&
       before.settings === after.settings &&
       before.videoValues === after.videoValues &&
-      before.runnable === after.runnable &&
       before.dialog === after.dialog &&
       before.info === after.info &&
       before.look === after.look,

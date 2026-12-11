@@ -1,6 +1,6 @@
 // The two timelines of `aula check` (#934): a run with another voice than aula-voice is also
-// checked on the timeline of aula-voice, because a page that cannot run the voice plays
-// aula-voice. A warning that depends on the clock is in one timeline, or in both.
+// checked on the timeline of aula-voice, because a viewer can pick aula-voice in the player.
+// A warning that depends on the clock is in one timeline, or in both.
 
 import type { Diagnostic } from "./diagnostics.ts";
 
