@@ -390,7 +390,8 @@ test("a seek while the video plays: the sound of the new place starts soon", asy
       }, clicked);
     await expect.poll(delay).not.toBeNull();
     delays.push((await delay()) ?? Infinity);
-    await page.waitForTimeout(2_000);
+    // Play 1 s at the new place before the next seek back.
+    await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThanOrEqual(target + 1);
   }
   const summary = `the time from the seek to the first sound: ${delays.map((d) => `${(1000 * d).toFixed(0)} ms`).join(", ")}`;
   console.log(summary);

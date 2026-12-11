@@ -189,7 +189,9 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
     // The build has made the sound of the next minutes at 2×: the player does not wait for it.
     await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
     const before = await moment(page);
-    await page.waitForTimeout(3_000);
+    await expect
+      .poll(async () => Number(await page.locator(".seek").inputValue()), { timeout: 30_000 })
+      .toBeGreaterThanOrEqual(before.at + 4);
     const after = await moment(page);
     await expect(main).toHaveAttribute("data-playback", "playing");
     const ratio = (after.at - before.at) / (after.clock - before.clock);
