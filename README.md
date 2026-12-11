@@ -17,7 +17,9 @@ The agent installs the packages and the tools that aula needs.
 Ask your agent for the research and then the video, for example:
 
 ```text
-Research how a bank run starts, then make an aula video that explains it to people who know nothing about banks. Keep it under five minutes. Save the sources in notes/bank-run/, and list them and the open questions when the video is ready.
+Research how a bank run starts, then make an aula video that explains it
+to people who know nothing about banks. Keep it under five minutes.
+Save the sources in notes/bank-run/, and list them and the open questions when the video is ready.
 ```
 
 When the video is ready, the agent gives you the address of `aula web`. Watch it there, and ask for changes in plain words. [Ask for a video](./docs/humans/ask-for-a-video.md) has the other ways to ask.
