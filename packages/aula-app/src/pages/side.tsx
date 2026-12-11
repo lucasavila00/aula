@@ -10,7 +10,7 @@
 // tokens of the page (`@theme` of app.css); the class names without a utility (`side`, `row`,
 // `playlist`…) name the parts for the tests.
 
-import { useMatch } from "@tanstack/react-router";
+import { Link, useMatch } from "@tanstack/react-router";
 import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 
 import {
@@ -30,8 +30,7 @@ import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
 import { isTabKey, type ListPanel, TABS, type UiState } from "../ui/state.ts";
-import { useShell, useStore } from "./context.ts";
-import { ARTICLE_ROUTE, RouteLink } from "./links.tsx";
+import { ARTICLE_ROUTE, useShell, useStore } from "./context.ts";
 
 /** Scrolls the box of `row` with its own scroll (a panel or the list of the playlist box) to show
  * `row`. The page never scrolls for it. A box that does not show does not scroll. */
@@ -53,18 +52,25 @@ function useView(): { view: "video" } | { view: "article"; video: string; articl
   return { view: "article", video: match.params.video, article: match.loaderData };
 }
 
+/** A link of a view is current (`aria-current="page"`, the router's own) on the URL of its view,
+ * at any section. */
+const EXACT = { exact: true, includeHash: false };
+
+/** A link to a section of the article is current on the URL of that section. */
+const SECTION = { exact: true, includeHash: true };
+
 /** The look of each row of a list (a video or a chapter): a lead (a number), a title on one line,
  * a second line, and a trail (the length of a chapter). The chosen row (`aria-current="true"`) is
  * in the accent on the soft accent. */
 const ROW =
-  "row group grid min-h-12 w-full cursor-pointer grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-aula-3 rounded-m px-aula-3 py-aula-1 text-left text-[0.95rem] leading-[1.25] no-underline hover:not-aria-[current=true]:bg-page-hover aria-[current=true]:bg-accent-soft aria-[current=true]:font-semibold aria-[current=true]:text-accent";
+  "row group grid min-h-12 w-full cursor-pointer grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-aula-3 rounded-m px-aula-3 py-aula-1 text-left text-[0.95rem] leading-[1.25] no-underline hover:not-aria-[current]:bg-page-hover aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent";
 
 /** The inside of a row: the lead `lead`, the title, the line `sub` under it (none: no line), and
  * the trail `trail` (none: none). */
 function RowInside(props: { lead: string; title: string; sub?: ReactNode; trail?: string }) {
   return (
     <>
-      <span className="lead text-page-fg-2 tabular-nums group-aria-[current=true]:text-inherit">
+      <span className="lead text-page-fg-2 tabular-nums group-aria-[current]:text-inherit">
         {props.lead === "" ? null : <span className="number">{props.lead}</span>}
       </span>
       <span className="text flex min-w-0 flex-col">
@@ -72,7 +78,7 @@ function RowInside(props: { lead: string; title: string; sub?: ReactNode; trail?
         {props.sub}
       </span>
       {props.trail === undefined ? null : (
-        <span className="trail text-[0.85rem] text-page-fg-2 tabular-nums group-aria-[current=true]:text-inherit">
+        <span className="trail text-[0.85rem] text-page-fg-2 tabular-nums group-aria-[current]:text-inherit">
           {props.trail}
         </span>
       )}
@@ -82,7 +88,7 @@ function RowInside(props: { lead: string; title: string; sub?: ReactNode; trail?
 
 /** The look of the line under the title of a row, but its colour; in the chosen row it has the
  * colour of the row. */
-const SUB = "sub truncate text-[0.75rem] group-aria-[current=true]:text-inherit";
+const SUB = "sub truncate text-[0.75rem] group-aria-[current]:text-inherit";
 
 /** A video of the list, or a section with its heading and its videos. */
 type Item =
@@ -177,16 +183,17 @@ function VideoItems(props: {
             {inside}
           </button>
         ) : (
-          <RouteLink
-            target={{ video: video.id, view: video.views.includes(props.view) ? props.view : "video" }}
+          <Link
+            to={video.views.includes(props.view) ? "/$video/article/" : "/$video/"}
+            params={{ video: video.id }}
+            activeOptions={EXACT}
             className={ROW}
-            dataId={video.id}
-            label={label}
-            describedBy={described}
-            {...(current === undefined ? {} : { current })}
+            data-id={video.id}
+            aria-label={label}
+            aria-describedby={described}
           >
             {inside}
-          </RouteLink>
+          </Link>
         )}
       </li>
     );
@@ -197,23 +204,25 @@ function VideoItems(props: {
 const SEGMENT =
   "flex min-h-control items-center justify-center border-page-line text-[0.9rem] font-semibold text-page-fg no-underline not-first:border-l focus-visible:-outline-offset-2 hover:not-aria-[current]:bg-page-hover aria-[current=page]:bg-accent aria-[current=page]:text-page-bg";
 
-/** The view switch of `video` in the view `open` (#1260): a link for each of its views, then the
+/** The view switch of `video` (#1260): a link for each of its views (the open one is the router's
+ * active link), then the
  * MD segment (#1263), a plain link to its Markdown file, which is not a view. None for a video with
  * one view. */
-function ViewSwitch(props: { video: Video; open: ViewName }) {
-  const { video, open } = props;
+function ViewSwitch(props: { video: Video }) {
+  const { video } = props;
   if (video.views.length < 2) return null;
   return (
     <nav className="views mt-aula-2 flex overflow-hidden rounded-round border border-page-line" aria-label="Views">
       {VIEWS.filter((view) => video.views.includes(view.name)).map(({ name, label }) => (
-        <RouteLink
+        <Link
           key={name}
-          target={{ video: video.id, view: name }}
+          to={name === "article" ? "/$video/article/" : "/$video/"}
+          params={{ video: video.id }}
+          activeOptions={EXACT}
           className={`${SEGMENT} flex-[1_1_0] px-aula-4`}
-          {...(name === open ? { current: "page" as const } : {})}
         >
           {label}
-        </RouteLink>
+        </Link>
       ))}
       {video.views.includes("article") ? (
         <a className={`markdown ${SEGMENT} flex-none px-aula-3`} href={markdownHref(video.id)}>
@@ -232,7 +241,7 @@ function Playlist(props: { side: SideState; ui: UiState; view: ViewName; meta: s
   const list = useRef<HTMLElement>(null);
   // The list opens on the current video.
   useLayoutEffect(() => {
-    if (ui.playlist) reveal(list.current?.querySelector("[aria-current=true]"));
+    if (ui.playlist) reveal(list.current?.querySelector("[aria-current]"));
   }, [ui.playlist]);
   const videos = side.videos ?? [];
   return (
@@ -345,7 +354,7 @@ function TranscriptChapter(props: { chapter: Transcribed; block: number; word: n
         return (
           <p
             key={j}
-            className={`cue mt-0 mb-[10px] grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-[6px] rounded-s text-[0.95rem] leading-[1.6] aria-[current=true]:bg-accent-soft ${block ? "" : "untimed cursor-pointer text-page-fg-2"}`}
+            className={`cue mt-0 mb-[10px] grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-[6px] rounded-s text-[0.95rem] leading-[1.6] aria-[current]:bg-accent-soft ${block ? "" : "untimed cursor-pointer text-page-fg-2"}`}
             aria-current={here ? "true" : undefined}
             data-at={block ? undefined : chapter.start}
           >
@@ -365,7 +374,7 @@ function TranscriptChapter(props: { chapter: Transcribed; block: number; word: n
                 <Fragment key={k}>
                   {k > 0 ? " " : null}
                   <span
-                    className="word inline-block cursor-pointer rounded-[3px] hover:underline aria-[current=true]:bg-accent aria-[current=true]:text-page-bg"
+                    className="word inline-block cursor-pointer rounded-[3px] hover:underline aria-[current]:bg-accent aria-[current]:text-page-bg"
                     aria-current={here && k === props.word ? "true" : undefined}
                     data-at={block?.words[k]?.start}
                   >
@@ -537,13 +546,16 @@ function ArticleChapters(props: { video: string; article: ArticleData }) {
       <ol className="chapters" aria-label="Chapters">
         {titles.map((title, at) => (
           <li key={at}>
-            <RouteLink
-              target={{ video: props.video, view: "article", hash: `c${String(at)}` }}
+            <Link
+              to="/$video/article/"
+              params={{ video: props.video }}
+              hash={`c${String(at)}`}
+              activeOptions={SECTION}
               className={ROW}
-              label={chapterLabel(at, title, null)}
+              aria-label={chapterLabel(at, title, null)}
             >
               <RowInside lead={chapterNumber(at)} title={title} />
-            </RouteLink>
+            </Link>
           </li>
         ))}
       </ol>
@@ -590,7 +602,7 @@ export function Side() {
     const box = root.current;
     const element =
       focus.target === "current video"
-        ? (box?.querySelector<HTMLElement>("#panel-videos [aria-current=true]") ??
+        ? (box?.querySelector<HTMLElement>("#panel-videos [aria-current]") ??
           box?.querySelector<HTMLElement>("#panel-videos"))
         : box?.querySelector<HTMLElement>(`[data-focus="${focus.target}"]`);
     if (!element) throw new Error(`the page has no element for the focus target ${focus.target}`);
@@ -608,7 +620,7 @@ export function Side() {
     >
       <div className="title-block wide:px-aula-3">
         <Title className="video-title mt-aula-3 text-[1.25rem] leading-[1.3] font-semibold">{title}</Title>
-        {video === undefined ? null : <ViewSwitch video={video} open={view} />}
+        {video === undefined ? null : <ViewSwitch video={video} />}
       </div>
       <Errors error={side.error} />
       <Playlist side={side} ui={ui} view={view} meta={meta} />

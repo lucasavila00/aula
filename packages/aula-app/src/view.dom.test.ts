@@ -831,8 +831,8 @@ test("the view switch: under the title, above the tabs, a link for each view of 
   ]);
   expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(query(".video-title"));
   expect(views()).toEqual([
-    { name: "Video", href: "intro/", current: "page" },
-    { name: "Article", href: "intro/article/", current: null },
+    { name: "Video", href: "/site/intro/", current: "page" },
+    { name: "Article", href: "/site/intro/article/", current: null },
     { name: "MD", href: "intro/index.md", current: null },
   ]);
   // A video whose theme turns the article off has no switch, and so no MD segment.

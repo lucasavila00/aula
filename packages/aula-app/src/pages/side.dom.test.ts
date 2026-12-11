@@ -87,8 +87,8 @@ test("the side column of the article: the title as a p, the switch with Article 
   const side = document.querySelector("main > .side");
   expect(side?.querySelector(".title-block > p.video-title")?.textContent).toBe("1. Intro");
   expect(links('.title-block nav[aria-label="Views"] a')).toEqual([
-    ["Video", "intro/", null],
-    ["Article", "intro/article/", "page"],
+    ["Video", "/site/intro/", null],
+    ["Article", "/site/intro/article/", "page"],
     ["MD", "intro/index.md", null],
   ]);
   expect(side?.querySelector(".playlist .series-name")?.textContent).toBe("Course");
@@ -102,15 +102,18 @@ test("the side column of the article: the title as a p, the switch with Article 
       a.querySelector(".lead")?.textContent,
     ]),
   ).toEqual([
-    ["intro/article/#c0", "0. Intro", "0."],
-    ["intro/article/#c1", "1. A dot appears", "1."],
-    ["intro/article/#c2", "2. Two dots", "2."],
+    ["/site/intro/article/#c0", "0. Intro", "0."],
+    ["/site/intro/article/#c1", "1. A dot appears", "1."],
+    ["/site/intro/article/#c2", "2. Two dots", "2."],
   ]);
-  // In the list of videos, a row is a link to the same view of its video, else to its player.
+  // In the list of videos, a row is a link to the same view of its video, else to its player; the
+  // row of this page is current.
   expect(links('ol[aria-label="Videos"] a.row')).toEqual([
-    ["1.Introintro", "intro/article/", "true"],
-    ["2.Ratesrates", "rates/", null],
+    ["1.Introintro", "/site/intro/article/", "page"],
+    ["2.Ratesrates", "/site/rates/", null],
   ]);
+  // No section in the URL: no chapter row is current.
+  expect(document.querySelectorAll("ol.chapters [aria-current]")).toHaveLength(0);
 });
 
 test("a click on a link of the side column moves in the app: a chapter to its section, then the switch to the player", async () => {
@@ -130,9 +133,12 @@ test("a click on a link of the side column moves in the app: a chapter to its se
     link.click();
     await promise;
   };
-  await click('ol.chapters a[href="intro/article/#c2"]');
+  await click('ol.chapters a[href="/site/intro/article/#c2"]');
   expect(url()).toEqual(["/site/intro/article/", "#c2"]);
-  await click('nav[aria-label="Views"] a[href="intro/"]');
+  // The row of that section is current, and the Article segment stays current.
+  expect(links("ol.chapters a[aria-current]")).toEqual([["2.Two dots", "/site/intro/article/#c2", "page"]]);
+  expect(links('nav[aria-label="Views"] a[aria-current]')).toEqual([["Article", "/site/intro/article/", "page"]]);
+  await click('nav[aria-label="Views"] a[href="/site/intro/"]');
   expect(url()).toEqual(["/site/intro/", ""]);
   expect(router.history.length).toBe(3);
   // The player view: the tabs, and the title as the h1.
@@ -140,7 +146,7 @@ test("a click on a link of the side column moves in the app: a chapter to its se
   expect(document.querySelector(".title-block > h1.video-title")?.textContent).toBe("1. Intro");
   expect(document.querySelector("main > .static-view")).toBeNull();
   // A click with a modifier is the browser's: it opens a tab, and the page does not move.
-  const segment = document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="intro/article/"]');
+  const segment = document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="/site/intro/article/"]');
   const event = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
   segment?.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(false);

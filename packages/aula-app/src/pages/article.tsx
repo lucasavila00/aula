@@ -9,8 +9,7 @@ import { useEffect } from "react";
 
 import type { ArticleData } from "@beff/aula-video";
 
-import { useShell } from "./context.ts";
-import { ARTICLE_ROUTE } from "./links.tsx";
+import { ARTICLE_ROUTE, useShell } from "./context.ts";
 
 export function Article() {
   const shell = useShell();

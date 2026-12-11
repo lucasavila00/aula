@@ -63,7 +63,6 @@ test("the switch opens the article of the video, and back returns to the player;
   await expect(page.locator(".video-title")).toHaveText("1. Start Here", { timeout: 60_000 });
   await expect(views(page).getByRole("link", { name: "Video" })).toHaveAttribute("aria-current", "page");
   const article = views(page).getByRole("link", { name: "Article" });
-  await expect(article).toHaveAttribute("href", "start-here/article/");
   await article.click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/`);
   await expect(page).toHaveTitle("Start Here · Article");
@@ -90,7 +89,7 @@ test("the article has the playlist box of the player: its header opens the list 
   await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
   const list = page.getByRole("list", { name: "Videos" });
   const current = list.getByRole("link", { name: "1. Start Here" });
-  await expect(current).toHaveAttribute("aria-current", "true");
+  await expect(current).toHaveAttribute("aria-current", "page");
   await expect(current).toBeFocused();
   await header.click();
   await expect(header).toBeFocused();
@@ -108,6 +107,8 @@ test("a chapter of the article moves to its section and puts its hash in the URL
   await chapters.getByRole("link", { name: "1. A dot appears" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "#c1");
   await expect(page.locator("#c1")).toBeInViewport();
+  await expect(chapters.getByRole("link", { name: "1. A dot appears" })).toHaveAttribute("aria-current", "page");
+  await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "");
   await chapters.getByRole("link", { name: "1. A dot appears" }).click();

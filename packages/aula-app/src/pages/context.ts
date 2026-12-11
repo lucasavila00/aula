@@ -5,6 +5,9 @@ import { createContext, use, useSyncExternalStore } from "react";
 
 import type { Shell, Store } from "../shell.ts";
 
+/** The route id of the article: the side column reads its data. */
+export const ARTICLE_ROUTE = "/$video/article";
+
 export const ShellContext = createContext<Shell | null>(null);
 
 /** The app. A component out of `ShellContext` is an error. */
