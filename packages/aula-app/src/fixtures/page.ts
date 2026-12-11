@@ -58,9 +58,13 @@ const ROOT = new URL("https://host.example/site/");
 /** The page at `path` of the site (from its root, as `start-here/`), with the paragraphs of each
  * loaded video `loaded` for its stills. The router loads the route before React renders it. The
  * still of a paragraph is a URL `still:<n>`, with the alt text "notes of <chapter>.<paragraph>". */
-export async function openPage(path: string, loaded: Record<string, LoadedText> = {}): Promise<TestPage> {
+export async function openPage(
+  path: string,
+  loaded: Record<string, LoadedText> = {},
+  given?: Outside,
+): Promise<TestPage> {
   document.body.innerHTML = MARKUP;
-  const page = new Page(document, outside);
+  const page = new Page(document, given ?? outside);
   const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }));
   await router.load();
   // The view of the URL shows, as the app shows it (app.ts).
@@ -90,6 +94,7 @@ export async function openPage(path: string, loaded: Record<string, LoadedText> 
     },
     changed: () => undefined,
     stills,
+    buildTag: { tag: "test-tag", commit: "" },
   });
   const root = flushSync(() => mountPages(document, shell, router));
   return { page, router, root, settled: () => settled.count, stilled };

@@ -18,17 +18,3 @@ export function shortCommit(sha: string): string {
 export function commitUrl(sha: string): string {
   return `https://github.com/lucasavila00/aula/commit/${sha}`;
 }
-
-/** Fills the footer with the version tag and, when `commitSha` is set, a short link to that
- * commit. An empty `commitSha` (npm and local builds) leaves the versions alone. */
-export function fillBuildTag(footer: HTMLElement, tag: string, commitSha: string): void {
-  footer.textContent = tag;
-  if (commitSha === "") return;
-  footer.append(" · ");
-  const link = footer.ownerDocument.createElement("a");
-  link.href = commitUrl(commitSha);
-  link.textContent = shortCommit(commitSha);
-  link.rel = "noopener noreferrer";
-  link.target = "_blank";
-  footer.append(link);
-}

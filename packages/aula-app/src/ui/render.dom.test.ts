@@ -3,25 +3,21 @@ import { beforeEach, expect, test } from "vitest";
 
 import { AULA_LINK_NAME, AULA_URL, MARKUP } from "../markup.ts";
 import type { KeptCaptions } from "../parsers.ts";
-import { type Choices, MENU_ROWS, type Speed, VIDEO, viewer } from "../settings.ts";
+import { type Choices, VIDEO, viewer } from "../settings.ts";
 import { Writes } from "../writes.ts";
 import { listen, render, type UiDom, uiDom } from "./render.ts";
-import { isItem, type ItemId, ITEMS, type Panel, start, type UiEvent, type UiState } from "./state.ts";
+import { start, type UiEvent, type UiState } from "./state.ts";
+
+// The hand-written render of the player island (render.ts): the bar, the captions button and
+// line, the banner, the toast, the context menu and the controls. The settings menu, the dialog
+// of the voices and the Info dialog are React (src/pages/settings.tsx), and their tests are in
+// src/pages/settings.dom.test.ts.
 
 let dom: UiDom;
 beforeEach(() => {
   document.body.innerHTML = MARKUP;
   dom = uiDom(document.body);
 });
-
-/** The item `item` of the menu. */
-const item = (id: ItemId): HTMLElement => dom.items.get(id) ?? document.body;
-
-/** The panel `panel` of the menu. */
-const panel = (id: Panel): HTMLElement => dom.panels.get(id) ?? document.body;
-
-/** The ids of the checked items of the menu. */
-const checked = (): ItemId[] => ITEMS.filter((id) => item(id).getAttribute("aria-checked") === "true");
 
 /** The start state with `change`. */
 const state = (change: Partial<UiState>): UiState => ({ ...start(), ...change });
@@ -33,9 +29,6 @@ const choosing = (choices: Partial<Choices>, change: Partial<UiState> = {}): UiS
 /** The start state with the viewer's captions `captions`. */
 const captioned = (captions: KeptCaptions): UiState => choosing({ captions: viewer(captions) });
 
-/** The start state with the viewer's speed `speed`. */
-const sped = (speed: Speed): UiState => choosing({ speed: viewer(speed) });
-
 /** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
  * recommended"). */
 const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState => {
@@ -45,7 +38,7 @@ const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState =
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
-    background: "#0F1318",
+    background: "#F6F1E7",
   } as const;
   return choosing(
     { narrator: picked === null ? VIDEO : viewer(picked) },
@@ -58,226 +51,14 @@ const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState =
   );
 };
 
-/** The rows of the dialog of the voices. */
-const rows = (): HTMLElement[] => [...dom.voiceList.querySelectorAll<HTMLElement>("button")];
-/** The row of the dialog whose name is `name`. */
-const row = (name: string): HTMLElement => {
-  const found = rows().find((button) => button.getAttribute("aria-label") === name);
-  if (!found) throw new Error(`the dialog has no row ${name}`);
-  return found;
-};
-/** The heading of the section `section` of the dialog. */
-const heading = (section: Element | undefined): string | null | undefined =>
-  section && document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent;
-/** The names of the rows with `aria-current`. */
-const current = (): (string | null)[] =>
-  rows()
-    .filter((button) => button.getAttribute("aria-current") === "true")
-    .map((button) => button.getAttribute("aria-label"));
-
-test("the captions off, small: the button is not pressed, 'Off' and 'Small' are checked, and the row says 'Off'", () => {
-  render(dom, captioned({ on: false, size: "small" }), new Writes());
-  expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
-  expect(checked()).toEqual([
-    "show:off",
-    "size:small",
-    "position:bottom",
-    "colors:white-on-dark",
-    "words:off",
-    "speed:1",
-    "mode:light",
-  ]);
-  expect(item("captions").querySelector(".value")?.textContent).toBe("Off");
-  expect(item("captions").getAttribute("aria-label")).toBe("Captions: Off");
-  expect(item("captions").getAttribute("title")).toBe("Captions: Off");
-  expect(dom.captionLine.getAttribute("data-size")).toBe("small");
-});
-
-test("the captions on, large: the button is pressed, 'On' and 'Large' are checked, and the row says 'On · Large'", () => {
+test("the captions off, small: the button is not pressed, and the line is small; on, large: pressed, and the line is large", () => {
   const writes = new Writes();
   render(dom, captioned({ on: false, size: "small" }), writes);
+  expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
+  expect(dom.captionLine.getAttribute("data-size")).toBe("small");
   render(dom, captioned({ on: true, size: "large" }), writes);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("true");
-  expect(checked()).toEqual([
-    "show:on",
-    "size:large",
-    "position:bottom",
-    "colors:white-on-dark",
-    "words:off",
-    "speed:1",
-    "mode:light",
-  ]);
-  expect(item("captions").querySelector(".value")?.textContent).toBe("On · Large");
-  expect(item("captions").getAttribute("aria-label")).toBe("Captions: On · Large");
   expect(dom.captionLine.getAttribute("data-size")).toBe("large");
-});
-
-test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", () => {
-  render(dom, sped(1.5), new Writes());
-  expect(checked()).toEqual([
-    "show:on",
-    "size:medium",
-    "position:bottom",
-    "colors:white-on-dark",
-    "words:off",
-    "speed:1.5",
-    "mode:light",
-  ]);
-  expect(item("speed").querySelector(".value")?.textContent).toBe("1.5×");
-  expect(item("speed").getAttribute("aria-label")).toBe("Speed: 1.5×");
-});
-
-test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Auto: the video's value'", () => {
-  const writes = new Writes();
-  const theme = {
-    narrator: "phonon/maeve",
-    captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
-    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
-    background: "#0F1318",
-  } as const;
-  const video = {
-    runnable: allVoices,
-    videoValues: { ...start().videoValues, narrator: theme.narrator, captions: theme.captions },
-  };
-  render(dom, choosing({}, video), writes);
-  const shown = (id: "narrator" | "captions" | "speed") => ({
-    value: item(id).querySelector(".value")?.textContent,
-    label: item(id).getAttribute("aria-label"),
-    choice: item(id).getAttribute("data-choice"),
-  });
-  expect(shown("narrator")).toEqual({ value: "Auto · Maeve", label: "Narrator: Auto · Maeve", choice: "video" });
-  expect(shown("captions")).toEqual({ value: "Auto · Off", label: "Captions: Auto · Off", choice: "video" });
-  expect(shown("speed")).toEqual({ value: "Auto · 1×", label: "Speed: Auto · 1×", choice: "video" });
-  // The video's value of the captions shows in their submenu, and on the caption line.
-  expect(checked()).toEqual([
-    "show:off",
-    "size:large",
-    "position:bottom",
-    "colors:white-on-dark",
-    "words:off",
-    "speed:1",
-    "mode:light",
-  ]);
-  expect(dom.captionLine.getAttribute("data-size")).toBe("large");
-  expect(item("reset:captions").textContent).toBe("Auto: the video's value (Off)");
-  expect(item("reset:speed").textContent).toBe("Auto: the video's value (1×)");
-  // The viewer's values: the value alone, with the mark.
-  render(
-    dom,
-    choosing(
-      { narrator: viewer("phonon/hugh"), captions: viewer({ on: true, size: "small" }), speed: viewer(1) },
-      video,
-    ),
-    writes,
-  );
-  expect(shown("narrator")).toEqual({ value: "Hugh", label: "Narrator: Hugh", choice: "viewer" });
-  expect(shown("captions")).toEqual({ value: "On · Small", label: "Captions: On · Small", choice: "viewer" });
-  expect(shown("speed")).toEqual({ value: "1×", label: "Speed: 1×", choice: "viewer" });
-  // The reset still names the video's value.
-  expect(item("reset:captions").textContent).toBe("Auto: the video's value (Off)");
-});
-
-test("a click on 'Auto: the video's value' of a submenu is an event", () => {
-  const events: UiEvent[] = [];
-  listen(
-    dom,
-    (event) => events.push(event),
-    () => 0,
-  );
-  item("reset:captions").click();
-  item("reset:speed").click();
-  expect(events.filter((event) => event.type === "menu click")).toEqual([
-    { type: "menu click", item: "reset:captions" },
-    { type: "menu click", item: "reset:speed" },
-  ]);
-});
-
-test("the menu closed, open on its main panel, open on the Captions submenu, closed again", () => {
-  const writes = new Writes();
-  const shows = (): { expanded: string | null; label: string | null; main: boolean; captions: boolean } => ({
-    expanded: dom.settings.getAttribute("aria-expanded"),
-    label: dom.menu.getAttribute("aria-label"),
-    main: !panel("main").hidden,
-    captions: !panel("captions").hidden,
-  });
-  render(dom, start(), writes);
-  expect(shows()).toEqual({ expanded: "false", label: "Settings", main: true, captions: false });
-  render(dom, state({ menu: { open: true, panel: "main" } }), writes);
-  expect(shows()).toEqual({ expanded: "true", label: "Settings", main: true, captions: false });
-  render(dom, state({ menu: { open: true, panel: "captions" } }), writes);
-  expect(shows()).toEqual({ expanded: "true", label: "Captions", main: false, captions: true });
-  // A closed menu shows its main panel on the next open.
-  render(dom, start(), writes);
-  expect(shows()).toEqual({ expanded: "false", label: "Settings", main: true, captions: false });
-});
-
-test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", () => {
-  const submenus = ["captions", "speed", "advanced", "words", "position", "colors", "pauses", "mix", "mode"] as const;
-  // The list is each row of the table with a note.
-  expect(submenus).toHaveLength(Object.values(MENU_ROWS).filter((entry) => "note" in entry).length);
-  expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
-  for (const id of submenus) {
-    const element = item(id);
-    expect(element.getAttribute("data-open")).toBe(id);
-    expect(element.getAttribute("aria-describedby")).toBe(`settings-note-${id}`);
-    const noted = document.getElementById(`settings-note-${id}`);
-    if (noted === null) throw new Error(`the page has no #settings-note-${id}`);
-    expect(noted.textContent).toBe(MENU_ROWS[id].note);
-    expect(noted.textContent?.trim()).not.toBe("");
-    expect(noted.getAttribute("aria-hidden")).toBe("true");
-    expect(noted.hasAttribute("data-item")).toBe(false);
-    expect(noted.closest("[data-panel]")?.getAttribute("data-panel")).toBe(id);
-    // The note is under the Back row of its panel.
-    expect(item(`back:${id}`).compareDocumentPosition(noted) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-  }
-});
-
-test("the open menu is described by the note of the panel that shows (#1266); the main panel has none", () => {
-  const writes = new Writes();
-  const showing = (panelId: Panel): string | null => {
-    render(dom, state({ menu: { open: true, panel: panelId } }), writes);
-    return dom.menu.getAttribute("aria-describedby");
-  };
-  expect(showing("main")).toBeNull();
-  for (const panelId of [
-    "advanced",
-    "captions",
-    "position",
-    "colors",
-    "words",
-    "speed",
-    "pauses",
-    "mix",
-    "mode",
-  ] as const)
-    expect(showing(panelId)).toBe(`settings-note-${panelId}`);
-  render(dom, start(), writes);
-  expect(dom.menu.getAttribute("aria-describedby")).toBeNull();
-});
-
-test("the 'Highlight spoken word' row opens the submenu with that name (#1266)", () => {
-  render(dom, state({ menu: { open: true, panel: "words" } }), new Writes());
-  expect(item("words").querySelector(".name")?.textContent).toBe("Highlight spoken word");
-  expect(item("words").getAttribute("aria-label")).toBe("Highlight spoken word: Auto · Off");
-  expect(item("words").getAttribute("aria-describedby")).toBe("settings-note-words");
-  expect(dom.menu.getAttribute("aria-label")).toBe("Highlight spoken word");
-  expect(item("back:words").getAttribute("aria-label")).toBe("Back: Highlight spoken word");
-  expect(panel("words").hidden).toBe(false);
-  expect(panel("words").querySelector("[role=group]")?.getAttribute("aria-label")).toBe("Highlight spoken word");
-});
-
-test("the Narrator row shows only when the page runs 2 voices or more; the radio items only have aria-checked", () => {
-  const writes = new Writes();
-  render(dom, start(), writes);
-  expect(item("narrator").hidden).toBe(true);
-  render(dom, state({ runnable: ["aula/aula", "phonon/hugh"] }), writes);
-  expect(item("narrator").hidden).toBe(false);
-  render(dom, state({ runnable: ["aula/aula"] }), writes);
-  expect(item("narrator").hidden).toBe(true);
-  for (const id of ["narrator", "captions", "back:captions"] as const)
-    expect(item(id).hasAttribute("aria-checked")).toBe(false);
 });
 
 test("the mute button is pressed while muted, and the slider shows the volume", () => {
@@ -290,7 +71,7 @@ test("the mute button is pressed while muted, and the slider shows the volume", 
   expect(dom.volume.value).toBe("0.35");
 });
 
-test("a click on a control or an item of the menu is an event; a click out of the menu and its button is an 'outside click'", () => {
+test("a click on a control of the bar is an event; a click out of the settings button is an 'outside click'", () => {
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -298,19 +79,11 @@ test("a click on a control or an item of the menu is an event; a click out of th
     () => 0,
   );
   dom.settings.click();
-  item("captions").click();
-  item("size:large").click();
-  item("back:captions").click();
-  item("narrator").click();
   dom.captions.click();
   dom.mute.click();
   dom.fullscreen.click();
   expect(events).toEqual([
     { type: "settings click" },
-    { type: "menu click", item: "captions" },
-    { type: "menu click", item: "size:large" },
-    { type: "menu click", item: "back:captions" },
-    { type: "menu click", item: "narrator" },
     { type: "captions click" },
     { type: "outside click" },
     { type: "mute click" },
@@ -355,81 +128,6 @@ test("Down and Up on the settings button are events, with no scroll of the page;
   ]);
 });
 
-test("a key in the menu is an event with the item that has the focus; Tab keeps its default action; other keys are none", () => {
-  const events: UiEvent[] = [];
-  listen(
-    dom,
-    (event) => events.push(event),
-    () => 0,
-  );
-  panel("captions").hidden = false;
-  item("show:on").focus();
-  expect(press(item("show:on"), "ArrowUp")).toBe(true);
-  expect(press(item("show:on"), "Escape")).toBe(true);
-  expect(press(item("show:on"), "Tab")).toBe(false);
-  expect(press(item("show:on"), "a")).toBe(false);
-  expect(press(item("show:on"), "Enter")).toBe(false);
-  // No item has the focus.
-  dom.settings.focus();
-  press(dom.menu, "End");
-  // The focus in the menu is an event too (the keyboard focus in the controls).
-  expect(events.filter((event) => event.type !== "focus")).toEqual([
-    { type: "menu key", key: "ArrowUp", at: "show:on" },
-    { type: "menu key", key: "Escape", at: "show:on" },
-    { type: "menu key", key: "Tab", at: "show:on" },
-    { type: "menu key", key: "End", at: null },
-  ]);
-});
-
-test("the Narrator row shows the setting: 'Auto · <recommended>', or the name of the picked voice", () => {
-  const writes = new Writes();
-  render(dom, onMaeve(null), writes);
-  expect(item("narrator").hidden).toBe(false);
-  expect(item("narrator").querySelector(".value")?.textContent).toBe("Auto · Maeve");
-  expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · Maeve");
-  expect(item("narrator").getAttribute("title")).toBe("Narrator: Auto · Maeve");
-  render(dom, onMaeve("phonon/hugh"), writes);
-  expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Hugh");
-  // The longest name: the full text is in the name and the tooltip of the row.
-  render(dom, onMaeve("phonon/elodie-rose"), writes);
-  expect(item("narrator").querySelector(".value")?.textContent).toBe("Elodie-Rose");
-  expect(item("narrator").getAttribute("title")).toBe("Narrator: Elodie-Rose");
-  render(dom, state({ runnable: allVoices }), writes);
-  expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · aula-voice");
-});
-
-test("the dialog lists 'Use recommended', then British English with aula-voice first, then American English", () => {
-  render(dom, onMaeve(null), new Writes());
-  expect(rows()[0]?.getAttribute("aria-label")).toBe("Use recommended (Maeve)");
-  const sections = [...dom.voiceList.querySelectorAll("section")];
-  expect(sections.map(heading)).toEqual(["British English", "American English"]);
-  const first = sections[0]?.querySelector("button");
-  expect(first?.getAttribute("aria-label")).toBe("aula-voice (female)");
-  // Each voice has its name, its gender and its description.
-  const maeve = row("Maeve (female)");
-  const description = document.getElementById(maeve.getAttribute("aria-describedby") ?? "");
-  expect(description?.textContent).toMatch(/^A sparky, attentive British English/);
-  expect(row("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
-});
-
-test("the row of the setting is the current one", () => {
-  const writes = new Writes();
-  render(dom, onMaeve(null), writes);
-  expect(current()).toEqual(["Use recommended (Maeve)"]);
-  render(dom, onMaeve("aula/aula"), writes);
-  expect(current()).toEqual(["aula-voice (female)"]);
-  render(dom, onMaeve("phonon/hugh"), writes);
-  expect(current()).toEqual(["Hugh (male)"]);
-});
-
-test("the dialog opens and closes with the state", () => {
-  const writes = new Writes();
-  render(dom, onMaeve(null, { dialog: true }), writes);
-  expect(dom.dialog.open).toBe(true);
-  render(dom, onMaeve(null), writes);
-  expect(dom.dialog.open).toBe(false);
-});
-
 test("the banner names the recommended voice and the picked voice, with its two buttons", () => {
   const writes = new Writes();
   render(dom, onMaeve("aula/aula"), writes);
@@ -457,7 +155,7 @@ test("the toast shows its text, and is empty with none", () => {
   expect(dom.toast.textContent).toBe("");
 });
 
-test("a click on a voice, on 'Close', on the banner or on 'Cancel' is an event", () => {
+test("a click on the banner or on 'Cancel' is an event", () => {
   render(dom, onMaeve("aula/aula"), new Writes());
   const events: UiEvent[] = [];
   listen(
@@ -465,17 +163,10 @@ test("a click on a voice, on 'Close', on the banner or on 'Cancel' is an event",
     (event) => events.push(event),
     () => 0,
   );
-  row("Hugh (male)").click();
-  row("Use recommended (Maeve)").click();
-  dom.dialog.querySelector<HTMLElement>(".voices-close")?.click();
   dom.banner.use.click();
   dom.banner.keep.click();
   dom.cancel.click();
-  // A click in the dialog or on the stage is out of the menu too.
   expect(events.filter((event) => event.type !== "outside click")).toEqual([
-    { type: "voice click", picked: "phonon/hugh" },
-    { type: "voice click", picked: null },
-    { type: "dialog closed" },
     { type: "use recommended click" },
     { type: "keep click" },
     { type: "cancel click" },
@@ -563,7 +254,7 @@ const aulaLink = (): HTMLAnchorElement => {
   return link;
 };
 
-test("the aula link of the bar opens the aula repository in a new tab, between the settings menu and the full screen button", () => {
+test("the aula link of the bar opens the aula repository in a new tab, between the settings button and the full screen button", () => {
   const links = dom.bar.querySelectorAll("a");
   expect(links).toHaveLength(1);
   const link = aulaLink();
@@ -577,7 +268,7 @@ test("the aula link of the bar opens the aula repository in a new tab, between t
   expect(text).toBe("aula");
   expect(AULA_LINK_NAME).toContain(text);
   expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-  expect(link.previousElementSibling).toBe(dom.menu);
+  expect(link.previousElementSibling).toBe(dom.settings);
   expect(link.nextElementSibling).toBe(dom.fullscreen);
 });
 
@@ -687,35 +378,28 @@ test("the keyboard focus in the controls is an event, and so is its exit", () =>
 });
 
 test("a missing element of the UI is an error", () => {
-  item("size:large").remove();
-  expect(() => uiDom(document.body)).toThrow('the page has no [data-item="size:large"]');
+  dom.volume.remove();
+  expect(() => uiDom(document.body)).toThrow("the page has no .controls .volume");
 });
 
-test("the mode of the page is the `data-mode` of the root (#1214); the Appearance row says 'Auto · <mode>', and hides when the video forces a mode", () => {
+test("the mode of the page is the `data-mode` of the root (#1214)", () => {
   const writes = new Writes();
   const root = document.documentElement;
   const dark = { videoValues: { ...start().videoValues, mode: "dark" as const } };
   render(dom, choosing({}, dark), writes);
   expect(root.getAttribute("data-mode")).toBe("dark");
-  expect(item("mode").querySelector(".value")?.textContent).toBe("Auto · Dark");
-  expect(item("mode").hidden).toBe(false);
-  expect(item("reset:mode").textContent).toBe("Auto: the browser's mode (Dark)");
-  expect(checked()).toContain("mode:dark");
   render(dom, choosing({ mode: viewer("light") }, dark), writes);
   expect(root.getAttribute("data-mode")).toBe("light");
-  expect(item("mode").querySelector(".value")?.textContent).toBe("Light");
-  expect(item("mode").getAttribute("data-choice")).toBe("viewer");
   const theme = {
     narrator: "aula/aula",
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
-    background: "#0F1318",
+    background: "#F6F1E7",
   } as const;
   render(dom, choosing({ mode: viewer("light") }, { ...dark, video: { name: "night", theme }, look: theme }), writes);
   expect(root.getAttribute("data-mode")).toBe("dark");
-  expect(item("mode").hidden).toBe(true);
 });
 
 test("the page takes the accent of the theme of the video in its mode, and the player box its background (#1157)", () => {
@@ -742,15 +426,4 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   expect([root.getAttribute("data-mode"), accent(), stage()]).toEqual(["dark", "#F0A080", "#F6F1E7"]);
   render(dom, choosing({}), writes);
   expect([accent(), stage()]).toEqual(["", ""]);
-});
-
-test("each setting of the table of settings has one row in its panel, with its label", () => {
-  for (const [id, { label, panel: panelId }] of Object.entries(MENU_ROWS)) {
-    expect(isItem(id)).toBe(true);
-    if (!isItem(id)) continue;
-    const element = dom.items.get(id);
-    expect(element).toBeDefined();
-    expect(element?.querySelector(".name")?.textContent).toBe(label);
-    expect(element?.closest("[data-panel]")?.getAttribute("data-panel")).toBe(panelId);
-  }
 });

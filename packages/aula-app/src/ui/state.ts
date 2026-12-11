@@ -168,7 +168,7 @@ type SpeedId = `speed:${Speed}`;
 
 /** The item of a submenu that sets its setting to Auto: "Auto: the video's value" (for the mode,
  * "Auto: the browser's mode"). */
-export type ResetId = `reset:${SettingRow}`;
+type ResetId = `reset:${SettingRow}`;
 
 /** A number field of the Pauses or the Music submenu (#1115): an input in the markup. */
 export type FieldId =
@@ -237,12 +237,6 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
   ],
   mode: ["back:mode", "reset:mode", ...optionItems("mode")],
 };
-
-/** True when `id` is a panel of the menu. */
-const isPanel = (id: string): id is Panel => id in PANELS;
-
-/** The panels of the menu, in the order of the markup. */
-export const PANEL_IDS: readonly Panel[] = Object.keys(PANELS).filter(isPanel);
 
 /** A number field: its setting, its lowest value (null: none), and its number in a value of the
  * setting. */

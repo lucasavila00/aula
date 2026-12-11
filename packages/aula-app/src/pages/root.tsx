@@ -1,11 +1,13 @@
 // The root route of the page (#1281): it mounts one time and never unmounts. The player island is
 // in `main` (the app made it before React), and the root puts the view of the URL and the side
-// column beside it, in `main`, with a portal: React writes nothing inside the player.
+// column beside it, in `main`, with a portal. The settings menu and its dialogs
+// (settings.tsx) are the one React part in the player box, in their own portal into it.
 
 import { type ErrorComponentProps, Outlet } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 
 import { useShell } from "./context.ts";
+import { PlayerDialogs } from "./settings.tsx";
 import { Side } from "./side.tsx";
 
 export function Root() {
@@ -14,6 +16,7 @@ export function Root() {
     <>
       <Outlet />
       <Side />
+      <PlayerDialogs />
     </>,
     shell.main,
   );
