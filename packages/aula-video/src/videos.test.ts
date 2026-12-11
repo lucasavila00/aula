@@ -114,6 +114,7 @@ function setup(
     mode: "dark",
     page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
     background: "#F6F1E7",
+    notice: null,
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
@@ -326,6 +327,7 @@ describe("the app's build", () => {
       mode: "dark",
       page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
       background: "#F6F1E7",
+      notice: null,
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
     expect(new Set(voices.slice(1))).toEqual(new Set(["speak aula/aula"]));

@@ -360,6 +360,11 @@ interface engine {
   set-ink: func(ink: color) -> result<_, diagnostic>;
   /// The ink set now: white outside a run.
   ink: func() -> color;
+  /// Sets the height of the notice band of the video that runs, in scene units: the part of the
+  /// frame at its bottom edge that holds the notice of the video (0: no notice). `to-edge` and
+  /// `to-corner` take its top as the bottom edge, and the layout checks keep the content above
+  /// it (`notice-overlap`). The host sets it with the fonts and puts 0 back after the run.
+  set-notice-band: func(height: f64);
   /// Text shaped by the font resolver, for the text parts of a formula: the outline of each
   /// glyph (an SVG path in ems, y up, the pen from the origin on the baseline), the advance,
   /// the height and the depth in ems, and the characters that the face has no glyph for.

@@ -32,7 +32,7 @@ Each command reads the video's modules. A result goes to the path that the comma
 | [`aula check <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
 | [`aula timeline <folder> [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
 | [`aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--voice <voice>] [--no-guides]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
-| [`aula export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
+| [`aula export <folder> <file.mp4> [--srt <file.srt>] [--notice <text>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
 | [`aula web <folder> [--port <port>] [--host <host>] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. After each change of the files, it prints one line for each fact that it saw: a video added or removed, a new order or new titles in the list, the changed files of each video, and each changed file that no video folder holds. |
 | [`aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
 | [`aula tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
@@ -66,7 +66,7 @@ When the folder lists more than one video, `check` prints progress on stderr: on
 - **Narration waits, slow moves, long paragraphs, fast chapters and held pictures**: when the order pass has no error, `check` times the moves and prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file in a format that aula does not play (`asset-kind`), above 50 MB or with no length (`asset-file`). An import of a file that is not there stops at the line of the import (`import-missing`, refer to [Files](./api.md#files)). It warns when the `say` above an `embed` does not end a sentence.
 - **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call, with the codes of [Files](./api.md#files), a file in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
-- **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the [safe area](./chapters.md#safe-area) (`layout-frame`).
+- **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the [safe area](./chapters.md#safe-area) (`layout-frame`), or in the band of the [notice](./kits.md#the-notice) of the video (`notice-overlap`).
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
@@ -135,6 +135,12 @@ pnpm aula export first-video out/first-video.mp4
 5. It puts the captions into the MP4 as a subtitle track: the written words of the narration, on the same clock as the picture and the audio (narration waits included), the same cues as the captions of the web player. The track has the codec `mov_text` (the subtitle codec of MP4), the language of the narration, and the `default` flag. The language is `NARRATION_LANGUAGE` in `packages/aula-narration/src/aula-voice.ts` (a BCP 47 tag, `en-GB` today), as its ISO 639-2 code (`eng`). It prints the MP4 path.
 
 With `--srt <file.srt>`, it also writes the same cues to that path as an SRT file (UTF-8, no BOM), for example for a YouTube upload, and prints that path. The path must end with `.srt`. Without `--srt`, `export` writes the MP4 and no other file.
+
+With `--notice <text>`, the file has that text as its [notice](./kits.md#the-notice), in place of `theme.picture.notice` of the video: for example a text for the person who gets this file. A video with no notice gets one. The text is one line that is not empty. No option removes the notice of a video: only `notice: false` in its theme does. The MP4 of a video with a notice has the text in its `comment` and `copyright` tags.
+
+```bash
+pnpm aula export first-video out/first-video.mp4 --notice "Internal — do not distribute"
+```
 
 ```bash
 pnpm aula export first-video out/first-video.mp4 --srt out/first-video.srt
@@ -422,6 +428,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | Code | Severity | Meaning | Fix |
 | --- | --- | --- | --- |
 | `layout-frame` | warning | A text or a shape is out of the safe area, or nearer to the docked heading than the margin. | Move it into the [safe area](./chapters.md#safe-area). |
+| `notice-overlap` | warning | A text or a shape is in the notice band of a video with a notice, or nearer to it than the margin. | Move it up: `toEdge` and `toCorner` take the top of the band as the bottom edge. Refer to [The notice](./kits.md#the-notice). |
 | `layout-overlap` | warning | Two texts overlap, or are too near. | Move one of the texts. |
 | `layout-shape` | warning | A text touches the edge of a box or a shape. | Move the text clear of the box, or fade the box first. |
 | `layout-arrow` | warning | An arrow crosses a text. | Move the arrow or the text. |

@@ -168,6 +168,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   mode: "viewer",
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
   background: "#0F1318",
+  notice: null,
   title: name,
   draft,
   chapters: 1,

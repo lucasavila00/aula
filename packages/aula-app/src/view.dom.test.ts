@@ -573,6 +573,27 @@ test("the captions on the video: plain text by default; with the Highlight spoke
   expect(line.textContent).toBe("First line\nsecond line.");
 });
 
+test("a clip of a video with a notice (#1319) stops above the notice band: its picture is in a box of 95% of the height of the picture", () => {
+  const clip = {
+    kind: "video",
+    path: "clips/a.mp4",
+    background: "#000000",
+    offset: 0,
+    playing: false,
+    speed: 1,
+  } as const;
+  page.embed({ ...clip, key: "plain" });
+  expect(page.stage.querySelector(".embed")?.firstElementChild?.tagName).toBe("VIDEO");
+  page.notice("Confidential — do not share");
+  page.embed({ ...clip, key: "noticed" });
+  const box = page.stage.querySelector(".embed")?.firstElementChild;
+  expect(box?.tagName).toBe("DIV");
+  expect(box?.getAttribute("style")).toContain("* 0.95)");
+  expect(box?.firstElementChild?.tagName).toBe("VIDEO");
+  page.embed(null);
+  page.notice(null);
+});
+
 test("clear empties the stage, the chapters and the indicator of the video before", () => {
   shown(() => {
     page.chapters(CHAPTERS, 40);

@@ -10,6 +10,7 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "./commands.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
+import notice from "./fixtures/notice/index.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
@@ -51,6 +52,13 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
   expect(out).toHaveLength(1);
   return JSON.parse(out[0] ?? "");
 }
+
+test("a video with a notice (#1319): content at the bottom edge is above the band, and content in the band is one finding", async () => {
+  // The chapter `above` puts its notes with toEdge and toCorner: no finding. `inside` has a note in the band.
+  expect(findingsOf(await checkJson(notice))).toEqual([
+    { code: "notice-overlap", message: expect.stringContaining("in the notice band") },
+  ]);
+});
 
 test("every finding of aula check --json has a code", async () => {
   const results = await Promise.all([checkJson(errors), checkJson(unloaded), checkJson(notes)]);

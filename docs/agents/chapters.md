@@ -184,6 +184,7 @@ The engine computes the margin from the `MODES` table (`camera::safe_area`). It 
 
 - `aula check` warns when a text or a shape of the content is out of the safe area, or nearer to the docked heading than the margin, after any move (`layout-frame`). The rule is the same for every chapter and every mode, `"off"` too. So a change of mode never changes the findings.
 - A shape that is fully out of the frame is not seen, and is no finding. The chrome (the card and the docked heading) does not move: it needs only to be in the frame.
+- A video with a [notice](./kits.md#the-notice) (`theme.picture.notice`) has a band 0.4 units high at the bottom edge of the frame, with the text of the notice. The safe area ends above the band, by the same margin: y from −3.45. `toEdge` and `toCorner` take the top of the band as the bottom edge of the frame, so `toEdge(m.DOWN)` and `toCorner(m.DL)` put the content above the notice. `aula check` warns when a text or a shape of the content is in the band or nearer to it than the margin (`notice-overlap`).
 - `aula preview` draws the edge of the safe area on each still and motion still as a thin blue dashed line. The docked heading and its margin are not drawn: keep the content about 0.15 units below the heading. `aula preview --no-guides` leaves the line out, so each still is the frame as the player and the export show it.
 
 ## State across moves

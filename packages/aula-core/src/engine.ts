@@ -4174,6 +4174,26 @@ export interface Heading {
   chrome(...mobjects: Mobject[]): void;
 }
 
+/** The notice of a theme (`theme.picture.notice`): its text, or `false` for no notice. */
+export type Notice = string | { readonly text: string } | false;
+
+/** The height of the notice band, in frame units: the part of the frame at its bottom edge that
+ * holds the notice of a video that has one. The content stays above it. */
+const NOTICE_BAND = 0.4;
+
+/** The share of the height of the frame that the notice band takes. */
+export const NOTICE_BAND_SHARE = NOTICE_BAND / FRAME_HEIGHT;
+
+/** The text of `notice`, or undefined for no notice. */
+export function noticeText(notice: Notice): string | undefined {
+  if (notice === false) return undefined;
+  return typeof notice === "string" ? notice : notice.text;
+}
+
+/** The height of the notice band of a video with the theme `theme`, in frame units: 0 for a
+ * theme with no notice. */
+export const noticeBand = (theme: Theme): number => (noticeText(theme.picture.notice) === undefined ? 0 : NOTICE_BAND);
+
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
  * when it is only read). The default is `m.card`; a kit, a series or a video gives its own in
@@ -4552,7 +4572,9 @@ function findings(
 }
 
 /** Plays the card of the theme of `heading` for the heading cue of `handle` on its own scene, at
- * place `at`. Gives the scene: its warnings are the card's findings. */
+ * place `at`. Gives the scene: its warnings are the card's findings. The notice of the theme
+ * (`theme.picture.notice`) is on the stage before the card, in the notice band, and is chrome
+ * with what the card names: it is on every frame. */
 function playCard(
   handle: RawChapter,
   slot: ChapterSlot,
@@ -4561,11 +4583,25 @@ function playCard(
 ): Scene {
   const scene = new Scene(handle, slot, at);
   const [start, end] = handle.headingCue();
-  const chrome = (...items: Mobject[]): void => {
-    handle.chrome(mobjects(items));
-  };
   using move = inMove();
   using chapterSlot = placed(slot);
+  const { picture } = heading.theme;
+  const text = noticeText(picture.notice);
+  const notice =
+    text === undefined
+      ? []
+      : [
+          Text(text, { fontSize: picture.numberSize, color: picture.docked })
+            .toEdge(LEFT, { buff: 0.35 })
+            .setY(noticeBand(heading.theme) / 2 - FRAME_HEIGHT / 2),
+        ];
+  const chrome = (...items: Mobject[]): void => {
+    handle.chrome(mobjects([...notice, ...items]));
+  };
+  if (notice.length > 0) {
+    scene.add(...notice);
+    chrome();
+  }
   heading.theme.picture.card(scene, { ...heading, start, end, chrome });
   return scene;
 }

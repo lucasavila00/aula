@@ -43,6 +43,7 @@ fn layout_code(key: &str) -> &'static str {
         "tiny" => "layout-tiny",
         "glyph" => "layout-glyph",
         "frame" => "layout-frame",
+        "notice" => "notice-overlap",
         "arrow" => "layout-arrow",
         "overlap" => "layout-overlap",
         "shape" => "layout-shape",
@@ -59,6 +60,9 @@ fn fix(key: &str) -> &'static str {
         "glyph" => "use characters that the font has, or draw the symbol as a shape",
         "frame" => {
             "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)"
+        }
+        "notice" => {
+            "move it up: the notice band takes the bottom of the frame, and the content stays above it by the margin of the camera modes (toEdge and toCorner take the top of the band as the bottom edge)"
         }
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
@@ -420,7 +424,9 @@ impl Chapter {
     /// The safe area ([`crate::camera::safe_area`]): each text and each painted region of the
     /// content (not the chrome) must be in the frame less the margin of the camera modes, and
     /// clear of the visible chrome by the same margin. So no camera mode can move it out of the
-    /// frame or onto the docked heading. The chrome does not move: it needs only the frame. A
+    /// frame or onto the docked heading. With a notice band ([`aula_core::notice_band`]), the
+    /// content must also be above the band by the margin (`notice-overlap`): the notice of the
+    /// video is chrome in the band. The chrome does not move: it needs only the frame. A
     /// region that is out of the frame, and so not seen, is no finding. `texts` are the visible
     /// texts; `in_text` the ids of their members; `members` every member of the stage; `chrome`
     /// the ids of the chrome.
@@ -462,6 +468,7 @@ impl Chapter {
     ) {
         let area = safe_area();
         let frame = [FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0];
+        let band = aula_core::notice_band();
         let regions: Vec<Mob> = members
             .iter()
             .filter(|m| is_region(m))
@@ -494,14 +501,19 @@ impl Chapter {
             {
                 continue;
             }
-            if b.within(area.half()) && !keep_off.iter().any(|c| overlap(&b, c)) {
-                continue;
-            }
             let (key, what) = if m.is_text() {
                 (m.text(), debug(&m.text()))
             } else {
                 (m.id().to_string(), format!("a {}", m.class_name()))
             };
+            if band > 0.0 && b.y - b.height / 2.0 < band - frame[1] + area.margin[1] {
+                self.layout
+                    .keep_first(format!("notice|{key}"), format!("in the notice band: {what}"));
+                continue;
+            }
+            if b.within(area.half()) && !keep_off.iter().any(|c| overlap(&b, c)) {
+                continue;
+            }
             self.layout.keep_first(format!("frame|{key}"), format!("out of the safe area: {what}"));
         }
     }

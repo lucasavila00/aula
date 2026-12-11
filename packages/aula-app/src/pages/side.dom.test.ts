@@ -128,6 +128,27 @@ test("the still of each paragraph (#1265): below its text, in the element of its
   expect(open.stilled).toEqual(["intro/0", "intro/1"]);
 });
 
+test("the notice of the video (#1319) is in the title block, under the title, and at the top of the article for a print; a video with none has no such line", async () => {
+  open = await article();
+  expect(document.querySelectorAll(".notice")).toHaveLength(0);
+  shown(() => {
+    open?.page.notice("Confidential — do not share");
+  });
+  const block = document.querySelector(".side .title-block");
+  expect([...(block?.children ?? [])].map((child) => child.className.split(" ")[0])).toEqual([
+    "video-title",
+    "notice",
+    "views",
+  ]);
+  expect(block?.querySelector(".notice")?.textContent).toBe("Confidential — do not share");
+  const top = document.querySelector("main article")?.firstElementChild;
+  expect([top?.textContent, top?.classList.contains("print:block")]).toEqual(["Confidential — do not share", true]);
+  shown(() => {
+    open?.page.notice(null);
+  });
+  expect(document.querySelectorAll(".notice")).toHaveLength(0);
+});
+
 test("the side column of the article: the title as a p, the switch with Article open and MD, the playlist box, and the chapters as links to their sections", async () => {
   open = await article();
   const side = document.querySelector("main > .side");

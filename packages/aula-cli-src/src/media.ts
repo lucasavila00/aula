@@ -96,10 +96,13 @@ const ffmpegColor = (color: string): string => (/^#[0-9a-fA-F]{6}$/.test(color) 
 
 /** The ffmpeg arguments that lay `placed` over the joined chapter videos (input 0) and mix their
  * sound into the narration audio (input 1). The captions are input 2, so the clips are inputs 3
- * and up. Each picture fits 1280x720 on `background`. The narration and the sound of each clip
- * are resampled to 48 kHz mono before the mix. */
-function overlayArgs(placed: readonly Placed[], background: string): string[] {
-  const { width, height, fps } = VIDEO;
+ * and up. Each picture fits 1280x720 on `background`, less the notice band at the bottom edge
+ * (the share `noticeShare` of the height, 0 for none): the notice of the video shows under a
+ * clip too. The
+ * narration and the sound of each clip are resampled to 48 kHz mono before the mix. */
+function overlayArgs(placed: readonly Placed[], background: string, noticeShare: number): string[] {
+  const { width, fps } = VIDEO;
+  const height = VIDEO.height - Math.round(noticeShare * VIDEO.height);
   const fit = [
     `fps=${String(fps)}`,
     `scale=${String(width)}:${String(height)}:force_original_aspect_ratio=decrease`,
@@ -153,8 +156,10 @@ const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
  * (AAC-LC at 48 kHz, 256 kb/s, mono, resampled once from the float samples) and the captions `captions` (SRT text, as a `mov_text` subtitle track with the ISO 639-2
  * code `language` and the `default` disposition), and writes `out` with its index at the start (`+faststart`). The clips `placed` (the
  * `embed` rows) go over the picture and into the audio: with some, the video is encoded again
- * (H.264) and a picture that does not fill 16:9 sits on `background`. Checks that the video is as
- * long as the narration (`seconds`), within one frame. */
+ * (H.264) and a picture that does not fill 16:9 sits on `background`, above the notice band
+ * (the share `noticeShare` of the height). The file has `notice`, the notice of the video, in its `comment`
+ * and `copyright` tags. Checks that the video is as long as the narration (`seconds`), within
+ * one frame. */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   options: {
@@ -167,6 +172,8 @@ export async function assemble(
     language: string;
     placed?: readonly Placed[];
     background?: string;
+    notice?: string | undefined;
+    noticeShare?: number;
   },
 ): Promise<void> {
   const concat = path.join(options.work, "concat.txt");
@@ -178,7 +185,7 @@ export async function assemble(
   const mapped =
     placed.length === 0
       ? ["-map", "0:v:0", "-map", "1:a:0", "-af", RESAMPLE]
-      : overlayArgs(placed, options.background ?? "black");
+      : overlayArgs(placed, options.background ?? "black", options.noticeShare ?? 0);
   const video =
     placed.length === 0
       ? ["-c:v", "copy"]
@@ -194,7 +201,11 @@ export async function assemble(
     "default",
   ];
   const codecs = [...video, ...AUDIO, "-movflags", "+faststart"];
-  await ffmpeg(capabilities, [...join, ...mapped, ...subtitles, ...codecs, options.out]);
+  const tags =
+    options.notice === undefined
+      ? []
+      : ["-metadata", `comment=${options.notice}`, "-metadata", `copyright=${options.notice}`];
+  await ffmpeg(capabilities, [...join, ...mapped, ...subtitles, ...codecs, ...tags, options.out]);
   const length = await duration(capabilities, options.out);
   const diff = length - options.seconds;
   capabilities.log.out(`video ${length.toFixed(2)}s  narration ${options.seconds.toFixed(2)}s  diff ${signed(diff)}s`);

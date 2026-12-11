@@ -13,7 +13,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
+import { m, noticeBand, noticeText, renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import {
@@ -476,7 +476,15 @@ export async function preview(
       const pages = picturePages(onDisk(capabilities, root, pictureGroups(window, stills)));
       job.written.push(
         ...(await Promise.all(
-          pages.map((page) => capabilities.render.pictures({ scene, out: job.out, page, guides: !noGuides })),
+          pages.map((page) =>
+            capabilities.render.pictures({
+              scene,
+              out: job.out,
+              page,
+              guides: !noGuides,
+              noticeBand: noticeBand(project.theme),
+            }),
+          ),
         )),
       );
     });
@@ -496,15 +504,20 @@ export async function preview(
  * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 60 fps, puts the
  * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file with the
  * captions as a `mov_text` subtitle track in the language of the voice (`VOICES`). With
- * `srt`, it also writes the same captions to that path as an SRT file. It keeps no narration. */
+ * `srt`, it also writes the same captions to that path as an SRT file. It keeps no narration.
+ * `notice` (`--notice`) is the text of the notice of this file, in place of the notice of the
+ * theme. The file has the notice in its `comment` and `copyright` tags. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
   root: string,
-  project: AulaVideo,
+  declared: AulaVideo,
   file: string,
   srt?: string,
   given?: Voice,
+  notice?: string,
 ): Promise<boolean> {
+  const project =
+    notice === undefined ? declared : { ...declared, theme: m.mergeTheme(declared.theme, { picture: { notice } }) };
   const names = chapterNames(project);
   const voice = runVoice(project, given);
   const language = iso639Code(VOICES[voice].language);
@@ -583,6 +596,8 @@ export async function exportVideo(
       background,
       captions,
       language,
+      notice: noticeText(project.theme.picture.notice),
+      noticeShare: noticeBand(project.theme) / m.FRAME_HEIGHT,
     });
     capabilities.log.out(file);
     if (srt !== undefined) {

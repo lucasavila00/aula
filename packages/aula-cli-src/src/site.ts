@@ -238,7 +238,7 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
 function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
-  return videoMarkdown(project.title, texts.right);
+  return videoMarkdown(project.title, texts.right, project.notice);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm

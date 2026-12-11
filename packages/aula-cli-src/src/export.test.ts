@@ -436,11 +436,13 @@ const near = (a: number | undefined, b: number): boolean => Math.abs((a ?? 999) 
 /** A video with the embed rows of examples/embed-clip and a short say between two clips. */
 const EMBED_ROWS = fileURLToPath(new URL("./fixtures/embed-rows", import.meta.url));
 
-/** The seconds (every quarter) where the centre pixel of the frame of `file` is the green of the
- * pictures of `examples/embed-clip` (RGB 45, 106, 79, within the rounding of the encoder). */
+/** The seconds (every quarter) where the pixel of the frame of `file` at the centre of row `y`
+ * (the centre of the frame by default) is the green of the pictures of `examples/embed-clip`
+ * (RGB 45, 106, 79, within the rounding of the encoder). */
 async function greenSeconds(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
   file: string,
+  y = 360,
 ): Promise<number[]> {
   const pixels = `${file}.rgb`;
   const args = [
@@ -449,7 +451,7 @@ async function greenSeconds(
     "-i",
     file,
     "-vf",
-    "fps=4,format=rgb24,crop=1:1:640:360",
+    `fps=4,format=rgb24,crop=1:1:640:${String(y)}`,
     "-f",
     "rawvideo",
     "-pix_fmt",
@@ -505,6 +507,50 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     });
     // Two sounds with a picture of their own: each covers 1.2 s and more, so at least 4 quarters.
     expect((await greenSeconds(capabilities, file)).length).toBeGreaterThanOrEqual(8);
+  },
+);
+
+test.skipIf(!media && process.env["CI"] === undefined)(
+  "export --notice: the file has the notice in its comment and copyright tags, and a clip stops above the notice band",
+  { timeout: 240_000 },
+  async () => {
+    await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-notice-test-"));
+    const temp = tempFolder.path;
+    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      clock: stillClock,
+      env: { variables: {}, temp, parallelism: 2 },
+      fs: testFs,
+      log: collectingLog([]),
+      spawn,
+    });
+    const capabilities = Capabilities.extend(
+      base,
+      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+        narrator: oneNarrator(narrator),
+        music: () => Promise.reject(new Error("these projects have no music")),
+        render: testRender(),
+      }),
+    );
+    // The video has no notice in its theme: the option gives the notice of this file.
+    const example = await loadVideo(capabilities, ROOT, EMBED_ROWS);
+    const notice = "Internal — do not distribute";
+    const file = path.join(temp, "notice.mp4");
+    expect(await exportVideo(capabilities, ROOT, example, file, undefined, undefined, notice)).toBe(true);
+    const probe = await run(capabilities, "ffprobe", [
+      "-v",
+      "error",
+      "-of",
+      "json",
+      "-show_entries",
+      "format_tags=comment,copyright",
+      file,
+    ]);
+    expect(JSON.parse(probe.stdout)).toMatchObject({ format: { tags: { comment: notice, copyright: notice } } });
+    // The pictures of the clips show, as with no notice, but not in the band: the bottom 36 rows
+    // of the 720 (0.4 of the 8 units of the frame) stay the picture of the chapter.
+    expect((await greenSeconds(capabilities, file)).length).toBeGreaterThanOrEqual(8);
+    expect((await greenSeconds(capabilities, file, 660)).length).toBeGreaterThanOrEqual(8);
+    expect(await greenSeconds(capabilities, file, 700)).toEqual([]);
   },
 );
 
@@ -622,6 +668,10 @@ test("an --srt path that does not end in .srt is an error before the narration",
   await expect(
     runCommand(capabilities, cwd, "export", project, ["export.mp4"], new Set(), new Map([["--srt", "captions.txt"]])),
   ).rejects.toThrow("the SRT path must end with .srt");
+  // An empty --notice is an error too: no option removes the notice of a video.
+  await expect(
+    runCommand(capabilities, cwd, "export", project, ["export.mp4"], new Set(), new Map([["--notice", " "]])),
+  ).rejects.toThrow("--notice needs one line of text that is not empty");
   expect(spoken).toBe(0);
   expect(await fs.readdir(cwd)).toEqual([]);
 });

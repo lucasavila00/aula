@@ -16,6 +16,7 @@ import {
   drawRows,
   drawScene,
   drawTitle,
+  noticeBand,
   openRun,
   readRows,
   type Scene,
@@ -385,7 +386,7 @@ function roleFonts({ picture }: Theme): FontDefaults {
 }
 
 /** Sets the fonts of `project` in the engine: its font files and the theme's font and weight of
- * each role, and the theme's ink. Gives the problems of the files and of the roles. */
+ * each role, the theme's ink, and the notice band of a theme with a notice. Gives the problems of the files and of the roles. */
 function setFonts(project: FontProject, host: Host): { engine: string[]; files: Diagnostic[] } {
   const { files, problems } = fontFiles(project, host);
   const said = new Set(
@@ -393,18 +394,20 @@ function setFonts(project: FontProject, host: Host): { engine: string[]; files: 
   );
   const found = engine.setFonts(files, roleFonts(project.theme));
   engine.setInk(project.theme.picture.ink);
+  engine.setNoticeBand(noticeBand(project.theme));
   return { engine: found.filter((p) => !said.has(p)), files: problems };
 }
 
 /** The fonts of a run with no project: the roles of the default theme, with no font file. */
 const NO_FONTS: FontDefaults = roleFonts(defaultTheme);
 
-/** Clears the fonts and the ink of the engine at the end of the scope (`using`), also after an
+/** Clears the fonts, the ink and the notice band of the engine at the end of the scope (`using`), also after an
  * error. */
 const clearedFonts = (): Disposable => ({
   [Symbol.dispose]: () => {
     engine.setFonts([], NO_FONTS);
     engine.setInk(defaultTheme.picture.ink);
+    engine.setNoticeBand(0);
   },
 });
 

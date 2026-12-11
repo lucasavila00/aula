@@ -259,8 +259,10 @@ impl Player {
 
     /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
     /// `guides`) the safe area ([`aula_engine::camera::safe_area`]) drawn over it as a thin
-    /// dashed line. Without `guides` it is the frame as the player and the export show it.
-    pub fn still(&mut self, frame: u32, guides: bool) -> Pixmap {
+    /// dashed line, with its bottom edge higher by `notice_band` (the height of the notice band
+    /// of the video, 0 for none). Without `guides` it is the frame as the player and the export
+    /// show it.
+    pub fn still(&mut self, frame: u32, guides: bool, notice_band: f64) -> Pixmap {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
         let Player { sampler, pictures, paths, resources, context, pixmap, .. } = self;
         draw(
@@ -273,7 +275,7 @@ impl Player {
             (context, pixmap),
             |c| {
                 if guides {
-                    guide(c, w, h);
+                    guide(c, w, h, notice_band);
                 }
             },
         );
@@ -285,12 +287,12 @@ impl Player {
 const GUIDE: [f32; 4] = [0.45, 0.7, 1.0, 0.55];
 
 /// Draws the edge of the safe area as a dashed line, 1 pixel wide, on a picture of `w`×`h`
-/// pixels of the whole frame.
-fn guide(context: &mut RenderContext, w: f64, h: f64) {
+/// pixels of the whole frame. The bottom edge is higher by `notice_band` scene units.
+fn guide(context: &mut RenderContext, w: f64, h: f64, notice_band: f64) {
     let [hx, hy] = aula_engine::camera::safe_area().half();
     let per_unit = w / aula_core::FRAME_WIDTH;
     let (left, right) = (w / 2.0 - hx * per_unit, w / 2.0 + hx * per_unit);
-    let (top, bottom) = (h / 2.0 - hy * per_unit, h / 2.0 + hy * per_unit);
+    let (top, bottom) = (h / 2.0 - hy * per_unit, h / 2.0 + (hy - notice_band) * per_unit);
     let (dash, gap) = (6.0, 4.0);
     let mut path = BezPath::new();
     let mut segment = |x0: f64, y0: f64, x1: f64, y1: f64| {
@@ -524,8 +526,8 @@ mod tests {
         let png =
             |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
         let frame = png(player.png(10));
-        let still = player.still(10, true);
-        let clean = player.still(10, false);
+        let still = player.still(10, true, 0.0);
+        let clean = player.still(10, false, 0.0);
         assert_eq!(clean.data_as_u8_slice(), frame.data_as_u8_slice());
         let (w, h) = (frame.width() as usize, frame.height() as usize);
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
@@ -539,6 +541,12 @@ mod tests {
         assert_ne!(at(&still, left, top + 2), at(&frame, left, top + 2));
         assert_eq!(at(&still, w / 2, h / 2), at(&frame, w / 2, h / 2));
         assert_eq!(at(&still, 1, 1), at(&frame, 1, 1));
+        // With a notice band, the bottom edge of the guide is higher by the band.
+        let bottom = |band: f64| (h as f64 / 2.0 + (hy - band) * per_unit).floor() as usize;
+        let banded = player.still(10, true, 0.4);
+        assert_ne!(at(&still, left + 2, bottom(0.0)), at(&frame, left + 2, bottom(0.0)));
+        assert_eq!(at(&banded, left + 2, bottom(0.0)), at(&frame, left + 2, bottom(0.0)));
+        assert_ne!(at(&banded, left + 2, bottom(0.4)), at(&frame, left + 2, bottom(0.4)));
     }
 
     /// Text and shapes that move and change: the same frames drawn twice, and by two players, are

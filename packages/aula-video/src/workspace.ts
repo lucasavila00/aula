@@ -84,6 +84,8 @@ export interface LocalVideo {
   page: Engine.Theme["page"];
   /** The background of the picture of the theme of the video: the colour of the player box. */
   background: Engine.Theme["picture"]["background"];
+  /** The text of the notice of the theme of the video (`theme.picture.notice`): null for none. */
+  notice: string | null;
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -227,7 +229,7 @@ export const listedVideo = ({ id, title, sections, page }: LocalVideo): Video =>
 /** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
  * build sends them when it loads the video, and the article has them in its data. */
 export const playerTheme = (
-  project: Pick<LocalVideo, "narrator" | "captions" | "pauses" | "mode" | "page" | "background">,
+  project: Pick<LocalVideo, "narrator" | "captions" | "pauses" | "mode" | "page" | "background" | "notice">,
 ): PlayerTheme => ({
   narrator: project.narrator,
   captions: project.captions,
@@ -235,6 +237,7 @@ export const playerTheme = (
   mode: project.mode,
   page: project.page,
   background: project.background,
+  notice: project.notice,
 });
 
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
@@ -285,6 +288,7 @@ export function localProject(
     mode: definition.theme.mode,
     page: definition.theme.page,
     background: definition.theme.picture.background,
+    notice: Engine.noticeText(definition.theme.picture.notice) ?? null,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
