@@ -1,0 +1,51 @@
+import { expect, test } from "vitest";
+
+import { showStale } from "./crash.ts";
+import { siteFiles, StaleBundleError } from "./site-bundle.ts";
+import { next, start } from "./workspace.ts";
+
+// A stale site bundle after a deploy (#1314): a new entry script reads an old bundle from the
+// browser's cache, whose rows have no `views`. The loader rejects it as stale (never the
+// TypeError `n.views is undefined`), the workspace stops with the stale effect, and the page
+// shows "this page changed" with a reload button — not the crash screen.
+
+test("an old bundle with no views: the loader is stale, and the screen is the reload screen", async () => {
+  const old = JSON.stringify({
+    _tag: "Right",
+    right: {
+      name: "videos",
+      code: "export default [];\n",
+      map: "{}",
+      title: "Videos",
+      videos: [{ id: "a", title: "A", sections: [] }],
+      media: [],
+    },
+  });
+  const files = siteFiles(
+    () => Promise.resolve(new TextEncoder().encode(old)),
+    () => undefined,
+    "bundle-0123abcd.json",
+  );
+
+  await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
+
+  // The app's path for it (app.ts): the stale event, its effect, and the screen it shows.
+  const step = next(start(), { type: "stale" });
+  expect(step).toEqual({ state: { kind: "stale" }, effects: [{ kind: "stale" }] });
+
+  let reloads = 0;
+  showStale(document, {
+    reload: () => {
+      reloads += 1;
+    },
+  });
+  expect(document.body.textContent).toContain("This page changed.");
+  expect(document.body.textContent).not.toContain("The app stopped because of an error.");
+  expect(document.body.textContent).not.toContain("TypeError");
+  expect(document.body.textContent).not.toContain("views is undefined");
+
+  const button = document.querySelector<HTMLButtonElement>("button.reload");
+  expect(button?.textContent).toBe("Reload");
+  button?.click();
+  expect(reloads).toBe(1);
+});
