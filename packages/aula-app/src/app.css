@@ -353,6 +353,7 @@
    * the browser), so the text after it does not move when the picture arrives. Its bottom
    * margin is the paragraph gap: the gap above it is the paragraph's own bottom margin. */
   .article .still {
+    width: 100%;
     aspect-ratio: 16 / 9;
     margin: 0 0 var(--aula-space-4);
   }

@@ -107,22 +107,32 @@ test("a link into the article shows the text of that paragraph first on load, it
   await expect(wrapper).toBeInViewport();
   await expect(wrapper).toHaveText(/^A dot appears\./);
   // The text comes first, then the still's placeholder below it. Its box is reserved before its
-  // picture is painted, so the text after it does not move when the article script paints every
-  // still on load in document order (no scrolling).
+  // picture is painted, so nothing moves when the article script paints every still on load in
+  // document order (no scrolling): the placeholder's height and place before painting are the
+  // painted figure's, the text's place is the same before and after, and the inserted image
+  // carries its painted size (1280×720) so its box is that box from the first frame.
   const text = wrapper.locator("p");
-  const before = await text.boundingBox();
   const figures = wrapper.locator("figure.still");
   await expect(figures).toHaveCount(1);
+  const before = await text.boundingBox();
+  const reserved = await figures.boundingBox();
+  expect(reserved).not.toBeNull();
+  expect(reserved?.height ?? 0).toBeCloseTo(((reserved?.width ?? 0) * 9) / 16, 0);
   const img = figures.locator("img");
   await expect
     .poll(() => img.evaluate((element) => (element instanceof HTMLImageElement ? element.naturalWidth : 0)))
     .toBeGreaterThan(0);
   await expect(img).toHaveAttribute("alt", "a gold dot fades in at the centre");
+  await expect(img).toHaveAttribute("width", "1280");
+  await expect(img).toHaveAttribute("height", "720");
   const still = await figures.boundingBox();
   const painted = await img.boundingBox();
   const after = await text.boundingBox();
   expect(before?.y).toBeCloseTo(after?.y ?? -1, 0);
+  expect(Math.abs((reserved?.y ?? -1) - (still?.y ?? -2))).toBeLessThan(1);
+  expect(Math.abs((reserved?.height ?? -1) - (still?.height ?? -2))).toBeLessThan(1);
   expect(Math.abs((painted?.y ?? -1) - (still?.y ?? -2))).toBeLessThan(2);
+  expect(Math.abs((painted?.height ?? -1) - (still?.height ?? -2))).toBeLessThan(2);
   expect((still?.y ?? 0) >= (after?.y ?? 0) + (after?.height ?? 0) - 1).toBe(true);
 });
 
