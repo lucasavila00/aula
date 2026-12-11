@@ -132,6 +132,7 @@ import type {
   Tuning,
   VoiceCapability,
 } from "./video-types.ts";
+import { paragraphText } from "./markdown.ts";
 import { type LocalVideo, listedVideo, playerTheme } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
@@ -312,6 +313,9 @@ class Build {
   estimates: Narration[] = [];
   /** The caption blocks of each chapter, from its text (`BuildState.texts`). */
   texts: CaptionText[][] = [];
+  /** The text of each paragraph of each chapter, by index, the title card first with none
+   * (`BuildState.paragraphs`, #1283). */
+  paragraphs: string[][] = [];
   /** Known sample rate and chapter lengths (in samples) kept across drawing drops. */
   knownRate: number | undefined = undefined;
   lengths: (number | undefined)[] = [];
@@ -848,6 +852,7 @@ class Build {
       theme: this.theme,
       warnings: this.warnings.flat(),
       texts: this.texts,
+      paragraphs: this.paragraphs,
       chapters: this.drawings.map((drawing) => drawing?.chapter),
       speeches: this.script.map((cues, index) => {
         const drawing = this.drawings[index];
@@ -1005,6 +1010,12 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(cues));
     build.texts = script.map((cues) => captionTexts(cues));
+    // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
+    // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
+    // same chapters); a Left here has none to show.
+    const texts = project.texts();
+    build.paragraphs =
+      texts._tag === "Right" ? [[], ...texts.right.map((chapter) => chapter.paragraphs.map(paragraphText))] : [];
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);

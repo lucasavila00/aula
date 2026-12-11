@@ -98,6 +98,7 @@ interface SamplerExports {
   error_len(): number;
   release(handle: number): void;
   frame(handle: number, k: number, camera: number): number;
+  frame_without_chrome(handle: number, k: number, camera: number): number;
   commands_ptr(handle: number): number;
   geometry_ptr(handle: number): number;
   geometry_len(handle: number): number;
@@ -227,9 +228,21 @@ export class SceneSampler implements Disposable {
   /** The commands of output frame `k` (60 a second), with the camera at output frame `camera`:
    * `k` at 1×, `k / speed` in the player at a speed (#1247), so the camera keeps its 1× pace. */
   frame(k: number, camera: number): FrameCommands {
+    return this.#sample(k, camera, false);
+  }
+
+  /** Like `frame`, without the chrome (the card and the docked heading): the stills of an
+   * article (#1284) are the picture of a paragraph alone, so the web app paints them with
+   * this. The player keeps `frame`. */
+  frameWithoutChrome(k: number, camera: number): FrameCommands {
+    return this.#sample(k, camera, true);
+  }
+
+  /** The commands of output frame `k`, without the chrome when `withoutChrome`. */
+  #sample(k: number, camera: number, withoutChrome: boolean): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
-    f.length = e.frame(this.#handle, k, camera);
+    f.length = withoutChrome ? e.frame_without_chrome(this.#handle, k, camera) : e.frame(this.#handle, k, camera);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);

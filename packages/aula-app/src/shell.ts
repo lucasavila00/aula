@@ -8,7 +8,7 @@
 import type { Readable } from "@tanstack/store";
 
 import type { Diagnostic } from "@beff/aula-core/text";
-import type { PlayerTheme, Subtitle, TimelineChapter, Video } from "@beff/aula-video";
+import type { Subtitle, TimelineChapter, Video } from "@beff/aula-video";
 
 import type { Transcribed } from "./player.ts";
 import type { Stills } from "./stills.ts";
@@ -37,6 +37,10 @@ export interface SideState {
   duration: number;
   /** The chapters of the transcript. */
   transcript: readonly Transcribed[];
+  /** The text of each paragraph of each chapter of the chosen video, by chapter index (the title
+   * card first, with none), as the build gives them (`BuildState.paragraphs`): the article shows
+   * them (#1283). Empty before the build loads the video. */
+  paragraphs: readonly string[][];
   /** The chapter at the position, the caption block at the position (-1: none) and its word at the
    * position (-1: none). */
   current: { chapter: number; block: number; word: number };
@@ -54,6 +58,7 @@ export const SIDE_START: SideState = {
   chapters: [],
   duration: 0,
   transcript: [],
+  paragraphs: [],
   current: { chapter: -1, block: -1, word: -1 },
   busy: null,
   focus: null,
@@ -79,9 +84,6 @@ export interface Shell {
   choose(name: string): void;
   /** The viewer clicked a chapter, a block or a word: the player plays from `seconds`. */
   seek(seconds: number): void;
-  /** The article of the video `name` shows, with the fields `theme` of its theme: the page takes
-   * its look before the build loads the video. */
-  article(name: string, theme: PlayerTheme): void;
   /** The stills of the paragraphs of the articles (stills.ts, #1265). */
   stills: Pick<Stills, "revision" | "still">;
   /** The view of the URL shows its content: the loading splash goes. */

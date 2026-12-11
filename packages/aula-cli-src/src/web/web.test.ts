@@ -423,16 +423,16 @@ describe("aula web examples", () => {
     expect(page).toContain('<meta property="og:title" content="Start Here" />');
     expect(page).toContain('<meta property="og:description" content="A dot appears." />');
     expect(page).toContain('<base href="../" />');
-    // The article of a video (#1281): the same app page, with the title of the article, and its data
-    // as JSON; a video with no article has neither.
+    // The article of a video (#1281): the same app page, with the title of the article; it has no
+    // data file (#1283: it reads the loaded video). A video with no article has neither.
     const article = await fetch(`${url}/start-here/article/`);
     expect(article.status).toBe(200);
     expect(article.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(await article.text()).toContain("<title>Start Here · Article</title>");
-    const data = await fetch(`${url}/start-here/article.json`);
-    expect(data.headers.get("content-type")).toBe("application/json");
-    expect(JSON.parse(await data.text())).toMatchObject({ title: "Start Here" });
-    expect(await statuses(["/next-steps/article/", "/next-steps/article.json"], "GET")).toEqual({
+    expect(
+      await statuses(["/start-here/article.json", "/next-steps/article/", "/next-steps/article.json"], "GET"),
+    ).toEqual({
+      "/start-here/article.json": 404,
       "/next-steps/article/": 404,
       "/next-steps/article.json": 404,
     });
