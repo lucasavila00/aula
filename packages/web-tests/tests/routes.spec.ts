@@ -117,12 +117,15 @@ test("a chapter of the article moves to its section and puts its hash in the URL
 });
 
 test("Back to the article gives it back at its scroll", async ({ page }) => {
+  // A phone in portrait: the side column is above the article, so the page is longer than the
+  // viewport.
+  await page.setViewportSize({ width: 390, height: 700 });
   await page.goto("start-here/article/");
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toHaveText("Start Here");
   const top = async (): Promise<number> => (await title.boundingBox())?.y ?? Number.NaN;
-  const start = await top();
   await page.locator("main article").hover();
+  const start = await top();
   await page.mouse.wheel(0, 300);
   await expect.poll(top).toBeLessThan(start - 100);
   // The scroll has ended: two reads one frame apart are the same.
