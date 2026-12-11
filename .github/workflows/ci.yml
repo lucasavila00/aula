@@ -19,12 +19,12 @@ concurrency:
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
 # Jobs in parallel: the Rust tests, the Vitest tests (the narration tests too), the lint and
-# `aula check` with the npm packages from their tarballs, and the web player in Chromium, Firefox
-# and WebKit in 2 shards each. Each job pays a fixed cost before its work (the runner, the setup,
-# the browser), and the account runs at most 20 jobs at once, so a short suite is a step of a job,
-# not a job of its own (#1177). The Rust tests and Vitest are 2 jobs: each uses the 4 cores of its
-# runner for minutes (a Rust build with no cache takes about 4 minutes), so one after the other
-# they went over the limit of 10 minutes.
+# `aula check` with the npm packages from their tarballs, and the web player in Chromium and
+# Firefox in 2 shards each and in WebKit in 3 shards. Each job pays a fixed cost before its work
+# (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
+# suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
+# each uses the 4 cores of its runner for minutes (a Rust build with no cache takes about 4
+# minutes), so one after the other they went over the limit of 10 minutes.
 # Each job sets up the checkout with .github/actions/setup, and the rust job only Rust and Node.
 # The narrator here is aula-voice on aula's engine (aula-tts, WebAssembly), the one narrator of the
 # CLI.
@@ -141,10 +141,11 @@ jobs:
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
   # time, so the tests of a browser are in shards, each on its own runner with its own servers.
-  # Each browser has 2 shards. Chromium and Firefox split their tests by count (`--shard`). WebKit
-  # has a few much slower files, so its shards split by measured time: the first runs the files of
-  # packages/web-tests/webkit-shard-1.txt (`--test-list`), the second every other file
-  # (`--test-list-invert`), so a new file runs too, and no file runs twice.
+  # Chromium and Firefox have 2 shards each, split by count (`--shard`). WebKit has a few much
+  # slower files, so its 3 shards split by measured time: the first runs the files of
+  # packages/web-tests/webkit-shard-1.txt (`--test-list`), the second those of webkit-shard-2.txt
+  # (`--test-list`), and the third every other file (`--test-list-invert` of
+  # webkit-shards-1-2.txt, both lists together), so a new file runs too, and no file runs twice.
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ubuntu-24.04
@@ -157,8 +158,9 @@ jobs:
           - { browser: chromium, shard: 2, shards: 2, select: --shard=2/2 }
           - { browser: firefox, shard: 1, shards: 2, select: --shard=1/2 }
           - { browser: firefox, shard: 2, shards: 2, select: --shard=2/2 }
-          - { browser: webkit, shard: 1, shards: 2, select: --test-list=webkit-shard-1.txt }
-          - { browser: webkit, shard: 2, shards: 2, select: --test-list-invert=webkit-shard-1.txt }
+          - { browser: webkit, shard: 1, shards: 3, select: --test-list=webkit-shard-1.txt }
+          - { browser: webkit, shard: 2, shards: 3, select: --test-list=webkit-shard-2.txt }
+          - { browser: webkit, shard: 3, shards: 3, select: --test-list-invert=webkit-shards-1-2.txt }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
