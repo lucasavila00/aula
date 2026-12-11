@@ -16,16 +16,7 @@ import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 
 import type { Video } from "./video-types.ts";
 import { chapterLabel, chapterRowHtml, playlistHtml, titleBlockHtml, videoRowsHtml } from "./side.ts";
-import {
-  escapeHtml,
-  markdownHref,
-  markdownLink,
-  titleOf,
-  type ViewName,
-  viewHref,
-  VIEWS,
-  viewSwitch,
-} from "./views.ts";
+import { escapeHtml, markdownHref, titleOf, type ViewName, viewHref, VIEWS, viewSwitch } from "./views.ts";
 
 /** The key of the player's Appearance setting in `localStorage`: `{ "mode": "dark" }` (#1214). */
 export const MODE_KEY = "aula.mode";
@@ -131,7 +122,6 @@ function side(page: StaticView, video: Video): string {
     title,
     heading: "p",
     views: viewSwitch(video.id, video.views, page.view),
-    markdown: markdownLink(video.id, video.views),
   });
   const playlist = playlistHtml({
     series: page.site,

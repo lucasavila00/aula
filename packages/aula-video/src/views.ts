@@ -34,23 +34,24 @@ export const escapeHtml = (text: string): string =>
  * `<base href>` there. The file is written when its theme leaves the article on. */
 export const markdownHref = (video: string): string => `${encodeURIComponent(video)}/index.md`;
 
-/** The Markdown link of a video (#1263): a plain link next to the view switch, opening its
- * Markdown file in the browser as text. It is not a view: it is not in `VIEWS` and has no
- * `aria-current`. Empty when the video has no article, and so no Markdown file. */
+/** The Markdown segment of the view switch of a video (#1263): a plain link inside the switch,
+ * labelled `MD`, opening its Markdown file in the browser as text. It is not a view: it is not in
+ * `VIEWS` and has no `aria-current`. Empty when the video has no article, and so no Markdown file. */
 export function markdownLink(video: string, views: readonly ViewName[]): string {
-  return views.includes("article") ? `<a class="markdown" href="${escapeHtml(markdownHref(video))}">Markdown</a>` : "";
+  return views.includes("article") ? `<a class="markdown" href="${escapeHtml(markdownHref(video))}">MD</a>` : "";
 }
 
 /** The view switch of the video `video` with the views `views`, in the view `open`: a `nav` named
- * "Views", with a link for each view, and `aria-current="page"` on the link of the open view. Empty
- * when the video has one view: the page then has no switch. */
+ * "Views", with a link for each view, `aria-current="page"` on the link of the open view, and,
+ * when the video has its article, the `MD` segment (`markdownLink`) after them. Empty when the
+ * video has one view: the page then has no switch. */
 export function viewSwitch(video: string, views: readonly ViewName[], open: ViewName): string {
   if (views.length < 2) return "";
   const links = VIEWS.filter((view) => views.includes(view.name)).map(
     ({ name, label }) =>
       `<a href="${escapeHtml(viewHref(video, name))}"${name === open ? ' aria-current="page"' : ""}>${label}</a>`,
   );
-  return `<nav class="views" aria-label="Views">${links.join("")}</nav>`;
+  return `<nav class="views" aria-label="Views">${links.join("")}${markdownLink(video, views)}</nav>`;
 }
 
 /** The title block of the video at `index` of `videos`: its title ("3. Its title"; a list of one

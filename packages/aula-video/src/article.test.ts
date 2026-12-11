@@ -119,10 +119,11 @@ test("the page of a static view: the side column of the player page (the title, 
   const side = page.querySelector("main > aside.side");
   expect([...(side?.children ?? [])].map((child) => child.className)).toEqual(["title-block", "playlist", "panel"]);
   const block = side?.querySelector(".title-block");
-  expect([...(block?.children ?? [])].map((child) => child.className)).toEqual(["video-title", "views", "markdown"]);
-  // The Markdown link (#1263) next to the switch, and the alternate link in the head.
-  expect(block?.querySelector("a.markdown")?.getAttribute("href")).toBe("start-here/index.md");
-  expect(block?.querySelector("a.markdown")?.getAttribute("aria-current")).toBeNull();
+  expect([...(block?.children ?? [])].map((child) => child.className)).toEqual(["video-title", "views"]);
+  // The MD segment (#1263) inside the switch, and the alternate link in the head.
+  expect(block?.querySelector(".views a.markdown")?.textContent).toBe("MD");
+  expect(block?.querySelector(".views a.markdown")?.getAttribute("href")).toBe("start-here/index.md");
+  expect(block?.querySelector(".views a.markdown")?.getAttribute("aria-current")).toBeNull();
   expect(page.querySelector('link[rel="alternate"]')?.getAttribute("href")).toBe("start-here/index.md");
   expect(page.querySelector('link[rel="alternate"]')?.getAttribute("type")).toBe("text/markdown");
   expect(page.querySelector(".playlist .series-name")?.textContent).toBe("Course");
@@ -132,6 +133,7 @@ test("the page of a static view: the side column of the player page (the title, 
   expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([
     ["Video", "start-here/", null],
     ["Article", "start-here/article/", "page"],
+    ["MD", "start-here/index.md", null],
   ]);
   // The rows of the chapters of the player, with no times, each a link to its place.
   const rows = [...page.querySelectorAll('#panel-chapters ol[aria-label="Chapters"] a.row')];
@@ -185,7 +187,7 @@ test("a video alone in its list has no number and no playlist box, and one view 
   expect(alone.querySelector(".video-title")?.textContent).toBe("Start Here");
   expect(alone.querySelector(".playlist")?.hasAttribute("hidden")).toBe(true);
   expect(alone.querySelector('nav[aria-label="Views"]')).toBeNull();
-  // No article: no Markdown link and no alternate link either (#1263).
+  // No article: no MD segment and no alternate link either (#1263).
   expect(alone.querySelector("a.markdown")).toBeNull();
   expect(alone.querySelector('link[rel="alternate"]')).toBeNull();
 });

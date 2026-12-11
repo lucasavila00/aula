@@ -11,17 +11,12 @@ import { escapeHtml } from "./views.ts";
 const SERIES_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>`;
 
 /** The title block of the video: its title `title` as the element `heading`, then the view switch
- * `views` (the HTML of `viewSwitch`) and the Markdown link `markdown` (#1263, the HTML of
- * `markdownLink`; empty when the video has no Markdown file). The player page has the title as its
- * `h1`; a static view has the `h1` in the view, so its title block has a `p`. */
-export function titleBlockHtml(block: {
-  title: string;
-  heading: "h1" | "p";
-  views: string;
-  markdown?: string;
-}): string {
-  const { title, heading, views, markdown = "" } = block;
-  return `<div class="title-block"><${heading} class="video-title">${escapeHtml(title)}</${heading}>${views}${markdown}</div>`;
+ * `views` (the HTML of `viewSwitch`, with its `MD` segment when the video has its article). The
+ * player page has the title as its `h1`; a static view has the `h1` in the view, so its title
+ * block has a `p`. */
+export function titleBlockHtml(block: { title: string; heading: "h1" | "p"; views: string }): string {
+  const { title, heading, views } = block;
+  return `<div class="title-block"><${heading} class="video-title">${escapeHtml(title)}</${heading}>${views}</div>`;
 }
 
 /** The playlist box (#1260), under the title block: a box of its own for the level of the series.
