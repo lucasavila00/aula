@@ -283,7 +283,7 @@ export class Page implements View {
   }
 
   /** The app as the React part of the page sees it: this island, and what `app` gives. */
-  shell(app: Pick<Shell, "settled" | "changed" | "stills" | "buildTag">): Shell {
+  shell(app: Pick<Shell, "settled" | "changed" | "stills" | "slides" | "buildTag">): Shell {
     return {
       main: this.main,
       player: this.box,

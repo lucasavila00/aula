@@ -34,8 +34,10 @@ import type { NarratorProgress } from "./narrator/protocol.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
+import { videoSlides } from "./slides.ts";
 import { articleStills } from "./stills.ts";
 import type { RenderLike } from "./render/client.ts";
+import type { ToSlide } from "./render/protocol.ts";
 import { readSettings, type SettingStore } from "./settings.ts";
 import { setting, tuning, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
@@ -66,6 +68,9 @@ export interface Services {
   /** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), painted by the
    * render task. */
   paintStills(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
+  /** Gives `message` to the slide task of the render worker (#1262): it paints one slide
+   * frame live on the slides page's canvas. */
+  slidePaint(message: ToSlide): Promise<{ frame: number }>;
   /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded, and its end. */
   blobUrl(blob: Blob): Promise<string>;
   dropUrl(url: string): void;
@@ -345,11 +350,18 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       services.dropUrl(url);
     },
   });
+  /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
+   * render task paints the current slide live. */
+  const slides = videoSlides({
+    ask: (name, chapter) => built.slides(name, chapter),
+    paint: (message) => services.slidePaint(message),
+  });
   /** The listeners of the changes of the files: the React part of the page (`Shell.changed`). */
   const changes: (() => void)[] = [];
   files.files()?.watch(() => {
     send({ type: "module changed" });
     stills.forget();
+    slides.forget();
     for (const changed of changes) changed();
   });
   page.listing(true);
@@ -362,6 +374,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       changes.push(listener);
     },
     stills,
+    slides,
     buildTag: { tag, commit },
   });
 }

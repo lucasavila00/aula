@@ -69,6 +69,8 @@ const theme: ThemePart = {
     dockedSize: 24,
     numberSize: 16,
   },
+  // Stress cases are drawn for the engine, not watched: several end with no picture.
+  page: { slides: false },
 };
 
 /** The files of `examples/embed-clip`, that the `embed`s of the cases play. */

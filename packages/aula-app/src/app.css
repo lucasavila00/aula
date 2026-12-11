@@ -241,6 +241,19 @@
       display: block;
     }
   }
+  /* The slides (#1262): the canvas box is 16:9, full width; in the wide layout it is no
+   * higher than the viewport less its controls, centred in the player's column. */
+  .slides-frame {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+  }
+  @media (width >= 1100px) {
+    .slides-frame {
+      width: auto;
+      max-width: calc((100dvh - 280px) * var(--aula-ratio, 16 / 9));
+      margin-inline: auto;
+    }
+  }
   /* The player: the banner of #1038 in the flow above the picture, then the picture, with the
    * controls over its bottom. The picture has the aspect ratio of the scene; in a box of another
    * shape (full screen, the short layout) the render worker fits the picture inside it, with bars

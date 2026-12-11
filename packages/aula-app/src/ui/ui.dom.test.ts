@@ -12,6 +12,7 @@ import { AULA_URL, MARKUP } from "../markup.ts";
 import { ShellContext } from "../pages/context.ts";
 import { PlayerDialogs } from "../pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../settings.ts";
+import { videoSlides } from "../slides.ts";
 import { Page } from "../view.ts";
 import type { LockWindow } from "../fill-screen.ts";
 import { SIDE_START, type Shell } from "../shell.ts";
@@ -51,7 +52,7 @@ const themeOf = (narrator: Voice): VideoTheme => ({
   captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   mode: "viewer",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
   background: "#0F1318",
 });
 
@@ -216,6 +217,7 @@ const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element 
     choose: () => undefined,
     seek: () => undefined,
     stills: { revision: createStore(0), still: () => Promise.resolve(null) },
+    slides: videoSlides({ ask: () => Promise.resolve(null), paint: () => Promise.resolve({ frame: -1 }) }),
     settled: () => undefined,
     changed: () => undefined,
   });
@@ -289,7 +291,7 @@ test("the captions with no key are the video's value: the captions of its theme,
       captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   });
@@ -308,7 +310,7 @@ test("the captions with no key are the video's value: the captions of its theme,
       captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   });
@@ -329,7 +331,7 @@ test("the caption position and colours (#1159): the theme's with no key, on the 
       captions: { on: true, size: "medium", position: "top", colors: "yellow-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   } as const;
@@ -578,6 +580,7 @@ const pageOn = (settings: SettingStore): Page => {
       settled: () => undefined,
       changed: () => undefined,
       stills: { revision: createStore(0), still: () => Promise.resolve(null) },
+      slides: videoSlides({ ask: () => Promise.resolve(null), paint: () => Promise.resolve({ frame: -1 }) }),
       buildTag: { tag: "test-tag", commit: "" },
     }),
   );

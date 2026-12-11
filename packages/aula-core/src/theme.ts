@@ -130,6 +130,10 @@ export interface Theme {
     /** Whether the video has an article (#1260, #1261): a page with all its text, beside the
      * player. `aula site` writes it, and the view switch of the player links to it. */
     article: boolean;
+    /** Whether the video has slides (#1260, #1262): a page with one slide for the title, one
+     * for each chapter and one for each paragraph, beside the player. `aula site` writes it,
+     * and the view switch links to it. With it off, `aula check` gives no `slide-empty`. */
+    slides: boolean;
   };
 }
 
@@ -174,7 +178,7 @@ export const theme: Theme = {
     lexicon: {},
   },
   captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
 };
 
 /** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
@@ -390,7 +394,7 @@ const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof 
     position: oneOf(["bottom", "top"]),
     colors: oneOf(["white-on-dark", "yellow-on-dark"]),
   },
-  page: { accent: pageColor(mode), article: oneOf([true, false]) },
+  page: { accent: pageColor(mode), article: oneOf([true, false]), slides: oneOf([true, false]) },
 });
 
 /** The modes of a theme. */

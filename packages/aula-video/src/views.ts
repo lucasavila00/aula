@@ -1,5 +1,5 @@
 // The views of a video (#1260): the player (`<site>/<video>/`) and the views beside it, such as the
-// article (`<site>/<video>/article/`, #1261). Each view is a route of the one app (#1281). `VIEWS`
+// article (`<site>/<video>/article/`, #1261) and the slides (`<site>/<video>/slides/`, #1262). Each view is a route of the one app (#1281). `VIEWS`
 // is the one list of them, plain data: the app makes its routes from it (aula-app's
 // src/pages/router.ts), `aula site` writes the page of each view that is on (`siteFiles`), and
 // `aula web` serves those files and no other path. A view reads the loaded video, as the player
@@ -31,6 +31,7 @@ export interface ViewSpec {
 export const VIEWS = [
   { name: "video", label: "Video", path: "", flag: null },
   { name: "article", label: "Article", path: "article/", flag: "article" },
+  { name: "slides", label: "Slides", path: "slides/", flag: "slides" },
 ] as const satisfies readonly ViewSpec[];
 
 /** The name of a view of a video. */

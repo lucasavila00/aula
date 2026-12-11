@@ -12,9 +12,10 @@ import {
 } from "@beff/aula-core";
 import { loadSampler, sceneInfo } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { slideTextScene } from "@beff/aula-video";
 import { expect, test } from "vitest";
 
-import { type ContextLike, type PathLike } from "./paint.ts";
+import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "./paint.ts";
 import { paintStills, type StillSurface } from "./still.ts";
 
 /** A path that records its calls, as in paint.test.ts. */
@@ -126,4 +127,57 @@ test("a still has no docked heading: the title and its chapter number do not pai
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.accent)}`);
   // The picture of the paragraph paints: the red dot.
   expect(text).toContain("fill rgb(255 0 0)");
+});
+
+test("a slide paints its paragraph's text and shadow in the same frame as its picture, with no chrome (#1262)", async () => {
+  await loadEngine();
+  const chapter = AulaChapter({
+    id: "bank",
+    heading: say`A bank in two columns`,
+    metaphor: "two columns",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`A red dot appears.`,
+      show`a red dot fades in``25%`((s) => {
+        s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
+      }),
+    ],
+  });
+  const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
+  const read = readChapter(project, 1);
+  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  const drawn = renderChapter(project, 1, {
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+  });
+  const scene = drawn.value?.scene;
+  if (scene === undefined) throw new Error("chapter 1 did not draw");
+  const module = await loadSampler();
+  using pic = module.load(scene);
+  using words = module.load(slideTextScene("A red dot appears.", m.theme));
+  const { made } = surface();
+  const canvas = made.makeCanvas(1280, 720);
+  const info = sceneInfo(scene);
+  const last = Math.max(info.frames - 1, 0);
+  paint(
+    canvas.context,
+    pic.slide(last, last, false, words),
+    { info, paths: new Map(), textures: [] },
+    fitOf(info.width, info.height, 1280, 720),
+    {
+      newPath: () => made.newPath(),
+      pick: (...args) => module.pick(...args),
+      scratch: (width, height): Scratch<Path, string> => {
+        const madeCanvas = made.makeCanvas(width, height);
+        return { context: madeCanvas.context, image: madeCanvas.image };
+      },
+    },
+  );
+  const text = await canvas.blob().then((blob) => blob.text());
+  // The picture, the text in the ink of the theme, and its shadow under it — one frame.
+  expect(text).toContain("fill rgb(255 0 0)");
+  expect(text).toContain("fill rgb(255 255 255)");
+  expect(text).toContain("fill rgb(0 0 0)");
+  // No chrome: no docked heading (its colour) in the frame.
+  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
 });

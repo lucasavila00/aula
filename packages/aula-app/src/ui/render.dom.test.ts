@@ -37,7 +37,7 @@ const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState =
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#F6F1E7",
   } as const;
   return choosing(
@@ -395,7 +395,7 @@ test("the mode of the page is the `data-mode` of the root (#1214)", () => {
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#F6F1E7",
   } as const;
   render(dom, choosing({ mode: viewer("light") }, { ...dark, video: { name: "night", theme }, look: theme }), writes);
@@ -415,7 +415,7 @@ test("the page takes the accent of the theme of the video in its mode, and the p
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
-    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true },
+    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
     background: "#F6F1E7",
   } as const;
   const loaded = { video: { name: "paper", theme: look }, look };

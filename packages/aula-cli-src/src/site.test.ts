@@ -93,15 +93,19 @@ const music = (id: string, seed: string): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: say\`T\`, chapters: [] });\n`;
 
 /** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
- * when `article` is given as false. */
-const chapterProject = (id: string, article?: boolean): string =>
+ * when `article` is given as false (and `page.slides: false` when `slides` is given as false). */
+const chapterProject = (id: string, article?: boolean, slides?: boolean): string =>
   [
     'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
     "const chapter = AulaChapter({",
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
     "  rows: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
-    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${article === undefined ? "" : ` theme: { page: { article: ${String(article)} } },`} chapters: [chapter] });`,
+    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${
+      article === undefined && slides === undefined
+        ? ""
+        : ` theme: { page: {${article === undefined ? "" : ` article: ${String(article)},`}${slides === undefined ? "" : ` slides: ${String(slides)},`} } },`
+    } chapters: [chapter] });`,
     "",
   ].join("\n");
 
@@ -145,8 +149,8 @@ test(
     expect(name).toBe("series");
     // The theme of next-steps turns its article off: its player has no view switch.
     expect(videos).toEqual([
-      { id: "start-here", title: "Start Here", sections: [], views: ["video", "article"] },
-      { id: "next-steps", title: "Next Steps", sections: [], views: ["video"] },
+      { id: "start-here", title: "Start Here", sections: [], views: ["video", "article", "slides"] },
+      { id: "next-steps", title: "Next Steps", sections: [], views: ["video", "slides"] },
     ]);
     expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     expect(map).toContain('"tree:01-start-here/index.ts"');
@@ -268,10 +272,11 @@ test(
   },
 );
 
-// The stills of the article (#1265): the app draws and paints them in the browser, so no picture
-// file is anywhere in the site.
+// The stills of the article (#1265) and the slides (#1262): the app draws and paints them in
+// the browser, live, so no picture file is anywhere in the site; the slides page is the same
+// app page at `<video>/slides/`, with the title of the slides view.
 test(
-  "the stills of a video: the site writes no picture file, as the app paints them",
+  "the stills of a video: the site writes no picture file, as the app paints them; its slides page is written",
   { timeout: 60_000 },
   async () => {
     await using rootFolder = await temp();
@@ -283,12 +288,17 @@ test(
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
     const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
     expect(pictures).toEqual([]);
-    expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
+    const slidesHtml = await fs.readFile(path.join(out, "solo", "slides", "index.html"), "utf8");
+    expect(slidesHtml).toContain("<title>Solo · Slides</title>");
+    expect(JSON.parse(await fs.readFile(path.join(out, "bundle.json"), "utf8")).right.videos).toEqual([
+      { id: "solo", title: "Solo", sections: [], views: ["video", "article", "slides"] },
+    ]);
   },
 );
 
-// With `page.article: false` there is no article, and so no stills either (#1265).
-test("page.article: false gives neither an article nor stills", { timeout: 60_000 }, async () => {
+// With `page.article: false` there is no article, and so no stills either (#1265); the slides
+// stay. With `page.slides: false` there is no slides page (#1262): its URL is the host's 404.
+test("page.article: false gives neither an article nor stills, but its slides stay", { timeout: 60_000 }, async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await write(root, { "index.ts": chapterProject("solo", false) });
@@ -296,8 +306,29 @@ test("page.article: false gives neither an article nor stills", { timeout: 60_00
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "solo", "article"))).toBe(false);
-  expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
+  expect(existsSync(path.join(out, "solo", "slides", "index.html"))).toBe(true);
 });
+
+test(
+  "page.slides: false gives no slides page and no Slides view; a rerun removes an older slides page",
+  { timeout: 60_000 },
+  async () => {
+    await using rootFolder = await temp();
+    const root = rootFolder.path;
+    await write(root, { "index.ts": chapterProject("solo") });
+    await using outFolder = await temp();
+    const out = outFolder.path;
+    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    expect(existsSync(path.join(out, "solo", "slides", "index.html"))).toBe(true);
+    await write(root, { "index.ts": chapterProject("solo", undefined, false) });
+    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
+    expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
+    expect(JSON.parse(await fs.readFile(path.join(out, "bundle.json"), "utf8")).right.videos).toEqual([
+      { id: "solo", title: "Solo", sections: [], views: ["video", "article"] },
+    ]);
+  },
+);
 
 // The files that `aula site examples` writes, which a static host serves (ADR 04). A path that is
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts
@@ -330,7 +361,7 @@ test(
       id: "start-here",
       title: "Start Here",
       sections: [{ id: "series", title: "Series" }],
-      views: ["video", "article"],
+      views: ["video", "article", "slides"],
     });
     // A draft is not in the site.
     expect(videos.map((video) => video.id)).not.toContain("wip");
@@ -383,15 +414,15 @@ test("nested sections, the order of the code, nested package overrides, and the 
   expect(title).toBe("My videos");
   const basics = { id: "basics", title: "Basics" };
   expect(videos).toEqual([
-    { id: "last", title: "Last 2", sections: [], views: ["video", "article"] },
-    { id: "first", title: "First 3", sections: [basics], views: ["video", "article"] },
+    { id: "last", title: "Last 2", sections: [], views: ["video", "article", "slides"] },
+    { id: "first", title: "First 3", sections: [basics], views: ["video", "article", "slides"] },
     {
       id: "second",
       title: "Second 3",
       sections: [basics, { id: "deeper", title: "Deeper" }],
-      views: ["video", "article"],
+      views: ["video", "article", "slides"],
     },
-    { id: "intro", title: "Intro 2", sections: [], views: ["video", "article"] },
+    { id: "intro", title: "Intro 2", sections: [], views: ["video", "article", "slides"] },
   ]);
   expect(existsSync(path.join(out, "unlisted"))).toBe(false);
   expect(await fs.readFile(path.join(out, "media/02-basics/01-first/pictures/fig.png"), "utf8")).toBe("png-data");
@@ -433,7 +464,7 @@ test("draft: true videos stay out of the site list", async () => {
   await site(capabilities(lines), { folder: root, out, base: null });
   expect(lines).toContain(draftSkipMessage("wip"));
   const { videos } = await bundleJson(out);
-  expect(videos).toEqual([{ id: "done", title: "Done", sections: [], views: ["video", "article"] }]);
+  expect(videos).toEqual([{ id: "done", title: "Done", sections: [], views: ["video", "article", "slides"] }]);
   expect(existsSync(path.join(out, "wip"))).toBe(false);
 });
 
@@ -451,7 +482,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   expect(await site(capabilities(kept), { folder: root, out, base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
   expect((await bundleJson(out)).videos).toEqual([
-    { id: "wip", title: "WIP", sections: [], views: ["video", "article"] },
+    { id: "wip", title: "WIP", sections: [], views: ["video", "article", "slides"] },
   ]);
 });
 
@@ -472,7 +503,7 @@ test("a second run replaces the files of the first", async () => {
   await write(root, { "index.ts": series("s", "T", ["a"]) });
   await site(capabilities([]), { folder: root, out, base: null });
   const parsed = await bundleJson(out);
-  expect(parsed.videos).toEqual([{ id: "a", title: "A", sections: [], views: ["video", "article"] }]);
+  expect(parsed.videos).toEqual([{ id: "a", title: "A", sections: [], views: ["video", "article", "slides"] }]);
   expect(parsed.media).toEqual([]);
   expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
@@ -745,7 +776,9 @@ test("a root that exports a video and a root that is a series of that video give
   if (one?.json._tag !== "Right" || ofOne?.json._tag !== "Right") throw new Error("a site has diagnostics");
   expect(Object.keys(ofOne.json.right).toSorted()).toEqual(Object.keys(one.json.right).toSorted());
   expect(ofOne.json.right.videos).toEqual(one.json.right.videos);
-  expect(one.json.right.videos).toEqual([{ id: "solo", title: "Solo", sections: [], views: ["video", "article"] }]);
+  expect(one.json.right.videos).toEqual([
+    { id: "solo", title: "Solo", sections: [], views: ["video", "article", "slides"] },
+  ]);
   expect(ofOne.json.right.title).toBe(one.json.right.title);
   expect(ofOne.json.right.media).toEqual(one.json.right.media);
   expect(one.json.right.media).toEqual(["pictures/a.svg"]);

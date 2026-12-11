@@ -13,7 +13,15 @@ import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { FilesLike } from "../capabilities.ts";
-import type { ChapterStills, FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
+import type {
+  ChapterSlides,
+  ChapterStills,
+  FilesAnswer,
+  FilesQuestion,
+  FromBuild,
+  LoadStage,
+  ToBuild,
+} from "./protocol.ts";
 
 /** The page's port to the build. */
 export interface BuildPort {
@@ -43,6 +51,9 @@ export interface BuildClient {
   /** The stills of chapter `chapter` (0: the first after the title card) of the video `name`, for
    * its article (#1265). */
   stills(name: string, chapter: number): Promise<ChapterStills | null>;
+  /** The slides of timeline chapter `chapter` (0: the title card) of the video `name`, for
+   * its slides page (#1262). */
+  slides(name: string, chapter: number): Promise<ChapterSlides | null>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -68,6 +79,9 @@ export function buildClient(
   /** The requests of stills that wait for their answer, by their id. */
   let stilling = 0;
   const stilled = new Map<number, (stills: ChapterStills | null) => void>();
+  /** The requests of slides that wait for their answer, by their id. */
+  let sliding = 0;
+  const slided = new Map<number, (slides: ChapterSlides | null) => void>();
 
   const snapshot = (tree: number): FilesLike | null => {
     if (!trees.has(tree)) {
@@ -131,6 +145,10 @@ export function buildClient(
         stilled.get(message.id)?.(message.stills);
         stilled.delete(message.id);
         return;
+      case "slided":
+        slided.get(message.id)?.(message.slides);
+        slided.delete(message.id);
+        return;
     }
   });
   worker.start();
@@ -177,6 +195,13 @@ export function buildClient(
       const { promise, resolve } = Promise.withResolvers<ChapterStills | null>();
       stilled.set(id, resolve);
       post({ kind: "stills", id, name, chapter });
+      return promise;
+    },
+    slides: (name, chapter) => {
+      const id = sliding++;
+      const { promise, resolve } = Promise.withResolvers<ChapterSlides | null>();
+      slided.set(id, resolve);
+      post({ kind: "slides", id, name, chapter });
       return promise;
     },
     stop: () => {

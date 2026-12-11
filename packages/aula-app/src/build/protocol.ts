@@ -62,7 +62,10 @@ export type ToBuild =
   | { kind: "files"; id: number; answer: FilesAnswer }
   /** The stills of chapter `chapter` (0: the first chapter after the title card) of video `name`,
    * for its article (#1265): they come back with `stilled` and this `id`. */
-  | { kind: "stills"; id: number; name: string; chapter: number };
+  | { kind: "stills"; id: number; name: string; chapter: number }
+  /** The slides of timeline chapter `chapter` (0: the title card) of video `name`, for its
+   * slides page (#1262): they come back with `slided` and this `id`. */
+  | { kind: "slides"; id: number; name: string; chapter: number };
 
 /** What the article needs to paint the stills of a chapter (#1265): its scene, drawn on the
  * estimated clock of its script, and for each paragraph the frame of its still
@@ -71,6 +74,23 @@ export interface ChapterStills {
   scene: Uint8Array<ArrayBuffer>;
   frames: number[];
   alts: string[];
+}
+
+/** What the slides page needs of a chapter (#1262): its scene, drawn on the estimated clock
+ * of its script like the stills; the frame of its card (the title or chapter slide) and of
+ * each paragraph's slide (`paragraphStillFrame` of `@beff/aula-video`); the window of each
+ * paragraph; the alt text of each paragraph (the notes of its `show` rows); whether each
+ * paragraph has an `embed`; and the text scene of each paragraph (its words with a shadow,
+ * shaped in the engine, or null when the host gives none). The title card (chapter 0) has
+ * only its card frame. */
+export interface ChapterSlides {
+  scene: Uint8Array<ArrayBuffer>;
+  cardFrame: number;
+  frames: number[];
+  windows: [number, number][];
+  alts: string[];
+  embeds: boolean[];
+  texts: (Uint8Array<ArrayBuffer> | null)[];
 }
 
 /** The state of a build without its chapters (they come apart, only when they change) and without
@@ -109,4 +129,7 @@ export type FromBuild =
   | { kind: "stage"; stage: LoadStage }
   /** The stills of the request `id` (transferred): null when the chapter has no paragraph, or its
    * script or its drawing has errors (the player shows them). */
-  | { kind: "stilled"; id: number; stills: ChapterStills | null };
+  | { kind: "stilled"; id: number; stills: ChapterStills | null }
+  /** The slides of the request `id` (transferred): null when the chapter has no text, or its
+   * script or its drawing has errors (the player shows them). */
+  | { kind: "slided"; id: number; slides: ChapterSlides | null };

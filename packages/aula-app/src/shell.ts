@@ -13,6 +13,7 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import type { Subtitle, TimelineChapter, Video } from "@beff/aula-video";
 
 import type { Transcribed } from "./player.ts";
+import type { Slides } from "./slides.ts";
 import type { Stills } from "./stills.ts";
 import type { FocusTarget, UiEvent, UiState } from "./ui/state.ts";
 
@@ -107,6 +108,9 @@ export interface Shell {
   seek(seconds: number): void;
   /** The stills of the paragraphs of the articles (stills.ts, #1265). */
   stills: Pick<Stills, "revision" | "still">;
+  /** The slides of the videos (slides.ts, #1262): their chapters' scenes and text scenes,
+   * and the live painting of the current slide. */
+  slides: Slides;
   /** The view of the URL shows its content: the loading splash goes. */
   settled(): void;
   /** Calls `listener` after each change of the files of the site (`aula web`). */

@@ -116,9 +116,10 @@ fn the_pace_of_a_chapter_has_every_number() {
     // One wait of 1 s.
     assert_eq!(pace.waits, 1);
     assert!(close(pace.wait_seconds, 1.0));
-    // 60 words a minute and 7 words: no density warning, only the warning of the wait.
+    // 60 words a minute and 7 words: no density warning, only the warning of the wait. The
+    // chapter draws no picture at all, so each paragraph's slide is empty (#1262) too.
     let codes: Vec<_> = s.report().iter().filter_map(|d| d.code.as_deref()).collect();
-    assert_eq!(codes, ["narration-waits"]);
+    assert_eq!(codes, ["narration-waits", "slide-empty", "slide-empty"]);
 }
 
 #[test]

@@ -20,5 +20,5 @@ pub mod svg;
 
 pub use binary::SceneView;
 pub use record::{Recorder, Recording};
-pub use sample::{Frame, Sampler};
+pub use sample::{Frame, OwnedFrame, Sampler};
 pub use scene::Scene;

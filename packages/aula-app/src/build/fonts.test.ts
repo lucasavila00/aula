@@ -161,7 +161,7 @@ test(
     send({ kind: "list", id: 1 });
     expect((await listed).videos).toEqual({
       _tag: "Right",
-      right: [{ id: NAME, title: "Project Fonts", sections: [], views: ["video", "article"] }],
+      right: [{ id: NAME, title: "Project Fonts", sections: [], views: ["video", "article", "slides"] }],
     });
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.

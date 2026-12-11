@@ -819,6 +819,8 @@ impl Chapter {
         lead: f64,
     ) -> Result<(), Diagnostic> {
         self.end_move()?;
+        // The paragraph before ends now: its last frame is its slide (#1262).
+        self.slide_empty_check();
         let place = self.here(place);
         if !lead.is_finite() || lead < 0.0 {
             return Err(Diagnostic::error("paragraph: lead must be a number of 0 or more")
@@ -1290,6 +1292,49 @@ impl Chapter {
     /// waits of the narration of the render pass.
     pub fn report(&self) -> &[Diagnostic] {
         &self.report
+    }
+
+    /// The slide check of the last paragraph written so far (#1262): the last frame of a
+    /// paragraph is its slide, so when that paragraph ends with no object of the author on
+    /// the stage (the chrome does not count: it is not in a slide's frame), it is an error
+    /// at its last move. The caller drops it when the theme turns the slides off
+    /// (`page.slides`): the engine does not know the theme.
+    fn slide_empty_check(&mut self) {
+        if self.pass == Pass::Text || self.scene {
+            return;
+        }
+        let Some(paragraph) = self.written.paragraphs.last() else { return };
+        if paragraph.says.is_empty() {
+            return;
+        }
+        // A paragraph with no move of its own function (every move open, an animatic) has no
+        // picture drawn at all yet: `aula check` counts its open moves instead. A paragraph
+        // whose moves ran and left the stage empty is checked.
+        if paragraph.moves.iter().all(|m| !m.done) {
+            return;
+        }
+        let place = paragraph
+            .moves
+            .last()
+            .map_or_else(|| paragraph.place.clone().unwrap_or_default(), |m| m.place.clone());
+        let chrome: HashSet<usize> =
+            self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+        let shown = self.stage.family().iter().any(|m| {
+            !chrome.contains(&m.id())
+                && (m.has_points() || m.is_image())
+                && m.drawn_fill_opacity().max(m.stroke_opacity()) > 0.001
+        });
+        if !shown {
+            self.report.push(
+                Diagnostic::error("this paragraph ends with no picture: its last frame is empty")
+                    .code("slide-empty")
+                    .at(place)
+                    .hint(
+                        "keep the picture to the end of the paragraph, and remove it in the first \
+                         move of the next paragraph; or set page.slides: false",
+                    ),
+            );
+        }
     }
 
     /// Draws one frame: frame `k` of `frames` of a play or a wait. Outside a move, the
@@ -1864,6 +1909,8 @@ impl Chapter {
             return Ok(());
         }
         self.end_move()?;
+        // The last paragraph ends at the chapter's last frame: its slide (#1262).
+        self.slide_empty_check();
         let end = self.written.place.clone().unwrap_or_default();
         self.within_limits(&end)?;
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {

@@ -101,7 +101,7 @@ const themeOf = (narrator: Voice | null): VideoTheme | null =>
         captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
         pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
         mode: "viewer",
-        page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+        page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
         background: "#0F1318",
       };
 
@@ -458,7 +458,7 @@ test("each setting with no kept key is the video's value: the captions of the th
     captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
   const { state, effects } = after(start(), kept(), { type: "video", name: "quiet", theme });
@@ -484,7 +484,7 @@ test("'Auto: the video's value' of the Captions and the Speed submenus sets the 
     captions: { on: false, size: "small", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
   const state = after(
@@ -1086,7 +1086,7 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
     mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
   const main = after(start(), kept(), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
@@ -1171,7 +1171,7 @@ test("the colours of the page follow the theme of the video: the accent of its m
   if (base === null) throw new Error("no theme");
   const paper: VideoTheme = {
     ...base,
-    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true },
+    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
     background: "#F6F1E7",
   };
   const shown = after(loaded.state, { type: "video", name: "paper", theme: paper }).state;

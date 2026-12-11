@@ -12,6 +12,10 @@
 //!   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
 //!   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
 //!   `geometry_ptr(handle)`.
+//! - `slide(handle, text, k, camera, chrome) -> words`: samples frame `k` of `handle` with
+//!   the frame of the text scene `text` over it (a slide, #1262: the paragraph text and its
+//!   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
+//!   at `commands_ptr(handle)`.
 //! - `release(handle)`: frees the sampler.
 //!
 //! The textures of the pictures (`aula-texture`, #896), with the same code as the export:
@@ -130,6 +134,21 @@ pub extern "C" fn frame(handle: u32, k: u32, camera: f64) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn frame_without_chrome(handle: u32, k: u32, camera: f64) -> u32 {
     sampler(handle, |s| s.frame_without_chrome(k, camera).commands.len() as u32)
+}
+
+/// Samples frame `k` of the scene `handle`, with the camera at output frame `camera` and the
+/// chrome when `chrome` is not 0, with frame 0 of the text scene `text` over it (a slide,
+/// #1262) — or with no text when `text` is `u32::MAX`: the number of words of its commands,
+/// at `commands_ptr(handle)`.
+#[unsafe(no_mangle)]
+pub extern "C" fn slide(handle: u32, text: u32, k: u32, camera: f64, chrome: u32) -> u32 {
+    let text_frame =
+        if text == u32::MAX { None } else { Some(sampler(text, |s| s.owned_text_frame(0))) };
+    sampler(handle, |s| match &text_frame {
+        Some(text) => s.frame_with_text(k, camera, chrome != 0, text).commands.len() as u32,
+        None if chrome != 0 => s.frame(k, camera).commands.len() as u32,
+        None => s.frame_without_chrome(k, camera).commands.len() as u32,
+    })
 }
 
 /// The address of the commands of the last frame of `handle`.

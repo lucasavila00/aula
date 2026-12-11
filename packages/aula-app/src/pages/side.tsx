@@ -624,6 +624,36 @@ function ArticleChapters(props: { video: string; titles: readonly string[] }) {
   );
 }
 
+/** The list of the chapters of the slides (#1262): the rows of the article (the titles of
+ * its timeline, the title card first), each a link to its chapter slide (`#c<n>` of the
+ * slides page), which the fragment follows by replace as the carousel moves. */
+function SlideChapters(props: { video: string; titles: readonly string[] }) {
+  const { titles } = props;
+  return (
+    <div
+      className="slide-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
+      id="panel-chapters"
+    >
+      <ol className="chapters" aria-label="Chapters">
+        {titles.map((title, at) => (
+          <li key={at}>
+            <Link
+              to={routeOf("slides")}
+              params={{ video: props.video }}
+              hash={`c${String(at)}`}
+              activeOptions={SECTION}
+              className={ROW}
+              aria-label={chapterLabel(at, title, null)}
+            >
+              <RowInside lead={chapterNumber(at)} title={title} />
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /** The errors under the title block: the message, and the text of each diagnostic. */
 function Errors() {
   const shell = useShell();
@@ -695,6 +725,8 @@ export function Side() {
       <Playlist view={view} meta={meta} headerRef={headerRef} listRef={listRef} currentRef={currentRef} />
       {shown.data.view === "video" ? (
         <Tabs tabRefs={{ chapters: chaptersTabRef, transcript: transcriptTabRef }} />
+      ) : shown.data.view === "slides" ? (
+        <SlideChapters video={shown.video ?? ""} titles={chapters.map((chapter) => chapter.title)} />
       ) : (
         <ArticleChapters video={shown.video ?? ""} titles={chapters.map((chapter) => chapter.title)} />
       )}

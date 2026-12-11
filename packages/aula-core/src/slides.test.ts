@@ -1,0 +1,55 @@
+// The slide-empty check (#1262): the last frame of a paragraph is its slide, so a paragraph
+// whose last move clears its picture has an empty slide — an error at its last `show` row,
+// unless the theme turns the slides off (`page.slides: false`).
+
+import { expect, test } from "vitest";
+
+import { AulaChapter, AulaVideo, m, paragraph, say, show, type ThemePart } from "./index.ts";
+import { checkChapter } from "./run.ts";
+
+/** A project of two paragraphs: a dot appears, then (when `clears`) fades out in the last
+ * paragraph's move, else holds. */
+function project(theme?: ThemePart) {
+  const chapter = AulaChapter({
+    id: "bank",
+    heading: say`A bank`,
+    metaphor: "two columns",
+    camera: "off",
+    rows: () => {
+      const dot = m.Dot(m.ORIGIN, { radius: 0.4 });
+      return [
+        paragraph(),
+        say`A dot appears.`,
+        show`a dot fades in``25%`((s) => {
+          s.play(m.FadeIn(dot));
+        }),
+        paragraph(),
+        say`The dot leaves.`,
+        show`the dot fades out``25%`((s) => {
+          s.play(m.FadeOut(dot));
+        }),
+      ];
+    },
+  });
+  return AulaVideo({
+    id: "slides",
+    music: false,
+    title: say`Slides`,
+    ...(theme === undefined ? {} : { theme }),
+    chapters: [chapter],
+  });
+}
+
+test("a paragraph that clears its picture in its last move is slide-empty, at that move", () => {
+  const run = checkChapter(project(), 1);
+  const found = run.diagnostics.filter((d) => d.code === "slide-empty");
+  expect(found).toHaveLength(1);
+  expect(found[0]?.severity).toBe("error");
+  // At the last `show` row of the paragraph: the fade-out move's line.
+  expect(found[0]?.location?.line).toBeGreaterThan(0);
+});
+
+test("with page.slides: false there is no slide-empty", () => {
+  const run = checkChapter(project({ page: { slides: false } }), 1);
+  expect(run.diagnostics.filter((d) => d.code === "slide-empty")).toEqual([]);
+});

@@ -10,6 +10,9 @@
 // - FILL (1): path id, path word, the transform a b c d e f, red, green, blue, opacity;
 // - STROKE (2): as FILL, then the width and `cap | join << 8`;
 // - PICTURE (3): the picture, the transform, the opacity.
+// A slide (`SceneSampler.slide`, #1262) is these commands with the commands of a text scene
+// over them, their outlines copied into the frame's geometry with id 0: the same painter
+// draws the picture, the text and its shadow, and no other op is needed.
 // A path id that is not 0 is outline `id - 1` of the scene: it is at that word of the words of
 // the scene (`SceneInfo.words`), and it is the same on each frame that shows it. Id 0 is an
 // outline between two outlines, at that word of the frame's geometry. An outline is the number of
@@ -99,6 +102,7 @@ interface SamplerExports {
   release(handle: number): void;
   frame(handle: number, k: number, camera: number): number;
   frame_without_chrome(handle: number, k: number, camera: number): number;
+  slide(handle: number, text: number, k: number, camera: number, chrome: number): number;
   commands_ptr(handle: number): number;
   geometry_ptr(handle: number): number;
   geometry_len(handle: number): number;
@@ -236,6 +240,25 @@ export class SceneSampler implements Disposable {
    * this. The player keeps `frame`. */
   frameWithoutChrome(k: number, camera: number): FrameCommands {
     return this.#sample(k, camera, true);
+  }
+
+  /** A slide (#1262): like `frame` (with the chrome when `chrome`), with frame 0 of the text
+   * scene `text` over it — the paragraph text and its shadow in the same frame, at the
+   * camera taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax).
+   * With `text` null, the frame of this scene alone. */
+  slide(k: number, camera: number, chrome: boolean, text: SceneSampler | null): FrameCommands {
+    const e = this.#exports;
+    const f = this.#frame;
+    f.length = e.slide(this.#handle, text === null ? 0xffffffff : text.#handle, k, camera, chrome ? 1 : 0);
+    const buffer = e.memory.buffer;
+    if (f.words.buffer !== buffer) {
+      f.words = new Uint32Array(buffer);
+      f.floats = new Float32Array(buffer);
+    }
+    f.commands = e.commands_ptr(this.#handle) >>> 2;
+    f.geometry = e.geometry_ptr(this.#handle) >>> 2;
+    f.geometryLength = e.geometry_len(this.#handle);
+    return f;
   }
 
   /** The commands of output frame `k`, without the chrome when `withoutChrome`. */

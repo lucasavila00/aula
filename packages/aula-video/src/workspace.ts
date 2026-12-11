@@ -15,6 +15,7 @@ import {
   loadEngine,
   propertyOf,
   runUserCode,
+  withProjectFonts,
 } from "@beff/aula-core/run";
 import {
   type ChapterText,
@@ -38,6 +39,7 @@ import {
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 import { error, wrongArgument } from "./diagnostics.ts";
+import { slideTextScene } from "./slides.ts";
 import type { Pauses, PlayerTheme, Video } from "./video-types.ts";
 import { viewsOf } from "./views.ts";
 
@@ -107,6 +109,10 @@ export interface LocalVideo {
   texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
+  /** The scene of a paragraph's slide text (#1262): its words with a shadow, shaped with
+   * the fonts of this video. Undefined in a host that gives none (the slides then have no
+   * text scene: the page falls back to no text over the picture). */
+  slideText?(text: string): Uint8Array;
 }
 
 /** A chapter drawn against its narration. */
@@ -306,6 +312,7 @@ export function localProject(
     walk: (index) => {
       Engine.checkChapter(definition, index, { host });
     },
+    slideText: (text) => withProjectFonts(definition, host, () => slideTextScene(text, definition.theme)),
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
