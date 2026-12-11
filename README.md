@@ -19,6 +19,7 @@ Ask your agent for a video, for example:
 ```text
 Research the 2008 financial crisis and make a 5-minute aula video that
 explains it to someone with no finance background.
+Use the aula-video skill.
 ```
 
 When the video is ready, the agent gives you the address of `aula web`. Watch it there, and ask for changes in plain words. [Ask for a video](./docs/humans/ask-for-a-video.md) has the other ways to ask.
