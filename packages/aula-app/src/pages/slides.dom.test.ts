@@ -71,18 +71,42 @@ test("a cold link to a paragraph slide lands settled on it, with its text as the
   expect(canvas?.getAttribute("aria-label")).toBe("It moves.");
   expect(canvas?.getAttribute("aria-describedby")).toBe("slide-alt");
   expect(document.querySelector("#slide-alt")?.textContent).toBe("notes of 1.1");
-  expect(section().querySelector(".count")?.textContent).toBe("4 / 6");
+  // No count, and no link to play this paragraph in the video.
+  expect(section().querySelector(".count")).toBeNull();
+  expect(section().textContent).not.toContain("Play this paragraph in the video");
+  expect(section().textContent).not.toContain("Play this chapter in the video");
+  expect(section().querySelector("a.play-paragraph")).toBeNull();
   // One chapter asked for, and its paragraph's frame painted without the chrome.
   expect(open.slid.asked).toEqual(["intro/1"]);
   const shownNow = open.slid.shown.at(-1);
   expect(shownNow?.chrome).toBe(false);
   expect(shownNow?.frame).toBe(1);
-  // No player control is in the slides: only Previous and Next.
-  expect([...section().querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Previous", "Next"]);
-  // The link to play this paragraph in the video.
-  const play = section().querySelector<HTMLAnchorElement>("a.play-paragraph");
-  const resolved = play === null ? null : new URL(play.href, "https://host.example/site/intro/slides/");
-  expect([resolved?.pathname, resolved?.hash]).toEqual(["/site/intro/", "#c1p2"]);
+  // No player control is in the slides: Previous and Next are round icon buttons, and the
+  // progress dots are buttons named for their slides, grouped by chapter. The current dot
+  // (c1p2, the fourth slide) is filled and larger; the dots before it are in the accent and
+  // the dots after it grey (data-state, styled in app.css).
+  const previous = section().querySelector<HTMLButtonElement>(".previous-slide");
+  const nextButton = section().querySelector<HTMLButtonElement>(".next-slide");
+  expect([previous?.textContent, previous?.getAttribute("aria-label")]).toEqual(["‹", "Previous slide"]);
+  expect([nextButton?.textContent, nextButton?.getAttribute("aria-label")]).toEqual(["›", "Next slide"]);
+  const groups = [...section().querySelectorAll(".slide-dots-group")].map((group) =>
+    [...group.querySelectorAll(".slide-dot")].map((dot) => dot.getAttribute("data-slide")),
+  );
+  expect(groups).toEqual([["c0"], ["c1", "c1p1", "c1p2"], ["c2", "c2p1"]]);
+  const dots = [...section().querySelectorAll<HTMLButtonElement>(".slide-dot")].map((dot) => [
+    dot.getAttribute("data-slide"),
+    dot.getAttribute("aria-label"),
+    dot.getAttribute("data-state"),
+    dot.getAttribute("aria-current"),
+  ]);
+  expect(dots).toEqual([
+    ["c0", "Intro", "before", null],
+    ["c1", "A dot appears", "before", null],
+    ["c1p1", "A dot appears.", "before", null],
+    ["c1p2", "It moves.", "current", "true"],
+    ["c2", "Two dots", "after", null],
+    ["c2p1", "Two dots.", "after", null],
+  ]);
 });
 
 test("Previous and Next replace the fragment (no history entry); Back leaves the slides", async () => {
@@ -97,11 +121,11 @@ test("Previous and Next replace the fragment (no history entry); Back leaves the
   expect(router.history.length).toBe(2);
   // Next twice: the fragment follows by replace, so the length does not grow.
   shown(() => {
-    section().querySelector<HTMLButtonElement>(".next")?.click();
+    section().querySelector<HTMLButtonElement>(".next-slide")?.click();
   });
   await settled("c1");
   shown(() => {
-    section().querySelector<HTMLButtonElement>(".next")?.click();
+    section().querySelector<HTMLButtonElement>(".next-slide")?.click();
   });
   await settled("c1p1");
   expect(router.history.length).toBe(2);
@@ -113,6 +137,31 @@ test("Previous and Next replace the fragment (no history entry); Back leaves the
   await vi.waitFor(() => {
     expect(document.querySelector("main")?.dataset["view"]).toBe("video");
   });
+});
+
+test("a click on a progress dot goes to its slide by replace", async () => {
+  open = await loaded("intro/slides/#c0");
+  await settled("c0");
+  const { router } = open;
+  expect(router.history.length).toBe(1);
+  const dot = [...section().querySelectorAll<HTMLButtonElement>(".slide-dot")].find(
+    (one) => one.getAttribute("data-slide") === "c2p1",
+  );
+  expect(dot?.getAttribute("aria-label")).toBe("Two dots.");
+  shown(() => {
+    dot?.click();
+  });
+  await settled("c2p1");
+  expect(router.history.length).toBe(1);
+  expect(router.history.location.hash).toBe("#c2p1");
+  // The current dot moved with the slide.
+  expect(section().querySelector(".slide-dot[data-state='current']")?.getAttribute("data-slide")).toBe("c2p1");
+  // A key with the focus in a dot is the dot's, not the carousel's.
+  dot?.focus();
+  shown(() => {
+    dot?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+  });
+  expect(section().getAttribute("data-settled")).toBe("c2p1");
 });
 
 test("the arrow and Home/End keys walk the slides when the focus is not in a control, and a swipe does too", async () => {
@@ -128,7 +177,7 @@ test("the arrow and Home/End keys walk the slides when the focus is not in a con
   pressKey("ArrowLeft");
   await settled("c2");
   // A key with the focus in a button is the button's.
-  const next = section().querySelector<HTMLButtonElement>(".next");
+  const next = section().querySelector<HTMLButtonElement>(".next-slide");
   next?.focus();
   shown(() => {
     next?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
