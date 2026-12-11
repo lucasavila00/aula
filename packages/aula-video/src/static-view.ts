@@ -16,7 +16,16 @@ import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 
 import type { Video } from "./video-types.ts";
 import { chapterLabel, chapterRowHtml, playlistHtml, titleBlockHtml, videoRowsHtml } from "./side.ts";
-import { escapeHtml, titleOf, type ViewName, viewHref, VIEWS, viewSwitch } from "./views.ts";
+import {
+  escapeHtml,
+  markdownHref,
+  markdownLink,
+  titleOf,
+  type ViewName,
+  viewHref,
+  VIEWS,
+  viewSwitch,
+} from "./views.ts";
 
 /** The key of the player's Appearance setting in `localStorage`: `{ "mode": "dark" }` (#1214). */
 export const MODE_KEY = "aula.mode";
@@ -118,7 +127,12 @@ export function wirePlaylist(root: { querySelector(selector: string): Part | nul
  * its place in the view). */
 function side(page: StaticView, video: Video): string {
   const { title, meta } = titleOf(page.videos, page.index);
-  const block = titleBlockHtml({ title, heading: "p", views: viewSwitch(video.id, video.views, page.view) });
+  const block = titleBlockHtml({
+    title,
+    heading: "p",
+    views: viewSwitch(video.id, video.views, page.view),
+    markdown: markdownLink(video.id, video.views),
+  });
   const playlist = playlistHtml({
     series: page.site,
     meta,
@@ -140,6 +154,10 @@ export function staticViewPage(page: StaticView): string {
   const video = page.videos[page.index];
   if (video === undefined) throw new Error(`a static view of no video: ${String(page.index)}`);
   const label = VIEWS.find((view) => view.name === page.view)?.label ?? "";
+  // The Markdown of the video (#1263), for an agent that reads the head of the page.
+  const alternate = video.views.includes("article")
+    ? `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(markdownHref(video.id))}" />`
+    : "";
   const styles = page.styles.map((href) => `\n    <link rel="stylesheet" href="${escapeHtml(href)}" />`).join("");
   return `<!DOCTYPE html>
 <html lang="en">
@@ -148,7 +166,7 @@ export function staticViewPage(page: StaticView): string {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <base href="${escapeHtml(page.base)}" />
     <title>${escapeHtml(`${video.title} · ${label}`)}</title>
-    <link rel="icon" href="data:," />${styles}
+    <link rel="icon" href="data:," />${alternate}${styles}
     <style>${PAGE_STYLE}</style>
     <script>${lookScript({ mode: page.mode, accent: page.page.accent })}</script>
   </head>

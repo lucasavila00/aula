@@ -30,6 +30,17 @@ export const viewHref = (video: string, view: ViewName): string =>
 export const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
+/** The URL of the Markdown file of the video `video`, from the site root: the pages have a
+ * `<base href>` there. The file is written when its theme leaves the article on. */
+export const markdownHref = (video: string): string => `${encodeURIComponent(video)}/index.md`;
+
+/** The Markdown link of a video (#1263): a plain link next to the view switch, opening its
+ * Markdown file in the browser as text. It is not a view: it is not in `VIEWS` and has no
+ * `aria-current`. Empty when the video has no article, and so no Markdown file. */
+export function markdownLink(video: string, views: readonly ViewName[]): string {
+  return views.includes("article") ? `<a class="markdown" href="${escapeHtml(markdownHref(video))}">Markdown</a>` : "";
+}
+
 /** The view switch of the video `video` with the views `views`, in the view `open`: a `nav` named
  * "Views", with a link for each view, and `aria-current="page"` on the link of the open view. Empty
  * when the video has one view: the page then has no switch. */

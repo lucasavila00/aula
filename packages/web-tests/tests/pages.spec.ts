@@ -968,6 +968,26 @@ test("the splash paints from index.html before any script, and goes when the fir
   await page.unroute("**/*.wasm");
 });
 
+// The Markdown button (#1263): in the title block next to the view switch, 44 px high at 360 px,
+// it opens the Markdown file of the video as text in the browser.
+test("the Markdown button opens the Markdown of the video as text at 360px", async ({ browser }) => {
+  await using other = await newHostedPage(browser);
+  await other.setViewportSize({ width: 360, height: 640 });
+  await other.goto("/");
+  const markdown = other.locator(".title-block a.markdown");
+  await expect(markdown).toBeVisible({ timeout: 60_000 });
+  await expect(markdown).toHaveAttribute("href", "from-request-to-video/index.md");
+  await expect(markdown).not.toHaveAttribute("aria-current", /./);
+  const box = await markdown.boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  await markdown.click();
+  await other.waitForURL(/\/from-request-to-video\/index\.md$/);
+  const text = await other.locator("body").innerText();
+  expect(text).toContain("# From Request to Video");
+  expect(text).toContain("## 1. One request, three layers");
+  expect(text).toContain("A person asks a coding agent for a video.");
+});
+
 test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {
   await using other = await newHostedPage(browser);
   await other.route("**/assets/**/*.js", (route) => route.abort());

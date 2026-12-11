@@ -119,7 +119,12 @@ test("the page of a static view: the side column of the player page (the title, 
   const side = page.querySelector("main > aside.side");
   expect([...(side?.children ?? [])].map((child) => child.className)).toEqual(["title-block", "playlist", "panel"]);
   const block = side?.querySelector(".title-block");
-  expect([...(block?.children ?? [])].map((child) => child.className)).toEqual(["video-title", "views"]);
+  expect([...(block?.children ?? [])].map((child) => child.className)).toEqual(["video-title", "views", "markdown"]);
+  // The Markdown link (#1263) next to the switch, and the alternate link in the head.
+  expect(block?.querySelector("a.markdown")?.getAttribute("href")).toBe("start-here/index.md");
+  expect(block?.querySelector("a.markdown")?.getAttribute("aria-current")).toBeNull();
+  expect(page.querySelector('link[rel="alternate"]')?.getAttribute("href")).toBe("start-here/index.md");
+  expect(page.querySelector('link[rel="alternate"]')?.getAttribute("type")).toBe("text/markdown");
   expect(page.querySelector(".playlist .series-name")?.textContent).toBe("Course");
   expect(page.querySelector(".playlist .video-meta")?.textContent).toBe("Series · Video 1 of 3");
   expect(page.querySelector(".playlist .series")?.getAttribute("aria-expanded")).toBe("false");
@@ -180,6 +185,9 @@ test("a video alone in its list has no number and no playlist box, and one view 
   expect(alone.querySelector(".video-title")?.textContent).toBe("Start Here");
   expect(alone.querySelector(".playlist")?.hasAttribute("hidden")).toBe(true);
   expect(alone.querySelector('nav[aria-label="Views"]')).toBeNull();
+  // No article: no Markdown link and no alternate link either (#1263).
+  expect(alone.querySelector("a.markdown")).toBeNull();
+  expect(alone.querySelector('link[rel="alternate"]')).toBeNull();
 });
 
 /** The mode and the accent that `applyLook` sets with the look `look`, the kept Appearance `kept`

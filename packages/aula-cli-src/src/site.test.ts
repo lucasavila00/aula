@@ -220,6 +220,34 @@ test(
   },
 );
 
+// The Markdown of a video (#1263): `<video>/index.md` beside its article, `llms.txt` at the root
+// listing the videos that have one, and the alternate link in the head of each page of such a
+// video. The video whose theme turns its article off (next-steps) has none of them.
+test(
+  "each video of examples/series with its article has its index.md, the alternate link and a row in llms.txt; the one without has none",
+  { timeout: 60_000 },
+  async () => {
+    const { out } = await builtSeries();
+    expect(await fs.readFile(path.join(out, "start-here/index.md"), "utf8")).toBe(
+      "# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n",
+    );
+    expect(existsSync(path.join(out, "next-steps/index.md"))).toBe(false);
+    expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
+      "# Series\n\n- [Start Here](start-here/index.md)\n",
+    );
+    const alternate = '<link rel="alternate" type="text/markdown" href="start-here/index.md" />';
+    expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain(alternate);
+    expect(await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8")).toContain(alternate);
+    expect(await fs.readFile(path.join(out, "next-steps/index.html"), "utf8")).not.toContain('rel="alternate"');
+    // The Markdown button is in the article page (a static page); the player renders it in the
+    // browser (view.dom.test.ts, pages.spec.ts).
+    const article = await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8");
+    expect(article).toContain('<a class="markdown" href="start-here/index.md">Markdown</a>');
+    expect(contentType("start-here/index.md")).toBe("text/markdown; charset=utf-8");
+    expect(contentType("llms.txt")).toBe("text/plain; charset=utf-8");
+  },
+);
+
 // The files that `aula site examples` writes, which a static host serves (ADR 04). A path that is
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts
 // checks the same site on `aula web`.

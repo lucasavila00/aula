@@ -777,8 +777,17 @@ test("a static view renders the side column from the same parts as the player pa
   expect(
     both((root) => [...(root.querySelector(".title-block")?.children ?? [])].map((child) => child.className)),
   ).toEqual([
-    ["video-title", "views"],
-    ["video-title", "views"],
+    ["video-title", "views", "markdown"],
+    ["video-title", "views", "markdown"],
+  ]);
+  // The Markdown link (#1263): the same in the player and in the static view, and not a view.
+  expect(both((root) => root.querySelector(".title-block a.markdown")?.getAttribute("href"))).toEqual([
+    "banks/index.md",
+    "banks/index.md",
+  ]);
+  expect(both((root) => root.querySelector(".title-block a.markdown")?.getAttribute("aria-current"))).toEqual([
+    null,
+    null,
   ]);
   expect(both((root) => root.querySelector(".title-block .video-title")?.textContent)).toEqual([
     "3. Banks",
