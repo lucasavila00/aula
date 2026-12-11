@@ -92,8 +92,9 @@ const panelName = (panel: Panel): string => (panel === "main" ? "Settings" : MEN
 /** True when `id` is a row of the menu. */
 const isRow = (id: string): id is keyof typeof MENU_ROWS => id in MENU_ROWS;
 
-/** The element `selector` in `root`, of the kind `kind`; a missing element is an error. */
-const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
+/** The element `selector` in `root`, of the kind `kind`; a missing element is an error. The one
+ * copy (#1270): `view.ts` uses it too. */
+export const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
   const found = root.querySelector(selector);
   if (!(found instanceof kind)) throw new Error(`the page has no ${selector}`);
   return found;
@@ -356,7 +357,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(root, "data-mode", pageMode(state));
   // The colours of the theme of the video (#1157): the accent of the page in its mode, and the
   // player box in the background of the picture, which does not change with the mode. Before the
-  // build loads a video, app.css has them.
+  // build loads a video, `PAGE_TOKENS` (@beff/aula-core/page-tokens) has them; a write of "" restores it.
   const colors = pageColors(state);
   writes.style(root, "--aula-accent", colors?.accent ?? "");
   writes.style(dom.player, "--aula-stage", colors?.stage ?? "");

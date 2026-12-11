@@ -25,7 +25,7 @@ import type { Plugin, UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./src/narrator/early.ts";
-import { SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
+import { PAGE_STYLE, SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -75,6 +75,9 @@ function splash(): Plugin {
       },
       { tag: "script", children: voiceScript(assetPath(AULA_VOICE_WEIGHTS)), injectTo: "head-prepend" },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
+      // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
+      // SPLASH_STYLE (and, later, app.css, which does not declare them again) uses them.
+      { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },
     ],

@@ -7,6 +7,7 @@ import { card } from "./card.ts";
 import { type Card, type Color, type Weight, weightNumber } from "./engine.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { Lexicon } from "./lexicon.ts";
+import { PAGE_TOKENS } from "./page-tokens.ts";
 import type { FontFile } from "./video.ts";
 import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
 
@@ -187,8 +188,11 @@ const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
 };
 
-/** The background of the page in each mode: `--aula-page-bg` of the player's `app.css`. */
-const PAGE_BACKGROUND: ColorPair = { light: "#FFFFFF", dark: "#121417" };
+/** The background of the page in each mode: `--aula-page-bg` of `PAGE_TOKENS` (#1270). */
+const PAGE_BACKGROUND: ColorPair = {
+  light: PAGE_TOKENS.light["--aula-page-bg"],
+  dark: PAGE_TOKENS.dark["--aula-page-bg"],
+};
 
 /** The share of the accent in the soft accent of the page (the chosen row): `--aula-accent-soft` of
  * `app.css` mixes the accent with the page background in sRGB. */

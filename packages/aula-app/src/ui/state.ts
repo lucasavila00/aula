@@ -119,7 +119,7 @@ export interface UiState {
   video: { name: string; theme: VideoTheme | null } | null;
   /** The theme of the last video that the build loaded: the page takes its mode and its colours
    * from it (#1157), and keeps them while the next video loads. Null before the first load: the
-   * page has the colours of app.css. */
+   * page has the colours of `PAGE_TOKENS` (@beff/aula-core/page-tokens, #1270). */
   look: VideoTheme | null;
   /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog
    * of the voices, or with the "Cancel" of a load. Their banner does not show. */
@@ -550,7 +550,7 @@ export const pageMode = (state: UiState): Mode => forcedMode(state) ?? setting(s
 
 /** The colours of the page from the theme of the video (#1157): the accent of the page in its mode
  * (`theme.page.accent`) and the colour of the player box (`theme.picture.background`). Null before
- * the build loads a video: the page keeps the colours of app.css. */
+ * the build loads a video: the page keeps the colours of `PAGE_TOKENS` (@beff/aula-core/page-tokens). */
 export const pageColors = (state: UiState): { accent: string; stage: string } | null =>
   state.look === null ? null : { accent: state.look.page.accent[pageMode(state)], stage: state.look.background };
 

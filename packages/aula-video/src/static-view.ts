@@ -7,9 +7,12 @@
 // of the chapters, each row a link to its place in the view, in the place of the tabs. Two small
 // scripts: one in the head sets the mode and the accent of the page before it paints (the mode of
 // the theme, else the kept Appearance of the player, else the mode of the browser), and one at the
-// end makes the header of the playlist box open its list of videos.
+// end makes the header of the playlist box open its list of videos. The head also has
+// `PAGE_STYLE` (the page tokens, #1270): `app.css` does not declare them, as the player's page
+// has them inline before the splash.
 
 import type { Theme } from "@beff/aula-core";
+import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 
 import type { Video } from "./video-types.ts";
 import { chapterLabel, chapterRowHtml, playlistHtml, titleBlockHtml, videoRowsHtml } from "./side.ts";
@@ -146,6 +149,7 @@ export function staticViewPage(page: StaticView): string {
     <base href="${escapeHtml(page.base)}" />
     <title>${escapeHtml(`${video.title} · ${label}`)}</title>
     <link rel="icon" href="data:," />${styles}
+    <style>${PAGE_STYLE}</style>
     <script>${lookScript({ mode: page.mode, accent: page.page.accent })}</script>
   </head>
   <body>

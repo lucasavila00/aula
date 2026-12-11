@@ -40,7 +40,7 @@ export type { Leaf, SceneRun } from "./engine.ts";
 export type { MixSound, MusicChapter } from "./generated/interfaces/aula-engine-music.js";
 
 export type { StackFrame } from "./engine.ts";
-export { MAX_CLIP_BYTES, MEDIA_FORMATS, probeMedia } from "./media.ts";
+export { MAX_CLIP_BYTES, MEDIA_FORMATS, megabytes, probeMedia } from "./media.ts";
 export type { MediaInfo, MediaSource } from "./media.ts";
 
 /** How a host reads stack frames and names their files. */
