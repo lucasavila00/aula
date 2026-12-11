@@ -21,6 +21,8 @@ interface VoiceEdge {
   expect(voice: Voice | null): void;
   /** The build makes the video again with `choice`, from the place that plays. */
   useVoice(choice: VoiceChoice): void;
+  /** The load of a voice failed (#1315): the app stops, and the error screen shows `message`. */
+  crash(message: string): void;
 }
 
 /** What the app gives the page: the store of the kept settings (the page's `localStorage`), the
@@ -106,6 +108,9 @@ export function browserEdge(
     },
     useVoice: (choice) => {
       outside.useVoice(choice);
+    },
+    crash: (message) => {
+      outside.crash(message);
     },
     useSpeed: (speed) => {
       outside.useSpeed(speed);

@@ -5,14 +5,15 @@
 // worker of its own; each cue of the narration is a task (cue-task.ts of @beff/aula-narration) on
 // the next free worker. `startApp` is the whole app.
 //
-// The voices (#934): an isolated page runs each voice of the table, and another page only
-// aula-voice. The page downloads the files of a Phonon voice when a worker asks for them (its first
+// The voices (#934): a page that is not cross-origin isolated after its one isolation reload
+// shows the error screen and plays nothing (#1315); there is no fallback voice. The page downloads
+// the files of a Phonon voice when a worker asks for them (its first
 // cue), keeps them in Cache Storage, and shares them with the workers. The first cue of a Phonon
 // voice runs on a worker of its own with Phonon's thread build (`cue-threads`), so its first
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
-import { type Voice, voices as allVoices } from "@beff/aula-core";
+import type { Voice } from "@beff/aula-core";
 import { AULA_VOICE_WEIGHTS, assetUrl, VOICES } from "@beff/aula-narration";
 import type { RunOptions } from "@beff/aula-video/pool";
 
@@ -21,7 +22,7 @@ import { keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack, plainFrames } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
-import { RELOAD_MARK } from "./isolation/register.ts";
+import { ISOLATION_FAIL_MARK, RELOAD_MARK } from "./isolation/register.ts";
 import type { Router } from "./route.ts";
 import type { Shell } from "./shell.ts";
 import { phononFiles, readWithProgress } from "./narrator/download.ts";
@@ -69,7 +70,8 @@ export interface Platform {
   setTimeout(run: () => void, ms: number): number;
   performance: { now(): number };
   /** Whether the page is cross-origin isolated (src/isolation/): only then can a narrator use
-   * WebAssembly threads (`SharedArrayBuffer`). */
+   * WebAssembly threads (`SharedArrayBuffer`), and a page that stays not isolated shows the
+   * error screen instead of playing (#1315). */
   crossOriginIsolated: boolean;
   /** The request for aula-voice's weight file, which the inline script in the page's head started
    * at the first byte of the HTML (`voiceScript`, src/narrator/early.ts, written by vite.ts). */
@@ -195,9 +197,12 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   });
   const services: Services = {
     document: platform.document,
-    isolated: platform.crossOriginIsolated,
-    // Phonon runs only on an isolated page (#934, ADR 03): aula-voice is the fallback.
-    voices: isolated ? allVoices : ["aula/aula"],
+    // The early isolation script marked the root element when the page will not be isolated and
+    // will not load again (#1315): the app shows the error screen before it lists or plays a
+    // video. A page whose isolation load again is still to come has no mark yet: it loads again,
+    // isolated, and never gets here not isolated. A failure that comes after the app starts
+    // reaches the same handler as the early script's throw.
+    isolationFailed: !isolated && platform.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),
     settings: platform.localStorage,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(

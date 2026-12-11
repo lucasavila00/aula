@@ -8,13 +8,15 @@ import { join } from "node:path";
 import { expect, test, videosTab } from "../test.ts";
 import { HOSTED_WEIGHTS, isHosted, serveHosts } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
-import { EXAMPLES_SITE } from "../sites.ts";
+import { EXAMPLES_SITE, ISOLATION_SITE } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
-// Cross-origin isolation (#933) on the site of the examples, which `vite preview` serves with no
-// isolation headers, as GitHub Pages does. The page registers the service worker `isolation.js`,
-// which adds the headers, and loads again one time. When the page cannot be isolated, it loads one
-// time, and a video plays. A fake narrator speaks silence at once (fast-narrator.ts). The weight
+// Cross-origin isolation (#933) on the site of the examples, served with no isolation headers, as
+// GitHub Pages does (ISOLATION_SITE, playwright.config.ts): the other preview servers send the
+// headers, as `aula web` does. The page registers the service worker `isolation.js`, which adds
+// the headers, and loads again one time. When the page cannot be isolated, it shows the error
+// screen and plays nothing (#1315): there is no fallback voice. A fake narrator speaks silence at
+// once (fast-narrator.ts). The weight
 // file and the stems come from their hosts, another origin (#956): the worker leaves those requests
 // to the browser, which checks CORS. The tests serve the hosts from the asset cache (hosts.ts).
 // In WebKit, Playwright does not route the requests of a page that a service worker controls: those
@@ -87,12 +89,22 @@ async function plays(frame: Page | Frame): Promise<void> {
 
 const isolated = (frame: Page | Frame): Promise<boolean> => frame.evaluate(() => crossOriginIsolated);
 
+/** The error screen of a page that is not cross-origin isolated (#1315): its cause, a Reload
+ * button, and no player. */
+async function isolationError(frame: Page | Frame): Promise<void> {
+  const screen = frame.getByRole("alert");
+  await screen.waitFor();
+  await expect(screen).toContainText("This page is not cross-origin isolated, so the voices cannot run.");
+  await expect(frame.getByRole("button", { name: "Reload" })).toBeVisible();
+  await expect(frame.locator("main")).toBeHidden();
+}
+
 test("on a host with no isolation headers, the page is isolated after one load again, downloads the weight file one time from its host, and plays", async ({
   page,
 }) => {
   const documents = loads(page);
   const weights = await weightFetches(page);
-  await page.goto("first-video/");
+  await page.goto(`${ISOLATION_SITE}first-video/`);
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
   // The list shows on the isolated page (this check was in shared.spec.ts for the static site).
   await videosTab(page);
@@ -169,7 +181,7 @@ test("the load again of the first visit shows no error screen, also when it stop
     };
   });
   const documents = loads(page);
-  await page.goto("first-video/");
+  await page.goto(`${ISOLATION_SITE}first-video/`);
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
   await videosTab(page);
   await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
@@ -178,30 +190,29 @@ test("the load again of the first visit shows no error screen, also when it stop
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
-test("with service workers blocked, the page is not isolated, loads one time, downloads the weight file, and plays", async ({
+test("with service workers blocked, the page is not isolated: it shows the error screen, loads one time, downloads no weight file and plays nothing; its Reload loads it again one time, still with the error, and never more (#1315)", async ({
   browser,
-  baseURL,
 }) => {
-  if (baseURL === undefined) throw new Error("the project has no baseURL");
-  await using context = await browser.newContext({ serviceWorkers: "block", baseURL });
+  await using context = await browser.newContext({ serviceWorkers: "block", baseURL: ISOLATION_SITE });
   await serveHosts(context);
   const page = await context.newPage();
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
   const documents = loads(page);
   const weights = weightRequests(page);
-  await page.goto("first-video/");
-  await plays(page);
+  await page.goto(`${ISOLATION_SITE}first-video/`);
+  await isolationError(page);
   expect(await isolated(page)).toBe(false);
   expect(documents.count).toBe(1);
-  expect(weights).toHaveLength(1);
+  expect(weights).toEqual([]);
+  await page.getByRole("button", { name: "Reload" }).click();
+  await isolationError(page);
+  expect(documents.count).toBe(2);
 });
 
-test("in a frame of a page of another origin, the page is not isolated, loads one time, and plays", async ({
+test("in a frame of a page of another origin, the page is not isolated: it shows the error screen, loads one time and plays nothing", async ({
   page,
-  baseURL,
 }) => {
-  if (baseURL === undefined) throw new Error("the project has no baseURL");
-  const site = new URL("first-video/", baseURL);
+  const site = new URL("first-video/", ISOLATION_SITE);
   // The parent page comes from a server of the test, on another port: another origin. It is a real
   // local server, not `page.route`: Chromium blocks a frame of a local address in a page that does
   // not come from a local address.
@@ -218,43 +229,39 @@ test("in a frame of a page of another origin, the page is not isolated, loads on
   const parent = `http://127.0.0.1:${String(address.port)}/`;
   const documents = loads(page, (request) => request.url().startsWith(site.origin));
   await page.goto(parent);
-  const frame = page.frameLocator("iframe");
-  await expect(frame.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   const inner = page.frames().find((candidate) => candidate.url().startsWith(site.origin));
   if (inner === undefined) throw new Error("the page has no frame of the site");
-  await plays(inner);
+  await isolationError(inner);
   expect(await isolated(inner)).toBe(false);
   expect(documents.count).toBe(1);
 });
 
-test("after a hard reload, which skips the service worker, the page is not isolated, does not load again, and plays", async ({
+test("after a hard reload, which skips the service worker, the page is not isolated: it shows the error screen and does not load again", async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "only Chromium has a hard reload in Playwright (CDP)");
-  await page.goto("first-video/");
+  await page.goto(`${ISOLATION_SITE}first-video/`);
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
   const documents = loads(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Page.reload", { ignoreCache: true });
   await page.waitForLoadState("load");
-  await plays(page);
+  await isolationError(page);
   expect(await isolated(page)).toBe(false);
   expect(documents.count).toBe(1);
 });
 
 /** Opens `video` and waits until the worker makes the page isolated. */
 async function openIsolated(page: Page, video: string): Promise<void> {
-  await page.goto(video);
+  await page.goto(`${ISOLATION_SITE}${video}`);
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
 }
 
 test("while videos with an embed clip and an m.Image play, each request of the page goes to the origin of the page or to a host of the hosted files", async ({
   page,
-  baseURL,
 }) => {
-  if (baseURL === undefined) throw new Error("the project has no baseURL");
-  const origin = new URL(baseURL).origin;
+  const origin = new URL(ISOLATION_SITE).origin;
   const others: string[] = [];
   page.context().on("request", (request) => {
     const url = new URL(request.url());

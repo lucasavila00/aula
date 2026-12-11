@@ -1,4 +1,4 @@
-import { type Voice, voices as allVoices } from "@beff/aula-core";
+import type { Voice } from "@beff/aula-core";
 import { beforeEach, expect, test } from "vitest";
 
 import { AULA_LINK_NAME, AULA_URL, MARKUP } from "../markup.ts";
@@ -43,7 +43,6 @@ const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState =
   return choosing(
     { narrator: picked === null ? VIDEO : viewer(picked) },
     {
-      runnable: allVoices,
       videoValues: { ...start().videoValues, narrator: "phonon/maeve" },
       video: { name: "voice-phonon", theme },
       ...change,

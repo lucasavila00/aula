@@ -1,12 +1,18 @@
+import { fileURLToPath } from "node:url";
+
 import { defineConfig, devices } from "@playwright/test";
 
-import { BASE_PATH, BASE_SITE, EXAMPLES_SITE, OFFLINE_SITE, PROJECTS_SITE } from "./sites.ts";
+import { BASE_PATH, BASE_SITE, EXAMPLES_SITE, ISOLATION_SITE, OFFLINE_SITE, PROJECTS_SITE } from "./sites.ts";
 
 const node = 8765;
 const pages = 8766;
 const site = 8767;
 const base = 8768;
 const offline = 8769;
+const isolation = new URL(ISOLATION_SITE).port;
+/** The Vite config of the preview servers of the built sites: it sends the isolation headers, as
+ * `aula web` does (vite-preview.config.ts). The isolation server below has none. */
+const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.meta.url));
 
 // The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula web` and `aula site`
 // serve the same files (ADR 04): shared.spec.ts runs on `aula web` (the node group); the files of
@@ -25,8 +31,9 @@ const offline = 8769;
 //   place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`.
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
-//   narrator that the test controls; isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
-//   a page with no isolation. seek-bar.spec.ts checks the ready parts of the seek bar;
+//   narrator that the test controls; isolation.spec.ts (on its own server, with no isolation
+//   headers) the service worker of a static host and the error screen of a page that is not
+//   isolated, and voices-site.spec.ts the same error. seek-bar.spec.ts checks the ready parts of the seek bar;
 //   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
 //   plays a video at 2× (#1151).
 // - "base": the site of examples/series, served under a base path (`--base`). routes.spec.ts
@@ -112,7 +119,9 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   // A service worker (the cross-origin isolation of #933) hides the page's requests from
-  // `page.route`, and loads the page again one time. Only isolation.spec.ts allows it.
+  // `page.route`, and loads the page again one time. Only isolation.spec.ts allows it. The
+  // preview servers send the isolation headers (vite-preview.config.ts), so their pages are
+  // isolated with the service workers blocked.
   use: { trace: "retain-on-failure", serviceWorkers: "block" },
   projects: Object.entries(BROWSERS).flatMap(([browser, device]) =>
     GROUPS.map(({ name, port, path = "/", testMatch, afterNode }) => ({
@@ -132,7 +141,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --config ${previewConfig} --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(pages)}/`,
       reuseExistingServer: false,
@@ -140,7 +149,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --config ${previewConfig} --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(site)}/`,
       reuseExistingServer: false,
@@ -148,7 +157,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --config ${previewConfig} --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
       reuseExistingServer: false,
@@ -156,12 +165,21 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${OFFLINE_SITE} --port ${String(offline)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --config ${previewConfig} --outDir ${OFFLINE_SITE} --port ${String(offline)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(offline)}/`,
       reuseExistingServer: false,
       stdout: "pipe",
       timeout: 60_000,
+    },
+    // The site of the examples with no isolation headers, as a static host serves it: only
+    // isolation.spec.ts and voices-site.spec.ts use it (through ISOLATION_SITE).
+    {
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${isolation} --strictPort --bypass-lock --host 127.0.0.1`,
+      cwd: "../..",
+      url: ISOLATION_SITE,
+      reuseExistingServer: false,
+      stdout: "pipe",
     },
   ],
 });

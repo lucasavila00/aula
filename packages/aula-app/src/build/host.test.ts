@@ -43,7 +43,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula/aula"] },
+      voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
       now: () => 0,
     });
@@ -75,7 +75,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula/aula"] },
+      voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
       now: () => 0,
     });
@@ -111,7 +111,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula/aula"] },
+      voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
       now: () => 0,
     });
@@ -157,7 +157,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: narrator.port1,
-      voices: { picked: voice, runnable: ["aula/aula", "phonon/maeve"] },
+      voices: { picked: voice },
       workers: { aulaVoice: 3, phonon: 2 },
       now: () => 0,
     });
@@ -216,7 +216,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula/aula"] },
+      voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
       now: () => 0,
     });

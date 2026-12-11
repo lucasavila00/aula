@@ -153,7 +153,7 @@ test(
       },
       music: { stems: () => Promise.reject(new Error("the example has no music")) },
       narrator: channel.port1,
-      voices: { picked: null, runnable: ["aula/aula"] },
+      voices: { picked: null },
       workers: { aulaVoice: 4, phonon: 1 },
       now: () => 0,
     });

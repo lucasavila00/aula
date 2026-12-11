@@ -1,5 +1,5 @@
 import { createStore } from "@tanstack/store";
-import { type Voice, voices as allVoices } from "@beff/aula-core";
+import type { Voice } from "@beff/aula-core";
 import { MUSIC_MIX } from "@beff/aula-narration";
 import type { VoiceChoice } from "@beff/aula-video";
 import { createElement } from "react";
@@ -18,17 +18,7 @@ import type { LockWindow } from "../fill-screen.ts";
 import { SIDE_START, type Shell } from "../shell.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "./edge.ts";
 import { listen, uiDom } from "./render.ts";
-import {
-  AWAKE_MS,
-  type FocusTarget,
-  setting,
-  start,
-  TOAST_MS,
-  TURN_MS,
-  TURN_TEXT,
-  type UiEvent,
-  voiceChoice,
-} from "./state.ts";
+import { AWAKE_MS, type FocusTarget, setting, start, TURN_MS, TURN_TEXT, type UiEvent, voiceChoice } from "./state.ts";
 import { createUi, type Ui } from "./ui.ts";
 
 /** A store in memory, as `localStorage`. */
@@ -100,6 +90,9 @@ const fakeEdge = (settings: SettingStore) => {
     useVoice: (choice: VoiceChoice) => {
       calls.push(`use ${String(choice.picked)}`);
     },
+    crash: (message) => {
+      calls.push(`crash ${message}`);
+    },
     useSpeed: (speed) => {
       calls.push(`speed ${String(speed)}`);
     },
@@ -155,10 +148,9 @@ const mountDialogs = (shell: Shell): void => {
   });
 };
 
-/** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time, with
- * the voices `runnable` (an isolated page runs each one). The edge is the browser's on happy-dom,
- * with the fakes. `full` is the element in full screen. */
-const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element | null = null): Ui => {
+/** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
+ * edge is the browser's on happy-dom, with the fakes. `full` is the element in full screen. */
+const open = (fake: Fake, full: Element | null = null): Ui => {
   unmountDialogs();
   document.body.innerHTML = MARKUP;
   const dom = uiDom(document.body);
@@ -225,7 +217,6 @@ const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element 
   send({
     type: "kept",
     settings: readSettings(settings),
-    runnable,
   });
   return {
     store: ui.store,
@@ -429,7 +420,7 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
   const again = fakeEdge(store);
   const ui = open(again);
   // The first build of the new page uses the kept voice: the app gives it `voiceChoice(ui.state)`.
-  expect(voiceChoice(ui.state)).toEqual({ picked: "aula/aula", runnable: allVoices });
+  expect(voiceChoice(ui.state)).toEqual({ picked: "aula/aula" });
   expect(again.calls).toEqual([]);
   expect(currentVoice()).toBe("aula-voice (female)");
   expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("aula-voice");
@@ -442,7 +433,7 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
   expect(rowValue()).toBe("Auto · On · Medium");
 });
 
-test("a pick whose download fails keeps the voice that played, and a toast says what failed until its time ends", async () => {
+test("a pick whose download fails asks the app to crash with what failed: no toast, and no fallback voice", async () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
   const fake = fakeEdge(store);
@@ -452,13 +443,14 @@ test("a pick whose download fails keeps the voice that played, and a toast says 
   expect(calls).toEqual(["expect phonon/hugh", "prepare phonon/hugh"]);
   downloads[0]?.fail("abc/voice.bin: HTTP 404");
   await settled();
-  expect(toast()).toBe("The voice Hugh did not load: abc/voice.bin: HTTP 404");
-  expect(currentVoice()).toBe("aula-voice (female)");
-  expect(calls.slice(2)).toEqual(["cancel load", "expect null"]);
-  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
-  expect(timers.map(({ ms }) => ms)).toEqual([TOAST_MS]);
-  timers[0]?.run();
   expect(toast()).toBe("");
+  expect(calls.slice(2)).toEqual([
+    "cancel load",
+    "expect null",
+    "crash The voice Hugh did not load: abc/voice.bin: HTTP 404",
+  ]);
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
+  expect(timers.map(({ ms }) => ms)).toEqual([]);
 });
 
 test("a newer pick stops the download of the one before, and the end of the old download changes nothing", async () => {
@@ -502,23 +494,24 @@ test("'Cancel' of a pick stops its download; its later end changes nothing", asy
   expect(calls).toEqual(["expect phonon/hugh", "prepare phonon/hugh", "cancel load", "expect null"]);
 });
 
-test("a kept voice that the page cannot run: a toast says so, its key goes, and the menu has no Narrator row", () => {
+test("a kept Phonon voice stays: no toast, its key stays, and the menu has a Narrator row", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
-  const ui = open(fakeEdge(store), ["aula/aula"]);
-  expect(toast()).toBe("The voice Hugh is not available here. The video uses its recommended voice.");
-  expect(store.entries.has(SETTINGS.narrator.key)).toBe(false);
-  expect(voiceChoice(ui.state).picked).toBeNull();
-  expect(document.body.querySelector<HTMLElement>("[data-open=narrator]")?.hidden).toBe(true);
+  const ui = open(fakeEdge(store));
+  expect(toast()).toBe("");
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
+  expect(voiceChoice(ui.state).picked).toBe("phonon/hugh");
+  expect(document.body.querySelector<HTMLElement>("[data-open=narrator]")?.hidden).toBe(false);
+  expect(currentVoice()).toBe("Hugh (male)");
 });
 
-test("a kept aula-voice on a page that runs only aula-voice: no toast, no banner, and the key stays", () => {
+test("a kept aula-voice beside a video that recommends Maeve: no toast, the banner shows, and the key stays", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
-  const ui = open(fakeEdge(store), ["aula/aula"]);
+  const ui = open(fakeEdge(store));
   ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   expect(toast()).toBe("");
-  expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(true);
+  expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(false);
   expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
 });
 
@@ -593,7 +586,6 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   page.send({
     type: "kept",
     settings: readSettings(store),
-    runnable: allVoices,
   });
   page.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   // Enter on the settings button is a click on it: the menu opens on the Captions row.
@@ -624,7 +616,6 @@ test("the page hides the caption line while the captions are off, and shows the 
   page.send({
     type: "kept",
     settings: readSettings(store),
-    runnable: allVoices,
   });
   const line = page.captionLine;
   page.caption("A dot appears.");
@@ -678,11 +669,8 @@ const focused = (): string | null | undefined =>
 const press = (key: string): void => {
   document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 };
-/** The voices of a page that runs 2 voices: the menu has a Narrator row. */
-const TWO: readonly Voice[] = ["aula/aula", "phonon/hugh"];
-
 test("the keyboard alone opens the settings menu, turns the captions off there and closes it, with the focus on each step", () => {
-  open(fakeEdge(memory()), TWO);
+  open(fakeEdge(memory()));
   settingsButton().focus();
   // Enter on a button is a click: the menu opens on its first row.
   settingsButton().click();
@@ -769,7 +757,7 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
 test("the Narrator row closes the menu and opens the dialog of the voices, with the focus on the voice of the setting", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
-  open(fakeEdge(store), TWO);
+  open(fakeEdge(store));
   settingsButton().click();
   menuItem("narrator").click();
   expect(document.body.querySelector("dialog")?.open).toBe(true);
@@ -778,7 +766,7 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
 });
 
 test("the dialog of the voices stays open when its opening moves the focus into it at once, as a browser does (focusin during showModal)", () => {
-  const ui = open(fakeEdge(memory()), TWO);
+  const ui = open(fakeEdge(memory()));
   const dialog = document.body.querySelector<HTMLDialogElement>("dialog.voices");
   if (!dialog) throw new Error("no dialog of the voices");
   const show = dialog.showModal.bind(dialog);
@@ -863,7 +851,7 @@ test("the full screen button puts the player in full screen, and takes it out", 
   const fake = fakeEdge(memory());
   open(fake);
   document.body.querySelector<HTMLElement>(".fullscreen")?.click();
-  open(fake, allVoices, document.body);
+  open(fake, document.body);
   document.body.querySelector<HTMLElement>(".fullscreen")?.click();
   expect(fake.screen).toEqual(["request", "exit"]);
 });

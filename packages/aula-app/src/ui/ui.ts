@@ -75,6 +75,9 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
       case "use voice":
         edge.useVoice(effect.choice);
         return;
+      case "crash":
+        edge.crash(effect.message);
+        return;
       case "toast timer":
         edge.after(effect.ms, () => {
           ui.send({ type: "toast expired", id: effect.id });

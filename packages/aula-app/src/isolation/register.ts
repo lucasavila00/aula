@@ -3,8 +3,9 @@
 // the weight file. A page that its server sends with the isolation headers (`aula web`) is
 // isolated at once, and this does nothing. On a static host (GitHub Pages), it registers the
 // service worker `isolation.js` (isolation-worker.ts), which adds the headers, and loads the page
-// again one time when the worker controls it. When the page cannot be isolated, the app runs as it
-// is: `crossOriginIsolated` is false, and each narrator runs on one thread.
+// again one time when the worker controls it. When the page cannot be isolated and will not load
+// again, it calls `failed` instead of `download`: there is no voice fallback (#1315), so the app
+// shows its error screen and plays nothing.
 //
 // The build writes the source of `registerIsolation` into the page (`Function.prototype.toString`),
 // so it names nothing outside its body.
@@ -33,6 +34,15 @@ export interface IsolationPage {
  * the name itself, because the build writes its source into the page. */
 export const RELOAD_MARK = "data-aula-reload";
 
+/** The message of the error screen of a page that is not cross-origin isolated (#1315). */
+export const ISOLATION_ERROR = "This page is not cross-origin isolated, so the voices cannot run.";
+
+/** The attribute of the `<html>` element of a page that will not be isolated (`failed` of the
+ * early script sets it before it throws, src/narrator/early.ts): the app reads it at its start,
+ * for a failure that came before its own error handler was there. A failure that comes later
+ * reaches the same handler as the throw. */
+export const ISOLATION_FAIL_MARK = "data-aula-isolation-failed";
+
 /** The parts of `ServiceWorkerContainer` that `registerIsolation` uses. */
 export interface IsolationContainer {
   readonly controller: unknown;
@@ -54,27 +64,34 @@ export interface IsolationWorker {
   addEventListener(type: "statechange", listener: () => void): void;
 }
 
-/** Makes `page` cross-origin isolated, if it can, and calls `download` (one time) when the page
- * will not load again: so the weight file downloads one time on the first visit.
+/** Makes `page` cross-origin isolated, if it can. It calls exactly one of `download` and `failed`
+ * when the page will not load again, and neither while a load again is still to come:
+ * `download` (one time) so the weight file downloads one time on the first visit, `failed` when
+ * the page stays not isolated (#1315). While the worker is on its way, neither: the page loads
+ * again and decides there.
  *
- * - Isolated already, or it cannot be: no secure context, no service workers, or the page is in a
- *   frame (a frame of another site cannot be isolated unless that site is). It downloads.
+ * - Isolated already: it downloads. It cannot be — no secure context, no service workers, or the
+ *   page is in a frame (a frame of another site cannot be isolated unless that site is): it fails.
  * - The flag `aula-isolation-reload` of `sessionStorage` is set: the page loaded again one time in
- *   this tab. It never loads again, isolated or not (no loop). It downloads.
+ *   this tab. It never loads again, isolated or not (no loop): not isolated, it fails.
  * - The worker controls the page, and the page is not isolated: it loads the page again.
  * - Else it registers `isolation.js` at the root of the site (`document.baseURI`, so the page of a
  *   video, with its `<base>`, is in its scope), and loads the page again when the worker controls
  *   it. When the registration fails, or no worker comes to control the page (the worker was
- *   active before: a hard reload skips it), it downloads. */
-export function registerIsolation(page: IsolationPage, download: () => void): void {
+ *   active before: a hard reload skips it), it fails. */
+export function registerIsolation(page: IsolationPage, download: () => void, failed: () => void): void {
   const FLAG = "aula-isolation-reload";
   const container = page.navigator.serviceWorker;
-  if (page.crossOriginIsolated || !page.isSecureContext || container === undefined || page.top !== page.self) {
+  if (page.crossOriginIsolated) {
     download();
     return;
   }
+  if (!page.isSecureContext || container === undefined || page.top !== page.self) {
+    failed();
+    return;
+  }
   if (page.sessionStorage.getItem(FLAG) !== null) {
-    download();
+    failed();
     return;
   }
   const reload = (): void => {
@@ -92,16 +109,16 @@ export function registerIsolation(page: IsolationPage, download: () => void): vo
     (registration) => {
       const worker = registration?.installing ?? registration?.waiting ?? null;
       if (worker === null) {
-        download();
+        failed();
         return;
       }
       worker.addEventListener("statechange", () => {
         // `activated` comes after `clients.claim()`: with no controller, none will come.
-        if (worker.state === "redundant" || (worker.state === "activated" && !container.controller)) download();
+        if (worker.state === "redundant" || (worker.state === "activated" && !container.controller)) failed();
       });
     },
     () => {
-      download();
+      failed();
     },
   );
 }

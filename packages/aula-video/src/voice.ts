@@ -3,7 +3,7 @@
 // the voice is aula-voice. A voice that is not in the table is `voice-unknown` where it was given, and a
 // file of the voice that cannot be had is `voice-download`.
 
-import { DEFAULT_VOICE, isVoice, type AulaVideo, type Voice, voices } from "@beff/aula-core";
+import { isVoice, type AulaVideo, type Voice, voices } from "@beff/aula-core";
 import { definedAt, type Host } from "@beff/aula-core/run";
 import type { Narrator, Narrators } from "@beff/aula-narration";
 
@@ -53,19 +53,15 @@ export async function projectNarrator(
   return narrators.of(voice);
 }
 
-/** The player's setting of the voice, and the voices that the page can run. */
+/** The player's setting of the voice. */
 export interface VoiceChoice {
   /** "Use recommended" (null, the default) or the id of the picked voice. */
   picked: Voice | null;
-  /** The voices that this page can run: aula-voice always; another voice only on a page that is
-   * cross-origin isolated and that has its files. */
-  runnable: readonly Voice[];
 }
 
 /** The voice that speaks a video whose project recommends `recommended`, with the setting
- * `choice`: the picked voice, else the recommended one, and aula-voice when the page cannot run
- * that voice. */
+ * `choice`: the picked voice, else the recommended one. No other voice ever speaks in its place:
+ * a page that cannot run a voice, or a voice that fails to load, is an error (#1315). */
 export function effectiveVoice(recommended: Voice, choice: VoiceChoice): Voice {
-  const wanted = choice.picked ?? recommended;
-  return choice.runnable.includes(wanted) ? wanted : DEFAULT_VOICE;
+  return choice.picked ?? recommended;
 }
