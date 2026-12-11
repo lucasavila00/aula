@@ -8,7 +8,7 @@ import { fillScreen, type LockWindow } from "../fill-screen.ts";
 import type { SettingStore, Speed } from "../settings.ts";
 import { isSideFocus, type SideFocus } from "../shell.ts";
 import type { UiDom } from "./render.ts";
-import { type FocusTarget, isItem } from "./state.ts";
+import type { FocusTarget } from "./state.ts";
 
 /** The voice of the app: the player, the build and the downloads of the voices (app.ts). */
 interface VoiceEdge {
@@ -60,29 +60,23 @@ export type FullscreenDocument = Pick<Document, "fullscreenElement" | "exitFulls
 };
 
 /** The edge of the page on `dom`, with what the app gives (`outside`). The page gives the output of
- * the sound (`volume`), its timers (`after`), and the focus in the side column (`sideFocus`): React
- * renders it (src/pages/side.tsx), and moves the focus there after it shows the new state. */
+ * the sound (`volume`), its timers (`after`), and the focus in the side column (`sideFocus`) and
+ * in the player (`playerFocus`): React renders both (src/pages/side.tsx, src/pages/settings.tsx),
+ * and moves the focus there after it shows the new state. */
 export function browserEdge(
   document: FullscreenDocument,
   dom: UiDom,
   outside: Outside,
-  page: Pick<UiEdge, "volume" | "after" | "now" | "toggle" | "jump"> & { sideFocus(target: SideFocus): void },
+  page: Pick<UiEdge, "volume" | "after" | "now" | "toggle" | "jump"> & {
+    sideFocus(target: SideFocus): void;
+    playerFocus(target: FocusTarget): void;
+  },
 ): UiEdge {
   return {
     settings: outside.settings,
     focus: (target) => {
-      if (isSideFocus(target)) {
-        page.sideFocus(target);
-        return;
-      }
-      const element = ((): HTMLElement | null | undefined => {
-        if (target === "settings") return dom.settings;
-        if (target === "current voice") return dom.voiceList.querySelector<HTMLElement>("[aria-current=true]");
-        if (target === "context") return dom.contextInfo;
-        return isItem(target) ? dom.items.get(target) : undefined;
-      })();
-      if (!element) throw new Error(`the page has no element for the focus target ${target}`);
-      element.focus();
+      if (isSideFocus(target)) page.sideFocus(target);
+      else page.playerFocus(target);
     },
     // The effect runs in the click: a request in a click that the browser allows does not fail.
     fullscreen: async () => {

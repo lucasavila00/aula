@@ -1,15 +1,33 @@
+import { createStore } from "@tanstack/store";
 import { type Voice, voices as allVoices } from "@beff/aula-core";
 import { MUSIC_MIX } from "@beff/aula-narration";
 import type { VoiceChoice } from "@beff/aula-video";
-import { beforeEach, expect, test } from "vitest";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, test } from "vitest";
 
+import { fakePlayer } from "../fixtures/page.ts";
 import { AULA_URL, MARKUP } from "../markup.ts";
+import { ShellContext } from "../pages/context.ts";
+import { PlayerDialogs } from "../pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../settings.ts";
 import { Page } from "../view.ts";
 import type { LockWindow } from "../fill-screen.ts";
+import { SIDE_START, type Shell } from "../shell.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "./edge.ts";
 import { listen, uiDom } from "./render.ts";
-import { AWAKE_MS, setting, start, TOAST_MS, TURN_MS, TURN_TEXT, voiceChoice } from "./state.ts";
+import {
+  AWAKE_MS,
+  type FocusTarget,
+  setting,
+  start,
+  TOAST_MS,
+  TURN_MS,
+  TURN_TEXT,
+  type UiEvent,
+  voiceChoice,
+} from "./state.ts";
 import { createUi, type Ui } from "./ui.ts";
 
 /** A store in memory, as `localStorage`. */
@@ -111,12 +129,40 @@ beforeEach(() => {
   document.body.innerHTML = MARKUP;
 });
 
+/** The React root of the settings menu and its dialogs on the page `open` made (the last one). */
+let mounted: Root | null = null;
+
+/** Unmounts the settings menu and its dialogs. */
+const unmountDialogs = (): void => {
+  mounted?.unmount();
+  mounted = null;
+};
+
+afterEach(() => {
+  unmountDialogs();
+});
+
+/** Renders the settings menu and its dialogs (src/pages/settings.tsx) of `shell` on the page, in
+ * the player box, as the app's React part does. */
+const mountDialogs = (shell: Shell): void => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  mounted = createRoot(container);
+  const root = mounted;
+  flushSync(() => {
+    root.render(createElement(ShellContext, { value: shell }, createElement(PlayerDialogs)));
+  });
+};
+
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time, with
  * the voices `runnable` (an isolated page runs each one). The edge is the browser's on happy-dom,
  * with the fakes. `full` is the element in full screen. */
 const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element | null = null): Ui => {
+  unmountDialogs();
   document.body.innerHTML = MARKUP;
   const dom = uiDom(document.body);
+  const playerFocus = createStore<{ target: FocusTarget; id: number } | null>(null);
+  let playerFocusId = 0;
   // happy-dom has no full screen API.
   Object.defineProperty(dom.player, "requestFullscreen", {
     configurable: true,
@@ -142,22 +188,50 @@ const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element 
     sideFocus: (target) => {
       fake.focused.push(target);
     },
+    playerFocus: (target) => {
+      playerFocusId += 1;
+      const id = playerFocusId;
+      playerFocus.setState(() => ({ target, id }));
+    },
   });
   const ui = createUi(dom, edge, start());
-  listen(
-    dom,
-    (event) => {
+  // Each event shows its new state at once, as the hand-written render did: React shows the menu
+  // and its dialogs from the same store, in a flush.
+  const send = (event: UiEvent): void => {
+    flushSync(() => {
       ui.send(event);
-    },
-    () => fake.clock.now,
-  );
+    });
+  };
+  listen(dom, send, () => fake.clock.now);
+  const main = document.body.querySelector<HTMLElement>("main") ?? document.body;
+  mountDialogs({
+    main,
+    player: dom.player,
+    buildTag: { tag: "test-tag", commit: "" },
+    playingVoice: createStore<Voice | null>(null),
+    playerFocus,
+    side: createStore(SIDE_START),
+    ui: ui.store,
+    send,
+    choose: () => undefined,
+    seek: () => undefined,
+    stills: { revision: createStore(0), still: () => Promise.resolve(null) },
+    settled: () => undefined,
+    changed: () => undefined,
+  });
   const { settings } = fake.outside;
-  ui.send({
+  send({
     type: "kept",
     settings: readSettings(settings),
     runnable,
   });
-  return ui;
+  return {
+    store: ui.store,
+    get state() {
+      return ui.state;
+    },
+    send,
+  };
 };
 
 const button = (): HTMLElement => document.body.querySelector<HTMLElement>(".controls .captions") ?? document.body;
@@ -486,8 +560,29 @@ test("the banner: 'Keep' hides it and keeps the setting; a new page shows it aga
   expect(calls).toEqual(["expect phonon/maeve", "prepare phonon/maeve", "use null"]);
 });
 
-/** The fake edge of a `Page` on the store `settings`. */
-const pageOn = (settings: SettingStore): Page => new Page(document, fakeEdge(settings).outside);
+/** The fake edge of a `Page` on the store `settings`, with its settings menu and dialogs. */
+const pageOn = (settings: SettingStore): Page => {
+  unmountDialogs();
+  document.body.innerHTML = MARKUP;
+  const page = new Page(document, fakeEdge(settings).outside);
+  page.wire(fakePlayer, () => undefined);
+  // Each event shows its new state at once, as in `open`.
+  const sent = page.send.bind(page);
+  page.send = (event) => {
+    flushSync(() => {
+      sent(event);
+    });
+  };
+  mountDialogs(
+    page.shell({
+      settled: () => undefined,
+      changed: () => undefined,
+      stills: { revision: createStore(0), still: () => Promise.resolve(null) },
+      buildTag: { tag: "test-tag", commit: "" },
+    }),
+  );
+  return page;
+};
 
 test("the keys: Down from the Captions row is the Narrator row; it opens the dialog on the voice of the setting; Escape gives the focus back", () => {
   const store = memory();
