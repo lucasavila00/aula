@@ -26,7 +26,7 @@ When the video is ready, the agent gives you the address of `aula web`. Watch it
 
 ## Watch
 
-[![The aula player on "From Request to Video": the picture of the first chapter, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/from-request-to-video/)
+[![The aula player on "Inside the Rust Engine": the smooth ease curve, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/inside-the-rust-engine/)
 
 Watch the videos made with aula: https://lucasavila00.github.io/aula/
 
