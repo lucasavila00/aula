@@ -215,6 +215,7 @@ function articlePage(
   index: number,
   base: string | null,
   scripts: readonly string[],
+  framesCache: Map<LocalVideo, readonly (readonly number[])[]>,
 ): string {
   const project = projects[index];
   if (project === undefined) return fault(`no video ${String(index)}`);
@@ -231,7 +232,7 @@ function articlePage(
     styles: stylesOf(html),
     scripts,
     base: base ?? "../../",
-    content: articleHtml(project.title, texts.right, stillFramesOf(project, texts.right)),
+    content: articleHtml(project.title, texts.right, stillFramesOf(project, texts.right, framesCache)),
   });
 }
 
@@ -252,11 +253,23 @@ function markdownOf(project: LocalVideo): string {
  * scenes. Each chapter runs on the engine one time to read them (`paragraphStillFrames` of its
  * run); no picture is drawn in Node, and the scene bytes are discarded. A chapter that cannot
  * be read or drawn stops it with its diagnostics. */
-function stillFramesOf(project: LocalVideo, texts: readonly ChapterText[]): readonly (readonly number[])[] {
-  if (!texts.some((chapter) => chapter.paragraphs.length > 0)) return texts.map(() => []);
+function stillFramesOf(
+  project: LocalVideo,
+  texts: readonly ChapterText[],
+  cache: Map<LocalVideo, readonly (readonly number[])[]>,
+): readonly (readonly number[])[] {
+  // One computation per project per `siteFiles` call: `aula web` serves the same files map for
+  // many requests, and each article request would otherwise re-run every chapter.
+  const kept = cache.get(project);
+  if (kept !== undefined) return kept;
+  if (!texts.some((chapter) => chapter.paragraphs.length > 0)) {
+    const none = texts.map(() => []);
+    cache.set(project, none);
+    return none;
+  }
   const script = project.script();
   if (script._tag === "Left") throw new Problems(script.left);
-  return texts.map((chapter, at) => {
+  const frames = texts.map((chapter, at) => {
     if (chapter.paragraphs.length === 0) return [];
     const run = project.render(at + 1, estimateNarration(script.right.script[at + 1] ?? []));
     if (run._tag === "Left") throw new Problems(run.left);
@@ -269,6 +282,8 @@ function stillFramesOf(project: LocalVideo, texts: readonly ChapterText[]): read
     const last = byCue.get(byCue.size) ?? 0;
     return chapter.paragraphs.map((_, p) => byCue.get(p + 1) ?? last);
   });
+  cache.set(project, frames);
+  return frames;
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -343,10 +358,12 @@ export async function siteFiles(
   const stillsScripts = page.flatMap(({ file }) =>
     /^assets\/[0-9a-f]+\/article-stills\.js$/.test(file) ? [`./${file}`] : [],
   );
+  // The still frames of each video, computed one time for this map (`stillFramesOf`).
+  const framesCache = new Map<LocalVideo, readonly (readonly number[])[]>();
   for (const [at, project] of projects.entries()) {
     if (!project.page.article) continue;
     files.set(`${project.id}/article/index.html`, () =>
-      text(articlePage(built, title, projects, at, options.base, stillsScripts))(),
+      text(articlePage(built, title, projects, at, options.base, stillsScripts, framesCache))(),
     );
   }
   // Markdown (#1263), in the same gate as the article: `<video>/index.md` per video, and
