@@ -375,7 +375,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
    * render task paints the current slide live. */
   const slides = videoSlides({
-    ask: (name, chapter) => built.slides(name, chapter),
+    ask: (name, chapter, key) => built.slides(name, chapter, key),
     paint: (message) => services.slidePaint(message),
   });
   /** The listeners of the changes of the files: the React part of the page (`Shell.changed`). */

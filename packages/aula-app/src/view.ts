@@ -49,8 +49,9 @@ const count = ({ done, total }: { done: number; total: number }, unit = ""): str
   total > 0 ? ` ${String(done)}/${String(total)}${unit}` : "";
 
 /** The text of the loading indicator for `wait`: the step that the player waits for, with its
- * progress when the player knows it. */
-function waitText(wait: Wait): string {
+ * progress when the player knows it. The slides page uses it for its own indicator (#1324):
+ * the same words, "Drawing chapter <n>…", when it waits for a chapter to draw. */
+export function waitText(wait: Wait): string {
   if (wait.kind === "build") return "Building the video…";
   if (wait.kind === "voice") {
     const share = wait.total > 0 ? Math.floor((100 * wait.received) / wait.total) : 0;

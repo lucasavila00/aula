@@ -21,7 +21,7 @@ import { loadSampler, sceneInfo, type SamplerModule, type SceneSampler } from "@
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, type StillSurface } from "./still.ts";
-import type { Rendered, ToRender, ToSlide, TextureMade } from "./protocol.ts";
+import type { Rendered, SlideChapterBytes, ToRender, ToSlide, TextureMade } from "./protocol.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
 
@@ -275,6 +275,16 @@ export async function stills(
 // slides along the chapter's own timeline (the existing engine/camera path, scrubbed like
 // the player at a speed), and for the settled frame when it lands; across chapters it cuts,
 // as the video cuts to a chapter card.
+//
+// The chapter bytes never cross the page's thread (#1324): the build worker sends each
+// chapter's scene and text scenes straight to this worker over a `MessagePort` between the
+// two, with their buffers transferred (`slidePort`, installed one time). This worker keeps
+// the transferred bytes by their key until the files change (`forget`), as the page kept
+// the chapters until then before; only the bytes are kept, one sampler at a time. The page
+// sends only small messages that name a chapter (`show` with its key and frame), and a
+// `show` whose chapter has not arrived yet waits here for its bytes: the build worker sends
+// the bytes before it tells the page the chapter is ready, but the two messages travel to
+// different workers, so the wait is what orders them.
 
 /** The slide canvas and what it shows now. */
 let slideCanvas: OffscreenCanvas | null = null;
@@ -285,6 +295,53 @@ let slidePicture: (PaintedScene<Path2D, Image> & { key: string; sampler: SceneSa
 let slideText: { key: string; sampler: SceneSampler } | null = null;
 /** The last slide shown: its paint again on a resize. */
 let slideShown: Extract<ToSlide, { kind: "show" }> | null = null;
+/** The chapter bytes this worker has received, by their key, and the `show`s that wait for a
+ * key's bytes. Kept until the files change, as the page kept the chapters until then. */
+const slideChapters = new Map<string, SlideChapterBytes>();
+const slideWaiters = new Map<string, ((chapter: SlideChapterBytes | undefined) => void)[]>();
+
+/** Keeps a chapter's bytes and wakes the `show`s that wait for them. */
+function rememberChapter(chapter: SlideChapterBytes): void {
+  slideChapters.set(chapter.key, chapter);
+  const waiters = slideWaiters.get(chapter.key);
+  if (waiters === undefined) return;
+  slideWaiters.delete(chapter.key);
+  for (const wake of waiters) wake(chapter);
+}
+
+/** The bytes of chapter `key`, when they arrive: the metadata reached the page and its
+ * `show` came here, but the bytes travel from the build worker on their own port (#1324). */
+function chapterBytes(key: string): Promise<SlideChapterBytes | undefined> {
+  const found = slideChapters.get(key);
+  if (found !== undefined) return Promise.resolve(found);
+  return new Promise((resolve) => {
+    const waiters = slideWaiters.get(key) ?? [];
+    waiters.push(resolve);
+    slideWaiters.set(key, waiters);
+  });
+}
+
+/** Installs the listener of the port from the build worker (#1324): the build task lives in
+ * its worker on its port, and so does this one, in this worker, after the task returns. */
+export function slidePort(_worker: unknown, { port }: { port: MessagePort }): Promise<void> {
+  port.addEventListener("message", (event: MessageEvent<SlideChapterBytes>) => {
+    rememberChapter(event.data);
+  });
+  port.start();
+  return Promise.resolve();
+}
+
+/** Drops every kept chapter byte and wakes the `show`s that wait for them with none: the
+ * files changed, so a wait for the old files' chapter paints nothing. */
+function forgetSlides(): void {
+  slideChapters.clear();
+  for (const waiters of slideWaiters.values()) for (const wake of waiters) wake(undefined);
+  slideWaiters.clear();
+  slideText?.sampler.release();
+  slideText = null;
+  slideShown = null;
+  dropSlidePicture();
+}
 
 /** Frees the picture scene of the slide canvas and its textures. */
 function dropSlidePicture(): void {
@@ -375,20 +432,31 @@ export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame
       }
       return { frame: slideShown?.frame ?? -1 };
     case "show": {
-      if (message.scene !== null && message.scene.byteLength > 0 && slidePicture?.key !== message.key) {
-        await loadSlidePicture(message.key, message.scene);
+      if (slidePicture?.key !== message.key) {
+        // The chapter's sampler loads here, from the transferred bytes, as it did when the
+        // page posted them (#1324): the bytes arrived from the build worker on the port.
+        const chapter = await chapterBytes(message.key);
+        if (chapter === undefined || chapter.scene.byteLength === 0) return { frame: message.frame };
+        await loadSlidePicture(message.key, chapter.scene);
       }
       if (message.textKey !== (slideText?.key ?? null)) {
         slideText?.sampler.release();
         slideText = null;
-        if (message.textKey !== null && message.text !== null && message.text.byteLength > 0) {
-          slideText = { key: message.textKey, sampler: module.load(message.text) };
+        if (message.textKey !== null) {
+          // The text bytes of this chapter arrived with its scene, in the one message.
+          const text = slideChapters.get(message.key)?.texts.find((one) => one.textKey === message.textKey)?.text;
+          if (text !== undefined && text.byteLength > 0) {
+            slideText = { key: message.textKey, sampler: module.load(text) };
+          }
         }
       }
       slideShown = message;
       paintSlide(message, module);
       return { frame: message.frame };
     }
+    case "forget":
+      forgetSlides();
+      return { frame: -1 };
   }
   return { frame: -1 };
 }

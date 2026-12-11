@@ -155,6 +155,7 @@ test(
       narrator: channel.port1,
       voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 4, phonon: 1 },
+      sendSlides: () => undefined,
       now: () => 0,
     });
 

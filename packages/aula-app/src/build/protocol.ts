@@ -64,8 +64,10 @@ export type ToBuild =
    * for its article (#1265): they come back with `stilled` and this `id`. */
   | { kind: "stills"; id: number; name: string; chapter: number }
   /** The slides of timeline chapter `chapter` (0: the title card) of video `name`, for its
-   * slides page (#1262): they come back with `slided` and this `id`. */
-  | { kind: "slides"; id: number; name: string; chapter: number };
+   * slides page (#1262): they come back with `slided` and this `id`. `key` names this chapter's
+   * scene in the render worker (`slideChapterKey`): the build worker sends the scene and the text
+   * scenes straight to the render worker under it (#1324), so the page carries no chapter bytes. */
+  | { kind: "slides"; id: number; name: string; chapter: number; key: string };
 
 /** What the article needs to paint the stills of a chapter (#1265): its scene, drawn on the
  * estimated clock of its script, and for each paragraph the frame of its still
@@ -76,21 +78,29 @@ export interface ChapterStills {
   alts: string[];
 }
 
-/** What the slides page needs of a chapter (#1262): its scene, drawn on the estimated clock
- * of its script like the stills; the frame of its card (the title or chapter slide) and of
- * each paragraph's slide (`paragraphStillFrame` of `@beff/aula-video`); the window of each
- * paragraph; the alt text of each paragraph (the notes of its `show` rows); whether each
- * paragraph has an `embed`; and the text scene of each paragraph (its words, no shadow,
- * shaped in the engine, or null when the host gives none). The title card (chapter 0) has
- * only its card frame. */
-export interface ChapterSlides {
-  scene: Uint8Array<ArrayBuffer>;
+/** The key of timeline chapter `chapter` of video `name` at files `revision` (#1324): the
+ * name of its scene and of its text scenes in the render worker. One key is made in one place:
+ * the page makes it (`slides.ts`), the build worker sends the chapter's bytes under it to the
+ * render worker, and the page's small `show` messages name it (`render/protocol.ts`). */
+export const slideChapterKey = (revision: number, name: string, chapter: number): string =>
+  JSON.stringify([revision, name, chapter]);
+
+/** What the slides page shows of a chapter (#1262), without its bytes: the key of its scene in
+ * the render worker; the frame of its card (the title or chapter slide) and of each paragraph's
+ * slide (`paragraphStillFrame` of `@beff/aula-video`); the window of each paragraph; the alt
+ * text of each paragraph (the notes of its `show` rows); whether each paragraph has an `embed`;
+ * and the key of the text scene of each paragraph in the render worker, or null when the host
+ * gives none (its words, no shadow, shaped in the engine). The title card (chapter 0) has only
+ * its card frame. The scene and the text scenes themselves go from the build worker straight to
+ * the render worker (#1324) and never cross the page's thread. */
+export interface ChapterSlidesMeta {
+  key: string;
   cardFrame: number;
   frames: number[];
   windows: [number, number][];
   alts: string[];
   embeds: boolean[];
-  texts: (Uint8Array<ArrayBuffer> | null)[];
+  textKeys: (string | null)[];
 }
 
 /** The state of a build without its chapters (they come apart, only when they change) and without
@@ -130,6 +140,8 @@ export type FromBuild =
   /** The stills of the request `id` (transferred): null when the chapter has no paragraph, or its
    * script or its drawing has errors (the player shows them). */
   | { kind: "stilled"; id: number; stills: ChapterStills | null }
-  /** The slides of the request `id` (transferred): null when the chapter has no text, or its
-   * script or its drawing has errors (the player shows them). */
-  | { kind: "slided"; id: number; slides: ChapterSlides | null };
+  /** The slides of the request `id`: only what the page shows (`ChapterSlidesMeta`); the
+   * chapter's scene and text scenes went straight from the build worker to the render worker
+   * (#1324). Null when the chapter has no text, or its script or its drawing has errors (the
+   * player shows them). */
+  | { kind: "slided"; id: number; slides: ChapterSlidesMeta | null };
