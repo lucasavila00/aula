@@ -105,8 +105,10 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
     },
     send(event) {
       const { state: next, effects } = reduce(store.state, event);
-      render(dom, next, writes);
+      // The state first: the render can send an event at once (`showModal` moves the focus, and
+      // the `focusin` of the player is an event), which must reduce from this state.
       store.setState(() => next);
+      render(dom, store.state, writes);
       for (const effect of effects) run(effect);
     },
   };

@@ -95,7 +95,7 @@ async function viewSwitch(page: Page, height: number): Promise<void> {
 async function article(page: Page, check: () => Promise<void> = () => Promise.resolve()): Promise<void> {
   await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
   await expect(page).toHaveURL(/\/article\/(#.*)?$/);
-  await expect(page.getByRole("main").locator("h2").first()).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
   await noScroll(page, "in the article");
   await check();
   await page.goBack();

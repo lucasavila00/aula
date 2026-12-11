@@ -679,6 +679,26 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Hugh (male)");
 });
 
+test("the dialog of the voices stays open when its opening moves the focus into it at once, as a browser does (focusin during showModal)", () => {
+  const ui = open(fakeEdge(memory()), TWO);
+  const dialog = document.body.querySelector<HTMLDialogElement>("dialog.voices");
+  if (!dialog) throw new Error("no dialog of the voices");
+  const show = dialog.showModal.bind(dialog);
+  dialog.showModal = () => {
+    show();
+    dialog.querySelector("button")?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  };
+  let closed = 0;
+  dialog.addEventListener("close", () => {
+    closed += 1;
+  });
+  settingsButton().click();
+  menuItem("narrator").click();
+  expect(closed).toBe(0);
+  expect(dialog.open).toBe(true);
+  expect(ui.state.dialog).toBe(true);
+});
+
 test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the build tag; Close and Escape close it", () => {
   const ui = open(fakeEdge(memory()));
   const info = document.body.querySelector<HTMLDialogElement>("dialog.info");
