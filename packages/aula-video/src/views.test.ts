@@ -14,9 +14,31 @@ test("the views of a video: the player, and the article unless its theme turns i
   expect(viewsOf({ accent, article: false })).toEqual(["video"]);
 });
 
-test("the Markdown file of a video, and the MD segment is not a view (#1263)", () => {
-  expect(markdownHref("start-here")).toBe("start-here/index.md");
-  expect(markdownHref("a&b")).toBe("a%26b/index.md");
+test("the Markdown file of a video, resolved from the root and from each of its routes, and the MD segment is not a view (#1263)", () => {
+  const target = "https://host.example/site/start-here/index.md";
+  // From the site root, and from the player and the article of the same video.
+  expect(new URL(markdownHref("start-here"), "https://host.example/site/").href).toBe(target);
+  expect(
+    new URL(markdownHref("start-here", { video: "start-here", view: "video" }), "https://host.example/site/start-here/")
+      .href,
+  ).toBe(target);
+  expect(
+    new URL(
+      markdownHref("start-here", { video: "start-here", view: "article" }),
+      "https://host.example/site/start-here/article/",
+    ).href,
+  ).toBe(target);
+  // From the article of another video: up to the site root, then down to this one.
+  expect(
+    new URL(
+      markdownHref("start-here", { video: "next steps", view: "article" }),
+      "https://host.example/site/next%20steps/article/",
+    ).href,
+  ).toBe(target);
+  expect(
+    new URL(markdownHref("a&b", { video: "a&b", view: "article" }), "https://host.example/site/a%26b/article/")
+      .pathname,
+  ).toBe("/site/a%26b/index.md");
   expect(VIEWS.map((view) => view.name)).toEqual(["video", "article"]);
 });
 

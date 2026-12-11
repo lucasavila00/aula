@@ -161,8 +161,10 @@ const openGraph = (title: string, description: string | null): string =>
 /** `<video>/<path>index.html` of the view `view` (the player by default) of a video, on the site with
  * the title `siteTitle`: the title of the view (`viewTitle`, as the app sets it after a click) and
  * the video's Open Graph tags, and a `<base href>` at the site root (`base`, or `../` for each
- * folder of its path with no base path). With `markdown` (the href of its Markdown file, #1263), a
- * `<link rel="alternate">` to it, for an agent that reads the head of the page. */
+ * folder of its path with no base path). With `markdown` (the href of its Markdown file, #1263:
+ * absolute from `base` when there is one, else relative to this page, whose deployment prefix
+ * the build does not know), a `<link rel="alternate">` to it, for an agent that reads the head
+ * of the page. */
 export function videoHtml(
   html: string,
   siteTitle: string,
@@ -290,15 +292,20 @@ export async function siteFiles(
   };
   files.set("bundle.json", text(JSON.stringify(json)));
   for (const project of projects) {
-    const video = {
-      title: project.title,
-      description: firstParagraph(project),
-      markdown: project.page.article ? markdownHref(project.id) : null,
-    };
+    const description = firstParagraph(project);
     // Each view that its theme leaves on: the same app page at its path, and its data file.
     const on = viewsOf(project.page);
     for (const view of VIEWS) {
       if (!on.includes(view.name)) continue;
+      const video = {
+        title: project.title,
+        description,
+        markdown: !project.page.article
+          ? null
+          : options.base === null
+            ? markdownHref(project.id, { video: project.id, view: view.name })
+            : `${options.base}${markdownHref(project.id)}`,
+      };
       files.set(pageOf(project.id, view.name), text(videoHtml(built, title, video, options.base, view.name)));
       if (view.data !== null) files.set(`${project.id}/${view.data}`, () => text(DATA[view.name](project))());
     }
