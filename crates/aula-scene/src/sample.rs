@@ -167,9 +167,15 @@ pub struct OwnedFrame {
 }
 
 /// How far past rest the camera of a slide's text goes, in times the camera of its picture
-/// (#1262): the same existing camera, at a nearer depth, so in a camera move the text and
-/// the picture move at different speeds (parallax).
-pub const TEXT_DEPTH: f64 = 1.5;
+/// (#1262, #1312): the same existing camera, at a nearer depth, so in a camera move the text
+/// and the picture move at different speeds (parallax). Three times past rest (#1312, was
+/// 1.5: too small to see), so a point of the text travels three times as far as the same
+/// point of the scene at the picture's depth, and about five times as far as the picture
+/// scaled into the top part of the slide. A chapter camera never goes past its mode's most
+/// (`aula_engine::camera`: a push-in of 4 %, a drift of 0.11 units), so the text grows by at
+/// most 12 % and shifts by at most 0.33 units: the tallest text of the band's inner box
+/// (2.2 units) stays inside the band (2.67 units) at the most, and legible throughout.
+pub const TEXT_DEPTH: f64 = 3.0;
 
 /// The share of the frame's height that a paragraph slide's text band takes (#1311): the
 /// bottom third (240 of 720 pixels). The picture takes the top two thirds, scaled to fit.
@@ -1377,7 +1383,7 @@ mod tests {
         assert_eq!(drawn[2].color, [0.0, 0.0, 0.0, 1.0], "the solid band");
         assert_eq!(drawn[3].color, [0.0, 1.0, 0.0, 1.0], "the text in the band");
         // The picture at the camera (a scale of 1.5), scaled into the top part; the text at
-        // the same camera taken TEXT_DEPTH times as far from rest: 1 + 1.5 × 0.5.
+        // the same camera taken TEXT_DEPTH times as far from rest: 1 + TEXT_DEPTH × 0.5.
         let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
         assert_eq!(drawn[0].transform[0], (1.5 * top_fit(w, h)) as f32);
         assert_eq!(drawn[3].transform[0], (1.0 + TEXT_DEPTH * 0.5) as f32);
@@ -1385,6 +1391,110 @@ mod tests {
         // is drawn once: no shadow copy.
         assert_eq!(drawn[3].path[0], 0);
         assert_eq!(drawn.iter().filter(|c| c.color == [0.0, 1.0, 0.0, 1.0]).count(), 1);
+    }
+
+    #[test]
+    fn a_slide_text_travels_farther_than_its_picture_in_a_camera_move() {
+        use aula_engine::camera::{EASE, Key, View};
+        // The picture: a red box that does not itself move, with the camera of
+        // `a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth` (rest at
+        // frame 30, one unit right and half as large again at frame 60). Only the camera moves
+        // either layer, so the travels below are the camera's, at the picture's depth (scaled
+        // into the top part) and at the text's depth (not scaled).
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        let mut sink = Recorder(recording.clone());
+        // The same 1x1 box as the text below, centred in its scene: the two origins are the
+        // same point of the frame, so their travels differ only by the depth (and the fit).
+        let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        for at in 0..120 {
+            sink.frame(std::slice::from_ref(&red), Some(at), &HashSet::new());
+        }
+        sink.camera(&[
+            Key { frame: 30, view: View::default(), ease: EASE },
+            Key { frame: 60, view: View { zoom: 0.5, shift: [1.0, 0.0] }, ease: EASE },
+        ]);
+        let mut s = sampler(&recording.borrow());
+        let mut text_recording = Recording::default();
+        let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
+        text_recording.frame(std::slice::from_ref(&green));
+        let mut text = sampler(&text_recording);
+        let owned = text.owned_text_frame(0);
+        // The centre (the transform of the shape's own origin) and the scale of the picture
+        // fill and of the text fill at rest (frame 30) and moved (frame 75).
+        let at = |s: &mut Sampler, k: u32| {
+            let drawn = commands(s.frame_with_text(k, f64::from(k), false, &owned));
+            let centre = |c: &Command| [f64::from(c.transform[4]), f64::from(c.transform[5])];
+            (
+                centre(&drawn[0]),
+                centre(&drawn[3]),
+                f64::from(drawn[0].transform[0]),
+                f64::from(drawn[3].transform[0]),
+            )
+        };
+        let (pic_rest, text_rest, pic_scale_rest, text_scale_rest) = at(&mut s, 30);
+        let (pic_moved, text_moved, pic_scale_moved, text_scale_moved) = at(&mut s, 75);
+        let travel = |a: [f64; 2], b: [f64; 2]| (b[0] - a[0]).hypot(b[1] - a[1]);
+        let (pic_travel, text_travel) =
+            (travel(pic_rest, pic_moved), travel(text_rest, text_moved));
+        let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
+        // The picture's scale without its fit into the top part, and each layer's growth from
+        // rest: the text grows TEXT_DEPTH times as much (its depth), in the same camera move.
+        let pic_growth = pic_scale_moved / top_fit(w, h) - pic_scale_rest / top_fit(w, h);
+        let text_growth = text_scale_moved - text_scale_rest;
+        let ratio = text_travel / pic_travel;
+        assert!(
+            ratio >= 4.0,
+            "pinned separation: the text centre travels {text_travel:.1} px and the picture \
+             centre {pic_travel:.1} px in the same move (ratio {ratio:.2} < 4.0; picture growth \
+             {pic_growth:.3}, text growth {text_growth:.3})"
+        );
+        assert!(
+            (text_growth / pic_growth - TEXT_DEPTH).abs() < 1e-3,
+            "the text growth is TEXT_DEPTH times the picture's: {text_growth} vs {pic_growth}"
+        );
+    }
+
+    #[test]
+    fn a_slide_text_stays_in_its_band_at_the_chapter_cameras_most() {
+        use aula_engine::camera::{EASE, Key, View};
+        // The camera of a chapter never goes past its mode's most (`aula_engine::camera`):
+        // a push-in grows the content by 4 % (zoom 0.04) and a drift shifts it by 0.11 units.
+        // No mode does both, but together they bound every mode. The text at TEXT_DEPTH grows
+        // by at most TEXT_DEPTH x 4 % and shifts by at most TEXT_DEPTH x 0.11 units; even the
+        // widest and tallest text of the band's inner box (12.8 x 2.2 units, `slideTextScene`)
+        // must stay inside the band (the bottom third) at that most, so no word reaches the
+        // picture above the band or the frame's bottom edge.
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        let mut sink = Recorder(recording.clone());
+        let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        for at in 0..120 {
+            sink.frame(std::slice::from_ref(&red), Some(at), &HashSet::new());
+        }
+        sink.camera(&[
+            Key { frame: 30, view: View::default(), ease: EASE },
+            Key { frame: 60, view: View { zoom: 0.04, shift: [0.11, 0.0] }, ease: EASE },
+        ]);
+        let mut s = sampler(&recording.borrow());
+        let mut text_recording = Recording::default();
+        let green = rectangle(12.8, 2.2).set_fill(Color::hex("#00FF00"), 1.0);
+        text_recording.frame(std::slice::from_ref(&green));
+        let mut text = sampler(&text_recording);
+        let owned = text.owned_text_frame(0);
+        let h = f64::from(s.scene().height());
+        let frame = s.frame_with_text(75, 75.0, false, &owned);
+        let drawn = commands(frame);
+        let green = drawn.iter().find(|c| c.color == [0.0, 1.0, 0.0, 1.0]).expect("the text");
+        let top = h * (1.0 - SLIDE_BAND_SHARE);
+        let (lo, hi) = bounds(frame, green);
+        assert!(
+            lo[1] >= top && hi[1] <= h,
+            "the tallest text ({lo:?}..{hi:?}) stays in the band ({top}..{h}) at the most"
+        );
+        assert!(
+            f64::from(green.transform[0]) <= 1.0 + TEXT_DEPTH * 0.04 + 1e-6,
+            "the text grows by TEXT_DEPTH x the push-in most at most: {}",
+            green.transform[0]
+        );
     }
 
     #[test]

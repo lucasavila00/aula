@@ -1,5 +1,5 @@
 // The entry file of the page of `aula site` and `aula web` (ADR 04): the app with the files of the
-// site root (`bundle.json` and `media/`), and the change events of
+// site root (the site bundle, `bundle-<build id>.json`, and `media/`), and the change events of
 // `aula web` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
 // its router (aula-app's src/pages/router.ts) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
@@ -11,6 +11,15 @@ import { appRouter, mountPages, siteFiles, siteRoot, siteRouter, startApp } from
 // video's.
 const root = siteRoot(document);
 
+// The site bundle's name carries this build's id — the folder of this entry chunk
+// (`assets/<id>/index.js`, vite.ts) — so a new entry script never reads a bundle of another build
+// by a fixed name (#1314, as #504 for the scripts). `aula site` writes the bundle at this name,
+// and `aula web` serves it there.
+const buildId = new URL(import.meta.url).pathname.split("/").at(-2);
+if (buildId === undefined || buildId === "") {
+  throw new Error("the page's entry chunk has no build folder: the site bundle cannot be named");
+}
+
 const files = siteFiles(
   async (url) => {
     const response = await fetch(new URL(url, root));
@@ -21,6 +30,7 @@ const files = siteFiles(
   (url, message) => {
     new EventSource(new URL(url, root)).addEventListener("message", () => message());
   },
+  `bundle-${buildId}.json`,
 );
 
 // The router reads the URL of the page; each view reads the loaded video (#1283).

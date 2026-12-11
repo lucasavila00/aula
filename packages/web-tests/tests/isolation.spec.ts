@@ -139,7 +139,7 @@ test("the load again of the first visit shows no error screen, also when it stop
   page,
 }) => {
   const crashes = await crashScreens(page);
-  // On the first load, the reload of the worker waits until the app fetches bundle.json, and then
+  // On the first load, the reload of the worker waits until the app fetches the site bundle, and then
   // comes at once after the fetch starts: the reload stops it. Firefox and WebKit fail the fetch
   // at once, while the page still shows, and the app gets the error.
   await page.addInitScript(() => {
@@ -171,7 +171,7 @@ test("the load again of the first visit shows no error screen, also when it stop
     const original = window.fetch.bind(window);
     window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
-      if (!url.endsWith("/bundle.json")) return original(input, init);
+      if (!/\/bundle-[0-9a-f]+\.json$/.test(url)) return original(input, init);
       return change.promise.then(() => {
         const answer = original(input, init);
         if (reload === undefined) throw new Error("the page has no listener of controllerchange");

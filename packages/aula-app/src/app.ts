@@ -25,7 +25,7 @@ import type { Voice } from "@beff/aula-core";
 import type { BuildCapability, VoiceChoice } from "@beff/aula-video";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
-import { type Crash, showCrash } from "./crash.ts";
+import { type Crash, showCrash, showStale } from "./crash.ts";
 import { ISOLATION_ERROR } from "./isolation/register.ts";
 import { MARKUP } from "./markup.ts";
 import type { Shell } from "./shell.ts";
@@ -93,8 +93,9 @@ export interface Services {
   /** Stops every worker of the pool: an error stopped the app. */
   stop(): void;
   /** Calls `crash` with each error that went up to the page (its `error` and
-   * `unhandledrejection` events): its message and its place. */
-  onError(crash: (crash: Crash) => void): void;
+   * `unhandledrejection` events): its message and its place. Calls `stale` for a stale site
+   * bundle (#1314), which the page shows with the reload screen, not the error screen. */
+  onError(crash: (crash: Crash) => void, stale: () => void): void;
   /** Loads the page again. */
   reload(): void;
   /** The browser, for the bug report: `navigator.userAgent`. */
@@ -258,6 +259,21 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         later.push(effect.crash);
         reported?.();
         return;
+      case "stale": {
+        // The site bundle is stale (#1314): playback, the builds and the pool stop, and the
+        // reload screen takes the place of the page. A reload fetches a fresh `index.html`,
+        // which names this build's files. The errors of the stopped work show nothing: the
+        // workspace is stale, so they get no effect.
+        player.pause();
+        built.stop();
+        services.stop();
+        showStale(document, {
+          reload: () => {
+            services.reload();
+          },
+        });
+        return;
+      }
       default: {
         // An error went up: playback, the builds and the frame loop stop, and the error screen takes
         // the place of the page. The first error wins.
@@ -291,9 +307,14 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     for (const effect of step.effects) run(effect);
   };
   // The one handler of the page: an error that went up stops the app.
-  services.onError((crash) => {
-    send({ type: "crashed", crash });
-  });
+  services.onError(
+    (crash) => {
+      send({ type: "crashed", crash });
+    },
+    () => {
+      send({ type: "stale" });
+    },
+  );
   // A page that is not cross-origin isolated after its one isolation reload (#1315): the same
   // error screen as each other crash, before the list comes or a video plays. There is no
   // fallback voice.
@@ -319,17 +340,18 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     player.unlock();
   });
   const tick = (): void => {
-    if (state.kind === "crashed") return;
+    if (state.kind !== "open") return;
     services.frame(tick);
     const moment = player.tick();
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  // The header shows the site's title: the title of the page's HTML until `bundle.json` gives it,
-  // and on a page with no `bundle.json`.
+  // The header shows the site's title: the title of the page's HTML until the site bundle gives
+  // it, and on a page with no site bundle.
   page.siteTitle(document.title);
-  /** Lists the videos: from `bundle.json`, so the list shows at once, without waiting for the
-   * engine. When it has diagnostics, the build lists them. */
+  /** Lists the videos: from the site bundle, so the list shows at once, without waiting for the
+   * engine. When it has diagnostics, the build lists them. A stale bundle (#1314) rejects here
+   * and goes up to the page's one handler, which stops the app with the reload screen. */
   async function list(): Promise<void> {
     const listing = await files.files()?.listing();
     if (listing !== null && listing !== undefined) {

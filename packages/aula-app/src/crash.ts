@@ -1,4 +1,5 @@
-// The error screen. An error that no code handles goes up to the one handler of the page (the
+// The error screen, and the stale-bundle screen beside it. An error that no code handles goes up
+// to the one handler of the page (the
 // `error` and `unhandledrejection` events of the window, and the errors of the narrator workers).
 // The handler stops the app and puts this screen in place of the page: the message with its
 // `cause` chain (one `caused by:` line for each cause, #990), the place (`file:line:col`, as the
@@ -76,6 +77,33 @@ export function workerCrash(
 ): { message: string; stack: string } {
   const crash = crashOf(error, frames);
   return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
+}
+
+/** Puts the stale-bundle screen in place of the whole page (#1314): the site bundle did not
+ * decode as the shape this build reads (a copy of another build, from the browser's cache), so
+ * the page's files do not match. Reloading fetches a fresh `index.html`, which names this build's
+ * files. It is not the error screen: there is no error to report. */
+export function showStale(document: Document, actions: { reload(): void }): void {
+  const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string) => {
+    const made = document.createElement(tag);
+    made.className = className;
+    made.textContent = text;
+    return made;
+  };
+  const screen = element("div", "crash stale", "");
+  screen.setAttribute("role", "alert");
+  screen.append(
+    element("h1", "", "This page changed."),
+    element("p", "message", "The files of this page do not match. Reload to get the new page."),
+  );
+  const reload = element("button", "reload", "Reload");
+  reload.addEventListener("click", () => {
+    actions.reload();
+  });
+  const buttons = element("div", "buttons", "");
+  buttons.append(reload);
+  screen.append(buttons);
+  document.body.replaceChildren(screen);
 }
 
 /** What the buttons of the error screen do. */

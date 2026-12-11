@@ -78,6 +78,18 @@ describe("the rules, for each state and each event", () => {
     }
   });
 
+  // A stale site bundle (#1314): the reload screen, not the error screen, and the errors of the
+  // stopped work after it (a closed pool) change nothing.
+  test("a stale bundle stops the app with the stale screen, and no later event changes it", () => {
+    for (const state of opens()) {
+      expect(next(state, { type: "stale" })).toEqual({ state: { kind: "stale" }, effects: [{ kind: "stale" }] });
+    }
+    const stale: Workspace = { kind: "stale" };
+    for (const event of [...EVENTS, { type: "stale" } as WorkspaceEvent]) {
+      expect(next(stale, event)).toEqual({ state: stale, effects: [] });
+    }
+  });
+
   test("a change of the module's files keeps the state: the build makes its chapters again", () => {
     for (const state of opens()) {
       expect(next(state, { type: "module changed" })).toEqual({ state, effects: [{ kind: "refresh" }] });
@@ -208,7 +220,7 @@ describe("the URL and the title", () => {
     expect(next(moved.state, listed(TWO)).state).toMatchObject({ chosen: { kind: "chosen", name: "a" }, url: "a" });
   });
 
-  test("with no site title (no bundle.json), the page keeps its title", () => {
+  test("with no site title (no site bundle), the page keeps its title", () => {
     const state = run(start("b"), listed(TWO, null));
     expect(title(state)).toBeNull();
     expect(effects(state, { type: "chose", name: "a" })).toEqual([

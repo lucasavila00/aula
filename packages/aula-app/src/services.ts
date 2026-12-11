@@ -20,6 +20,7 @@ import type { RunOptions } from "@beff/aula-video/pool";
 import { runApp, type Services } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack, plainFrames } from "./crash.ts";
+import { StaleBundleError } from "./site-bundle.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
 import { ISOLATION_FAIL_MARK, RELOAD_MARK } from "./isolation/register.ts";
@@ -315,9 +316,11 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     stop: () => {
       void pool.close();
     },
-    onError: (crash) => {
+    onError: (crash, stale) => {
       // A page that aula loads again (RELOAD_MARK) stops its work, and that work fails: those
-      // errors are not crashes (#1149). Each other error is.
+      // errors are not crashes (#1149). Each other error is. A stale site bundle (#1314) is
+      // neither: it goes to the reload screen, and no error of the stopped work follows it to
+      // the error screen.
       const reloading = (): boolean => platform.document.documentElement.hasAttribute(RELOAD_MARK);
       platform.addEventListener("error", (event) => {
         if (reloading()) return;
@@ -326,11 +329,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
           event.error instanceof Error
             ? event.error
             : new ForeignError(event.message, placeStack(event.filename, event.lineno, event.colno));
-        crash(crashOf(error, plainFrames));
+        if (error instanceof StaleBundleError) stale();
+        else crash(crashOf(error, plainFrames));
       });
       platform.addEventListener("unhandledrejection", (event) => {
         if (reloading()) return;
-        crash(crashOf(event.reason, plainFrames));
+        if (event.reason instanceof StaleBundleError) stale();
+        else crash(crashOf(event.reason, plainFrames));
       });
     },
     reload: () => {
