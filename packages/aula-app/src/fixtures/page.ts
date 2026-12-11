@@ -77,6 +77,8 @@ export interface TestPage {
   /** The chapters whose slides the slides page asked for, as `<video>/<chapter>`, and the
    * slide frames it painted, in order. */
   slid: { asked: string[]; shown: Extract<ToSlide, { kind: "show" }>[] };
+  /** Lets a chapter whose slides a test holds (`heldChapters` of `openPage`) answer. */
+  releaseSlides(chapter: number): void;
 }
 
 /** The site root of the tests. */
@@ -89,6 +91,7 @@ export async function openPage(
   path: string,
   loaded: Record<string, LoadedText> = {},
   given?: Outside,
+  heldChapters: number[] = [],
 ): Promise<TestPage> {
   document.body.innerHTML = MARKUP;
   const page = new Page(document, given ?? outside);
@@ -117,19 +120,28 @@ export async function openPage(
     drop: () => undefined,
   });
   const slid: TestPage["slid"] = { asked: [], shown: [] };
+  /** The gates of the chapters a test holds: their slides answer only at `releaseSlides`. */
+  const gates = new Map<number, { promise: Promise<void>; release: () => void }>(
+    heldChapters.map((chapter) => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      return [chapter, { promise, release: resolve }];
+    }),
+  );
   const slides = videoSlides({
-    ask: (name, chapter) => {
+    ask: async (name, chapter, key) => {
       slid.asked.push(`${name}/${String(chapter)}`);
+      const gate = gates.get(chapter);
+      if (gate) await gate.promise;
       const paragraphs = loaded[name]?.paragraphs[chapter] ?? [];
-      return Promise.resolve({
-        scene: new Uint8Array(new ArrayBuffer(0)),
+      return {
+        key,
         cardFrame: 0,
         frames: paragraphs.map((_, p) => p),
         windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
         alts: paragraphs.map((_, p) => `notes of ${String(chapter)}.${String(p)}`),
         embeds: paragraphs.map(() => false),
-        texts: paragraphs.map(() => null),
-      });
+        textKeys: paragraphs.map(() => null),
+      };
     },
     paint: (message) => {
       if (message.kind === "show") slid.shown.push(message);
@@ -146,7 +158,15 @@ export async function openPage(
     buildTag: { tag: "test-tag", commit: "" },
   });
   const root = flushSync(() => mountPages(document, shell, router));
-  return { page, router, root, settled: () => settled.count, stilled, slid };
+  return {
+    page,
+    router,
+    root,
+    settled: () => settled.count,
+    stilled,
+    slid,
+    releaseSlides: (chapter) => gates.get(chapter)?.release(),
+  };
 }
 
 /** Runs `change` (a call of the island, or an event of the viewer), and shows its result in the

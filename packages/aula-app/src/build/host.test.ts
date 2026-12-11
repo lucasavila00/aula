@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
@@ -45,6 +47,7 @@ describe("buildHost", () => {
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
+      sendSlides: () => undefined,
       now: () => 0,
     });
 
@@ -77,6 +80,7 @@ describe("buildHost", () => {
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
+      sendSlides: () => undefined,
       now: () => 0,
     });
 
@@ -113,6 +117,7 @@ describe("buildHost", () => {
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
+      sendSlides: () => undefined,
       now: () => 0,
     });
 
@@ -159,6 +164,7 @@ describe("buildHost", () => {
       narrator: narrator.port1,
       voices: { picked: voice },
       workers: { aulaVoice: 3, phonon: 2 },
+      sendSlides: () => undefined,
       now: () => 0,
     });
     send({ kind: "watch", watch: 1, name: "demo" });
@@ -218,6 +224,7 @@ describe("buildHost", () => {
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
+      sendSlides: () => undefined,
       now: () => 0,
     });
     send({ kind: "stills", id: 1, name: "demo", chapter: 0 });
@@ -234,5 +241,65 @@ describe("buildHost", () => {
     expect(first).toBeLessThan(second);
     expect(second).toBe(frames - 1);
     expect(stilled.get(2)?.stills).toBeNull();
+  });
+
+  test("the slides of a chapter (#1324): its scene and text scenes go straight to the render worker under the page's key, and the page gets only what it shows", async () => {
+    const chapter = AulaChapter({
+      id: "dots",
+      heading: say`Dots`,
+      metaphor: "dots",
+      camera: "off",
+      rows: () => [paragraph(), say`A dot appears.`, paragraph(), say`It stays.`],
+    });
+    const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
+    const sent: import("../render/protocol.ts").SlideChapterBytes[] = [];
+    const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
+    const send = buildHost({
+      post: (message) => {
+        if (message.kind === "files") {
+          const answer: FilesAnswer =
+            message.question.kind === "bundle"
+              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+              : { kind: "bytes", bytes: null };
+          const reply: ToBuild = { kind: "files", id: message.id, answer };
+          queueMicrotask(() => {
+            send(reply);
+          });
+        }
+        if (message.kind === "slided") slided.resolve(message);
+      },
+      sendSlides: (message) => {
+        sent.push(message);
+      },
+      modules: { load: () => Promise.resolve({ url: "blob:prebuilt", exports: { default: project } }) },
+      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      narrator: new MessageChannel().port1,
+      voices: { picked: null, runnable: ["aula/aula"] },
+      workers: { aulaVoice: 1, phonon: 1 },
+      now: () => 0,
+    });
+
+    send({ kind: "slides", id: 1, name: "demo", chapter: 1, key: "key-1" });
+    const message = await slided.promise;
+    // The bytes went to the render worker, under the page's key, before the page was told.
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.key).toBe("key-1");
+    expect(sent[0]?.scene.byteLength).toBeGreaterThan(0);
+    expect(sent[0]?.texts.map((text) => text.textKey)).toEqual(["key-1#0", "key-1#1"]);
+    // The page got only what it shows: no scene, no text bytes.
+    expect(message.slides).not.toBeNull();
+    expect(message.slides?.key).toBe("key-1");
+    expect(message.slides?.textKeys).toEqual(["key-1#0", "key-1#1"]);
+    expect(message.slides?.frames).toHaveLength(2);
+    expect("scene" in (message.slides ?? {})).toBe(false);
+    expect("texts" in (message.slides ?? {})).toBe(false);
+  });
+
+  test("the slides page copies no scene bytes and posts no chapter scene (#1324)", () => {
+    const source = readFileSync(new URL("../pages/slides.tsx", import.meta.url), "utf8");
+    expect(source).not.toContain(".slice()");
+    expect(source).not.toContain("scene:");
+    expect(source).not.toContain("data.texts");
   });
 });

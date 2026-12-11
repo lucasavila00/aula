@@ -45,7 +45,6 @@ import { plainFrames } from "../crash.ts";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
-  type ChapterSlides,
   type ChapterStills,
   type FilesAnswer,
   type FilesQuestion,
@@ -53,11 +52,28 @@ import {
   shown,
   type ToBuild,
 } from "./protocol.ts";
+import type { SlideChapterBytes } from "../render/protocol.ts";
+
+/** A chapter's slides as the build worker draws them (#1262), in this worker only: its scene
+ * and its paragraphs' text scenes go straight to the render worker (`sendSlides`, #1324); the
+ * page gets only the metadata (`ChapterSlidesMeta` of protocol.ts). */
+interface DrawnSlides {
+  scene: Uint8Array<ArrayBuffer>;
+  cardFrame: number;
+  frames: number[];
+  windows: [number, number][];
+  alts: string[];
+  embeds: boolean[];
+  texts: (Uint8Array<ArrayBuffer> | null)[];
+}
 
 /** What the build task (build-task.ts) gives. */
 export interface BuildHostEnv {
   /** Posts a message to the page. */
   post(message: FromBuild, transfer: Transferable[]): void;
+  /** Sends a chapter's slides straight to the render worker (#1324), over the port between
+   * the two workers, with the scene and text buffers transferred. */
+  sendSlides(message: SlideChapterBytes, transfer: Transferable[]): void;
   /** Loads the bundles as modules. */
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
@@ -204,7 +220,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
    * the last load: like the stills, and for each paragraph its window, whether it has an
    * `embed`, and its text scene (the engine shapes its words, centred for the band). The title card
    * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
-  const slides = async (name: string, chapter: number): Promise<ChapterSlides | null> => {
+  const slides = async (name: string, chapter: number): Promise<DrawnSlides | null> => {
     const loaded = await (last ?? projects());
     if (loaded._tag === "Left") return null;
     const project = loaded.right.find((one) => one.id === name);
@@ -341,11 +357,37 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       case "slides":
         void slides(message.name, message.chapter).then((found) => {
-          const transfer: Transferable[] =
-            found === null
-              ? []
-              : [found.scene.buffer, ...found.texts.flatMap((text) => (text === null ? [] : [text.buffer]))];
-          env.post({ kind: "slided", id: message.id, slides: found }, transfer);
+          if (found === null) {
+            env.post({ kind: "slided", id: message.id, slides: null }, []);
+            return;
+          }
+          // The bytes go straight to the render worker first (#1324), under the page's key;
+          // the page then gets only what it shows. Each paragraph's text scene is named from
+          // the chapter key and its place, the same name in both messages.
+          const textKey = (paragraph: number): string => `${message.key}#${String(paragraph)}`;
+          const texts = found.texts.flatMap((text, paragraph) =>
+            text === null ? [] : [{ textKey: textKey(paragraph), text }],
+          );
+          env.sendSlides({ kind: "chapter", key: message.key, scene: found.scene, texts }, [
+            found.scene.buffer,
+            ...texts.map((text) => text.text.buffer),
+          ]);
+          env.post(
+            {
+              kind: "slided",
+              id: message.id,
+              slides: {
+                key: message.key,
+                cardFrame: found.cardFrame,
+                frames: found.frames,
+                windows: found.windows,
+                alts: found.alts,
+                embeds: found.embeds,
+                textKeys: found.texts.map((text, paragraph) => (text === null ? null : textKey(paragraph))),
+              },
+            },
+            [],
+          );
         });
         return;
       case "files": {

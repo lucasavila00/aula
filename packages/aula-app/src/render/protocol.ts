@@ -25,22 +25,35 @@ export type ToRender =
 
 /** A message from the page to the slide task (render-task.ts, #1262): the same sampler and
  * painter as the player, on the slides page's own canvas, one slide at a time. `show` paints
- * frame `frame` of the picture scene `key` (its bytes ride along when the chapter changes,
- * null when it is the one loaded), with the chrome when `chrome` (a chapter slide), and the
- * text scene `textKey` over it when it has one (its bytes ride along when it changes). */
+ * frame `frame` of the picture scene `key`, with the chrome when `chrome` (a chapter slide),
+ * and the text scene `textKey` over it when it has one. The page sends no chapter bytes: the
+ * scene and the text scenes arrive in the render worker from the build worker, under the same
+ * keys (`SlideChapterBytes`, #1324), and a `show` for a chapter whose bytes have not arrived
+ * yet waits for them in the worker. */
 export type ToSlide =
   | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
   | { kind: "size"; width: number; height: number }
   | {
       kind: "show";
       key: string;
-      scene: Uint8Array<ArrayBuffer> | null;
       frame: number;
       camera: number;
       chrome: boolean;
       textKey: string | null;
-      text: Uint8Array<ArrayBuffer> | null;
-    };
+    }
+  /** The files changed: the kept chapter bytes go, and the next chapter loads afresh. */
+  | { kind: "forget" };
+
+/** A chapter's bytes from the build worker straight to the render worker (#1324), over the
+ * `MessagePort` between the two (installed by the slide port task of render-task.ts): its
+ * picture scene under `key`, with their `ArrayBuffer`s transferred, and each paragraph's text
+ * scene under its `textKey`. The page never holds them. */
+export interface SlideChapterBytes {
+  kind: "chapter";
+  key: string;
+  scene: Uint8Array<ArrayBuffer>;
+  texts: { textKey: string; text: Uint8Array<ArrayBuffer> }[];
+}
 
 /** A texture that the worker made for the scene `id` of chapter `index`: `made` textures of that
  * scene in all, the ones it made again too (the web tests read the number). */

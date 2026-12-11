@@ -24,18 +24,20 @@ const VIDEOS: Video[] = [
   { id: "rates", title: "Rates", sections: [], views: ["video"] },
 ];
 
-/** The page at `path` with intro chosen and loaded, as the build gives it. */
-async function loaded(path: string): Promise<TestPage> {
-  const page = await openPage(path, { intro: LOADED });
+/** The page at `path` with intro chosen and loaded, as the build gives it. `held` chapters'
+ * slides answer only at `releaseSlides` (the slow chapter of #1324, held deterministically:
+ * no sleep decides when its build ends). */
+async function loaded(path: string, held: number[] = [], text: LoadedText = LOADED): Promise<TestPage> {
+  const page = await openPage(path, { intro: text }, undefined, held);
   shown(() => {
     page.page.siteTitle("Course");
     page.page.videos(VIDEOS);
     page.page.pick("intro");
     page.page.chapters(
-      LOADED.titles.map((title, at) => ({ title, start: at })),
-      LOADED.titles.length,
+      text.titles.map((title, at) => ({ title, start: at })),
+      text.titles.length,
     );
-    page.page.paragraphs(LOADED.paragraphs);
+    page.page.paragraphs(text.paragraphs);
   });
   return page;
 }
@@ -76,8 +78,9 @@ test("a cold link to a paragraph slide lands settled on it, with its text as the
   expect(section().textContent).not.toContain("Play this paragraph in the video");
   expect(section().textContent).not.toContain("Play this chapter in the video");
   expect(section().querySelector("a.play-paragraph")).toBeNull();
-  // One chapter asked for, and its paragraph's frame painted without the chrome.
-  expect(open.slid.asked).toEqual(["intro/1"]);
+  // Its chapter asked for, and the chapters before and after it asked for ahead of time
+  // when it settled (#1324); its paragraph's frame painted without the chrome.
+  expect(open.slid.asked).toEqual(["intro/1", "intro/0", "intro/2"]);
   const shownNow = open.slid.shown.at(-1);
   expect(shownNow?.chrome).toBe(false);
   expect(shownNow?.frame).toBe(1);
@@ -216,4 +219,128 @@ test("a chapter slide is its card frame with the chrome, and the Chapters list l
     ["1.A dot appears", "/site/intro/slides/#c1", null],
     ["2.Two dots", "/site/intro/slides/#c2", "page"],
   ]);
+});
+
+/** The text of the loading indicator in the slides frame ("" when it shows nothing). */
+const busyText = (): string => document.querySelector(".slides-frame .busy")?.textContent ?? "";
+
+/** The slide of the current progress dot. */
+const currentDot = (): string | null =>
+  document.querySelector(".slide-dot[data-state='current']")?.getAttribute("data-slide") ?? null;
+
+/** Clicks Next, in the same flush the viewer would see. */
+const clickNext = (): void => {
+  shown(() => {
+    section().querySelector<HTMLButtonElement>(".next-slide")?.click();
+  });
+};
+
+test("the target moves at the click (#1324): into a held chapter the dot and data-slide change at once, before the paint settles", async () => {
+  open = await loaded("intro/slides/#c1p2", [2]);
+  await settled("c1p2");
+  // Chapter 2 was asked for ahead when c1p2 settled, and its build is held by the test.
+  expect(open.slid.asked).toContain("intro/2");
+  clickNext();
+  // In the same frame as the click, while nothing has painted yet: the target is c2.
+  expect(section().getAttribute("data-slide")).toBe("c2");
+  expect(currentDot()).toBe("c2");
+  expect(section().getAttribute("data-settled")).toBe("c1p2");
+  open.releaseSlides(2);
+  await settled("c2");
+  expect(currentDot()).toBe("c2");
+});
+
+test("the target moves at the click (#1324): two Next clicks from the last slide of a chapter land exactly two slides ahead, however slow the chapter", async () => {
+  open = await loaded("intro/slides/#c1p2", [2]);
+  await settled("c1p2");
+  clickNext();
+  expect(section().getAttribute("data-slide")).toBe("c2");
+  // A second click during the paint steps from the target, exactly one more slide.
+  clickNext();
+  expect(section().getAttribute("data-slide")).toBe("c2p1");
+  expect(currentDot()).toBe("c2p1");
+  expect(section().getAttribute("data-settled")).toBe("c1p2");
+  open.releaseSlides(2);
+  await settled("c2p1");
+  expect(section().getAttribute("data-slide")).toBe("c2p1");
+  expect(currentDot()).toBe("c2p1");
+});
+
+test("the keys step from the target, not the painted slide (#1324)", async () => {
+  open = await loaded("intro/slides/#c1p2", [2]);
+  await settled("c1p2");
+  pressKey("ArrowRight");
+  expect(section().getAttribute("data-slide")).toBe("c2");
+  pressKey("ArrowRight");
+  expect(section().getAttribute("data-slide")).toBe("c2p1");
+  expect(section().getAttribute("data-settled")).toBe("c1p2");
+  open.releaseSlides(2);
+  await settled("c2p1");
+});
+
+test("a slow chapter shows the player's loading ring text after its delay, until the slide paints (#1324)", async () => {
+  open = await loaded("intro/slides/#c1p2", [2]);
+  await settled("c1p2");
+  const frame = section().querySelector(".slides-frame");
+  expect(frame?.getAttribute("aria-busy")).toBeNull();
+  clickNext();
+  // Busy from the click, but the ring and its text wait for the player's delay: the text
+  // is still empty in the click's own frame, and the chapter cannot paint while held.
+  expect(busyText()).toBe("");
+  expect(frame?.getAttribute("aria-busy")).toBe("true");
+  await vi.waitFor(() => {
+    expect(busyText()).toBe("Drawing chapter 2…");
+  });
+  // The player's indicator markup: the `.busy` status line (its ring is the `.busy::before`
+  // of app.css, the player's ring, checked in the web tests where the CSS loads).
+  const busy = section().querySelector(".slides-frame .busy");
+  expect(busy?.getAttribute("role")).toBe("status");
+  expect(section().getAttribute("data-settled")).toBe("c1p2");
+  open.releaseSlides(2);
+  await settled("c2");
+  expect(busyText()).toBe("");
+  expect(frame?.getAttribute("aria-busy")).toBeNull();
+});
+
+test("a fast chapter shows no indicator flash (#1324)", async () => {
+  open = await loaded("intro/slides/#c0");
+  await settled("c0");
+  const seen: string[] = [];
+  const busy = section().querySelector(".slides-frame .busy");
+  const observer = new MutationObserver(() => {
+    seen.push(busy?.textContent ?? "");
+  });
+  if (busy) observer.observe(busy, { characterData: true, childList: true, subtree: true });
+  clickNext();
+  expect(busyText()).toBe("");
+  await settled("c1");
+  observer.disconnect();
+  expect(seen.every((text) => !text.startsWith("Drawing"))).toBe(true);
+  expect(busyText()).toBe("");
+});
+
+test("a step from chapter 2 to chapter 3 after chapter 2 settled shows no indicator: chapter 3 was asked for ahead (#1324)", async () => {
+  const four: LoadedText = {
+    titles: ["Intro", "One", "Two", "Three"],
+    paragraphs: [[], ["One."], ["Two."], ["Three."]],
+  };
+  open = await loaded("intro/slides/#c2", [], four);
+  await settled("c2");
+  // Settling chapter 2 asked for chapter 3 (and chapter 1) ahead of time.
+  expect(open.slid.asked).toContain("intro/3");
+  const seen: string[] = [];
+  const busy = section().querySelector(".slides-frame .busy");
+  const observer = new MutationObserver(() => {
+    seen.push(busy?.textContent ?? "");
+  });
+  if (busy) observer.observe(busy, { characterData: true, childList: true, subtree: true });
+  clickNext();
+  await settled("c2p1");
+  clickNext();
+  expect(section().getAttribute("data-slide")).toBe("c3");
+  await settled("c3");
+  observer.disconnect();
+  expect(seen.every((text) => text !== "Drawing chapter 3…")).toBe(true);
+  expect(busyText()).toBe("");
+  expect(currentDot()).toBe("c3");
 });

@@ -108,6 +108,7 @@ const phononWorkers = (cpus: number): number => Math.max(1, Math.min(PHONON_WORK
 const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
 const SLIDE = browserTask("render", "slide");
+const SLIDE_PORT = browserTask("render", "slidePort");
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -125,6 +126,11 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   const hosts = pageHosts(platform.document);
   /** The weight file of the narrator, once the page has its download. */
   const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
+  /** The render worker's end of the port between the build and render workers (#1324), until
+   * the slide port task takes it: the build worker's end goes with `open`. The page holds the
+   * port one moment, between making the channel and giving each end away, and carries no
+   * chapter bytes itself. */
+  let slidePortToRender: MessagePort | null = null;
   const store = { caches: platform.caches, subtle: platform.crypto.subtle };
   /** Bytes for the workers: shared on an isolated page, else copied to each worker that asks. */
   const share = (bytes: Uint8Array<ArrayBuffer>): ArrayBuffer | SharedArrayBuffer => {
@@ -196,6 +202,16 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       console.warn(`aula: ${line}`);
     },
   });
+  /** Gives the render worker its end of the build-to-render port (#1324), one time: the
+   * `slidePort` task installs its listener on the render affinity worker, the same worker
+   * every slide task runs on, and messages the build worker sent before then wait in the
+   * port itself. */
+  const installSlidePort = (): void => {
+    const port = slidePortToRender;
+    if (port === null) return;
+    slidePortToRender = null;
+    void pool.run(SLIDE_PORT, { port }, { affinity: "render" });
+  };
   const services: Services = {
     document: platform.document,
     // The early isolation script marked the root element when the page will not be isolated and
@@ -214,11 +230,17 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     wake: screenWake(platform),
     build: (narrator, voices) => {
       const channel = new MessageChannel();
+      // The slides' port between the build and render workers (#1324): one end goes to the
+      // build worker with `open`, the other to the render worker on the first slide task
+      // (`installSlidePort`); the page sends neither end any chapter bytes.
+      const slidesChannel = new MessageChannel();
+      slidePortToRender = slidesChannel.port2;
       // The build lives in its worker: the task only starts it. An error goes up.
       void pool.run(
         OPEN_BUILD,
         {
           port: channel.port1,
+          slidePort: slidesChannel.port1,
           narrator,
           folder: new URL("./", worker).href,
           music: hosts.music,
@@ -232,8 +254,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
     // The stills of an article (#1265): on the worker of the render task, with its sampler.
     paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
-    // A slide frame, live (#1262): on the same worker, with the same sampler module.
-    slidePaint: (message) => pool.run(SLIDE, message, { affinity: "render" }),
+    // A slide frame, live (#1262): on the same worker, with the same sampler module. The
+    // first slide task also gives that worker its end of the build-to-render port (#1324),
+    // queued before this task on the same affinity worker.
+    slidePaint: (message) => {
+      installSlidePort();
+      return pool.run(SLIDE, message, { affinity: "render" });
+    },
     blobUrl: async (blob) => {
       const url = platform.URL.createObjectURL(blob);
       const image = platform.document.createElement("img");

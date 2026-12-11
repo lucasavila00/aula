@@ -452,3 +452,133 @@ test("the slides controls are one row under the frame at the wide, medium and ph
     expect(colours["c1"]?.width ?? 0).toBeGreaterThan(colours["c0"]?.width ?? 0);
   }
 });
+
+test("the slides target moves at the click (#1324): the dot changes in the click's own frame, and two clicks land exactly two slides ahead", async ({
+  page,
+}) => {
+  await page.goto("start-here/slides/#c0");
+  await settled(page, "c0");
+  // Each click's target is read in the next frame after the click — the frame in which the
+  // viewer sees the new dot — whether or not the chapter has painted by then (the paint
+  // itself is checked by `settled` below): the target moved at the click, from the target
+  // ref, so the second click lands exactly one more slide ahead.
+  const seen = await page.evaluate(async () => {
+    const section = document.querySelector("section.slides");
+    const next = section?.querySelector<HTMLButtonElement>(".next-slide");
+    if (!section || !next) return { first: "", second: "" };
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    next.click();
+    await frame();
+    const first = section.getAttribute("data-slide") ?? "";
+    next.click();
+    await frame();
+    const second = section.getAttribute("data-slide") ?? "";
+    return { first, second };
+  });
+  expect(seen.first).toBe("c1");
+  expect(seen.second).toBe("c1p1");
+  await settled(page, "c1p1");
+  await expect(slides(page).locator(".slide-dot[data-state='current']")).toHaveAttribute("data-slide", "c1p1");
+  // One click from the title slide lands exactly one slide ahead.
+  await slides(page).locator(".slide-dot[data-slide='c0']").click();
+  await settled(page, "c0");
+  const one = await page.evaluate(async () => {
+    const section = document.querySelector("section.slides");
+    section?.querySelector<HTMLButtonElement>(".next-slide")?.click();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    return section?.getAttribute("data-slide") ?? "";
+  });
+  expect(one).toBe("c1");
+  await settled(page, "c1");
+  await expect(slides(page).locator(".slide-dot[data-state='current']")).toHaveAttribute("data-slide", "c1");
+});
+
+test("stepping into a chapter whose bytes are in the render worker shows no loading indicator (#1324)", async ({
+  page,
+}) => {
+  await page.goto("start-here/slides/#c0");
+  await settled(page, "c0");
+  // Settling the title slide asked for chapter 1 ahead of time (that ask is checked in
+  // slides.dom.test.ts, where the chapter's build is held or fast at the test's word; here
+  // the real chapter's build takes as long as it takes, so the step into it and back puts
+  // its bytes in the render worker first). Record every text the indicator shows from the
+  // next step on, in the busy element's own dataset.
+  await slides(page).getByRole("button", { name: "Next slide" }).click();
+  await settled(page, "c1");
+  await slides(page).getByRole("button", { name: "Previous slide" }).click();
+  await settled(page, "c0");
+  await page.evaluate(() => {
+    const busy = document.querySelector<HTMLElement>(".slides-frame .busy");
+    if (!busy) return;
+    new MutationObserver(() => {
+      busy.dataset["seen"] = `${busy.dataset["seen"] ?? ""}|${busy.textContent ?? ""}`;
+    }).observe(busy, { characterData: true, childList: true, subtree: true });
+  });
+  await slides(page).getByRole("button", { name: "Next slide" }).click();
+  await settled(page, "c1");
+  const seen = await page.evaluate(
+    () => document.querySelector<HTMLElement>(".slides-frame .busy")?.dataset["seen"] ?? "",
+  );
+  expect(seen.split("|")).not.toContain("Drawing chapter 1…");
+  await expect(slides(page).locator(".slides-frame .busy")).toBeHidden();
+  await expect(slides(page).locator(".slides-frame")).not.toHaveAttribute("aria-busy", "true");
+});
+
+test("walking across a chapter boundary records no main-thread longtask over 50 ms (#1324)", async ({ page }) => {
+  // Every longtask of the page, with its start, from before the first script: the walk
+  // below is then measured from its own start, not from the load. A browser with no
+  // longtask entries (Firefox, WebKit) records "unsupported" and the check passes by
+  // measuring nothing; Chromium measures the walk.
+  await page.addInitScript(() => {
+    const entries: { start: number; duration: number }[] = [];
+    // A browser that never records one (Firefox, WebKit) leaves this empty list.
+    sessionStorage.setItem("aula-longtasks", "[]");
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) entries.push({ start: entry.startTime, duration: entry.duration });
+        sessionStorage.setItem("aula-longtasks", JSON.stringify(entries));
+      }).observe({ type: "longtask", buffered: true });
+      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a browser with no longtask entries records "unsupported": the check then measures nothing there
+    } catch {
+      sessionStorage.setItem("aula-longtasks", "unsupported");
+    }
+  });
+  await page.goto("start-here/slides/#c0");
+  await settled(page, "c0");
+  const walkStart = await page.evaluate(() => {
+    const now = window.performance.now();
+    sessionStorage.setItem("aula-walk-start", String(now));
+    return now;
+  });
+  // Across the boundary and back, by the buttons and the keys.
+  await slides(page).getByRole("button", { name: "Next slide" }).click();
+  await settled(page, "c1");
+  await slides(page).getByRole("button", { name: "Next slide" }).click();
+  await settled(page, "c1p1");
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  });
+  await page.keyboard.press("Home");
+  await settled(page, "c0");
+  await page.keyboard.press("End");
+  await settled(page, "c1p1");
+  const result = await page.evaluate(() => ({
+    start: Number(sessionStorage.getItem("aula-walk-start") ?? "0"),
+    entries: sessionStorage.getItem("aula-longtasks") ?? "",
+  }));
+  expect(result.start).toBe(walkStart);
+  if (result.entries !== "unsupported") {
+    const parsed: unknown = JSON.parse(result.entries);
+    const entries = (Array.isArray(parsed) ? parsed : []).flatMap((one) => {
+      if (typeof one !== "object" || one === null) return [];
+      const start = Reflect.get(one, "start");
+      const duration = Reflect.get(one, "duration");
+      return typeof start === "number" && typeof duration === "number" ? [{ start, duration }] : [];
+    });
+    const walked = entries.filter((entry) => entry.start >= result.start);
+    const longest = walked.reduce((max, entry) => Math.max(max, entry.duration), 0);
+    expect(longest).toBeLessThanOrEqual(50);
+  }
+});

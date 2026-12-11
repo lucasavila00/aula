@@ -14,7 +14,7 @@ import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { FilesLike } from "../capabilities.ts";
 import type {
-  ChapterSlides,
+  ChapterSlidesMeta,
   ChapterStills,
   FilesAnswer,
   FilesQuestion,
@@ -51,9 +51,11 @@ export interface BuildClient {
   /** The stills of chapter `chapter` (0: the first after the title card) of the video `name`, for
    * its article (#1265). */
   stills(name: string, chapter: number): Promise<ChapterStills | null>;
-  /** The slides of timeline chapter `chapter` (0: the title card) of the video `name`, for
-   * its slides page (#1262). */
-  slides(name: string, chapter: number): Promise<ChapterSlides | null>;
+  /** What the page shows of the slides of timeline chapter `chapter` (0: the title card) of
+   * the video `name`, for its slides page (#1262), under `key` in the render worker: the
+   * chapter's scene and text scenes go from the build worker to the render worker direct
+   * (#1324), and only this metadata comes back to the page. */
+  slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -81,7 +83,7 @@ export function buildClient(
   const stilled = new Map<number, (stills: ChapterStills | null) => void>();
   /** The requests of slides that wait for their answer, by their id. */
   let sliding = 0;
-  const slided = new Map<number, (slides: ChapterSlides | null) => void>();
+  const slided = new Map<number, (slides: ChapterSlidesMeta | null) => void>();
 
   const snapshot = (tree: number): FilesLike | null => {
     if (!trees.has(tree)) {
@@ -200,11 +202,11 @@ export function buildClient(
       post({ kind: "stills", id, name, chapter });
       return promise;
     },
-    slides: (name, chapter) => {
+    slides: (name, chapter, key) => {
       const id = sliding++;
-      const { promise, resolve } = Promise.withResolvers<ChapterSlides | null>();
+      const { promise, resolve } = Promise.withResolvers<ChapterSlidesMeta | null>();
       slided.set(id, resolve);
-      post({ kind: "slides", id, name, chapter });
+      post({ kind: "slides", id, name, chapter, key });
       return promise;
     },
     stop: () => {

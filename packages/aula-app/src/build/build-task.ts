@@ -28,6 +28,9 @@ const modules: ModulesLike = {
 export interface BuildStart {
   /** The port to the page: the messages of build/protocol.ts. */
   port: MessagePort;
+  /** The port to the render worker (#1324): a chapter's slides go straight there, over it,
+   * with their buffers transferred; the page carries no chapter bytes. */
+  slidePort: MessagePort;
   /** The port to the page's narrator (narrator/port.ts). */
   narrator: MessagePort;
   /** The player's setting of the voice, and the voices that the page can run. */
@@ -51,6 +54,9 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
   const host = buildHost({
     post: (message: FromBuild, transfer: Transferable[]) => {
       port.postMessage(message, transfer);
+    },
+    sendSlides: (message, transfer) => {
+      start.slidePort.postMessage(message, transfer);
     },
     modules,
     // The packages that the page provides: the workspace's bundles import them by these URLs, so

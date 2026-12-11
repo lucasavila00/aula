@@ -244,6 +244,9 @@
   /* The slides (#1262): the canvas box is 16:9, full width; in the wide layout it is no
    * higher than the viewport less its controls, centred in the player's column. */
   .slides-frame {
+    /* Positioned for the loading indicator over the slide (#1324): the same `.waits` box
+     * and `.busy` ring as the player's stage, centred in the frame. */
+    position: relative;
     aspect-ratio: 16 / 9;
     width: 100%;
   }
@@ -561,7 +564,8 @@
    * of the picture, with the "Cancel" of the load of a voice under it. It is empty, and hidden,
    * when nothing loads. The ring is the one of the loading splash. An error has no ring. The
    * selector is stronger than ".stage > div", whose "inset: 0" puts the box off the stage. */
-  .stage > .waits {
+  .stage > .waits,
+  .slides-frame > .waits {
     position: absolute;
     inset: auto;
     top: 50%;
