@@ -161,6 +161,15 @@ impl Reader<'_> {
         }
     }
 
+    fn hex4(&mut self) -> Result<u32, String> {
+        let hex = self.text.get(self.at..self.at + 4).ok_or("the text ends inside a string")?;
+        let code =
+            u32::from_str_radix(core::str::from_utf8(hex).map_err(|_| "bad \\u escape")?, 16)
+                .map_err(|_| "bad \\u escape")?;
+        self.at += 4;
+        Ok(code)
+    }
+
     fn string(&mut self) -> Result<String, String> {
         self.expect(b'"')?;
         let mut out = Vec::new();
@@ -180,17 +189,25 @@ impl Reader<'_> {
                         b'b' => out.push(8),
                         b'f' => out.push(12),
                         b'u' => {
-                            let hex = self
-                                .text
-                                .get(self.at..self.at + 4)
-                                .ok_or("the text ends inside a string")?;
-                            let code = u32::from_str_radix(
-                                core::str::from_utf8(hex).map_err(|_| "bad \\u escape")?,
-                                16,
-                            )
-                            .map_err(|_| "bad \\u escape")?;
-                            self.at += 4;
-                            let c = char::from_u32(code).unwrap_or('\u{fffd}');
+                            let code = self.hex4()?;
+                            let c = if (0xD800..0xDC00).contains(&code) {
+                                if self.text.get(self.at) != Some(&b'\\')
+                                    || self.text.get(self.at + 1) != Some(&b'u')
+                                {
+                                    return Err("bad \\u escape".into());
+                                }
+                                self.at += 2;
+                                let low = self.hex4().map_err(|_| "bad \\u escape")?;
+                                if !(0xDC00..0xE000).contains(&low) {
+                                    return Err("bad \\u escape".into());
+                                }
+                                let pair = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                                char::from_u32(pair).ok_or("bad \\u escape")?
+                            } else if (0xDC00..0xE000).contains(&code) {
+                                return Err("bad \\u escape".into());
+                            } else {
+                                char::from_u32(code).ok_or("bad \\u escape")?
+                            };
                             out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
                         }
                         _ => return Err(format!("bad escape at byte {}", self.at)),
@@ -273,6 +290,32 @@ mod tests {
         ] {
             assert_eq!(parse(text.as_bytes()).unwrap().as_count(), count, "{text}");
         }
+    }
+
+    #[test]
+    fn rejects_lone_surrogates_in_unicode_escapes() {
+        for bad in [
+            &b"\"\\ud800\""[..],
+            b"\"\\udbff\"",
+            b"\"\\ud800\\u0041\"",
+            b"\"\\ud800\\ud800\"",
+            b"\"\\ud800\\n\"",
+            b"\"\\ud800x\"",
+            b"\"\\udc00\"",
+            b"\"\\udfff\"",
+            b"\"x\\udc00y\"",
+        ] {
+            assert_eq!(
+                parse(bad),
+                Err("bad \\u escape".to_string()),
+                "{:?}",
+                core::str::from_utf8(bad)
+            );
+        }
+        assert_eq!(parse(b"\"\\ud83d\\ude00\"").unwrap().as_str(), Some("\u{1f600}"));
+        assert_eq!(parse(b"\"\\ud800\\udc00\"").unwrap().as_str(), Some("\u{10000}"));
+        assert_eq!(parse(b"\"\\udbff\\udfff\"").unwrap().as_str(), Some("\u{10ffff}"));
+        assert_eq!(parse(b"\"\\u00e9\\u0041\"").unwrap().as_str(), Some("éA"));
     }
 
     #[test]
