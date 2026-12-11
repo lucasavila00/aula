@@ -523,11 +523,13 @@ test("one click plays a video while it narrates, stops where the narration is la
 
 /** Plays the first video of the list from 0:00. A click on the video that is chosen already
  * plays it on from its position. The click shows on a later frame: until then `data-playback`
- * and the chosen row still show the video before the click, which may already say `playing`.
- * Wait until the click shows on the first video — as `starting`, or as `playing` with a sound
- * that moved since the click — so the waits after this function measure this click and not the
- * video before it: the position moves only from that sound, once the build of this video gives
- * it (its timeline, its stems and the first seconds of its sound). */
+ * and the chosen row still show the video before the click, which may already say `playing`,
+ * and a sound of that video may start after the count taken before the click. Wait until the
+ * click shows on the first video and its position has moved past 1: the callers pause it
+ * there, and `playing` alone is not that place (it also shows while the sound holds at the
+ * position it reached, waiting for the build). The position is the condition, so the wait
+ * stops on it alone and the limit of the test is the only guard. The first check is on the
+ * next frame, when the frame of the click has rendered the chosen video at 0. */
 const playFromTheStart = async (): Promise<void> => {
   await page.evaluate(() => {
     const bar = document.querySelector<HTMLInputElement>(".seek");
@@ -538,12 +540,22 @@ const playFromTheStart = async (): Promise<void> => {
   await videosTab(page);
   const sounds = await page.evaluate(() => window.soundStarts.length);
   await videos().first().click();
-  await page.waitForFunction((before) => {
-    if (document.querySelector("nav ol button[aria-current=true]") !== document.querySelectorAll("nav ol button")[0])
-      return false;
-    const playback = document.querySelector("main")?.dataset["playback"];
-    return playback === "starting" || (playback === "playing" && window.soundStarts.length > before);
-  }, sounds);
+  await page.evaluate(
+    (before) =>
+      new Promise<void>((resolve) => {
+        const check = (): void => {
+          const chosen =
+            document.querySelector("nav ol button[aria-current=true]") ===
+            document.querySelectorAll("nav ol button")[0];
+          const playing = document.querySelector("main")?.dataset["playback"] === "playing";
+          const seek = document.querySelector<HTMLInputElement>(".seek");
+          if (chosen && playing && window.soundStarts.length > before && Number(seek?.value ?? 0) > 1) resolve();
+          else requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      }),
+    sounds,
+  );
 };
 
 /** Plays the first video from 0:00, pauses it, hides the page (the system interrupts the audio), shows
