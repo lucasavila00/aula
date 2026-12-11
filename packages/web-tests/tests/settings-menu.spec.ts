@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
+import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
@@ -88,17 +89,30 @@ const eachWidth = async (page: Page, value: string): Promise<void> => {
   }
 };
 
-// One page for each value of the Narrator row: "Use recommended", then a kept voice with the
-// longest name, Elodie-Rose. The style of a narrow menu stays on the page: the ellipsis is last on
-// the first page, and the reload takes the style away.
-test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async ({
-  page,
-}) => {
+// The tests share one page, in order: it opens once, at the narrowest width, and each test sets
+// the width or mode it needs. The style of a narrow menu stays on the page: the ellipsis test
+// below adds it, and its reload takes it away.
+test.describe.configure({ mode: "serial" });
+
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  page = await newHostedPage(browser);
   const [narrowest] = WIDTHS;
   if (!narrowest) throw new Error("no width");
   await page.setViewportSize(narrowest.viewport);
   await fakeNarrator(page, clickBrowser);
   await page.goto("/");
+});
+
+test.afterAll(async () => {
+  await page.close();
+});
+
+// One page for each value of the Narrator row: "Use recommended", then a kept voice with the
+// longest name, Elodie-Rose. The style of a narrow menu stays on the page: the ellipsis is last on
+// the first page, and the reload takes the style away.
+test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async () => {
   await ready(page);
   // "Use recommended": "Auto · <name>".
   await eachWidth(page, "Auto · aula-voice");
@@ -137,10 +151,8 @@ test("each row of the settings menu is one line at each width, and a value too l
 // The note at the top of a submenu (#1266): it is the accessible description of the row that
 // opens the submenu, it shows in the bottom sheet at the narrowest width, and it takes no
 // focus (it is not a menu item: Up and Down skip it).
-test("a submenu's note describes its row, shows in the sheet at 360 px, and takes no focus", async ({ page }) => {
+test("a submenu's note describes its row, shows in the sheet at 360 px, and takes no focus", async () => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await fakeNarrator(page, clickBrowser);
-  await page.goto("/");
   await ready(page);
   const text =
     "Marks each word in the captions on the video while the narrator says it. The transcript always marks it.";
@@ -161,20 +173,23 @@ test("a submenu's note describes its row, shows in the sheet at 360 px, and take
   // The focus is on the checked item of the submenu, not on the note.
   await expect(open.getByRole("menuitemradio", { name: "Off" })).toBeFocused();
   await expect(note).not.toBeFocused();
+  // The shared page goes on to the next test with no menu open.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
 });
 
 /** The mode of the page and its background colour. */
-const pageMode = (page: Page): Promise<{ mode: string | null; background: string; scheme: string }> =>
-  page.evaluate(() => {
+const pageMode = (target: Page): Promise<{ mode: string | null; background: string; scheme: string }> =>
+  target.evaluate(() => {
     const root = document.documentElement;
     const style = getComputedStyle(root);
     return { mode: root.getAttribute("data-mode"), background: style.backgroundColor, scheme: style.colorScheme };
   });
 
 /** The colour of the selected tab (the accent of the page) and of the player box. */
-const themeColors = async (page: Page): Promise<{ accent: string; stage: string }> => ({
-  accent: await page.getByRole("tab", { selected: true }).evaluate((tab) => getComputedStyle(tab).color),
-  stage: await page.locator(".player").evaluate((player) => getComputedStyle(player).backgroundColor),
+const themeColors = async (target: Page): Promise<{ accent: string; stage: string }> => ({
+  accent: await target.getByRole("tab", { selected: true }).evaluate((tab) => getComputedStyle(tab).color),
+  stage: await target.locator(".player").evaluate((player) => getComputedStyle(player).backgroundColor),
 });
 
 const LIGHT = { mode: "light", background: "rgb(255, 255, 255)", scheme: "light" };
@@ -182,12 +197,10 @@ const DARK = { mode: "dark", background: "rgb(18, 20, 23)", scheme: "dark" };
 
 // The Appearance row (#1214): Auto follows the browser's `prefers-color-scheme`, a pick keeps the
 // viewer's mode across pages, and the reset is Auto again. The page in dark has the dark tokens.
-test("the page shows in the browser's mode, and the Appearance row picks Light or Dark", async ({ page }) => {
+test("the page shows in the browser's mode, and the Appearance row picks Light or Dark", async () => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await fakeNarrator(page, clickBrowser);
-  await page.goto("/");
   await ready(page);
-  expect(await pageMode(page)).toEqual(DARK);
+  await expect.poll(() => pageMode(page)).toEqual(DARK);
   // Auto follows a change of the browser's mode, with no reload.
   await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => pageMode(page)).toEqual(LIGHT);
@@ -224,7 +237,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
 // The splash paints in the mode of the page before the app's script runs (#1214): the browser's
 // mode, else the viewer's kept mode. The scripts of the app do not load here, so only the inline
 // script of the HTML sets the mode.
-test("the splash shows in the viewer's mode before the app's script runs", async ({ page }) => {
+test("the splash shows in the viewer's mode before the app's script runs", async () => {
   await page.route("**/*.js", (route) => route.abort());
   await page.emulateMedia({ colorScheme: "dark" });
   const splash = (): Promise<{ mode: string | null; background: string }> =>
