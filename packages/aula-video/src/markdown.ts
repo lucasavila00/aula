@@ -2,9 +2,15 @@
 // an LLM to read with one request instead of running the app. The text only: `#` title, then per
 // chapter its heading (`##`, numbered as its card) and one paragraph per paragraph (the written
 // words of its `say` rows, as the article has them). No pictures, no sources, no notes for the
-// author. Pure functions of the chapter texts, like `articleData`.
+// author. Pure functions of the chapter texts. The text of a paragraph (`paragraphText`) is the
+// one helper of it: the Markdown and the article of the app read the same words with it.
 
 import type { ChapterText } from "@beff/aula-core/text";
+
+/** The text of a paragraph: the written words of its `say` rows, joined with one space. Its notes
+ * for the author (the sources, the mechanism) are not in it. */
+export const paragraphText = (paragraph: ChapterText["paragraphs"][number]): string =>
+  paragraph.says.map((say) => say.text).join(" ");
 
 /** `text` with its Markdown marks escaped: the characters that would change how a Markdown reader
  * shows the words, and a list or ordered-list start of a line. */
@@ -21,9 +27,7 @@ export const escapeMarkdown = (text: string): string =>
 export function videoMarkdown(title: string, chapters: readonly ChapterText[]): string {
   const parts = [`# ${escapeMarkdown(title)}`];
   for (const [at, chapter] of chapters.entries()) {
-    const paragraphs = chapter.paragraphs.map((paragraph) =>
-      escapeMarkdown(paragraph.says.map((say) => say.text).join(" ")),
-    );
+    const paragraphs = chapter.paragraphs.map((paragraph) => escapeMarkdown(paragraphText(paragraph)));
     parts.push([`## ${String(at + 1)}. ${escapeMarkdown(chapter.heading)}`, ...paragraphs].join("\n\n"));
   }
   return `${parts.join("\n\n")}\n`;

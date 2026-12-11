@@ -358,9 +358,6 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   page.listing(true);
   void list();
   return page.shell({
-    article: (name, theme) => {
-      page.send({ type: "video", name, theme });
-    },
     settled: () => {
       splash.end();
     },

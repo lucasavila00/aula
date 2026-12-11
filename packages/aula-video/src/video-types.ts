@@ -131,6 +131,11 @@ export interface BuildState {
    * as the project is read, drawn or not. A drawn chapter's `captions` have the same text and
    * words, with times. */
   texts: CaptionText[][];
+  /** The text of each paragraph of each chapter, by index (the title card first, with none): the
+   * written words of its `say` rows (`paragraphText` of markdown.ts). There for every chapter as
+   * soon as the project is read, as `texts` is. The article of the app shows them (#1283): it
+   * waits for this, as the player waits for its timeline. */
+  paragraphs: string[][];
   /** Each drawn chapter, by index; undefined before it is drawn. */
   chapters: (BuiltChapter | undefined)[];
   /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of

@@ -4,9 +4,9 @@
 // before the engine loads) and the paths of its static media files; or the diagnostics of the
 // code, which only `aula web` serves. `aula web` sends an event on `changes` after each change of
 // the files; a static host has no `changes`, so the page gets no event there. The article of a video
-// is its own file, `<video>/article.json`: the article shows before the engine loads (#1281).
+// reads the loaded video, as the player does (#1283): it waits for the engine with the player.
 
-import { type ArticleData, type SiteBundleJson, viewOf } from "@beff/aula-video";
+import type { SiteBundleJson } from "@beff/aula-video";
 
 import type { FilesLike } from "./capabilities.ts";
 
@@ -48,10 +48,6 @@ export function siteFiles(
     listing: async () => {
       const { json } = await load();
       return json._tag === "Right" ? { title: json.right.title, videos: json.right.videos } : null;
-    },
-    article: async (video) => {
-      const data: ArticleData = JSON.parse(text.decode(await download(`${encode(video)}/${viewOf("article").data}`)));
-      return data;
     },
     watch: (changed) => {
       events("changes", () => {
