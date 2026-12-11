@@ -1,4 +1,3 @@
-import { readFile, writeFile } from "node:fs/promises";
 import type { Page, Route } from "@playwright/test";
 
 import { chaptersTab, expect, test, videosTab } from "../test.ts";
@@ -7,13 +6,14 @@ import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { press, twiceSpeed } from "../controls.ts";
+import { twiceSpeed } from "../controls.ts";
 
-// What only `aula web` does (ADR 04): its live edits and its offline assets. One build of the first
-// example project, from scratch, in the page, which narrates with the aula-voice worker, with its
-// weight file from the server (`GET /aula-assets/<sha256>/aula-voice.avw`, from the CLI's asset
-// cache, which CI keeps). web.test.ts of aula-cli-src checks the routes and the files of the server
-// over HTTP. shared.spec.ts tests what `aula web` and `aula site` share in a browser.
+// What only `aula web` does (ADR 04): its offline assets. One build of the first example project,
+// from scratch, in the page, which narrates with the aula-voice worker, with its weight file from
+// the server (`GET /aula-assets/<sha256>/aula-voice.avw`, from the CLI's asset cache, which CI
+// keeps). web.test.ts of aula-cli-src checks the routes and the files of the server over HTTP.
+// shared.spec.ts tests what `aula web` and `aula site` share in a browser. The live edits are in
+// edit.spec.ts, after this group (#1304).
 /** The path of the weight file on the server of `aula web`. */
 const SERVER_WEIGHTS_PATH = assetUrl(`/${SITE_ASSETS}`, AULA_VOICE_WEIGHTS);
 
@@ -33,7 +33,7 @@ const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
 const { title } = first;
 let page: Page;
-/** All request pathnames issued by `page` across cold load, playback, and live edits. */
+/** All request pathnames issued by `page` across cold load and playback. */
 const requestedPaths: string[] = [];
 
 /** The paths of the requests of the weight file of `page`. */
@@ -64,14 +64,6 @@ function recordSpeech(): void {
   };
 }
 
-/** The texts that the page asked the narrator to speak since the last call. */
-const spoken = async (): Promise<string[]> =>
-  page.evaluate(() => {
-    const texts = [...window.spokenTexts];
-    window.spokenTexts.length = 0;
-    return texts;
-  });
-
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   page.on("request", (request) => {
@@ -96,12 +88,6 @@ const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().t
 const playing = () => expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
 // The chapter on show: the canvas of the stage names it.
 const shownIndex = () => page.locator(".stage > canvas:not([hidden])").getAttribute("data-index").then(Number);
-// The loaded chapters, with the id of the scene of each ("0:1 1:4"), as the canvas marks them.
-const scenes = () =>
-  page
-    .locator(".stage > canvas")
-    .getAttribute("data-scenes")
-    .then((s) => (s ?? "").split(" ").filter(Boolean));
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
@@ -152,105 +138,6 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   // The next video of the list: a button names it, and it does not start alone.
   await expect(page.locator("main button.next")).toHaveText(/^Next: \d+\. Two Columns \(draft\)$/);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended");
-});
-
-// The chapter of the first example's chapter 1, and the kit's palette (a linked package).
-const CHAPTER = new URL("../../../examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
-const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
-
-/** Replaces `from` with `to` in `file`; returns the old text. */
-const edit = async (file: URL, from: string, to: string): Promise<string> => {
-  const source = await readFile(file, "utf8");
-  expect(source).toContain(from);
-  await writeFile(file, source.replace(from, to));
-  return source;
-};
-
-test("an edit: the page builds the changed chapter again and shows it without a reload", async () => {
-  // A reload of the page would lose this mark.
-  await page.evaluate("document.body.dataset.mark = 'same page'");
-  // The build makes only the chapters near the position: chapter 1 comes into the window, and the
-  // narrator speaks it again (the video ended, so its speech was dropped).
-  await chapters().nth(1).click();
-  await press(page.locator("main .play"));
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-  const pictures = (await scenes()).length;
-  expect(await spoken()).not.toEqual([]);
-  const source = await edit(
-    CHAPTER,
-    "heading: say`A bank in two columns`",
-    "heading: say`A bank in two columns, edited`",
-  );
-  try {
-    await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
-    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-    // The build keeps the speech of the cues: only the changed heading is spoken again.
-    const again = await spoken();
-    expect(again.some((text) => text.includes("A bank in two columns, edited"))).toBe(true);
-    expect(again.some((text) => text.startsWith(title))).toBe(false);
-    // One scene per loaded chapter: the old scene of chapter 1 is gone.
-    expect(await scenes()).toHaveLength(pictures);
-    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
-    await expect(page.getByRole("alert")).toBeHidden();
-  } finally {
-    await writeFile(CHAPTER, source);
-  }
-  await expect(chapters().nth(1)).not.toContainText("edited", { timeout: 60_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-});
-
-test("an edit of the kit: the chapter gets the new picture, and the narrator speaks nothing", async () => {
-  const before = await scenes();
-  const old = before.find((s) => s.startsWith("1:"));
-  expect(old).toBeDefined();
-  await spoken();
-  const source = await edit(PALETTE, 'ASSET = "#52B69C"', 'ASSET = "#2E8B57"');
-  try {
-    // Chapter 1 gets a new scene.
-    await expect.poll(async () => (await scenes()).includes(old ?? ""), { timeout: 60_000 }).toBe(false);
-    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-    expect(await scenes()).toHaveLength(before.length);
-    expect(await spoken()).toEqual([]);
-    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
-  } finally {
-    await writeFile(PALETTE, source);
-  }
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-});
-
-test("an error in a chapter shows its place, and hides once the chapter is fixed", async () => {
-  const source = await edit(CHAPTER, "heading: say`A bank in two columns`", "heading: say`A bank in two columns`,,");
-  try {
-    const alert = page.getByRole("alert");
-    await expect(alert).toContainText("could not be built", { timeout: 60_000 });
-    await expect(alert).toContainText(/error\[[a-z0-9-]+\]: [\s\S]*--> \S*a-bank-in-two-columns\.ts:\d+:\d+/);
-    await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
-  } finally {
-    await writeFile(CHAPTER, source);
-  }
-  await expect(page.getByRole("alert")).toBeHidden({ timeout: 60_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-});
-
-test("a paragraph too long to narrate shows its place and its longest say, and hides once it is fixed", async () => {
-  // 2 100 more words in the second say of the first paragraph: over the narrator's 4 096 tokens.
-  const long = `say\`it owes deposits.${" and more".repeat(2100)}\`,`;
-  const source = await edit(CHAPTER, "say`it owes deposits.`,", long);
-  try {
-    const alert = page.getByRole("alert");
-    await expect(alert).toContainText("could not be built", { timeout: 60_000 });
-    await expect(alert).toContainText("this paragraph is too long to narrate");
-    await expect(alert).toContainText("split this paragraph into shorter ones");
-    // The paragraph row, and its long say: places in the bundle (the player maps no source map).
-    await expect(alert).toContainText(/--> \S+:\d+:\d+/);
-    await expect(alert).toContainText(/its longest say: \S+:\d+:\d+/);
-    await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
-  } finally {
-    await writeFile(CHAPTER, source);
-  }
-  await expect(page.getByRole("alert")).toBeHidden({ timeout: 60_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
 });
 
 /** The error screen of `other`: it takes the place of the whole page. */
