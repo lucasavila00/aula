@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test, videosTab } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
@@ -116,20 +116,25 @@ test("a chapter of the article moves to its section and puts its hash in the URL
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
 });
 
-test("Back to the article gives it back at its scroll", async ({ page }) => {
-  // A short desktop window: the page is longer than the window, and the links of the views stay
-  // in view when the article is scrolled, so the click on "Video" does not scroll the page first
-  // (a click on a link out of view scrolls to it, and Back then gives that scroll back).
-  await page.setViewportSize({ width: 1280, height: 500 });
+/** Opens the article of start-here in a window of `size`, scrolls it by `by` px with the wheel
+ * over `over`, and checks that the page moved, then that Back from the player gives the article
+ * back at its scroll. The click on "Video" must not scroll the page first (a click on a link out of
+ * view scrolls to it, and Back then gives that scroll back): the link is in view at the scroll. */
+async function backKeepsScroll(
+  page: Page,
+  size: { width: number; height: number },
+  over: (page: Page) => Locator,
+  by: number,
+): Promise<void> {
+  await page.setViewportSize(size);
   await page.goto("start-here/article/");
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toHaveText("Start Here");
   const top = async (): Promise<number> => (await title.boundingBox())?.y ?? Number.NaN;
-  await expect(title).toBeInViewport();
   const start = await top();
-  await title.hover();
-  await page.mouse.wheel(0, 300);
-  await expect.poll(top).toBeLessThan(start - 100);
+  await over(page).hover();
+  await page.mouse.wheel(0, by);
+  await expect.poll(top).toBeLessThan(start - by / 2);
   // The scroll has ended: two reads one frame apart are the same.
   await expect
     .poll(async () => {
@@ -140,12 +145,30 @@ test("Back to the article gives it back at its scroll", async ({ page }) => {
     .toBe(true);
   const scrolled = await top();
   const video = views(page).getByRole("link", { name: "Video" });
-  await expect(video).toBeInViewport();
+  await expect(video).toBeInViewport({ ratio: 1 });
   await video.click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/`);
   await expect.poll(top).toBe(scrolled);
+}
+
+test("Back to the article gives it back at its scroll", async ({ page }) => {
+  // A short desktop window: the links of the views are below the article, and stay in view.
+  await backKeepsScroll(page, { width: 1280, height: 500 }, (p) => p.getByRole("heading", { level: 1 }), 300);
+});
+
+test("on a phone, a wheel over the chapter list of the article scrolls the page, and Back gives that scroll back", async ({
+  page,
+}) => {
+  // The side column is above the article: its chapter list is a part of the page, not a box with
+  // its own scroll that keeps the wheel. A short scroll keeps the links of the views in view.
+  await backKeepsScroll(
+    page,
+    { width: 390, height: 600 },
+    (p) => p.locator(".side").getByRole("list", { name: "Chapters" }),
+    40,
+  );
 });
 
 test("a link into the article shows the text of that paragraph first on load, its still below the text, and the text does not move when the still is painted (#1265)", async ({

@@ -76,6 +76,10 @@
  * it comes after them. */
 @custom-variant short (@media (orientation: landscape) and (height <= 500px));
 
+/* The wide layout when it is not the short one: the side column is as high as the viewport, so a
+ * box in it can have its own scroll. In the other layouts the page has the one scroll. */
+@custom-variant columns (@media (width >= 1100px) and ((orientation: portrait) or (height > 500px)));
+
 /* The narrow and the short layouts: there the settings menu is a bottom sheet, and a dialog covers
  * the viewport. */
 @custom-variant sheet {

@@ -6,8 +6,9 @@
 // `side` of `Shell`, and the UI state (src/ui/state.ts) has the tab and the playlist box: each
 // component selects the fields that it shows (`useSelector`).
 //
-// The panel is the one box with its own scroll. It scrolls itself (never the page) to keep the
-// current chapter, block or video in view. Each element has its look in Tailwind classes, from the
+// In the player, the panel is the one box with its own scroll. It scrolls itself (never the page)
+// to keep the current chapter, block or video in view. The list of the article is a part of the
+// page, but in the two columns of the wide layout (`ArticleChapters`). Each element has its look in Tailwind classes, from the
 // tokens of the page (`@theme` of app.css); the class names without a utility (`side`, `row`,
 // `playlist`…) name the parts for the tests.
 
@@ -585,11 +586,16 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, RefObject<HTMLButtonElem
 }
 
 /** The list of the chapters of the article: the rows of the player, with no times, each a link to
- * its section. */
+ * its section. It is a part of the page: a wheel or a swipe over it scrolls the page. Only in the
+ * two columns of the wide layout (`columns`), where the side column is as high as the viewport, is
+ * it a panel with its own scroll. */
 function ArticleChapters(props: { video: string; article: ArticleData }) {
   const titles = articleTitles(props.article);
   return (
-    <div className={`${PANEL} mt-aula-3 pb-end-2`} id="panel-chapters">
+    <div
+      className="article-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
+      id="panel-chapters"
+    >
       <ol className="chapters" aria-label="Chapters">
         {titles.map((title, at) => (
           <li key={at}>
@@ -671,7 +677,7 @@ export function Side() {
   // print has the view only.
   return (
     <aside
-      className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-2 wide:pr-wide-right wide:pb-aula-4 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none print:hidden!"}`}
+      className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-2 wide:pr-wide-right wide:pb-aula-4 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"}`}
     >
       <div className="title-block wide:px-aula-3">
         <Title className="video-title mt-aula-3 text-title leading-title font-semibold">{title}</Title>
