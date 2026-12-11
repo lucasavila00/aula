@@ -520,7 +520,12 @@ test("one click plays a video while it narrates, stops where the narration is la
 });
 
 /** Plays the first video of the list from 0:00. A click on the video that is chosen already
- * plays it on from its position. */
+ * plays it on from its position. The click shows on a later frame: until then `data-playback`
+ * and the chosen row still show the video before the click, which may already say `playing`.
+ * Wait until the click shows on the first video — as `starting`, or as `playing` with a sound
+ * that moved since the click — so the waits after this function measure this click and not the
+ * video before it: the position moves only from that sound, once the build of this video gives
+ * it (its timeline, its stems and the first seconds of its sound). */
 const playFromTheStart = async (): Promise<void> => {
   await page.evaluate(() => {
     const bar = document.querySelector<HTMLInputElement>(".seek");
@@ -529,7 +534,14 @@ const playFromTheStart = async (): Promise<void> => {
     bar.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await videosTab(page);
+  const sounds = await page.evaluate(() => window.soundStarts.length);
   await videos().first().click();
+  await page.waitForFunction((before) => {
+    if (document.querySelector("nav ol button[aria-current=true]") !== document.querySelectorAll("nav ol button")[0])
+      return false;
+    const playback = document.querySelector("main")?.dataset["playback"];
+    return playback === "starting" || (playback === "playing" && window.soundStarts.length > before);
+  }, sounds);
 };
 
 /** Plays the first video from 0:00, pauses it, hides the page (the system interrupts the audio), shows
