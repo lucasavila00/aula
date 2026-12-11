@@ -228,6 +228,8 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
           // the build's folder too (a chunk with a hashed name must not name the folder).
           "build-task": here("src/build/build-task.ts"),
           "render-task": here("src/render/render-task.ts"),
+          // The stills of an article page (#1265): loaded only by a static view, beside them.
+          "article-stills": here("src/render/article-stills.ts"),
           "cue-task": here("../aula-narration/src/cue-task.ts"),
         },
         preserveEntrySignatures: "exports-only",

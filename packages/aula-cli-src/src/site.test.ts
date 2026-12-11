@@ -26,37 +26,20 @@ import { ASSET_EXTENSIONS } from "@beff/aula-core/asset";
 import { renderChapter, seriesVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
-import type {
-  EnvCapability,
-  FsCapability,
-  HostedFilesCapability,
-  LogCapability,
-  NarratorCapability,
-  RenderCapability,
-} from "./capabilities.ts";
-import { fakeNarrator, fakeRender, lineLog, testFs } from "./fixtures/capabilities.ts";
+import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
 import { contentType, inside, pageHtml, site, videoHtml, within } from "./site.ts";
 
 const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
 const SERIES = path.join(EXAMPLES, "series");
-/** The capabilities of a site: the files, the lines it prints in `lines`, hosted files whose
- * bytes are their own path (the asset cache is not used), and a fake narrator clock and renderer
- * for the article stills (#1265), with no model and no worker pool. */
-function capabilities(
-  lines: string[],
-): Capabilities<
-  EnvCapability | FsCapability | HostedFilesCapability | LogCapability | NarratorCapability | RenderCapability
-> {
-  return Capabilities.create<
-    EnvCapability | FsCapability | HostedFilesCapability | LogCapability | NarratorCapability | RenderCapability
-  >({
-    env: { variables: {}, temp: os.tmpdir(), parallelism: 2 },
+/** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
+ * bytes are their own path (the asset cache is not used). */
+function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesCapability | LogCapability> {
+  return Capabilities.create<FsCapability | HostedFilesCapability | LogCapability>({
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, null),
-    narrator: fakeNarrator,
-    render: fakeRender,
   });
 }
 
@@ -101,15 +84,16 @@ const emptyProject = (id: string, title: string, draft = false): string =>
 const music = (id: string, seed: string): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: say\`T\`, chapters: [] });\n`;
 
-/** A one-chapter, one-paragraph project module, with `page.slides` as given (#1265). */
-const chapterProject = (id: string, slides: boolean): string =>
+/** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
+ * when `article` is given as false (#1265: the stills always come with the article). */
+const chapterProject = (id: string, article?: boolean): string =>
   [
     'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
     "const chapter = AulaChapter({",
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
     "  rows: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
-    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`, theme: { page: { slides: ${String(slides)} } }, chapters: [chapter] });`,
+    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${article === undefined ? "" : ` theme: { page: { article: ${String(article)} } },`} chapters: [chapter] });`,
     "",
   ].join("\n");
 
@@ -232,18 +216,24 @@ test(
     expect([...page.querySelectorAll(".static-view h2")].map((h) => [h.id, h.textContent])).toEqual([
       ["c1", "1. A dot appears"],
     ]);
-    // The still of the paragraph (#1265): above its text, its id on the wrapper element, and the
-    // file the site writes at its src (the fake renderer writes its name and frame, then the
-    // scene, so the bytes prove the chapter was drawn).
+    // The still placeholder of the paragraph (#1265): above its text, its id on the wrapper
+    // element, its chapter (0-based) and frame, and its alt text; no picture file is written,
+    // and the script that paints it in the browser is loaded by the page.
     expect(
       [...page.querySelectorAll(".paragraph")].map((w) => [w.id, w.querySelector("p")?.textContent.trim()]),
     ).toEqual([["c1p1", "A dot appears."]]);
-    const stills = [...page.querySelectorAll("figure.still img")].map((img) => img.getAttribute("src") ?? "");
-    expect(stills).toEqual(["start-here/slides/c1p1.png"]);
-    for (const still of stills) {
-      const bytes = await fs.readFile(path.join(out, ...still.split("/")));
-      expect(bytes.subarray(0, 9).toString("utf8")).toBe("png c1p1 ");
-    }
+    const figures = [...page.querySelectorAll("figure.still")].map((figure) => [
+      figure.getAttribute("data-chapter"),
+      figure.getAttribute("data-frame"),
+      figure.getAttribute("data-alt"),
+    ]);
+    expect(figures).toHaveLength(1);
+    expect(figures[0]?.[0]).toBe("0");
+    expect(figures[0]?.[1]).toMatch(/^\d+$/);
+    expect(Number(figures[0]?.[1])).toBeGreaterThan(0);
+    expect(figures[0]?.[2]).toBe("a gold dot fades in at the centre");
+    expect(existsSync(path.join(out, "start-here", "slides"))).toBe(false);
+    expect(html).toMatch(/<script type="module" src="\.\/assets\/[0-9a-f]+\/article-stills\.js"><\/script>/);
     // In the list of videos, the video with no article opens its player.
     expect([...page.querySelectorAll('ol[aria-label="Videos"] a.row')].map((a) => a.getAttribute("href"))).toEqual([
       "start-here/article/",
@@ -287,52 +277,47 @@ test(
   },
 );
 
-// The stills of the article (#1265): one PNG per paragraph at `<video>/slides/c<n>p<m>.png`, the
-// same bytes on two runs, and the stale stills of an older run removed with the video pages.
+// The stills of the article (#1265): a placeholder with chapter and frame above each paragraph,
+// the script that paints it in the browser, and no picture file anywhere in the site.
 test(
-  "the stills of a video: a PNG for each paragraph, the same bytes on two runs, and an older run's stills removed",
+  "the stills of a video: placeholders with chapter and frame, and no picture files",
   { timeout: 60_000 },
   async () => {
     await using rootFolder = await temp();
     const root = rootFolder.path;
-    await write(root, { "index.ts": chapterProject("solo", true) });
+    await write(root, { "index.ts": chapterProject("solo") });
     await using outFolder = await temp();
     const out = outFolder.path;
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
-    const still = path.join(out, "solo", "slides", "c1p1.png");
-    const first = await fs.readFile(still);
-    expect(first.subarray(0, 9).toString("utf8")).toBe("png c1p1 ");
     const article = await fs.readFile(path.join(out, "solo", "article", "index.html"), "utf8");
-    expect(article).toContain('src="solo/slides/c1p1.png"');
-    expect(article).toContain('alt="a square"');
-    // A stale still of an older run goes with the video pages of that run.
-    await fs.writeFile(path.join(out, "solo", "slides", "c9p9.png"), "stale");
-    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
-    expect(existsSync(path.join(out, "solo", "slides", "c9p9.png"))).toBe(false);
-    expect(await fs.readFile(still)).toEqual(first);
-    // The same bytes in another output folder.
-    await using againFolder = await temp();
-    expect(await site(capabilities([]), { folder: root, out: againFolder.path, base: null })).toBe(true);
-    expect(await fs.readFile(path.join(againFolder.path, "solo", "slides", "c1p1.png"))).toEqual(first);
+    const template = new Window().document.createElement("template");
+    template.innerHTML = article;
+    const page = template.content;
+    const figures = [...page.querySelectorAll("figure.still")].map((figure) => [
+      figure.getAttribute("data-chapter"),
+      figure.getAttribute("data-frame"),
+      figure.getAttribute("data-alt"),
+    ]);
+    expect(figures).toHaveLength(1);
+    expect(figures[0]?.[0]).toBe("0");
+    expect(figures[0]?.[1]).toMatch(/^\d+$/);
+    expect(figures[0]?.[2]).toBe("a square");
+    expect(page.querySelectorAll("figure.still img")).toHaveLength(0);
+    const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
+    expect(pictures).toEqual([]);
+    expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
   },
 );
 
-// With `page.slides: false` (#1265) the article is text only: no img, and the site writes no still.
-test("page.slides: false gives a text-only article and no stills", { timeout: 60_000 }, async () => {
+// With `page.article: false` there is no article, and so no stills either (#1265).
+test("page.article: false gives neither an article nor stills", { timeout: 60_000 }, async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await write(root, { "index.ts": chapterProject("solo", false) });
   await using outFolder = await temp();
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
-  const article = await fs.readFile(path.join(out, "solo", "article", "index.html"), "utf8");
-  const template = new Window().document.createElement("template");
-  template.innerHTML = article;
-  const page = template.content;
-  expect(page.querySelectorAll("img")).toHaveLength(0);
-  expect([...page.querySelectorAll("p[id]")].map((p) => [p.id, p.textContent.trim()])).toEqual([
-    ["c1p1", "A square appears."],
-  ]);
+  expect(existsSync(path.join(out, "solo", "article"))).toBe(false);
   expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
 });
 

@@ -4,20 +4,15 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import path from "node:path";
 
 import {
   type AulaVoiceModel,
   type AulaVoiceParts,
   britishPhonemizer,
   KOKORO_VOCAB,
-  type Narrators,
-  oneNarrator,
   processRunStorage,
   runStorageCapabilities,
 } from "@beff/aula-narration";
-
-import type { RenderLike } from "../capabilities.ts";
 
 /** The files of a test (`FsCapability`): Node's promises, with the sync reads the capability
  * takes. */
@@ -73,38 +68,3 @@ export function fakeParts(frames = 1): AulaVoiceParts {
 /** The run storage of the fake narrator: the process store, as the tests that timed cues with it
  * had. */
 export const fakeStorage = runStorageCapabilities(processRunStorage);
-
-/** A narrator that times a cue by its length (6 samples a character at 100 a second, no word
- * times) and never speaks: the clock of `aula check` and of the article stills (#1265) in the
- * tests of `aula site` and `aula web`, with no model. */
-export const fakeNarrator: Narrators = oneNarrator({
-  speak: () => Promise.reject(new Error("the fake narrator does not speak")),
-  time: (words) =>
-    Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
-  tryTime: async (_capabilities, words) => ({
-    _tag: "Right" as const,
-    right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
-  }),
-});
-
-/** A renderer that writes each tile of a page as a file under its folder (its name and frame,
- * then the bytes of its scene, so two runs of one scene give the same bytes) and the sheet:
- * `RenderLike` for the tests of `aula site` and `aula web` (#1265), with no worker pool. */
-export const fakeRender: RenderLike = {
-  pictures: async ({ scene, out, page }) => {
-    const sceneBytes = await fs.readFile(scene);
-    const folder = path.join(out, page.folder);
-    await fs.mkdir(folder, { recursive: true });
-    for (const tile of page.tiles) {
-      const head = new TextEncoder().encode(`png ${tile.name} ${String(tile.frame)}\n`);
-      const bytes = new Uint8Array(head.length + sceneBytes.length);
-      bytes.set(head);
-      bytes.set(sceneBytes, head.length);
-      await fs.writeFile(path.join(folder, `${tile.name}.png`), bytes);
-    }
-    const sheet = path.join(folder, page.sheet);
-    await fs.writeFile(sheet, sceneBytes);
-    return sheet;
-  },
-  clip: () => Promise.resolve(),
-};

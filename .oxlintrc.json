@@ -344,6 +344,8 @@
         "packages/aula-app/src/pool/pool-worker.ts",
         "packages/aula-app/src/build/build-task.ts",
         "packages/aula-app/src/render/render-task.ts",
+        "packages/aula-app/src/render/still.ts",
+        "packages/aula-app/src/render/article-stills.ts",
         "packages/aula-app/src/isolation/isolation-worker.ts"
       ],
       "rules": {

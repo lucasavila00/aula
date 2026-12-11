@@ -9,11 +9,10 @@ test("the URL of each view of a video, from the site root", () => {
   expect(viewHref("next steps", "video")).toBe("next%20steps/");
 });
 
-test("the views of a video: the player, and the article unless its theme turns it off; the slides field changes no view yet (#1265)", () => {
+test("the views of a video: the player, and the article unless its theme turns it off", () => {
   const accent = { light: "#0B57D0", dark: "#8AB4F8" };
-  expect(viewsOf({ accent, article: true, slides: true })).toEqual(["video", "article"]);
-  expect(viewsOf({ accent, article: true, slides: false })).toEqual(["video", "article"]);
-  expect(viewsOf({ accent, article: false, slides: true })).toEqual(["video"]);
+  expect(viewsOf({ accent, article: true })).toEqual(["video", "article"]);
+  expect(viewsOf({ accent, article: false })).toEqual(["video"]);
 });
 
 /** The links of the switch `html`: the name of each, its URL and whether it is the open view. */

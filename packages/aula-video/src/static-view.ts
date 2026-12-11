@@ -7,8 +7,8 @@
 // of the chapters, each row a link to its place in the view, in the place of the tabs. Small
 // scripts: one in the head sets the mode and the accent of the page before it paints (the mode of
 // the theme, else the kept Appearance of the player, else the mode of the browser), one at the
-// end makes the header of the playlist box open its list of videos, and one makes the lazy
-// stills of the view load before a print (#1265). The head also has `PAGE_STYLE` (the page
+// end makes the header of the playlist box open its list of videos. The head also has
+// `PAGE_STYLE` (the page
 // tokens, #1270): `app.css` does not declare them, as the player's page has them inline before
 // the splash.
 
@@ -36,6 +36,9 @@ export interface StaticView {
   page: Theme["page"];
   /** The `href` of each style sheet of the player page, from the site root. */
   styles: readonly string[];
+  /** The `src` of each module script of the view, from the site root (the article's stills,
+   * #1265): none by default. */
+  scripts?: readonly string[];
   /** The `<base href>` of the page: the site root. */
   base: string;
   /** The HTML of the view: its elements of each place have the ids `c<n>` and `c<n>p<m>`. */
@@ -86,18 +89,6 @@ interface Part {
   addEventListener(type: "click", listener: () => void): void;
   focus(): void;
   querySelector(selector: string): Part | null;
-}
-
-/** A still of a static view (`<img>` of a figure): what a print needs of it. */
-interface StillImage {
-  setAttribute(name: string, value: string): void;
-}
-
-/** Makes every lazy still of the page load at once (#1265): a print needs each still of the
- * view, also the ones that were never scrolled into view. The page runs it on `beforeprint`:
- * it uses only its argument. */
-export function eagerStills(root: { querySelectorAll(selector: string): Iterable<StillImage> }): void {
-  for (const img of root.querySelectorAll('img[loading="lazy"]')) img.setAttribute("loading", "eager");
 }
 
 /** Makes the playlist box of the page `root` work as in the player: a click on its header opens
@@ -162,6 +153,9 @@ export function staticViewPage(page: StaticView): string {
     ? `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(markdownHref(video.id))}" />`
     : "";
   const styles = page.styles.map((href) => `\n    <link rel="stylesheet" href="${escapeHtml(href)}" />`).join("");
+  const scripts = (page.scripts ?? [])
+    .map((src) => `\n    <script type="module" src="${escapeHtml(src)}"></script>`)
+    .join("");
   return `<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -178,8 +172,7 @@ export function staticViewPage(page: StaticView): string {
       <div class="static-view">${page.content}</div>
       ${side(page, video)}
     </main>
-    <script>(${wirePlaylist.toString()})(document);</script>
-    <script>addEventListener("beforeprint", () => (${eagerStills.toString()})(document));</script>
+    <script>(${wirePlaylist.toString()})(document);</script>${scripts}
   </body>
 </html>
 `;

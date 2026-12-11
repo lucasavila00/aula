@@ -348,15 +348,17 @@
   .article p {
     margin: 0 0 var(--aula-space-4);
   }
-  /* The still of a paragraph (#1265): as wide as the text column, 16:9. The width and height
-   * attributes of the img reserve its space before it loads, so nothing jumps. */
+  /* The still of a paragraph (#1265): as wide as the text column, 16:9. The placeholder keeps
+   * that box even while it is empty (the article script paints the still in the browser), so
+   * the text below it does not move when the picture arrives. */
   .article .still {
+    aspect-ratio: 16 / 9;
     margin: 0 0 var(--aula-space-3);
   }
   .article .still img {
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
   }
   /* A print of a static view has its text only, and a still is not on a page apart from its
    * paragraph (#1265). */

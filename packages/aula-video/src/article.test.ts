@@ -5,7 +5,7 @@ import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 import type { ChapterText } from "@beff/aula-core/text";
 
 import { articleHtml } from "./article.ts";
-import { applyLook, eagerStills, type Look, staticViewPage, type StaticView, wirePlaylist } from "./static-view.ts";
+import { applyLook, type Look, staticViewPage, type StaticView, wirePlaylist } from "./static-view.ts";
 import type { Video } from "./video-types.ts";
 
 // The article of a video (#1261) and the page of a static view (#1260), parsed as a browser parses
@@ -66,7 +66,7 @@ test("the article: the title of the video as its one h1, a heading h2 for each c
   expect(page.querySelector("section:nth-of-type(2)")?.children.length).toBe(1);
 });
 
-test("with the stills (#1265): each paragraph has its still before its text, the id on the element that holds both, and the alt of its show notes (empty when it has none)", () => {
+test("with the still frames (#1265): each paragraph has its empty still placeholder before its text, the id on the element that holds both, and the alt of its show notes (empty when it has none)", () => {
   const page = parse(
     articleHtml(
       "Start Here",
@@ -76,7 +76,7 @@ test("with the stills (#1265): each paragraph has its still before its text, the
           paragraph(["Then it moves."]),
         ]),
       ],
-      "start-here/slides",
+      [[119, 200]],
     ),
   );
   const wrappers = [...page.querySelectorAll(".paragraph")];
@@ -91,42 +91,41 @@ test("with the stills (#1265): each paragraph has its still before its text, the
     ["figure", "p"],
   ]);
   expect(page.querySelectorAll("p[id]")).toHaveLength(0);
-  const imgs = [...page.querySelectorAll("figure.still img")].map((img) => [
-    img.getAttribute("src"),
-    img.getAttribute("width"),
-    img.getAttribute("height"),
-    img.getAttribute("loading"),
-    img.getAttribute("decoding"),
-    img.getAttribute("alt"),
+  // The placeholder is empty (the article script paints the still in the browser) and carries
+  // its chapter (0-based), its frame and its alt text.
+  expect(page.querySelectorAll("figure.still img")).toHaveLength(0);
+  const figures = [...page.querySelectorAll("figure.still")].map((figure) => [
+    figure.getAttribute("data-chapter"),
+    figure.getAttribute("data-frame"),
+    figure.getAttribute("data-alt"),
+    figure.childElementCount,
   ]);
-  expect(imgs).toEqual([
-    ["start-here/slides/c1p1.png", "1280", "720", "lazy", "async", "a dot fades in the dot stays"],
-    ["start-here/slides/c1p2.png", "1280", "720", "lazy", "async", ""],
+  expect(figures).toEqual([
+    ["0", "119", "a dot fades in the dot stays", 0],
+    ["0", "200", "", 0],
   ]);
   expect(wrappers.map((w) => w.querySelector("p")?.textContent.trim())).toEqual(["A dot appears.", "Then it moves."]);
 });
 
-test("without the stills (page.slides off, #1265): no img, and the id is on the p as before", () => {
-  const page = parse(articleHtml("V", [chapter("One", [paragraph(["A dot appears."], {}, ["a dot fades in"])])], null));
-  expect(page.querySelectorAll("img")).toHaveLength(0);
+test("with no still frames (the default of the pure function): no placeholder, and the id is on the p as before", () => {
+  const page = parse(articleHtml("V", [chapter("One", [paragraph(["A dot appears."], {}, ["a dot fades in"])])]));
+  expect(page.querySelectorAll("figure.still, img")).toHaveLength(0);
   expect(page.querySelector("p[id='c1p1']")?.textContent.trim()).toBe("A dot appears.");
 });
 
-test("before a print, every lazy still loads at once (#1265)", () => {
+test("the page loads the scripts of the view after its content (#1265)", () => {
   const html = staticViewPage(
     view({
       content: articleHtml(
         "Start Here",
         [chapter("A dot appears", [paragraph(["A dot appears."], {}, ["a dot"])])],
-        "start-here/slides",
+        [[119]],
       ),
+      scripts: ["./assets/ab12cd34/article-stills.js"],
     }),
   );
-  expect(html).toContain("beforeprint");
-  const window = new Window();
-  window.document.body.innerHTML = html;
-  eagerStills(window.document);
-  expect([...window.document.querySelectorAll("img")].map((img) => img.getAttribute("loading"))).toEqual(["eager"]);
+  expect(html).toContain('<script type="module" src="./assets/ab12cd34/article-stills.js"></script>');
+  expect(html).not.toContain("beforeprint");
 });
 
 test("the notes for the author are not on the page: no sources and no mechanism", () => {
@@ -163,7 +162,7 @@ const view = (changes: Partial<StaticView>): StaticView => ({
   site: "Course",
   chapters: ["Start Here", "A dot appears", "A dot moves"],
   mode: "viewer",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
   styles: ["./assets/index.css"],
   base: "../../",
   content: articleHtml("Start Here", [chapter("A dot appears", [])]),

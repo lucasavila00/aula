@@ -112,7 +112,7 @@ function setup(
     captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
-    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
+    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true },
     background: "#F6F1E7",
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
@@ -324,7 +324,7 @@ describe("the app's build", () => {
       captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "dark",
-      page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
+      page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true },
       background: "#F6F1E7",
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);

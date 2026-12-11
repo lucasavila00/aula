@@ -5,31 +5,37 @@
 // captions. No links into the video (the view switch has the place) and no notes for the author
 // (the sources, the mechanism): the text needs no drawing. `staticViewPage` puts it in the page.
 //
-// With the stills of the video (#1265, `slides` given), each paragraph has the still of its last
-// frame above its text, and the id is on the element that holds both, so a link to `#c2p3` shows
-// the still first. The stills are the PNG files of `<video>/slides/` (#1262 will show the same
-// files on its slides page); their `src` is from the site root, because the page's `<base href>`
-// is the site root, so the path also works under a base path. The `alt` of a still is the notes
-// of its `show` rows joined, or empty when it has none: the text below the still says as much.
+// With the frames of the stills (`stillFrames` given, #1265), each paragraph has an empty still
+// placeholder above its text — `<figure class="still" data-chapter data-frame data-alt>` — and
+// the id is on the element that holds both, so a link to `#c2p3` shows the still first. The
+// web app's article script paints each placeholder in the browser when the page loads (no
+// picture file is ever written); `data-alt` is the notes of its `show` rows joined, or empty
+// when it has none — the text below the still says as much.
 
 import type { ChapterText } from "@beff/aula-core/text";
 
 import { escapeHtml } from "./views.ts";
 
 /** The article of a video with the title `title` and the chapter texts `chapters` (chapter 1
- * first), as the content of its static view. `slides` is the folder of the stills of the video
- * from the site root (`<video>/slides`), or null (the default) for the text only. */
-export function articleHtml(title: string, chapters: readonly ChapterText[], slides: string | null = null): string {
+ * first), as the content of its static view. `stillFrames` is, by chapter then paragraph, the
+ * frame of the still of each paragraph (its last frame); with none (the default) the article is
+ * text only. */
+export function articleHtml(
+  title: string,
+  chapters: readonly ChapterText[],
+  stillFrames?: readonly (readonly number[])[],
+): string {
   const sections = chapters.map((chapter, at) => {
     const number = at + 1;
     const id = `c${String(number)}`;
     const paragraphs = chapter.paragraphs.map((paragraph, p) => {
       const text = paragraph.says.map((say) => say.text).join(" ");
       const pid = `${id}p${String(p + 1)}`;
-      const body = `<p${slides === null ? ` id="${pid}"` : ""}>${escapeHtml(text)}</p>`;
-      if (slides === null) return body;
+      const body = `<p${stillFrames === undefined ? ` id="${pid}"` : ""}>${escapeHtml(text)}</p>`;
+      if (stillFrames === undefined) return body;
+      const frame = stillFrames[at]?.[p] ?? 0;
       const alt = paragraph.moves.map((move) => move.note).join(" ");
-      const still = `<figure class="still"><img src="${escapeHtml(`${slides}/${pid}.png`)}" width="1280" height="720" loading="lazy" decoding="async" alt="${escapeHtml(alt)}" /></figure>`;
+      const still = `<figure class="still" data-chapter="${String(at)}" data-frame="${String(frame)}" data-alt="${escapeHtml(alt)}"></figure>`;
       return `<div class="paragraph" id="${pid}">${still}${body}</div>`;
     });
     return `<section aria-labelledby="${id}"><h2 id="${id}">${String(number)}. ${escapeHtml(chapter.heading)}</h2>${paragraphs.join("")}</section>`;
