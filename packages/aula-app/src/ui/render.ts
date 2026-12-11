@@ -20,7 +20,6 @@ import {
   isItem,
   ITEMS,
   JUMP,
-  type ListPanel,
   pageColors,
   pageMode,
   MENU_KEYS,
@@ -30,9 +29,6 @@ import {
   type ResetId,
   rowShown,
   setting,
-  TAB_KEYS,
-  type TabKey,
-  TABS,
   type UiEvent,
   type UiState,
 } from "./state.ts";
@@ -51,11 +47,6 @@ export interface UiDom {
   centerPlay: HTMLButtonElement;
   back: HTMLButtonElement;
   forward: HTMLButtonElement;
-  /** The tab list, and the tab and the panel of each tab. */
-  tabList: HTMLElement;
-  tabs: ReadonlyMap<ListPanel, { tab: HTMLButtonElement; panel: HTMLElement }>;
-  /** The playlist box (#1260): its header button and its list of videos. */
-  playlist: { box: HTMLElement; button: HTMLButtonElement; list: HTMLElement };
   /** The captions button. */
   captions: HTMLButtonElement;
   /** The mute button, the volume slider and the full screen button. */
@@ -105,12 +96,6 @@ export function uiDom(root: ParentNode): UiDom {
   const player = find(root, ".player", HTMLElement);
   const menu = find(player, ".settings-menu", HTMLElement);
   const center = find(player, ".center", HTMLElement);
-  const tabList = find(root, "[role=tablist]", HTMLElement);
-  const list = (id: ListPanel) => {
-    const tab = find(tabList, `[role=tab][data-tab=${id}]`, HTMLButtonElement);
-    const panel = find(root, `#${tab.getAttribute("aria-controls") ?? ""}`, HTMLElement);
-    return [id, { tab, panel }] as const;
-  };
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   const context = find(player, ".context-menu", HTMLElement);
@@ -123,13 +108,6 @@ export function uiDom(root: ParentNode): UiDom {
     centerPlay: find(center, ".center-play", HTMLButtonElement),
     back: find(center, ".back10", HTMLButtonElement),
     forward: find(center, ".forward10", HTMLButtonElement),
-    tabList,
-    tabs: new Map(TABS.map(list)),
-    playlist: {
-      box: find(root, ".playlist", HTMLElement),
-      button: find(root, ".playlist .series", HTMLButtonElement),
-      list: find(root, "#panel-videos", HTMLElement),
-    },
     captions: find(player, ".controls .captions", HTMLButtonElement),
     mute: find(player, ".controls .mute", HTMLButtonElement),
     volume: find(player, ".controls .volume", HTMLInputElement),
@@ -410,9 +388,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
 }
 
 /** The controls over the picture: shown or hidden (one attribute, written only when it changes, so
- * a move of the mouse writes nothing), the kind of the input, the center buttons, the full screen
- * button, the tabs (the selected tab, the only one in the order of Tab, and its panel show), and
- * the playlist box: open or closed, and none for a list of one video. */
+ * a move of the mouse writes nothing), the kind of the input, the center buttons and the full
+ * screen button. The tabs and the playlist box are in the side column (src/pages/side.tsx). */
 function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.player, "data-controls", controlsShown(state) ? "shown" : "hidden");
   writes.attribute(dom.player, "data-input", state.controls.input);
@@ -420,15 +397,6 @@ function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
     writes.attribute(button, "disabled", state.chosen ? null : "");
   // A browser that does not allow full screen (an iPhone) has no button.
   writes.hidden(dom.fullscreen, !state.canFullscreen);
-  for (const [id, { tab, panel }] of dom.tabs) {
-    const selected = id === state.tab;
-    writes.attribute(tab, "aria-selected", String(selected));
-    writes.attribute(tab, "tabindex", selected ? "0" : "-1");
-    writes.hidden(panel, !selected);
-  }
-  writes.hidden(dom.playlist.box, !state.manyVideos);
-  writes.attribute(dom.playlist.button, "aria-expanded", String(state.playlist));
-  writes.hidden(dom.playlist.list, !state.playlist);
 }
 
 /** The voice of the row `id` of the dialog: "" is "Use recommended". */
@@ -438,9 +406,6 @@ const voiceOf = (id: string): Voice | null => {
   if (found === undefined) throw new Error(`the dialog has a voice that the UI does not know: ${id}`);
   return found;
 };
-
-/** True when `key` is a key of the tab list that the state handles. */
-const isTabKey = (key: string): key is TabKey => TAB_KEYS.some((known) => known === key);
 
 /** True when `key` is a key of the open menu that the state handles. */
 const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
@@ -624,26 +589,12 @@ function listenControls(dom: UiDom, send: (event: UiEvent) => void, now: () => n
   dom.forward.addEventListener("click", () => {
     send({ type: "jump click", seconds: JUMP });
   });
+  // The shortcut keys of the player work in its view only: another view (the article) hides it.
   document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || ownsKeys(event.target)) return;
+    if (dom.player.hidden || event.ctrlKey || event.metaKey || event.altKey || ownsKeys(event.target)) return;
     const key = event.key.toLowerCase();
     if (!isShortcut(key)) return;
     event.preventDefault();
     send({ type: "shortcut", key, at: now() });
   });
-  dom.playlist.button.addEventListener("click", () => {
-    send({ type: "playlist click" });
-  });
-  for (const [id, { tab }] of dom.tabs) {
-    tab.addEventListener("click", () => {
-      send({ type: "tab click", tab: id });
-    });
-    tab.addEventListener("keydown", (event) => {
-      const { key } = event;
-      if (!isTabKey(key)) return;
-      // A tab is a button: the shortcut keys of the player (`ownsKeys`) do not see the key.
-      event.preventDefault();
-      send({ type: "tab key", key, at: id });
-    });
-  }
 }

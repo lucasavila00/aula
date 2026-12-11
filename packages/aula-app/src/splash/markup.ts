@@ -33,8 +33,7 @@ export const SPLASH_MARKUP = `<div class="splash-card"><p class="splash-name">au
 
 /** The page tokens and their CSS (`PAGE_TOKENS`, `PAGE_STYLE` of `@beff/aula-core/page-tokens`,
  * #1270): the one copy, re-exported here for the splash's own tests. The build puts `PAGE_STYLE`
- * in the page before `SPLASH_STYLE` (vite.ts); a static view's page puts it too
- * (`staticViewPage`). */
+ * in the page before `SPLASH_STYLE` (vite.ts): each page of a site is the same app page. */
 export { PAGE_STYLE, PAGE_TOKENS } from "@beff/aula-core/page-tokens";
 
 /** The CSS of the splash, for a `<style>` in the head (after `PAGE_STYLE`, whose tokens it

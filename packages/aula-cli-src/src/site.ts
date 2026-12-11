@@ -9,8 +9,12 @@
 // - `<video>/index.html` for each video (#904), where `<video>` is the id of the video: the same
 //   page, with a `<base href>` at the site root (`../`, or the `--base` path), the video's title
 //   and its Open Graph tags. The app opens the video of its URL (aula-app's route.ts).
-// - `<video>/article/index.html` for each video whose theme has `page.article` (#1261): the
-//   article, a static page with the style sheet of the app (`staticViewPage` of @beff/aula-video).
+// - `<video>/article/index.html` for each video whose theme has `page.article` (#1261): the same
+//   app page, with a `<base href>` at the site root (`../../`, or the `--base` path) and the title
+//   of the article. The app opens the route of its URL (#1281), so each path opens cold on any
+//   static host, with no rewrite rule.
+// - `<video>/article.json` for each such video: the data of the article (`articleData` of
+//   @beff/aula-video), which the article route of the app reads.
 // - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
 //   the root listing them. Both are pure functions of @beff/aula-video (markdown.ts).
 // - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
@@ -38,18 +42,20 @@ import { isAssetFile } from "@beff/aula-core/asset";
 import { loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import {
-  articleHtml,
+  articleData,
   escapeHtml,
   listedVideo,
   llmsTxt,
   type LocalVideo,
   markdownHref,
   pageTitle,
+  playerTheme,
   Problems,
   type SiteBundleJson,
-  staticViewPage,
   type Video,
+  type ViewName,
   videoMarkdown,
+  viewTitle,
   wrongArgument,
 } from "@beff/aula-video";
 
@@ -153,20 +159,23 @@ const openGraph = (title: string, description: string | null): string =>
 
 /** `<video>/index.html` of the page of the site with the title `siteTitle`: the video's title (`pageTitle`,
  * as the app sets it after a click) and Open Graph tags, and a `<base href>` at the site root
- * (`base`, or `../` with no base path). With `markdown` (the href of its Markdown file, #1263), a
+ * (`base`, or `../` with no base path). The page of another view (`view`: the article at
+ * `<video>/article/index.html`, with `../../` as its root) is the same page, with the title of
+ * that view (`viewTitle`). With `markdown` (the href of its Markdown file, #1263), a
  * `<link rel="alternate">` to it, for an agent that reads the head of the page. */
 export function videoHtml(
   html: string,
   siteTitle: string,
   video: { title: string; description: string | null; markdown?: string | null },
   base: string | null,
+  view: { name: ViewName; root: string } = { name: "video", root: "../" },
 ): string {
-  const title = pageTitle(siteTitle, video);
+  const title = viewTitle(siteTitle, video, view.name);
   const alternate =
     video.markdown === undefined || video.markdown === null
       ? ""
       : `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(video.markdown)}" />`;
-  return setTitle(html, title, base ?? "../").replace(
+  return setTitle(html, title, base ?? view.root).replace(
     /<\/title>/,
     () => `</title>${openGraph(title, video.description)}${alternate}`,
   );
@@ -194,38 +203,13 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The style sheets of the page `html`: the `href` of each, from the site root. */
-const stylesOf = (html: string): string[] =>
-  [...html.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].flatMap(([, href]) =>
-    href === undefined ? [] : [href],
-  );
-
-/** `<video>/article/index.html` of the video at `index` of `projects` (#1261) of the site with
- * the title `siteTitle`, with the base path `base` (null: `../../`). The text of a chapter that the engine cannot read stops it with the
+/** `<video>/article.json` of `project` (#1261, #1281): its title, the text of its chapters and the
+ * fields of its theme. The text of a chapter that the engine cannot read stops it with the
  * diagnostics. */
-function articlePage(
-  html: string,
-  siteTitle: string,
-  projects: readonly LocalVideo[],
-  index: number,
-  base: string | null,
-): string {
-  const project = projects[index];
-  if (project === undefined) return fault(`no video ${String(index)}`);
+function articleOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
-  return staticViewPage({
-    videos: projects.map(listedVideo),
-    index,
-    view: "article",
-    site: siteTitle,
-    chapters: project.titles,
-    mode: project.mode,
-    page: project.page,
-    styles: stylesOf(html),
-    base: base ?? "../../",
-    content: articleHtml(project.title, texts.right),
-  });
+  return JSON.stringify(articleData(project.title, texts.right, playerTheme(project)));
 }
 
 // Markdown (#1263): `<video>/index.md` and `llms.txt`. Kept in this section of its own, apart
@@ -294,21 +278,17 @@ export async function siteFiles(
   };
   files.set("bundle.json", text(JSON.stringify(json)));
   for (const project of projects) {
-    const html = videoHtml(
-      built,
-      title,
-      {
-        title: project.title,
-        description: firstParagraph(project),
-        markdown: project.page.article ? markdownHref(project.id) : null,
-      },
-      options.base,
-    );
-    files.set(`${project.id}/index.html`, text(html));
-  }
-  for (const [at, project] of projects.entries()) {
+    const video = {
+      title: project.title,
+      description: firstParagraph(project),
+      markdown: project.page.article ? markdownHref(project.id) : null,
+    };
+    files.set(`${project.id}/index.html`, text(videoHtml(built, title, video, options.base)));
+    // The article (#1261): the same app page at its path, and its data.
     if (!project.page.article) continue;
-    files.set(`${project.id}/article/index.html`, () => text(articlePage(built, title, projects, at, options.base))());
+    const article = videoHtml(built, title, video, options.base, { name: "article", root: "../../" });
+    files.set(`${project.id}/article/index.html`, text(article));
+    files.set(`${project.id}/article.json`, () => text(articleOf(project))());
   }
   // Markdown (#1263), in the same gate as the article: `<video>/index.md` per video, and
   // `llms.txt` at the root when one video has it.
@@ -396,6 +376,7 @@ export async function site(
     const older = path.join(out, name);
     await capabilities.fs.rm(path.join(older, "index.html"), { force: true });
     await capabilities.fs.rm(path.join(older, "index.md"), { force: true });
+    await capabilities.fs.rm(path.join(older, "article.json"), { force: true });
     await capabilities.fs.rm(path.join(older, "article", "index.html"), { force: true });
     await removeEmpty(capabilities, path.join(older, "article"));
     await removeEmpty(capabilities, older);

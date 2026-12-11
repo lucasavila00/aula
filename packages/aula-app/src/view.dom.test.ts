@@ -1,38 +1,34 @@
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 
-import { staticViewPage, type Subtitle, type Video, type ViewName } from "@beff/aula-video";
-import { MARKUP } from "./markup.ts";
+import type { Subtitle, Video } from "@beff/aula-video";
+import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { Wait } from "./playback.ts";
 import type { Moment, Transcribed } from "./player.ts";
-import type { SettingStore } from "./settings.ts";
-import type { Outside } from "./ui/edge.ts";
-import { Page } from "./view.ts";
+import type { Page } from "./view.ts";
 
 // The render of the page from the state of the player (#1049): `Page.render(moment)` at each
-// animation frame, and the list of videos and the chapters, on the page's markup in happy-dom.
+// animation frame, and the list of videos and the chapters, on the whole page in happy-dom: the
+// player island and the side column that React renders beside it (#1281).
 
-/** A store that keeps nothing: these tests change no setting. */
-const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
-
-/** What the app gives the page. These tests use no voice: a call to one fails the test. */
-const noVoice = (): never => {
-  throw new Error("view.dom.test: the page used a voice");
-};
-const outside: Outside = {
-  settings: store,
-  prepare: noVoice,
-  cancelLoad: noVoice,
-  expect: noVoice,
-  useVoice: noVoice,
-  useSpeed: noVoice,
-  useTuning: noVoice,
-};
-
+let open: TestPage;
 let page: Page;
-beforeEach(() => {
-  document.body.innerHTML = MARKUP;
-  page = new Page(document, outside);
+beforeEach(async () => {
+  open = await openPage("intro/");
+  page = open.page;
 });
+afterEach(() => {
+  open.root.unmount();
+});
+
+/** An element of the page; a missing one fails the test. */
+const query = (selector: string): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(selector);
+  if (!found) throw new Error(`the page has no ${selector}`);
+  return found;
+};
+/** The list of the chapters, the text of the transcript and the errors, in the side column. */
+const chapterList = (): HTMLElement => query("ol.chapters");
+const transcriptText = (): HTMLElement => query("#panel-transcript");
 
 /** A moment of a video of 40 s at 3 s that plays, with no wait; `with` changes its fields. */
 const moment = (changes: Partial<Moment> = {}): Moment => ({
@@ -65,12 +61,14 @@ const CHAPTERS = [
 const busy = (): string => page.busy.textContent;
 /** The index of each chapter button with the ring (`aria-busy`). */
 const rings = (): number[] =>
-  [...page.chapterList.querySelectorAll("button")].flatMap((button, index) =>
+  [...chapterList().querySelectorAll("button")].flatMap((button, index) =>
     button.getAttribute("aria-busy") === "true" ? [index] : [],
   );
 
 test("the indicator names each step that the player waits for, and the ring is on its chapter", () => {
-  page.chapters(CHAPTERS, 40);
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
   const texts: [Wait, number, string][] = [
     [{ kind: "build" }, 0, "Building the video…"],
     [{ kind: "music", done: 2, total: 5 }, 0, "Loading music… 2/5"],
@@ -83,7 +81,9 @@ test("the indicator names each step that the player waits for, and the ring is o
   ];
   for (const [wait, chapter, text] of texts) {
     // The player is at chapter 0; a wait that names a chapter puts the ring there.
-    page.render(waiting(wait, 0));
+    shown(() => {
+      page.render(waiting(wait, 0));
+    });
     expect(busy()).toBe(text);
     expect(page.busy.getAttribute("data-wait")).toBe(wait.kind);
     expect(rings()).toEqual([chapter]);
@@ -92,67 +92,101 @@ test("the indicator names each step that the player waits for, and the ring is o
 });
 
 test("the load of a voice: its name and its share, then its start, each with Cancel; no text names the id of the voice", () => {
-  page.chapters(CHAPTERS, 40);
-  page.render(waiting({ kind: "voice", voice: "phonon/hugh", received: 999, total: 1000 }, 1));
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
+  shown(() => {
+    page.render(waiting({ kind: "voice", voice: "phonon/hugh", received: 999, total: 1000 }, 1));
+  });
   expect(busy()).toBe("Loading the voice Hugh… 99%");
   expect(page.voiceCancel.hidden).toBe(false);
   expect(rings()).toEqual([1]);
-  page.render(waiting({ kind: "voice", voice: "phonon/hugh", received: 0, total: 0 }, 1));
+  shown(() => {
+    page.render(waiting({ kind: "voice", voice: "phonon/hugh", received: 0, total: 0 }, 1));
+  });
   expect(busy()).toBe("Loading the voice Hugh… 0%");
-  page.render(waiting({ kind: "start", voice: "phonon/hugh" }, 1));
+  shown(() => {
+    page.render(waiting({ kind: "start", voice: "phonon/hugh" }, 1));
+  });
   expect(busy()).toBe("Starting the voice Hugh…");
   expect(page.voiceCancel.hidden).toBe(false);
   expect(busy()).not.toContain("phonon/");
   // The sound starts: no indicator, no Cancel, no ring.
-  page.render(moment({ chapter: 1 }));
+  shown(() => {
+    page.render(moment({ chapter: 1 }));
+  });
   expect(busy()).toBe("");
   expect(page.voiceCancel.hidden).toBe(true);
   expect(rings()).toEqual([]);
 });
 
 test("a wait shorter than the delay, a pause and the sound show no indicator and no ring", () => {
-  page.chapters(CHAPTERS, 40);
-  page.render(moment({ waiting: true, loading: false, wait: { kind: "draw", chapter: 2 }, chapter: 2 }));
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
+  shown(() => {
+    page.render(moment({ waiting: true, loading: false, wait: { kind: "draw", chapter: 2 }, chapter: 2 }));
+  });
   expect(busy()).toBe("");
   expect(page.busy.hasAttribute("data-wait")).toBe(false);
   expect(rings()).toEqual([]);
-  page.render(waiting({ kind: "draw", chapter: 2 }, 2));
+  shown(() => {
+    page.render(waiting({ kind: "draw", chapter: 2 }, 2));
+  });
   expect(busy()).toBe("Drawing chapter 2…");
   expect(rings()).toEqual([2]);
-  page.render(moment({ playback: "paused", chapter: 2 }));
+  shown(() => {
+    page.render(moment({ playback: "paused", chapter: 2 }));
+  });
   expect(busy()).toBe("");
   expect(rings()).toEqual([]);
 });
 
 test("a failed build shows its error in the indicator, with no Cancel", () => {
-  page.chapters(CHAPTERS, 40);
-  page.render(moment({ error: "The video could not be built.", chapter: 1 }));
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
+  shown(() => {
+    page.render(moment({ error: "The video could not be built.", chapter: 1 }));
+  });
   expect(busy()).toBe("The video could not be built.");
   expect(page.busy.getAttribute("data-wait")).toBe("failed");
   expect(page.voiceCancel.hidden).toBe(true);
 });
 
 test("the play button, the time, the seek bar and the playback state follow the moment", () => {
-  page.render(moment({ playback: "starting", now: 0 }));
+  shown(() => {
+    page.render(moment({ playback: "starting", now: 0 }));
+  });
   expect(page.main.getAttribute("data-playback")).toBe("starting");
   expect(page.playButton.getAttribute("aria-label")).toBe("Pause");
-  page.render(moment());
+  shown(() => {
+    page.render(moment());
+  });
   expect(page.playButton.getAttribute("aria-label")).toBe("Pause");
   expect(page.time.textContent).toBe("0:03 / 0:40");
   expect(page.seekBar.max).toBe("40");
   expect(page.seekBar.value).toBe("3");
   expect(page.seekBar.getAttribute("aria-valuetext")).toBe("0:03 of 0:40, ready to 0:10");
-  page.render(moment({ playback: "paused", now: 15, readyEnd: 15 }));
+  shown(() => {
+    page.render(moment({ playback: "paused", now: 15, readyEnd: 15 }));
+  });
   expect(page.main.getAttribute("data-playback")).toBe("paused");
   expect(page.playButton.getAttribute("aria-label")).toBe("Play");
   expect(page.seekBar.getAttribute("aria-valuetext")).toBe("0:15 of 0:40, not ready");
-  page.render(moment({ playback: "ended", now: 40, readyEnd: 40 }));
+  shown(() => {
+    page.render(moment({ playback: "ended", now: 40, readyEnd: 40 }));
+  });
   expect(page.playButton.getAttribute("aria-label")).toBe("Play");
 });
 
 test("the label of the seek bar names the place under the pointer: its chapter, and ready, the step of the part that is made, or not made", () => {
-  page.chapters(CHAPTERS, 40);
-  page.render(moment({ making: { start: 25, end: 35, wait: { kind: "draw", chapter: 3 } } }));
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
+  shown(() => {
+    page.render(moment({ making: { start: 25, end: 35, wait: { kind: "draw", chapter: 3 } } }));
+  });
   expect(page.tip.hidden).toBe(true);
   page.hoverAt(0.125);
   expect(page.tip.hidden).toBe(false);
@@ -178,15 +212,19 @@ const rowParts = (list: Element): string[][] =>
 test("the chapters: a row for each, with its number (0 on the title card), its title, its start and its length, a tick for each but the first, and a click gives its start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  page.chapters([...CHAPTERS.slice(0, 3), { title: "Three", start: 35 }], 40);
-  expect(rowParts(page.chapterList)).toEqual([
+  shown(() => {
+    page.chapters([...CHAPTERS.slice(0, 3), { title: "Three", start: 35 }], 40);
+  });
+  expect(rowParts(chapterList())).toEqual([
     ["0.", "Title", "0:00", "0:10"],
     ["1.", "One", "0:10", "0:10"],
     ["2.", "Two", "0:20", "0:15"],
     ["3.", "Three", "0:35", "0:05"],
   ]);
-  page.chapters(CHAPTERS, 40);
-  const buttons = [...page.chapterList.querySelectorAll("button")];
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
+  const buttons = [...chapterList().querySelectorAll("button")];
   expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
     "0. 0:00 Title",
     "1. 0:10 One",
@@ -194,35 +232,49 @@ test("the chapters: a row for each, with its number (0 on the title card), its t
     "3. 0:30 Three",
   ]);
   // The current row keeps its number.
-  page.render(moment({ chapter: 2 }));
+  shown(() => {
+    page.render(moment({ chapter: 2 }));
+  });
   expect(buttons[2]?.getAttribute("aria-current")).toBe("true");
   expect(buttons[2]?.querySelector(".lead")?.textContent).toBe("2.");
   expect([...page.ticks.querySelectorAll("span")].map((tick) => tick.style.left)).toEqual(["25%", "50%", "75%"]);
-  buttons[2]?.click();
+  shown(() => {
+    buttons[2]?.click();
+  });
   expect(clicked).toEqual([20]);
 });
 
 test("new starts and a new length keep the buttons of the chapters: the focused row keeps the focus, and a click gives its new start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  page.chapters(CHAPTERS, 40);
-  const buttons = [...page.chapterList.querySelectorAll("button")];
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
+  const buttons = [...chapterList().querySelectorAll("button")];
   const row = buttons[2];
-  row?.focus();
+  shown(() => {
+    row?.focus();
+  });
   expect(document.activeElement).toBe(row);
   // The build gives new starts and a new length, then one chapter less.
-  page.chapters([...CHAPTERS.slice(0, 2), { title: "Two", start: 22 }, { title: "Three", start: 33 }], 45);
-  expect([...page.chapterList.querySelectorAll("button")]).toEqual(buttons);
+  shown(() => {
+    page.chapters([...CHAPTERS.slice(0, 2), { title: "Two", start: 22 }, { title: "Three", start: 33 }], 45);
+  });
+  expect([...chapterList().querySelectorAll("button")]).toEqual(buttons);
   expect(document.activeElement).toBe(row);
-  expect(rowParts(page.chapterList).slice(2)).toEqual([
+  expect(rowParts(chapterList()).slice(2)).toEqual([
     ["2.", "Two", "0:22", "0:11"],
     ["3.", "Three", "0:33", "0:12"],
   ]);
-  row?.click();
+  shown(() => {
+    row?.click();
+  });
   expect(clicked).toEqual([22]);
-  page.chapters(CHAPTERS.slice(0, 3), 45);
-  expect([...page.chapterList.querySelectorAll("button")]).toEqual(buttons.slice(0, 3));
-  expect(page.chapterList.querySelectorAll("li")).toHaveLength(3);
+  shown(() => {
+    page.chapters(CHAPTERS.slice(0, 3), 45);
+  });
+  expect([...chapterList().querySelectorAll("button")]).toEqual(buttons.slice(0, 3));
+  expect(chapterList().querySelectorAll("li")).toHaveLength(3);
   expect(document.activeElement).toBe(row);
 });
 
@@ -267,8 +319,10 @@ const timed = (title: string, start: number, blocks: Subtitle[]): Transcribed =>
 const TRANSCRIPT: Transcribed[] = [timed("Title", 0, BLOCKS.slice(0, 2)), timed("Six", 60, BLOCKS.slice(2))];
 
 test("the transcript is text: for each drawn chapter its title as a heading, then a paragraph for each caption block that starts with its time; the block at the position is the current one", () => {
-  page.transcript(TRANSCRIPT);
-  const text = page.transcriptText;
+  shown(() => {
+    page.transcript(TRANSCRIPT);
+  });
+  const text = transcriptText();
   const parts = [...text.querySelectorAll("h3, p")].map((part) =>
     part.tagName === "H3"
       ? `# ${part.textContent}`
@@ -282,38 +336,60 @@ test("the transcript is text: for each drawn chapter its title as a heading, the
   ]);
   // The words are text, not buttons: the time is the one button of a block.
   expect(text.querySelectorAll("button")).toHaveLength(3);
-  page.render(moment({ now: 3, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 3, duration: 70 }));
+  });
   expect(marked(text, "p")).toEqual(["0:02First line second line."]);
   // Between two blocks no caption shows, and no block is current.
-  page.render(moment({ now: 1.8, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 1.8, duration: 70 }));
+  });
   expect(marked(text, "p")).toEqual([]);
-  page.render(moment({ now: 65, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 65, duration: 70 }));
+  });
   expect(marked(text, "p")).toEqual(["1:04Later."]);
   // The same chapters again keep their text and the current block.
-  page.transcript(
-    TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks?.map((b) => ({ ...b, words: [...b.words] })) ?? null })),
-  );
+  shown(() => {
+    page.transcript(
+      TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks?.map((b) => ({ ...b, words: [...b.words] })) ?? null })),
+    );
+  });
   expect(marked(text, "p")).toEqual(["1:04Later."]);
-  page.clear();
+  shown(() => {
+    page.clear();
+  });
   expect(text.children).toHaveLength(0);
 });
 
 test("the transcript marks the word at the position: the last one that starts at or before it, in the current block; a click on a word gives its start, and a click on the time of a block its start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  page.transcript(TRANSCRIPT);
-  const text = page.transcriptText;
-  page.render(moment({ now: 2, duration: 70 }));
+  shown(() => {
+    page.transcript(TRANSCRIPT);
+  });
+  const text = transcriptText();
+  shown(() => {
+    page.render(moment({ now: 2, duration: 70 }));
+  });
   expect(marked(text, ".word")).toEqual(["First"]);
-  page.render(moment({ now: 3.2, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 3.2, duration: 70 }));
+  });
   expect(marked(text, ".word")).toEqual(["second"]);
-  page.render(moment({ now: 3.9, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 3.9, duration: 70 }));
+  });
   expect(marked(text, ".word")).toEqual(["line."]);
   // The next block: only its word is marked.
-  page.render(moment({ now: 0.7, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 0.7, duration: 70 }));
+  });
   expect(marked(text, ".word")).toEqual(["title."]);
   // Between two blocks no word is marked.
-  page.render(moment({ now: 1.8, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 1.8, duration: 70 }));
+  });
   expect(marked(text, ".word")).toEqual([]);
   const words = [...text.querySelectorAll<HTMLElement>(".word")];
   expect(words.map((word) => word.textContent)).toEqual([
@@ -325,31 +401,49 @@ test("the transcript marks the word at the position: the last one that starts at
     "line.",
     "Later.",
   ]);
-  words[4]?.click();
-  text.querySelectorAll<HTMLElement>("button.at")[2]?.click();
+  shown(() => {
+    words[4]?.click();
+  });
+  shown(() => {
+    text.querySelectorAll<HTMLElement>("button.at")[2]?.click();
+  });
   // A click between two words (on the text of the block, not on a word) gives nothing.
-  text.querySelectorAll<HTMLElement>(".text")[1]?.click();
+  shown(() => {
+    text.querySelectorAll<HTMLElement>(".text")[1]?.click();
+  });
   expect(clicked).toEqual([3, 64]);
 });
 
 test("a new chapter keeps the rows of the drawn chapters: the focused button keeps the focus, and the marks stay right", () => {
   const [title, six] = TRANSCRIPT;
   if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
-  page.transcript([six]);
-  const text = page.transcriptText;
-  page.render(moment({ now: 65, duration: 70 }));
+  shown(() => {
+    page.transcript([six]);
+  });
+  const text = transcriptText();
+  shown(() => {
+    page.render(moment({ now: 65, duration: 70 }));
+  });
   const button = text.querySelector<HTMLElement>("button.at");
-  button?.focus();
+  shown(() => {
+    button?.focus();
+  });
   expect(document.activeElement).toBe(button);
   // The chapter before it is drawn: its rows come first, and the row of "Six" stays.
-  page.transcript([title, six]);
+  shown(() => {
+    page.transcript([title, six]);
+  });
   expect(document.activeElement).toBe(button);
   expect([...text.querySelectorAll("h3")].map((heading) => heading.textContent)).toEqual(["Title", "Six"]);
   expect(text.querySelectorAll("button.at")[2]).toBe(button);
-  page.render(moment({ now: 3.2, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 3.2, duration: 70 }));
+  });
   expect(marked(text, "p")).toEqual(["0:02First line second line."]);
   expect(marked(text, ".word")).toEqual(["second"]);
-  page.render(moment({ now: 65, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 65, duration: 70 }));
+  });
   expect(marked(text, ".word")).toEqual(["Later."]);
 });
 
@@ -365,55 +459,73 @@ test("a chapter with no times shows its text in grey rows with no time and no ma
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
   const untimed = TRANSCRIPT.map((c) => ({ ...c, blocks: null }));
-  page.transcript(untimed);
-  const text = page.transcriptText;
+  shown(() => {
+    page.transcript(untimed);
+  });
+  const text = transcriptText();
   const rows = (): HTMLElement[] => [...text.querySelectorAll<HTMLElement>("p")];
-  const shown = (): string[] =>
+  const lines = (): string[] =>
     [...text.querySelectorAll("h3, p")].map((part) => {
       if (part.tagName === "H3") return `# ${part.textContent}`;
       const at = part.querySelector<HTMLElement>("button.at");
       const time = at && !at.hidden ? at.textContent : "no time";
       return `${part.classList.contains("untimed") ? "untimed " : ""}${time} | ${part.querySelector(".text")?.textContent ?? ""}`;
     });
-  expect(shown()).toEqual([
+  expect(lines()).toEqual([
     "# Title",
     "untimed no time | The title.",
     "untimed no time | First line second line.",
     "# Six",
     "untimed no time | Later.",
   ]);
-  page.render(moment({ now: 3.2, duration: 70 }));
+  shown(() => {
+    page.render(moment({ now: 3.2, duration: 70 }));
+  });
   expect(marked(text, "p")).toEqual([]);
   expect(marked(text, ".word")).toEqual([]);
   // A click on a grey row, or on a word of it, gives the start of its chapter.
-  rows()[1]?.click();
-  text.querySelectorAll<HTMLElement>(".word")[6]?.click();
+  shown(() => {
+    rows()[1]?.click();
+  });
+  shown(() => {
+    text.querySelectorAll<HTMLElement>(".word")[6]?.click();
+  });
   expect(clicked).toEqual([0, 60]);
   const sections = [...text.querySelectorAll("section")];
   const before = rows();
   const words = [...text.querySelectorAll(".word")];
   // The times come: the same elements get them.
-  page.transcript(TRANSCRIPT);
+  shown(() => {
+    page.transcript(TRANSCRIPT);
+  });
   expect([...text.querySelectorAll("section")]).toEqual(sections);
   expect(rows().every((row, i) => row === before[i])).toBe(true);
   expect([...text.querySelectorAll(".word")].every((word, i) => word === words[i])).toBe(true);
-  expect(shown()).toEqual(["# Title", "0:00 | The title.", "0:02 | First line second line.", "# Six", "1:04 | Later."]);
-  page.render(moment({ now: 3.2, duration: 70 }));
+  expect(lines()).toEqual(["# Title", "0:00 | The title.", "0:02 | First line second line.", "# Six", "1:04 | Later."]);
+  shown(() => {
+    page.render(moment({ now: 3.2, duration: 70 }));
+  });
   expect(marked(text, ".word")).toEqual(["second"]);
   // New times of the same text: the same rows, and the focused button keeps the focus.
   const button = text.querySelectorAll<HTMLElement>("button.at")[1];
-  button?.focus();
+  shown(() => {
+    button?.focus();
+  });
   expect(document.activeElement).toBe(button);
   const [title, six] = TRANSCRIPT;
   if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
-  page.transcript([{ ...title, blocks: title.blocks?.map(later) ?? null }, six]);
+  shown(() => {
+    page.transcript([{ ...title, blocks: title.blocks?.map(later) ?? null }, six]);
+  });
   expect(document.activeElement).toBe(button);
   expect(rows().every((row, i) => row === before[i])).toBe(true);
-  expect(shown()[2]).toBe("0:03 | First line second line.");
+  expect(lines()[2]).toBe("0:03 | First line second line.");
   // The build drops the drawing: the rows stay, grey again.
-  page.transcript([title, { ...six, blocks: null }]);
+  shown(() => {
+    page.transcript([title, { ...six, blocks: null }]);
+  });
   expect(rows().every((row, i) => row === before[i])).toBe(true);
-  expect(shown().at(-1)).toBe("untimed no time | Later.");
+  expect(lines().at(-1)).toBe("untimed no time | Later.");
   expect(clicked).toEqual([0, 60]);
 });
 
@@ -424,14 +536,20 @@ const pick = (id: string): void => document.querySelector<HTMLElement>(`[data-it
 const secondBlockAt = (now: number): Moment => moment({ now, duration: 70, caption: BLOCKS[1]?.text ?? null });
 
 test("the captions on the video: plain text by default; with the Highlight spoken word setting on, a span for each word, and the word at the position marked", () => {
-  page.transcript(TRANSCRIPT);
+  shown(() => {
+    page.transcript(TRANSCRIPT);
+  });
   const line = page.captionLine;
   const at = secondBlockAt;
-  page.render(at(2.6));
+  shown(() => {
+    page.render(at(2.6));
+  });
   expect(line.textContent).toBe("First line\nsecond line.");
   expect(line.querySelectorAll(".word")).toHaveLength(0);
   pick("words:on");
-  page.render(at(2.6));
+  shown(() => {
+    page.render(at(2.6));
+  });
   expect([...line.querySelectorAll(".word")].map((word) => word.textContent)).toEqual([
     "First",
     "line",
@@ -441,18 +559,26 @@ test("the captions on the video: plain text by default; with the Highlight spoke
   // The line keeps its line break.
   expect(line.textContent).toBe("First line\nsecond line.");
   expect(marked(line, ".word")).toEqual(["line"]);
-  page.render(at(3.6));
+  shown(() => {
+    page.render(at(3.6));
+  });
   expect(marked(line, ".word")).toEqual(["line."]);
   // The video's value (off): the plain text, with no spans.
   pick("reset:words");
-  page.render(at(3.6));
+  shown(() => {
+    page.render(at(3.6));
+  });
   expect(line.querySelectorAll(".word")).toHaveLength(0);
   expect(line.textContent).toBe("First line\nsecond line.");
 });
 
 test("clear empties the stage, the chapters and the indicator of the video before", () => {
-  page.chapters(CHAPTERS, 40);
-  page.render(waiting({ kind: "draw", chapter: 2 }, 2));
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
+  shown(() => {
+    page.render(waiting({ kind: "draw", chapter: 2 }, 2));
+  });
   page.embed({
     key: "a",
     kind: "video",
@@ -462,16 +588,20 @@ test("clear empties the stage, the chapters and the indicator of the video befor
     playing: false,
     speed: 1,
   });
-  page.fail("The video could not be built.");
+  shown(() => {
+    page.fail("The video could not be built.");
+  });
   expect(page.stage.querySelector(".embed")).not.toBeNull();
-  page.clear();
+  shown(() => {
+    page.clear();
+  });
   expect([...page.stage.children]).toEqual([page.canvas, page.captionLine, page.waits]);
   expect(page.canvas.hidden).toBe(true);
   expect(page.canvas.hasAttribute("data-index")).toBe(false);
-  expect(page.chapterList.children).toHaveLength(0);
+  expect(chapterList().children).toHaveLength(0);
   expect(page.ticks.children).toHaveLength(0);
   expect(busy()).toBe("");
-  expect(page.alert.hidden).toBe(true);
+  expect(query(".error").hidden).toBe(true);
 });
 
 /** The tab of `name`. */
@@ -534,29 +664,42 @@ const VIDEOS: Video[] = [
 ];
 
 test("while the list loads, the Videos panel says so and shows no list; the list hides it", () => {
-  page.videos(VIDEOS);
-  page.listing(true);
+  shown(() => {
+    page.videos(VIDEOS);
+  });
+  shown(() => {
+    page.listing(true);
+  });
   expect(nav().loading?.hidden).toBe(false);
   expect(nav().loading?.textContent).toBe("Loading videos…");
   expect(nav().empty?.hidden).toBe(true);
   expect(nav().buttons).toEqual([]);
-  page.videos(VIDEOS);
+  shown(() => {
+    page.videos(VIDEOS);
+  });
   expect(nav().loading?.hidden).toBe(true);
   expect(nav().buttons).toHaveLength(4);
-  page.listing(true);
-  page.videos([]);
+  shown(() => {
+    page.listing(true);
+  });
+  shown(() => {
+    page.videos([]);
+  });
   expect(nav().loading?.hidden).toBe(true);
   expect(nav().empty?.hidden).toBe(false);
 });
 
-/** The heading of the list of `button`, as HTML. */
+/** The heading of the list of `button`: its tag, its id and its text. */
 const heading = (button: HTMLButtonElement | undefined): string | undefined => {
   const id = button?.closest("ol")?.getAttribute("aria-labelledby");
-  return id ? document.getElementById(id)?.outerHTML : undefined;
+  const found = id ? document.getElementById(id) : null;
+  return found ? `${found.tagName} ${found.id} ${found.textContent}` : undefined;
 };
 
 test("the list: each video once, numbered across the sections, under the heading of its section, with its id under its title", () => {
-  page.videos(VIDEOS);
+  shown(() => {
+    page.videos(VIDEOS);
+  });
   const { buttons } = nav();
   expect(buttons.map((button) => button.dataset["id"])).toEqual(["intro", "rates", "banks", "intro-2"]);
   expect(buttons.map((button) => button.querySelector(".number")?.textContent)).toEqual(["1.", "2.", "3.", "4."]);
@@ -576,61 +719,90 @@ test("the list: each video once, numbered across the sections, under the heading
   // A section is a heading and its own list; a section in a section is a list in its list. The
   // top list is the list of the panel.
   expect(buttons[0]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
-  expect(heading(buttons[1])).toBe('<h3 id="section-1-0">Money</h3>');
-  expect(heading(buttons[2])).toBe('<h4 id="section-2-1">Credit</h4>');
+  expect(heading(buttons[1])).toBe("H3 section-1-0 Money");
+  expect(heading(buttons[2])).toBe("H4 section-2-1 Credit");
   expect(
     buttons[2]?.closest("li.section")?.parentElement?.closest("li.section")?.querySelector("h3")?.textContent,
   ).toBe("Money");
   expect(buttons[3]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
   // A list of one video shows no number, and has no series button.
   expect(series().closest<HTMLElement>(".playlist")?.hidden).toBe(false);
-  page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
+  shown(() => {
+    page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
+  });
   expect(nav().buttons[0]?.querySelector(".number")).toBeNull();
   expect(series().closest<HTMLElement>(".playlist")?.hidden).toBe(true);
 });
 
+/** The ids of the marked videos of the list. */
+const on = (): string[] =>
+  nav().buttons.flatMap((button) =>
+    button.getAttribute("aria-current") === "true" ? [button.dataset["id"] ?? ""] : [],
+  );
+
 test("a click on a video gives its id; the chosen video is the one marked, and Next names the video after it", () => {
   const chosen: string[] = [];
   page.onViewerChoice = (name) => chosen.push(name);
-  page.videos(VIDEOS);
-  nav().buttons[1]?.click();
+  shown(() => {
+    page.videos(VIDEOS);
+  });
+  shown(() => {
+    nav().buttons[1]?.click();
+  });
   expect(chosen).toEqual(["rates"]);
-  page.pick("rates");
-  const on = (): string[] =>
-    nav().buttons.flatMap((button) =>
-      button.getAttribute("aria-current") === "true" ? [button.dataset["id"] ?? ""] : [],
-    );
+  shown(() => {
+    page.pick("rates");
+  });
   expect(on()).toEqual(["rates"]);
   expect(page.nextButton.textContent).toBe("Next: 3. Banks");
   // A click on another video: the highlight moves at once.
-  page.pick("banks");
+  shown(() => {
+    page.pick("banks");
+  });
   expect(on()).toEqual(["banks"]);
   // A new list keeps the highlight.
-  page.videos(VIDEOS);
+  shown(() => {
+    page.videos(VIDEOS);
+  });
   expect(on()).toEqual(["banks"]);
   // Next shows at the end of the video, and a click on it gives the video after.
-  page.render(moment({ playback: "ended", now: 40 }));
+  shown(() => {
+    page.render(moment({ playback: "ended", now: 40 }));
+  });
   expect(page.nextButton.hidden).toBe(false);
-  page.nextButton.click();
+  shown(() => {
+    page.nextButton.click();
+  });
   expect(chosen).toEqual(["rates", "intro-2"]);
   // The last video has no Next.
-  page.pick("intro-2");
-  page.render(moment({ playback: "ended", now: 40 }));
+  shown(() => {
+    page.pick("intro-2");
+  });
+  shown(() => {
+    page.render(moment({ playback: "ended", now: 40 }));
+  });
   expect(page.nextButton.hidden).toBe(true);
 });
 
 test("the title block names the chosen video, with its number, and the header of the playlist box under it names its sections and its place; the tabs have no counts", () => {
-  page.videos(VIDEOS);
-  page.pick("banks");
-  expect(page.videoTitle.textContent).toBe("3. Banks");
-  expect(page.videoMeta.textContent).toBe("Money · Credit · Video 3 of 4");
-  expect(series().querySelector(".video-meta")).toBe(page.videoMeta);
+  shown(() => {
+    page.videos(VIDEOS);
+  });
+  shown(() => {
+    page.pick("banks");
+  });
+  expect(query(".video-title").textContent).toBe("3. Banks");
+  expect(series().querySelector(".video-meta")?.textContent).toBe("Money · Credit · Video 3 of 4");
   expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
   // A list of one video: no number and no place.
-  page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
-  page.pick("only");
-  expect(page.videoTitle.textContent).toBe("Only");
-  expect(page.videoMeta.textContent).toBe("");
+  shown(() => {
+    page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
+  });
+  shown(() => {
+    page.pick("only");
+  });
+  expect(query(".video-title").textContent).toBe("Only");
+  expect(series().querySelector(".video-meta")?.textContent).toBe("");
 });
 
 /** The links of the view switch of the title block: the name of each, its URL and its mark. */
@@ -642,181 +814,153 @@ const views = (): { name: string; href: string | null; current: string | null }[
   }));
 
 test("the view switch: under the title, above the tabs, a link for each view of the chosen video; none for a video with one view", () => {
-  page.videos([
-    { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
-    { id: "rates", title: "Rates", sections: [], views: ["video"] },
-  ]);
-  page.pick("intro");
+  shown(() => {
+    page.videos([
+      { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
+      { id: "rates", title: "Rates", sections: [], views: ["video"] },
+    ]);
+  });
+  shown(() => {
+    page.pick("intro");
+  });
   const order = [...document.querySelectorAll('nav[aria-label="Views"], .playlist, [role="tablist"]')];
-  expect(order.map((element) => element.getAttribute("aria-label") ?? element.className)).toEqual([
+  expect(order.map((one) => one.getAttribute("aria-label") ?? one.classList.item(0))).toEqual([
     "Views",
     "playlist",
     "Lists",
   ]);
-  expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(page.videoTitle);
+  expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(query(".video-title"));
   expect(views()).toEqual([
     { name: "Video", href: "intro/", current: "page" },
     { name: "Article", href: "intro/article/", current: null },
     { name: "MD", href: "intro/index.md", current: null },
   ]);
   // A video whose theme turns the article off has no switch, and so no MD segment.
-  page.pick("rates");
+  shown(() => {
+    page.pick("rates");
+  });
   expect(views()).toEqual([]);
   // Back on a video with its article, the MD segment is in the nav again.
-  page.pick("intro");
+  shown(() => {
+    page.pick("intro");
+  });
   expect(views().map((view) => view.name)).toEqual(["Video", "Article", "MD"]);
 });
 
+/** The index of each marked chapter row. */
+const current = (): number[] =>
+  [...chapterList().querySelectorAll("button")].flatMap((button, index) =>
+    button.getAttribute("aria-current") === "true" ? [index] : [],
+  );
+
 test("the chapter at the position is the current one", () => {
-  page.chapters(CHAPTERS, 40);
-  const current = (): number[] =>
-    [...page.chapterList.querySelectorAll("button")].flatMap((button, index) =>
-      button.getAttribute("aria-current") === "true" ? [index] : [],
-    );
-  page.render(moment({ chapter: 1 }));
+  shown(() => {
+    page.chapters(CHAPTERS, 40);
+  });
+  shown(() => {
+    page.render(moment({ chapter: 1 }));
+  });
   expect(current()).toEqual([1]);
-  page.render(moment({ chapter: 3, now: 31 }));
+  shown(() => {
+    page.render(moment({ chapter: 3, now: 31 }));
+  });
   expect(current()).toEqual([3]);
 });
 
 test("the controls hide while the video plays, and show when it does not; the center buttons hide while the indicator shows", () => {
-  page.pick("intro");
-  expect(page.uiState.chosen).toBe(true);
-  page.render(moment());
-  expect(page.uiState.controls.playing).toBe(true);
+  shown(() => {
+    page.pick("intro");
+  });
+  expect(page.uiState.get().chosen).toBe(true);
+  shown(() => {
+    page.render(moment());
+  });
+  expect(page.uiState.get().controls.playing).toBe(true);
   expect(page.box.getAttribute("data-controls")).toBe("hidden");
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Pause");
-  page.render(waiting({ kind: "draw", chapter: 0 }));
+  shown(() => {
+    page.render(waiting({ kind: "draw", chapter: 0 }));
+  });
   expect(page.box.getAttribute("data-controls")).toBe("shown");
   expect(page.box.getAttribute("data-loading")).toBe("true");
-  page.render(moment({ playback: "paused" }));
+  shown(() => {
+    page.render(moment({ playback: "paused" }));
+  });
   expect(page.box.getAttribute("data-controls")).toBe("shown");
   expect(page.box.hasAttribute("data-loading")).toBe(false);
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Play");
 });
 
 test("the title of the site is the name of the series in the header of the playlist box", () => {
-  page.siteTitle("Examples");
+  shown(() => {
+    page.siteTitle("Examples");
+  });
   expect(series().querySelector(".series-name")?.textContent).toBe("Examples");
 });
 
 test("the tabs: Chapters at the start; a click selects a tab and shows only its panel; Left, Right, Home and End select and move the focus, and do not seek; the tab stays after a change of video", () => {
-  page.videos(VIDEOS);
-  page.pick("intro");
+  shown(() => {
+    page.videos(VIDEOS);
+  });
+  shown(() => {
+    page.pick("intro");
+  });
   expect(tabs().selected).toBe("Chapters");
   expect(panels()).toEqual([false, true, true]);
-  tab("Transcript").click();
+  shown(() => {
+    tab("Transcript").click();
+  });
   expect(tabs().selected).toBe("Transcript");
   expect(panels()).toEqual([true, false, true]);
-  tab("Transcript").focus();
-  pressKey("ArrowRight");
+  shown(() => {
+    tab("Transcript").focus();
+  });
+  shown(() => {
+    pressKey("ArrowRight");
+  });
   expect(tabs().selected).toBe("Chapters");
   expect(document.activeElement).toBe(tab("Chapters"));
-  pressKey("ArrowLeft");
+  shown(() => {
+    pressKey("ArrowLeft");
+  });
   expect(tabs().selected).toBe("Transcript");
-  pressKey("Home");
+  shown(() => {
+    pressKey("Home");
+  });
   expect(tabs().selected).toBe("Chapters");
-  pressKey("End");
+  shown(() => {
+    pressKey("End");
+  });
   expect(tabs().selected).toBe("Transcript");
   expect(document.activeElement).toBe(tab("Transcript"));
   // The header of the playlist box opens its list, with the focus on the current video; the tabs
   // stay. A second click closes it, with the focus on the header.
-  series().click();
+  shown(() => {
+    series().click();
+  });
   expect(series().getAttribute("aria-expanded")).toBe("true");
   expect(panels()).toEqual([true, false, false]);
   expect(document.activeElement?.getAttribute("data-id")).toBe("intro");
-  series().click();
+  shown(() => {
+    series().click();
+  });
   expect(panels()).toEqual([true, false, true]);
   expect(document.activeElement).toBe(series());
-  series().click();
+  shown(() => {
+    series().click();
+  });
   // No key reached the shortcuts of the player: a shortcut (Left, Right: a jump) shows the
   // controls for their time.
-  expect(page.uiState.controls.awake).toBe(false);
+  expect(page.uiState.get().controls.awake).toBe(false);
   // Another video: the open list stays.
-  page.pick("rates");
-  page.clear();
-  page.videos(VIDEOS);
-  expect(series().getAttribute("aria-expanded")).toBe("true");
-});
-
-test("a static view renders the side column from the same parts as the player page: the playlist box, the title block, the switch, the chapter rows (with no times) and the rows of the list of videos (#1260)", () => {
-  const videos = VIDEOS.map((video) => ({ ...video, views: ["video", "article"] as ViewName[] }));
-  page.videos(videos);
-  page.pick("banks");
-  page.chapters(CHAPTERS, 40);
-  page.render(moment());
-  const html = staticViewPage({
-    videos,
-    index: 2,
-    view: "article",
-    site: "Course",
-    chapters: CHAPTERS.map((chapter) => chapter.title),
-    mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
-    styles: [],
-    base: "../../",
-    content: "",
+  shown(() => {
+    page.pick("rates");
   });
-  const article = new DOMParser().parseFromString(html, "text/html");
-  const player = document;
-  const both = <T>(read: (root: Document) => T): T[] => [read(player), read(article)];
-  // The header of the playlist box: the same element.
-  page.siteTitle("Course");
-  const [button, buttonThere] = both((root) => root.querySelector(".playlist > .series")?.outerHTML);
-  expect(buttonThere).toBe(button);
-  // The side column: the title block, the playlist box, then the parts of the video.
-  const order = both((root) =>
-    [...(root.querySelector(".side")?.children ?? [])]
-      .map((child) => child.className)
-      .filter((name) => ["title-block", "playlist"].includes(name)),
-  );
-  expect(order).toEqual([
-    ["title-block", "playlist"],
-    ["title-block", "playlist"],
-  ]);
-  // The title block: the same parts in the same order; the title is the h1 of the player page, and a
-  // `p` in the article, whose h1 is at the top of the view.
-  expect(
-    both((root) => [...(root.querySelector(".title-block")?.children ?? [])].map((child) => child.className)),
-  ).toEqual([
-    ["video-title", "views"],
-    ["video-title", "views"],
-  ]);
-  // The MD segment (#1263): inside the switch in the player and in the static view, and not a view.
-  expect(both((root) => root.querySelector(".title-block .views a.markdown")?.textContent)).toEqual(["MD", "MD"]);
-  expect(both((root) => root.querySelector(".title-block .views a.markdown")?.getAttribute("href"))).toEqual([
-    "banks/index.md",
-    "banks/index.md",
-  ]);
-  expect(both((root) => root.querySelector(".title-block .views a.markdown")?.getAttribute("aria-current"))).toEqual([
-    null,
-    null,
-  ]);
-  expect(both((root) => root.querySelector(".title-block .video-title")?.textContent)).toEqual([
-    "3. Banks",
-    "3. Banks",
-  ]);
-  expect(both((root) => [...root.querySelectorAll(".views a")].map((a) => a.getAttribute("href")))).toEqual([
-    ["banks/", "banks/article/", "banks/index.md"],
-    ["banks/", "banks/article/", "banks/index.md"],
-  ]);
-  // The chapter rows: the same lead and title; the player adds the times.
-  const rows = both((root) =>
-    [...root.querySelectorAll("ol.chapters .row")].map((row) => [
-      row.querySelector(".lead")?.outerHTML,
-      row.querySelector(".title")?.outerHTML,
-    ]),
-  );
-  expect(rows[1]).toEqual(rows[0]);
-  expect(rows[0]).toHaveLength(4);
-  // The list of videos: the same headings, and the same rows (a button in the player, a link here).
-  const list = both((root) =>
-    [...root.querySelectorAll('ol[aria-label="Videos"] :is(h3, h4, .row)')].map((row) => [
-      row.tagName === "A" || row.tagName === "BUTTON" ? "row" : row.outerHTML,
-      row.innerHTML,
-      row.getAttribute("aria-label"),
-      row.getAttribute("aria-current"),
-    ]),
-  );
-  expect(list[1]).toEqual(list[0]);
+  shown(() => {
+    page.clear();
+  });
+  shown(() => {
+    page.videos(VIDEOS);
+  });
+  expect(series().getAttribute("aria-expanded")).toBe("true");
 });

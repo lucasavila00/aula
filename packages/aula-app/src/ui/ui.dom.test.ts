@@ -58,6 +58,8 @@ const fakeEdge = (settings: SettingStore) => {
   const clock = { now: 0 };
   /** The calls of the player: "toggle", and "jump <seconds>". */
   const player: string[] = [];
+  /** The targets of the focus in the side column (React moves the focus there). */
+  const focused: string[] = [];
   /** The window of the orientation lock: a phone held upright with no lock method, by default. */
   const window: { current: LockWindow } = {
     current: { innerWidth: 360, innerHeight: 740, screen: { orientation: { type: "portrait-primary" } } },
@@ -86,7 +88,7 @@ const fakeEdge = (settings: SettingStore) => {
       calls.push(`tune ${JSON.stringify(tuning)}`);
     },
   };
-  return { outside, calls, downloads, timers, levels, screen, clock, player, window };
+  return { outside, calls, downloads, timers, levels, screen, clock, player, focused, window };
 };
 type Fake = ReturnType<typeof fakeEdge>;
 
@@ -136,6 +138,9 @@ const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element 
     },
     jump: (seconds) => {
       fake.player.push(`jump ${String(seconds)}`);
+    },
+    sideFocus: (target) => {
+      fake.focused.push(target);
     },
   });
   const ui = createUi(dom, edge, start());
@@ -506,7 +511,7 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Use recommended (Maeve)");
   // Escape: the browser closes the dialog.
   dialog?.close();
-  expect(page.uiState.dialog).toBe(false);
+  expect(page.uiState.get().dialog).toBe(false);
   expect(document.activeElement).toBe(page.settings);
   // A pick closes the dialog, and gives the focus back to the settings button.
   row?.click();
@@ -657,7 +662,8 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
   press("ArrowLeft");
   expect(focused()).toBe("captions");
   expect(ui.state.menu).toEqual({ open: true, panel: "main" });
-  document.body.querySelector<HTMLElement>(".chapters")?.click();
+  // A click on the page, out of the player.
+  document.body.click();
   expect(ui.state.menu).toEqual({ open: false });
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
 });
@@ -701,7 +707,8 @@ test("the Info row of the settings menu and Info of the player's context menu op
   expect(context?.hidden).toBe(false);
   expect(document.activeElement?.textContent).toBe("Info");
   // A click out of it closes it.
-  document.body.querySelector<HTMLElement>(".chapters")?.click();
+  // A click on the page, out of the player.
+  document.body.click();
   expect(context?.hidden).toBe(true);
   document.body
     .querySelector(".stage")

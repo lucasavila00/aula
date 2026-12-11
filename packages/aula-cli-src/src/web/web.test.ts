@@ -423,6 +423,19 @@ describe("aula web examples", () => {
     expect(page).toContain('<meta property="og:title" content="Start Here" />');
     expect(page).toContain('<meta property="og:description" content="A dot appears." />');
     expect(page).toContain('<base href="../" />');
+    // The article of a video (#1281): the same app page, with the title of the article, and its data
+    // as JSON; a video with no article has neither.
+    const article = await fetch(`${url}/start-here/article/`);
+    expect(article.status).toBe(200);
+    expect(article.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await article.text()).toContain("<title>Start Here · Article</title>");
+    const data = await fetch(`${url}/start-here/article.json`);
+    expect(data.headers.get("content-type")).toBe("application/json");
+    expect(JSON.parse(await data.text())).toMatchObject({ title: "Start Here" });
+    expect(await statuses(["/next-steps/article/", "/next-steps/article.json"], "GET")).toEqual({
+      "/next-steps/article/": 404,
+      "/next-steps/article.json": 404,
+    });
   });
 
   // The Markdown of a video (#1263) and `llms.txt`: the same bytes as `aula site` writes (the

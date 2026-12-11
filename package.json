@@ -30,6 +30,8 @@
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "aula-cli-src": "workspace:*",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "happy-dom": "^21.0.4",
     "knip": "^6.49.0",
     "oxfmt": "^0.80.0",

@@ -19,7 +19,9 @@ import {
   PHONON_HOST,
 } from "@beff/aula-narration";
 import { BROWSER_TARGETS, BROWSERS } from "@beff/aula-bundle/browsers";
+import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
+import reactCompiler from "babel-plugin-react-compiler";
 import compat from "core-js-compat";
 import type { Plugin, UserConfig } from "vite";
 
@@ -186,7 +188,9 @@ function buildFolder(): Plugin {
  * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
  * content in their names, in `assets/`. Thus `index.html` is the only file with a fixed name, and
  * a browser that has an old copy of a file in its cache never mixes it with the files of a new
- * build (#504). One Tailwind CSS build, from src/app.css. The base is `./`: each page of a site
+ * build (#504). One Tailwind CSS build, from src/app.css. The React part of the page (src/pages/,
+ * #1281) goes through the React Compiler (Babel, before Oxc strips the types and makes the JSX
+ * calls of the automatic runtime). The base is `./`: each page of a site
  * has a `<base href>` at the site root, so the build works at each path. The site has a page for
  * each video, and no other path (`appType: "mpa"`): `vite preview` answers an unknown path with
  * 404, as a static host does. */
@@ -201,7 +205,16 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
     },
-    plugins: [tailwindcss(), splash(), polyfills(), isolationWorker(), phononSimdOnly(), buildFolder()],
+    plugins: [
+      babel({ include: /\.tsx$/, plugins: [reactCompiler] }),
+      tailwindcss(),
+      splash(),
+      polyfills(),
+      isolationWorker(),
+      phononSimdOnly(),
+      buildFolder(),
+    ],
+    oxc: { jsx: { runtime: "automatic", importSource: "react" } },
     // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
     worker: { format: "es", plugins: () => [polyfills(), phononSimdOnly()] },
     build: {

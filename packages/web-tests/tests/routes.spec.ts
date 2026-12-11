@@ -7,8 +7,9 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
 // The URL of each video (#904), on the site of examples/series that `aula site --base` made,
-// served under a base path (sites.ts). A click in the list puts the URL and the title of the video
-// in the page, and back and forward move between the list and the videos. The rules of the URL and
+// served under a base path (sites.ts). The site is one app (#1281): a click in the list puts the
+// URL and the title of the video in the page, and back and forward move between the list and the
+// videos, with no load (deep-links.spec.ts). The rules of the URL and
 // the title are in aula-app's workspace.test.ts: this test checks them with the real history and
 // base path. A fake narrator speaks silence at once (fast-narrator.ts).
 
@@ -97,6 +98,21 @@ test("the article has the playlist box of the player: its header opens the list 
   await header.click();
   await list.getByRole("link", { name: "2. Next Steps" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
+});
+
+test("a chapter of the article moves to its section and puts its hash in the URL; back returns to the top; a move to another view has no hash", async ({
+  page,
+}) => {
+  await page.goto("start-here/article/");
+  const chapters = page.getByRole("list", { name: "Chapters" });
+  await chapters.getByRole("link", { name: "1. A dot appears" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "#c1");
+  await expect(page.locator("#c1")).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "");
+  await chapters.getByRole("link", { name: "1. A dot appears" }).click();
+  await views(page).getByRole("link", { name: "Video" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
 });
 
 test("a link into the article shows that paragraph", async ({ page }) => {

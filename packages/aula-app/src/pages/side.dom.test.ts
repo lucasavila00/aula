@@ -1,0 +1,183 @@
+import { afterEach, expect, test } from "vitest";
+
+import type { ArticleData, PlayerTheme, Video } from "@beff/aula-video";
+import { openPage, shown, type TestPage } from "../fixtures/page.ts";
+import { appRouter } from "./router.ts";
+
+// The React part of the page (#1281) in each view: the side column, the same components in the
+// player and in the article, and the article itself.
+
+let open: TestPage | null = null;
+afterEach(() => {
+  open?.root.unmount();
+  open = null;
+});
+
+const THEME: PlayerTheme = {
+  narrator: "aula/aula",
+  captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+  pauses: { paragraphPauseSeconds: 0.6, sentencePauseSeconds: 0.25 },
+  mode: "dark",
+  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true },
+  background: "#0F1318",
+};
+
+const ARTICLE: ArticleData = {
+  title: "Intro",
+  chapters: [
+    { heading: "A dot appears", paragraphs: ["A dot appears.", "It moves."] },
+    { heading: "Two dots", paragraphs: ["Two dots."] },
+  ],
+  theme: THEME,
+};
+
+const VIDEOS: Video[] = [
+  { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
+  { id: "rates", title: "Rates", sections: [], views: ["video"] },
+];
+
+/** The page at the article of intro, with the list of videos and intro chosen. */
+async function article(): Promise<TestPage> {
+  const page = await openPage("intro/article/", { intro: ARTICLE });
+  shown(() => {
+    page.page.siteTitle("Course");
+    page.page.videos(VIDEOS);
+    page.page.pick("intro");
+  });
+  return page;
+}
+
+/** The text and the URL of each link of `root` that matches `selector`, and its mark. */
+const links = (selector: string): (string | null)[][] =>
+  [...document.querySelectorAll(selector)].map((a) => [
+    a.textContent,
+    a.getAttribute("href"),
+    a.getAttribute("aria-current"),
+  ]);
+
+test("the article: the title of the video is its one h1, each chapter a section with its numbered h2 and a paragraph for each paragraph, with the ids of the sections; it shows with the look of its video, and the splash ends", async () => {
+  open = await article();
+  const view = document.querySelector("main > .static-view");
+  expect([...(view?.querySelectorAll("h1") ?? [])].map((h) => [h.id, h.textContent])).toEqual([["c0", "Intro"]]);
+  expect([...document.querySelectorAll("h1")]).toHaveLength(1);
+  expect([...(view?.querySelectorAll("section") ?? [])].map((s) => s.getAttribute("aria-labelledby"))).toEqual([
+    "c1",
+    "c2",
+  ]);
+  expect([...(view?.querySelectorAll("h2") ?? [])].map((h) => [h.id, h.textContent])).toEqual([
+    ["c1", "1. A dot appears"],
+    ["c2", "2. Two dots"],
+  ]);
+  expect([...(view?.querySelectorAll("p") ?? [])].map((p) => [p.id, p.textContent])).toEqual([
+    ["c1p1", "A dot appears."],
+    ["c1p2", "It moves."],
+    ["c2p1", "Two dots."],
+  ]);
+  // No sources, no Next link and no play links.
+  expect(view?.querySelectorAll("a, button, pre")).toHaveLength(0);
+  // (React's strict mode runs an effect two times in a test.)
+  expect(new Set(open.articles.map((one) => JSON.stringify(one)))).toEqual(
+    new Set([JSON.stringify({ name: "intro", theme: THEME })]),
+  );
+  expect(open.settled()).toBeGreaterThan(0);
+});
+
+test("the side column of the article: the title as a p, the switch with Article open and MD, the playlist box, and the chapters as links to their sections", async () => {
+  open = await article();
+  const side = document.querySelector("main > .side");
+  expect(side?.querySelector(".title-block > p.video-title")?.textContent).toBe("1. Intro");
+  expect(links('.title-block nav[aria-label="Views"] a')).toEqual([
+    ["Video", "intro/", null],
+    ["Article", "intro/article/", "page"],
+    ["MD", "intro/index.md", null],
+  ]);
+  expect(side?.querySelector(".playlist .series-name")?.textContent).toBe("Course");
+  expect(side?.querySelector(".playlist .video-meta")?.textContent).toBe("Video 1 of 2");
+  // No tabs: the list of the chapters of the article, the title card first as "0.".
+  expect(side?.querySelector("[role=tablist]")).toBeNull();
+  expect(
+    [...document.querySelectorAll('ol.chapters[aria-label="Chapters"] a.row')].map((a) => [
+      a.getAttribute("href"),
+      a.getAttribute("aria-label"),
+      a.querySelector(".lead")?.textContent,
+    ]),
+  ).toEqual([
+    ["intro/article/#c0", "0. Intro", "0."],
+    ["intro/article/#c1", "1. A dot appears", "1."],
+    ["intro/article/#c2", "2. Two dots", "2."],
+  ]);
+  // In the list of videos, a row is a link to the same view of its video, else to its player.
+  expect(links('ol[aria-label="Videos"] a.row')).toEqual([
+    ["1.Introintro", "intro/article/", "true"],
+    ["2.Ratesrates", "rates/", null],
+  ]);
+});
+
+test("a click on a link of the side column moves in the app: a chapter to its section, then the switch to the player", async () => {
+  open = await article();
+  const { router } = open;
+  /** The URL in the history of the browser. */
+  const url = (): string[] => [router.history.location.pathname, router.history.location.hash];
+  /** A click on `selector`; it resolves when React shows the new place. */
+  const click = async (selector: string): Promise<void> => {
+    const link = document.querySelector<HTMLElement>(selector);
+    if (!link) throw new Error(`the page has no ${selector}`);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const off = router.subscribe("onRendered", () => {
+      off();
+      resolve();
+    });
+    link.click();
+    await promise;
+  };
+  await click('ol.chapters a[href="intro/article/#c2"]');
+  expect(url()).toEqual(["/site/intro/article/", "#c2"]);
+  await click('nav[aria-label="Views"] a[href="intro/"]');
+  expect(url()).toEqual(["/site/intro/", ""]);
+  expect(router.history.length).toBe(3);
+  // The player view: the tabs, and the title as the h1.
+  expect(document.querySelector("[role=tablist]")).not.toBeNull();
+  expect(document.querySelector(".title-block > h1.video-title")?.textContent).toBe("1. Intro");
+  expect(document.querySelector("main > .static-view")).toBeNull();
+  // A click with a modifier is the browser's: it opens a tab, and the page does not move.
+  const segment = document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="intro/article/"]');
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
+  segment?.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+  expect(url()).toEqual(["/site/intro/", ""]);
+});
+
+test("the app puts the URL of a player in the history one time, and hears each move: a link, back and forward", async () => {
+  open = await article();
+  const { router } = open;
+  const app = appRouter(router);
+  const heard: unknown[] = [];
+  app.changed(() => heard.push(app.current()));
+  /** Resolves when React shows the next place. */
+  const next = (): Promise<void> => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const off = router.subscribe("onRendered", () => {
+      off();
+      resolve();
+    });
+    return promise;
+  };
+  let moved = next();
+  app.push("rates");
+  await moved;
+  // The page is at it: no second entry.
+  app.push("rates");
+  expect(router.history.location.pathname).toBe("/site/rates/");
+  expect(router.history.length).toBe(2);
+  moved = next();
+  router.history.back();
+  await moved;
+  moved = next();
+  router.history.forward();
+  await moved;
+  expect(heard).toEqual([
+    { video: "rates", view: "video" },
+    { video: "intro", view: "article" },
+    { video: "rates", view: "video" },
+  ]);
+});

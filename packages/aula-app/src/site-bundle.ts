@@ -3,9 +3,10 @@
 // the canonical `WorkspaceBundle`, the site's title, the list of its videos (so the list shows
 // before the engine loads) and the paths of its static media files; or the diagnostics of the
 // code, which only `aula web` serves. `aula web` sends an event on `changes` after each change of
-// the files; a static host has no `changes`, so the page gets no event there.
+// the files; a static host has no `changes`, so the page gets no event there. The article of a video
+// is its own file, `<video>/article.json`: the article shows before the engine loads (#1281).
 
-import type { SiteBundleJson } from "@beff/aula-video";
+import type { ArticleData, SiteBundleJson } from "@beff/aula-video";
 
 import type { FilesLike } from "./capabilities.ts";
 
@@ -47,6 +48,10 @@ export function siteFiles(
     listing: async () => {
       const { json } = await load();
       return json._tag === "Right" ? { title: json.right.title, videos: json.right.videos } : null;
+    },
+    article: async (video) => {
+      const data: ArticleData = JSON.parse(text.decode(await download(`${encode(video)}/article.json`)));
+      return data;
     },
     watch: (changed) => {
       events("changes", () => {

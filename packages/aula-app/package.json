@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
+    "@babel/core": "^8.1.5",
     "@beff/aula": "workspace:*",
     "@beff/aula-bundle": "workspace:*",
     "@beff/aula-core": "workspace:*",
@@ -20,14 +21,21 @@
     "@beff/aula-video": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
+    "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-router": "^1.171.0",
+    "babel-plugin-react-compiler": "^1.0.0",
     "core-js": "^3.51.0",
     "core-js-compat": "^3.51.0",
     "phonon-tts": "0.8.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0"
   },
   "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "esbuild-wasm": "^0.28.2"
   }
 }

@@ -38,7 +38,7 @@ import {
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 import { error, wrongArgument } from "./diagnostics.ts";
-import type { Pauses, Video } from "./video-types.ts";
+import type { Pauses, PlayerTheme, Video } from "./video-types.ts";
 import { viewsOf } from "./views.ts";
 
 /** True for the error of a title, heading or paragraph that is longer than the narrator reads at
@@ -210,6 +210,19 @@ export const listedVideo = ({ id, title, sections, page }: LocalVideo): Video =>
   title,
   sections: [...sections],
   views: viewsOf(page),
+});
+
+/** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
+ * build sends them when it loads the video, and the article has them in its data. */
+export const playerTheme = (
+  project: Pick<LocalVideo, "narrator" | "captions" | "pauses" | "mode" | "page" | "background">,
+): PlayerTheme => ({
+  narrator: project.narrator,
+  captions: project.captions,
+  pauses: project.pauses,
+  mode: project.mode,
+  page: project.page,
+  background: project.background,
 });
 
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */

@@ -2,8 +2,11 @@
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `runApp` takes the browser's services
 // (src/services.ts) and the entry's files module.
 //
-// The list of videos, the chosen video and the video of the URL are one state (src/workspace.ts):
-// each event goes through its function `next`, and `send` here runs the effects that it gives.
+// The list of videos, the chosen video and the video and the view of the URL are one state
+// (src/workspace.ts): each event goes through its function `next`, and `send` here runs the effects
+// that it gives. The app starts one time for each load of the page (#1281): a move to another video
+// or view changes the URL and the state, and the engine and the narrator stay. `runApp` gives the
+// React part of the page (src/pages/) its `Shell`.
 //
 // The page opens with the first video of the list (or the video of its URL) chosen and
 // paused at 0:00: its build runs, so the first-use work (the engine, the narrator) is done
@@ -25,6 +28,7 @@ import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
+import type { Shell } from "./shell.ts";
 import { bugReport } from "./report.ts";
 import type { Router } from "./route.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
@@ -90,10 +94,10 @@ export interface Services {
   copy(text: string): Promise<void>;
 }
 
-/** Starts the app in `services.document`. The page opens the video of its URL (`router`), a click
- * on a video puts the video's URL in the history, and back and forward choose the video of the
- * URL (the first video for the list). */
-export function runApp(services: Services, files: FilesModule, router: Router): void {
+/** Starts the app in `services.document`. The page opens the video and the view of its URL
+ * (`router`), a click on a video puts the URL of its player in the history, and a link, back and
+ * forward choose the video of the URL (the first video for the list) and show its view. */
+export function runApp(services: Services, files: FilesModule, router: Router): Shell {
   const document = services.document;
   // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
   const splash = new Splash(document);
@@ -119,7 +123,8 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       return bytes;
     });
   /** The list of videos and the chosen video: `send` changes it. */
-  let state: Workspace = start(router.current());
+  const place = router.current();
+  let state: Workspace = start(place.video, place.view);
   const current = () => (state.kind === "open" ? files.files() : null);
   // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
   // pick, the player's wait for the new voice, and the build with the new setting.
@@ -146,6 +151,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     },
     () => services.renderer(),
   );
+  page.showView(place.view);
   /** The voice of the video that plays, for the bug report: null before its first build. */
   let voiceInUse: Voice | null = null;
   // The kept settings (#1024), read once before the first build. A kept voice that this page cannot
@@ -164,7 +170,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       player.voice(load);
     },
   );
-  const built = buildClient(services.build(narrator, voiceChoice(page.uiState)), current, (stage) => {
+  const built = buildClient(services.build(narrator, voiceChoice(page.uiState.get())), current, (stage) => {
     splash.engine(stage === "engine" ? "project" : "done");
   });
   // The build mixes the sound at the rate of the audio context (#1110): it gets the rate when the
@@ -203,9 +209,9 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     built.speed(speed);
   };
   // The kept speed, before the first video.
-  useSpeed(setting(page.uiState, "speed"));
+  useSpeed(setting(page.uiState.get(), "speed"));
   // The kept pauses and mix (#1115), before the first video.
-  built.tune(tuning(page.uiState), player.place());
+  built.tune(tuning(page.uiState.get()), player.place());
   /** The errors after the first one, for the bug report; and the function that writes the report
    * of the error screen again. */
   const later: Crash[] = [];
@@ -234,6 +240,11 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       case "title":
         document.title = effect.text;
         return;
+      case "view":
+        // The player plays only in its own view.
+        if (effect.view !== "video") player.pause();
+        page.showView(effect.view);
+        return;
       case "later":
         later.push(effect.crash);
         reported?.();
@@ -254,7 +265,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
               tag,
               commit,
               url: document.URL,
-              voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.uiState).picked ?? "recommended"})`,
+              voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.uiState.get()).picked ?? "recommended"})`,
               browser: services.browser,
               crash: first,
               later,
@@ -274,12 +285,13 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   services.onError((crash) => {
     send({ type: "crashed", crash });
   });
-  // A click on a video chooses it, and back and forward choose the video of the URL.
+  // A click on a video chooses it, and a link, back and forward choose the video of the URL.
   page.onViewerChoice = (name) => {
     send({ type: "chose", name });
   };
   router.changed(() => {
-    send({ type: "url changed", name: router.current() });
+    const { video, view } = router.current();
+    send({ type: "url changed", name: video, view });
   });
   page.wire(player, (level) => {
     all.audio.volume(level);
@@ -320,9 +332,23 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     if (videos.length === 0) splash.end();
     page.videos(videos);
   }
+  /** The listeners of the changes of the files: the React part of the page (`Shell.changed`). */
+  const changes: (() => void)[] = [];
   files.files()?.watch(() => {
     send({ type: "module changed" });
+    for (const changed of changes) changed();
   });
   page.listing(true);
   void list();
+  return page.shell({
+    article: (name, theme) => {
+      page.send({ type: "video", name, theme });
+    },
+    settled: () => {
+      splash.end();
+    },
+    changed: (listener) => {
+      changes.push(listener);
+    },
+  });
 }
