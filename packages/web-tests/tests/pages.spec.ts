@@ -85,6 +85,12 @@ const holding = (): { released: Promise<void>; release: () => void; waiting: num
  * the test releases it. A text that it holds already does not count. */
 let allowance: { left: number; released: Promise<void>; release: () => void } | null = null;
 
+/** While set, the allowance counts only from the text with this cue: every text before it is a
+ * speech of the video before the click, answered at once and not counted. The first text of the
+ * new video is its title, and the build posts no speech of the new video before it: the old
+ * build stops (its halt) before the new one starts, and the port posts the speeches in order. */
+let allowanceFrom: string | null = null;
+
 /** While set, the fake narrator fails each speech with this error. */
 let failure: string | null = null;
 
@@ -107,7 +113,9 @@ test.beforeAll(async ({ browser }) => {
   });
   await page.exposeFunction("fakeNarrator", async (given: string[]) => {
     const text = given.join(" ");
-    if (allowance) {
+    // The first text of a video is its title cue, with the period of its sentence.
+    if (allowance && (allowanceFrom === null || text === allowanceFrom || text.startsWith(`${allowanceFrom}.`))) {
+      allowanceFrom = null;
       if (allowance.left > 0) allowance.left--;
       else await allowance.released;
     }
@@ -474,20 +482,15 @@ test("the time from a click on another video to its sound", async () => {
 });
 
 test("one click plays a video while it narrates, stops where the narration is late, and goes on when the speech comes", async () => {
-  // The wait for the build before this test is a full build, the one the first test of this file
-  // waits 3 minutes for. On a slow CI browser that build took more than the general limit of
-  // this file (60 s), so the test failed at the wait, still building, before it could click. Its
-  // limit covers that wait and the polls after it, as the other tests that wait for a build set
-  // theirs (golden.spec.ts, clock.spec.ts).
-  test.setTimeout(4 * 60_000);
   const main = page.locator("main");
-  // The build of the video before this test may still ask for speech after the click: a build
-  // cannot stop in the middle of a chapter. That speech would take the place of a cue of this
-  // video in the allowance, and in a slow browser the video then never starts. So the click comes
-  // when that build is done.
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-  // A slow narrator: it speaks the first 3 cues, and holds the next one until the test releases it.
+  // A slow narrator: it speaks the first 3 cues of this video, and holds the next one until the
+  // test releases it. The build of the video before this test may still have speeches in work
+  // when the click comes: it stops at the click, after the request in progress, and those
+  // speeches reach the fake before the first cue of this video, its title. So the allowance
+  // counts from that title (allowanceFrom): waiting for that build to be done first made this
+  // test wait for a whole window of another video, which on a slow browser took over a minute.
   allowance = { left: 3, ...holding() };
+  allowanceFrom = LATE_VIDEO;
   await videosTab(page);
   await videos().filter({ hasText: LATE_VIDEO }).click();
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
@@ -510,6 +513,7 @@ test("one click plays a video while it narrates, stops where the narration is la
   const stopped = await position();
   allowance.release();
   allowance = null;
+  allowanceFrom = null;
   // It goes on once the cue has its sound.
   await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(stopped + 1);
   await expect(page.getByRole("alert")).toBeHidden();

@@ -11,7 +11,8 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // frame it reads the markup of the player and takes the DOM changes (a MutationObserver) since the
 // frame before. A frame where the markup is the same must have no DOM change, and a frame with a
 // change must be one where something that shows changed in that frame: the time or caption text,
-// the current word of the transcript (or chapter), or the seek bar by a pixel. The seek bar moves
+// the current word of the transcript (or chapter), the seek bar by a pixel, or its ready parts when
+// the build makes more. The seek bar moves
 // with a transform only: its input gets no style. In Chromium, the layouts and the style
 // recalculations of the page are counted too (the DevTools protocol): about one layout for each
 // change of the time text or of the caption, and no layout on the other frames.
@@ -36,7 +37,7 @@ interface Frames {
   changed: number;
   /** The frames with a DOM change but the same markup: writes that change nothing that shows. */
   idleWrites: string[];
-  /** The frames with a DOM change where no text, current word or seek bar pixel changed. */
+  /** The frames with a DOM change where no text, current word, seek bar pixel or ready part changed. */
   unexplainedWrites: string[];
   /** The changes of the time text and of the caption. */
   texts: number;
@@ -122,6 +123,13 @@ test("while a chapter plays, the page writes its DOM only when something that sh
       const scale = Number.parseFloat(/scaleX\(([\d.]+)\)/.exec(played?.style.transform ?? "")?.[1] ?? "0");
       return pixels > 0 ? Math.round(scale * pixels) : scale;
     };
+    const ready = root.querySelector<HTMLElement>(".ready");
+    const making = root.querySelector<HTMLElement>(".making");
+    // What the seek bar shows besides the playhead: the ready parts and the part being made
+    // (view.ts paintReady), which change when the build makes more while the window counts.
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+    const barShown = (): string =>
+      `${String(barStep())}|${ready?.style.backgroundImage ?? ""}|${ready?.getAttribute("data-span") ?? ""}|${making?.style.clipPath ?? ""}|${making?.getAttribute("data-span") ?? ""}`;
     // What shows as current: the chapter button, the transcript block and its word (view.ts).
     // By the element's place in the list of the page's aria-current elements, so two equal words
     // in a row still differ.
@@ -137,7 +145,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
           return currentIds.get(element);
         })
         .join(",");
-    let step = barStep();
+    let shownBar = barShown();
     let markers = current();
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const describe = (records: MutationRecord[]): string =>
@@ -153,11 +161,17 @@ test("while a chapter plays, the page writes its DOM only when something that sh
       pending = [];
       const now = root.outerHTML;
       const nowTexts = `${shown(".time")}\n${shown(".caption")}`;
-      const nowStep = barStep();
+      const nowShownBar = barShown();
       const nowMarkers = current();
       if (records.length > 0) result.changed++;
       if (records.length > 0 && now === markup) result.idleWrites.push(describe(records));
-      if (records.length > 0 && nowTexts === texts && nowStep === step && nowMarkers === markers && now !== markup)
+      if (
+        records.length > 0 &&
+        nowTexts === texts &&
+        nowShownBar === shownBar &&
+        nowMarkers === markers &&
+        now !== markup
+      )
         result.unexplainedWrites.push(describe(records));
       for (const record of records) {
         if (record.target === seek && record.attributeName === "style") result.seekWrites.push(record.oldValue ?? "");
@@ -165,7 +179,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
       if (nowTexts !== texts) result.texts++;
       markup = now;
       texts = nowTexts;
-      step = nowStep;
+      shownBar = nowShownBar;
       markers = nowMarkers;
     };
     let request = 0;
