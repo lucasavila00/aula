@@ -3,8 +3,9 @@
 // serves the same bytes; the app renders it in the browser (#1281). The title of the video is its
 // one `h1` (id `c0`, as the title card). For each chapter, its heading (`h2`, "2. The bundle", id
 // `c2`), then a `p` for each paragraph (id `c2p3`): the written words of its `say` rows, the words
-// of the captions. No pictures, no links into the video (the view switch has the place) and no
-// notes for the author (the sources, the mechanism): the article needs no drawing.
+// of the captions. No links into the video (the view switch has the place) and no notes for the
+// author (the sources, the mechanism). The still of each paragraph (#1265) is not in this file: the
+// app draws it in the browser with the build of the player.
 
 import type { ChapterText } from "@beff/aula-core/text";
 

@@ -35,6 +35,7 @@ import type { NarratorProgress } from "./narrator/protocol.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
+import { articleStills } from "./stills.ts";
 import type { RenderLike } from "./render/client.ts";
 import { readSettings, type SettingStore } from "./settings.ts";
 import { setting, tuning, voiceChoice } from "./ui/state.ts";
@@ -63,6 +64,12 @@ export interface Services {
   build(narrator: MessagePort, voices: VoiceChoice): BuildPort;
   /** The render task (src/render/render-task.ts) on the worker pool. */
   renderer(): RenderLike;
+  /** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), painted by the
+   * render task. */
+  paintStills(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
+  /** A URL of `blob` (`URL.createObjectURL`), and its end. */
+  blobUrl(blob: Blob): string;
+  dropUrl(url: string): void;
   /** The download of aula-voice's weight file, which the page's HTML started before this script
    * ran. `progress` gets the bytes that arrived and the length of the pinned file. */
   weights(progress: (received: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>>;
@@ -332,10 +339,20 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     if (videos.length === 0) splash.end();
     page.videos(videos);
   }
+  /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
+  const stills = articleStills({
+    ask: (name, chapter) => built.stills(name, chapter),
+    paint: (scene, frames) => services.paintStills(scene, frames),
+    url: (blob) => services.blobUrl(blob),
+    drop: (url) => {
+      services.dropUrl(url);
+    },
+  });
   /** The listeners of the changes of the files: the React part of the page (`Shell.changed`). */
   const changes: (() => void)[] = [];
   files.files()?.watch(() => {
     send({ type: "module changed" });
+    stills.forget();
     for (const changed of changes) changed();
   });
   page.listing(true);
@@ -350,5 +367,6 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     changed: (listener) => {
       changes.push(listener);
     },
+    stills,
   });
 }

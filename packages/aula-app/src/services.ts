@@ -82,6 +82,8 @@ export interface Platform {
   crypto: { readonly subtle?: SubtleCrypto };
   /** The player's settings are kept here (src/settings.ts, #1024). An error of the storage goes up. */
   localStorage: SettingStore;
+  /** The URLs of the pictures of the stills of an article (#1265). */
+  URL: { createObjectURL(blob: Blob): string; revokeObjectURL(url: string): void };
 }
 
 declare global {
@@ -101,6 +103,7 @@ const PHONON_WORKERS = ["phonon-threads", "phonon-1", "phonon-2"] as const;
 /** The Phonon workers for `cpus` CPUs: the thread build takes 3 of them, each other worker one. */
 const phononWorkers = (cpus: number): number => Math.max(1, Math.min(PHONON_WORKERS.length, cpus - 4));
 const RENDER = browserTask("render", "take");
+const STILLS = browserTask("render", "stills");
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -220,6 +223,12 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       return channel.port2;
     },
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
+    // The stills of an article (#1265): on the worker of the render task, with its sampler.
+    paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
+    blobUrl: (blob) => platform.URL.createObjectURL(blob),
+    dropUrl: (url) => {
+      platform.URL.revokeObjectURL(url);
+    },
     // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with the
     // engine: the page reads that request here, checks the SHA-256 of the bytes, keeps
     // them in its Cache Storage (src/asset-cache.ts), and gives them to the workers of the cues.

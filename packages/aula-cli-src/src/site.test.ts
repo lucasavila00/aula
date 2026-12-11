@@ -84,6 +84,19 @@ const emptyProject = (id: string, title: string, draft = false): string =>
 const music = (id: string, seed: string): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: say\`T\`, chapters: [] });\n`;
 
+/** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
+ * when `article` is given as false. */
+const chapterProject = (id: string, article?: boolean): string =>
+  [
+    'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
+    "const chapter = AulaChapter({",
+    '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
+    "  rows: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
+    "});",
+    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${article === undefined ? "" : ` theme: { page: { article: ${String(article)} } },`} chapters: [chapter] });`,
+    "",
+  ].join("\n");
+
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
 const series = (id: string, title: string, folders: readonly string[], more = ""): string =>
   [
@@ -233,6 +246,37 @@ test(
     expect(contentType("llms.txt")).toBe("text/plain; charset=utf-8");
   },
 );
+
+// The stills of the article (#1265): the app draws and paints them in the browser, so no picture
+// file is anywhere in the site.
+test(
+  "the stills of a video: the site writes no picture file, as the app paints them",
+  { timeout: 60_000 },
+  async () => {
+    await using rootFolder = await temp();
+    const root = rootFolder.path;
+    await write(root, { "index.ts": chapterProject("solo") });
+    await using outFolder = await temp();
+    const out = outFolder.path;
+    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
+    const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
+    expect(pictures).toEqual([]);
+    expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
+  },
+);
+
+// With `page.article: false` there is no article, and so no stills either (#1265).
+test("page.article: false gives neither an article nor stills", { timeout: 60_000 }, async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await write(root, { "index.ts": chapterProject("solo", false) });
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(existsSync(path.join(out, "solo", "article"))).toBe(false);
+  expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
+});
 
 // The files that `aula site examples` writes, which a static host serves (ADR 04). A path that is
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts

@@ -116,10 +116,56 @@ test("a chapter of the article moves to its section and puts its hash in the URL
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
 });
 
-test("a link into the article shows that paragraph", async ({ page }) => {
+test("Back to the article gives it back at its scroll", async ({ page }) => {
+  await page.goto("start-here/article/");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Start Here");
+  const top = async (): Promise<number> => (await title.boundingBox())?.y ?? Number.NaN;
+  const start = await top();
+  await page.locator("main article").hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(top).toBeLessThan(start - 100);
+  // The scroll has ended: two reads one frame apart are the same.
+  await expect
+    .poll(async () => {
+      const first = await top();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+      return (await top()) === first;
+    })
+    .toBe(true);
+  const scrolled = await top();
+  await views(page).getByRole("link", { name: "Video" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/`);
+  await expect.poll(top).toBe(scrolled);
+});
+
+test("a link into the article shows the text of that paragraph first on load, its still below the text, and the text does not move when the still is painted (#1265)", async ({
+  page,
+}) => {
   await page.goto("start-here/article/#c1p1");
-  await expect(page.locator("#c1p1")).toBeInViewport();
-  await expect(page.locator("#c1p1")).toHaveText(/^A dot appears\./);
+  const wrapper = page.locator("#c1p1");
+  await expect(wrapper).toBeInViewport();
+  await expect(wrapper).toHaveText(/^A dot appears\./);
+  // The text comes first, then the still's placeholder below it. Its box is reserved before its
+  // picture is painted, so the text after it does not move when the app paints every
+  // still on load in document order (no scrolling).
+  const text = wrapper.locator("p");
+  const before = await text.boundingBox();
+  const figures = wrapper.locator("figure");
+  await expect(figures).toHaveCount(1);
+  const img = figures.locator("img");
+  await expect
+    .poll(() => img.evaluate((element) => (element instanceof HTMLImageElement ? element.naturalWidth : 0)))
+    .toBeGreaterThan(0);
+  await expect(img).toHaveAttribute("alt", "a gold dot fades in at the centre");
+  const still = await figures.boundingBox();
+  const painted = await img.boundingBox();
+  const after = await text.boundingBox();
+  expect(before?.y).toBeCloseTo(after?.y ?? -1, 0);
+  expect(Math.abs((painted?.y ?? -1) - (still?.y ?? -2))).toBeLessThan(2);
+  expect((still?.y ?? 0) >= (after?.y ?? 0) + (after?.height ?? 0) - 1).toBe(true);
 });
 
 test("a video whose theme turns the article off has no switch, and its article is not found", async ({ page }) => {

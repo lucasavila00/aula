@@ -9,11 +9,16 @@
 // a chapter goes to the page one time, and each audio of a chapter (the engine's mix) one time.
 // The samples of an audio and the bytes of a scene are copied and transferred, so the page does not
 // copy them on its thread.
+//
+// The article asks for the stills of its paragraphs (#1265), one chapter at a time: the build draws
+// that chapter of the videos of its last load on the estimated clock of its script (the clock of
+// the script before the narrator speaks), and gives the scene and the frame of each paragraph's
+// still. The render task paints them (render-task.ts). So the page has one engine.
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import { initG2p, loadEngine, loadTex, type MediaSource } from "@beff/aula-core/run";
-import type { Diagnostic } from "@beff/aula-core/text";
+import { type Diagnostic, estimateNarration } from "@beff/aula-core/text";
 import type { ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
   type BuildState,
@@ -26,6 +31,7 @@ import {
   type MusicCapability,
   type MusicLike,
   type NowCapability,
+  paragraphStillFrames,
   type Pauses,
   type VoiceCapability,
   type VoiceChoice,
@@ -37,6 +43,7 @@ import { plainFrames } from "../crash.ts";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
+  type ChapterStills,
   type FilesAnswer,
   type FilesQuestion,
   type FromBuild,
@@ -91,7 +98,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       },
     };
   };
-  const projects = async (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+  /** The videos of the last load: the stills read them. */
+  let last: Promise<Either<Diagnostic[], LocalVideo[]>> | null = null;
+  const projects = (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+    last = load();
+    return last;
+  };
+  const load = async (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
     const files = filesOf(trees++);
     // The clips of the `embed` rows and the pictures of `m.Image`: the engine reads their headers
     // at once, so the build reads the files first. Each load reads them again.
@@ -158,6 +171,31 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       };
     });
     return { _tag: "Right", right };
+  };
+  /** The stills of chapter `chapter` of the video `name` (#1265), from the videos of the last load
+   * (or a load, before the first). */
+  const stills = async (name: string, chapter: number): Promise<ChapterStills | null> => {
+    const loaded = await (last ?? projects());
+    if (loaded._tag === "Left") return null;
+    const project = loaded.right.find((one) => one.id === name);
+    if (project === undefined) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
+    const texts = project.texts();
+    if (texts._tag === "Left") return null;
+    const text = texts.right[chapter];
+    if (text === undefined || text.paragraphs.length === 0) return null;
+    const script = await (project.readScript?.() ?? project.script());
+    if (script._tag === "Left") return null;
+    await project.readChapter?.(chapter + 1);
+    const drawn = project.render(chapter + 1, estimateNarration(script.right.script[chapter + 1] ?? []));
+    if (drawn._tag === "Left") return null;
+    const { scene, narration, frames, moves } = drawn.right;
+    // A paragraph past the narrated ones (no `say` row) shows the still of the last narrated one.
+    const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
+    return {
+      scene,
+      frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
+      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
+    };
   };
   /** The player's setting of the voice now: a `voices` message changes it. */
   let voices = env.voices;
@@ -253,6 +291,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       case "tune":
         built.tune(message.tuning, message.place);
+        return;
+      case "stills":
+        void stills(message.name, message.chapter).then((found) => {
+          env.post({ kind: "stilled", id: message.id, stills: found }, found === null ? [] : [found.scene.buffer]);
+        });
         return;
       case "files": {
         const answer = answers.get(message.id);

@@ -53,6 +53,23 @@ export const viewsOf = (page: Theme["page"]): ViewName[] =>
 /** The path of the view `view` of the video `video`, from the site root. */
 export const viewHref = (video: string, view: ViewName): string => `${encodeURIComponent(video)}/${viewOf(view).path}`;
 
+/** A page of the app on a site: its path from the site root, and the video and the view that it
+ * shows. */
+export interface AppPage {
+  path: string;
+  video: string | null;
+  view: ViewName;
+}
+
+/** The pages of the app on a site with the videos `videos`: the root (the list, which shows the
+ * player), then each view of each video. `aula site` writes the app page at each of these paths
+ * and at no other, `aula web` serves the same files, and the router of the app shows each one's
+ * view. */
+export const appPages = (videos: readonly Pick<Video, "id" | "views">[]): AppPage[] => [
+  { path: "", video: null, view: "video" },
+  ...videos.flatMap((video) => video.views.map((view) => ({ path: viewHref(video.id, view), video: video.id, view }))),
+];
+
 /** `text` with `&`, `<`, `>` and `"` escaped, for HTML. */
 export const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { sceneInfo } from "@beff/aula-core/sampler";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import { buildHost } from "./host.ts";
@@ -179,5 +180,59 @@ describe("buildHost", () => {
     await expect.poll(() => requests.length).toBe(count + 1);
     narrator.port1.close();
     narrator.port2.close();
+  });
+
+  test("the stills of a chapter (#1265): its scene on the estimated clock, the frame of each paragraph's still in it, and the notes of its show rows; a chapter that the video does not have has none", async () => {
+    const chapter = AulaChapter({
+      id: "dots",
+      heading: say`Dots`,
+      metaphor: "dots",
+      camera: "off",
+      rows: () => [
+        paragraph(),
+        say`A dot appears.`,
+        show`a dot fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 })))),
+        paragraph(),
+        say`It stays.`,
+      ],
+    });
+    const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
+    const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
+    const send = buildHost({
+      post: (message) => {
+        if (message.kind === "stilled") stilled.set(message.id, message);
+        if (message.kind === "files") {
+          const answer: FilesAnswer =
+            message.question.kind === "bundle"
+              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+              : { kind: "bytes", bytes: null };
+          const reply: ToBuild = { kind: "files", id: message.id, answer };
+          queueMicrotask(() => {
+            send(reply);
+          });
+        }
+      },
+      modules: { load: () => Promise.resolve({ url: "blob:prebuilt", exports: { default: project } }) },
+      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      narrator: new MessageChannel().port1,
+      voices: { picked: null, runnable: ["aula/aula"] },
+      workers: { aulaVoice: 1, phonon: 1 },
+      now: () => 0,
+    });
+    send({ kind: "stills", id: 1, name: "demo", chapter: 0 });
+    send({ kind: "stills", id: 2, name: "demo", chapter: 1 });
+    await expect.poll(() => stilled.size).toBe(2);
+    const stills = stilled.get(1)?.stills;
+    if (!stills) throw new Error("no stills of chapter 1");
+    expect(stills.alts).toEqual(["a dot fades in", ""]);
+    const frames = sceneInfo(stills.scene).frames;
+    const [first, second] = stills.frames;
+    if (first === undefined || second === undefined) throw new Error("no frame of a paragraph");
+    // The first still is in the scene, before the second, which is its last frame.
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(second);
+    expect(second).toBe(frames - 1);
+    expect(stilled.get(2)?.stills).toBeNull();
   });
 });

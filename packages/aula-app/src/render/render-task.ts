@@ -13,10 +13,14 @@
 // textures whose planned size is now larger than their level 0; until a new texture is ready,
 // frames use the old one. When the backing size gets smaller, it makes nothing: a frame takes a
 // smaller level, and never upscales.
+//
+// The `stills` task paints the stills of a chapter of an article (#1265, still.ts) on canvases of
+// its own, with the same sampler module: the page has one.
 
 import { loadSampler, sceneInfo, type SamplerModule, type SceneSampler } from "@beff/aula-core/sampler";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
+import { paintStills, type StillSurface } from "./still.ts";
 import type { Rendered, ToRender, TextureMade } from "./protocol.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
@@ -236,4 +240,28 @@ export async function take(_worker: unknown, message: ToRender): Promise<Rendere
   sampler ??= loadSampler();
   const made = await apply(message, await sampler);
   return { made, more: planning.size > 0 };
+}
+
+/** The surface of the stills: canvases of the worker, and the bitmaps of the textures. */
+const STILLS: StillSurface<Path2D, Image> = {
+  makeCanvas: (width, height) => {
+    const made = new OffscreenCanvas(width, height);
+    const found = made.getContext("2d");
+    if (found === null) throw new Error("the worker has no Canvas 2D");
+    return { context: found, image: made, blob: () => made.convertToBlob({ type: "image/png" }) };
+  },
+  newPath: () => new Path2D(),
+  bitmap: (level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height)),
+  close: (image) => {
+    if (image instanceof ImageBitmap) image.close();
+  },
+};
+
+/** Paints the still of each frame of `frames` of `scene` (#1265): a PNG blob each, in order. */
+export async function stills(
+  _worker: unknown,
+  { scene, frames }: { scene: Uint8Array<ArrayBuffer>; frames: number[] },
+): Promise<Blob[]> {
+  sampler ??= loadSampler();
+  return paintStills(await sampler, scene, frames, STILLS);
 }

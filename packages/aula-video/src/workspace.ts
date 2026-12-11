@@ -113,6 +113,12 @@ export interface LocalVideo {
 interface DrawnChapter {
   /** The bytes of the scene. */
   scene: Uint8Array<ArrayBuffer>;
+  /** The number of frames of the scene. */
+  frames: number;
+  /** The frame where each move starts, in row order (`ChapterRun.moves`). */
+  moves: readonly number[];
+  /** The narration on the clock of the picture, after its waits (`ChapterRun.narration`). */
+  narration: Narration;
   /** The waits of the narration, while a move that is longer than its say ends: the audio
    * gets them (`withWaits`). */
   waits: NarrationWait[];
@@ -303,11 +309,14 @@ export function localProject(
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
-      const { scene, waits, embeds, diagnostics } = run.value;
+      const { scene, frames, moves, narration: timed, waits, embeds, diagnostics } = run.value;
       return {
         _tag: "Right",
         right: {
           scene: new Uint8Array(scene),
+          frames,
+          moves,
+          narration: timed,
           waits,
           embeds,
           background: definition.theme.picture.background,

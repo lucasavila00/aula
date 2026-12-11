@@ -1,7 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 
-import type { ArticleData } from "@beff/aula-video";
+import { appPages, type ArticleData, VIEWS } from "@beff/aula-video";
 import { placeOf, siteRouter } from "./router.ts";
 
 // The routes of the site (#1281): each URL form of a site, under a base path, opened cold.
@@ -61,4 +61,20 @@ test("the section of an article stays in its URL, also from index.html", async (
 test("a URL of no route is an error: the host has no page there", async () => {
   const router = await at("/videos/a/b/c/");
   expect(() => placeOf(router)).toThrow("the page has no view at");
+});
+
+test("each page of the app on a site (`appPages`, the paths that aula site writes) shows its video and its view; a path below a view is not found", async () => {
+  const videos = [
+    { id: "intro", views: ["video", "article"] as const },
+    { id: "rates", views: ["video"] as const },
+  ].map((video) => ({ ...video, views: [...video.views] }));
+  for (const page of appPages(videos)) {
+    const router = await at(`${ROOT.pathname}${page.path}`);
+    expect([page.path, placeOf(router)]).toEqual([page.path, { video: page.video, view: page.view }]);
+  }
+  for (const video of videos)
+    for (const view of VIEWS) {
+      const router = await at(`${ROOT.pathname}${video.id}/${view.path}x/`);
+      expect(() => placeOf(router)).toThrow(/no view/);
+    }
 });

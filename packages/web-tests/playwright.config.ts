@@ -56,6 +56,7 @@ const GROUPS = [
       "voices.spec.ts",
       "settings-menu.spec.ts",
       "responsive.spec.ts",
+      "deep-links.spec.ts",
     ],
   },
   {
@@ -90,6 +91,7 @@ const GROUPS = [
       "audio-render.spec.ts",
       "speed.spec.ts",
       "deep-links.spec.ts",
+      "view-moves.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },

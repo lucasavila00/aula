@@ -42,9 +42,14 @@ import { tempFolder } from "./temp.ts";
 
 /** Stub for `@beff/aula-method`, with the engine at the URL `aula`: its `paragraph` is a core
  * paragraph with no notes and no check, so the text of a chapter reads and no chapter check runs.
- * Keeping it external avoids importing the userspace `@beff/aula-method` package from the CLI. */
+ * Keeping it external avoids importing the userspace `@beff/aula-method` package from the CLI.
+ * The stub keeps the method's lead (0.1 s, `LEAD` in `@beff/aula-method`): the clocks computed
+ * here (the timeline, the article still frames) must be the clocks of the player and of the
+ * article script, which run the real method paragraph — without the lead, every move of a method
+ * paragraph would start here on its word and in the browser 0.1 s before it, and a still frame
+ * computed here as the last frame before the next move would land inside that move there. */
 const methodStub = (aula: string): string =>
-  `import { paragraph as row } from ${JSON.stringify(aula)};\nexport const paragraph = () => () => row();\n`;
+  `import { paragraph as row } from ${JSON.stringify(aula)};\nexport const paragraph = () => () => row({}, undefined, { lead: 0.1 });\n`;
 
 /** Loads the videos of an already-built `WorkspaceBundle`. */
 async function loadWorkspaceProjects(

@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS, assetUrl, HOSTS_ID, MUSIC_LIBRARY, SITE_ASSETS, VOICES } from "@beff/aula-narration";
 import { assetCache } from "@beff/aula-narration/node";
-import type { SiteBundleJson } from "@beff/aula-video";
+import { appPages, type SiteBundleJson, VIEWS } from "@beff/aula-video";
 
 /** The path of the hosted files on the server. */
 const LOCAL_ASSETS = `/${SITE_ASSETS}`;
@@ -464,6 +464,32 @@ describe("aula web examples", () => {
     const listed = media.map((file) => urlOf(`media/${file}`));
     expect(await statuses(listed, "HEAD")).toEqual(Object.fromEntries(listed.map((route) => [route, 200])));
     const others = ["/media/embed-clip/index.ts", "/media/.git/config", "/media/..%2Fexamples%2Fpackage.json"];
+    expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
+  });
+
+  test("the app pages of the site are the pages of its views (`appPages`), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
+    const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), "bundle.json"), "utf8"));
+    if (json._tag === "Left") throw new Error("bundle.json of examples has diagnostics");
+    const pages = appPages(json.right.videos).map((page) => page.path);
+    const files = (await fs.readdir(out(), { recursive: true }))
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => file.endsWith(".html"))
+      .map((file) => file.slice(0, -"index.html".length));
+    expect(files.toSorted()).toEqual(pages.toSorted());
+    expect(
+      await statuses(
+        pages.map((page) => `/${page}`),
+        "GET",
+      ),
+    ).toEqual(Object.fromEntries(pages.map((page) => [`/${page}`, 200])));
+    // Each view that a video does not have, and each path below a view: no page.
+    const others = json.right.videos.flatMap((video) =>
+      VIEWS.flatMap((view) => [
+        ...(video.views.includes(view.name) ? [] : [`/${video.id}/${view.path}`]),
+        `/${video.id}/${view.path}x/`,
+      ]),
+    );
+    expect(others.length).toBeGreaterThan(json.right.videos.length);
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
 

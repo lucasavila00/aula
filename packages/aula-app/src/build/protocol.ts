@@ -59,7 +59,19 @@ export type ToBuild =
   /** The player's pauses and mix changed, with the player at `place` (#1115): the build makes the
    * video again with them, from there. */
   | { kind: "tune"; tuning: Tuning; place: Place }
-  | { kind: "files"; id: number; answer: FilesAnswer };
+  | { kind: "files"; id: number; answer: FilesAnswer }
+  /** The stills of chapter `chapter` (0: the first chapter after the title card) of video `name`,
+   * for its article (#1265): they come back with `stilled` and this `id`. */
+  | { kind: "stills"; id: number; name: string; chapter: number };
+
+/** What the article needs to paint the stills of a chapter (#1265): its scene, drawn on the
+ * estimated clock of its script, and for each paragraph the frame of its still
+ * (`paragraphStillFrame` of @beff/aula-video) and its alt text (the notes of its `show` rows). */
+export interface ChapterStills {
+  scene: Uint8Array<ArrayBuffer>;
+  frames: number[];
+  alts: string[];
+}
 
 /** The state of a build without its chapters (they come apart, only when they change) and without
  * its timing warnings (`aula check` and `aula preview` print those; the player does not show them). */
@@ -94,4 +106,7 @@ export type FromBuild =
   | { kind: "files"; id: number; tree: number; question: FilesQuestion }
   /** A step of the load of a project: the engine is ready, the project's code
    * ran. The page's splash shows them (src/splash/). */
-  | { kind: "stage"; stage: LoadStage };
+  | { kind: "stage"; stage: LoadStage }
+  /** The stills of the request `id` (transferred): null when the chapter has no paragraph, or its
+   * script or its drawing has errors (the player shows them). */
+  | { kind: "stilled"; id: number; stills: ChapterStills | null };

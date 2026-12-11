@@ -11,6 +11,7 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import type { PlayerTheme, Subtitle, TimelineChapter, Video } from "@beff/aula-video";
 
 import type { Transcribed } from "./player.ts";
+import type { Stills } from "./stills.ts";
 import type { FocusTarget, UiEvent, UiState } from "./ui/state.ts";
 
 /** The targets of the focus that are in the side column: React moves the focus there after it
@@ -81,6 +82,8 @@ export interface Shell {
   /** The article of the video `name` shows, with the fields `theme` of its theme: the page takes
    * its look before the build loads the video. */
   article(name: string, theme: PlayerTheme): void;
+  /** The stills of the paragraphs of the articles (stills.ts, #1265). */
+  stills: Pick<Stills, "revision" | "still">;
   /** The view of the URL shows its content: the loading splash goes. */
   settled(): void;
   /** Calls `listener` after each change of the files of the site (`aula web`). */

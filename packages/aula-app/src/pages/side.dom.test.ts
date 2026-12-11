@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import type { ArticleData, PlayerTheme, Video } from "@beff/aula-video";
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
@@ -69,10 +69,10 @@ test("the article: the title of the video is its one h1, each chapter a section 
     ["c1", "1. A dot appears"],
     ["c2", "2. Two dots"],
   ]);
-  expect([...(view?.querySelectorAll("p") ?? [])].map((p) => [p.id, p.textContent])).toEqual([
-    ["c1p1", "A dot appears."],
-    ["c1p2", "It moves."],
-    ["c2p1", "Two dots."],
+  expect([...(view?.querySelectorAll("p") ?? [])].map((p) => [p.parentElement?.id, p.id, p.textContent])).toEqual([
+    ["c1p1", "", "A dot appears."],
+    ["c1p2", "", "It moves."],
+    ["c2p1", "", "Two dots."],
   ]);
   // No sources, no Next link and no play links.
   expect(view?.querySelectorAll("a, button, pre")).toHaveLength(0);
@@ -81,6 +81,26 @@ test("the article: the title of the video is its one h1, each chapter a section 
     new Set([JSON.stringify({ name: "intro", theme: THEME })]),
   );
   expect(open.settled()).toBeGreaterThan(0);
+});
+
+test("the still of each paragraph (#1265): below its text, in the element of its id; each chapter is asked for one time, in the order of the page, and its picture comes with the notes of its show rows as its alt text", async () => {
+  open = await article();
+  const paragraphs = [...document.querySelectorAll("main article section > div[id]")];
+  expect(paragraphs.map((one) => [one.id, ...[...one.children].map((child) => child.tagName)])).toEqual([
+    ["c1p1", "P", "FIGURE"],
+    ["c1p2", "P", "FIGURE"],
+    ["c2p1", "P", "FIGURE"],
+  ]);
+  await vi.waitFor(() => {
+    expect(document.querySelectorAll("main article figure img")).toHaveLength(3);
+  });
+  expect(paragraphs.map((one) => one.querySelector("figure img")?.getAttribute("alt"))).toEqual([
+    "notes of 0.0",
+    "notes of 0.1",
+    "notes of 1.0",
+  ]);
+  expect(paragraphs.every((one) => one.querySelector("img")?.getAttribute("src")?.startsWith("still:"))).toBe(true);
+  expect(open.stilled).toEqual(["intro/0", "intro/1"]);
 });
 
 test("the side column of the article: the title as a p, the switch with Article open and MD, the playlist box, and the chapters as links to their sections", async () => {
