@@ -1,5 +1,27 @@
 # @beff/aula-cli
 
+## 0.27.0
+
+### Minor Changes
+
+- 2e1ec32: A notice on every frame of a video ([#1319](https://github.com/lucasavila00/aula/issues/1319)): `theme.picture.notice`, a short text that says who can see the video, such as `"Confidential — do not share"`. A kit, a series or a video sets it in its theme: `theme: { picture: { notice: "Confidential — do not share" } }`. The value is a text, `{ text }` or `false`; `false` in the theme of a video removes the notice of its series. The default is no notice.
+
+  - The engine draws the text on every frame, the title card and the chapter cards too, in a band 0.4 units high at the bottom edge of the frame: at the left, in the `docked` colour at `numberSize`. So `aula web`, `aula site`, `aula preview` and `aula export` show it.
+  - The content stays above the band. With a notice, `toEdge` and `toCorner` take the top of the band as the bottom edge of the frame, and `aula check` warns at content in the band (`notice-overlap`). The guide of `aula preview` ends above the band, and a clip of an `embed` fits above it.
+  - The page shows the text in the title block, under the title of the video. The article has it at its top in a print, `index.md` has it as its first line, and `llms.txt` after the link of the video.
+  - `aula export --notice "<text>"` gives the file that text in place of the notice of the theme. No option removes a notice. The MP4 of a video with a notice has the text in its `comment` and `copyright` tags.
+
+  A notice is a visible mark: a person can crop it out of a copy. The access to a video stays the job of the host.
+
+- aa1272c: The slides page (#1313) has one control row under the frame: a round Previous button, one progress dot for each slide grouped by chapter (the current dot filled and larger, the dots before it in the accent, the dots after it grey; each dot is a button named for its slide, and a click goes to that slide), and a round Next button. The dots replace the slide count, and on a phone only the current chapter's dots show, flanked by the neighbouring chapter numbers. The "Play this paragraph in the video" link is gone: the view switch already goes to the video.
+- 46fd228: Slides: a paragraph slide's text now takes the chapter camera three times as far past rest as its picture (#1312, was 1.5), so in a move between two paragraph slides the text band travels clearly faster than the picture. A settled slide is unchanged.
+- 29e4694: Paragraph slides now split the frame in two (#1311): the picture is scaled into the top part of the frame, and the paragraph text sits in a solid band across the bottom third, with no shadow — so no word of the text is over any part of the picture. Title and chapter slides keep their card frames.
+
+### Patch Changes
+
+- ca0fda8: The site bundle is `bundle-<build id>.json`, named from the entry chunk (#1314): a new `index.js` never reads an old bundle by a fixed name after a deploy. A bundle that does not decode as this build reads it shows "This page changed" with a reload button, not the error screen.
+- 1d3d0ac: `aula preview --no-guides` leaves out the dashed guide of the safe area from the stills, so each still is the frame as the player and the export show it (#1308). Without the flag, the stills draw the guide as before.
+
 ## 0.26.0
 
 ## 0.25.0
