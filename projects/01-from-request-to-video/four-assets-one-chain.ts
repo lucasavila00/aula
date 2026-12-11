@@ -154,42 +154,54 @@ export default AulaChapter({
       paragraph`a video is a chain of four assets, and each asset is made from the one before it.`({
         sources: ["packages/aula-method/METHOD.md", "packages/aula-method/skills/aula-video/SKILL.md"],
       }),
-      say`A video is a chain of four assets. Each asset comes from the asset before it.`,
+      say`Four assets make one video, one from another.`,
       show`four open trays link left to right, holding source pages, teal text tiles, amber note tiles and amber plugs``40%`(
         (s) => {
           s.play(m.LaggedStart(...trays.map((t) => m.FadeIn(t)), { lagRatio: 0.3 }));
         },
       ),
-      say`Sources feed the script, the script feeds the storyboard, and the storyboard feeds the animation.`,
+      say`The sources come first, then the script, then the storyboard, and then the animation.`,
       show`arrows grow from each tray to the next, and a pulse runs along the chain``60%`((s) => {
         s.play(m.LaggedStart(...arrows.map((a) => m.Create(a)), { lagRatio: 0.3 }), m.FadeIn(pulse, { runTime: 0.3 }));
-        s.play(pulse.animate({ rateFunc: m.linear }).moveTo([TX[3] ?? 0, TY + 1.35]));
+        s.play(
+          m.UpdateFromAlphaFunc(
+            pulse,
+            (d, a) => d.moveTo([(TX[0] ?? 0) + a * ((TX[3] ?? 0) - (TX[0] ?? 0)), TY + 1.35]),
+            { rateFunc: m.linear },
+          ),
+        );
         s.play(m.FadeOut(pulse));
       }),
+      say`Every asset is made from the one before it, all along the chain.`,
 
       paragraph`the sources are word-for-word extracts in a notes folder for the video, and the script states only what they say.`(
         {
           sources: ["packages/aula-method/METHOD.md", "packages/aula-method/skills/aula-video-research/SKILL.md"],
         },
       ),
-      say`The first asset holds the sources. Extracts sit in a notes folder for the video, word for word.`,
+      say`The first asset carries every source, and their extracts sit word for word in a notes folder for the video.`,
       show`a stack of grey source pages drops into the first tray``25%`((s) => {
         pages.shift([0, 1.5]);
         s.play(m.FadeIn(pages, { runTime: 0.4 }));
         s.play(pages.animate.moveTo([(TX[0] ?? 0) + 0.16, TY + 0.38]));
       }),
-      say`The script states only what those extracts say.`,
+      say`The script says nothing beyond what the extracts say.`,
       show`a teal tile copies itself from the source pages into the next tray``25%`((s) => {
         s.play(m.FadeIn(tile1, { runTime: 0.4 }));
         s.play(tile1.animate.moveTo(tile1Slot));
       }),
+      say`Every source opens on its own page, with its address at the top.`,
 
       paragraph`the script is the chapters, each paragraph with its mechanism and its sources, and each say row with the next spoken words.`(
         {
-          sources: ["packages/aula-method/METHOD.md", "packages/aula-method/skills/aula-video/SKILL.md"],
+          sources: [
+            "packages/aula-method/METHOD.md",
+            "packages/aula-method/RULES.md",
+            "packages/aula-method/skills/aula-video/SKILL.md",
+          ],
         },
       ),
-      say`The script holds every chapter and every spoken word. Each paragraph names its mechanism and its sources.`,
+      say`The script carries all of the chapters and all of the spoken words. Each paragraph names its mechanism and its sources.`,
       show`teal say tiles with word lines stack up inside the second tray, under a thin grey paragraph bar``40%`(
         (s) => {
           s.play(m.LaggedStart(m.FadeIn(bar), m.FadeIn(tile2), m.FadeIn(tile3), { lagRatio: 0.3 }));
@@ -199,17 +211,18 @@ export default AulaChapter({
       show`a small mechanism tag and a sources tag clip onto the paragraph bar``25%`((s) => {
         s.play(m.Succession(m.FadeIn(tags, { runTime: 0.3 }), tags.animate.shift([0, -1.15])));
       }),
+      say`Every paragraph has one idea and one picture, in two to four sentences.`,
 
       paragraph`the storyboard is the visual idea in the header, each chapter metaphor and camera, and each show note with its timing.`(
         {
           sources: ["packages/aula-method/METHOD.md", "packages/aula-method/RULES.md"],
         },
       ),
-      say`The storyboard holds the visual idea for the video. The header defines the recurring objects, symbols and colours.`,
+      say`The storyboard holds the visual plan, in the header, with its own recurring objects, symbols and colours.`,
       show`amber note tiles with empty sockets stack inside the third tray``40%`((s) => {
         s.play(m.LaggedStart(m.FadeIn(nt1.group), m.FadeIn(nt2.group), { lagRatio: 0.3 }));
       }),
-      say`Each chapter adds a metaphor and a camera.`,
+      say`Every chapter carries a metaphor and a camera of its own.`,
       show`a picture frame fills one note tile, and a thin ring settles around the tray``40%`((s) => {
         s.play(m.Create(picture));
         s.play(m.FadeIn(ring, { runTime: 0.4 }));
@@ -232,15 +245,16 @@ export default AulaChapter({
       show`the same grey document grows in two trays at once, identical in both``40%`((s) => {
         s.play(m.GrowFromCenter(page4), m.GrowFromCenter(docInT4));
       }),
+      say`Every move draws on its note alone, and on nothing more.`,
 
       paragraph`the look sits outside the chain in the video module, and changing it rewrites no script and no note.`({
         sources: ["packages/aula-method/METHOD.md"],
       }),
-      say`One asset stands outside the chain. The look lives in the video module, in the theme, the voice, the music and the title.`,
+      say`One asset stands apart from the chain: theme, voice, music and title sit in the video module, with all of their colours.`,
       show`a wide grey frame draws around all four trays, with no arrow touching the chain``40%`((s) => {
         s.play(m.Create(lookFrame, { runTime: 3 }));
       }),
-      say`A change there rewrites no script and no note, and each picture draws again.`,
+      say`A change rewrites no script and no note, and every picture comes out again.`,
       show`the frame lifts clear of the chain and settles below it, still unlinked``40%`((s) => {
         s.play(m.Transform(lookFrame, flatFrame));
       }),

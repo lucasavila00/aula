@@ -397,7 +397,7 @@ export default AulaChapter({
         );
         s.play(m.FadeIn(rewind, { runTime: 0.3 }));
         s.play(
-          rewind.animate({ rateFunc: m.linear }).shift([-9.8, 0]),
+          m.UpdateFromAlphaFunc(rewind, (d, a) => d.moveTo([5.45 - a * 9.8, TY + 1.7]), { rateFunc: m.linear }),
           m.LaggedStart(
             m.FadeOut(c7.pluggedTiles),
             m.FadeOut(c7.notes),
