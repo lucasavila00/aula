@@ -117,15 +117,17 @@ test("a chapter of the article moves to its section and puts its hash in the URL
 });
 
 test("Back to the article gives it back at its scroll", async ({ page }) => {
-  // A phone in portrait: the side column is above the article, so the page is longer than the
-  // viewport.
-  await page.setViewportSize({ width: 390, height: 700 });
+  // A short desktop window: the page is longer than the window, and the links of the views stay
+  // in view when the article is scrolled, so the click on "Video" does not scroll the page first
+  // (a click on a link out of view scrolls to it, and Back then gives that scroll back).
+  await page.setViewportSize({ width: 1280, height: 500 });
   await page.goto("start-here/article/");
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toHaveText("Start Here");
   const top = async (): Promise<number> => (await title.boundingBox())?.y ?? Number.NaN;
-  await page.locator("main article").hover();
+  await expect(title).toBeInViewport();
   const start = await top();
+  await title.hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(top).toBeLessThan(start - 100);
   // The scroll has ended: two reads one frame apart are the same.
@@ -137,7 +139,9 @@ test("Back to the article gives it back at its scroll", async ({ page }) => {
     })
     .toBe(true);
   const scrolled = await top();
-  await views(page).getByRole("link", { name: "Video" }).click();
+  const video = views(page).getByRole("link", { name: "Video" });
+  await expect(video).toBeInViewport();
+  await video.click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/`);
