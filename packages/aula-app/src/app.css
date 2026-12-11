@@ -254,6 +254,86 @@
       margin-inline: auto;
     }
   }
+  /* The slides controls (#1313): Previous, the progress dots and Next on one row under the
+   * frame, as wide as the frame at every width. A dot is a button of the control height with
+   * a small mark in it: the current slide's dot is filled and larger, the dots before it are
+   * in the accent, the dots after it grey; chapter groups have a small gap between them. On
+   * a phone (under 600 px) only the current chapter's dots show, flanked by the numbers of
+   * the chapters before and after it. The buttons are `.previous-slide`/`.next-slide`, not
+   * `.next`: `.next` below is the player's end-of-video button, absolutely placed, and it
+   * took the slides Next out of this row. */
+  .slides-controls {
+    width: 100%;
+  }
+  @media (width >= 1100px) {
+    .slides-controls {
+      width: auto;
+      max-width: calc((100dvh - 280px) * var(--aula-ratio, 16 / 9));
+      margin-inline: auto;
+    }
+  }
+  .slide-dots-group {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+  }
+  .slide-dots-group + .slide-dots-group {
+    margin-left: var(--aula-space-2);
+  }
+  .slide-dot {
+    display: flex;
+    flex: 0 1 20px;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: var(--aula-control);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .slide-dot > span {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--aula-page-fg-2);
+    opacity: 0.45;
+  }
+  .slide-dot[data-state="before"] > span,
+  .slide-dot[data-state="current"] > span {
+    background: var(--aula-accent);
+    opacity: 1;
+  }
+  .slide-dot[data-state="current"] > span {
+    width: 12px;
+    height: 12px;
+  }
+  .slide-dot:hover > span {
+    opacity: 1;
+  }
+  .slide-chapter-before,
+  .slide-chapter-after {
+    display: none;
+  }
+  @media (width < 600px) {
+    .slide-dots-group[data-current-group="false"] {
+      display: none;
+    }
+    .slide-dots-group[data-current-group="true"] {
+      flex: 1 1 auto;
+      justify-content: center;
+      min-width: 0;
+    }
+    .slide-dots-group[data-current-group="true"] .slide-dot {
+      flex: 1 1 0;
+      min-width: 12px;
+      max-width: 24px;
+    }
+    .slide-chapter-before,
+    .slide-chapter-after {
+      display: block;
+    }
+  }
   /* The player: the banner of #1038 in the flow above the picture, then the picture, with the
    * controls over its bottom. The picture has the aspect ratio of the scene; in a box of another
    * shape (full screen, the short layout) the render worker fits the picture inside it, with bars
