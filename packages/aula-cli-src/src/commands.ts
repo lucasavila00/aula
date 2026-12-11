@@ -416,7 +416,9 @@ export async function timeline(
  * that paragraph): one still for each move, motion stills every 0.5 seconds, and contact sheets.
  * The pictures are the frames of the scene that the engine gives. It writes only PNG files. It
  * prints the errors that stop it, or the paths of the contact sheets; then the count line, as
- * `aula check` prints it: `aula timeline` shows each finding under its row. */
+ * `aula check` prints it: `aula timeline` shows each finding under its row. With `noGuides` the
+ * stills leave out the dashed guide of the safe area, so each still is the frame as the player
+ * and the export show it. */
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,
@@ -424,6 +426,7 @@ export async function preview(
   folder: string,
   given: readonly string[],
   voice?: Voice,
+  noGuides = false,
 ): Promise<boolean> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
@@ -472,7 +475,9 @@ export async function preview(
       // One task for each contact sheet, so that the idle workers of the pool draw too.
       const pages = picturePages(onDisk(capabilities, root, pictureGroups(window, stills)));
       job.written.push(
-        ...(await Promise.all(pages.map((page) => capabilities.render.pictures({ scene, out: job.out, page })))),
+        ...(await Promise.all(
+          pages.map((page) => capabilities.render.pictures({ scene, out: job.out, page, guides: !noGuides })),
+        )),
       );
     });
     if (stopped.length) {

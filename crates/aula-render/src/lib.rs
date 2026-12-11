@@ -87,8 +87,8 @@ impl GuestPlayer for PlayerResource {
         self.0.borrow_mut().png(frame)
     }
 
-    fn still(&self, frame: u32) -> Picture {
-        Picture::new(PictureResource(self.0.borrow_mut().still(frame)))
+    fn still(&self, frame: u32, guides: bool) -> Picture {
+        Picture::new(PictureResource(self.0.borrow_mut().still(frame, guides)))
     }
 
     fn rgba(&self, frame: u32, width: u32, height: u32) -> Vec<u8> {

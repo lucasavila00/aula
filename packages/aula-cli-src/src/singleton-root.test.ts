@@ -24,6 +24,15 @@ test("aula site has no --title and no --voice: the root index.ts gives them", ()
   expect(() => parseArgs("site", ["examples", "out", "--voice", "aula/aula"])).toThrow("aula site takes no --voice");
 });
 
+test("--no-guides is an option of preview only (#1308)", () => {
+  expect(parseArgs("preview", ["first-video", "out", "--no-guides"]).flags.has("--no-guides")).toBe(true);
+  expect(parseArgs("preview", ["first-video", "out"]).flags.has("--no-guides")).toBe(false);
+  expect(() => parseArgs("check", ["first-video", "--no-guides"])).toThrow("aula check takes no --no-guides");
+  expect(() => parseArgs("export", ["first-video", "out.mp4", "--no-guides"])).toThrow(
+    "aula export takes no --no-guides",
+  );
+});
+
 test("--srt is an option of export only", () => {
   expect(parseArgs("export", ["first-video", "out.mp4", "--srt", "out.srt"]).values.get("--srt")).toBe("out.srt");
   expect(() => parseArgs("preview", ["first-video", "out", "--srt", "out.srt"])).toThrow("aula preview takes no --srt");

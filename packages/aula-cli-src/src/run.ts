@@ -105,7 +105,15 @@ export async function run(
   const voice = voiceOption(values);
   switch (command) {
     case "preview":
-      return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more, voice);
+      return commands.preview(
+        capabilities,
+        cwd,
+        project,
+        path.resolve(cwd, first),
+        more,
+        voice,
+        flags.has("--no-guides"),
+      );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const srt = values.get("--srt");

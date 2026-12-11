@@ -86,7 +86,7 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
       const player = render.Player.load(scene);
       const last = Math.max(player.frames() - 1, 0);
       for (const frame of [0, Math.floor(last / 2), last]) {
-        using still = player.still(frame);
+        using still = player.still(frame, true);
         still.png();
       }
       stills += (performance.now() - start) / 1000;

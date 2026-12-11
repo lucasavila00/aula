@@ -47,6 +47,8 @@ export interface Pictures {
   scene: string;
   out: string;
   page: PicturePage;
+  /** Draw the dashed guide of the safe area on each still (the default of `preview`). */
+  guides: boolean;
 }
 
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the second of the
