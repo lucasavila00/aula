@@ -4,9 +4,10 @@
 # Playwright's `--shard` splits by count, and a few WebKit files are much slower than the others,
 # so the files here are chosen by their measured time in CI: about half of the WebKit time.
 # Move a file between the shards when one becomes slower than the other. A line is a file of
-# tests/, as Playwright's test list names it. Measured in CI run 48699966630: this shard took
-# 318 s and the other passed the 510 s global limit with its last test (offline.spec.ts) not yet
-# run, so responsive.spec.ts and voices.spec.ts move here.
+# tests/, as Playwright's test list names it. Measured in CI run 48717157462 (#1282): this shard
+# took 462 s and the other passed the 510 s global limit with the last two tests of
+# routes.spec.ts and offline.spec.ts not yet run (about 530 s in all), so speed.spec.ts (35 s)
+# moves here: about 497 s in each shard.
 pages.spec.ts
 golden.spec.ts
 hold.spec.ts
@@ -16,3 +17,4 @@ workers.spec.ts
 no-dispose.spec.ts
 responsive.spec.ts
 voices.spec.ts
+speed.spec.ts
