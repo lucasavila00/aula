@@ -4,7 +4,7 @@
 // as Kokoro's tokenizer keeps only those.
 
 import { loadEngine, initG2p } from "@beff/aula-core/run";
-import { type Lexicon, phonemize, phonemizeMany } from "@beff/aula-core/text";
+import { type Lexicon, phonemize, phonemizeMany, phonemizePtBr } from "@beff/aula-core/text";
 
 import type { Phonemize } from "./tokens.ts";
 
@@ -76,4 +76,21 @@ export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon =
   const phonemizer = readOne as Phonemize;
   phonemizer.many = readMany;
   return phonemizer;
+}
+
+/** Kokoro's Brazilian Portuguese phonemes, keeping only `vocab`. eSpeak NG `pt-br` through
+ * misaki 0.9.4 `EspeakG2P`, in the engine. No lexicon and no English tagger. */
+export function portuguesePhonemizer(vocab: ReadonlySet<string>): Phonemize {
+  const cache = new Map<string, Promise<string>>();
+  const read = async (text: string): Promise<string> => {
+    const hit = cache.get(text);
+    if (hit) return hit;
+    const pending = (async () => {
+      await loadEngine();
+      return keepVocab(phonemizePtBr(text), vocab);
+    })();
+    cache.set(text, pending);
+    return pending;
+  };
+  return read;
 }

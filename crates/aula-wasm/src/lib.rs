@@ -1088,6 +1088,9 @@ impl Guest for Component {
         let project = crate::lexicon::project(lexicon).0;
         text::phonemize(&crate::lexicon::apply(&project.apply(&text)))
     }
+    fn phonemize_pt_br(text: String) -> String {
+        text::phonemize_pt_br(&text)
+    }
     fn phonemize_many(
         texts: Vec<String>,
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,

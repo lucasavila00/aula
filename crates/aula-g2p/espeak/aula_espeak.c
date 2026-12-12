@@ -2,6 +2,7 @@
 // `text-to-phonemes(text, phoneme-mode) -> string` runs espeak_TextToPhonemes over the text
 // as phonemizer-fork's EspeakWrapper.text_to_phonemes does (UTF-8 text, the clauses joined by a
 // space), with the British English voice `gmw/en`, loaded on the first call.
+// `text-to-phonemes-pt-br` uses the voice `pt-br` for that call and restores `gmw/en`.
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -34,10 +35,7 @@ __attribute__((export_name("cabi_realloc"))) void *cabi_realloc(void *ptr, size_
 
 static uint32_t result[2];
 
-__attribute__((export_name("aula:espeak/espeak#text-to-phonemes"))) uint32_t *text_to_phonemes(char *text,
-                                                                                               size_t len,
-                                                                                               int32_t mode) {
-  init();
+static void phonemes_of(char *text, size_t len, int32_t mode) {
   char *input = malloc(len + 1);
   if (input == NULL) __builtin_trap();
   memcpy(input, text, len);
@@ -65,10 +63,31 @@ __attribute__((export_name("aula:espeak/espeak#text-to-phonemes"))) uint32_t *te
   free(input);
   result[0] = (uint32_t)(uintptr_t)out;
   result[1] = (uint32_t)size;
+}
+
+__attribute__((export_name("aula:espeak/espeak#text-to-phonemes"))) uint32_t *text_to_phonemes(char *text,
+                                                                                               size_t len,
+                                                                                               int32_t mode) {
+  init();
+  phonemes_of(text, len, mode);
+  return result;
+}
+
+__attribute__((export_name("aula:espeak/espeak#text-to-phonemes-pt-br"))) uint32_t *text_to_phonemes_pt_br(
+    char *text, size_t len, int32_t mode) {
+  init();
+  if (espeak_SetVoiceByName("pt-br") != EE_OK) __builtin_trap();
+  phonemes_of(text, len, mode);
+  if (espeak_SetVoiceByName("gmw/en") != EE_OK) __builtin_trap();
   return result;
 }
 
 __attribute__((export_name("cabi_post_aula:espeak/espeak#text-to-phonemes"))) void text_to_phonemes_post(
+    uint32_t *ret) {
+  free((void *)(uintptr_t)ret[0]);
+}
+
+__attribute__((export_name("cabi_post_aula:espeak/espeak#text-to-phonemes-pt-br"))) void text_to_phonemes_pt_br_post(
     uint32_t *ret) {
   free((void *)(uintptr_t)ret[0]);
 }

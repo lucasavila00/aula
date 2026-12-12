@@ -12,8 +12,15 @@ use crate::pyunicode as py;
 /// espeak_TextToPhonemes as phonemizer-fork calls it, in [`PHONEME_MODE`]: the phonemes of each
 /// clause of `text`, joined by a space.
 pub trait Espeak {
-    /// The raw eSpeak NG output for `text`.
+    /// The raw eSpeak NG output for `text`, British voice `gmw/en`.
     fn text_to_phonemes(&mut self, text: &str) -> String;
+
+    /// The raw eSpeak NG output for `text`, Brazilian voice `pt-br`. The wasm impl calls the
+    /// `text-to-phonemes-pt-br` export. English tests never call this.
+    fn text_to_phonemes_pt_br(&mut self, text: &str) -> String {
+        let _ = text;
+        String::new()
+    }
 }
 
 /// phonemizer's `phonememode`: IPA (0x02), with a tie (0x80), the tie U+0361.
@@ -209,6 +216,73 @@ const E2M: [(&str, &str); 20] = [
     ("\u{303}", ""),
 ];
 
+/// misaki 0.9.4 `EspeakG2P` with the version left unset, in Python's `sorted` order. Not the
+/// English `EspeakFallback` map: that one rewrites `ɐ`, `ɾ` and the nasal tilde.
+const G2P_E2M: &[(&str, &str)] = &[
+    ("a^ɪ", "I"),
+    ("a^ʊ", "W"),
+    ("d^z", "ʣ"),
+    ("d^ʒ", "ʤ"),
+    ("e^ɪ", "A"),
+    ("o^ʊ", "O"),
+    ("s^s", "S"),
+    ("t^s", "ʦ"),
+    ("t^ʃ", "ʧ"),
+    ("ɔ^ɪ", "Y"),
+    ("ə^ʊ", "Q"),
+];
+
+/// «» become curly quotes, then () become «», as `EspeakG2P.__call__` does before eSpeak.
+fn prepare_g2p(text: &str) -> String {
+    text.replace('«', "\u{201C}").replace('»', "\u{201D}").replace('(', "«").replace(')', "»")
+}
+
+/// phonemizer `remove-flags`: if a `(lang)` flag is present, every `(...)` run goes.
+fn remove_language_flags(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let flag_at = |start: usize| -> Option<usize> {
+        if chars.get(start) != Some(&'(') {
+            return None;
+        }
+        let end = chars[start + 1..].iter().position(|c| *c == ')')?;
+        if end == 0 {
+            return None;
+        }
+        Some(start + 1 + end)
+    };
+    if !(0..chars.len()).any(|i| flag_at(i).is_some()) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if let Some(end) = flag_at(i) {
+            i = end + 1;
+            continue;
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Kokoro's Portuguese front end: misaki 0.9.4 `EspeakG2P("pt-br")`, version left unset.
+/// `espeak` must be the `pt-br` voice. The English G2P and `fallback` are not used.
+pub fn espeak_g2p(text: &str, espeak: &mut dyn Espeak) -> String {
+    let prepared = prepare_g2p(text);
+    let (pieces, marks) = preserve(&prepared);
+    let phonemized: Vec<String> = pieces
+        .iter()
+        .map(|piece| postprocess_line(&espeak.text_to_phonemes_pt_br(piece)))
+        .collect();
+    let mut phonemes = remove_language_flags(&restore(phonemized, marks).concat());
+    phonemes = phonemes.trim_matches(py::char_is_space).to_string();
+    for (old, new) in G2P_E2M {
+        phonemes = phonemes.replace(old, new);
+    }
+    phonemes.replace(['^', '-'], "").replace('«', "(").replace('»', ")")
+}
+
 /// misaki's `EspeakFallback.__call__` (British) for a word whose text is `text`: its phonemes,
 /// or `None` when phonemizer gives no line.
 pub fn fallback(text: &str, espeak: &mut dyn Espeak) -> Option<String> {
@@ -273,5 +347,20 @@ mod tests {
         assert_eq!(postprocess_line(" d͡ʒˈɔ͡ɪn__ x "), "d^ʒˈɔ^ɪn x ");
         assert_eq!(restore(s(&["a ", "b "]), vec![(".".into(), Position::Inside)]), s(&["a.b "]));
         assert_eq!(restore(vec![], vec![("..".into(), Position::Alone)]), s(&[".."]));
+    }
+
+    struct RawPt;
+    impl Espeak for RawPt {
+        fn text_to_phonemes(&mut self, _: &str) -> String {
+            String::new()
+        }
+        fn text_to_phonemes_pt_br(&mut self, text: &str) -> String {
+            if text == "coração" { "kˌoɾasˈɐ̃\u{361}ʊ̃".into() } else { String::new() }
+        }
+    }
+
+    #[test]
+    fn portuguese_coracao_keeps_the_nasal_vowel() {
+        assert_eq!(espeak_g2p("coração", &mut RawPt), "kˌoɾasˈɐ̃ʊ̃");
     }
 }
