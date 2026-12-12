@@ -616,21 +616,29 @@ function fadedCopy(mob: Mobject, fadeIn: boolean, shift: Point, scale: number, p
     .scale(scale);
 }
 
-/** The target of a FadeIn: a copy of `mob` with each member hidden at opacity 0 (both opacities
- * 0, as `setOpacity(0)` leaves it) revealed to opacity 1, as the engine's FadeIn does. A member
- * with any opacity above 0 keeps its own, as in Manim: a hollow shape (fill 0, stroke 1) stays
- * hollow, and a shape at opacity 0.5 ends at 0.5. */
+/** The target of a FadeIn: a copy of `mob`. If `mob` itself was built hidden (every member at
+ * opacity 0, both opacities 0, as `setOpacity(0)` leaves it), the copy is revealed to opacity 1
+ * on every both-zero member, as the engine's FadeIn does. A `mob` with any member above opacity
+ * 0 ends exactly as built, as in Manim: a hollow shape (fill 0, stroke 1) stays hollow, a shape
+ * at opacity 0.5 ends at 0.5, and a member hidden inside a visible composite — a label hidden in
+ * place, an outline counterpart drawn at opacity 0, a subgroup not drawn — stays hidden. */
 function revealedCopy(mob: Mobject): Mobject {
   const copy = mob.copy();
-  for (const member of copy.getFamily()) {
-    if (member.getFillOpacity() === 0 && member.getStrokeOpacity() === 0) member.setOpacity(1, { family: false });
+  const family = copy.getFamily();
+  const hidden = family.every((member) => member.getFillOpacity() === 0 && member.getStrokeOpacity() === 0);
+  if (hidden) {
+    for (const member of family) {
+      if (member.getFillOpacity() === 0 && member.getStrokeOpacity() === 0) member.setOpacity(1, { family: false });
+    }
   }
   return copy;
 }
 
 /** Fades in one or more mobjects: `FadeIn(a, b, { shift })`. Several fade in as one group. A
- * mobject built hidden (`setOpacity(0)`) is revealed and ends at full opacity; one at any
- * opacity above 0 ends at its own opacity, as in Manim. */
+ * mobject built hidden as a whole (`setOpacity(0)`) is revealed and ends at full opacity; a
+ * visible composite ends exactly as built (its hidden members stay hidden), and a mobject at
+ * any opacity above 0 ends at its own opacity, as in Manim. To reveal one hidden part, fade
+ * that part in itself. */
 export function FadeIn(...args: (Mobject | FadeInOptions)[]): TransformAnimation {
   const [items, o = {}] = split<Mobject, FadeInOptions>(args);
   const [first, ...others] = items;

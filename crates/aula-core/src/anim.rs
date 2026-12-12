@@ -771,28 +771,39 @@ pub fn animate_to(mob: &Mob, target: Mob) -> Anim {
     Anim::new(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target))))
 }
 
-/// The target of `fade_in`: a copy of `m` with each member hidden at opacity 0 (both
-/// opacities 0, as `set_opacity(0)` leaves it) revealed to opacity 1. A member with any
-/// opacity above 0 keeps its own opacities, as in Manim: a hollow shape (fill 0 and
-/// stroke 1) stays hollow, and a shape at opacity 0.5 ends at 0.5. Only the fully hidden
-/// member deviates from Manim, whose fade to a target at 0 stays invisible all the way.
+/// The target of `fade_in`: a copy of `m`. If `m` itself was built hidden (every member at
+/// opacity 0, both opacities 0, as `set_opacity(0)` leaves it), the copy is revealed to
+/// opacity 1 on every both-zero member. A `m` with any member above opacity 0 ends exactly
+/// as built, as in Manim: a hollow shape (fill 0 and stroke 1) stays hollow, a shape at
+/// opacity 0.5 ends at 0.5, and a member hidden *inside* a visible composite — a label
+/// hidden in place, an outline counterpart drawn at opacity 0, a subgroup not drawn —
+/// stays hidden. Only the fully hidden target deviates from Manim, whose fade to a target
+/// at 0 stays invisible all the way.
 fn fade_in_target(m: &Mob) -> Mob {
     let target = m.copy();
-    for member in target.family() {
+    let family = target.family();
+    let hidden = family.iter().all(|member| {
         let style = member.style();
-        if style.fill_opacity == 0.0 && style.stroke_opacity == 0.0 {
-            member.restyle(false, |s| {
-                s.fill_opacity = 1.0;
-                s.stroke_opacity = 1.0;
-            });
+        style.fill_opacity == 0.0 && style.stroke_opacity == 0.0
+    });
+    if hidden {
+        for member in &family {
+            let style = member.style();
+            if style.fill_opacity == 0.0 && style.stroke_opacity == 0.0 {
+                member.restyle(false, |s| {
+                    s.fill_opacity = 1.0;
+                    s.stroke_opacity = 1.0;
+                });
+            }
         }
     }
     target
 }
 
 /// Manim `FadeIn(m)`: adds `mob` and raises it from transparent. Add a motion with
-/// `.shift(v)`: the object arrives moving by `v`. A mobject built hidden
-/// (`set_opacity(0)`) is revealed and ends at full opacity; see `fade_in_target`.
+/// `.shift(v)`: the object arrives moving by `v`. A mobject built hidden as a whole
+/// (`set_opacity(0)`) is revealed and ends at full opacity; a visible composite keeps
+/// its hidden members hidden; see `fade_in_target`.
 pub fn fade_in(mob: &Mob) -> Anim {
     let mut m = Morph::new(mob, Box::new(|m| m.copy().fade(1.0)), Box::new(fade_in_target));
     m.introducer = true;
@@ -1732,6 +1743,43 @@ mod tests {
         let b = rectangle(1.0, 1.0).set_opacity(0.5);
         play(fade_in(&b), &mut stage, 3);
         assert_eq!((b.fill_opacity(), b.stroke_opacity()), (0.5, 0.5));
+    }
+
+    #[test]
+    fn fade_in_of_a_visible_composite_keeps_its_hidden_members_hidden() {
+        // The shape of a balance-sheet block inside its sheet: a visible rectangle, an
+        // outline counterpart drawn at opacity 0, a label hidden in place (both at
+        // opacity 0), and a whole subgroup not drawn. Fading the visible composite in
+        // must not reveal any of them (the regression behind the bank example's
+        // white columns and shown hidden labels after #1407).
+        let mut stage = Stage::default();
+        let visible = rectangle(4.0, 2.0);
+        let phantom = rectangle(4.0, 2.0).set_opacity(0.0);
+        let label = rectangle(1.0, 0.5).set_opacity(0.0);
+        let hidden_member = rectangle(1.0, 1.0).set_opacity(0.0);
+        let sheet = Mob::group([
+            visible.clone(),
+            phantom.clone(),
+            label.clone(),
+            Mob::group([hidden_member.clone()]),
+        ]);
+        play(fade_in(&sheet), &mut stage, 3);
+        assert_eq!((visible.fill_opacity(), visible.stroke_opacity()), (0.0, 1.0));
+        assert_eq!((phantom.fill_opacity(), phantom.stroke_opacity()), (0.0, 0.0));
+        assert_eq!((label.fill_opacity(), label.stroke_opacity()), (0.0, 0.0));
+        assert_eq!((hidden_member.fill_opacity(), hidden_member.stroke_opacity()), (0.0, 0.0));
+        assert_eq!(stage.mobjects(), [sheet]);
+    }
+
+    #[test]
+    fn fade_in_reveals_a_group_built_hidden_as_a_whole() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).shift([2.0, 0.0])])
+            .set_opacity(0.0);
+        play(fade_in(&a), &mut stage, 3);
+        for member in a.family() {
+            assert_eq!((member.fill_opacity(), member.stroke_opacity()), (1.0, 1.0));
+        }
     }
 
     #[test]
