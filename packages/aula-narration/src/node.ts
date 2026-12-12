@@ -213,23 +213,50 @@ export function narratorParts(capabilities: Capabilities<FsCapability>, options:
   };
 }
 
-/** The files of `voice` in the asset cache (`Narrators.files`): aula-voice's weight file, and
- * each file of the voice's entry that aula-voice's weight file does not stand for. */
-export async function voiceFiles(
+/** The checks of the files of each voice in the asset cache (`Narrators.files`), remembered by
+ * file, not by voice: aula-voice's weight file and the files that voices share are checked and
+ * downloaded once. A call starts every check of its voice from the map, and gives the first
+ * `Left` in file order. The map keeps only the outcome, with no bytes. */
+export function voiceFileChecks(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+): (voice: Voice) => Promise<Either<VoiceDownload, void>> {
+  const checked = new Map<string, Promise<Either<VoiceDownload, void>>>();
+  const check = (
+    key: string,
+    make: () => Promise<Either<VoiceDownload, Uint8Array>>,
+  ): Promise<Either<VoiceDownload, void>> => {
+    const kept =
+      checked.get(key) ??
+      make().then((got): Either<VoiceDownload, void> =>
+        got._tag === "Right" ? { _tag: "Right", right: undefined } : got,
+      );
+    checked.set(key, kept);
+    return kept;
+  };
+  return async (voice) => {
+    const entry = VOICES[voice];
+    const checks = [
+      check(cachedAsset(options.cache, AULA_VOICE_WEIGHTS), () => aulaVoiceWeights(capabilities, options)),
+      ...entry.files.map((file) =>
+        check(path.join(options.cache, file.path), () => voiceFile(capabilities, options, file)),
+      ),
+    ];
+    for (const got of await Promise.all(checks)) {
+      if (got._tag === "Left") return got;
+    }
+    return { _tag: "Right", right: undefined };
+  };
+}
+
+/** The files of `voice` in the asset cache (`Narrators.files`), checked on a new map: each call
+ * checks anew, but a file shared inside the call is checked once. */
+export function voiceFiles(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
   voice: Voice,
 ): Promise<Either<VoiceDownload, void>> {
-  const weights = await aulaVoiceWeights(capabilities, options);
-  if (weights._tag === "Left") return weights;
-  const entry = VOICES[voice];
-  if (entry.provider !== "aula") {
-    for (const file of entry.files) {
-      const got = await voiceFile(capabilities, options, file);
-      if (got._tag === "Left") return got;
-    }
-  }
-  return { _tag: "Right", right: undefined };
+  return voiceFileChecks(capabilities, options)(voice);
 }
 
 /** The bytes of the stem files `files`, from `MUSIC_HOST` through the asset cache. */
@@ -258,7 +285,7 @@ export async function musicStems(
 export function narrators(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): Narrators {
   return {
     ...narratorsOf(narratorParts(capabilities, options)),
-    files: (voice) => voiceFiles(capabilities, options, voice),
+    files: voiceFileChecks(capabilities, options),
   };
 }
 
