@@ -1,7 +1,7 @@
 // The notes of `aula check` (#495): one for each word whose reading is not clear.
 import { fileURLToPath } from "node:url";
 
-import type { Voice } from "@beff/aula-core";
+import { m, type AulaVideo } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -15,11 +15,12 @@ import { oneNarrator } from "@beff/aula-narration";
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli-src/src/fixtures/notes";
 
-/** `aula check` on the fixture project, with the voice `voice` of the run when given: its result and its output. */
+/** `aula check` on `project` (the fixture project by default): its result and its output. `check`
+ * has no voice of the run (#1384), so a test that varies the voice varies the narrator of the theme. */
 async function checkNotes(
   only: readonly string[],
   json = false,
-  voice?: Voice,
+  project: AulaVideo = notes,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
@@ -37,7 +38,7 @@ async function checkNotes(
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, notes, only, json, voice);
+  const ok = await check(capabilities, ROOT, project, only, json);
   return { ok, out };
 }
 
@@ -47,7 +48,7 @@ test("check prints one note for each unclear word, after the findings, and it st
     out: [
       // "Vello" in the title and "vello" are one word. The project lexicon decides "Lottie",
       // in the heading too, but its reading has phonemes and no say, so it also gets a note for
-      // phonon (#1385), in this run as in a run with a Phonon voice.
+      // phonon (#1385), in each run.
       `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (3 uses, the first at the title)`,
       `note: "Lottie": it has no reading for phonon, so the voices of phonon say it as written. Give its reading a say: { say: "…", phonemes: … } (2 uses, the first at ${FIXTURE}/words.ts:6)`,
       `note: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/ (2 uses, the first at ${FIXTURE}/words.ts:10)`,
@@ -91,9 +92,16 @@ test("check --json prints one JSON object with the counts, the findings and the 
   });
 });
 
-test("check gives the same notes with a voice of aula and with a Phonon voice (#1385)", async () => {
-  const aula = await checkNotes([], false, "aula/aula");
-  const phonon = await checkNotes([], false, "phonon/maeve");
+test("check gives the same notes whatever narrator the theme recommends (#1385, #1384)", async () => {
+  // `check` has no voice of the run (#1384): the two runs are the fixture as written (the errors
+  // theme, aula-voice) and the same project with `phonon/maeve` in its theme. The notes are the
+  // provider notes of the two providers in each run (#1385), so both runs give them.
+  const phononTheme: AulaVideo = {
+    ...notes,
+    theme: m.mergeTheme(notes.theme, { narration: { narrator: "phonon/maeve" } }),
+  };
+  const aula = await checkNotes([]);
+  const phonon = await checkNotes([], false, phononTheme);
   expect(phonon).toEqual(aula);
   expect(aula.out).toContain(
     `note: "Lottie": it has no reading for phonon, so the voices of phonon say it as written. Give its reading a say: { say: "…", phonemes: … } (2 uses, the first at ${FIXTURE}/words.ts:6)`,

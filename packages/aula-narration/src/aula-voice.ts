@@ -29,8 +29,8 @@
 //
 // The predicted clock (`predictAulaVoice`, #1362) is the same pipeline with no sound: the same
 // phonemes, the same calls and the same pacing, but the duration predictor alone gives the frames
-// of the tokens, so the frame transformers and the sound head do not run. `aula check` times the
-// cues with it, whatever the voice of the run.
+// of the tokens, so the frame transformers and the sound head do not run. `aula check`, `aula
+// timeline` and `aula preview` time the cues with it, whatever the voice of the run (#1384).
 //
 // This module is pure: the caller passes in the model and the phonemizer (node.ts in Node, the
 // narrator worker of the web app in the browser).
@@ -325,7 +325,8 @@ export async function speakAulaVoice(
  * does, and the duration predictor alone gives the frames of its tokens (`AulaVoiceModel.durations`).
  * The sound of a sentence is from the start of its first sound token to the end of its last one,
  * and `paceSpans` puts the margins and the pauses around it, as `pacedSpeech` does with the
- * measured sound. `aula check` times every cue with it, whatever the voice of the run. It builds
+ * measured sound. `aula check`, `aula timeline` and `aula preview` time every cue with it,
+ * whatever the voice of the run (#1384). It builds
  * the cue phonemes once for the notes of `aula check`. Pass diy `runStorage` so the
  * same cue text can reuse pure G2P. */
 export async function predictAulaVoice(

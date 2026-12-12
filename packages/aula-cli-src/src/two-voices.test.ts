@@ -1,22 +1,43 @@
-// The clocks of a run with a voice other than aula-voice (#1068): `aula timeline` times two
-// clocks, the voice of the run first and aula-voice after it (#1365: its cues fill the pool, and
-// the aula clock of a Phonon cue comes back with its timing, so in the CLI no aula task is
-// enqueued at all). `aula check` times one clock, the predicted clock (#1362): it is aula-voice's,
-// whatever the voice of the run, and it makes no sound.
+// `check`, `timeline` and `preview` time the narration only with aula-voice's durations (#1384):
+// they ask the narrators capability only for `aula/aula`, never call `speak` (nor the clock of the
+// sound, `time`/`tryTime`), and never read the narrator of the theme. So `check` and `timeline`
+// give the same result with a Phonon narrator in the theme and with none (aula-voice, the default).
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { m } from "@beff/aula";
+import type { AulaVideo, Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE } from "@beff/aula-core";
+import type { Narrator, Narrators, Timing } from "@beff/aula-narration";
 import { Capabilities } from "@beff/diy";
-import type { Voice } from "@beff/aula-core";
-import type { Timing } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type {
+  ClockCapability,
+  EnvCapability,
+  FsCapability,
+  LogCapability,
+  NarratorCapability,
+  RenderCapability,
+} from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
-import { silentLog, testFs } from "./fixtures/capabilities.ts";
-import { check, timeline } from "./commands.ts";
-import notes from "./fixtures/notes/index.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { check, preview, timeline } from "./commands.ts";
+import { loadVideo } from "./video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+/** The project of `examples/voice-phonon/` (its theme narrator is `phonon/maeve`), loaded as the
+ * CLI loads a folder: this shell package may not import the userspace example (boundary.test.ts),
+ * so the folder goes through `loadVideo` and no import names it. */
+async function voicePhonon(): Promise<AulaVideo> {
+  const caps = Capabilities.create<FsCapability>({ fs: testFs });
+  const project = await loadVideo(caps, ROOT, path.join(ROOT, "examples", "voice-phonon"));
+  expect(project.theme.narration.narrator).toBe("phonon/maeve");
+  return project;
+}
 
 /** The clock of a cue from the length of its words. */
 const timing = (words: readonly string[]): Timing => ({
@@ -26,87 +47,107 @@ const timing = (words: readonly string[]): Timing => ({
   sentences: null,
 });
 
-/** The capabilities of a command whose narrators answer with `answer`. */
-function capabilities(
-  answer: (voice: Voice, words: readonly string[]) => Promise<Timing>,
-): Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability> {
-  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
+
+/** A counting fake narrators capability: it records each voice it is asked for (`files` and `of`),
+ * each `speak`, each clock of the sound (`time`/`tryTime`) and each predicted clock. The predicted
+ * clock answers from the length of the words; the others fail, so a command that used them stops. */
+function counting() {
+  const state = { asked: [] as Voice[], spoken: 0, sound: 0, predicted: 0 };
+  const narrator: Narrator = {
+    speak: () => {
+      state.spoken += 1;
+      return Promise.reject(new Error("check, timeline and preview do not speak"));
+    },
+    time: () => {
+      state.sound += 1;
+      return Promise.reject(new Error("check, timeline and preview do not time the sound"));
+    },
+    tryTime: () => {
+      state.sound += 1;
+      return Promise.reject(new Error("check, timeline and preview do not time the sound"));
+    },
+    predict: async (_storage, words) => {
+      state.predicted += 1;
+      return { _tag: "Right" as const, right: timing(words) };
+    },
+  };
+  const narrators: Narrators = {
+    files: (voice: Voice) => {
+      state.asked.push(voice);
+      return Promise.resolve({ _tag: "Right" as const, right: undefined });
+    },
+    of: (voice: Voice) => {
+      state.asked.push(voice);
+      return narrator;
+    },
+  };
+  return Object.assign(state, { narrators });
+}
+
+/** The capabilities of a command with the counting narrators `state` and the output `out`. */
+function capabilities(state: ReturnType<typeof counting>, out: string[], temp: string): Capabilities<Draw> {
+  return Capabilities.create<Draw>({
     clock: stillClock,
+    env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,
-    log: silentLog,
-    narrator: {
-      files: () => Promise.resolve({ _tag: "Right", right: undefined }),
-      of: (voice) => ({
-        speak: () => Promise.reject(new Error("check and timeline do not speak")),
-        time: () => Promise.reject(new Error("check and timeline do not time the sound")),
-        tryTime: async (_storage, words) => ({ _tag: "Right", right: await answer(voice, words) }),
-        predict: async (_storage, words) => ({ _tag: "Right", right: await answer(voice, words) }),
-      }),
+    log: collectingLog(out),
+    narrator: state.narrators,
+    render: {
+      pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
+      clip: () => Promise.resolve(),
     },
   });
 }
 
-test("timeline with another voice clocks its voice first and aula-voice after it", async () => {
-  /** The cues that wait, with their voice and how to end them. */
-  const held: { voice: Voice; end: () => void }[] = [];
-  const running = timeline(
-    capabilities((voice, words) => {
-      const { promise, resolve } = Promise.withResolvers<Timing>();
-      held.push({ voice, end: () => resolve(timing(words)) });
-      return promise;
-    }),
-    ROOT,
-    notes,
-    [],
-    false,
-    "phonon/zoey",
+/** Only aula-voice was asked for, its durations timed the cues, and no sound was made. */
+function expectPredictorOnly(state: ReturnType<typeof counting>): void {
+  expect(state.asked).toEqual([DEFAULT_VOICE, DEFAULT_VOICE]);
+  expect(state.spoken).toBe(0);
+  expect(state.sound).toBe(0);
+  expect(state.predicted).toBeGreaterThan(0);
+}
+
+test("check, timeline and preview of voice-phonon ask only for aula-voice and never speak", async () => {
+  const phonon = await voicePhonon();
+  await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-only-"));
+
+  const checked = counting();
+  expect(await check(capabilities(checked, [], work.path), ROOT, phonon, [], true)).toBe(true);
+  expectPredictorOnly(checked);
+
+  const timed = counting();
+  expect(await timeline(capabilities(timed, [], work.path), ROOT, phonon, [], true)).toBe(true);
+  expectPredictorOnly(timed);
+
+  const previewed = counting();
+  expect(await preview(capabilities(previewed, [], work.path), ROOT, phonon, path.join(work.path, "out"), [])).toBe(
+    true,
   );
-  const voices = (): Set<Voice> => new Set(held.map((cue) => cue.voice));
-  for (let wait = 0; wait < 100 && voices().size < 1; wait++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  // No clock ended: each cue waits. Only the cues of the voice of the run are there: aula-voice
-  // is clocked after it (#1365), so its cues go to the narrator only when the first clock ends.
-  expect(voices()).toEqual(new Set(["phonon/zoey"]));
-  for (const cue of held) cue.end();
-  for (let wait = 0; wait < 100 && !voices().has("aula/aula"); wait++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  expect(voices()).toEqual(new Set(["phonon/zoey", "aula/aula"]));
-  const count = held.length;
-  for (const cue of held) cue.end();
-  await running;
-  // The aula clock gave every cue at once: none came after it ended.
-  expect(held).toHaveLength(count);
+  expectPredictorOnly(previewed);
 });
 
-test("check with another voice times each cue once, on the predicted clock of aula-voice", async () => {
-  /** The voices whose files the check asked for, and the voice of each predicted clock. */
-  const files: Voice[] = [];
-  const predicted: Voice[] = [];
-  const base = capabilities((voice, words) => {
-    predicted.push(voice);
-    return Promise.resolve(timing(words));
-  });
-  const narrators = {
-    ...base.narrator,
-    files: (voice: Voice) => {
-      files.push(voice);
-      return Promise.resolve({ _tag: "Right" as const, right: undefined });
-    },
+test("check and timeline give the same result with a Phonon narrator in the theme and with none", async () => {
+  const phonon = await voicePhonon();
+  // The example recommends `phonon/maeve` in its theme. With no narrator in the theme, the voice
+  // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.
+  const noPhonon: AulaVideo = {
+    ...phonon,
+    theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/aula" } }),
   };
-  const checking = check(
-    Capabilities.extend(base, Capabilities.create<NarratorCapability>({ narrator: narrators })),
-    ROOT,
-    notes,
-    [],
-    false,
-    "phonon/zoey",
-  );
-  expect(await checking).toBe(true);
-  // The narration of the fixture: its title, its headings and its paragraphs. Each cue is timed
-  // once, by aula-voice, and no file of the voice of the run is asked for.
-  expect(predicted.length).toBeGreaterThan(3);
-  expect(new Set(predicted)).toEqual(new Set(["aula/aula"]));
-  expect(files).toEqual(["aula/aula"]);
+  await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-same-"));
+
+  const checkWith = async (project: AulaVideo): Promise<string> => {
+    const out: string[] = [];
+    await check(capabilities(counting(), out, work.path), ROOT, project, [], true);
+    return out.join("");
+  };
+  expect(await checkWith(noPhonon)).toBe(await checkWith(phonon));
+
+  const timelineWith = async (project: AulaVideo): Promise<string> => {
+    const out: string[] = [];
+    await timeline(capabilities(counting(), out, work.path), ROOT, project, [], true);
+    return out.join("");
+  };
+  expect(await timelineWith(noPhonon)).toBe(await timelineWith(phonon));
 });

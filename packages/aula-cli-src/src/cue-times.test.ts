@@ -47,7 +47,7 @@ function narrators(folder: string, timed: string[], predicted: string[] = []): N
   return keepingCueTimes(
     oneNarrator({
       speak: () => Promise.reject(new Error("timeline does not speak")),
-      time: () => Promise.reject(new Error("timeline uses tryTime")),
+      time: () => Promise.reject(new Error("timeline does not time the sound")),
       tryTime: (runStorage, words, text) => {
         timed.push(words.join(" "));
         return fakeNarrator.tryTime(runStorage, words, text);
@@ -61,7 +61,8 @@ function narrators(folder: string, timed: string[], predicted: string[] = []): N
   );
 }
 
-/** The text of `aula timeline` of the camera chapters, and the cues that it timed. */
+/** The text of `aula timeline` of the camera chapters, and the cues that it timed (on the
+ * predicted clock, the only clock of `timeline` since #1384). */
 async function timelineIn(folder: string): Promise<{ text: string; timed: string[] }> {
   const out: string[] = [];
   const timed: string[] = [];
@@ -70,7 +71,7 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
     Capabilities.create<ClockCapability | LogCapability | NarratorCapability>({
       clock: stillClock,
       log: collectingLog(out, null),
-      narrator: narrators(folder, timed),
+      narrator: narrators(folder, [], timed),
     }),
   );
   await timeline(capabilities, ROOT, project, CHAPTERS, false);

@@ -9,7 +9,7 @@ import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, fakeParts, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "./commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -17,7 +17,6 @@ import { oneNarrator } from "@beff/aula-narration";
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const parts = fakeParts();
-const storage = fakeStorage;
 const fakeNarrator = speechNarrator(
   (words, text) => speakAulaVoice(parts, words, text),
   (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
@@ -38,13 +37,9 @@ function capabilities(
     log: collectingLog(out, null),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("timeline does not speak")),
-      time: async (words, text) => {
-        const timed = await fakeNarrator.tryTime(storage, words, text);
-        if (timed._tag === "Left") throw new Error("no spoken sound");
-        return timed.right;
-      },
-      tryTime: (runStorage, words, text) => fakeNarrator.tryTime(runStorage, words, text),
-      predict: () => Promise.reject(new Error("timeline does not use the predicted clock")),
+      time: () => Promise.reject(new Error("timeline does not time the sound")),
+      tryTime: () => Promise.reject(new Error("timeline does not time the sound")),
+      predict: (runStorage, words, text) => fakeNarrator.predict(runStorage, words, text),
     }),
   });
 }

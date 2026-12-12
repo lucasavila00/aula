@@ -56,8 +56,8 @@ export interface Narrator {
   ): Promise<Either<NoSpokenKind, Timing>>;
   /** Like `tryTime`, on the predicted clock (#1362): the word times and the length of `words` from
    * aula-voice's duration predictor alone, with no sound and with no other voice (a Phonon
-   * narrator gives the clock of its reference, aula-voice). `aula check` times every cue with it,
-   * whatever the voice of the run. */
+   * narrator gives the clock of its reference, aula-voice). `aula check`, `aula timeline` and
+   * `aula preview` time every cue with it, whatever the voice of the run (#1384). */
   predict(
     capabilities: Capabilities<RunStorageCapability>,
     words: readonly string[],

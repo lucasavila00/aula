@@ -35,18 +35,17 @@ export function voiceOption(values: ReadonlyMap<string, number | string>): Voice
 }
 
 /** The options of `check`: the required folder whose projects it checks (absolute), the
- * chapter ids (only when the folder gives one project), `--json`, `--include-drafts` and
- * `--voice`. */
+ * chapter ids (only when the folder gives one project), `--json` and `--include-drafts`.
+ * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */
 export function checkOptions(
   cwd: string,
   args: Args,
-): { root: string; only: string[]; json: boolean; includeDrafts: boolean; voice: Voice | undefined } {
+): { root: string; only: string[]; json: boolean; includeDrafts: boolean } {
   return {
     root: path.resolve(cwd, argumentAt(args, 0)),
     only: args.positional.slice(1),
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
-    voice: voiceOption(args.values),
   };
 }
 
@@ -129,18 +128,10 @@ export async function run(
   values: ReadonlyMap<string, number | string> = new Map(),
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
-  const voice = voiceOption(values);
   switch (command) {
     case "preview":
-      return commands.preview(
-        capabilities,
-        cwd,
-        project,
-        path.resolve(cwd, first),
-        more,
-        voice,
-        flags.has("--no-guides"),
-      );
+      // `preview` has no voice (#1384): it times the cues with aula-voice's durations only.
+      return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more, flags.has("--no-guides"));
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const srt = values.get("--srt");
@@ -152,13 +143,14 @@ export async function run(
         project,
         file,
         captions,
-        voice,
+        voiceOption(values),
         noticeOption(values),
         exportFormat(values),
       );
     }
     case "timeline":
-      return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"), voice);
+      // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.
+      return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"));
     default:
       throw new Error(`aula ${command} is not a command of one video`);
   }
