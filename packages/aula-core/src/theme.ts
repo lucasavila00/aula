@@ -8,7 +8,7 @@ import { type Card, type Color, type Notice, type Weight, weightNumber } from ".
 import { AulaError, fault } from "./errors.ts";
 import type { Lexicon } from "./lexicon.ts";
 import { PAGE_TOKENS } from "./page-tokens.ts";
-import type { RuleSet } from "./rules.ts";
+import type { Rule, RuleSet } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
 
@@ -49,9 +49,9 @@ export interface Theme {
    * with the mode. */
   mode: "viewer" | Mode;
   /** The style rules of `aula check` (#1392): each rule reads the facts of the video and reports
-   * its findings. `m.theme` has none: the core holds no style rule. A kit gives them, as
-   * `example-kit` gives the rules of `@beff/aula-method`. A part that gives `ruleSet` replaces the
-   * whole list of the parts before it. */
+   * its findings. `m.theme` has none: the core holds no style rule. A base theme gives them, as
+   * `method()` of `@beff/aula-method` does. A part that gives `ruleSet` adds its rules to the
+   * rules of the parts before it; for one rule id, the nearest part wins. */
   ruleSet: RuleSet;
   /** What the engine draws: the frame, the chrome (the title card, the chapter cards and the
    * docked heading) and the fonts of the texts. The same in the player and in the export. */
@@ -446,20 +446,21 @@ const ruleSet: FieldCheck = (at, value) => {
 
 /** Throws at the call `call` of `name` when `part` (from JavaScript with no types) is not a part
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
- * its field (`undefined` too: a part leaves out a field that it does not give). */
-export function checkThemePart(name: string, part: unknown, call: Error): void {
+ * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
+ * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`). */
+export function checkThemePart(name: string, part: unknown, call: Error, field = "theme"): void {
   if (part === undefined) return;
-  const usage = 'theme: { picture: { background: "#0F1318" }, narration: { narrator: "aula/aula" } }';
-  if (!isObject(part)) fault(`${name}: the theme must be an object of groups`, usage);
+  const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/aula" } }`;
+  if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);
   const mode: unknown = Reflect.get(part, "mode");
   const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks(mode);
   for (const [group, fields] of Object.entries(part)) {
     if (group === "mode") {
-      oneOf(MODES)(`${name}: theme.mode`, fields, call);
+      oneOf(MODES)(`${name}: ${field}.mode`, fields, call);
       continue;
     }
     if (group === "ruleSet") {
-      ruleSet(`${name}: theme.ruleSet`, fields, call);
+      ruleSet(`${name}: ${field}.ruleSet`, fields, call);
       continue;
     }
     const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
@@ -469,16 +470,16 @@ export function checkThemePart(name: string, part: unknown, call: Error): void {
         `give only mode, ruleSet and the groups ${Object.keys(table).join(", ")}`,
       );
     }
-    if (!isObject(fields)) fault(`${name}: theme.${group} must be an object of fields`, usage);
-    for (const [field, value] of Object.entries(fields)) {
-      const check = Object.hasOwn(fieldChecks, field) ? fieldChecks[field] : undefined;
+    if (!isObject(fields)) fault(`${name}: ${field}.${group} must be an object of fields`, usage);
+    for (const [fieldName, value] of Object.entries(fields)) {
+      const check = Object.hasOwn(fieldChecks, fieldName) ? fieldChecks[fieldName] : undefined;
       if (check === undefined) {
         fault(
-          `${name}: theme.${group} has no field ${field}`,
+          `${name}: ${field}.${group} has no field ${fieldName}`,
           `give only the fields ${Object.keys(fieldChecks).join(", ")}`,
         );
       }
-      check(`${name}: theme.${group}.${field}`, value, call);
+      check(`${name}: ${field}.${group}.${fieldName}`, value, call);
     }
   }
 }
@@ -505,17 +506,20 @@ const modesOf = (value: ColorPart, mode: Theme["mode"] | undefined): Partial<Col
 /** The parts laid over each other, in order: for each field, the last part that gives it wins.
  * Each mode of a page colour is a field of its own: `{ dark: "#8AB4F8" }` keeps the light colour
  * of the parts before it, and in a part that forces a mode a plain colour is the colour of that
- * mode. The font files (`picture.fonts`) and the words (`narration.lexicon`) add up: for
- * one family, weight and style the last file wins, and for one word the last reading. With
- * `m.theme` first, the result is a complete theme. A video with a kit and no series:
- * `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
+ * mode. The font files (`picture.fonts`), the words (`narration.lexicon`) and the rules
+ * (`ruleSet`) add up: for one family, weight and style the last file wins, for one word the
+ * last reading, and for one rule id the nearest part's rule. The rules stay in the order in
+ * which their ids first appear, so a rule that a later part gives again keeps the place of
+ * the parts before it. With `m.theme` first, the result is a complete theme. A video with a
+ * kit and no series: `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
 export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   const call = new Error("m.mergeTheme");
   const merged: Record<string, Record<string, unknown>> = {};
   let mode: Theme["mode"] | undefined;
-  let given: RuleSet | undefined;
+  const byId = new Map<string, Rule>();
+  let given = false;
   let files: readonly FontFile[] | undefined;
   let words: Lexicon | undefined;
   let accent: Partial<ColorPair> | undefined;
@@ -523,7 +527,10 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
     checkThemePart("m.mergeTheme", part, call);
     const { mode: forced, ruleSet: rules, ...groups } = part;
     if (forced !== undefined) mode = forced;
-    if (rules !== undefined) given = rules;
+    if (rules !== undefined) {
+      given = true;
+      for (const rule of rules) byId.set(rule.id, rule);
+    }
     for (const [group, fields] of Object.entries(groups)) {
       Object.assign((merged[group] ??= {}), fields);
     }
@@ -534,6 +541,6 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   if (files !== undefined) Object.assign((merged["picture"] ??= {}), { fonts: files });
   if (words !== undefined) Object.assign((merged["narration"] ??= {}), { lexicon: words });
   if (accent !== undefined) Object.assign((merged["page"] ??= {}), { accent });
-  const withRules = given === undefined ? merged : { ruleSet: given, ...merged };
+  const withRules = given ? { ruleSet: [...byId.values()], ...merged } : merged;
   return mode === undefined ? withRules : { mode, ...withRules };
 }

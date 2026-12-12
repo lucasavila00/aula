@@ -15,6 +15,7 @@ const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]> = {}):
 
 const card: Card = () => undefined;
 const own: Card = () => undefined;
+const rule = (id: string) => ({ id, options: {}, create: () => ({}) });
 const rows = (): [] => [];
 /** A series `id` with one video, whose id is its title in lowercase. */
 const series = (id: string, title: string): AulaSeries =>
@@ -120,6 +121,72 @@ test("the font files and the words of the lexicon add up from the root down; the
   const { picture, narration } = of(root, "v").theme;
   expect(picture.fonts.map((font) => font.file.file)).toEqual(["fonts/a.ttf", "fonts/b-video.ttf"]);
   expect(narration.lexicon).toEqual({ Phonon: { say: "foe non" }, Aula: { say: "ow la" } });
+});
+
+test("the nearest base applies: the video's, else the nearest series above it; the base is under the theme parts", () => {
+  const rootBase: m.ThemePart = { picture: { background: "#101010", ink: "#111111" } };
+  const innerBase: m.ThemePart = { picture: { background: "#202020" } };
+  const ownBase: m.ThemePart = { picture: { background: "#303030" } };
+  const root = AulaSeries({
+    id: "root",
+    title: "Root",
+    base: rootBase,
+    theme: { picture: { accent: "#FF0000" } },
+    videos: [
+      video("plain"),
+      video("own-base", { base: ownBase, theme: { picture: { ink: "#333333" } } }),
+      AulaSeries({
+        id: "inner",
+        title: "Inner",
+        base: innerBase,
+        videos: [video("nested"), video("nested-own", { base: ownBase })],
+      }),
+    ],
+  });
+  const plain = of(root, "plain");
+  expect(plain.base).toBe(rootBase);
+  expect(plain.theme.picture).toMatchObject({ background: "#101010", ink: "#111111", accent: "#FF0000" });
+  const ownVideo = of(root, "own-base");
+  expect(ownVideo.base).toBe(ownBase);
+  // The video's own base wins over the series base; its theme part wins over its base.
+  expect(ownVideo.theme.picture).toMatchObject({ background: "#303030", ink: "#333333", accent: "#FF0000" });
+  // The nearest series above the video wins over the root series.
+  const nested = of(root, "nested");
+  expect(nested.base).toBe(innerBase);
+  expect(nested.theme.picture).toMatchObject({ background: "#202020", accent: "#FF0000" });
+  expect(of(root, "nested-own").base).toBe(ownBase);
+  // A video alone: m.theme, then its base, then its own part.
+  const alone = video("alone-base", { base: ownBase, theme: { picture: { ink: "#333333" } } });
+  expect(alone.base).toBe(ownBase);
+  expect(alone.theme.picture).toMatchObject({ background: "#303030", ink: "#333333" });
+  // base: {} is a base (only the core): it applies, and is not undefined.
+  const coreOnly = of(AulaSeries({ id: "s", title: "S", base: {}, videos: [video("v")] }), "v");
+  expect(coreOnly.base).toEqual({});
+});
+
+test("the rules add up from the base, the series and the video; the nearest part wins for one id", () => {
+  const [a, b, c] = [rule("a"), rule("b"), rule("c")];
+  const aAgain = { ...a, options: { again: true } };
+  const root = AulaSeries({
+    id: "root",
+    title: "Root",
+    base: { ruleSet: [a] },
+    theme: { ruleSet: [b] },
+    videos: [video("v", { theme: { ruleSet: [c, aAgain] } })],
+  });
+  const { ruleSet } = of(root, "v").theme;
+  expect(ruleSet.map((each) => each.id)).toEqual(["a", "b", "c"]);
+  expect(ruleSet[0]).toBe(aAgain);
+});
+
+test("a base that is not a part of a theme is an error of the call, at the base", () => {
+  const given = { picture: { ink: 0 } };
+  expect(() =>
+    Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], base: given }]),
+  ).toThrow('AulaVideo: base.picture.ink must be a colour "#RRGGBB"; it is 0');
+  expect(() =>
+    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", base: given, videos: [video("v")] }]),
+  ).toThrow('AulaSeries: base.picture.ink must be a colour "#RRGGBB"; it is 0');
 });
 
 test("a video alone has its own part over m.theme, and no part of a series", () => {

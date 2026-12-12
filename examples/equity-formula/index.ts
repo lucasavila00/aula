@@ -1,8 +1,10 @@
 import { AulaVideo, say } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import equityAsAFormula from "./equity-as-a-formula.ts";
 
 export default AulaVideo({
+  base: method(),
   id: "equity-formula",
   music: false,
   title: say`Equity Formula`,

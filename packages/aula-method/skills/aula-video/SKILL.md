@@ -20,7 +20,7 @@ A video is a chain of four assets, each made from the one before it:
 | Storyboard | the `storyboard` header, each `metaphor` and `camera`, the note and the timing of each `show` |
 | Animation | the function of each `show`, and the kit functions of the recurring objects |
 
-The look (the theme, the voice, the music and the title, in the video module) is outside the chain.
+The look (the theme, the voice, the music and the title, in the video module) is outside the chain. The base theme of the method is `base: method()` of `@beff/aula-method`, given at the series root (or on each video with no series): it gives the style values and the rules of the method. Give it when a new series or video has none (a `theme-no-base` warning from `aula check` says where). Do not change `method({ rules: { ... } })` to pass a step: only the person, or the project skill, changes the configuration of the rules; fix the script, the storyboard or the animation instead.
 
 **The rule**: make the earliest asset that is missing or rejected, in the smallest part that holds the problem, and each asset after it in that part. Keep each asset before it. An asset is made from the one before it, so a new one makes the later ones out of date. A new video has every asset missing, and a video with open moves has its animation missing there.
 

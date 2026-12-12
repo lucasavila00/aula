@@ -1,8 +1,10 @@
 import { AulaVideo, m, pronounce, say } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import oneReading from "./one-reading.ts";
 
 export default AulaVideo({
+  base: method(),
   id: "video-lexicon",
   music: false,
   title: say`The lexicon of aula, ${pronounce("read", { say: "red" })} aloud`,

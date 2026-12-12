@@ -1,6 +1,7 @@
 // The video and the series (#1003): `AulaVideo`, one project in the `index.ts` of its folder, and
-// `AulaSeries`, a group of videos and series. The theme of each video (#1157) is `m.theme`, then
-// the part of each series above it from the root down, then its own part (`seriesVideos`).
+// `AulaSeries`, a group of videos and series. The theme of each video (#1157, #1402) is `m.theme`,
+// then the nearest `base` (the video's, else the nearest series above it), then the part of each
+// series above it from the root down, then its own part (`seriesVideos`).
 // Apart from `engine.ts`: the default theme holds the default card, which is made of the classes
 // of the engine.
 import { type Asset, ownModule } from "./asset.ts";
@@ -35,9 +36,14 @@ export interface AulaVideoFields {
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
   /** The house style of the video: its part of a theme. For each field, the video's value wins,
-   * then the nearest series above it that gives one, then `m.theme`. The font files and the
-   * words of the lexicon add up. */
+   * then the nearest series above it that gives one, then the `base`, then `m.theme`. The font
+   * files, the words of the lexicon and the rules (`ruleSet`) add up. */
   theme?: ThemePart;
+  /** The base theme of the video (#1402): a part of a theme laid over `m.theme` and under the
+   * `theme` parts of its series and its own. The nearest `base` applies: the video's, else the
+   * nearest series above it that gives one. `base: {}` is a base with nothing in it: the video
+   * uses only the core. The core knows no base theme beyond this slot. */
+  base?: ThemePart;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly AulaChapter[];
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
@@ -77,18 +83,21 @@ export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music">
 };
 
 /** What `AulaVideo` returns: a plain object with the tag `"AulaVideo"`. */
-export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "title">> {
+export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "title" | "base">> {
   /** The title as written: the title card, the list of videos and `aula timeline` show it. */
   readonly title: string;
   /** The parts of the title's `say`. */
   readonly titleParts: readonly SayPart[];
   /** The call of the title's `say` (its line). */
   readonly titleCall: Error;
-  /** The complete theme of the video: `m.theme`, then the part of each series above it from the
-   * root down (`seriesVideos`), then its own part. */
+  /** The complete theme of the video: `m.theme`, then the nearest `base`, then the part of
+   * each series above it from the root down (`seriesVideos`), then its own part. */
   readonly theme: Theme;
   /** The part of a theme that the video gives itself (`AulaVideo({ theme })`). */
   readonly ownTheme: ThemePart;
+  /** The base that applies to the video: the video's own `base`, or, in a series, the nearest
+   * series above it that gives one (`seriesVideos`). `undefined` when no base applies. */
+  readonly base: ThemePart | undefined;
   /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
   readonly _tag: "AulaVideo";
   /** The AulaVideo call: its second frame is the project module (`definedAt` in
@@ -96,14 +105,15 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
   readonly call: Error;
 }
 
-/** `export default AulaVideo({ id, title, storyboard, theme, draft, music, chapters })`: one
- * project, in the `index.ts` of its folder. Makes no engine call. */
+/** `export default AulaVideo({ id, title, storyboard, base, theme, draft, music, chapters })`:
+ * one project, in the `index.ts` of its folder. Makes no engine call. */
 export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaVideo {
   const call = new Error("AulaVideo");
   checkId("AulaVideo", fields.id, call);
   const title = spokenField("AulaVideo", "title", fields.title, call);
   checkMusic(fields.music);
   checkThemePart("AulaVideo", fields.theme, call);
+  checkThemePart("AulaVideo", fields.base, call, "base");
   const given: unknown = fields.chapters;
   if (!Array.isArray(given))
     fault("AulaVideo: chapters must be a list of chapters", "chapters: [firstChapter, secondChapter]");
@@ -127,8 +137,9 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     draft: false,
     ...fields,
     _tag: "AulaVideo",
-    theme: mergeTheme(defaultTheme, ownTheme),
+    theme: mergeTheme(defaultTheme, fields.base ?? {}, ownTheme),
     ownTheme,
+    base: fields.base,
     title: title.text,
     titleParts: title.parts,
     titleCall: title.call,
@@ -171,9 +182,13 @@ export interface AulaSeriesFields {
   /** Videos and nested series, in order. */
   videos: readonly (AulaVideo | AulaSeries)[];
   /** The house style of its videos: its part of a theme. A video takes each field from its own
-   * part, else from the nearest series above it that gives it, else from `m.theme`; the font files
-   * and the words of the lexicon add up. */
+   * part, else from the nearest series above it that gives it, else from the `base`, else from
+   * `m.theme`; the font files, the words of the lexicon and the rules (`ruleSet`) add up. */
   theme?: ThemePart;
+  /** The base theme of its videos (#1402): a part of a theme laid over `m.theme` and under the
+   * `theme` parts. The nearest `base` applies: a video's own, else the nearest series above it
+   * that gives one. A series root writes it one time for all its videos. */
+  base?: ThemePart;
 }
 
 /** What `AulaSeries` returns: a plain object with the tag `"AulaSeries"`. */
@@ -185,9 +200,9 @@ export interface AulaSeries extends Readonly<AulaSeriesFields> {
 }
 
 /** The fields that a series has. */
-const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = ["id", "title", "videos", "theme"];
+const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = ["id", "title", "videos", "theme", "base"];
 
-/** `export default AulaSeries({ id, title, videos, theme })`: a group of videos, in the
+/** `export default AulaSeries({ id, title, videos, base, theme })`: a group of videos, in the
  * `index.ts` of its folder. Each entry of `videos` is a video or a nested series. The series
  * gives its videos its part of a theme (`seriesVideos`). Makes no engine call. */
 export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
@@ -219,6 +234,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   });
   checkUnique("AulaSeries", "series", series, call);
   checkThemePart("AulaSeries", fields.theme, call);
+  checkThemePart("AulaSeries", fields.base, call, "base");
   return { ...fields, _tag: "AulaSeries", call };
 }
 
@@ -241,9 +257,11 @@ export interface SeriesVideo {
 }
 
 /** The videos of `root` (the default export of an `index.ts`), in the order of `videos`, and
- * its title. Each video has its complete theme: `m.theme`, then the part of each series from the
- * root down, then its own part. A video alone is a list of one, with only its own part. Two videos with one id, or
- * the same video two times, throw `id-duplicate` at the AulaVideo call of the second. */
+ * its title. Each video has its complete theme: `m.theme`, then the nearest `base` (the video's
+ * own, else the nearest series above it that gives one), then the part of each series from the
+ * root down, then its own part. A video alone is a list of one, with only its base and its own
+ * part. Two videos with one id, or the same video two times, throw `id-duplicate` at the
+ * AulaVideo call of the second. */
 export function seriesVideos(root: AulaVideo | AulaSeries): {
   title: string;
   videos: SeriesVideo[];
@@ -251,11 +269,17 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
   if (isAulaVideo(root)) return { title: root.title, videos: [{ video: root, sections: [] }] };
   const videos: SeriesVideo[] = [];
   const seen = new Map<string, AulaVideo>();
-  const visit = (series: AulaSeries, given: readonly ThemePart[], headings: readonly SeriesSection[]): void => {
+  const visit = (
+    series: AulaSeries,
+    given: readonly ThemePart[],
+    headings: readonly SeriesSection[],
+    nearestBase: ThemePart | undefined,
+  ): void => {
     const here = series.theme === undefined ? given : [...given, series.theme];
+    const hereBase = series.base ?? nearestBase;
     for (const entry of series.videos) {
       if (isAulaSeries(entry)) {
-        visit(entry, here, [...headings, { id: entry.id, title: entry.title }]);
+        visit(entry, here, [...headings, { id: entry.id, title: entry.title }], hereBase);
         continue;
       }
       const first = seen.get(entry.id);
@@ -276,12 +300,13 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
         );
       }
       seen.set(entry.id, entry);
+      const base = entry.base ?? hereBase;
       videos.push({
-        video: { ...entry, theme: mergeTheme(defaultTheme, ...here, entry.ownTheme) },
+        video: { ...entry, base, theme: mergeTheme(defaultTheme, base ?? {}, ...here, entry.ownTheme) },
         sections: headings,
       });
     }
   };
-  visit(root, [], []);
+  visit(root, [], [], undefined);
   return { title: root.title, videos };
 }

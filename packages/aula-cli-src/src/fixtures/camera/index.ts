@@ -9,6 +9,7 @@ import pushIn from "./push-in.ts";
 import { theme } from "../errors/theme.ts";
 
 export default AulaVideo({
+  base: {},
   id: "camera",
   music: false,
   title: say`Camera modes`,

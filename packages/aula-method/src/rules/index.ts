@@ -1,7 +1,8 @@
-// The rules of the aula method for `aula check` (#1392): a theme gives them as its `ruleSet`
-// (`example-kit` does). RULES.md tags each rule that a program checks with its code. A kit
-// keeps the rules it wants, changes the options of one (`{ ...slowMove, options: { factor: 4 } }`)
-// or adds its own, written on the same API (`Rule` of `@beff/aula`).
+// The rules of the aula method for `aula check` (#1392): the base theme of the method
+// (`method()` of `../base.ts`) gives them as its `ruleSet`. RULES.md tags each rule that a
+// program checks with its code. A kit keeps the rules it wants, changes the options of one
+// (`{ ...slowMove, options: { factor: 4 } }`) or adds its own, written on the same API (`Rule`
+// of `@beff/aula`); a theme part that gives `ruleSet` adds its rules to the parts before it.
 
 import type { RuleSet } from "@beff/aula";
 

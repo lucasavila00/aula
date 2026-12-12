@@ -6,6 +6,7 @@ import rows from "./rows.ts";
 import { theme } from "../errors/theme.ts";
 
 export default AulaVideo({
+  base: {},
   id: "embed-rows",
   music: false,
   title: say`Embed rows`,
