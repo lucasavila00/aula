@@ -86,8 +86,8 @@ impl ChapterRes {
         })
     }
 
-    /// Runs row `call` on the chapter; an engine rule it breaks is the error.
-    fn row(
+    /// Runs one call (`call`) on the chapter; an engine rule it breaks is the error.
+    fn step(
         &self,
         call: &str,
         f: impl FnOnce(&mut Chapter) -> Result<(), aula_diagnostic::Diagnostic>,
@@ -102,7 +102,7 @@ impl ChapterRes {
                         "{call}: the text {text:?} was made outside the chapter, before the fonts of the project were set"
                     ),
                     Some(
-                        "make the text in the rows of the chapter, or in a function that the rows call",
+                        "make the text in the timeline of the chapter, or in a function that the timeline calls",
                     ),
                     "text-outside-chapter",
                 )),
@@ -210,7 +210,7 @@ impl GuestChapter for ChapterRes {
         camera: Option<String>,
     ) -> Result<(), Diagnostic> {
         let all = say_parts(heading, &self.lexicon.borrow())?;
-        self.row("header", |s| {
+        self.step("header", |s| {
             s.header_parts(&place(&at), &all, &metaphor, camera.as_deref());
             Ok(())
         })
@@ -218,12 +218,12 @@ impl GuestChapter for ChapterRes {
 
     fn paragraph(&self, at: Location, notes: Vec<Note>, lead: f64) -> Result<(), Diagnostic> {
         let notes = notes.into_iter().map(|n| (n.key, n.values)).collect();
-        self.row("paragraph", |c| c.paragraph_with_lead(&place(&at), notes, lead))
+        self.step("paragraph", |c| c.paragraph_with_lead(&place(&at), notes, lead))
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
         let all = say_parts(parts, &self.lexicon.borrow())?;
-        self.row("say", |c| c.say_parts(&place(&at), &all))
+        self.step("say", |c| c.say_parts(&place(&at), &all))
     }
 
     fn lexicon(&self, entries: Vec<LexiconEntry>) {
@@ -231,7 +231,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
-        self.row("show", |c| c.show(&place(&at), &note, timing.as_deref()))
+        self.step("show", |c| c.show(&place(&at), &note, timing.as_deref()))
     }
 
     fn embed(
@@ -243,11 +243,11 @@ impl GuestChapter for ChapterRes {
         file: Result<ClipFile, String>,
     ) -> Result<(), Diagnostic> {
         let file = file.map(|f| (engine_kind(f.kind), f.seconds));
-        self.row("embed", |c| c.embed(&place(&at), &note, &path, image.as_deref(), file))
+        self.step("embed", |c| c.embed(&place(&at), &note, &path, image.as_deref(), file))
     }
 
     fn open(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
-        self.row("open", |c| c.open(&place(&at), &note, timing.as_deref()))
+        self.step("open", |c| c.open(&place(&at), &note, timing.as_deref()))
     }
 
     fn play(
@@ -258,12 +258,12 @@ impl GuestChapter for ChapterRes {
     ) -> Result<(), Diagnostic> {
         // The engine checks `run_time`, at the line of the call.
         let anims = take_all("s.play", &anims)?;
-        self.row("play", |s| s.play(&place(&at), Play { anims, run_time }))
+        self.step("play", |s| s.play(&place(&at), Play { anims, run_time }))
     }
 
     fn add(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
         let m = of(&m);
-        self.row("add", |s| {
+        self.step("add", |s| {
             s.add(&m);
             Ok(())
         })
@@ -275,7 +275,7 @@ impl GuestChapter for ChapterRes {
 
     fn remove(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
         let m = of(&m);
-        self.row("remove", |s| {
+        self.step("remove", |s| {
             s.remove(&m);
             Ok(())
         })
@@ -283,7 +283,7 @@ impl GuestChapter for ChapterRes {
 
     fn bring_to_back(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
         let ms: Vec<_> = ms.iter().map(of).collect();
-        self.row("bringToBack", |s| {
+        self.step("bringToBack", |s| {
             s.bring_to_back(&ms);
             Ok(())
         })
@@ -291,13 +291,13 @@ impl GuestChapter for ChapterRes {
 
     fn wait(&self, at: Location, duration: Option<f64>) -> Result<(), Diagnostic> {
         // The engine checks `duration`, at the line of the call.
-        self.row("wait", |s| s.hold(&place(&at), duration))
+        self.step("wait", |s| s.hold(&place(&at), duration))
     }
 
     fn fade_all(&self, at: Location, keep: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
         let keep: Vec<Mob> = keep.iter().map(of).collect();
         let keep: Vec<&Mob> = keep.iter().collect();
-        self.row("fadeAll", |s| s.clear(&place(&at), &keep))
+        self.step("fadeAll", |s| s.clear(&place(&at), &keep))
     }
 
     fn mobjects(&self) -> Result<Vec<Handle>, Diagnostic> {
@@ -376,7 +376,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn finish(&self) -> Result<(), Diagnostic> {
-        self.row("finish", Chapter::finish)
+        self.step("finish", Chapter::finish)
     }
 
     fn close(&self) {

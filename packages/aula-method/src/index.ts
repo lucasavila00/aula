@@ -1,8 +1,8 @@
-/** The aula method in code: ``paragraph`mechanism`({ sources })``, the paragraph row of the
+/** The aula method in code: ``paragraph`mechanism`({ sources })``, the paragraph item of the
  * method, `method(config?)`, the base theme of the method, and `rules`, the rules of the method
  * for `aula check` (RULES.md tags each rule that a program checks with its code). A series root
  * gives `base: method()`; the core never imports this package. */
-import { paragraph as row, tagText, type Row } from "@beff/aula";
+import { paragraph as coreParagraph, tagText, type TimelineItem } from "@beff/aula";
 
 export * from "./rules/index.ts";
 export { method, type MethodConfig, type MethodRuleId, type MethodRuleSetting, type MethodSeverity } from "./base.ts";
@@ -23,10 +23,10 @@ export interface ParagraphNotes {
 const LEAD = 0.1;
 
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, a core paragraph
- * row. The text of the tag is the mechanism: one line, with no `${…}`. `aula timeline` prints the
+ * item. The text of the tag is the mechanism: one line, with no `${…}`. `aula timeline` prints the
  * notes, and the rules of the method (`rules`) check them. Each move of the paragraph starts
  * 0.1 seconds before the first word of its `say`. */
-export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row {
+export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => TimelineItem {
   const mechanism = tagText("paragraph", strings);
-  return ({ sources }) => row({ mechanism, sources }, { lead: LEAD });
+  return ({ sources }) => coreParagraph({ mechanism, sources }, { lead: LEAD });
 }

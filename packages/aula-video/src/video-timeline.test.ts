@@ -1,4 +1,4 @@
-// The text of the model of a video (`aula timeline`): the rows, the findings under their rows, the
+// The text of the model of a video (`aula timeline`): the items, the findings under their items, the
 // notes, the pace and the count line.
 
 import { expect, test } from "vitest";
@@ -15,8 +15,8 @@ import {
 } from "@beff/aula-core/text";
 import { chapterIndexes } from "./check.ts";
 import { error, type Diagnostic } from "./diagnostics.ts";
-import { countLine, findingsOf, formatDuration, formatTimeline, notesOf, warningsAsErrors } from "./rows.ts";
-import { rowAt, type ChapterTimeline, timelineRow, type VideoTimeline } from "./video-timeline.ts";
+import { countLine, findingsOf, formatDuration, formatTimeline, notesOf, warningsAsErrors } from "./timeline-text.ts";
+import { itemAt, type ChapterTimeline, timelineItem, type VideoTimeline } from "./video-timeline.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -109,7 +109,7 @@ function chapterOf(text: ChapterText, narration: Narration | undefined, name = "
     seconds: narration === undefined ? null : narration.endFrame / narration.sampleRate,
     findings: [],
     notes: [],
-    rows: timeline(narration, text).map(timelineRow),
+    items: timeline(narration, text).map(timelineItem),
     pace: null,
   };
 }
@@ -144,7 +144,7 @@ const warning = (message: string, line: number): Diagnostic => ({
   hint: "a hint",
 });
 
-test("the chapter view has its rows with their lines, seconds and notes, and the count line", () => {
+test("the chapter view has its items with their lines, seconds and notes, and the count line", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
   const chapter = chapterOf(text, narration);
@@ -155,33 +155,33 @@ test("the chapter view has its rows with their lines, seconds and notes, and the
     "Metaphor: a sentence of bars",
     "Camera: drift",
     `The teacher (${(chapter.seconds ?? 0).toFixed(1)} s)  chapter.ts`,
-    `   10 ${(chapter.rows[0]?.seconds ?? 0).toFixed(1).padStart(6)}s paragraph`,
+    `   10 ${(chapter.items[0]?.seconds ?? 0).toFixed(1).padStart(6)}s paragraph`,
     "        mechanism: the sentence splits into sounds",
     "        sources: notes.txt",
   ]);
   expect(lines).toContain(
-    `   11 ${(chapter.rows[1]?.seconds ?? 0).toFixed(1).padStart(6)}s   say  The narrator reads a sentence as a list of sounds.`,
+    `   11 ${(chapter.items[1]?.seconds ?? 0).toFixed(1).padStart(6)}s   say  The narrator reads a sentence as a list of sounds.`,
   );
   expect(lines).toContain(
-    `   12 ${(chapter.rows[2]?.seconds ?? 0).toFixed(1).padStart(6)}s   show the sentence, then its phonemes under it (25%)`,
+    `   12 ${(chapter.items[2]?.seconds ?? 0).toFixed(1).padStart(6)}s   show the sentence, then its phonemes under it (25%)`,
   );
-  expect(chapter.rows.map((r) => r.still)).toEqual([undefined, undefined, "L0012", undefined, undefined, "L0022"]);
+  expect(chapter.items.map((r) => r.still)).toEqual([undefined, undefined, "L0012", undefined, undefined, "L0022"]);
   expect(lines.at(-2)).toBe("v: 0 errors, 0 warnings, 0 open moves");
 });
 
-test("a finding goes to the last row of its file at or before its line", () => {
-  const rows = timeline(undefined, sampleText());
-  expect(rowAt(rows, { file: "chapter.ts", line: 13, col: 1 })).toBe(2);
-  expect(rowAt(rows, { file: "chapter.ts", line: 21, col: 1 })).toBe(4);
-  expect(rowAt(rows, { file: "chapter.ts", line: 9, col: 1 })).toBeUndefined();
-  expect(rowAt(rows, { file: "kit.ts", line: 13, col: 1 })).toBeUndefined();
-  expect(rowAt(rows, undefined)).toBeUndefined();
+test("a finding goes to the last item of its file at or before its line", () => {
+  const items = timeline(undefined, sampleText());
+  expect(itemAt(items, { file: "chapter.ts", line: 13, col: 1 })).toBe(2);
+  expect(itemAt(items, { file: "chapter.ts", line: 21, col: 1 })).toBe(4);
+  expect(itemAt(items, { file: "chapter.ts", line: 9, col: 1 })).toBeUndefined();
+  expect(itemAt(items, { file: "kit.ts", line: 13, col: 1 })).toBeUndefined();
+  expect(itemAt(items, undefined)).toBeUndefined();
 });
 
-test("a finding is under its row with no source block, and with its place only when its line is not the row's", () => {
+test("a finding is under its item with no source block, and with its place only when its line is not the item's", () => {
   const chapter = chapterOf(sampleText(), undefined);
-  const show = chapter.rows[2];
-  if (show === undefined) throw new Error("no show row");
+  const show = chapter.items[2];
+  if (show === undefined) throw new Error("no show item");
   show.findings.push(warning("on the show line", 12), warning("inside the move function", 14));
   chapter.findings.push(
     error("AulaChapter: no metaphor", { code: "test", location: { file: "chapter.ts", line: 1, col: 1 } }),
@@ -222,8 +222,8 @@ test("a finding is under its row with no source block, and with its place only w
 
 test("warningsAsErrors turns each warning of the model into an error, counts included, notes unchanged (#1409)", () => {
   const chapter = chapterOf(sampleText(), undefined);
-  const show = chapter.rows[2];
-  if (show === undefined) throw new Error("no show row");
+  const show = chapter.items[2];
+  if (show === undefined) throw new Error("no show item");
   show.findings.push(warning("on the show line", 12));
   chapter.findings.push(warning("on the chapter", 1));
   chapter.notes.push({ word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 1, place: null });
@@ -269,14 +269,14 @@ test("title is not a chapter argument", () => {
     id: "t",
     music: false,
     title: say`T`,
-    chapters: [AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", rows: () => [] })],
+    chapters: [AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] })],
   });
   expect(() => chapterIndexes(video, ["title"])).toThrow(
     "title is not a chapter: give a chapter id such as double-the-side",
   );
 });
 
-test("an embed row has its clip and the name of its still", () => {
+test("an embed item has its clip and the name of its still", () => {
   const text: ChapterText = {
     heading: "Clip",
     headingSpoken: "Clip",
@@ -320,15 +320,15 @@ test("an embed row has its clip and the name of its still", () => {
   };
   const narration = narrate("Clip", text);
   const chapter = chapterOf(text, narration);
-  expect(chapter.rows.map((r) => [r.kind, r.text])).toEqual([
+  expect(chapter.items.map((r) => [r.kind, r.text])).toEqual([
     ["paragraph", ""],
     ["say", "A clip plays."],
     ["embed", "the demo plays"],
     ["say", "Then words again."],
     ["open", "the sheet"],
   ]);
-  expect(chapter.rows[2]?.clip).toEqual({ path: "clips/demo.mp4", length: "2.0 s" });
-  expect(chapter.rows[2]?.still).toBe("E0007");
+  expect(chapter.items[2]?.clip).toEqual({ path: "clips/demo.mp4", length: "2.0 s" });
+  expect(chapter.items[2]?.still).toBe("E0007");
   expect(formatTimeline(model([chapter]))).toMatch(
     /^ +7 +\d+\.\ds   embed the demo plays \(clips\/demo\.mp4, 2\.0 s\)$/m,
   );

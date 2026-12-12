@@ -31,7 +31,7 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
         heading: say`Two squares`,
         metaphor: "a square",
         camera: "off",
-        rows: () => [
+        timeline: () => [
           paragraph``({ sources: [] }),
           say`A square appears.`,
           show`a square fades in``25%`((s) => {
@@ -58,7 +58,7 @@ test("a missing source path has code method-missing-source", () => {
         heading: say`Two squares`,
         metaphor: "a square",
         camera: "off",
-        rows: () => [
+        timeline: () => [
           paragraph`the area grows.`({ sources: ["notes/missing.md"] }),
           say`A square appears.`,
           show`a square fades in``25%`((s) => {

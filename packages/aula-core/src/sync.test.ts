@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { checkChapter, AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
-import type { Row, Rule, TimedMove } from "./index.ts";
+import type { TimelineItem, Rule, TimedMove } from "./index.ts";
 import { FPS } from "./run.ts";
 import { KIND, LAYER, SLOT, type SceneLayer, sceneLayers } from "./sampler.ts";
 import { chapterNarration, narrationScript, type ScriptCue } from "./text.ts";
@@ -32,9 +32,9 @@ function narrate(cues: readonly ScriptCue[]) {
   return chapterNarration(cues, spoken, 1000);
 }
 
-/** A one-chapter project with these rows, drawn on a fake narration, and the clock of each of
+/** A one-chapter project with these timeline, drawn on a fake narration, and the clock of each of
  * its moves, as a rule sees it (`timedMove`). */
-function draw(rows: () => Row[]) {
+function draw(timeline: () => TimelineItem[]) {
   const moves: TimedMove[] = [];
   const clock: Rule = { id: "clock", options: {}, create: () => ({ timedMove: (move) => moves.push(move) }) };
   const project = AulaVideo({
@@ -42,7 +42,7 @@ function draw(rows: () => Row[]) {
     music: false,
     title: say`Sync`,
     theme: { ...theme, ruleSet: [clock] },
-    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
   });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
@@ -68,8 +68,8 @@ function partEnds(scene: Uint8Array): number[] {
 }
 
 /** The ends of the parts of a move with two plays on its say (20 words, 6 s on the fake
- * narration), the second of its start, and the draw. `row` makes the show of the move. */
-function twoPlays(row: (move: (s: m.Scene) => void) => Row, runTime?: number) {
+ * narration), the second of its start, and the draw. `item` makes the show of the move. */
+function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: number) {
   let start = 0;
   const move = (s: m.Scene) => {
     start = s.time;
@@ -79,7 +79,7 @@ function twoPlays(row: (move: (s: m.Scene) => void) => Row, runTime?: number) {
   const drawn = draw(() => [
     paragraph(),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
-    row(move),
+    item(move),
     say`They stay.`,
   ]);
   const ends = partEnds(drawn.run.value?.scene ?? new Uint8Array());
@@ -115,38 +115,38 @@ test("the parts of a move split it by their Manim lengths (#398)", () => {
   expect(Math.abs((exact.ends[1] ?? 0) - exact.start - 3)).toBeLessThan(0.1);
 });
 
-/** The diagnostics of reading a chapter with `rows`. */
-function readRows(rows: () => Row[]) {
+/** The diagnostics of reading a chapter with `timeline`. */
+function readTimeline(timeline: () => TimelineItem[]) {
   const project = AulaVideo({
     id: "sync",
     music: false,
     title: say`Sync`,
     theme,
-    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
   });
   return readChapter(project, 1).diagnostics;
 }
 
-test("a move with no timing, or a wrong one, stops at its row", () => {
+test("a move with no timing, or a wrong one, stops at its item", () => {
   const fix = "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
   const line = new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1];
-  // @ts-expect-error -- `show`note`` with no timing is not a row.
-  const none = readRows(() => [paragraph(), say`A square.`, show`a square`]);
+  // @ts-expect-error -- `show`note`` with no timing is not an item.
+  const none = readTimeline(() => [paragraph(), say`A square.`, show`a square`]);
   expect(none.map((d) => [d.message, d.hint, d.location?.line])).toEqual([
     ["show: the move has no timing", fix, Number(line) + 2],
   ]);
   // The form of #374, a function right after the note: a type error, and the same error.
   // @ts-expect-error -- a function is not a timing.
-  const old = readRows(() => [paragraph(), say`A square.`, show`a square`(() => {})]);
+  const old = readTimeline(() => [paragraph(), say`A square.`, show`a square`(() => {})]);
   expect(old.map((d) => d.message)).toEqual(["show: the move has no timing"]);
-  for (const [row, text] of [
+  for (const [item, text] of [
     [() => show`a square``fast`, "fast"],
     [() => show`a square``25`, "25"],
     [() => show`a square``150%`, "150%"],
     [() => show`a square``0s`, "0s"],
     [() => show`a square`` 25%`, " 25%"],
   ] as const) {
-    const wrong = readRows(() => [paragraph(), say`A square.`, row()]);
+    const wrong = readTimeline(() => [paragraph(), say`A square.`, item()]);
     expect(wrong.map((d) => [d.message, d.hint])).toEqual([[`show: \`${text}\` is not a timing`, fix]]);
   }
 });
@@ -172,13 +172,13 @@ test("a move longer than its say makes the narration wait, and its clock gives t
   expect(moves[0]?.place.line).toBeGreaterThan(0);
 });
 
-/** The clock of the move of a draw of a fade of 0.3 s on a say of 6 s; `row` makes its show:
+/** The clock of the move of a draw of a fade of 0.3 s on a say of 6 s; `item` makes its show:
  * its seconds, its Manim length and whether each play is at the floor of 0.5 s. */
-const fade = (row: (move: (s: m.Scene) => void) => Row) =>
+const fade = (item: (move: (s: m.Scene) => void) => TimelineItem) =>
   draw(() => [
     paragraph(),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
-    row((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
+    item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
     say`It stays.`,
   ]).moves.map((move) => [Number(move.seconds.toFixed(1)), move.manim, move.atFloor]);
 
@@ -204,7 +204,7 @@ function first(move: (s: m.Scene) => void): string | undefined {
         heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
-        rows: () => [paragraph(), say`A square.`, show`a square``25%`(move)],
+        timeline: () => [paragraph(), say`A square.`, show`a square``25%`(move)],
       }),
     ],
   });
@@ -235,7 +235,7 @@ test("a move does not read an object on the real clock after its first part", ()
         heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
-        rows: () => {
+        timeline: () => {
           const dot = runner();
           return [
             paragraph(),
@@ -280,7 +280,7 @@ test("a move does not read an object on the real clock after its first part", ()
         heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
-        rows: () => {
+        timeline: () => {
           const dot = runner();
           return [
             paragraph(),
@@ -321,7 +321,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
         heading: say`Sync`,
         metaphor: "a clock",
         camera: "off",
-        rows: () => [
+        timeline: () => [
           paragraph(),
           say`A square.`,
           show`a square``25%`((s) => {

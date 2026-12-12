@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { ENGINE, TEXT, FAINT, GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, segment, tick, timeLine } =
+const { ENGINE, TEXT, FAINT, GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } =
   kit.aula;
 
 const SERVER = "packages/aula-cli-src/src/web/server.ts";
@@ -67,8 +67,8 @@ const moduleTile = (center: m.Point): m.Mobject =>
     .setFill(FAINT, { opacity: 1 })
     .moveTo(center);
 
-/** Every part of a row column: the tiles, the word lines, the sockets and the plugs. */
-const columnParts = (column: ReturnType<typeof rowColumn>): m.Mobject[] =>
+/** Every part of a timeline column: the tiles, the word lines, the sockets and the plugs. */
+const columnParts = (column: ReturnType<typeof timelineColumn>): m.Mobject[] =>
   column.tiles.flatMap((t) => [t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x !== undefined));
 
 /** A small engine box with no name, for the recap. */
@@ -83,9 +83,9 @@ export default AulaChapter({
   id: "the-same-engine-in-a-browser",
   heading: say`The same engine in a browser`,
   metaphor:
-    "a browser window that holds the same row column, engine box and time line as before; a blue server box at its left hands it the files and the model file.",
+    "a browser window that holds the same timeline column, engine box and time line as before; a blue server box at its left hands it the files and the model file.",
   camera: "breathe",
-  rows: () => {
+  timeline: () => {
     // Paragraph 1: the server at the left, the browser window at the right, three arrows between them.
     const server = box("server", HOST, { width: 1.4, height: 3.0 });
     server.frame.moveTo([-5.7, -0.4]);
@@ -98,7 +98,7 @@ export default AulaChapter({
     );
 
     // Paragraph 2: chapter modules ride the files arrow, pass through the esbuild box and become one
-    // bundle; the bundle opens into the row column.
+    // bundle; the bundle opens into the timeline column.
     const modules = [0, 1, 2].map((i) => moduleTile([-5.7 + (i - 1) * 0.2, 0.6 + (i - 1) * 0.16]));
     const esbuildFrame = m
       .RoundedRectangle({ width: 1.3, height: 0.62, cornerRadius: 0.08 })
@@ -113,7 +113,7 @@ export default AulaChapter({
       .setFill(FAINT, { opacity: 1 })
       .moveTo([0.4, 0.6]);
     const bundleName = label("bundle", INK, 20).nextTo(bundle, m.UP, { buff: 0.12 });
-    const column = rowColumn(["paragraph", "say", "show", "say", "show"], { width: 1.8, top: [-1.0, 1.55] });
+    const column = timelineColumn(["paragraph", "say", "show", "say", "show"], { width: 1.8, top: [-1.0, 1.55] });
     const engine = engineBox(2.4, 2.0);
     engine.group.shift([3.4, 0.3]);
 
@@ -159,8 +159,8 @@ export default AulaChapter({
     });
     const videoFeed = arrow([-5.0, 1.3], [-2.9, 1.3], GREY);
 
-    // Paragraph 6: the recap. Row column at the left, engine box beside it, time line at the center, two hosts at the right.
-    const recap = rowColumn(["paragraph", "say", "show", "say", "show"], { width: 1.4, top: [-5.5, 1.5] });
+    // Paragraph 6: the recap. Timeline column at the left, engine box beside it, time line at the center, two hosts at the right.
+    const recap = timelineColumn(["paragraph", "say", "show", "say", "show"], { width: 1.4, top: [-5.5, 1.5] });
     const recapEngine = m
       .RoundedRectangle({ width: 1.8, height: 1.8, cornerRadius: 0.14 })
       .setStroke(ENGINE, { width: 3 })
@@ -216,7 +216,7 @@ export default AulaChapter({
         sources: [BUNDLE, WORKSPACE],
       }),
       say`Then the page runs the same read and render functions as the command line tool, on the same engine.`,
-      show`the bundle block opens into the row column, and the violet engine box from the earlier chapters slides in beside it, inside the browser``25%`(
+      show`the bundle block opens into the timeline column, and the violet engine box from the earlier chapters slides in beside it, inside the browser``25%`(
         (s) => {
           s.play(
             m.ReplacementTransform(bundle, m.VGroup(...columnParts(column))),
@@ -261,7 +261,7 @@ export default AulaChapter({
         { sources: [VIDEOS, WEB] },
       ),
       say`Save a file, and the page builds again. It keeps your place.`,
-      show`one chapter tile in the row column changes; its segment on the time line empties and fills again, and the play head stays where it was``45%`(
+      show`one chapter tile in the timeline column changes; its segment on the time line empties and fills again, and the play head stays where it was``45%`(
         (s) => {
           const seg = segs[1];
           if (changed?.words === undefined || seg === undefined) return;
@@ -295,7 +295,7 @@ export default AulaChapter({
         { sources: [] },
       ),
       say`A chapter is text and functions. aula reads the text without running a move,`,
-      show`the browser leaves; the row column comes back at the left, and its plugs come off as the tiles slide into the engine box``25%`(
+      show`the browser leaves; the timeline column comes back at the left, and its plugs come off as the tiles slide into the engine box``25%`(
         (s) => {
           s.fadeAll();
           s.play(...columnParts(recap).map((x) => m.FadeIn(x)), m.FadeIn(recapEngine));

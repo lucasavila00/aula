@@ -293,7 +293,7 @@ export interface ChapterMixer extends Disposable {
 }
 
 /** The timeline of a chapter that the bed needs: the narration before the waits, the waits of
- * its drawing, and its clips (`embed` rows) on the clock of the picture. */
+ * its drawing, and its clips (`embed` items) on the clock of the picture. */
 export interface ChapterTimeline {
   narration: Narration;
   waits: readonly NarrationWait[];
@@ -302,7 +302,7 @@ export interface ChapterTimeline {
 }
 
 /** The timeline of a chapter from its drawing: the narration before the waits, the waits, and
- * the clips of its `embed` rows (`start` sample, `frames` at `FPS`). */
+ * the clips of its `embed` items (`start` sample, `frames` at `FPS`). */
 export function chapterTimeline(
   narration: Narration,
   waits: readonly NarrationWait[],

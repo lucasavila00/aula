@@ -326,7 +326,7 @@ export interface Look {
   /** True while playback waits on a build that failed (the state `failed`): the indicator shows
    * the error in place of a wait. */
   failed: boolean;
-  /** True while the sound clock runs: a clip of an `embed` row plays. */
+  /** True while the sound clock runs: a clip of an `embed` item plays. */
   running: boolean;
 }
 

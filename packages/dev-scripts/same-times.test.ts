@@ -36,7 +36,7 @@ const TEXTS: string[] = [
   "A bank lends the deposits of savers to borrowers, plus interest.",
   "The engine draws each frame on the clock of the narration: 15 frames a second, 1280 by 720.",
   "Why does the move wait? It starts on the first word of its say, and not before.",
-  "Each chapter is a list of rows; each row is one call, and its text is a tagged template, which no formatter wraps, so a search for say prints the script of the whole video, line by line, with the place of each line in its file.",
+  "Each chapter is a list of items; each item is one call, and its text is a tagged template, which no formatter wraps, so a search for say prints the script of the whole video, line by line, with the place of each line in its file.",
   "A bank keeps only a part of its deposits as cash. It lends the rest to borrowers, and those loans become deposits at other banks. Those banks lend again, so the money supply grows. In 2023, a deposit insurance fund covered $250,000 per depositor, per bank. A run starts when many savers ask for their money at the same time.",
 ];
 

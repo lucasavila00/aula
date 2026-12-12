@@ -14,7 +14,7 @@ export default AulaChapter({
   metaphor:
     "the frame grid: a ruler of grey ticks, one tick for each frame, under the green narration strip with its white word ticks.",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     // The frame grid: 21 ticks, 0.6 units apart, on the base line at y = -0.6.
     const STEP = 0.6;
     const Y = -0.6;

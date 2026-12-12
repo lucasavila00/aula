@@ -30,7 +30,7 @@ Each command reads the video's modules. A result goes to the path that the comma
 | Command | Description |
 | --- | --- |
 | [`aula check <folder> [<chapter> ...] [--json] [--include-drafts]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
-| [`aula timeline <folder> [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
+| [`aula timeline <folder> [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts]`](#timeline) | The video as text, for the agent: each item with its line and its second, the findings of `check` under their items, the notes, the [pace](#the-pace-report) and the count line. |
 | [`aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--no-guides]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
 | [`aula export <folder> <file.mp4> [--srt <file.srt>] [--notice <text>] [--resolution <720|1080|1440|2160>] [--fps <30|60>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps by default, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
 | [`aula web <folder> [--port <port>] [--host <host>] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. After each change of the files, it prints one line for each fact that it saw: a video added or removed, a new order or new titles in the list, the changed files of each video, and each changed file that no video folder holds. |
@@ -48,7 +48,7 @@ The clock of each cue (its word times and its length) is kept between runs in `n
 | To check | Use | Not |
 | --- | --- | --- |
 | is it clean? (errors, open moves, timing warnings), every video | `aula check` | `export` |
-| the text, the moves in time order, and each finding at its row | `aula timeline` | `export` |
+| the text, the moves in time order, and each finding at its item | `aula timeline` | `export` |
 | the pictures | `aula preview` (stills, motion stills, contact sheets) | `export` |
 | the narration and the whole video, with sound | the person, in `aula web` (refer to [Watch](../../packages/aula-method/METHOD.md#watch)) | `export` |
 
@@ -56,7 +56,7 @@ The clock of each cue (its word times and its length) is kept between runs in `n
 
 `check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the rules of the theme (`theme.ruleSet`, refer to [Kits](./kits.md#editorial-rules)) see the picture after each animation, each paragraph after its last move and the chapter at its end. The predicted clock (#1362: aula-voice's duration predictor alone, with no audio and with no other voice) times the cues while the order pass runs, and the order pass lets the worker pool run between chapters. When there is still no error, it runs the moves on that clock with no frames (`lint: true`), and the rules of the theme see the seconds of each move and of each paragraph. Last, the rules see the videos of the folder one time. It makes no sound, and it writes no files.
 
-The core has no style rule: the engine reports only its errors (the codes of the chapter rows, the files, the fonts, the narration and `slide-empty`). The style rules are in [`@beff/aula-method`](../../packages/aula-method/RULES.md), and the base theme of the method gives them (`base: method()` at a series root; with no base on a video, `check` warns `theme-no-base`). The rules below with a code of [The rules of `@beff/aula-method`](#finding-codes) run only with them.
+The core has no style rule: the engine reports only its errors (the codes of the chapter items, the files, the fonts, the narration and `slide-empty`). The style rules are in [`@beff/aula-method`](../../packages/aula-method/RULES.md), and the base theme of the method gives them (`base: method()` at a series root; with no base on a video, `check` warns `theme-no-base`). The rules below with a code of [The rules of `@beff/aula-method`](#finding-codes) run only with them.
 
 `aula check` finds the videos the same way as [`aula web`](./web.md) and `aula site`: a video, or the videos of a series and of its nested series, in the order of `videos`. For each draft that it skips, it prints one line. It prints the result for each video that it checks. If any video fails, the exit code is 1. If every video is a draft, the exit code is 0. You can pass chapter names only when the folder is one video.
 
@@ -84,11 +84,11 @@ The rules of the method on the text (with the rules of the method in the theme):
 
 Style rules belong to the kit: the rules of its theme, and `s.warn` in a component. `check` prints their findings. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning[<code>]: …`) is the same in the two commands: search for it in the output of `timeline` to see its row.
+`check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning[<code>]: …`) is the same in the two commands: search for it in the output of `timeline` to see its item.
 
 With the warnings-are-errors mode (#1409: `warningsAreErrors: true` on the video, or on the nearest series above it; refer to [API](./api.md#a-series-aulaseries)), `check` reports each warning as an error instead: it prints as `error[<code>]: …`, N counts it (and the `other chapters:` line counts the warnings of the other chapters as errors), `check --json` gives `severity: "error"`, and the exit code is 1 when there is one. A rule that is off gives no finding, so it gives no error either; a note is not a warning and does not change. The mode is a field of the video, not a flag, so a local `check` and CI see the same errors. `timeline`, `preview` and `export` do not take it: there the warnings stay warnings, with the same count line as before.
 
-After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `timeline` prints each note under the row of its first use. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
+After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `timeline` prints each note under the item of its first use. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
 
 ```
 note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the first at chapters/drawing.ts:172)
@@ -99,11 +99,11 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 
 ## preview
 
-`preview` draws the pictures. It runs the order pass of `check` on its chapters as its gate: on an error, it prints the errors and stops. When there is no error, it draws the chapters on the narrator's clock, with the narration waits. An open move is drawn as a hold. It prints no warnings and no notes: run [`timeline`](#timeline) to see them under their rows.
+`preview` draws the pictures. It runs the order pass of `check` on its chapters as its gate: on an error, it prints the errors and stops. When there is no error, it draws the chapters on the narrator's clock, with the narration waits. An open move is drawn as a hold. It prints no warnings and no notes: run [`timeline`](#timeline) to see them under their items.
 
 The pictures are PNG files of the frames of the scene, at the frames that the engine gives. aula needs no video tool.
 
-- With chapters, it times and draws only those chapters. An error in another chapter, also a chapter whose `rows` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
+- With chapters, it times and draws only those chapters. An error in another chapter, also a chapter whose `timeline` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
 - With no chapter, it draws all the chapters of the video.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes. It writes only PNG files.
@@ -113,7 +113,7 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 
 | File | Contents |
 | --- | --- |
-| `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. The still of an `embed` row is `stills/E0131.png`. |
+| `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. The still of an `embed` item is `stills/E0131.png`. |
 | `stills/sheet-00.png` | Contact sheets (3 × 3) of the stills. |
 | `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
 | `motion/sheet-00.png` | Contact sheets (4 × 4) of these frames. |
@@ -177,14 +177,14 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 
 ## timeline
 
-`timeline` is the one text view of a video, for the agent that makes it and for its reviewers. It prints all that `check` finds, each finding at its row. The person who asked for the video reads and hears it in [`aula web`](./web.md), not here.
+`timeline` is the one text view of a video, for the agent that makes it and for its reviewers. It prints all that `check` finds, each finding at its item. The person who asked for the video reads and hears it in [`aula web`](./web.md), not here.
 
 It runs the passes of `check` one time on the chapters (all, or the given ones): the order pass, and with no error the clock of the narrator with no frames. Then it prints:
 
 1. The storyboard header (`# <title>` and the storyboard), with the findings of the video under it (the fonts, the lexicon, the title, the title card) and the notes of the words of the title.
-2. For each chapter: `## <chapter>`, its metaphor (`Metaphor: …`), its [camera mode](./chapters.md#camera-modes) (`Camera: drift`), and the chapter line (the heading, the length and the file). The findings of the chapter that no row owns (no metaphor, a fast chapter) are under the chapter line.
-3. Each row of the chapter: each `paragraph` with its notes (`mechanism:`, `sources:`), each `say`, each move (`show`, or `open` when it has no function) and each [`embed`](./chapters.md#clips-between-says), with its line, its second and its text or note. The seconds are on the narrator's clock, with the narration waits, as in `preview`.
-4. Under each row, its findings, and the notes of the words whose first use is in its paragraph.
+2. For each chapter: `## <chapter>`, its metaphor (`Metaphor: …`), its [camera mode](./chapters.md#camera-modes) (`Camera: drift`), and the chapter line (the heading, the length and the file). The findings of the chapter that no item owns (no metaphor, a fast chapter) are under the chapter line.
+3. Each item of the chapter: each `paragraph` with its notes (`mechanism:`, `sources:`), each `say`, each move (`show`, or `open` when it has no function) and each [`embed`](./chapters.md#clips-between-says), with its line, its second and its text or note. The seconds are on the narrator's clock, with the narration waits, as in `preview`.
+4. Under each item, its findings, and the notes of the words whose first use is in its paragraph.
 5. The [pace report](#the-pace-report) of each chapter and of the video.
 6. The line that counts the notes, the line `other chapters: …` when you give chapters and the other chapters have findings, and the count line of `check`.
 
@@ -202,16 +202,16 @@ A bank in two columns (9.0 s)  examples/two-columns/a-bank-in-two-columns.ts
    28    5.6s   say  it owes deposits.
 ```
 
-- A finding has the text of `check`, with no source block: the row above it is the source. It has its `-->` line only when its line is not the line of its row, for example a `play` inside the function of a move. A finding goes to the last row of its file at or before its line.
-- With an error in the chapters, nothing is timed: each row has `-` in place of its second, and there is no pace. A chapter that does not load prints its `##` line and its error, and no rows. A cue that the narrator cannot say (`cue-no-spoken`) is an error under its row.
-- `<chapter>:<line>` prints the chapter header and only the rows of the paragraph that holds line `<line>` of the chapter module, with their findings, and no pace. The counts are those of the chapter.
+- A finding has the text of `check`, with no source block: the item above it is the source. It has its `-->` line only when its line is not the line of its item, for example a `play` inside the function of a move. A finding goes to the last item of its file at or before its line.
+- With an error in the chapters, nothing is timed: each item has `-` in place of its second, and there is no pace. A chapter that does not load prints its `##` line and its error, and no items. A cue that the narrator cannot say (`cue-no-spoken`) is an error under its item.
+- `<chapter>:<line>` prints the chapter header and only the items of the paragraph that holds line `<line>` of the chapter module, with their findings, and no pace. The counts are those of the chapter.
 - The exit code is 1 when its chapters have an error, as for `check`.
 - On a series, give `--video <id>`: `timeline` prints one video.
 
-How a row finds its pictures in the output of `preview`:
+How an item finds its pictures in the output of `preview`:
 
-- The line of a move is the name of its still: row `131` is `<out>/<chapter>/stills/L0131.png`. An `embed` row is `E0131.png`. `--json` gives the name in `still`.
-- The second of a row is near the name of a motion still: `12.6s` is in `motion/t012.5s.png` (one frame each 0.5 seconds).
+- The line of a move is the name of its still: item `131` is `<out>/<chapter>/stills/L0131.png`. An `embed` item is `E0131.png`. `--json` gives the name in `still`.
+- The second of an item is near the name of a motion still: `12.6s` is in `motion/t012.5s.png` (one frame each 0.5 seconds).
 - `aula preview <folder> <out> <chapter>:<line>` writes `<out>/<chapter>-L<line>/`, with the same names.
 
 `timeline --json` prints the same model as one JSON object. A `Diagnostic` is a finding of `check --json`, a `WordNote` is a note of `check --json`, and a `Pace` is a [pace report](#the-pace-report):
@@ -239,14 +239,14 @@ interface ChapterTimeline {
   metaphor: string;
   camera: "push-in" | "drift" | "breathe" | "off";
   seconds: number | null; // null when the chapter is not timed
-  findings: Diagnostic[]; // the findings and the notes that no row owns
+  findings: Diagnostic[]; // the findings and the notes that no item owns
   notes: WordNote[];
-  rows: ChapterRow[];
+  items: ChapterItem[];
   pace: Pace | null;
-  line?: number; // `<chapter>:<line>`: the line whose paragraph the rows are
+  line?: number; // `<chapter>:<line>`: the line whose paragraph the items are
 }
 
-interface ChapterRow {
+interface ChapterItem {
   kind: "paragraph" | "say" | "show" | "open" | "embed";
   line: number;
   col: number;
@@ -261,11 +261,11 @@ interface ChapterRow {
 }
 ```
 
-Each finding is in one place only: on its row, on its chapter, or on the video.
+Each finding is in one place only: on its item, on its chapter, or on the video.
 
 ### The pace report
 
-`timeline` prints the pace of each whole chapter that it times after its rows, and the pace of the video (the chapters that it prints) at the end. `timeline --json` gives them in `pace` and `video`. `check` does not print the report: it keeps only its [density warnings](./chapters.md), which use the same numbers.
+`timeline` prints the pace of each whole chapter that it times after its items, and the pace of the video (the chapters that it prints) at the end. `timeline --json` gives them in `pace` and `video`. `check` does not print the report: it keeps only its [density warnings](./chapters.md), which use the same numbers.
 
 ```text
 Pace: 170 words a minute (214 words in 1 min 16 s)
@@ -282,14 +282,14 @@ The engine computes each number on the predicted clock (aula-voice's duration pr
 | Number | What it is |
 | --- | --- |
 | Words a minute | The spoken words (the heading and the paragraphs) over the full length, pauses and waits included. |
-| Longest paragraph | The paragraph that speaks the most words: its words, the seconds of its speech and its `paragraph` row. |
+| Longest paragraph | The paragraph that speaks the most words: its words, the seconds of its speech and its `paragraph` item. |
 | Silence | The share and the seconds of the time with no speech: the pauses between cues and the waits for a move. Speech is the time from the first word of a cue to the end of its speech. The clip of an `embed` is neither. |
-| Longest silence | Its length, its start (seconds from the chapter start) and its row: the heading or paragraph before it, or the move that the narration waits for. |
+| Longest silence | Its length, its start (seconds from the chapter start) and its item: the heading or paragraph before it, or the move that the narration waits for. |
 | Longest still picture | The longest time with no move start (the chapter start counts as a change), its start and the move that starts it. |
 | Mean shot length | The mean time between the starts of two moves that follow each other, and the number of these shots. |
 | Waits | The number and the total seconds of the narration waits for a move. |
 
-For the video, the numbers are the sums of the chapters, and the longest stretches are the longest of all chapters, with the time and the row in their chapter.
+For the video, the numbers are the sums of the chapters, and the longest stretches are the longest of all chapters, with the time and the item in their chapter.
 
 ## tokens
 
@@ -329,7 +329,7 @@ export default AulaChapter({
   heading: say`Say first`,
   metaphor: "a sheet",
   camera: "off",
-  rows: () => [say`Words before the paragraph.`],
+  timeline: () => [say`Words before the paragraph.`],
 });
 ```
 
@@ -337,15 +337,15 @@ The diagnostic:
 
 ```text
 error[before-first-paragraph]: say: called before the first paragraph()
- --> packages/aula-cli-src/src/fixtures/errors/say-first.ts:6:19
+ --> packages/aula-cli-src/src/fixtures/errors/say-first.ts:6:23
   |
-6 |   rows: () => [say`Words before the paragraph.`],
-  |                   ^
+6 |   timeline: () => [say`Words before the paragraph.`],
+  |                       ^
   = hint: start the paragraph first: paragraph()
 ```
 
 - The first line is `<severity>[<code>]: <message>`, the same in `check`, `timeline` and `preview`. The severity is `error` or `warning`. The code is stable: search for it in [Finding codes](#finding-codes). The message says what is wrong and how to fix it, and its text can change in a release. A problem with no code, such as a file that a command cannot write, has the first line `error: <message>`.
-- The place (`-->`) is the chapter line, with the source line and a caret under the called name (for a row, under the opening backtick of its text). When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
+- The place (`-->`) is the chapter line, with the source line and a caret under the called name (for an item, under the opening backtick of its text). When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
 - Other places follow as `= <label>: <file>:<line>:<col>`.
 - The hint (`= hint:`) gives the near name or the fix.
 - A `check` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
@@ -356,16 +356,16 @@ Fix the first error first: a later error can come from it. An error stops the ch
 
 This is the one list of the codes of aula. `check --json` and `timeline --json` give the code in the `code` field of each finding. Tests assert on the code, never on the message ([Kits](./kits.md#tests)). A kit gives its own codes (`s.warn(code, …)` and the id of a rule of its `ruleSet`: [Kits](./kits.md#editorial-rules)): a code that is not in this list comes from a kit of the video. The numbers in the messages (seconds, words, sizes) are the limits of this release.
 
-**Chapter rows and the author API**
+**Chapter items and the author API**
 
 | Code | Severity | Meaning | Fix |
 | --- | --- | --- | --- |
 | `before-first-paragraph` | error | A `say`, `show` or `embed` comes before the first `paragraph()`. | Start the paragraph first: `paragraph()`. |
 | `paragraph-no-say` | error | The paragraph before has no `say`. | Give each paragraph at least one `say`: a paragraph is one narration cue. |
 | `last-paragraph-no-say` | error | The last paragraph has no `say`. | Give it at least one `say`. |
-| `chapter-no-paragraph` | error | The chapter has no paragraph. | Add `paragraph()` and its `say` rows. |
+| `chapter-no-paragraph` | error | The chapter has no paragraph. | Add `paragraph()` and its `say` items. |
 | `paragraph-bad-lead` | error | The lead of the paragraph is not a number of 0 or more. | Give seconds, for example `0.1`, or `0`. |
-| `empty-say` | error | A `say` has no text. | Give the next words, or delete the row. |
+| `empty-say` | error | A `say` has no text. | Give the next words, or delete the say. |
 | `say-latex` | error | A `say` has LaTeX. | Write the math as words, and draw the formula with `m.MathTex`. |
 | `say-spaces` | error | A `say` has spaces at its start or end. | Remove the outer spaces. |
 | `say-inline-form` | error | A `say` has misaki's inline form `[…](/…/)`. | Use `pronounce("word", { say })`, `pronounce("word", { phonemes: { aula } })` or both. |
@@ -387,7 +387,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `play-bad-runtime` | error | `runTime` is not above 0. | `{ runTime: 2 }`, or leave out `runTime`. |
 | `chapter-reentrant` | error | A call of `s` comes from inside an updater or an animation function. | Make the call in the move. |
 | `chapter-replace-not-on-stage` | error | `s.replace`: the old object is not on the stage. | `s.add` it first. |
-| `text-outside-chapter` | error | A text was made outside the chapter, before the fonts were set. | Make the text in the rows, or in a function that the rows call. |
+| `text-outside-chapter` | error | A text was made outside the chapter, before the fonts were set. | Make the text in the timeline, or in a function that the timeline calls. |
 | `heading-cue-no-narration` | error | `headingCue`: the chapter has no narration. | The card runs only when the chapter is drawn. |
 | `bad-argument` | error | A parameter has the wrong value or type. | Give the value that the message names. |
 | `api-error` | error | A call of the API is wrong. The message names the call and the fix. | Follow the message and the hint. |

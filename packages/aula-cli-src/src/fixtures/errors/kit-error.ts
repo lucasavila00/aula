@@ -7,7 +7,7 @@ export default AulaChapter({
   heading: say`Kit error`,
   metaphor: "a sheet",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`Words.`,
     show`a thing``25%`((s) => {

@@ -1,5 +1,5 @@
 // The engine's pure text rules (crates/aula-video): script, narration script, check,
-// timeline rows, narration estimate, and the one diagnostic text format.
+// timeline items, narration estimate, and the one diagnostic text format.
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Theme } from "./theme.ts";
@@ -10,7 +10,7 @@ import type {
   SayPart,
   ScriptCue,
   SpokenCue,
-  TimelineRow,
+  TimelineEntry,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
 
@@ -37,11 +37,11 @@ export type {
   PaceStretch,
   PlayedEmbed,
   SayPart,
-  RowClip,
-  RowKind,
+  ItemClip,
+  ItemKind,
   ScriptCue,
   SpokenCue,
-  TimelineRow,
+  TimelineEntry,
   UnclearKind,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
@@ -107,16 +107,16 @@ export function check(text: ChapterText): Diagnostic[] {
   return engine.check(text);
 }
 
-/** The rows of a chapter: each paragraph, say, move and embed, in order, with its line and, with
- * a `narration`, its second. `narration` is the narration on the clock of the picture
+/** The items of a chapter timeline: each paragraph, say, move and embed, in order, with its line
+ * and, with a `narration`, its second. `narration` is the narration on the clock of the picture
  * (`ChapterRun.narration`), so the waits are in it. `moves` is the frame where each move started
  * in the drawing (`ChapterRun.moves`); a move that is not in it gets the second of its say. With
- * no narration (an error stopped the clock), every row is there with no second. */
+ * no narration (an error stopped the clock), every item is there with no second. */
 export function timeline(
   narration: Narration | undefined,
   text: ChapterText,
   moves: readonly number[] = [],
-): TimelineRow[] {
+): TimelineEntry[] {
   return engine.timeline(narration, text, new Uint32Array(moves));
 }
 
@@ -128,7 +128,7 @@ export function paragraphFrames(narration: Narration, text: ChapterText): number
 }
 
 /** The pace of a video from the pace of its chapters (`ChapterRun.pace`): the sums, and the
- * longest stretch of each kind, with the time and the row in its chapter. */
+ * longest stretch of each kind, with the time and the item in its chapter. */
 export function videoPace(chapters: readonly Pace[]): Pace {
   return engine.videoPace([...chapters]);
 }

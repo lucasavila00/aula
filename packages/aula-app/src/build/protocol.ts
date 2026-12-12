@@ -71,7 +71,7 @@ export type ToBuild =
 
 /** What the article needs to paint the stills of a chapter (#1265): its scene, drawn on the
  * estimated clock of its script, and for each paragraph the frame of its still
- * (`paragraphStillFrame` of @beff/aula-video) and its alt text (the notes of its `show` rows). */
+ * (`paragraphStillFrame` of @beff/aula-video) and its alt text (the notes of its `show` items). */
 export interface ChapterStills {
   scene: Uint8Array<ArrayBuffer>;
   frames: number[];
@@ -88,7 +88,7 @@ export const slideChapterKey = (revision: number, name: string, chapter: number)
 /** What the slides page shows of a chapter (#1262), without its bytes: the key of its scene in
  * the render worker; the frame of its card (the title or chapter slide) and of each paragraph's
  * slide (`paragraphStillFrame` of `@beff/aula-video`); the window of each paragraph; the alt
- * text of each paragraph (the notes of its `show` rows); whether each paragraph has an `embed`;
+ * text of each paragraph (the notes of its `show` items); whether each paragraph has an `embed`;
  * and the key of the text scene of each paragraph in the render worker, or null when the host
  * gives none (its words, no shadow, shaped in the engine). The title card (chapter 0) has only
  * its card frame. The scene and the text scenes themselves go from the build worker straight to

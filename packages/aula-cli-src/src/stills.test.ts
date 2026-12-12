@@ -52,7 +52,7 @@ test("the still of a move is just before the next move", () => {
     heading: say`Tiles`,
     metaphor: "the floor",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`The tiles arrive one by one, while we count them from the left wall to the right wall of the room.`,
       show`the tiles arrive one by one``8s`((s) => {
@@ -93,7 +93,7 @@ test("the still of a move is the frame before the next move starts in the drawin
     heading: say`Grid`,
     metaphor: "the floor",
     camera: "off",
-    rows: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
+    timeline: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(
     AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] }),
@@ -150,7 +150,7 @@ test("the still of a paragraph is the last frame of its window, also for the las
     heading: say`Paras`,
     metaphor: "the floor",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`One.`,
       show`one``25%`,
@@ -198,7 +198,7 @@ test("the still of a paragraph is before the next move, also when that move star
     heading: say`Jcuts`,
     metaphor: "the floor",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`One.`,
       show`one``25%`,
@@ -294,7 +294,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
         heading: say`Pixels`,
         metaphor: "a square",
         camera: "off",
-        rows: () => [
+        timeline: () => [
           paragraph(),
           say`A square comes in.`,
           show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),

@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, rowColumn, tag } = kit.aula;
+const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
 const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";
@@ -15,7 +15,7 @@ const TEXTS = "packages/aula-video/src/chapters.ts";
 /** Where the engine box stands. */
 const CORE: m.Point = [-1.2, 1.0];
 
-/** One tile of the row column with its word lines and its socket, without its plug. */
+/** One tile of the timeline column with its word lines and its socket, without its plug. */
 const tileGroup = (t: kit.aula.Tile): m.Mobject =>
   m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x !== undefined));
 
@@ -73,10 +73,10 @@ export default AulaChapter({
   id: "read-without-running",
   heading: say`Read without running`,
   metaphor:
-    "the row column slides into the violet engine box: the strings go in, the function plugs stay outside, and the chapter text comes out as a stack of teal blocks.",
+    "the timeline column slides into the violet engine box: the strings go in, the function plugs stay outside, and the chapter text comes out as a stack of teal blocks.",
   camera: "push-in",
-  rows: () => {
-    const column = rowColumn(["paragraph", "say", "show", "paragraph", "say", "show"], {
+  timeline: () => {
+    const column = timelineColumn(["paragraph", "say", "show", "paragraph", "say", "show"], {
       width: 2.0,
       top: [-5.0, 2.1],
     });
@@ -105,11 +105,11 @@ export default AulaChapter({
     const narrate = label("narrate", AUDIO).nextTo(voice, m.RIGHT, { buff: 0.3 });
 
     return [
-      paragraph`the text pass gives the engine every row in order and never calls a move.`({
+      paragraph`the text pass gives the engine every item in order and never calls a move.`({
         sources: [RUN, ENGINE, CHAPTERS],
       }),
-      say`To read a chapter, aula calls its rows function and hands each row in turn to the engine.`,
-      show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top``55%`(
+      say`To read a chapter, aula calls its timeline function and hands each item in turn to the engine.`,
+      show`the timeline column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top``55%`(
         (s) => {
           s.play(m.FadeIn(m.VGroup(...tiles, ...plugs)));
           s.play(m.FadeIn(engine.group));

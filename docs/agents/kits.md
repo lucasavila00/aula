@@ -251,11 +251,11 @@ export interface ParagraphNotes {
 }
 
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, a core paragraph
- * row. The text of the tag is the mechanism: one line, with no `${…}`. */
-export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row;
+ * item. The text of the tag is the mechanism: one line, with no `${…}`. */
+export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => TimelineItem;
 ```
 
-A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. It gives the core row a lead of 0.1 seconds: each move of the paragraph starts that much before the first word of its `say` (refer to [A move starts a little before its words](./chapters.md#a-move-starts-a-little-before-its-words)). `rules` of the package check its notes, with the other rules of the method (assert on `code` in tests):
+A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. It gives the core paragraph item a lead of 0.1 seconds: each move of the paragraph starts that much before the first word of its `say` (refer to [A move starts a little before its words](./chapters.md#a-move-starts-a-little-before-its-words)). `rules` of the package check its notes, with the other rules of the method (assert on `code` in tests):
 
 - `method-no-mechanism`: the paragraph has no mechanism.
 - `method-missing-source`: a path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).

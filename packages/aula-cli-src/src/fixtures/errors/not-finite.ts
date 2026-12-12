@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`Not finite`,
   metaphor: "a sheet",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`Words.`,
     show`a circle``25%`((s) => {

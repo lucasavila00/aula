@@ -2,7 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-The engine of a chapter. It plays the chapter's rows on the narration clock, so that each
+The engine of a chapter. It plays the chapter's items on the narration clock, so that each
 animation starts and ends on the words that it shows, and it measures the stage after each
 animation of the order pass (the facts that the rules of a kit read).
 

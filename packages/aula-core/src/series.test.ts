@@ -16,7 +16,7 @@ const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]> = {}):
 const card: Card = () => undefined;
 const own: Card = () => undefined;
 const rule = (id: string) => ({ id, options: {}, create: () => ({}) });
-const rows = (): [] => [];
+const timeline = (): [] => [];
 /** A series `id` with one video, whose id is its title in lowercase. */
 const series = (id: string, title: string): AulaSeries =>
   AulaSeries({ id, title, videos: [video(title.toLowerCase())] });
@@ -301,15 +301,28 @@ test("an id is required, lowercase letters and digits in words joined by one -, 
     'AulaVideo: the id "Bad Id" is not lowercase letters and digits, in words joined by one "-"',
   );
   expect(() => AulaSeries({ id: "a--b", title: "S", videos: [video("v")] })).toThrow("in words joined by one");
-  expect(() => AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", camera: "off", rows: () => [] })).toThrow(
+  expect(() => AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", camera: "off", timeline: () => [] })).toThrow(
     "AulaChapter: the id",
   );
-  const title = runUserCode(() => AulaChapter({ id: "title", heading: say`H`, metaphor: "m", camera: "off", rows }));
+  const title = runUserCode(() =>
+    AulaChapter({ id: "title", heading: say`H`, metaphor: "m", camera: "off", timeline }),
+  );
   const thrown = title._tag === "Left" ? title.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
   const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
   expect(diagnostic.code).toBe("id-invalid");
   expect(diagnostic.message).toBe('AulaChapter: the id "title" is the name of the title card');
+});
+
+test("a chapter has no field but its own: `rows` is not accepted (#1419)", () => {
+  expect(() =>
+    Reflect.apply(AulaChapter, undefined, [
+      { id: "c", heading: say`H`, metaphor: "m", camera: "off", timeline: () => [], rows: () => [] },
+    ]),
+  ).toThrow("AulaChapter: a chapter has no field rows");
+  expect(() =>
+    Reflect.apply(AulaChapter, undefined, [{ id: "c", heading: say`H`, metaphor: "m", camera: "off", bogus: true }]),
+  ).toThrow("AulaChapter: a chapter has no field bogus");
 });
 
 test("two chapters or two sibling series with one id, two videos with one id in the tree, or one video two times are errors", () => {
@@ -319,8 +332,8 @@ test("two chapters or two sibling series with one id, two videos with one id in 
       title: say`V`,
       music: false,
       chapters: [
-        AulaChapter({ id: "same", heading: say`One`, metaphor: "m", camera: "off", rows }),
-        AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", camera: "off", rows }),
+        AulaChapter({ id: "same", heading: say`One`, metaphor: "m", camera: "off", timeline }),
+        AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", camera: "off", timeline }),
       ],
     }),
   ).toThrow('AulaVideo: two chapters have the id "same": "One" and "Two"');

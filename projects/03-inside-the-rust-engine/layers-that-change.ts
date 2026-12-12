@@ -69,7 +69,7 @@ export default AulaChapter({
   metaphor:
     "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node, with amber keyframe dots only where its look changes.",
   camera: "breathe",
-  rows: () => {
+  timeline: () => {
     const outlines = Array.from({ length: 8 }, (_, i) =>
       m
         .Rectangle({ width: 1.2, height: 0.72 })

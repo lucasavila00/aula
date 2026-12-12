@@ -125,7 +125,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   };
   const load = async (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
     const files = filesOf(trees++);
-    // The clips of the `embed` rows and the pictures of `m.Image`: the engine reads their headers
+    // The clips of the `embed` items and the pictures of `m.Image`: the engine reads their headers
     // at once, so the build reads the files first. Each load reads them again.
     const clips = new Map<string, Uint8Array | null>();
     const wanted = new Set<string>();
@@ -159,7 +159,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const listed = listedProjects(loaded.right.projects, { includeDrafts });
     // A project reads its clips when it is built, not when the workspace is listed. The script
     // comes first, so the first request to the narrator goes at once: `readScript` runs it, reads
-    // the clips that the `embed` rows asked for, and runs it again only while a clip is missing.
+    // the clips that the `embed` items asked for, and runs it again only while a clip is missing.
     // A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
     // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
     // MathJax is loaded once before that sync chapter code (`loadTex`): a cold visit never
@@ -208,7 +208,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const drawn = project.render(chapter + 1, estimateNarration(script.right.script[chapter + 1] ?? []));
     if (drawn._tag === "Left") return null;
     const { scene, narration, frames, moves } = drawn.right;
-    // A paragraph past the narrated ones (no `say` row) shows the still of the last narrated one.
+    // A paragraph past the narrated ones (no `say` item) shows the still of the last narrated one.
     const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
     return {
       scene,

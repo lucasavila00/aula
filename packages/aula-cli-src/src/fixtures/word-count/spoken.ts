@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`Spoken words`,
   metaphor: "a square",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     // 25 written words. The narrator says "Node.js" as three words, "1,024" as four
     // ("one thousand twenty four") and "GPU" as one: 50 spoken words.

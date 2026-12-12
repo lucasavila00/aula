@@ -24,7 +24,7 @@ pub struct Stretch {
     pub seconds: f64,
     /// Where it starts: seconds from the start of its chapter, on the clock of the picture.
     pub at: f64,
-    /// The row where it starts: for a silence, the heading or the paragraph before it, or the
+    /// The item where it starts: for a silence, the heading or the paragraph before it, or the
     /// move that the narration waits for; for a still picture, the move that starts it (the
     /// heading of the chapter for the chapter start).
     pub place: Option<Place>,
@@ -37,7 +37,7 @@ pub struct Paragraph {
     pub words: usize,
     /// The seconds of its speech.
     pub seconds: f64,
-    /// Its `paragraph` row.
+    /// Its `paragraph` item.
     pub place: Option<Place>,
 }
 
@@ -124,7 +124,7 @@ fn longer(best: Option<Stretch>, next: Stretch) -> Option<Stretch> {
 
 impl Chapter {
     /// The render pass: for each paragraph that the narrator counted, the words that it spoke,
-    /// the seconds of its speech and its `paragraph` row.
+    /// the seconds of its speech and its `paragraph` item.
     pub(crate) fn paragraph_words(&self) -> Vec<(usize, f64, Option<Place>)> {
         let rate = self.rate;
         self.written
@@ -159,8 +159,8 @@ impl Chapter {
                 .map(|w| w.frames)
                 .sum()
         };
-        // The row of cue `k`: the heading of the chapter, or its paragraph.
-        let row = |k: usize| -> Option<Place> {
+        // The item of cue `k`: the heading of the chapter, or its paragraph.
+        let item = |k: usize| -> Option<Place> {
             match k {
                 0 => self.written.place.clone(),
                 _ => self.written.paragraphs.get(k - 1).and_then(|p| p.place.clone()),
@@ -169,10 +169,10 @@ impl Chapter {
         let speech_start = |k: usize| {
             self.cues[k].words.first().map_or(self.cues[k].speech_start_frame, |w| w.start_frame)
         };
-        // The silences between the speech of the cues, in audio samples, with their rows.
+        // The silences between the speech of the cues, in audio samples, with their items.
         let mut gaps: Vec<(i64, i64, Option<Place>)> = vec![];
         if !self.cues.is_empty() {
-            gaps.push((0, speech_start(0), row(0)));
+            gaps.push((0, speech_start(0), item(0)));
         }
         for k in 0..self.cues.len() {
             let end = self.cues[k].end_frame;
@@ -181,7 +181,7 @@ impl Chapter {
             } else {
                 self.narration.end_frame
             };
-            gaps.push((end, next.max(end), row(k)));
+            gaps.push((end, next.max(end), item(k)));
         }
         let mut silence = 0;
         let mut longest = None;

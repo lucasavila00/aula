@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`A dot moves`,
   metaphor: "a dot",
   camera: "drift",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A dot moves to the right.`,
     show`a gold dot slides to the right``25%`((s) => {

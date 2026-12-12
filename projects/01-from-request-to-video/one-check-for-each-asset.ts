@@ -143,7 +143,7 @@ export default AulaChapter({
   metaphor:
     "a gate standing just after each tray of the chain; a red finding mark stops at the gate while amber plugs wait behind it.",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     const c1 = chain();
     const mark1 = m.Circle({ radius: 0.13 }).setStroke(ERROR, { width: 0 }).setFill(ERROR, { opacity: 1 });
 

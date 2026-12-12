@@ -21,7 +21,7 @@ import {
   m,
   paragraph,
   renderChapter,
-  type Row,
+  type TimelineItem,
   say,
   seriesVideos,
   show,
@@ -139,14 +139,16 @@ describe("an import starts at the file that has it", () => {
   });
 });
 
-/** A project whose one chapter has the rows `rows`. Its project file is this file. */
-const projectOf = (rows: () => Row[]): AulaVideo =>
+/** A project whose one chapter has the timeline `timeline`. Its project file is this file. */
+const projectOf = (timeline: () => TimelineItem[]): AulaVideo =>
   AulaVideo({
     id: "errors",
     music: false,
     title: say`Errors`,
     theme,
-    chapters: [AulaChapter({ id: "errors", heading: say`Errors`, metaphor: "a list of faults.", camera: "off", rows })],
+    chapters: [
+      AulaChapter({ id: "errors", heading: say`Errors`, metaphor: "a list of faults.", camera: "off", timeline }),
+    ],
   });
 
 /** A project whose one move runs `move`. */
@@ -175,13 +177,13 @@ const none = fileAsset(path.join(ROOT, FILES, "none.png"));
 /** `value` where the types want an imported file, as plain JavaScript can give it. */
 const notAFile = (value: unknown): typeof shot => Reflect.apply((v: typeof shot) => v, undefined, [value]);
 
-/** Rows with an embed of a picture, at line `CLIP_LINE`. */
+/** Timeline items with an embed of a picture, at line `CLIP_LINE`. */
 const CLIP_LINE = here() + 1;
-const pictureAsClip = (): Row[] => [paragraph(), say`A clip plays.`, embed`a picture`(shot)];
+const pictureAsClip = (): TimelineItem[] => [paragraph(), say`A clip plays.`, embed`a picture`(shot)];
 
-/** Rows with an embed of a string, at line `STRING_LINE`. */
+/** Timeline items with an embed of a string, at line `STRING_LINE`. */
 const STRING_LINE = here() + 1;
-const stringAsClip = (): Row[] => [paragraph(), say`A clip plays.`, embed`a clip`(notAFile("clips/demo.mp4"))];
+const stringAsClip = (): TimelineItem[] => [paragraph(), say`A clip plays.`, embed`a clip`(notAFile("clips/demo.mp4"))];
 
 describe("the errors of a file have the place of the line that uses it", () => {
   const cases: { code: string; line: number; move: () => unknown; message: string }[] = [

@@ -26,7 +26,7 @@
 // that is not the last is 1 second longer than the chapter (the crossfade of the music into the
 // next chapter): the worklet adds it under the start of the next chapter.
 //
-// A clip of an `embed` row plays over the picture of its chapter, while the position is in the
+// A clip of an `embed` item plays over the picture of its chapter, while the position is in the
 // clip's time (the silence of the cue sound, where the wait of the narration is). The player
 // gives the page the clip and its offset on each animation frame, and the page plays the clip
 // to that offset.
@@ -161,7 +161,7 @@ export interface View {
   /** Shows frame `frame` of chapter `index` with the camera at frame `camera`, or no picture
    * (null). At speed `k` the camera frame is `frame / k` (#1247): the camera keeps its 1× pace. */
   show(index: number | null, frame: number, camera: number): void;
-  /** Shows the clip of an `embed` row over the picture, or no clip (null). The player calls it at
+  /** Shows the clip of an `embed` item over the picture, or no clip (null). The player calls it at
    * each animation frame: the page follows the clip to `offset`. */
   embed(clip: Clip | null): void;
   /** Removes every picture, chapter and error. */
@@ -191,7 +191,7 @@ export interface Transcribed {
   blocks: readonly Subtitle[] | null;
 }
 
-/** The clip of an `embed` row that the page shows at one animation frame. */
+/** The clip of an `embed` item that the page shows at one animation frame. */
 export interface Clip {
   /** The same for each frame of one embed. */
   key: string;

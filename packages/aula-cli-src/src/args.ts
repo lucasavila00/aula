@@ -118,8 +118,8 @@ export const COMMANDS = {
   timeline: {
     arguments: [FOLDER, CHAPTER_LINE],
     options: ["--json", "--video", "--include-drafts"],
-    summary: "The video as text, for the agent: each row with its line and second, and the findings of check.",
-    description: `The video as text, for the agent: the metaphor and camera mode of each chapter, each paragraph, say, move and embed with its line, second and note, each finding of check under its row, the notes, the pace, and the count line of check. ${ONE_VIDEO}`,
+    summary: "The video as text, for the agent: each item with its line and second, and the findings of check.",
+    description: `The video as text, for the agent: the metaphor and camera mode of each chapter, each paragraph, say, move and embed with its line, second and note, each finding of check under its item, the notes, the pace, and the count line of check. ${ONE_VIDEO}`,
   },
   preview: {
     arguments: [FOLDER, { name: "<out>", about: "the folder of the pictures" }, CHAPTER_LINE],

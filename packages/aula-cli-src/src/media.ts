@@ -173,7 +173,7 @@ const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
 /** Joins the chapter videos `clips` (in the folder `work`), muxes the narration audio `audio`
  * (AAC-LC at 48 kHz, 256 kb/s, mono, resampled once from the float samples) and the captions `captions` (SRT text, as a `mov_text` subtitle track with the ISO 639-2
  * code `language` and the `default` disposition), and writes `out` with its index at the start (`+faststart`). The clips `placed` (the
- * `embed` rows) go over the picture and into the audio: with some, the video is encoded again
+ * `embed` items) go over the picture and into the audio: with some, the video is encoded again
  * (H.264) and a picture that does not fill 16:9 sits on `background`, above the notice band
  * (the share `noticeShare` of the height), at the size and rate of `format` (the default
  * format, `VIDEO`). The file has `notice`, the notice of the video, in its `comment`

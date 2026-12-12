@@ -259,7 +259,7 @@ export class Page implements View {
   private selected: string | null = null;
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
-  /** The clip of the `embed` row that shows now. */
+  /** The clip of the `embed` item that shows now. */
   private clip: ShownClip | null = null;
   /** True while the error that shows is a clip's (`failClip`): the clip files changed (`forgetClips`)
    * clears it, so a clip that reads again after an edit does not leave its old error standing. */

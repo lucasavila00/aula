@@ -51,7 +51,7 @@ interface types {
   record note { key: string, values: list<string> }
   record paragraph-text {
     place: option<location>,
-    /// The notes of the `paragraph` row, in order.
+    /// The notes of the `paragraph` item, in order.
     notes: list<note>,
     says: list<say>,
     moves: list<move>,
@@ -655,12 +655,12 @@ interface engine {
   record narration-wait { sample: u32, samples: u32 }
 
   /// A stretch of a chapter (`pace`): its length in seconds, where it starts (seconds from the
-  /// start of its chapter, on the clock of the picture), and its row: for a silence, the heading
+  /// start of its chapter, on the clock of the picture), and its item: for a silence, the heading
   /// or the paragraph before it, or the move that the narration waits for; for a still picture,
   /// the move that starts it (the heading for the chapter start).
   record pace-stretch { seconds: f64, at: f64, place: option<location> }
   /// The paragraph that speaks the most words: the words that the narrator spoke, the seconds of
-  /// its speech, and its `paragraph` row.
+  /// its speech, and its `paragraph` item.
   record pace-paragraph { words: u32, seconds: f64, place: option<location> }
   /// The pace of a chapter or of a video, on the narrator's clock (#811). `seconds` is the
   /// length with the pauses and the waits; `words` the words that the narrator spoke;
@@ -714,7 +714,7 @@ interface engine {
   /// reading.
   record lexicon-entry { word: string, reading: word-reading }
 
-  /// One narration chapter being built: the rows of the chapter format.
+  /// One narration chapter being built: the items of the chapter format.
   resource chapter {
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
     text-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
@@ -747,7 +747,7 @@ interface engine {
     /// A say: its parts in order. A written word that is not one word, or a phoneme that is not
     /// in Kokoro's token table, is a problem of the chapter.
     say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
-    /// The project lexicon, before the first row. Each `say` after it speaks each word of the
+    /// The project lexicon, before the first item. Each `say` after it speaks each word of the
     /// lexicon as a `pronounce` word, unless the word is a `pronounce` word already. An entry
     /// that `check-lexicon` refuses is left out.
     lexicon: func(entries: list<lexicon-entry>);
@@ -756,7 +756,7 @@ interface engine {
     show: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
     /// A prepared clip after the last `say`: the narration is silent for `frames` of the file
     /// and 0.25 s more, then the next `say` starts. `file` is what the host read in the file's
-    /// header, or why it could not: an error at this row, and the chapter goes on.
+    /// header, or why it could not: an error at this item, and the chapter goes on.
     embed: func(place: location, note: string, path: string, image: option<string>, file: result<clip-file, string>) -> result<_, diagnostic>;
     /// An open move: its note and its timing text, as `show`.
     open: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
@@ -896,39 +896,39 @@ interface engine {
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
   /// The engine errors on the text of a chapter: a heading or a paragraph with no spoken words.
   check: func(text: chapter-text) -> list<diagnostic>;
-  /// The kind of a row of the timeline: a paragraph, a `say`, a move with its function, an
+  /// The kind of an item of the timeline: a paragraph, a `say`, a move with its function, an
   /// open move, or an `embed`.
-  enum row-kind { paragraph, say, show, open, embed }
-  /// The clip of an `embed` row: its file as written, and its length (`2.0 s`).
-  record row-clip { path: string, length: string }
-  /// One row of the timeline of a chapter.
-  record timeline-row {
-    kind: row-kind,
-    /// The chapter line of the row (a paragraph can have none).
+  enum item-kind { paragraph, say, show, open, embed }
+  /// The clip of an `embed` item: its file as written, and its length (`2.0 s`).
+  record item-clip { path: string, length: string }
+  /// One item of the timeline of a chapter.
+  record timeline-entry {
+    kind: item-kind,
+    /// The chapter line of the item (a paragraph can have none).
     place: option<location>,
     /// Seconds from the start of the chapter, on the frame grid of the picture; none when the
     /// timeline has no narration.
     seconds: option<f64>,
     /// The words of a `say`, or the note of a move or an `embed`. Empty for a paragraph.
     text: string,
-    /// The timing of a move as written (`25%`, `2s`). Empty for the other rows.
+    /// The timing of a move as written (`25%`, `2s`). Empty for the other items.
     timing: string,
-    /// The notes of a paragraph, in order. Empty for the other rows.
+    /// The notes of a paragraph, in order. Empty for the other items.
     notes: list<note>,
-    /// The clip of an `embed` row.
-    clip: option<row-clip>,
+    /// The clip of an `embed` item.
+    clip: option<item-clip>,
   }
   /// Each paragraph, say, move and embed of a chapter, in order, with its line and, with a
   /// `narration`, its second. `starts` is the frame where each move started in the drawing
   /// (`move-starts` of the chapter), in order; a move that is not in it gets the second of its
-  /// say. With no narration (an error stopped the clock), every row is there with no second.
-  timeline: func(narration: option<narration>, text: chapter-text, starts: list<u32>) -> list<timeline-row>;
+  /// say. With no narration (an error stopped the clock), every item is there with no second.
+  timeline: func(narration: option<narration>, text: chapter-text, starts: list<u32>) -> list<timeline-entry>;
   /// The frame where each paragraph of a chapter starts (its cue start), in order, up to the
   /// last narrated one: scene frames from the chapter start, on the engine's frame grid. The
   /// frame where each move starts is the drawing's (`move-starts` of the chapter).
   paragraph-frames: func(narration: narration, text: chapter-text) -> list<u32>;
   /// The pace of a video from the pace of its chapters: the sums, and the longest stretch of
-  /// each kind (the first of equal ones), with the time and the row in its chapter.
+  /// each kind (the first of equal ones), with the time and the item in its chapter.
   video-pace: func(chapters: list<pace>) -> pace;
   /// The narration of a chapter estimated from its script cues.
   estimate-narration: func(cues: list<script-cue>) -> narration;
@@ -965,7 +965,7 @@ interface engine {
   /// table, or a reading with no phonemes for `aula`.
   check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
-  /// problems that a `say` row with the same parts gives.
+  /// problems that a `say` item with the same parts gives.
   check-title: func(place: location, parts: list<say-part>) -> list<diagnostic>;
   /// The words of one narration text whose reading is not clear, in the order of the text:
   /// each use. `words` is the words of a script cue (`script-cue.words`). A word that

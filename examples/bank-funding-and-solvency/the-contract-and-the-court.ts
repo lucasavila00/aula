@@ -14,7 +14,7 @@ export default AulaChapter({
   metaphor:
     "the erased AT1 rung with its contract sheet on the left, and two routes away from it: the contract route, which ends at the erased rung, and a separate court track with appeal tokens and two empty outcome slots.",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     // The erased AT1 rung stays erased while a separate court track runs beside it:
     // appeals enter, and their outcome stays open. Then the recap: the balance sheet, the
     // insured slot and the claims ladder each replay their key motion.

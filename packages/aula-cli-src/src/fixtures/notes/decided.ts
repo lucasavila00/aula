@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`Decided`,
   metaphor: "a circle",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     // `pronounce` decides the two words, so they have no note here. `vello` has one.
     say`${pronounce("Manim", { say: "man im" })} draws the ${pronounce("sin", { say: "sine" })} with vello.`,

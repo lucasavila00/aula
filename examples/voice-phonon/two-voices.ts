@@ -13,7 +13,7 @@ export default AulaChapter({
   heading: say`A voice that reads text`,
   metaphor: "a bar that grows with the words.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const short = bar(1);
     const long = bar(6);
 

@@ -7,8 +7,8 @@ use aula_video::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, LexiconEntry, Narration, RowClip, RowKind, SayPart, ScriptCue, SpokenCue, TimelineRow,
-    UnclearKind, UnclearWord,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SpokenCue,
+    TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
@@ -40,7 +40,7 @@ fn line(c: ScriptCue) -> narration::Line {
 }
 
 /// The texts of the title: its parts with the readings of `pronounce` and of the project
-/// lexicon, as a `say` row has them. A part whose reading the narrator cannot read is the
+/// lexicon, as a `say` item has them. A part whose reading the narrator cannot read is the
 /// error, never the part as written and never dropped: the script fails with it.
 fn title_texts(
     parts: Vec<SayPart>,
@@ -346,7 +346,7 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
                 p.text()
             ))
             .code("paragraph-no-spoken")
-            .hint("give the say rows words that the narrator can say");
+            .hint("give the say items words that the narrator can say");
             if let Some(place) = &p.place {
                 d = d.at(place.clone());
             }
@@ -356,25 +356,29 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
     out.iter().map(diagnostic).collect()
 }
 
-pub(crate) fn timeline(n: Option<Narration>, t: ChapterText, starts: Vec<u32>) -> Vec<TimelineRow> {
+pub(crate) fn timeline(
+    n: Option<Narration>,
+    t: ChapterText,
+    starts: Vec<u32>,
+) -> Vec<TimelineEntry> {
     let starts: Vec<i64> = starts.into_iter().map(i64::from).collect();
     let n = n.map(crate::convert::narration);
     storyboard::timeline(n.as_ref(), &chapter_text(t), &starts)
         .into_iter()
-        .map(|r| TimelineRow {
+        .map(|r| TimelineEntry {
             kind: match r.kind {
-                storyboard::RowKind::Paragraph => RowKind::Paragraph,
-                storyboard::RowKind::Say => RowKind::Say,
-                storyboard::RowKind::Show => RowKind::Show,
-                storyboard::RowKind::Open => RowKind::Open,
-                storyboard::RowKind::Embed => RowKind::Embed,
+                storyboard::ItemKind::Paragraph => ItemKind::Paragraph,
+                storyboard::ItemKind::Say => ItemKind::Say,
+                storyboard::ItemKind::Show => ItemKind::Show,
+                storyboard::ItemKind::Open => ItemKind::Open,
+                storyboard::ItemKind::Embed => ItemKind::Embed,
             },
             place: r.place.as_ref().map(crate::convert::location),
             seconds: r.seconds,
             text: r.text,
             timing: r.timing,
             notes: r.notes.into_iter().map(|(key, values)| Note { key, values }).collect(),
-            clip: r.clip.map(|c| RowClip { path: c.path, length: c.length }),
+            clip: r.clip.map(|c| ItemClip { path: c.path, length: c.length }),
         })
         .collect()
 }

@@ -9,7 +9,7 @@ export default AulaChapter({
   heading: say`Long`,
   metaphor: "a page",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A short paragraph.`,
     show`a hold``25%`(() => {}),

@@ -6,7 +6,7 @@ export default AulaChapter({
   heading: say`Words of Lottie`,
   metaphor: "a square",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     // An unknown word (two uses), an ambiguous word, and a word of the video lexicon.
     say`Manim draws the sin of x, and Lottie keeps it.`,

@@ -7,7 +7,7 @@ export default AulaChapter({
   heading: say`A subfolder`,
   metaphor: "a drawer in a desk.",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A picture of this folder shows.`,
     show`the shot fades in``25%`((s) => {

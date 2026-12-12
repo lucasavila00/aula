@@ -26,7 +26,7 @@ function findings(
     heading: say`Layout`,
     metaphor: "a sheet",
     camera: options.camera ?? "off",
-    rows: () => [paragraph(), say`A line ends there.`, show`the objects fade in``25%`(move)],
+    timeline: () => [paragraph(), say`A line ends there.`, show`the objects fade in``25%`(move)],
   });
   const project = AulaVideo({
     id: "layout",

@@ -22,7 +22,7 @@ export interface Still {
   note: string;
   /** The frame of the chapter's scene (0 the chapter's first) of the still. */
   frame: number;
-  /** For the still of an `embed` row: the clip that plays, and its length. The picture is the
+  /** For the still of an `embed` item: the clip that plays, and its length. The picture is the
    * held frame, with the image of the sound over it, or a card for a video. */
   embed?: { path: string; image: string | undefined; kind: Embed["kind"]; length: string };
 }
@@ -34,8 +34,8 @@ export const clipLength = (frames: number): string => `${(frames / FPS).toFixed(
  * and `frames` frames of its scene. `starts` is the frame where each move started in the drawing
  * (`ChapterRun.moves`). A move's still is its end state: the last frame before the next move of
  * the chapter starts, or the last frame of the chapter. The title card gets one at 60 % of its
- * frames, while the title is big. Each `embed` row, in `embeds` (`ChapterRun.embeds`: the clips
- * that play, in the order of the rows), gets one too, at the first frame of its clip. */
+ * frames, while the title is big. Each `embed` item, in `embeds` (`ChapterRun.embeds`: the clips
+ * that play, in the order of the timeline), gets one too, at the first frame of its clip. */
 export function stillsOf(
   narration: Narration,
   text: ChapterText | null,
@@ -47,10 +47,10 @@ export function stillsOf(
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
   const narrated = paragraphFrames(narration, text).length;
-  const rows = text.paragraphs.slice(0, narrated).flatMap((p, k) => p.moves.map((move) => ({ cue: k + 1, move })));
-  const moves = rows.flatMap((row, i) => {
+  const entries = text.paragraphs.slice(0, narrated).flatMap((p, k) => p.moves.map((move) => ({ cue: k + 1, move })));
+  const moves = entries.flatMap((entry, i) => {
     const start = starts[i];
-    return start === undefined ? [] : [{ ...row, start }];
+    return start === undefined ? [] : [{ ...entry, start }];
   });
   const ofMoves = moves.flatMap(({ start, cue, move }, i): Still[] => {
     const next = moves[i + 1]?.start ?? frames;

@@ -67,7 +67,7 @@ function frames(played: Card): Seen[] {
       heading,
       metaphor: "a sheet",
       camera: "off",
-      rows: () => [paragraph(), say`A line ends there, and it then restarts.`, show`nothing moves``25%`(() => {})],
+      timeline: () => [paragraph(), say`A line ends there, and it then restarts.`, show`nothing moves``25%`(() => {})],
     }),
   );
   // The default theme: the project gives none.

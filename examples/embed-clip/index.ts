@@ -9,6 +9,6 @@ export default AulaVideo({
   music: false,
   title: say`Embed Clip`,
   theme,
-  storyboard: `An example of \`embed\`: prepared clips that play between two say rows while the narration is silent. The files are in \`clips/\` (video) and \`samples/\` (sound and pictures).`,
+  storyboard: `An example of \`embed\`: prepared clips that play between two say items while the narration is silent. The files are in \`clips/\` (video) and \`samples/\` (sound and pictures).`,
   chapters: [aClipBetweenSays],
 });

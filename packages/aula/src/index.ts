@@ -1,7 +1,7 @@
 // oxlint-disable-next-line typescript/triple-slash-reference -- a wildcard module ("*.png") is only declared in a script file, which no import can load
 /// <reference path="./files.d.ts" />
 // `@beff/aula`: the published authoring API. A chapter module imports `m`, `AulaChapter`
-// and the rows; a video module imports `AulaVideo`, and a series module `AulaSeries`. Each of
+// and the timeline items; a video module imports `AulaVideo`, and a series module `AulaSeries`. Each of
 // the three is a plain function that returns a plain object with a `_tag`; `isAulaVideo`,
 // `isAulaSeries` and `isAulaChapter` check the tag:
 //
@@ -46,8 +46,8 @@ export type {
   AulaSeriesFields,
   Music,
   EmbedOptions,
-  Row,
-  SayRow,
+  TimelineItem,
+  SayTimelineItem,
   Lexicon,
   ProviderPhonemes,
   Reading,

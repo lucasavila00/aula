@@ -43,7 +43,7 @@ interface Part {
   tail?: number;
   /** False while the stems of the music load: the chapter has no audio. */
   audio?: boolean;
-  /** The clips of its `embed` rows: start and length in seconds, and the file. */
+  /** The clips of its `embed` items: start and length in seconds, and the file. */
   clips?: { at: number; seconds: number; path: string }[];
   /** The level of its music, under the cues and in its tail. */
   music?: number;
@@ -606,7 +606,7 @@ describe("the player", () => {
     expect(player.tick()?.caption).toBe("B one");
   });
 
-  test("a clip of an embed row shows over the picture while the position is in its time, and plays with the clock", () => {
+  test("a clip of an embed item shows over the picture while the position is in its time, and plays with the clock", () => {
     const { player, publish, timeline, clips, audio } = setup();
     const part: Part = {
       length: 8,

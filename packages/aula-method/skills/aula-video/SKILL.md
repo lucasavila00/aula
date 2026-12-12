@@ -1,6 +1,6 @@
 ---
 name: aula-video
-description: Make or change a narrated explainer video with aula - a new video from sources or a subject, the rest of a video that is not complete, or any feedback on a video that exists - fix some rows, change the look, make the animation, the pictures or the script of a part again, or raise the quality with no specific request. To only find and save sources, use aula-video-research.
+description: Make or change a narrated explainer video with aula - a new video from sources or a subject, the rest of a video that is not complete, or any feedback on a video that exists - fix some items, change the look, make the animation, the pictures or the script of a part again, or raise the quality with no specific request. To only find and save sources, use aula-video-research.
 ---
 
 # Make or change a video with aula
@@ -30,12 +30,12 @@ Each asset has one check, on the finished asset, before the next asset is built 
 
 Find two answers in the words of the person:
 
-- **Where**: some rows, a paragraph, a chapter or the whole video. The person points with words they heard, a heading, or a time in `aula web`. `aula timeline` prints each row with its second. When the words do not give the "where", ask the person.
-- **Which asset**: the latest asset that is wrong, from this table. Each step further back makes more again and loses work that the person did not reject. A step not far enough back patches a defect that the next check finds again in another row.
+- **Where**: some items, a paragraph, a chapter or the whole video. The person points with words they heard, a heading, or a time in `aula web`. `aula timeline` prints each item with its second. When the words do not give the "where", ask the person.
+- **Which asset**: the latest asset that is wrong, from this table. Each step further back makes more again and loses work that the person did not reject. A step not far enough back patches a defect that the next check finds again in another item.
 
 | The person rejects | Make again | Keep | Cost |
 | --- | --- | --- | --- |
-| Some rows | those rows, with the checks of [Rewrites](../../METHOD.md#rewrites) | the rest | lowest |
+| Some items | those items, with the checks of [Rewrites](../../METHOD.md#rewrites) | the rest | lowest |
 | The look | the video module | the rest | low: the pictures are drawn again |
 | The animation, and keeps the notes | animation | sources, script, storyboard | medium: the picture review of each chapter is most of the time of a video |
 | The pictures | storyboard and animation | sources, script | medium, plus the text review of the new notes |
@@ -44,7 +44,7 @@ Find two answers in the words of the person:
 
 A picture change reaches past its paragraph: the later paragraphs of the chapter start from the picture that it leaves.
 
-"Redo the animation" or "redo the pictures" rejects the storyboard, unless the person says to keep the notes: a bad visual idea is the usual cause of bad pictures. With no specific change ("make it better", "polish it"), the checks of the assets give the rows to fix. "Finish it" or "continue it" is a video with missing assets.
+"Redo the animation" or "redo the pictures" rejects the storyboard, unless the person says to keep the notes: a bad visual idea is the usual cause of bad pictures. With no specific change ("make it better", "polish it"), the checks of the assets give the items to fix. "Finish it" or "continue it" is a video with missing assets.
 
 **Sources**: use the sources that the request gives, or the files of `notes/<video>/`. When the request gives none and `notes/<video>/` has no file, or a change adds content that no source supports, follow [aula-video-research](../aula-video-research/SKILL.md) for that content first, and then continue with no stop.
 
@@ -54,7 +54,7 @@ A picture change reaches past its paragraph: the later paragraphs of the chapter
 
 Delete the rejected asset and the later ones in the "where" before you make them again, and do not read their old version or its preview pictures. An agent that reads the old version makes a small variation of it, and the person asked for a new one. Give the person's words to the agent that makes the new version, so that it does not repeat the defect.
 
-A kept script keeps each spoken word. A new storyboard can split a `say` at a word, or join two `say` rows of one paragraph, to time a move. When a sentence does not fit the new pictures ("on the left", "this gap"), change the layout, not the words (Scripts 7). When no layout fits, give the sentence to the person as an open item.
+A kept script keeps each spoken word. A new storyboard can split a `say` at a word, or join two `say` items of one paragraph, to time a move. When a sentence does not fit the new pictures ("on the left", "this gap"), change the layout, not the words (Scripts 7). When no layout fits, give the sentence to the person as an open item.
 
 ## When a new agent pays off
 

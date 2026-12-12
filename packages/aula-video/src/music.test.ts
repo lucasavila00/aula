@@ -1,5 +1,5 @@
 import { AulaVideo, say } from "@beff/aula-core";
-import type { Rule, SayRow, VideoFacts } from "@beff/aula-core";
+import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula-core";
 import { type Host, loadEngine } from "@beff/aula-core/run";
 import { bedName, pickBed } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
@@ -32,7 +32,7 @@ const keeping = (seen: VideoFacts[][]): Rule => ({
   }),
 });
 
-const video = (id: string, title: SayRow, music: false | { seed: string }, rule?: Rule) =>
+const video = (id: string, title: SayTimelineItem, music: false | { seed: string }, rule?: Rule) =>
   AulaVideo({ id, title, music, chapters: [], ...(rule === undefined ? {} : { theme: { ruleSet: [rule] } }) });
 
 test("the series hook of each rule runs one time with the facts of every video", () => {

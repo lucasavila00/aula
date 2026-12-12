@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`Fonts on screen`,
   metaphor: "a page set in two faces.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const body = m.Text("A serif line from the project fonts", { fontSize: 40 }).shift(m.mul(m.UP, 1.4));
     const styles = m.Text("bold and italic faces", {
       fontSize: 40,

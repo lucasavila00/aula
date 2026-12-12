@@ -48,7 +48,7 @@ export interface Cue {
   sentences: number;
 }
 
-/** A clip of an `embed` row in a drawn chapter: it plays from sample `at` of the chapter (the
+/** A clip of an `embed` item in a drawn chapter: it plays from sample `at` of the chapter (the
  * silence of its wait) for `seconds`. */
 export interface BuiltEmbed {
   /** The file, a path from the workspace root. */
@@ -132,7 +132,7 @@ export interface BuildState {
    * words, with times. */
   texts: CaptionText[][];
   /** The text of each paragraph of each chapter, by index (the title card first, with none): the
-   * written words of its `say` rows (`paragraphText` of markdown.ts). There for every chapter as
+   * written words of its `say` items (`paragraphText` of markdown.ts). There for every chapter as
    * soon as the project is read, as `texts` is. The article of the app shows them (#1283): it
    * waits for this, as the player waits for its timeline. */
   paragraphs: string[][];

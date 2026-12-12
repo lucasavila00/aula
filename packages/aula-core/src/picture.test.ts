@@ -6,7 +6,17 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { fileAsset } from "./asset.ts";
-import { checkChapter, AulaChapter, AulaVideo, m, paragraph, say, show, type Row, type Rule } from "./index.ts";
+import {
+  checkChapter,
+  AulaChapter,
+  AulaVideo,
+  m,
+  paragraph,
+  say,
+  show,
+  type TimelineItem,
+  type Rule,
+} from "./index.ts";
 import { MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, probePicture, type Picture } from "./picture.ts";
 import { type Host, v8Frames } from "./run.ts";
 
@@ -220,14 +230,14 @@ const host: Host = {
 /** What `aula check` says of a one-chapter project whose move makes the picture `given`, as
  * `severity line: message`. */
 function check(given: string): string[] {
-  const rows = (): Row[] => [
+  const timeline = (): TimelineItem[] => [
     paragraph(),
     say`A picture shows.`,
     show`the picture fades in``25%`((s) => {
       s.play(m.FadeIn(m.Image(fileAsset(given))));
     }),
   ];
-  const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "off", rows });
+  const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "off", timeline });
   const project = AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
@@ -248,7 +258,7 @@ function sized(scale: number): string[] {
       },
     }),
   };
-  const rows = (): Row[] => [
+  const timeline = (): TimelineItem[] => [
     paragraph(),
     say`A picture grows.`,
     show`the picture grows``25%`((s) => {
@@ -257,7 +267,13 @@ function sized(scale: number): string[] {
       s.play(logo.animate.scale(scale));
     }),
   ];
-  const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "push-in", rows });
+  const chapter = AulaChapter({
+    id: "pictures",
+    heading: say`Pictures`,
+    metaphor: "a frame",
+    camera: "push-in",
+    timeline,
+  });
   const project = AulaVideo({
     id: "pictures",
     music: false,
@@ -281,25 +297,25 @@ describe("aula check", () => {
 
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", () => {
     const [broken] = check("broken.svg");
-    expect(broken).toMatch(/^error 227: Image: "broken\.svg" does not parse as SVG: /);
+    expect(broken).toMatch(/^error 237: Image: "broken\.svg" does not parse as SVG: /);
     const [empty] = check("empty.svg");
-    expect(empty).toMatch(/^error 227: Image: "empty\.svg" draws nothing: /);
+    expect(empty).toMatch(/^error 237: Image: "empty\.svg" draws nothing: /);
   });
 
   test("a missing file, a file that is not a picture and a file that is too large are errors at the call", () => {
     expect(check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
-        "error 227: m.Image: no file "pictures/missing.png"",
+        "error 237: m.Image: no file "pictures/missing.png"",
       ]
     `);
     expect(check("notes.txt")).toMatchInlineSnapshot(`
       [
-        "error 227: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
+        "error 237: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
       ]
     `);
     expect(check("huge.png")).toMatchInlineSnapshot(`
       [
-        "error 227: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
+        "error 237: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
       ]
     `);
   });

@@ -119,7 +119,7 @@ const chapterProject = (id: string, article?: boolean, slides?: boolean): string
     'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
     "const chapter = AulaChapter({",
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
-    "  rows: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
+    "  timeline: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
     `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${
       article === undefined && slides === undefined
@@ -390,7 +390,7 @@ test(
     // A draft is not in the site.
     expect(videos.map((video) => video.id)).not.toContain("wip");
     expect(existsSync(path.join(out, "wip"))).toBe(false);
-    // The clip of an embed row, and a file of a package's kit (#922).
+    // The clip of an embed item, and a file of a package's kit (#922).
     expect(media).toContain("embed-clip/clips/demo.mp4");
     // The kit is linked from examples/node_modules to kit-logo/logo-kit: its files have their real
     // paths, one time each, in a sorted list (#1072).

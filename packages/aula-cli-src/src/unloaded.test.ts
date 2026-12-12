@@ -151,7 +151,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   );
 });
 
-test("timeline of the whole video prints the chapter that does not load with its error, and no rows", async () => {
+test("timeline of the whole video prints the chapter that does not load with its error, and no items", async () => {
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
@@ -167,7 +167,7 @@ test("timeline of the whole video prints the chapter that does not load with its
     "              error[type-error]: m.Nothing is not a function",
     "                --> packages/aula-cli-src/src/fixtures/unloaded/broken.ts:10:11",
   ]);
-  // With an error, nothing is timed: the rows of the good chapter have no second, and there is no pace.
+  // With an error, nothing is timed: the items of the good chapter have no second, and there is no pace.
   expect(text).toMatch(/^ +\d+ +- paragraph$/m);
   expect(text).not.toContain("Pace:");
   expect(text.endsWith("unloaded: 1 errors, 1 warnings, 0 open moves\n")).toBe(true);
@@ -181,21 +181,21 @@ test("parallel previews of separate chapters on one project succeed while a thir
     heading: say`Alpha`,
     metaphor: "a square",
     camera: "off",
-    rows: () => [paragraph(), say`Alpha draws a square.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+    timeline: () => [paragraph(), say`Alpha draws a square.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
   const beta = AulaChapter({
     id: "beta",
     heading: say`Beta`,
     metaphor: "a circle",
     camera: "off",
-    rows: () => [paragraph(), say`Beta draws a circle.`, show`circle``25%`((s) => s.play(m.FadeIn(m.Circle())))],
+    timeline: () => [paragraph(), say`Beta draws a circle.`, show`circle``25%`((s) => s.play(m.FadeIn(m.Circle())))],
   });
   const broken = AulaChapter({
     id: "editing",
     heading: say`Editing`,
     metaphor: "a draft",
     camera: "off",
-    rows: () => {
+    timeline: () => {
       throw new ReferenceError("halfEditedSymbol is not defined");
     },
   });
@@ -243,12 +243,12 @@ test("when a module-level error in another chapter stops loading the project, th
   const work = workFolder.path;
   await fs.writeFile(
     path.join(work, "good.ts"),
-    `export default { id: "good-chapter", heading: "Good chapter", metaphor: "a box", rows: () => [] };\n`,
+    `export default { id: "good-chapter", heading: "Good chapter", metaphor: "a box", timeline: () => [] };\n`,
   );
   // The load error path reads the id of each chapter module from its source.
   await fs.writeFile(
     path.join(work, "editing.ts"),
-    `throw new ReferenceError("wipSymbol is not defined");\nexport default { id: "cafe-resume", heading: "Café résumé!", metaphor: "a box", rows: () => [] };\n`,
+    `throw new ReferenceError("wipSymbol is not defined");\nexport default { id: "cafe-resume", heading: "Café résumé!", metaphor: "a box", timeline: () => [] };\n`,
   );
   await fs.writeFile(
     path.join(work, "index.ts"),
@@ -269,7 +269,7 @@ test("when a module-level error in another chapter stops loading the project, th
   // Plain Node TypeScript syntax error in another chapter module via `cli.ts`.
   await fs.writeFile(
     path.join(work, "editing.ts"),
-    `const broken = ;\nexport default { id: "cafe-resume", heading: "Café résumé!", metaphor: "a box", rows: () => [] };\n`,
+    `const broken = ;\nexport default { id: "cafe-resume", heading: "Café résumé!", metaphor: "a box", timeline: () => [] };\n`,
   );
   const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
   const ran = spawnSync("node", [cli, "check", work, "good-chapter"], { cwd: work, encoding: "utf8" });
@@ -278,13 +278,13 @@ test("when a module-level error in another chapter stops loading the project, th
   expect(ran.stderr).toContain("--> editing.ts:1");
 });
 
-test("timeline on a chapter with an unpronounceable paragraph prints the error under its row, with no seconds", async () => {
+test("timeline on a chapter with an unpronounceable paragraph prints the error under its item, with no seconds", async () => {
   const silent = AulaChapter({
     id: "silent",
     heading: say`Silent`,
     metaphor: "a box",
     camera: "off",
-    rows: () => [paragraph(), say`...`, show`box``25%`],
+    timeline: () => [paragraph(), say`...`, show`box``25%`],
   });
   const project = AulaVideo({ id: "silent", music: false, title: say`Silent`, theme, chapters: [silent] });
   const out: string[] = [];
@@ -296,10 +296,10 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   });
   expect(await timeline(capabilities, ROOT, project, ["silent"])).toBe(false);
   const lines = out.join("").split("\n");
-  // The three rows are on one line of this file: the error goes to the last of them.
-  const rows = lines.filter((line) => /^ +\d+ +- /.test(line));
-  expect(rows.map((line) => line.replace(/^ +\d+ +- +/, ""))).toEqual(["paragraph", "say  ...", "open box (25%)"]);
-  const open = lines.indexOf(rows[2] ?? "");
+  // The three items are on one line of this file: the error goes to the last of them.
+  const printed = lines.filter((line) => /^ +\d+ +- /.test(line));
+  expect(printed.map((line) => line.replace(/^ +\d+ +- +/, ""))).toEqual(["paragraph", "say  ...", "open box (25%)"]);
+  const open = lines.indexOf(printed[2] ?? "");
   expect(lines[open + 1]).toBe('              error[paragraph-no-spoken]: paragraph "..." has no spoken words');
   expect(lines.at(-2)).toMatch(/^silent: 1 errors, \d+ warnings, 1 open moves$/);
 });

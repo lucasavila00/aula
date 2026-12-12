@@ -31,7 +31,7 @@ test("shuffle gives the same order in each run of a chapter", () => {
         heading: say`Shuffle`,
         metaphor: "a deck",
         camera: "off",
-        rows: () => [
+        timeline: () => [
           paragraph(),
           say`Eight squares change their order.`,
           show`the squares shuffle``1s`((s) => {

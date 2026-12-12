@@ -1,5 +1,5 @@
 // The slide-empty check (#1262): the last frame of a paragraph is its slide, so a paragraph
-// whose last move clears its picture has an empty slide — an error at its last `show` row,
+// whose last move clears its picture has an empty slide — an error at its last `show` item,
 // unless the theme turns the slides off (`page.slides: false`).
 
 import { expect, test } from "vitest";
@@ -15,7 +15,7 @@ function project(theme?: ThemePart) {
     heading: say`A bank`,
     metaphor: "two columns",
     camera: "off",
-    rows: () => {
+    timeline: () => {
       const dot = m.Dot(m.ORIGIN, { radius: 0.4 });
       return [
         paragraph(),
@@ -45,7 +45,7 @@ test("a paragraph that clears its picture in its last move is slide-empty, at th
   const found = run.diagnostics.filter((d) => d.code === "slide-empty");
   expect(found).toHaveLength(1);
   expect(found[0]?.severity).toBe("error");
-  // At the last `show` row of the paragraph: the fade-out move's line.
+  // At the last `show` item of the paragraph: the fade-out move's line.
   expect(found[0]?.location?.line).toBeGreaterThan(0);
 });
 

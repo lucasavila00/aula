@@ -135,7 +135,7 @@ describe("buildHost", () => {
       heading: say`Many`,
       metaphor: "a list",
       camera: "off",
-      rows: () => [paragraph(), say`One goes.`, paragraph(), say`Two goes.`, paragraph(), say`Three goes.`],
+      timeline: () => [paragraph(), say`One goes.`, paragraph(), say`Two goes.`, paragraph(), say`Three goes.`],
     });
     const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
     const narrator = new MessageChannel();
@@ -194,7 +194,7 @@ describe("buildHost", () => {
       heading: say`Dots`,
       metaphor: "dots",
       camera: "off",
-      rows: () => [
+      timeline: () => [
         paragraph(),
         say`A dot appears.`,
         show`a dot fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 })))),
@@ -249,7 +249,7 @@ describe("buildHost", () => {
       heading: say`Dots`,
       metaphor: "dots",
       camera: "off",
-      rows: () => [paragraph(), say`A dot appears.`, paragraph(), say`It stays.`],
+      timeline: () => [paragraph(), say`A dot appears.`, paragraph(), say`It stays.`],
     });
     const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
     const sent: import("../render/protocol.ts").SlideChapterBytes[] = [];

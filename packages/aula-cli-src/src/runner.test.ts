@@ -25,7 +25,7 @@ test("an Error from kit code is reported at the chapter line", async () => {
   await expect(rendered[3]).toMatchFileSnapshot("fixtures/errors/kit-error.diagnostic.txt");
 });
 
-test("an engine rule names the line of its row", async () => {
+test("an engine rule names the line of its item", async () => {
   await expect(rendered[4]).toMatchFileSnapshot("fixtures/errors/empty-paragraph.diagnostic.txt");
 });
 
@@ -33,8 +33,8 @@ test("LaTeX that does not parse names the part at the chapter line", async () =>
   await expect(rendered[5]).toMatchFileSnapshot("fixtures/errors/bad-latex.diagnostic.txt");
 });
 
-test("a row made while a move runs names its line", async () => {
-  await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/row-in-move.diagnostic.txt");
+test("an item made while a move runs names its line", async () => {
+  await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/item-in-move.diagnostic.txt");
 });
 
 test("a show before the first say of its paragraph names its line", async () => {

@@ -275,7 +275,7 @@ export function raw(m: Mobject): RawMobject {
   if (m[RUN] !== run) {
     fault(
       `${m.name}: this object was made by a run of a chapter that ended, and the engine freed it`,
-      "make the objects of a chapter in its rows function, not in a module or in an earlier chapter",
+      "make the objects of a chapter in its timeline function, not in a module or in an earlier chapter",
     );
   }
   return m[RAW];
@@ -3126,7 +3126,7 @@ export interface ImageOptions {
  * imported file: `import shot from "./pictures/shot.png"`, then `m.Image(shot)`. PNG, JPEG and
  * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
  * high, as wide as the file's ratio gives. `aula check` reports a file that is not a picture or
- * that is too large at the line of this call. Make it in a move, in the rows or in a card (the
+ * that is too large at the line of this call. Make it in a move, in the timeline or in a card (the
  * title card too). A picture has no stroke. */
 export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const used = new Error("m.Image");
@@ -3134,7 +3134,7 @@ export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   if (placing === undefined) {
     fault(
       `m.Image(${JSON.stringify(isAsset(file) ? file.file : file)}): called outside a chapter`,
-      "make the picture in the rows, in a move or in a card, which run in a chapter",
+      "make the picture in the timeline, in a move or in a card, which run in a chapter",
     );
   }
   const found = placing.asset(file, used, "m.Image");
@@ -3674,7 +3674,7 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
 
 // --- chapters --------------------------------------------------------------------------
 
-const ROW = Symbol("aula.row");
+const ITEM = Symbol("aula.item");
 
 export type { Notes } from "./rules.ts";
 
@@ -3687,11 +3687,11 @@ export interface StackFrame {
   col: number;
 }
 
-/** A call that needs a place (a row, `AulaChapter`, `AulaVideo`): an Error made at the
+/** A call that needs a place (a timeline item, `AulaChapter`, `AulaVideo`): an Error made at the
  * call. The host reads its frames when the chapter runs (`ChapterSlot.frames`). */
 type Call = Error;
 
-type RowData =
+type TimelineItemData =
   | {
       readonly kind: "paragraph";
       readonly call: Call;
@@ -3713,22 +3713,22 @@ type RowData =
       readonly note: string;
       readonly move: ((s: Scene) => void) | undefined;
       /** The timing text after the note: a share of its `say` (`25%`) or seconds (`3s`). The
-       * engine reads it, and stops at the row when it is not a timing or when there is none. */
+       * engine reads it, and stops at the item when it is not a timing or when there is none. */
       readonly timing: string | undefined;
     };
 
-/** One row of a chapter: `paragraph(…)`, ``say`text` `` or ``show`note``25%`(move)``. */
-export interface Row {
-  readonly [ROW]: RowData;
+/** One item of a chapter timeline: `paragraph(…)`, ``say`text` `` or ``show`note``25%`(move)``. */
+export interface TimelineItem {
+  readonly [ITEM]: TimelineItemData;
 }
 
 /** ``show`note``25%` ``: an open move (no animation yet). Called with its move function, it
  * returns the move: ``show`note``25%`((s) => { … })``. */
-export interface OpenMove extends Row {
-  (move: (s: Scene) => void): Row;
+export interface OpenMove extends TimelineItem {
+  (move: (s: Scene) => void): TimelineItem;
 }
 
-/** ``show`note` ``: not a row yet. It takes the timing of the move, a second template right
+/** ``show`note` ``: not an item yet. It takes the timing of the move, a second template right
  * after the note: ``show`note``25%` `` (a share of its `say`) or ``show`note``3s` `` (seconds). */
 export interface Untimed {
   (timing: TemplateStringsArray): OpenMove;
@@ -3754,15 +3754,15 @@ export interface AulaChapterFields {
   id: string;
   /** The `##` heading, spoken first: a ``say`…` ``, like each text that the narrator speaks. The
    * cards show the written text, and the narrator speaks the reading of each `pronounce`. */
-  heading: SayRow;
+  heading: SayTimelineItem;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
   /** How the camera moves the picture while the chapter plays. Each chapter chooses one: `"off"` is a
    * choice too. Refer to [Camera modes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#camera-modes). */
   camera: CameraMode;
-  /** Makes the objects of the chapter and returns its rows in time order. aula calls it for
-   * each run, and it must return the same rows each time. */
-  rows: () => Row[];
+  /** Makes the objects of the chapter and returns its items in time order. aula calls it for
+   * each run, and it must return the same items each time. */
+  timeline: () => TimelineItem[];
 }
 
 /** What `AulaChapter` returns: a plain object with the tag `"AulaChapter"`. */
@@ -3780,11 +3780,19 @@ export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">
   readonly call: Error;
 }
 
-/** `export default AulaChapter({ heading, metaphor, camera, rows: () => [ … ] })`: one chapter.
+/** The fields that a chapter has. */
+const CHAPTER_KEYS: readonly (keyof AulaChapterFields)[] = ["id", "heading", "metaphor", "camera", "timeline"];
+
+/** `export default AulaChapter({ heading, metaphor, camera, timeline: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function AulaChapter(fields: AulaChapterFields): AulaChapter {
   const call = new Error("AulaChapter");
   checkId("AulaChapter", fields.id, call);
+  for (const key of Object.keys(fields)) {
+    if (!(CHAPTER_KEYS as readonly string[]).includes(key)) {
+      fault(`AulaChapter: a chapter has no field ${key}`, `give only ${CHAPTER_KEYS.join(", ")}`);
+    }
+  }
   if (fields.id === TITLE_ID) {
     throw new AulaError(
       {
@@ -3842,7 +3850,7 @@ export function spokenField(
       call,
     );
   }
-  const data = value[ROW];
+  const data = value[ITEM];
   const parts = data.kind === "say" ? data.parts : [];
   return { text: parts.map((p) => p.text).join(""), parts, call: data.call };
 }
@@ -3882,15 +3890,15 @@ export function checkUnique(
   call: Error,
 ): void {
   const seen = new Map<string, string>();
-  for (const item of items) {
-    if (item === undefined) continue;
-    const first = seen.get(item.id);
+  for (const entry of items) {
+    if (entry === undefined) continue;
+    const first = seen.get(entry.id);
     if (first !== undefined) {
       throw new AulaError(
         {
           severity: "error",
           code: "id-duplicate",
-          message: `${name}: two ${field} have the id ${JSON.stringify(item.id)}: ${JSON.stringify(first)} and ${JSON.stringify(item.title)}`,
+          message: `${name}: two ${field} have the id ${JSON.stringify(entry.id)}: ${JSON.stringify(first)} and ${JSON.stringify(entry.title)}`,
           hint: "give each one its own id",
           stack: [],
           related: [],
@@ -3898,11 +3906,11 @@ export function checkUnique(
         call,
       );
     }
-    seen.set(item.id, item.title);
+    seen.set(entry.id, entry.title);
   }
 }
 
-/** True while a move runs: a row made then is an error. */
+/** True while a move runs: an item made then is an error. */
 let moving = false;
 
 /** A move (or the card) runs until the scope ends (`using`). At its end, also after an error, no
@@ -3917,17 +3925,17 @@ function inMove(): Disposable {
   };
 }
 
-function row(name: string, data: (call: Call) => RowData): Row {
+function item(name: string, data: (call: Call) => TimelineItemData): TimelineItem {
   if (moving) {
     fault(
       `${name}: called while a move runs`,
-      "rows are the items of the list that rows returns; a move only changes the picture",
+      "items are the entries of the list that timeline returns; a move only changes the picture",
     );
   }
-  return { [ROW]: data(new Error(name)) };
+  return { [ITEM]: data(new Error(name)) };
 }
 
-/** The options of a paragraph row. */
+/** The options of a paragraph item. */
 export interface ParagraphOptions {
   /** The seconds that each move of the paragraph starts before the first word of its `say` (a
    * J-cut): 0 or more. A move never starts before the end of the move before it, or before
@@ -3941,15 +3949,15 @@ export interface ParagraphOptions {
  * under the paragraph, and that the rules of the theme read (`theme.ruleSet`, the `paragraph`
  * hook). `options.lead` starts each move of the paragraph a little before its words; a framework
  * sets it (`@beff/aula-method` gives 0.1 s). */
-export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): Row {
+export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): TimelineItem {
   const lead = options.lead ?? 0;
-  return row("paragraph", (call) => ({ kind: "paragraph", call, notes, lead }));
+  return item("paragraph", (call) => ({ kind: "paragraph", call, notes, lead }));
 }
 
 const PRONOUNCE = Symbol("aula.pronounce");
 
 /** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say`
- * row, or a `say` that is the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
+ * item, or a `say` that is the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
 export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
@@ -3962,7 +3970,7 @@ export interface Pronounce {
  * that reads phonemes (`{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`). A provider
  * says its phonemes, else the `say`, else the word as written. The written part is one word, and
  * its word time covers all of the reading. Use it only for a word whose reading changes with the
- * context. It goes in a `say`: a row, the `title` of `AulaVideo` or the `heading` of
+ * context. It goes in a `say`: a `say` item, the `title` of `AulaVideo` or the `heading` of
  * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when a
  * phoneme is not in Kokoro's token table. */
 export function pronounce(written: string, reading: Reading): Pronounce {
@@ -3978,7 +3986,7 @@ function isPronounce(v: unknown): v is Pronounce {
   return typeof v === "object" && v !== null && PRONOUNCE in v;
 }
 
-/** The parts of a row tag's text: each piece of the template, and the written word and the
+/** The parts of an item tag's text: each piece of the template, and the written word and the
  * reading of each `pronounce` between them. Every other `${…}` is an error. */
 function tagParts(name: string, strings: TemplateStringsArray, values: readonly unknown[]): SayPart[] {
   if (strings.length !== values.length + 1) {
@@ -3990,7 +3998,7 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
       fault(`${name}: the text has an invalid escape`, "escape only a backtick, a backslash and ${ with a backslash");
     }
     if (/[\r\n]/.test(text)) {
-      fault(`${name}: write the text on one line`, "a row's text stays on the line of its call");
+      fault(`${name}: write the text on one line`, "an item's text stays on the line of its call");
     }
     if (text !== "") parts.push({ text });
     if (i === values.length) return;
@@ -4007,9 +4015,9 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
   return parts;
 }
 
-/** The text of a row tag (`name` is the tag), as written: one template with no invalid escape
+/** The text of an item tag (`name` is the tag), as written: one template with no invalid escape
  * and no line break. A `${…}` can only be the value of `pronounce`, and its written word is in
- * the text. Throws a AulaError at the row. A kit's own row tag calls it with the values of its
+ * the text. Throws a AulaError at the item. A kit's own item tag calls it with the values of its
  * template. */
 export function tagText(name: string, strings: TemplateStringsArray, ...values: readonly unknown[]): string {
   return tagParts(name, strings, values)
@@ -4019,14 +4027,14 @@ export function tagText(name: string, strings: TemplateStringsArray, ...values: 
 
 const SAY = Symbol("aula.say");
 
-/** What ``say`…` `` returns: a row of the narration, or the `title` of `AulaVideo` or the
+/** What ``say`…` `` returns: an item of the narration, or the `title` of `AulaVideo` or the
  * `heading` of `AulaChapter`. */
-export interface SayRow extends Row {
+export interface SayTimelineItem extends TimelineItem {
   readonly [SAY]: true;
 }
 
 /** True for a value that `say` made. */
-function isSay(v: unknown): v is SayRow {
+function isSay(v: unknown): v is SayTimelineItem {
   return typeof v === "object" && v !== null && SAY in v;
 }
 
@@ -4034,10 +4042,10 @@ function isSay(v: unknown): v is SayRow {
  * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``.
  * The written text is on the screen where aula shows the text (the cards, for a title or a
  * heading), in the word times and in `aula timeline`, and the narrator speaks the reading. A
- * `say` is a row, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
-export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayRow {
+ * `say` is an item, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
+export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayTimelineItem {
   const parts = tagParts("say", strings, words);
-  return { ...row("say", (call) => ({ kind: "say", call, parts })), [SAY]: true };
+  return { ...item("say", (call) => ({ kind: "say", call, parts })), [SAY]: true };
 }
 
 /** ``show`note``timing` ``: a move. The note says what changes on screen. The timing, a
@@ -4050,22 +4058,22 @@ export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[
  * ends, or the narration waits until the move ends. */
 export function show(strings: TemplateStringsArray): Untimed {
   const note = tagText("show", strings);
-  const { call } = row("show", (c) => ({ kind: "show", call: c, note, move: undefined, timing: undefined }))[ROW];
-  /** The row with `timing`: none when the second template is missing (the engine stops there). */
+  const { call } = item("show", (c) => ({ kind: "show", call: c, note, move: undefined, timing: undefined }))[ITEM];
+  /** The item with `timing`: none when the second template is missing (the engine stops there). */
   const timed = (timing: string | undefined): OpenMove => {
-    const close = (move: (s: Scene) => void): Row => {
+    const close = (move: (s: Scene) => void): TimelineItem => {
       if (typeof move !== "function")
         fault("show: give the move function after the timing", "show`note``25%`((s) => { … })");
-      return { [ROW]: { kind: "show", call, note, move, timing } };
+      return { [ITEM]: { kind: "show", call, note, move, timing } };
     };
-    return Object.assign(close, { [ROW]: { kind: "show", call, note, move: undefined, timing } as const });
+    return Object.assign(close, { [ITEM]: { kind: "show", call, note, move: undefined, timing } as const });
   };
   function untimed(timing: TemplateStringsArray): OpenMove;
-  function untimed(timing: TemplateStringsArray | ((s: Scene) => void)): OpenMove | Row {
+  function untimed(timing: TemplateStringsArray | ((s: Scene) => void)): OpenMove | TimelineItem {
     return typeof timing === "function" ? timed(undefined)(timing) : timed(timingText(timing));
   }
-  // `show`note`` in the rows, with no timing: the engine stops at its row.
-  return Object.assign(untimed, { [ROW]: { kind: "show", call, note, move: undefined, timing: undefined } as const });
+  // `show`note`` in the timeline, with no timing: the engine stops at its item.
+  return Object.assign(untimed, { [ITEM]: { kind: "show", call, note, move: undefined, timing: undefined } as const });
 }
 
 /** The text of a timing template, as written: a `${…}` stays in it, so the engine names it. */
@@ -4080,7 +4088,7 @@ export interface EmbedOptions {
   readonly image?: Asset;
 }
 
-/** ``embed`note`(file)``: a prepared clip that plays between two `say` rows, while the narration
+/** ``embed`note`(file)``: a prepared clip that plays between two `say` items, while the narration
  * is silent. The note says what the clip shows. `file` is an imported file (`import demo from
  * "./clips/demo.mp4"`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills
  * the picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
@@ -4089,7 +4097,7 @@ export interface EmbedOptions {
  * no move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the
  * line of the `embed` for a file that is too big (50 MB), with a format that aula does not play or
  * a header with no length. */
-export function embed(strings: TemplateStringsArray): (file: Asset, options?: EmbedOptions) => Row {
+export function embed(strings: TemplateStringsArray): (file: Asset, options?: EmbedOptions) => TimelineItem {
   const note = tagText("embed", strings);
   const usage =
     'import tone from "./samples/tone.wav"; import shot from "./samples/tone.png"; embed`note`(tone, { image: shot })';
@@ -4110,7 +4118,7 @@ export function embed(strings: TemplateStringsArray): (file: Asset, options?: Em
       const { message, hint } = notAsset("embed image", image);
       fault(message, hint);
     }
-    return row("embed", (call) => ({ kind: "embed", call, note, path: file, image }));
+    return item("embed", (call) => ({ kind: "embed", call, note, path: file, image }));
   };
 }
 
@@ -4444,11 +4452,11 @@ function placed(slot: ChapterSlot): Disposable {
   };
 }
 
-/** The rows of a chapter: a new call of its `rows`, with the seed of `shuffle` at its start. */
-function rowsOf(chapter: AulaChapter, slot: ChapterSlot): RowData[] {
+/** The items of a chapter timeline: a new call of its `timeline`, with the seed of `shuffle` at its start. */
+function timelineOf(chapter: AulaChapter, slot: ChapterSlot): TimelineItemData[] {
   freshSeed();
   using chapterSlot = placed(slot);
-  return chapter.rows().map((r) => r[ROW]);
+  return chapter.timeline().map((r) => r[ITEM]);
 }
 
 /** The notes in the engine's form: each key with its values, in the record's order. */
@@ -4456,11 +4464,11 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
   return Object.entries(notes).map(([key, v]) => ({ key, values: typeof v === "string" ? [v] : [...v] }));
 }
 
-/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
+/** Gives the items to the engine in order; with a scene, it runs each move after its `show`. */
 function write(
   handle: RawChapter,
   chapter: AulaChapter,
-  rows: readonly RowData[],
+  items: readonly TimelineItemData[],
   slot: ChapterSlot,
   scene?: Scene,
   card?: () => void,
@@ -4480,7 +4488,7 @@ function write(
   );
   card?.();
   let paragraphs = 0;
-  for (const r of rows) {
+  for (const r of items) {
     const at = placeIn(r.call, slot);
     if (r.kind === "paragraph") {
       if (paragraphs > 0) paragraphEnd?.(paragraphs - 1);
@@ -4512,10 +4520,14 @@ function chapterFacts(text: RawChapterText, slot: ChapterSlot, exists: (path: st
   return { ...text, number: slot.number, count: slot.count, exists };
 }
 
-/** The facts of paragraph `index` of `text`, with the notes of its row. */
-function paragraphFacts(rows: readonly RowData[], text: RawChapterText, index: number): ParagraphFacts | undefined {
+/** The facts of paragraph `index` of `text`, with the notes of its item. */
+function paragraphFacts(
+  items: readonly TimelineItemData[],
+  text: RawChapterText,
+  index: number,
+): ParagraphFacts | undefined {
   const p = text.paragraphs[index];
-  const r = rows.filter((each) => each.kind === "paragraph")[index];
+  const r = items.filter((each) => each.kind === "paragraph")[index];
   if (p === undefined || r?.kind !== "paragraph") return undefined;
   return { ...p, index, notes: r.notes };
 }
@@ -4558,40 +4570,43 @@ function playCard(
   return scene;
 }
 
-/** The text of `rows`: a text-only engine chapter, finished. */
+/** The text of `items`: a text-only engine chapter, finished. */
 function textOf(
   chapter: AulaChapter,
-  rows: readonly RowData[],
+  items: readonly TimelineItemData[],
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
   const handle = ofRun(engine.Chapter.textPass(slot.number, slot.count + 1));
-  const files = write(handle, chapter, rows, slot);
+  const files = write(handle, chapter, items, slot);
   handle.finish();
   return { text: handle.text(), problems: [...files, ...handle.problems()] };
 }
 
-/** Reads a chapter: calls `rows` and no move. It gives the text and the text problems; the
- * rules of the theme run only in `checkRows` and `drawRows`. A chapter error is thrown (a AulaError, a WIT
+/** Reads a chapter: calls `timeline` and no move. It gives the text and the text problems; the
+ * rules of the theme run only in `checkTimeline` and `drawTimeline`. A chapter error is thrown (a AulaError, a WIT
  * `result` error or the JS error). */
-export function readRows(chapter: AulaChapter, slot: ChapterSlot): { text: RawChapterText; diagnostics: Diagnostic[] } {
-  const rows = rowsOf(chapter, slot);
-  const { text, problems } = textOf(chapter, rows, slot);
+export function readTimeline(
+  chapter: AulaChapter,
+  slot: ChapterSlot,
+): { text: RawChapterText; diagnostics: Diagnostic[] } {
+  const items = timelineOf(chapter, slot);
+  const { text, problems } = textOf(chapter, items, slot);
   return { text, diagnostics: problems };
 }
 
-/** Checks a chapter (`aula check`): calls `rows`, then each move in list order, with no clock
+/** Checks a chapter (`aula check`): calls `timeline`, then each move in list order, with no clock
  * and no narration. Each animation jumps to its end, and the rules of the theme
  * (`theme.ruleSet`) see the stage after it, each paragraph after its last move (with `exists`,
  * `Host.exists`) and the chapter at its end. A chapter error is thrown (a AulaError, a WIT
  * `result` error or the JS error). */
-export function checkRows(
+export function checkTimeline(
   chapter: AulaChapter,
   theme: Theme,
   slot: ChapterSlot,
   exists: (path: string) => boolean,
 ): { diagnostics: Diagnostic[] } {
-  const rows = rowsOf(chapter, slot);
-  const { text } = textOf(chapter, rows, slot);
+  const items = timelineOf(chapter, slot);
+  const { text } = textOf(chapter, items, slot);
   const handle = ofRun(engine.Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
   const rules = new OrderRules(theme.ruleSet, handle, text.place);
   const scene = new Scene(handle, slot, undefined, rules);
@@ -4601,14 +4616,14 @@ export function checkRows(
   const files = write(
     handle,
     chapter,
-    rows,
+    items,
     slot,
     scene,
     () => {
       cardScene = playCard(handle, slot, placeIn(chapter.call, slot), heading, rules);
     },
     (index) => {
-      const p = paragraphFacts(rows, text, index);
+      const p = paragraphFacts(items, text, index);
       if (p !== undefined) rules.paragraph(p, facts);
     },
   );
@@ -4673,7 +4688,7 @@ export interface ChapterRun {
   /** Each clip of an `embed` that plays, in order: its file, and the audio sample where it
    * starts on the clock of the picture, in its wait (so inside the audio with the waits). */
   embeds: PlayedEmbed[];
-  /** The frame where each move (each `show` and `open`) starts, in row order, from the chapter
+  /** The frame where each move (each `show` and `open`) starts, in timeline order, from the chapter
    * start: the first word of its `say`, less the lead of its paragraph, or later when the
    * move before it or the card ends later. */
   moves: number[];
@@ -4720,13 +4735,13 @@ function finished(
   };
 }
 
-/** Draws a chapter on the narration clock: calls `rows`, then each move once, in list order,
+/** Draws a chapter on the narration clock: calls `timeline`, then each move once, in list order,
  * from the first word of its `say` to its end (or for its own length), with its parts sharing
  * that time. An open move holds the picture. When a move is longer than its `say`, the
  * narration waits. A chapter error is thrown (a AulaError, a WIT `result` error or the JS
  * error). */
-export function drawRows(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
-  const rows = rowsOf(chapter, slot);
+export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
+  const items = timelineOf(chapter, slot);
   const handle = ofRun(
     engine.Chapter.render(
       drawing.narration,
@@ -4740,7 +4755,7 @@ export function drawRows(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, 
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
-  const files = write(handle, chapter, rows, slot, scene, () => {
+  const files = write(handle, chapter, items, slot, scene, () => {
     playCard(handle, slot, placeIn(chapter.call, slot), heading);
   });
   return finished(

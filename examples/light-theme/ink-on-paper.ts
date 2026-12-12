@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`Ink on paper`,
   metaphor: "dark ink on a light page.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const word = m.Text("Ink", { fontSize: 72 }).shift([0, 1.5]);
     const formula = m.MathTex("a^2 + b^2 = c^2");
     const square = m.Square({ sideLength: 1.2 }).shift([-3, -1.8]);

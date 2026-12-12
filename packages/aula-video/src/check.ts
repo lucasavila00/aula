@@ -292,7 +292,7 @@ export async function checkTimed<T>(
     timing = settled(time(cues));
     for (const index of targets) {
       await pause();
-      // The check runs the rows again: its diagnostics take the place of the read's.
+      // The check runs the timeline again: its diagnostics take the place of the read's.
       const run = checkChapter(project, index, { host });
       const text = all[index - 1];
       own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : (textRules.get(index) ?? []))]);

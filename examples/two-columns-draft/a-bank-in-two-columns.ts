@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`A bank in two columns`,
   metaphor: "the bank as a two-column balance sheet.",
   camera: "drift",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A bank owns loans. On the other side,`,
     show`the loans block rises on the left, matched by gold equity on the right``25%`,

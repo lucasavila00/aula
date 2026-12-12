@@ -4,7 +4,7 @@
 import { renderDiagnostic, type Location, type Pace, type PaceStretch } from "@beff/aula-core/text";
 import { asErrors, type Diagnostic } from "./diagnostics.ts";
 import { noteLine, notesLine, type WordNote } from "./notes.ts";
-import type { ChapterTimeline, ChapterRow, VideoTimeline } from "./video-timeline.ts";
+import type { ChapterTimeline, ChapterItem, VideoTimeline } from "./video-timeline.ts";
 
 /** Storyboard header: `# <title>`, then the project's storyboard. */
 function storyboardHeader(title: string, storyboard: string): string {
@@ -12,19 +12,20 @@ function storyboardHeader(title: string, storyboard: string): string {
   return body === "" ? `# ${title}\n` : `# ${title}\n\n${body}\n`;
 }
 
-/** The second column of a row: `  12.5s`, or `      -` when the chapter is not timed. */
+/** The second column of an item: `  12.5s`, or `      -` when the chapter is not timed. */
 const secondsText = (seconds: number | null): string =>
   seconds === null ? "      -" : `${seconds.toFixed(1).padStart(6)}s`;
 
-/** The lines of one row: its line, its second, its kind and its text, and the notes of a
+/** The lines of one item: its line, its second, its kind and its text, and the notes of a
  * paragraph. */
-function rowLines(row: ChapterRow): string[] {
-  const head = `${String(row.line).padStart(5)} ${secondsText(row.seconds)}`;
-  if (row.kind === "paragraph")
-    return [`${head} paragraph`, ...(row.notes ?? []).map(([key, values]) => `        ${key}: ${values.join(", ")}`)];
-  if (row.kind === "say") return [`${head}   say  ${row.text}`];
-  if (row.kind === "embed") return [`${head}   embed ${row.text} (${row.clip?.path ?? ""}, ${row.clip?.length ?? ""})`];
-  return [`${head}   ${row.kind} ${row.text} (${row.timing ?? ""})`];
+function itemLines(item: ChapterItem): string[] {
+  const head = `${String(item.line).padStart(5)} ${secondsText(item.seconds)}`;
+  if (item.kind === "paragraph")
+    return [`${head} paragraph`, ...(item.notes ?? []).map(([key, values]) => `        ${key}: ${values.join(", ")}`)];
+  if (item.kind === "say") return [`${head}   say  ${item.text}`];
+  if (item.kind === "embed")
+    return [`${head}   embed ${item.text} (${item.clip?.path ?? ""}, ${item.clip?.length ?? ""})`];
+  return [`${head}   ${item.kind} ${item.text} (${item.timing ?? ""})`];
 }
 
 /** The chapter line: the heading, its length when it is timed, and its file. */
@@ -33,28 +34,28 @@ function chapterLine(chapter: ChapterTimeline): string {
   return `${chapter.heading}${length}  ${chapter.file}`;
 }
 
-/** The indent of a finding or a note under its row: the column of the text of the rows. */
+/** The indent of a finding or a note under its item: the column of the text of the items. */
 const UNDER = " ".repeat(14);
 
-/** The lines of a finding with no source block: the row or the chapter above it is the source.
- * Under a row (`row`: its line), the `-->` line is there only when the line of the finding is
- * not the line of the row. */
-function findingLines(d: Diagnostic, row?: number): string[] {
+/** The lines of a finding with no source block: the item or the chapter above it is the source.
+ * Under an item (`itemLine`: its line), the `-->` line is there only when the line of the finding is
+ * not the line of the item. */
+function findingLines(d: Diagnostic, itemLine?: number): string[] {
   const { source: _, location, ...rest } = d;
-  const shown = location === undefined || location.line === row ? rest : { ...rest, location };
+  const shown = location === undefined || location.line === itemLine ? rest : { ...rest, location };
   return renderDiagnostic(shown).trimEnd().split("\n");
 }
 
-/** The findings and the notes under a row (`row`: its line), a chapter or the video. */
-function under(findings: readonly Diagnostic[], notes: readonly WordNote[], row?: number): string[] {
-  return [...findings.flatMap((d) => findingLines(d, row)), ...notes.map(noteLine)].map((line) => UNDER + line);
+/** The findings and the notes under an item (`itemLine`: its line), a chapter or the video. */
+function under(findings: readonly Diagnostic[], notes: readonly WordNote[], itemLine?: number): string[] {
+  return [...findings.flatMap((d) => findingLines(d, itemLine)), ...notes.map(noteLine)].map((line) => UNDER + line);
 }
 
-/** True when a chapter loaded: a chapter that did not load has no file and no rows. */
-const loaded = (chapter: ChapterTimeline): boolean => chapter.file !== "" || chapter.rows.length > 0;
+/** True when a chapter loaded: a chapter that did not load has no file and no items. */
+const loaded = (chapter: ChapterTimeline): boolean => chapter.file !== "" || chapter.items.length > 0;
 
 /** The view of one chapter: `## name`, metaphor, camera mode, the chapter line, the findings and
- * notes of the chapter, and each row with its findings and notes under it. A chapter that did not
+ * notes of the chapter, and each item with its findings and notes under it. A chapter that did not
  * load has only its `##` line and its findings. */
 function formatChapter(chapter: ChapterTimeline): string {
   const lines = loaded(chapter)
@@ -64,7 +65,7 @@ function formatChapter(chapter: ChapterTimeline): string {
         `Camera: ${chapter.camera}`,
         chapterLine(chapter),
         ...under(chapter.findings, chapter.notes),
-        ...chapter.rows.flatMap((row) => [...rowLines(row), ...under(row.findings, row.unclear, row.line)]),
+        ...chapter.items.flatMap((item) => [...itemLines(item), ...under(item.findings, item.unclear, item.line)]),
       ]
     : [`## ${chapter.name}`, ...under(chapter.findings, chapter.notes)];
   return `${lines.join("\n")}\n`;
@@ -74,7 +75,7 @@ function formatChapter(chapter: ChapterTimeline): string {
 const hasPace = (chapter: ChapterTimeline): boolean => chapter.seconds !== null && chapter.line === undefined;
 
 /** `aula timeline`: the storyboard header with the findings and notes of the video, then each
- * chapter with its rows, the findings under them, and its pace; then the pace of the video (of the
+ * chapter with its items, the findings under them, and its pace; then the pace of the video (of the
  * chapters that it prints), the line that counts the notes, and the count line of `aula check`.
  * With no timing (an error stopped it) or with only one paragraph, there is no pace. */
 export function formatTimeline(model: VideoTimeline): string {
@@ -100,14 +101,14 @@ export function timelineJson(model: VideoTimeline): string {
 }
 
 /** The findings of the model as one list, in the order of the timeline: the video's, then for
- * each chapter its own and those of its rows. */
+ * each chapter its own and those of its items. */
 export function findingsOf(model: VideoTimeline): Diagnostic[] {
-  return [...model.findings, ...model.chapters.flatMap((c) => [...c.findings, ...c.rows.flatMap((r) => r.findings)])];
+  return [...model.findings, ...model.chapters.flatMap((c) => [...c.findings, ...c.items.flatMap((r) => r.findings)])];
 }
 
 /** The model with each warning as an error (#1409), for `aula check` when the video's resolved
  * `warningsAreErrors` is true: every finding of the model (the video's, each chapter's and each
- * row's, from the order pass and from the timed runs alike, rules and `s.warn` alike) becomes an
+ * item's, from the order pass and from the timed runs alike, rules and `s.warn` alike) becomes an
  * error, the counts move with them (the warnings of the other chapters too), and the notes are
  * unchanged. `timeline` does not take this form, so only `check` changes: its text, its JSON and
  * its exit code. Applied after every pass has run, so no pass is cut short by a warning. */
@@ -121,14 +122,14 @@ export function warningsAsErrors(model: VideoTimeline): VideoTimeline {
     chapters: model.chapters.map((chapter) => ({
       ...chapter,
       findings: asErrors(chapter.findings),
-      rows: chapter.rows.map((row) => ({ ...row, findings: asErrors(row.findings) })),
+      items: chapter.items.map((item) => ({ ...item, findings: asErrors(item.findings) })),
     })),
   };
 }
 
 /** The notes of the model as one list, in the order of the timeline. */
 export function notesOf(model: VideoTimeline): WordNote[] {
-  return [...model.notes, ...model.chapters.flatMap((c) => [...c.notes, ...c.rows.flatMap((r) => r.unclear)])];
+  return [...model.notes, ...model.chapters.flatMap((c) => [...c.notes, ...c.items.flatMap((r) => r.unclear)])];
 }
 
 /** The last line of `check`, `timeline` and `preview`: the counts of the video. */
@@ -142,7 +143,7 @@ export function othersLine(model: Pick<VideoTimeline, "others">): string | undef
   return errors + warnings > 0 ? `other chapters: ${String(errors)} errors, ${String(warnings)} warnings` : undefined;
 }
 
-/** A row of a pace: `file:line`, or nothing. */
+/** A place of a pace: `file:line`, or nothing. */
 function placeText(place: Location | undefined): string {
   return place === undefined ? "" : `  ${place.file}:${String(place.line)}`;
 }

@@ -152,7 +152,7 @@ export default AulaChapter({
   metaphor:
     "the chain again, with a red reject mark on one tray; that tray and each tray after it empty and refill, while the earlier trays stay full.",
   camera: "breathe",
-  rows: () => {
+  timeline: () => {
     const c1 = chain();
     const mark1 = redMark();
     const ticks = [
@@ -267,10 +267,10 @@ export default AulaChapter({
         s.play(m.LaggedStart(plugs2.animate.shift([-0.85, 0]), plugs2b.animate.shift([-0.85, 0]), { lagRatio: 0.3 }));
       }),
 
-      paragraph`wrong rows remake only those rows with the checks for a small change, at the lowest cost.`({
+      paragraph`wrong items remake only those items with the checks for a small change, at the lowest cost.`({
         sources: ["packages/aula-method/METHOD.md"],
       }),
-      say`Wrong rows cost the least of all. Only those rows get made again.`,
+      say`Wrong items cost the least of all. Only those items get made again.`,
       show`one teal tile leaves its tray and a fresh tile drops into its slot``40%`((s) => {
         s.play(
           ...c2.trays.map((t) => m.FadeOut(t)),

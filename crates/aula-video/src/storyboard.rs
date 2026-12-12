@@ -7,12 +7,12 @@ use aula_engine::chapter::FPS;
 use aula_engine::narration::{frame_at, sample_at};
 use aula_engine::{ChapterText, Narration, Place};
 
-/// The kind of a row of the timeline.
+/// The kind of an item of the timeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RowKind {
+pub enum ItemKind {
     /// The start of a paragraph: its cue.
     Paragraph,
-    /// A `say` row.
+    /// A `say` item.
     Say,
     /// A move with its function.
     Show,
@@ -22,34 +22,34 @@ pub enum RowKind {
     Embed,
 }
 
-/// The clip of an `embed` row: its file, as written, and its length (`2.0 s`).
+/// The clip of an `embed` item: its file, as written, and its length (`2.0 s`).
 #[derive(Debug, Clone, PartialEq)]
-pub struct RowClip {
+pub struct ItemClip {
     /// The file of the clip, as written, from the project folder.
     pub path: String,
     /// The length of the clip (`2.0 s`).
     pub length: String,
 }
 
-/// One row of the timeline of a chapter: a paragraph, a `say`, a move or an `embed`, with its
+/// One item of the timeline of a chapter: a paragraph, a `say`, a move or an `embed`, with its
 /// chapter line and its second.
 #[derive(Debug, Clone, PartialEq)]
-pub struct TimelineRow {
-    /// What the row is.
-    pub kind: RowKind,
-    /// The chapter line of the row (a paragraph can have none).
+pub struct TimelineEntry {
+    /// What the item is.
+    pub kind: ItemKind,
+    /// The chapter line of the item (a paragraph can have none).
     pub place: Option<Place>,
     /// Seconds from the start of the chapter, on the frame grid of the picture: none when the
     /// chapter has no narration (an error stopped the clock).
     pub seconds: Option<f64>,
     /// The words of a `say`, or the note of a move or an `embed`. Empty for a paragraph.
     pub text: String,
-    /// The timing of a move as written (`25%`, `2s`). Empty for the other rows.
+    /// The timing of a move as written (`25%`, `2s`). Empty for the other items.
     pub timing: String,
-    /// The notes of a paragraph, in order. Empty for the other rows.
+    /// The notes of a paragraph, in order. Empty for the other items.
     pub notes: Vec<(String, Vec<String>)>,
-    /// The clip of an `embed` row.
-    pub clip: Option<RowClip>,
+    /// The clip of an `embed` item.
+    pub clip: Option<ItemClip>,
 }
 
 /// The frame where each paragraph of a chapter (`text`, against its `narration`) starts: its
@@ -67,20 +67,20 @@ fn seconds_at(narration: &Narration, sample: i64) -> f64 {
     frame_at(sample, narration.sample_rate, FPS) as f64 / FPS
 }
 
-/// The rows of a chapter (`text`): each paragraph with its notes, and each `say`, move and
+/// The items of a chapter timeline (`text`): each paragraph with its notes, and each `say`, move and
 /// embed, in order, with its chapter line and, with a `narration`, its second after the chapter
 /// start on the frame grid. The `narration` is the one on the clock of the picture
 /// (`Chapter::narration`), with the waits for the moves and for the clips: a clip starts before
 /// the words of the next `say` by its length and its tail. `starts` is the frame where each move
 /// started in the drawing (`Chapter::move_starts`), in order: a move with a lead starts before
 /// its `say`. A move that is not in it (the drawing stopped before it) gets the second of its
-/// `say`. With a narration, the rows stop at the last narrated paragraph; with none (an error
-/// stopped the clock), every row is there with no second.
+/// `say`. With a narration, the items stop at the last narrated paragraph; with none (an error
+/// stopped the clock), every item is there with no second.
 pub fn timeline(
     narration: Option<&Narration>,
     text: &ChapterText,
     starts: &[i64],
-) -> Vec<TimelineRow> {
+) -> Vec<TimelineEntry> {
     let mut out = Vec::new();
     let mut starts = starts.iter();
     for (n, p) in text.paragraphs.iter().enumerate() {
@@ -92,7 +92,7 @@ pub fn timeline(
             None => None,
         };
         let at = |word: usize| cue.map(|(n, cue)| seconds_at(n, sample_at(cue, word)));
-        let row = |kind, place: &Place, seconds, text: &str| TimelineRow {
+        let item = |kind, place: &Place, seconds, text: &str| TimelineEntry {
             kind,
             place: Some(place.clone()),
             seconds,
@@ -101,8 +101,8 @@ pub fn timeline(
             notes: vec![],
             clip: None,
         };
-        out.push(TimelineRow {
-            kind: RowKind::Paragraph,
+        out.push(TimelineEntry {
+            kind: ItemKind::Paragraph,
             place: p.place.clone(),
             seconds: cue.map(|(n, cue)| seconds_at(n, cue.speech_start_frame)),
             text: String::new(),
@@ -111,24 +111,24 @@ pub fn timeline(
             clip: None,
         });
         for (k, say) in p.says.iter().enumerate() {
-            out.push(row(RowKind::Say, &say.place, at(p.first_word(k)), &say.text));
+            out.push(item(ItemKind::Say, &say.place, at(p.first_word(k)), &say.text));
             for m in p.moves.iter().filter(|m| m.say == k) {
-                let kind = if m.done { RowKind::Show } else { RowKind::Open };
+                let kind = if m.done { ItemKind::Show } else { ItemKind::Open };
                 let start = match starts.next() {
                     Some(&f) if cue.is_some() => Some(f as f64 / FPS),
                     _ => at(p.first_word(k)),
                 };
-                out.push(TimelineRow {
+                out.push(TimelineEntry {
                     timing: m.timing.clone(),
-                    ..row(kind, &m.place, start, &m.note)
+                    ..item(kind, &m.place, start, &m.note)
                 });
             }
             for e in p.embeds.iter().filter(|e| e.say == k) {
                 let start = at(p.first_word(k + 1)).map(|s| s - e.held() as f64 / FPS);
-                let clip = RowClip { path: e.path.clone(), length: e.length() };
-                out.push(TimelineRow {
+                let clip = ItemClip { path: e.path.clone(), length: e.length() };
+                out.push(TimelineEntry {
                     clip: Some(clip),
-                    ..row(RowKind::Embed, &e.place, start, &e.note)
+                    ..item(ItemKind::Embed, &e.place, start, &e.note)
                 });
             }
         }
@@ -224,51 +224,51 @@ mod tests {
         let n = one_word_a_second(&text);
         let start = n.cues[1].speech_start_frame;
         assert_eq!(paragraph_frames(&n, &text), [frame_at(n.cues[1].start_frame, 1000.0, FPS)]);
-        let rows = timeline(Some(&n), &text, &[]);
+        let items = timeline(Some(&n), &text, &[]);
         // "Then" is word 4: 4 s after the start of the speech.
         let seconds = frame_at(start + 4000, 1000.0, FPS) as f64 / FPS;
-        assert_eq!(rows[2].kind, RowKind::Say);
-        assert_eq!(rows[2].text, "Then it grows.");
-        assert_eq!(rows[2].seconds, Some(seconds));
-        assert_eq!((rows[3].kind, rows[3].seconds), (RowKind::Open, Some(seconds)));
+        assert_eq!(items[2].kind, ItemKind::Say);
+        assert_eq!(items[2].text, "Then it grows.");
+        assert_eq!(items[2].seconds, Some(seconds));
+        assert_eq!((items[3].kind, items[3].seconds), (ItemKind::Open, Some(seconds)));
     }
 
     #[test]
     fn a_move_is_at_the_frame_where_it_started() {
         let text =
             chapter(vec![paragraph(&["A square joins the row."], &[(0, "a square appears")])]);
-        let rows = timeline(Some(&estimate(&text)), &text, &[126]);
-        let open = rows.iter().find(|r| r.text == "a square appears").expect("a move row");
-        assert_eq!((open.kind, open.seconds), (RowKind::Open, Some(2.1)));
+        let items = timeline(Some(&estimate(&text)), &text, &[126]);
+        let open = items.iter().find(|r| r.text == "a square appears").expect("a move item");
+        assert_eq!((open.kind, open.seconds), (ItemKind::Open, Some(2.1)));
         assert_eq!(open.timing, "25%");
     }
 
     #[test]
-    fn a_paragraph_row_has_its_notes() {
+    fn a_paragraph_item_has_its_notes() {
         let mut p = paragraph(&["A square joins the row."], &[(0, "a square appears")]);
         p.notes = vec![
             ("mechanism".into(), vec!["the row grows.".into()]),
             ("labels".into(), vec!["row".into(), "$250,000".into()]),
         ];
         let text = chapter(vec![p.clone()]);
-        let rows = timeline(Some(&estimate(&text)), &text, &[]);
-        let kinds: Vec<RowKind> = rows.iter().map(|r| r.kind).collect();
-        assert_eq!(kinds, [RowKind::Paragraph, RowKind::Say, RowKind::Open]);
-        assert_eq!(rows[0].notes, p.notes);
-        assert_eq!(rows[0].text, "");
-        assert!(rows[1].notes.is_empty());
+        let items = timeline(Some(&estimate(&text)), &text, &[]);
+        let kinds: Vec<ItemKind> = items.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds, [ItemKind::Paragraph, ItemKind::Say, ItemKind::Open]);
+        assert_eq!(items[0].notes, p.notes);
+        assert_eq!(items[0].text, "");
+        assert!(items[1].notes.is_empty());
     }
 
     #[test]
-    fn with_no_narration_every_row_is_there_with_no_second() {
+    fn with_no_narration_every_item_is_there_with_no_second() {
         let text = chapter(vec![
             paragraph(&["A square joins the row."], &[(0, "a square appears")]),
             paragraph(&["So it grows."], &[(0, "the row grows")]),
         ]);
-        let rows = timeline(None, &text, &[]);
-        assert_eq!(rows.len(), 6);
-        assert!(rows.iter().all(|r| r.seconds.is_none()), "{rows:?}");
-        assert_eq!(rows[5].text, "the row grows");
+        let items = timeline(None, &text, &[]);
+        assert_eq!(items.len(), 6);
+        assert!(items.iter().all(|r| r.seconds.is_none()), "{items:?}");
+        assert_eq!(items[5].text, "the row grows");
     }
 
     #[test]
@@ -281,15 +281,15 @@ mod tests {
         let held = 135 * 1000 / 60;
         let next = sample_at(&before.cues[1], 5);
         let after = before.delayed(&[(next, held)]);
-        let rows = timeline(Some(&after), &text, &[]);
+        let items = timeline(Some(&after), &text, &[]);
         let start = frame_at(next, 1000.0, FPS) as f64 / FPS;
-        let embed = rows.iter().find(|r| r.kind == RowKind::Embed).expect("an embed row");
+        let embed = items.iter().find(|r| r.kind == ItemKind::Embed).expect("an embed item");
         assert_eq!(embed.place.as_ref().map(|p| p.line), Some(9));
         assert_eq!(embed.text, "the demo plays");
-        let clip = RowClip { path: "clips/demo.mp4".into(), length: "2.0 s".into() };
+        let clip = ItemClip { path: "clips/demo.mp4".into(), length: "2.0 s".into() };
         assert_eq!(embed.clip, Some(clip));
         assert!((embed.seconds.unwrap() - start).abs() < 1e-9);
-        let say = rows.iter().find(|r| r.text == "Then it grows.").expect("the second say");
+        let say = items.iter().find(|r| r.text == "Then it grows.").expect("the second say");
         assert!((say.seconds.unwrap() - (start + 135.0 / 60.0)).abs() < 1e-9);
     }
 
@@ -303,7 +303,7 @@ mod tests {
         assert!(n.cues[1].words.is_empty());
         let says: Vec<f64> = timeline(Some(&n), &text, &[])
             .into_iter()
-            .filter(|r| r.kind == RowKind::Say)
+            .filter(|r| r.kind == ItemKind::Say)
             .filter_map(|r| r.seconds)
             .collect();
         let cue = &n.cues[1];

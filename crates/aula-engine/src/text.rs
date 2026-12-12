@@ -63,7 +63,7 @@ pub enum SayPart {
     },
 }
 
-/// The texts of the parts of a `say` (a row, the title or a heading).
+/// The texts of the parts of a `say` (a `say` item, the title or a heading).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SayTexts {
     /// The text as written: each part, with the written word of each `pronounce`.
@@ -80,7 +80,7 @@ pub struct SayTexts {
     pub problems: Vec<(&'static str, String, &'static str)>,
 }
 
-/// The written text, the spoken text and the problems of `parts`. A row, the title and a
+/// The written text, the spoken text and the problems of `parts`. A `say` item, the title and a
 /// heading use it, so a `say` has the same rules in each place. A `pronounce` word must be one
 /// word, with no letter or digit joined to it, and each symbol of its phonemes must be in
 /// Kokoro's token table.
@@ -285,7 +285,7 @@ pub enum EmbedKind {
     Sound,
 }
 
-/// One `embed`: a prepared clip that plays between two `say` rows, while the narration is silent.
+/// One `embed`: a prepared clip that plays between two `say` items, while the narration is silent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Embed {
     /// Where it is.
@@ -312,7 +312,7 @@ pub const EMBED_TAIL: i64 = 15;
 pub struct ParagraphText {
     /// Where its `paragraph` call is.
     pub place: Option<Place>,
-    /// The notes of its `paragraph` row: each key with its values, in order.
+    /// The notes of its `paragraph` item: each key with its values, in order.
     pub notes: Vec<(String, Vec<String>)>,
     /// The spoken lines.
     pub says: Vec<Say>,

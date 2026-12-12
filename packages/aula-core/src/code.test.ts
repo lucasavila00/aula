@@ -73,7 +73,7 @@ test("a language with no grammar is an error at the Code call", () => {
     heading: say`Code`,
     metaphor: "a listing",
     camera: "off",
-    rows: () => {
+    timeline: () => {
       call = new Error("the line before the Code call");
       const listing = m.Code({ codeString: "PRINT 1", language: "klingon" });
       return [paragraph(), say`A listing.`, show`the listing``25%`((s) => s.add(listing))];

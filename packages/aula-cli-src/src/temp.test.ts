@@ -50,7 +50,7 @@ test("a preview that a render error stops removes its work folder", async () => 
     heading: say`Square`,
     metaphor: "a square",
     camera: "off",
-    rows: () => [paragraph(), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+    timeline: () => [paragraph(), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
   const project = AulaVideo({ id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] });
   const capabilities = Capabilities.create<
