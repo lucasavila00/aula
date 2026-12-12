@@ -308,7 +308,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 
 `aula tokens <folder> [--video <id>] [--include-drafts]` reads the texts with the lexicon of the video of the folder: it gives the phonemes that the narrator reads in that video. Use it to test a reading (refer to [Test a reading](./narration.md#test-a-reading)).
 
-`aula tokens --language pt-BR` is the Brazilian Portuguese path ([#1422](https://github.com/lucasavila00/aula/issues/1422)). The phonemes are eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, with the version left unset, so a nasal vowel stays. The batches and the token table are the same as the British path. The flag takes no folder. `AULA_PYTHON` is the Python that has `phonemizer` and `espeakng-loader` (default: `python3`). With no `--language`, the command is the British path above.
+`aula tokens --language pt-BR` is the Brazilian Portuguese path ([#1422](https://github.com/lucasavila00/aula/issues/1422)). The phonemes are eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, in the engine (no Python), with the version left unset, so a nasal vowel stays. The batches and the token table are the same as the British path. The flag takes no folder. With no `--language`, the command is the British path above.
 
 ## Files
 

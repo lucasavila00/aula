@@ -3,7 +3,7 @@
 // engine). It downloads nothing.
 
 import type { Lexicon } from "@beff/aula";
-import { KOKORO_VOCAB, mapEspeakG2p, prepareEspeakText, tokenBatches, type TokenBatch } from "@beff/aula-narration";
+import { KOKORO_VOCAB, portuguesePhonemizer, tokenBatches, type TokenBatch } from "@beff/aula-narration";
 import { textTokens } from "@beff/aula-narration/node";
 import { wrongArgument } from "@beff/aula-video";
 
@@ -13,10 +13,10 @@ export function createTokens(lexicon: Lexicon = {}): (text: string) => Promise<T
   return textTokens(lexicon);
 }
 
-/** Kokoro batches for Brazilian Portuguese. `raw` is one eSpeak NG `pt-br` line, before the
- * tie map of misaki 0.9.4 `EspeakG2P`. There is no lexicon: the flag takes no folder. */
-export function portugueseTokens(raw: (text: string) => Promise<string>): (text: string) => Promise<TokenBatch[]> {
-  const phonemize = (text: string) => raw(prepareEspeakText(text)).then(mapEspeakG2p);
+/** Kokoro batches for Brazilian Portuguese: `EspeakG2P("pt-br")` in the engine, then the same
+ * token table as English. There is no lexicon: the flag takes no folder. */
+export function portugueseTokens(): (text: string) => Promise<TokenBatch[]> {
+  const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()));
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 

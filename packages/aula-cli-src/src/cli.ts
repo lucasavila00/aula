@@ -223,21 +223,7 @@ async function main(argv: readonly string[]): Promise<number> {
     refusePortugueseFolder(folder, language);
     const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
     if (language === "pt-BR") {
-      const { startPortugueseEspeak } = await import("./espeak-pt.ts");
-      const espeak = startPortugueseEspeak(process.env.AULA_PYTHON ?? "python3", (python, program) =>
-        spawn(python, ["-c", program], { stdio: ["pipe", "pipe", "pipe"] }),
-      );
-      try {
-        return (await tokens(
-          capabilities,
-          portugueseTokens((text) => espeak.phonemize(text)),
-          lines,
-        ))
-          ? 0
-          : 1;
-      } finally {
-        espeak.close();
-      }
+      return (await tokens(capabilities, portugueseTokens(), lines)) ? 0 : 1;
     }
     const lexicon =
       folder === undefined ? {} : (await pickVideo(args, command, resolve(cwd, folder), [])).theme.narration.lexicon;

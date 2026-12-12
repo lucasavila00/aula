@@ -160,6 +160,13 @@ export function phonemize(text: string, lexicon: Lexicon = {}): string {
   return engine.phonemize(text, lexiconEntries(lexicon));
 }
 
+/** The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: misaki 0.9.4
+ * `EspeakG2P("pt-br")` on eSpeak NG, version left unset. No lexicon and no English tagger.
+ * The engine must be loaded (`loadEngine`). */
+export function phonemizePtBr(text: string): string {
+  return engine.phonemizePtBr(text);
+}
+
 /** The phonemes of many independent texts, in input order. Each string equals `phonemize` of
  * that text alone. The tagger batches its matrix products across the documents. */
 export function phonemizeMany(texts: readonly string[], lexicon: Lexicon = {}): string[] {

@@ -946,6 +946,9 @@ interface engine {
   /// (crates/aula-g2p), with eSpeak NG for the words its dictionaries do not have. An error
   /// where misaki raises one (for example a number of more than 4,300 digits).
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
+  /// The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: misaki 0.9.4
+  /// `EspeakG2P("pt-br")`, version left unset, on eSpeak NG. No lexicon and no English tagger.
+  phonemize-pt-br: func(text: string) -> string;
   /// The phonemes of many independent texts, in input order. Each string equals `phonemize` of
   /// that text alone. The tagger batches its matrix products across the documents. The project
   /// lexicon `lexicon` is applied as for `phonemize`.

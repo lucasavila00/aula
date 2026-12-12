@@ -411,6 +411,13 @@ impl aula_g2p::Espeak for Espeak {
             aula_g2p::espeak::PHONEME_MODE,
         )
     }
+
+    fn text_to_phonemes_pt_br(&mut self, text: &str) -> String {
+        crate::bindings::aula::espeak::espeak::text_to_phonemes_pt_br(
+            text,
+            aula_g2p::espeak::PHONEME_MODE,
+        )
+    }
 }
 
 thread_local! {
@@ -467,6 +474,11 @@ pub(crate) fn phonemize_with_unknowns(text: &str) -> Result<(String, Vec<String>
             "misaki-read-error",
         )
     })
+}
+
+/// Kokoro's Portuguese phonemes: `EspeakG2P("pt-br")` on the eSpeak component. No English tagger.
+pub(crate) fn phonemize_pt_br(text: &str) -> String {
+    aula_g2p::espeak::espeak_g2p(text, &mut Espeak)
 }
 
 /// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
