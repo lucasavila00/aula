@@ -314,7 +314,7 @@ impl Chapter {
             .family()
             .iter()
             .filter(|p| p.is_text() && !after.contains(&p.id()))
-            .map(Mob::text)
+            .map(Mob::content)
             .collect();
         if let Some(first) = words.first()
             && since == self.moment()
@@ -383,25 +383,25 @@ impl Chapter {
         let since: HashSet<usize> = self.text_since.iter().map(|(k, _, _)| *k).collect();
         for t in &visible {
             if !since.contains(&t.id()) {
-                self.text_since.push((t.id(), now, t.text()));
+                self.text_since.push((t.id(), now, t.content()));
             }
         }
         for t in texts.iter().filter(|t| fresh.contains(&t.id())) {
             let size = t.font_size();
             if size < MIN_FONT {
                 self.layout.keep_first(
-                    format!("tiny|{}", t.text()),
-                    format!("tiny text ({size:.0}): {}", debug(&t.text())),
+                    format!("tiny|{}", t.content()),
+                    format!("tiny text ({size:.0}): {}", debug(&t.content())),
                 );
             }
             let missing: String = t.missing_glyphs().into_iter().collect();
             if !missing.is_empty() {
                 self.layout.keep_first(
-                    format!("glyph|{}", t.text()),
+                    format!("glyph|{}", t.content()),
                     format!(
                         "no glyph for {} (a box is drawn): {}",
                         debug(&missing),
-                        debug(&t.text())
+                        debug(&t.content())
                     ),
                 );
             }
@@ -416,9 +416,9 @@ impl Chapter {
                 let b = boxes.get(t);
                 if (2..23).any(|k| inside(start.add(end.sub(start).mul(k as f64 / 24.0)), &b, 0.02))
                 {
-                    let key = format!("arrow|{}|{:.2}|{:.2}", t.text(), start[0], start[1]);
+                    let key = format!("arrow|{}|{:.2}|{:.2}", t.content(), start[0], start[1]);
                     self.layout
-                        .keep_first(key, format!("arrow crosses text: {}", debug(&t.text())));
+                        .keep_first(key, format!("arrow crosses text: {}", debug(&t.content())));
                 }
             }
         }
@@ -430,7 +430,7 @@ impl Chapter {
                     continue;
                 }
                 if parts[i].iter().any(|p| parts[j].iter().any(|q| touch(p, q))) {
-                    let (ta, tb) = (a.text(), b.text());
+                    let (ta, tb) = (a.content(), b.content());
                     let (lo, hi) = if ta <= tb { (&ta, &tb) } else { (&tb, &ta) };
                     self.layout.keep_first(
                         format!("overlap|{lo}|{hi}"),
@@ -462,8 +462,8 @@ impl Chapter {
                 }
                 if parts[i].iter().any(|piece| overlap(piece, shape) && !covers(shape, piece)) {
                     self.layout.keep_first(
-                        format!("shape|{}|{id}", t.text()),
-                        format!("text overlaps shape: {}", debug(&t.text())),
+                        format!("shape|{}|{id}", t.content()),
+                        format!("text overlaps shape: {}", debug(&t.content())),
                     );
                 }
             }
@@ -540,10 +540,10 @@ impl Chapter {
                 let ratio = contrast_ratio(drawn_colour(t, colour), colour);
                 if ratio < 4.5 {
                     self.layout.keep_first(
-                        format!("contrast|{}", t.text()),
+                        format!("contrast|{}", t.content()),
                         format!(
                             "low contrast: {} has {:.1}:1 on its background",
-                            debug(&t.text()),
+                            debug(&t.content()),
                             ratio
                         ),
                     );
@@ -628,8 +628,8 @@ impl Chapter {
         for m in heading.iter().filter(|m| m.is_text()) {
             if !of(m).within(frame) {
                 self.layout.keep_first(
-                    format!("frame|{}", m.text()),
-                    format!("off-frame: {}", debug(&m.text())),
+                    format!("frame|{}", m.content()),
+                    format!("off-frame: {}", debug(&m.content())),
                 );
             }
         }
@@ -644,7 +644,7 @@ impl Chapter {
                 continue;
             }
             let (key, what) = if m.is_text() {
-                (m.text(), debug(&m.text()))
+                (m.content(), debug(&m.content()))
             } else {
                 (m.id().to_string(), format!("a {}", m.class_name()))
             };

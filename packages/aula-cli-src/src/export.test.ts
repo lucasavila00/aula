@@ -785,7 +785,7 @@ test("export stops at check on a missing glyph (#1330)", async () => {
     "x.mp4",
   );
   expect(ok).toBe(false);
-  expect(out.join("\n")).toContain('error[layout-glyph]: no glyph for "日本" (a box is drawn): "ok日本"');
+  expect(out.join("\n")).toContain('error[layout-glyph]: no glyph for "日本" (a box is drawn): "ok 日本"');
   expect(out.join("\n")).toContain("export missing-glyph: stopped at check: fix the errors above");
 });
 

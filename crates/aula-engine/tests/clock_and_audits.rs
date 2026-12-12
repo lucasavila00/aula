@@ -705,7 +705,7 @@ fn missing_glyph_rule() {
         s.hold(&here!(), None).unwrap();
     });
     assert!(!s.report().iter().any(|d| d.message.contains("ʃˈɛlf")), "{:#?}", s.report());
-    let want = "no glyph for \"日本\" (a box is drawn): \"ok日本\"";
+    let want = "no glyph for \"日本\" (a box is drawn): \"ok 日本\"";
     let hit = s
         .report()
         .iter()
@@ -761,8 +761,8 @@ fn text_crossing_a_shape_warns_and_intentional_cases_do_not() {
     // Box bottom is at y = 0.6 - 1.1 = -0.5. Caption centre at -0.55 crosses that edge.
     let crossing = label("601 bins · 20 Hz apart · 0–12 kHz", 16.0).move_to([0.0, -0.55]);
     let found = audit(vec![box_.clone(), crossing]);
-    // Messages quote Manim's Text.text (whitespace stripped), as text overlap / arrow crosses text.
-    let want = "text overlaps shape: \"601bins·20Hzapart·0–12kHz\"";
+    // Messages quote the text as written, with its spaces (#1400).
+    let want = "text overlaps shape: \"601 bins · 20 Hz apart · 0–12 kHz\"";
     assert!(found.iter().any(|l| l.ends_with(want)), "missing {want:?} in {found:#?}");
 
     let title = label("head", 32.0).move_to([0.0, 0.6]);
@@ -818,6 +818,34 @@ fn text_overlaps_shape_names_the_chapter_line() {
     assert_eq!(
         hit.hint.as_deref(),
         Some("move the text clear of the box, or fade the box before the caption")
+    );
+}
+
+/// #1400: a finding quotes the text as written, with its spaces, so the quoted text can be
+/// found in the source.
+#[test]
+fn findings_quote_a_text_as_written_with_its_spaces() {
+    let written = "rows never change; old rows stay";
+    let quoted = format!("\"{written}\"");
+    // `caption-overlap`: in the caption band, but in the safe area.
+    let caption = label(written, 21.0).move_to([0.0, -2.5]);
+    let lines = audit(vec![caption]);
+    assert!(
+        lines.iter().any(|l| l.ends_with(&format!("in the caption band: {quoted}"))),
+        "{lines:#?}"
+    );
+    // `layout-contrast`: dark text on the default background.
+    let dark = coloured(written, BLACK).move_to([0.0, 0.0]);
+    let lines = audit(vec![dark]);
+    assert!(lines.iter().any(|l| l.contains(&format!("low contrast: {quoted} has"))), "{lines:#?}");
+    // `layout-shape`: the text crosses the bottom edge of a box.
+    let box_ =
+        rectangle(3.2, 2.2).set_stroke(WHITE, 2.0, 1.0).set_fill(WHITE, 0.45).move_to([0.0, 0.6]);
+    let crossing = label(written, 16.0).move_to([0.0, -0.55]);
+    let lines = audit(vec![box_, crossing]);
+    assert!(
+        lines.iter().any(|l| l.ends_with(&format!("text overlaps shape: {quoted}"))),
+        "{lines:#?}"
     );
 }
 

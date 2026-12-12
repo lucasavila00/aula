@@ -1858,7 +1858,7 @@ impl Chapter {
                 let since = self.shown_at.get(&m.id()).map_or(self.moment(), |s| s.0);
                 if since == self.moment() {
                     let words: Vec<String> =
-                        m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect();
+                        m.family().iter().filter(|p| p.is_text()).map(Mob::content).collect();
                     let name = words.first().cloned().unwrap_or_else(|| m.class_name().to_string());
                     let message = format!("brief: {name:?} leaves in the move that shows it");
                     self.layout.set(format!("brief|{}", m.id()), message);

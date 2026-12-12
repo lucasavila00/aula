@@ -118,7 +118,7 @@ test("a missing glyph is an error: aula check fails (#1330)", async () => {
     theme,
     chapters: [chapter],
   });
-  const message = 'no glyph for "日本" (a box is drawn): "ok日本"';
+  const message = 'no glyph for "日本" (a box is drawn): "ok 日本"';
   const out: string[] = [];
   expect(await check(capabilities(out), ROOT, project, [], true)).toBe(false);
   expect(out).toHaveLength(1);
