@@ -3,4 +3,4 @@ import { AulaVideo, say } from "@beff/aula";
 import long from "./long.ts";
 import { theme } from "../errors/theme.ts";
 
-export default AulaVideo({ id: "long-paragraph", music: false, title: say`Long`, theme, chapters: [long] });
+export default AulaVideo({ base: {}, id: "long-paragraph", music: false, title: say`Long`, theme, chapters: [long] });

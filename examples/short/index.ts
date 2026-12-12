@@ -1,4 +1,5 @@
 import { AulaSeries } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import shortDot from "./01-short-dot/index.ts";
 import shortFormula from "./02-short-formula/index.ts";
 
@@ -8,5 +9,6 @@ import shortFormula from "./02-short-formula/index.ts";
 export default AulaSeries({
   id: "short",
   title: "Short",
+  base: method(),
   videos: [shortDot, shortFormula],
 });

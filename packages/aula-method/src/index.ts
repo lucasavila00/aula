@@ -1,10 +1,11 @@
 /** The aula method in code: ``paragraph`mechanism`({ sources })``, the paragraph row of the
- * method, and `rules`, the rules of the method for `aula check` (RULES.md tags each rule that a
- * program checks with its code). A theme gives the rules as its `ruleSet`; the core never
- * imports this package. */
+ * method, `method(config?)`, the base theme of the method, and `rules`, the rules of the method
+ * for `aula check` (RULES.md tags each rule that a program checks with its code). A series root
+ * gives `base: method()`; the core never imports this package. */
 import { paragraph as row, tagText, type Row } from "@beff/aula";
 
 export * from "./rules/index.ts";
+export { method, type MethodConfig, type MethodRuleId, type MethodRuleSetting, type MethodSeverity } from "./base.ts";
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
