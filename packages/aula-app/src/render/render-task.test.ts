@@ -1,0 +1,103 @@
+// The render task (render-task.ts) in Node, with plain fakes for its worker globals: a picture
+// that does not decode must fail the texture task and the slide task with the decode message
+// (#1326), so the pool's error path shows it — not a frame or slide with the picture missing.
+
+import { readFileSync } from "node:fs";
+
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
+import { fileAsset } from "@beff/aula-core/asset";
+import { v8Frames, type Host } from "@beff/aula-core/run";
+import { sceneInfo } from "@beff/aula-core/sampler";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { beforeAll, expect, test } from "vitest";
+
+// render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at import, and
+// Node has no `self`. Give it the worker scope's self (this realm) before importing it.
+// oxlint-disable-next-line no-restricted-globals -- the test is the worker scope of render-task.ts, a task module that touches its globals (oxlint.config.ts)
+Reflect.set(globalThis, "self", globalThis);
+const { slide, slidePort, take } = await import("./render-task.ts");
+
+/** The photo of the image-scene example, as the one file of `photoHost` (as in still.test.ts). */
+const PHOTO = new Uint8Array(
+  readFileSync(new URL("../../../../examples/image-scene/pictures/photo.png", import.meta.url)),
+);
+
+/** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
+const photoHost: Host = {
+  frames: v8Frames,
+  name: (file) => file,
+  exists: () => true,
+  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
+};
+
+/** The scene with the photo's bytes after its PNG signature zeroed, so the sampler's PNG
+ * decoder faults when a task makes its texture. */
+let bad: Uint8Array<ArrayBuffer> | undefined;
+
+beforeAll(() => {
+  const chapter = AulaChapter({
+    id: "bank",
+    heading: say`A bank in two columns`,
+    metaphor: "two columns",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`A photo appears.`,
+      show`a photo fades in``25%`((s) => {
+        s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));
+      }),
+    ],
+  });
+  const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
+  const read = readChapter(project, 1, { host: photoHost });
+  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  const drawn = renderChapter(project, 1, {
+    host: photoHost,
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+  });
+  const good = drawn.value?.scene;
+  if (good === undefined) throw new Error("chapter 1 did not draw");
+  bad = new Uint8Array(good);
+  const picture = sceneInfo(bad).pictures[0];
+  if (picture === undefined) throw new Error("the scene has no picture");
+  bad.fill(0, picture.bytes.byteOffset + 8, picture.bytes.byteOffset + picture.bytes.length);
+});
+
+/** A fake offscreen canvas: a size, and a context of the two calls a frame with no chapter
+ * makes. The tasks here fail at the texture, before any paint. */
+function fakeCanvas(): OffscreenCanvas {
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => ({
+      setTransform: () => undefined,
+      clearRect: () => undefined,
+    }),
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the OffscreenCanvas subset the render task uses before a texture is made
+  return canvas as unknown as OffscreenCanvas;
+}
+
+test("the player's texture task fails with the decode message, and fails again instead of never retrying the picture (#1326)", async () => {
+  if (bad === undefined) throw new Error("the bad scene was not made");
+  await take(null, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
+  await take(null, { kind: "add", index: 0, id: 1, scene: bad });
+  await expect(take(null, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
+  // No `serves` of Infinity: the next texture task meets the same fault, not silence.
+  await expect(take(null, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
+  await take(null, { kind: "clear" });
+});
+
+test("a slide whose picture does not decode fails the slide task with the decode message (#1326)", async () => {
+  if (bad === undefined) throw new Error("the bad scene was not made");
+  const channel = new MessageChannel();
+  await slidePort(null, { port: channel.port2 });
+  await slide(null, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
+  channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: bad.slice(), texts: [] });
+  await expect(
+    slide(null, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textKey: null }),
+  ).rejects.toThrow(/^picture 0: PNG:/);
+  await slide(null, { kind: "forget" });
+  channel.port1.close();
+  channel.port2.close();
+});

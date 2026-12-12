@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import {
   AulaChapter,
   AulaVideo,
@@ -10,6 +12,8 @@ import {
   say,
   show,
 } from "@beff/aula-core";
+import { fileAsset } from "@beff/aula-core/asset";
+import { v8Frames, type Host } from "@beff/aula-core/run";
 import { loadSampler, sceneInfo } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { slideTextScene } from "@beff/aula-video";
@@ -68,6 +72,52 @@ function surface(): { made: StillSurface<Path, string>; painted: string[][]; clo
     close: (image) => closed.push(image),
   };
   return { made, painted, closed };
+}
+
+/** The photo of the image-scene example, as the one file of `photoHost`. */
+const PHOTO = new Uint8Array(
+  readFileSync(new URL("../../../../examples/image-scene/pictures/photo.png", import.meta.url)),
+);
+
+/** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
+const photoHost: Host = {
+  frames: v8Frames,
+  name: (file) => file,
+  exists: () => true,
+  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
+};
+
+/** A scene with the photo in it, and the same scene with the photo's bytes after its PNG
+ * signature zeroed, so the sampler's PNG decoder faults (#1326: the same bad scene is in
+ * render-task.test.ts). */
+function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
+  const chapter = AulaChapter({
+    id: "bank",
+    heading: say`A bank in two columns`,
+    metaphor: "two columns",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`A photo appears.`,
+      show`a photo fades in``25%`((s) => {
+        s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));
+      }),
+    ],
+  });
+  const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
+  const read = readChapter(project, 1, { host: photoHost });
+  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  const drawn = renderChapter(project, 1, {
+    host: photoHost,
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+  });
+  const good = drawn.value?.scene;
+  if (good === undefined) throw new Error("chapter 1 did not draw");
+  const bad = new Uint8Array(good);
+  const picture = sceneInfo(bad).pictures[0];
+  if (picture === undefined) throw new Error("the scene has no picture");
+  bad.fill(0, picture.bytes.byteOffset + 8, picture.bytes.byteOffset + picture.bytes.length);
+  return { good, bad };
 }
 
 /** The CSS colour of a hex colour, as paint.ts writes it: `rgb(255 0 0)` for `#FF0000`. */
@@ -185,4 +235,15 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   expect(at(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(at("fill rgb(255 255 255)"));
   // No chrome: no docked heading (its colour) in the frame.
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
+});
+
+test("a still whose picture does not decode fails with the decode message, instead of a PNG without the picture (#1326)", async () => {
+  await loadEngine();
+  const { good, bad } = photoScenes();
+  const { made } = surface();
+  // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
+  const last = sceneInfo(good).frames - 1;
+  const goodBlobs = await paintStills(await loadSampler(), good, [last], made);
+  expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
+  await expect(paintStills(await loadSampler(), bad, [last], made)).rejects.toThrow(/^picture 0: PNG:/);
 });
