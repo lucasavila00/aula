@@ -1,6 +1,4 @@
 ---
-"@beff/aula-narration": patch
-"@beff/aula-video": patch
 "@beff/aula-cli": patch
 ---
 
