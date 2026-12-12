@@ -11,11 +11,9 @@ use serde_json::{Value as Json, json};
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
     AnimationBorrow, ClipFile, GuestChapter, LexiconEntry, MobjectBorrow, Narration, NarrationWait,
-    PlayedEmbed, SayPart, Screen,
+    PlayedEmbed, SayPart, StageFacts, TimedMove, TimedParagraph,
 };
-use crate::convert::{
-    diagnostic, engine_kind, kind, narration_record, place, wit_screen, wit_text,
-};
+use crate::convert::{diagnostic, engine_kind, kind, narration_record, place, wit_stage, wit_text};
 use crate::lexicon::say_parts;
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, num, run, take_all};
@@ -412,8 +410,52 @@ impl GuestChapter for ChapterRes {
         self.inner.borrow().report().iter().map(diagnostic).collect()
     }
 
-    fn screens(&self) -> Vec<Screen> {
-        self.inner.borrow().screens().iter().map(wit_screen).collect()
+    fn stage(&self) -> StageFacts {
+        wit_stage(self.inner.borrow_mut().stage_facts())
+    }
+
+    fn near(&self, b: crate::bindings::exports::aula::engine::engine::Rect, gap: f64) -> Vec<u32> {
+        let inner = self.inner.borrow();
+        inner
+            .last_facts()
+            .near(&crate::convert::bounds(&b), gap)
+            .into_iter()
+            .map(|k| k as u32)
+            .collect()
+    }
+
+    fn text_pairs(&self, gap: f64) -> Vec<(u32, u32)> {
+        let inner = self.inner.borrow();
+        inner.last_facts().text_pairs(gap).into_iter().map(|(i, j)| (i as u32, j as u32)).collect()
+    }
+
+    fn timed_moves(&self) -> Vec<TimedMove> {
+        let inner = self.inner.borrow();
+        inner
+            .timed_moves()
+            .iter()
+            .map(|m| TimedMove {
+                place: crate::convert::location(&m.place),
+                seconds: m.seconds,
+                manim: m.manim,
+                at_floor: m.at_floor,
+                narration_waits: m.narration_waits,
+            })
+            .collect()
+    }
+
+    fn timed_paragraphs(&self) -> Vec<TimedParagraph> {
+        let inner = self.inner.borrow();
+        inner
+            .timed_paragraphs()
+            .into_iter()
+            .map(|p| TimedParagraph {
+                spoken_words: p.spoken_words.map(|n| n as u32),
+                seconds: p.seconds,
+                word_times: p.word_times,
+                says: p.says,
+            })
+            .collect()
     }
 
     fn waits(&self) -> Vec<NarrationWait> {

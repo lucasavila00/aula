@@ -116,10 +116,11 @@ fn the_pace_of_a_chapter_has_every_number() {
     // One wait of 1 s.
     assert_eq!(pace.waits, 1);
     assert!(close(pace.wait_seconds, 1.0));
-    // 60 words a minute and 7 words: no density warning, only the warning of the wait. The
-    // chapter draws no picture at all, so each paragraph's slide is empty (#1262) too.
+    // The chapter draws no picture at all, so each paragraph's slide is empty (#1262): the only
+    // findings of the engine. The wait of 1 s is a fact of its move.
     let codes: Vec<_> = s.report().iter().filter_map(|d| d.code.as_deref()).collect();
-    assert_eq!(codes, ["narration-waits", "slide-empty", "slide-empty"]);
+    assert_eq!(codes, ["slide-empty", "slide-empty"]);
+    assert!(s.timed_moves().iter().any(|m| close(m.narration_waits, 1.0)));
 }
 
 #[test]

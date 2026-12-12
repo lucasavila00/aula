@@ -6,11 +6,13 @@ import { expect, test } from "vitest";
 import { fileAsset } from "./asset.ts";
 import { AulaError } from "./errors.ts";
 import { runUserCode } from "./user-code.ts";
-import { AulaVideo, m, say } from "./index.ts";
+import { AulaVideo, m, say, type Rule } from "./index.ts";
 
 test("m.theme gives every field of every group", () => {
-  expect(Object.keys(m.theme)).toEqual(["mode", "picture", "narration", "captions", "page"]);
+  expect(Object.keys(m.theme)).toEqual(["mode", "ruleSet", "picture", "narration", "captions", "page"]);
   expect(m.theme.mode).toBe("viewer");
+  // The core has no style rule (#1392): a kit gives them.
+  expect(m.theme.ruleSet).toEqual([]);
   expect(m.theme.narration).toEqual({
     narrator: "aula/aula",
     paragraphPauseSeconds: 2,
@@ -30,6 +32,20 @@ test("m.theme gives every field of every group", () => {
     fonts: [],
     card: m.card,
   });
+});
+
+const rule = (id: string): Rule => ({ id, options: {}, create: () => ({}) });
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a theme from JavaScript, with no types
+const badRules = (ruleSet: unknown) => () => m.mergeTheme(m.theme, { ruleSet } as m.ThemePart);
+
+test("the last part that gives ruleSet gives the whole list; a list that is not of rules is an error", () => {
+  const [a, b] = [rule("a"), rule("b")];
+  expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { picture: { ink: "#000000" } }).ruleSet).toEqual([a]);
+  expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { ruleSet: [b] }).ruleSet).toEqual([b]);
+  const bad = badRules;
+  expect(bad([a, undefined])).toThrow("theme.ruleSet[1] is not a rule");
+  expect(bad([a, a])).toThrow('theme.ruleSet has two rules with the id "a"');
+  expect(bad(a)).toThrow("theme.ruleSet must be a list of rules");
 });
 
 test("the last part that gives a field wins; a part leaves the other fields", () => {

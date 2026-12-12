@@ -9,7 +9,8 @@ use crate::bindings::aula::engine::types::{
     Providers, Related, Say, Severity,
 };
 use crate::bindings::exports::aula::engine::engine::{
-    Instant, Narration, NarrationCue, NarrationSentence, NarrationWord, Screen, Shown,
+    ArrowFact, Narration, NarrationCue, NarrationSentence, NarrationWord, PictureFact,
+    Rect as BoxRecord, RegionFact, StageFacts, TextFact,
 };
 
 /// The WIT form of the providers with a reading for one word.
@@ -94,22 +95,73 @@ pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
     }
 }
 
-/// The WIT form of what was on screen while a paragraph played.
-pub(crate) fn wit_screen(x: &aula_engine::Screen) -> Screen {
-    let shown = |s: &aula_engine::Shown| Shown {
-        id: s.id as u32,
-        place: location(&s.place),
-        text: s.text.clone(),
-        low: (s.low[0], s.low[1]),
-        high: (s.high[0], s.high[1]),
-        opacity: s.opacity,
+/// The WIT form of a box.
+pub(crate) fn wit_box(b: &aula_engine::Bounds) -> BoxRecord {
+    BoxRecord { low: (b.low[0], b.low[1]), high: (b.high[0], b.high[1]) }
+}
+
+/// The engine form of a WIT box.
+pub(crate) fn bounds(b: &BoxRecord) -> aula_engine::Bounds {
+    aula_engine::Bounds { low: [b.low.0, b.low.1], high: [b.high.0, b.high.1] }
+}
+
+/// The WIT form of the facts of the stage.
+pub(crate) fn wit_stage(x: &aula_engine::StageFacts) -> StageFacts {
+    let text = |t: &aula_engine::TextFact| TextFact {
+        id: t.object.id as u32,
+        kind: t.object.kind.to_string(),
+        place: location(&t.object.place),
+        box_: wit_box(&t.object.bounds),
+        chrome: t.object.chrome,
+        text: t.text.clone(),
+        lines: t.lines.iter().map(wit_box).collect(),
+        font_size: t.font_size,
+        opacity: t.opacity,
+        missing_glyphs: t.missing_glyphs.iter().map(char::to_string).collect(),
+        contrast: t.contrast.clone(),
     };
-    let instant = |m: &aula_engine::Instant| Instant {
-        place: location(&m.place),
-        texts: m.texts.iter().map(shown).collect(),
-        dashed: m.dashed.iter().map(shown).collect(),
+    let region = |r: &aula_engine::RegionFact| RegionFact {
+        id: r.object.id as u32,
+        kind: r.object.kind.to_string(),
+        place: location(&r.object.place),
+        box_: wit_box(&r.object.bounds),
+        chrome: r.object.chrome,
+        opacity: r.opacity,
+        in_arrow: r.in_arrow,
     };
-    Screen { instants: x.instants.iter().map(instant).collect() }
+    let arrow = |a: &aula_engine::ArrowFact| ArrowFact {
+        id: a.object.id as u32,
+        kind: a.object.kind.to_string(),
+        place: location(&a.object.place),
+        box_: wit_box(&a.object.bounds),
+        chrome: a.object.chrome,
+        start: (a.start[0], a.start[1]),
+        end: (a.end[0], a.end[1]),
+        opacity: a.opacity,
+    };
+    let picture = |p: &aula_engine::PictureFact| PictureFact {
+        id: p.object.id as u32,
+        kind: p.object.kind.to_string(),
+        place: location(&p.object.place),
+        box_: wit_box(&p.object.bounds),
+        chrome: p.object.chrome,
+        file: p.file.clone(),
+        export_pixels: (p.export_pixels[0], p.export_pixels[1]),
+    };
+    StageFacts {
+        place: location(&x.place),
+        moves: x.moves as u32,
+        frame: wit_box(&x.frame),
+        margin: (x.margin[0], x.margin[1]),
+        safe_area: wit_box(&x.safe_area),
+        notice_band: x.notice_band.as_ref().map(wit_box),
+        caption_band: wit_box(&x.caption_band),
+        texts: x.texts.iter().map(text).collect(),
+        regions: x.regions.iter().map(region).collect(),
+        arrows: x.arrows.iter().map(arrow).collect(),
+        pictures: x.pictures.iter().map(picture).collect(),
+        shared: x.shared.map(|(a, b)| (a as u32, b as u32)),
+    }
 }
 
 /// The WIT form of a clip kind.

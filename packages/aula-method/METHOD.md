@@ -16,8 +16,9 @@ The docs give the full format: [Chapters](https://github.com/lucasavila00/aula/b
 - **Chapter**: one module, `export default AulaChapter({ id, heading, metaphor, camera, rows })` (refer to [The chapter module](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#the-chapter-module)). `id` is the name of the chapter in the commands, for example `double-the-side`: lowercase words joined by `-`, unique in the video. `camera` is the camera mode (Storyboards 8). `rows` returns the rows in time order. The title card is the first scene of the video: it is not a chapter, and `check` and `preview` of the whole video include it.
 - **Rows**: ``paragraph`mechanism`({ sources })`` starts a paragraph. ``say`text` `` is the next words of the narration. ``` show`note``25%` ``` is an **open move**: a storyboard note with its timing and no animation. ``` show`note``25%`((s) => { … }) ``` is a move with its animation. Each `show` gives its timing (Scripts 8). The text of a row is on one line, in backticks, with no `${…}`, except `pronounce` in a `say` (Scripts 12). Each paragraph has a minimum of one `show`, and a `say` a maximum of one (Storyboards 2). A file that the person gave you is an import at the top of the module: `import shot from "./pictures/shot.png"`, and the path starts at the folder of the module (refer to [Files](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#files)). ``` embed`note`(demo) ``` plays a clip (refer to [Clips between says](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#clips-between-says)). `m.Image(shot)` draws a picture (refer to [Images](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#images)).
 - **Pronunciation**: write each word as the screen and the code show it. A word that the narrator reads badly goes in the video lexicon (`theme.narration.lexicon`) or in a `pronounce` (Scripts 12).
-- **Imports**: a chapter module imports `m`, `AulaChapter`, `say`, `show` and, when it needs it, `pronounce` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `AulaVideo` from `@beff/aula`, and `theme` and `lexicon` from the project's kit.
-- **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
+- **Imports**: a chapter module imports `m`, `AulaChapter`, `say`, `show` and, when it needs it, `pronounce` from `@beff/aula`, and `paragraph` from `@beff/aula-method`. A project module imports `AulaVideo` from `@beff/aula`, and `theme` and `lexicon` from the project's kit.
+- **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`. Do not use the core `paragraph()` of `@beff/aula`: it has no notes of the method.
+- **The rules of the method**: `rules` of `@beff/aula-method`, the `ruleSet` of the theme of the video (the theme of the kit gives them). With no rules in the theme, `aula check` reports none of the [check] rules of RULES.md.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an agent adds functions. When a later fix uses an earlier finding, find the row by its quoted text, not by its old line.
 - **Clock**: the word times. `check`, `timeline` and `preview` time the moves on the narrator's clock, with no audio. `aula web` and `aula export` narrate. The narrator (aula-voice) gives the same times on both.
 
@@ -186,7 +187,7 @@ The only cost is what an agent reads into its context: each picture that it open
 
 ### The warnings
 
-When the order pass has no error, `aula timeline` times the moves on the narrator's clock and prints these warnings, each one under its row (`aula check` prints the same warnings). These rules passed when the count line has no warnings. They are not review findings: the agent that makes the script or the animation fixes them, at each effort level. Refer to [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes).
+When the order pass has no error, `aula timeline` times the moves on the narrator's clock and the rules of the method print these warnings, each one under its row (`aula check` prints the same warnings). These rules passed when the count line has no warnings. They are not review findings: the agent that makes the script or the animation fixes them, at each effort level. Refer to [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes).
 
 | Warning | Asset | Fix |
 | --- | --- | --- |
@@ -247,7 +248,7 @@ A project writes its own short skill. It names the skill that it wraps: "follow 
 - **Pipeline**: extra inputs, commands or gates for an asset. The order of the assets does not change.
 - **Gates**: the text gate (after the check of the script and the storyboard) and the watch gate. With no gate, the work continues.
 
-The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`(notes, check)`` of `@beff/aula-method` with a check that calls `findings(p, chapter, notes)` and adds or removes findings. These checks have no settings.
+The project's kit can add checks in code: the `ruleSet` of its theme lists `rules` of `@beff/aula-method` with its own rules, written on the same API, or leaves out a rule of the method, or gives one other numbers (`{ ...slowMove, options: { factor: 4 } }`). Refer to [Editorial rules](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#editorial-rules).
 
 ## Set up a repository
 

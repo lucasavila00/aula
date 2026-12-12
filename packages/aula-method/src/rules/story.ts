@@ -1,0 +1,96 @@
+// The storyboard rules of the method (RULES.md, Storyboards): each reads the text of a chapter
+// (its paragraphs, says, moves and embeds) after the order pass has written it.
+
+import type { ParagraphFacts, Rule } from "@beff/aula";
+
+/** True when say `say` of `p` has a picture change: a move or an embed under it. */
+const hasPicture = (p: ParagraphFacts, say: number): boolean =>
+  p.moves.some((m) => m.say === say) || p.embeds.some((e) => e.say === say);
+
+/** `no-metaphor`: the chapter names no recurring picture. */
+export const noMetaphor: Rule = {
+  id: "no-metaphor",
+  options: {},
+  create: () => ({
+    chapter(chapter, report) {
+      if (chapter.metaphor.trim() === "")
+        report({ message: "AulaChapter: no metaphor", hint: "name the one recurring picture of the chapter" });
+    },
+  }),
+};
+
+/** `paragraph-no-move`: a paragraph with no move and no embed shows nothing new. */
+export const paragraphNoMove: Rule = {
+  id: "paragraph-no-move",
+  options: {},
+  create: () => ({
+    paragraph(p, _, report) {
+      if (p.moves.length === 0 && p.embeds.length === 0)
+        report({ message: "the paragraph has no move", hint: "add a show`…` with what changes on screen" });
+    },
+  }),
+};
+
+/** `held-picture-says`: more than `maxBareSays` spoken lines in a row with no new picture. */
+export const heldPictureSays: Rule<{ maxBareSays: number }> = {
+  id: "held-picture-says",
+  options: { maxBareSays: 1 },
+  create: ({ maxBareSays }) => ({
+    paragraph(p, _, report) {
+      let bare = 0;
+      p.says.forEach((say, i) => {
+        if (hasPicture(p, i)) {
+          bare = 0;
+          return;
+        }
+        bare += 1;
+        if (bare === maxBareSays + 1)
+          report({
+            message: `${String(bare)} spoken lines in a row have no new picture`,
+            at: say.place,
+            hint: "add a show under a spoken line, or join lines that share one still picture",
+          });
+      });
+    },
+  }),
+};
+
+/** `sparse-pictures`: a chapter with more than `maxSaysPerPicture` spoken lines for each picture
+ * change. */
+export const sparsePictures: Rule<{ maxSaysPerPicture: number }> = {
+  id: "sparse-pictures",
+  options: { maxSaysPerPicture: 2 },
+  create: ({ maxSaysPerPicture }) => ({
+    chapter(chapter, report) {
+      const says = chapter.paragraphs.reduce((n, p) => n + p.says.length, 0);
+      const pictures = chapter.paragraphs.reduce((n, p) => n + p.moves.length + p.embeds.length, 0);
+      if (pictures === 0) return;
+      const ratio = says / pictures;
+      if (ratio > maxSaysPerPicture)
+        report({
+          message: `this chapter has ${String(says)} spoken lines for ${String(pictures)} picture changes (${ratio.toFixed(1)} lines each)`,
+          hint: "write about one spoken line for each picture change; split long holds into new shows",
+        });
+    },
+  }),
+};
+
+/** `embed-no-sentence`: an embed under a say that does not end a sentence: the narration stops
+ * in the middle of it. */
+export const embedNoSentence: Rule = {
+  id: "embed-no-sentence",
+  options: {},
+  create: () => ({
+    paragraph(p, _, report) {
+      for (const embed of p.embeds) {
+        const text = p.says[embed.say]?.text ?? "";
+        if (!/[.!?]$/.test(text.trimEnd()))
+          report({
+            message: "embed: the say above does not end a sentence",
+            at: embed.place,
+            hint: "the narration stops after that say: end it with a period, or put the embed after a say that ends a sentence",
+          });
+      }
+    },
+  }),
+};

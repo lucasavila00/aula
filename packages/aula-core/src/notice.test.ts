@@ -1,6 +1,7 @@
 // The notice of a theme (`theme.picture.notice`, #1319): its text in a band at the bottom edge
 // of every frame, the title card too. The content stays above the band: `toEdge` and `toCorner`
-// take its top as the bottom edge, and the check warns at content in it (`notice-overlap`).
+// take its top as the bottom edge, and the facts of the stage give the band to the rules
+// (`notice-overlap` of @beff/aula-method).
 import { expect, test } from "vitest";
 
 import {
@@ -18,6 +19,8 @@ import {
   seriesVideos,
   show,
   type Card,
+  type Rule,
+  type Stage,
 } from "./index.ts";
 import { LAYER, loadSampler, OP, sceneInfo, sceneLayers, type FrameCommands } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
@@ -45,6 +48,15 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
 /** The codes of the findings of chapter `index` of `project`. */
 const codes = (project: AulaVideo, index = 1): (string | undefined)[] =>
   checkChapter(project, index).diagnostics.map((d) => d.code);
+
+/** What `read` gives of the stage after each play of chapter `index` of `project`, as a rule of
+ * its theme sees it. */
+function stages<T>(project: AulaVideo, index: number, read: (stage: Stage) => T): T[] {
+  const seen: T[] = [];
+  const probe: Rule = { id: "probe", options: {}, create: () => ({ play: (stage) => seen.push(read(stage)) }) };
+  checkChapter({ ...project, theme: { ...project.theme, ruleSet: [probe] } }, index);
+  return seen;
+}
 
 test("a notice is a text, { text } or false; a video takes the notice of its series, and false removes it", () => {
   expect(noticeText(m.theme.picture.notice)).toBeUndefined();
@@ -85,8 +97,7 @@ test("a notice is a text, { text } or false; a video takes the notice of its ser
 
 /** The bottom of a text at the bottom edge and of a text in the bottom right corner, each with
  * a `buff` of 0.3, in a video with the part `picture` of a theme. `toEdge` and `toCorner` do not
- * use the caption band (#1356), so each text is in it: the check warns `caption-overlap` for
- * each, and never `notice-overlap` or `layout-frame` here. */
+ * use the caption band (#1356). The core has no finding for them. */
 function edges(picture: NonNullable<m.ThemePart["picture"]>): number[] {
   const bottoms: number[] = [];
   const project = video(() => {
@@ -95,7 +106,7 @@ function edges(picture: NonNullable<m.ThemePart["picture"]>): number[] {
     bottoms.push(down.getBottom()[1], corner.getBottom()[1]);
     return m.VGroup(down, corner);
   }, picture);
-  expect(codes(project)).toEqual(["caption-overlap", "caption-overlap"]);
+  expect(codes(project)).toEqual([]);
   return bottoms;
 }
 
@@ -107,11 +118,13 @@ test("with a notice, toEdge and toCorner take the top of the band as the bottom 
 /** A note in the notice band, in the safe area of a video with no notice. */
 const low = (): m.Mobject => m.Text("too low", { fontSize: 20 }).moveTo([3, -3.6]);
 
-test("content in the notice band is a finding (notice-overlap); with no notice the same content is in the caption band (caption-overlap, #1356)", () => {
-  expect(codes(video(low, {}))).toEqual(["caption-overlap"]);
-  const found = checkChapter(video(low, { notice: NOTICE }), 1).diagnostics;
-  expect(found.map((d) => [d.severity, d.code])).toEqual([["warning", "notice-overlap"]]);
-  expect(found[0]?.message).toContain("in the notice band");
+/** The top of the notice band and of the caption band, after the last play. */
+const bands = (picture: NonNullable<m.ThemePart["picture"]>) =>
+  stages(video(low, picture), 1, (stage) => [stage.noticeBand?.high[1], stage.captionBand.high[1]]).at(-1);
+
+test("the stage gives the notice band of a video with a notice, and the caption band of every video (#1356)", () => {
+  expect(bands({})).toEqual([undefined, -2]);
+  expect(bands({ notice: NOTICE })).toEqual([-m.FRAME_HEIGHT / 2 + 0.4, -2]);
 });
 
 /** A card that puts a text where the notice is, with no heading. */
@@ -195,17 +208,20 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
   }
 });
 
-test("the notice is on the title card and on each chapter card, as chrome: a text over it is an overlap that names it", () => {
+test("the notice is on the title card and on each chapter card, as chrome: a text over it is a pair of near texts", () => {
   for (const index of [0, 1]) {
-    const found = checkChapter(
-      video(() => m.Dot(), { notice: NOTICE, card: over }),
-      index,
-    ).diagnostics;
-    expect(found.some((d) => d.code === "layout-overlap" && d.message.includes("Confidential"))).toBe(true);
-    const none = checkChapter(
-      video(() => m.Dot(), { card: over }),
-      index,
-    ).diagnostics;
-    expect(none.some((d) => d.code === "layout-overlap")).toBe(false);
+    const near = (picture: NonNullable<m.ThemePart["picture"]>) =>
+      stages(
+        video(() => m.Dot(), picture),
+        index,
+        (stage) => ({
+          notice: stage.texts.filter((t) => t.chrome && t.text.includes("Confidential")).length > 0,
+          pairs: stage.textPairs(0.06).map(([a, b]) => [a.text, b.text].join(" / ")),
+        }),
+      ).at(-1);
+    const noticed = near({ notice: NOTICE, card: over });
+    expect(noticed?.notice).toBe(true);
+    expect(noticed?.pairs.some((pair) => pair.includes("Confidential") && pair.includes("overthenotice"))).toBe(true);
+    expect(near({ card: over })).toEqual({ notice: false, pairs: [] });
   }
 });

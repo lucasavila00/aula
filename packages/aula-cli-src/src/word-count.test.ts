@@ -65,18 +65,19 @@ test("check and timeline give the narrator's count of the spoken words", async (
   // The narrator's count is not the written count: 25 written words are 50 spoken words.
   expect(paragraphWords).toBe(50);
 
-  // `aula check --json`: the long-paragraph and the fast-chapter warnings give the narrator's count.
+  // `aula check --json`: the facts of the clock that the rules read (long-paragraph and
+  // fast-chapter of @beff/aula-method) give the narrator's count.
   const checked: string[] = [];
   await check(capabilities(checked), ROOT, project, [], true);
   expect(JSON.parse(checked.join(""))).toMatchObject({
     findings: expect.arrayContaining([
       expect.objectContaining({
-        code: "long-paragraph",
-        message: expect.stringContaining(`speaks ${String(paragraphWords)} words`),
+        code: "test-clock",
+        message: expect.stringContaining(`${String(paragraphWords)} words in`),
       }),
       expect.objectContaining({
-        code: "fast-chapter",
-        message: expect.stringContaining(`(${String(chapterWords)} words in`),
+        code: "test-clock",
+        message: `the chapter speaks ${String(chapterWords)} words`,
       }),
     ]),
   });
