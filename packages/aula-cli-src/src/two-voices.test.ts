@@ -25,9 +25,19 @@ import type {
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "./commands.ts";
-import phonon from "../../../examples/voice-phonon/index.ts";
+import { loadVideo } from "./video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+/** The project of `examples/voice-phonon/` (its theme narrator is `phonon/maeve`), loaded as the
+ * CLI loads a folder: this shell package may not import the userspace example (boundary.test.ts),
+ * so the folder goes through `loadVideo` and no import names it. */
+async function voicePhonon(): Promise<AulaVideo> {
+  const caps = Capabilities.create<FsCapability>({ fs: testFs });
+  const project = await loadVideo(caps, ROOT, path.join(ROOT, "examples", "voice-phonon"));
+  expect(project.theme.narration.narrator).toBe("phonon/maeve");
+  return project;
+}
 
 /** The clock of a cue from the length of its words. */
 const timing = (words: readonly string[]): Timing => ({
@@ -99,6 +109,7 @@ function expectPredictorOnly(state: ReturnType<typeof counting>): void {
 }
 
 test("check, timeline and preview of voice-phonon ask only for aula-voice and never speak", async () => {
+  const phonon = await voicePhonon();
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-only-"));
 
   const checked = counting();
@@ -117,6 +128,7 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
 });
 
 test("check and timeline give the same result with a Phonon narrator in the theme and with none", async () => {
+  const phonon = await voicePhonon();
   // The example recommends `phonon/maeve` in its theme. With no narrator in the theme, the voice
   // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.
   const noPhonon: AulaVideo = {
