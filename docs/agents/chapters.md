@@ -190,7 +190,7 @@ The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` units (about 14.2 by 8), with t
 
 The engine computes the margin from the `MODES` table (`camera::safe_area`). It is the smallest margin for which no mode, at any frame, moves a point of the safe area out of the frame or onto the docked heading. Now `"push-in"` sets it: at 4% larger, a point at the edge of the safe area moves to the edge of the frame. A change to `MODES` changes the margin, and no other code.
 
-- `aula check` warns when a text or a shape of the content is out of the safe area, or nearer to the docked heading than the margin, after any move (`layout-frame`). The rule is the same for every chapter and every mode, `"off"` too. So a change of mode never changes the findings.
+- With the rules of [`@beff/aula-method`](./kits.md#editorial-rules) in the theme, `aula check` warns when a text or a shape of the content is out of the safe area, or nearer to the docked heading than the margin, after any move (`layout-frame`). The rule is the same for every chapter and every mode, `"off"` too. So a change of mode never changes the findings.
 - A shape that is fully out of the frame is not seen, and is no finding. The chrome (the card and the docked heading) does not move: it needs only to be in the frame.
 - A video with a [notice](./kits.md#the-notice) (`theme.picture.notice`) has a band 0.4 units high at the bottom edge of the frame, with the text of the notice. The safe area ends above the band, by the same margin: y from −3.45. `toEdge` and `toCorner` take the top of the band as the bottom edge of the frame, so `toEdge(m.DOWN)` and `toCorner(m.DL)` put the content above the notice. `aula check` warns when a text or a shape of the content is in the band or nearer to it than the margin (`notice-overlap`).
 - `aula preview` draws the edge of the safe area on each still and motion still as a thin blue dashed line, and the top of the caption band as a thin amber dashed line. The docked heading and its margin are not drawn: keep the content about 0.15 units below the heading. `aula preview --no-guides` leaves the lines out, so each still is the frame as the player and the export show it.
@@ -201,7 +201,7 @@ The caption band is the bottom quarter of the frame: y from −4 to −2, on the
 
 **Keep each text, each number and the object that a move is about above the band.** The band can hold shapes that the viewer does not need to read at that moment.
 
-- `aula check` warns when a text of the content is in the band after any move (`caption-overlap`). A shape in the band is no finding.
+- With the rules of [`@beff/aula-method`](./kits.md#editorial-rules) in the theme, `aula check` warns when a text of the content is in the band after any move (`caption-overlap`). A shape in the band is no finding.
 - `aula preview` draws the top of the band on each still and motion still as an amber dashed line.
 - The band is the same for every video. Captions are always at the bottom. `toEdge` and `toCorner` do not use the band.
 - The notice band is in the caption band. The caption of the web player is above the notice: its bottom edge is 8% above the edge of the picture.
@@ -219,7 +219,7 @@ aula calls `rows` again for each run, so no state stays between runs.
 
 A paragraph is one narration cue: its `say` texts joined with one space. The narration speaks the `say` texts as they are: aula does not read Markdown or LaTeX in them.
 
-`paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints) and a check. The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check one time, when it checks the chapter (the order pass), and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
+`paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints, and which the `paragraph` hook of a rule of the theme reads). The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, and the rules of the method check its notes. Refer to [Kits](./kits.md#editorial-rules).
 
 A kit or a framework can also give the paragraph a lead: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts `lead` seconds before the first word of its `say`. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
 
@@ -280,7 +280,7 @@ Film editors cut the picture a little before the sound (a J-cut): the change the
 
 To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
 
-Write about one spoken line for each picture change: `aula check` warns on sparse and held pictures ([CLI](./cli.md#check)).
+Write about one spoken line for each picture change: the rules of the method warn on sparse and held pictures ([CLI](./cli.md#check)).
 
 ```ts
 say`Now double the length of each side, and look at what happens to the area of the square.`,

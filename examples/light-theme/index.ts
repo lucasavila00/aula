@@ -1,4 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
+import { rules } from "@beff/aula-method";
 import inkOnPaper from "./ink-on-paper.ts";
 
 export default AulaVideo({
@@ -6,6 +7,7 @@ export default AulaVideo({
   music: false,
   title: say`A light theme`,
   theme: {
+    ruleSet: rules,
     picture: { background: "#F6F1E7", ink: "#1E2630", heading: "#1E2630", accent: "#B4432C", docked: "#616B76" },
     page: { accent: { light: "#B4432C", dark: "#F0A080" } },
   },

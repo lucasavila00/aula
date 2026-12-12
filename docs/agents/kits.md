@@ -163,27 +163,69 @@ if (n > 3 || !columns.every((c) => c <= 2)) {
 
 ### Editorial rules
 
-aula checks only the structure of the chapters and the layout of their pictures. A kit chooses its own style rules, and reports them in two ways:
-
-- A rule on the text is a paragraph check. `paragraph(notes, check)` takes the notes of the paragraph (plain data that `aula timeline` prints) and one function. aula calls it one time, when the chapter is checked (`aula check`), with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
-- A rule on the picture reports from a move with `s.warn(code, message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
+The core of aula has no style rule. It gives read-only facts about the video, and calls the hooks of the rules of the theme: `theme.ruleSet`, a list of rules. Each rule reports its findings, and `aula check` prints them with their `file:line:col`. `m.theme` has no rule. The rules of [the method](#the-paragraph-of-the-method) are `rules` of `@beff/aula-method`, and `example-kit` gives them as the `ruleSet` of its theme. A theme part that gives `ruleSet` replaces the whole list of the parts before it, so a video adds a rule with `{ ...theme, ruleSet: [...rules, mine] }`. A component reports what only its code knows with `s.warn(code, message, at?)`.
 
 ```ts
-/** One kit finding: a warning that `aula check` prints. Assert on `code` in tests, never on
- * `message`: the text can change in any release. */
-export interface Finding {
-  /** Stable id of the finding, for tests and for `aula check --json`. */
-  code: string;
-  message: string;
-  /** The default is the line of the paragraph. */
-  at?: Location;
+/** One style rule. `id` is its code in the findings. `options` are its numbers, with their
+ * defaults, and `create` gets them. */
+export interface Rule<Options extends object = Record<never, never>> {
+  readonly id: string;
+  /** `"warning"` (the default) or `"error"` (`aula check` fails). */
+  readonly severity?: "error" | "warning";
+  readonly options: Options;
+  /** aula calls it one time for each pass of a chapter and one time for the series. */
+  create(options: Options): Hooks;
 }
 
-/** A kit's rules on one paragraph: aula calls it one time, when the rows are complete. */
-export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
+/** Each hook is optional. */
+export interface Hooks {
+  /** `aula check`, no clock: after each animation (each `s.play` and `s.fadeAll`). */
+  play?(stage: Stage, report: Report): void;
+  /** `aula check`: after the last move of each paragraph. */
+  paragraph?(paragraph: ParagraphFacts, chapter: ChapterFacts, report: Report): void;
+  /** `aula check`: after the last paragraph of the chapter. */
+  chapter?(chapter: ChapterFacts, report: Report): void;
+  /** The narrator's clock (`check`, `timeline`, `preview`, `export`): one call for each move. */
+  timedMove?(move: TimedMove, report: Report): void;
+  /** The narrator's clock: one call for each chapter. */
+  timedChapter?(chapter: TimedChapter, report: Report): void;
+  /** `aula check <folder>`: one call with the videos of the folder. */
+  series?(videos: readonly VideoFacts[], report: Report): void;
+}
+
+/** The default place of a finding is the line of the hook: the play, the paragraph, the move or
+ * the chapter. */
+export type Report = (finding: { message: string; at?: Location; hint?: string; related?: … }) => void;
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding has a stable `code` and a message that says the fix: assert on `code`, never on `message`.
+The facts:
+
+- `Stage` is the picture at the end of one animation: `place` (the line of the call), `move` (the number of moves so far), the `frame`, the `margin` of the camera modes, the `safeArea`, the `noticeBand` (with a notice) and the `captionBand`, and every `texts`, `regions` (a closed outline, a fill or a picture), `arrows` and `pictures`. Each has `id` (the same object in every play of the chapter), `kind` (its Manim class), `place` (the line of the call that first showed it), `box` (`low` and `high` corners) and `chrome` (the card, the docked heading and the notice). A text also has `text`, `lines` (a box for each line of a paragraph or of `m.Code`), `fontSize`, `opacity`, `missingGlyphs` and `contrast` (for each line, its contrast ratio on its backdrop; none over a picture). The engine measures the stage only when a rule reads it, in its hook.
+- `stage.near(box, gap)` gives the texts and the regions nearer than `gap` to a box, and `stage.textPairs(gap)` each pair of texts with two lines nearer than `gap`. The engine answers both on a grid of the boxes, so a rule never compares every pair itself.
+- `ParagraphFacts` is a paragraph of the text: its `place`, its `index`, its `notes` (plain data that `aula timeline` prints), its `says`, its `moves` and its `embeds`, each with its `place`. `ChapterFacts` is the text of the chapter (its `heading`, `metaphor` and `paragraphs`), its `number`, the `count` of chapters, and `exists(path)` ([Check the sources](#check-the-sources)).
+- `TimedMove` has the `seconds` of a move, its length in Manim, `atFloor` (every play at the floor of half a second) and the seconds that the narration waits for it. `TimedChapter` is the `ChapterFacts` with the `pace` of the chapter and, for each paragraph, the words that the narrator spoke, the seconds of its speech and the start of each `say`.
+- `VideoFacts` is a video of the folder: its `id`, its `place` and its music (`seed` and `bed`).
+
+A rule that remembers something between two hooks of a chapter (the texts of the plays before) keeps it in the closure of `create`. A hook that throws is an error (`rule-threw`) at the line of the hook. The bank example video adds its accounting rule, in [accounting.ts](../../examples/bank-funding-and-solvency/accounting.ts), beside the rules of the method:
+
+```ts
+export const accounting: Rule = {
+  id: "bank-accounting-cash",
+  options: {},
+  create: () => ({
+    paragraph(p, _, report) {
+      const out = p.moves.find((move) => CASH_OUT.test(move.note.toLowerCase()));
+      // …
+      report({ message: "cash leaves and no liability or equity changes in this paragraph: …", at: out.place });
+    },
+  }),
+};
+
+// index.ts
+AulaVideo({ /* … */ theme: { ...theme, ruleSet: [...rules, accounting] } });
+```
+
+A kit changes a number of a rule of the method with its options: `{ ...slowMove, options: { factor: 4 } }`. To test a rule, run `aula check --json` on a small fixture (refer to [Tests](#tests)).
 
 ### The skills of the method
 
@@ -209,36 +251,18 @@ export interface ParagraphNotes {
 }
 
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, a core paragraph
- * row. The text of the tag is the mechanism: one line, with no `${…}`. `aula timeline` prints the
- * notes. Each finding is a warning at the paragraph's line. The default check is `findings`. */
-export function paragraph(
-  strings: TemplateStringsArray,
-): (notes: Omit<ParagraphNotes, "mechanism">, check?: Check) => Row;
+ * row. The text of the tag is the mechanism: one line, with no `${…}`. */
+export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row;
 ```
 
-A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. It gives the core row a lead of 0.1 seconds: each move of the paragraph starts that much before the first word of its `say` (refer to [A move starts a little before its words](./chapters.md#a-move-starts-a-little-before-its-words)). The default check, `findings`, gives these warnings (assert on `code` in tests):
+A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. It gives the core row a lead of 0.1 seconds: each move of the paragraph starts that much before the first word of its `say` (refer to [A move starts a little before its words](./chapters.md#a-move-starts-a-little-before-its-words)). `rules` of the package check its notes, with the other rules of the method (assert on `code` in tests):
 
 - `method-no-mechanism`: the paragraph has no mechanism.
 - `method-missing-source`: a path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
 
-### Add domain checks to the paragraph
-
-A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The method always runs its own checks; the kit's check only adds findings. The method has no settings. The bank example video adds its accounting rule, in [paragraph.ts](../../examples/bank-funding-and-solvency/paragraph.ts):
-
-```ts
-/** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, the method's
- * checks and the accounting rule. */
-export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row {
-  const method = row(strings);
-  return (notes) => method(notes, (p) => accounting(p));
-}
-```
-
-A chapter of the bank video writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, when the chapter is checked, so a test runs `aula check --json` on a small fixture (refer to [Tests](#tests)). It needs no narration.
-
 ### Check the sources
 
-A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system. The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
+The `paragraph` hook of a rule gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system. The web app has no files, so it gives true. The rules of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
 warning[method-missing-source]: "notes/court.md": this path is not a file: correct the path or add the file
@@ -338,7 +362,7 @@ The value is a text, `{ text: "…" }` or `false`. `false` in the theme of a vid
 
 - **Where it shows.** The engine draws the text on every frame, the title card and the chapter cards too, so a still or a clip cut from any point has it. It is in the picture of `aula web`, `aula site`, `aula preview` and `aula export`. The page also shows the text in the title block, under the title of the video, and the article, `index.md` and `llms.txt` have it ([Web](./web.md)). The captions do not have it.
 - **The look.** A band 0.4 units high across the bottom edge of the frame holds the text, at the left, in the `docked` colour at `numberSize`. It does not move.
-- **The content stays above the band.** With a notice, the [safe area](./chapters.md#safe-area) ends above the band: `toEdge` and `toCorner` take the top of the band as the bottom edge, and `aula check` warns at content in the band (`notice-overlap`). A [clip](./chapters.md#clips-between-says) fits above the band too.
+- **The content stays above the band.** With a notice, the [safe area](./chapters.md#safe-area) ends above the band: `toEdge` and `toCorner` take the top of the band as the bottom edge, and the rules of the method warn at content in the band (`notice-overlap`). A [clip](./chapters.md#clips-between-says) fits above the band too.
 - **One file with another text.** `aula export --notice "<text>"` gives the file that text in place of the notice of the theme ([CLI](./cli.md#export)). The MP4 has the notice in its `comment` and `copyright` tags.
 
 A notice is a visible mark. It tells a viewer that the video is not for others, but a person can crop it out of a copy. The access to a video is the job of the host that serves the site or the file.
@@ -486,7 +510,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a paragraph check, run `aula check --json` on a small fixture video in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`. Those tests do not need `@beff/aula/vitest`: the CLI loads the engine.
+To test a rule, run `aula check --json` on a small fixture video in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter runs only the hooks of the clock (`timedMove`, `timedChapter`), on purpose: a render must not depend on the picture rules. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`. Those tests do not need `@beff/aula/vitest`: the CLI loads the engine.
 
 ```ts
 import { execFileSync } from "node:child_process";

@@ -12,7 +12,7 @@ import { check, timeline } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
-import notice from "./fixtures/notice/index.ts";
+import { missingGlyph } from "./fixtures/rules.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
@@ -59,17 +59,6 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
   return JSON.parse(out[0] ?? "");
 }
 
-test("a video with a notice (#1319): content at the bottom edge is above the notice band but in the caption band (#1356), and content in the notice band is one finding", async () => {
-  // The chapter `above` puts its notes with toEdge and toCorner: above the notice band, so no
-  // `notice-overlap`, but in the caption band. `inside` has a note in the notice band: only
-  // `notice-overlap` for it.
-  expect(findingsOf(await checkJson(notice))).toEqual([
-    { code: "caption-overlap", message: expect.stringContaining("in the caption band") },
-    { code: "caption-overlap", message: expect.stringContaining("in the caption band") },
-    { code: "notice-overlap", message: expect.stringContaining("in the notice band") },
-  ]);
-});
-
 test("every finding of aula check --json has a code", async () => {
   const results = await Promise.all([checkJson(errors), checkJson(unloaded), checkJson(notes)]);
   const findings = results.flatMap(findingsOf);
@@ -97,7 +86,7 @@ test("the text of aula check shows the code of each finding: the first line is s
   }
 });
 
-test("a missing glyph is an error: aula check fails (#1330)", async () => {
+test("an error of a rule of the theme fails aula check (#1330, #1392)", async () => {
   const chapter = AulaChapter({
     id: "missing-glyph",
     heading: say`Missing glyph`,
@@ -115,21 +104,21 @@ test("a missing glyph is an error: aula check fails (#1330)", async () => {
     id: "missing-glyph",
     music: false,
     title: say`Missing glyph`,
-    theme,
+    theme: { ...theme, ruleSet: [missingGlyph] },
     chapters: [chapter],
   });
-  const message = 'no glyph for "日本" (a box is drawn): "ok 日本"';
+  const message = "no glyph for 日本: ok日本";
   const out: string[] = [];
   expect(await check(capabilities(out), ROOT, project, [], true)).toBe(false);
   expect(out).toHaveLength(1);
   const result: unknown = JSON.parse(out[0] ?? "");
   if (typeof result !== "object" || result === null) throw new Error("check --json is not an object");
   const findings = Reflect.get(result, "findings");
-  expect(findings).toContainEqual(expect.objectContaining({ severity: "error", code: "layout-glyph", message }));
+  expect(findings).toContainEqual(expect.objectContaining({ severity: "error", code: "test-missing-glyph", message }));
   expect(Reflect.get(result, "errors")).toBeGreaterThan(0);
   const text: string[] = [];
   expect(await check(capabilities(text), ROOT, project, [])).toBe(false);
-  expect(text.join("\n")).toContain(`error[layout-glyph]: ${message}`);
+  expect(text.join("\n")).toContain(`error[test-missing-glyph]: ${message}`);
 });
 
 test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {

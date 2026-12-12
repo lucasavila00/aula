@@ -219,7 +219,7 @@ AulaVideo({ title, music: false, chapters }); // no music
 
 The music is not a setting of the video. aula has one library of music, and the seed only picks a bed from it. A bed is one take of each instrument of the library: a pulse, a piano, a pad and a bass, in one key and at one tempo. The seed has no other meaning, so a change of the seed is safe: it gives another bed, and nothing else changes. Within one version of aula, the same seed gives the same bed. A new version of aula, or a new library, can give another bed for the same seed. Give each video its own seed, for example the name of its folder, and set it when you make the video. A video has no levels, instruments or other settings of the music.
 
-`aula check` gives a warning when two videos that it checks have the same seed (`music-same-seed`) or get the same bed from two seeds (`music-same-bed`). The warning names the videos and their seeds. To fix it, change the seed of one video (for example, add "-2"). It skips videos with `music: false`.
+With the rules of [`@beff/aula-method`](./kits.md#editorial-rules) in the theme, `aula check` gives a warning when two videos that it checks have the same seed (`music-same-seed`) or get the same bed from two seeds (`music-same-bed`). The warning names the videos and their seeds. To fix it, change the seed of one video (for example, add "-2"). It skips videos with `music: false`.
 
 The music is quiet, and its volume changes slowly. A pure function of the timeline of each chapter gives its level:
 

@@ -1,5 +1,6 @@
-//! The narration clock (a move takes a share of its say; the longer one wins) and the layout audits of
-//! the order pass: their rules and messages.
+//! The narration clock (a move takes a share of its say; the longer one wins), its facts, and
+//! the facts of the stage after each animation of the order pass (#1392). The style rules that
+//! read these facts are in `@beff/aula-method`, with their tests.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -14,8 +15,8 @@ use aula_core::text::text;
 use aula_core::{Color, ImageFile, Mob};
 use aula_engine::narration::{Cue, Word};
 use aula_engine::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Header, Length, Narration, Options, Severity,
-    Timed,
+    Chapter, ChapterText, Diagnostic, FrameSink, Header, Length, Narration, Options, StageFacts,
+    TextFact, Timed,
 };
 
 /// The place of the call: this test file and line.
@@ -471,7 +472,7 @@ fn each_part_is_at_least_half_a_second() {
 }
 
 #[test]
-fn a_move_much_slower_than_its_manim_length_is_a_warning() {
+fn each_move_gives_its_seconds_and_its_manim_length() {
     let line = line!() + 6;
     let run = |timing: &str, run_time: f64| {
         two_passes(&|s| {
@@ -484,17 +485,23 @@ fn a_move_much_slower_than_its_manim_length_is_a_warning() {
             s.finish().unwrap();
         })
     };
-    // A quarter of the say is 14 frames (0.93 s), for a fade of 0.3 s: 3.1 times.
+    // A quarter of the say is 56 frames (0.93 s), for a fade of 0.3 s.
     let s = run("25%", 0.3);
-    let messages: Vec<&str> = s.report().iter().map(|d| d.message.as_str()).collect();
-    assert_eq!(messages, ["this move runs 0.9 s, 3.1 times its 0.3 s in Manim: it moves slowly"]);
-    assert_eq!(s.report()[0].location.as_ref().map(|l| l.line), Some(line));
-    // A fade of 1 s: no warning.
-    assert!(run("25%", 1.0).report().is_empty());
-    // Seconds have the same check: 3 s for a fade of 0.3 s.
-    assert_eq!(run("3s", 0.3).report().len(), 1);
-    // A part at the floor (0.5 s) has none: 10% is 22 frames, so the part has 30.
-    assert!(run("10%", 0.1).report().is_empty());
+    let moves = s.timed_moves();
+    assert_eq!(moves.len(), 1);
+    assert_eq!(moves[0].place.line, line);
+    assert!((moves[0].seconds - 56.0 / 60.0).abs() < 1e-9, "{moves:?}");
+    assert!((moves[0].manim - 0.3).abs() < 1e-9);
+    assert!(!moves[0].at_floor);
+    assert_eq!(moves[0].narration_waits, 0.0);
+    // Seconds: 3 s.
+    assert!((run("3s", 0.3).timed_moves()[0].seconds - 3.0).abs() < 1e-9);
+    // A part at the floor (0.5 s): 10% is 22 frames, so the part has 30.
+    let floor = run("10%", 0.1);
+    assert!(floor.timed_moves()[0].at_floor);
+    assert!((floor.timed_moves()[0].seconds - 0.5).abs() < 1e-9);
+    // The engine holds no style rule: no finding.
+    assert!(s.report().is_empty());
 }
 
 #[test]
@@ -518,9 +525,9 @@ fn a_long_move_makes_the_narration_wait() {
     let s = run("6s", 3);
     assert_eq!(s.waits(), [(142000, 135 * 400)]);
     assert!((s.chapter_seconds() - (600.0 + 135.0) / 60.0).abs() < 1e-9);
-    let warning = &s.report()[0];
-    assert_eq!(warning.message, "the narration waits 2.2 s for this move");
-    assert_eq!(warning.location.as_ref().map(|l| l.line), Some(line));
+    let waited = &s.timed_moves()[0];
+    assert!((waited.narration_waits - 2.25).abs() < 1e-9, "{waited:?}");
+    assert_eq!(waited.place.line, line);
     // The word "It" comes later in the narration on the clock of the picture.
     assert_eq!(s.narration().cues[1].words[4].start_frame, 142000 + 135 * 400);
     // Ten parts of at least 0.5 s (30 frames) do not fit in 225 frames: the narration waits 75.
@@ -529,7 +536,7 @@ fn a_long_move_makes_the_narration_wait() {
     // A short wait is no warning.
     let s = run("4s", 2);
     assert_eq!(s.waits(), [(142000, 15 * 400)]);
-    assert!(s.report().is_empty());
+    assert!((s.timed_moves()[0].narration_waits - 0.25).abs() < 1e-9);
 }
 
 /// The move of `timing` on the first say (57 frames), with `body` as its function, and parts
@@ -603,10 +610,9 @@ fn a_run_time_or_seconds_that_are_not_above_0_are_errors_at_the_call() {
 }
 
 #[test]
-fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
-    // The line of `here!()` in the first play.
-    let line = line!() + 6;
-    let s = order(&|s| {
+fn a_play_that_changes_a_group_and_its_member_names_the_two_animations() {
+    let shared = RefCell::new(vec![]);
+    order(&|s| {
         let label = label("label", 21.0);
         let group = Mob::group([rectangle(2.0, 1.0), label.clone()]);
         s.add(&group);
@@ -622,6 +628,7 @@ fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
             ],
         )
         .unwrap();
+        shared.borrow_mut().push(s.stage_facts().shared);
         // Two members of one group are not one object.
         let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
         s.add(&Mob::group([a.clone(), b.clone()]));
@@ -635,227 +642,111 @@ fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
             ],
         )
         .unwrap();
+        shared.borrow_mut().push(s.stage_facts().shared);
     });
-    let warnings: Vec<_> =
-        s.report().iter().filter(|d| d.message.contains("same object")).collect();
-    assert_eq!(warnings.len(), 1, "{:#?}", s.report());
-    assert_eq!(warnings[0].location.as_ref().map(|l| l.line), Some(line));
-    assert_eq!(
-        warnings[0].message,
-        "animations 1 and 2 of this play change the same object: animation 2 wins for it, and the change of animation 1 is lost there"
-    );
+    assert_eq!(*shared.borrow(), [Some((1, 2)), None]);
 }
 
-/// Plays `objects` in after "A line ends there." in the order pass, and returns the LAYOUT
-/// lines.
-fn audit(objects: Vec<Mob>) -> Vec<String> {
-    let s = order(&|s| {
+/// The facts of the stage after `objects` fade in after "A line ends there." (the order
+/// pass), and the line of that play.
+fn facts_of(objects: Vec<Mob>) -> (StageFacts, u32) {
+    facts_after(&|s| {
         s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
-        s.hold(&here!(), None).unwrap();
+    })
+}
+
+/// The facts of the stage after `play` (the order pass), and the line of the last call.
+fn facts_after(play: &dyn Fn(&mut Chapter)) -> (StageFacts, u32) {
+    let facts = RefCell::new(None);
+    order(&|s| {
+        play(s);
+        let copy = s.stage_facts().clone();
+        let pairs = s.last_facts().text_pairs(0.06);
+        facts.replace(Some((copy, pairs)));
     });
-    layout(&s)
+    let (facts, _) = facts.into_inner().expect("a play");
+    let line = facts.place.line;
+    (facts, line)
+}
+
+/// The text fact of `content` (as `Text.text`).
+fn text_fact<'a>(facts: &'a StageFacts, content: &str) -> &'a TextFact {
+    facts.texts.iter().find(|t| t.text == content).unwrap_or_else(|| panic!("no text {content:?}"))
 }
 
 #[test]
-fn clean_frame_has_no_warnings() {
-    let big = rectangle(9.0, 4.0).move_to([0.0, 0.0]);
-    assert!(audit(vec![big, label("label", 21.0).move_to([0.0, 0.0])]).is_empty());
+fn the_facts_name_the_line_of_the_play_and_the_moves_so_far() {
+    let (facts, line) = facts_of(vec![label("label", 21.0)]);
+    assert!(facts.place.file.ends_with("clock_and_audits.rs") && line > 0, "{:?}", facts.place);
+    assert_eq!(facts.moves, 1);
+    assert_eq!(text_fact(&facts, "label").object.place.line, line);
 }
 
 #[test]
-fn messages_name_the_chapter_line() {
-    let s = order(&|s| {
-        let objects = [rectangle(9.0, 4.0), label("edge", 21.0).move_to([7.0, -1.5])];
-        s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
-        s.hold(&here!(), None).unwrap();
-    });
-    assert!(!s.report().is_empty());
-    assert!(
-        s.report().iter().all(|d| d
-            .location
-            .as_ref()
-            .is_some_and(|l| l.file.ends_with("clock_and_audits.rs") && l.line > 0)),
-        "{:#?}",
-        s.report()
-    );
-}
-
-#[test]
-fn text_rules() {
-    let lines = audit(vec![
-        rectangle(9.0, 4.0),
+fn a_text_gives_its_font_size_its_opacity_and_its_missing_glyphs() {
+    let (facts, _) = facts_of(vec![
         label("tiny", 10.0).move_to([0.0, -1.0]),
-        label("edge", 21.0).move_to([7.0, -1.5]),
+        label("ʃˈɛlf ə→", 21.0).move_to([0.0, 1.0]),
+        label("ok 日本", 21.0).move_to([0.0, -2.0]),
+        label("pale", 21.0).set_opacity(0.3).move_to([2.0, 0.0]),
     ]);
-    let want = ["tiny text (10): \"tiny\"", "out of the safe area: \"edge\""];
-    for w in want {
-        assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
-    }
+    assert!((text_fact(&facts, "tiny").font_size - 10.0).abs() < 1e-9);
+    assert!(text_fact(&facts, "ʃˈɛlfə→").missing_glyphs.is_empty());
+    assert_eq!(text_fact(&facts, "ok日本").missing_glyphs, ['日', '本']);
+    assert!((text_fact(&facts, "pale").opacity - 0.3).abs() < 1e-9);
+    assert!((text_fact(&facts, "tiny").opacity - 1.0).abs() < 1e-9);
 }
 
 #[test]
-fn missing_glyph_rule() {
-    let s = order(&|s| {
-        let objects = [
-            rectangle(9.0, 4.0),
-            label("ʃˈɛlf ə→", 21.0).move_to([0.0, 1.0]),
-            label("ok 日本", 21.0).move_to([0.0, -1.0]),
-        ];
-        s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
-        s.hold(&here!(), None).unwrap();
-    });
-    assert!(!s.report().iter().any(|d| d.message.contains("ʃˈɛlf")), "{:#?}", s.report());
-    let want = "no glyph for \"日本\" (a box is drawn): \"ok 日本\"";
-    let hit = s
-        .report()
-        .iter()
-        .find(|d| d.code.as_deref() == Some("layout-glyph"))
-        .expect("missing glyph is an error, so aula check fails and aula export stops");
-    assert_eq!(hit.severity, Severity::Error, "{hit:#?}");
-    assert!(hit.message.ends_with(want), "missing {want:?} in {}", hit.message);
+fn the_frame_the_margin_and_the_bands() {
+    let (facts, _) = facts_of(vec![label("label", 21.0)]);
+    let half = [aula_core::FRAME_WIDTH / 2.0, aula_core::FRAME_HEIGHT / 2.0];
+    assert_eq!(facts.frame.high, half);
+    assert_eq!(facts.margin, aula_engine::camera::safe_area().margin);
+    assert_eq!(facts.safe_area.high, aula_engine::camera::safe_area().half());
+    assert_eq!(facts.notice_band, None);
+    assert_eq!(facts.caption_band.high[1], -aula_core::CAPTION_BAND);
 }
 
 #[test]
-fn other_layout_findings_stay_warnings() {
-    let s = order(&|s| {
+fn near_and_text_pairs_query_the_boxes() {
+    let facts = RefCell::new((vec![], vec![], vec![]));
+    order(&|s| {
         let objects = [
-            rectangle(9.0, 4.0),
-            label("tiny", 10.0).move_to([0.0, -1.8]),
-            label("edge", 21.0).move_to([7.0, -1.5]),
+            rectangle(3.2, 2.2).set_fill(WHITE, 0.45).move_to([0.0, 0.6]),
             label("cash", 21.0).move_to([0.0, 1.0]),
             label("debt", 21.0).move_to([0.1, 1.05]),
+            label("far", 21.0).move_to([5.0, -3.0]),
         ];
         s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
-        s.hold(&here!(), None).unwrap();
+        let f = s.stage_facts();
+        let names: Vec<String> = f.texts.iter().map(|t| t.text.clone()).collect();
+        let cash = f.texts.iter().find(|t| t.text == "cash").unwrap().object.bounds;
+        let near = s.last_facts().near(&cash, 0.0);
+        let pairs = s.last_facts().text_pairs(0.06);
+        facts.replace((names, near, pairs));
     });
-    for code in ["layout-tiny", "layout-frame", "layout-overlap"] {
-        let hit = s
-            .report()
-            .iter()
-            .find(|d| d.code.as_deref() == Some(code))
-            .unwrap_or_else(|| panic!("no {code} finding in {:#?}", s.report()));
-        assert_eq!(hit.severity, Severity::Warning, "{hit:#?}");
-    }
+    let (names, near, pairs) = facts.into_inner();
+    let at = |n: &str| names.iter().position(|t| t == n).unwrap();
+    // The box of "cash" meets itself, "debt" and the rectangle (region 0, after the 3 texts).
+    assert_eq!(near, [at("cash"), at("debt"), names.len()]);
+    assert_eq!(pairs, [(at("cash"), at("debt"))]);
 }
 
 #[test]
-fn overlap_and_crossings() {
-    let lines = audit(vec![
+fn a_region_is_a_closed_or_filled_shape_and_an_arrow_tip_is_marked() {
+    let (facts, _) = facts_of(vec![
         rectangle(9.0, 4.0),
-        label("cash", 21.0).move_to([0.0, 1.0]),
-        label("debt", 21.0).move_to([0.1, 1.05]),
+        line([-3.0, 2.0], [3.0, 2.0]),
         arrow([-3.0, -1.0], [3.0, -1.0], ArrowOpts::default()),
         label("bonds", 21.0).move_to([0.0, -1.0]),
     ]);
-    for w in ["text overlap: \"cash\" / \"debt\"", "arrow crosses text: \"bonds\""] {
-        assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
-    }
-}
-
-/// Issue #618: a caption whose glyph box crosses a box edge must warn; a title inside the
-/// same box, and text that only touches or sits clear of it, must not.
-#[test]
-fn text_crossing_a_shape_warns_and_intentional_cases_do_not() {
-    let box_ =
-        rectangle(3.2, 2.2).set_stroke(WHITE, 2.0, 1.0).set_fill(WHITE, 0.45).move_to([0.0, 0.6]);
-    // Box bottom is at y = 0.6 - 1.1 = -0.5. Caption centre at -0.55 crosses that edge.
-    let crossing = label("601 bins · 20 Hz apart · 0–12 kHz", 16.0).move_to([0.0, -0.55]);
-    let found = audit(vec![box_.clone(), crossing]);
-    // Messages quote the text as written, with its spaces (#1400).
-    let want = "text overlaps shape: \"601 bins · 20 Hz apart · 0–12 kHz\"";
-    assert!(found.iter().any(|l| l.ends_with(want)), "missing {want:?} in {found:#?}");
-
-    let title = label("head", 32.0).move_to([0.0, 0.6]);
-    let inside = audit(vec![box_.clone(), title]);
-    assert!(
-        inside.iter().all(|l| !l.contains("text overlaps shape")),
-        "label inside its box must not warn: {inside:#?}"
-    );
-
-    // Just under the box, clear of the border (centre at -0.85, glyph half-height ≪ 0.35).
-    let clear = label("clear caption", 16.0).move_to([0.0, -0.85]);
-    let clear_lines = audit(vec![box_.clone(), clear]);
-    assert!(
-        clear_lines.iter().all(|l| !l.contains("text overlaps shape")),
-        "text clear of the box must not warn: {clear_lines:#?}"
-    );
-
-    // Adjacent: the text's top edge meets the box bottom; edges that only touch do not warn.
-    let adjacent = label("touch", 16.0);
-    let half = adjacent.height() / 2.0;
-    let touching = adjacent.move_to([0.0, -0.5 - half]);
-    let touch_lines = audit(vec![box_, touching]);
-    assert!(
-        touch_lines.iter().all(|l| !l.contains("text overlaps shape")),
-        "text that only touches the box edge must not warn: {touch_lines:#?}"
-    );
-}
-
-/// A finding for text-vs-shape points at the play that left the picture that way.
-#[test]
-fn text_overlaps_shape_names_the_chapter_line() {
-    let s = order(&|s| {
-        let box_ = rectangle(3.2, 2.2)
-            .set_stroke(WHITE, 2.0, 1.0)
-            .set_fill(WHITE, 0.45)
-            .move_to([0.0, 0.6]);
-        let bins = label("601 bins", 16.0).move_to([0.0, -0.55]);
-        s.play(&here!(), vec![fade_in(&box_), fade_in(&bins)]).unwrap();
-        s.hold(&here!(), None).unwrap();
-    });
-    let hit = s
-        .report()
-        .iter()
-        .find(|d| d.message.contains("text overlaps shape"))
-        .expect("expected a text-overlaps-shape warning");
-    assert_eq!(hit.severity, Severity::Warning);
-    assert!(
-        hit.location
-            .as_ref()
-            .is_some_and(|l| l.file.ends_with("clock_and_audits.rs") && l.line > 0),
-        "{hit:#?}"
-    );
-    assert_eq!(
-        hit.hint.as_deref(),
-        Some("move the text clear of the box, or fade the box before the caption")
-    );
-}
-
-/// #1400: a finding quotes the text as written, with its spaces, so the quoted text can be
-/// found in the source.
-#[test]
-fn findings_quote_a_text_as_written_with_its_spaces() {
-    let written = "rows never change; old rows stay";
-    let quoted = format!("\"{written}\"");
-    // `caption-overlap`: in the caption band, but in the safe area.
-    let caption = label(written, 21.0).move_to([0.0, -2.5]);
-    let lines = audit(vec![caption]);
-    assert!(
-        lines.iter().any(|l| l.ends_with(&format!("in the caption band: {quoted}"))),
-        "{lines:#?}"
-    );
-    // `layout-contrast`: dark text on the default background.
-    let dark = coloured(written, BLACK).move_to([0.0, 0.0]);
-    let lines = audit(vec![dark]);
-    assert!(lines.iter().any(|l| l.contains(&format!("low contrast: {quoted} has"))), "{lines:#?}");
-    // `layout-shape`: the text crosses the bottom edge of a box.
-    let box_ =
-        rectangle(3.2, 2.2).set_stroke(WHITE, 2.0, 1.0).set_fill(WHITE, 0.45).move_to([0.0, 0.6]);
-    let crossing = label(written, 16.0).move_to([0.0, -0.55]);
-    let lines = audit(vec![box_, crossing]);
-    assert!(
-        lines.iter().any(|l| l.ends_with(&format!("text overlaps shape: {quoted}"))),
-        "{lines:#?}"
-    );
-}
-
-/// The `layout-contrast` messages of `s`.
-fn contrast(s: &Chapter) -> Vec<String> {
-    s.report()
-        .iter()
-        .filter(|d| d.code.as_deref() == Some("layout-contrast"))
-        .map(|d| d.message.clone())
-        .collect()
+    let kinds: Vec<(&str, bool)> =
+        facts.regions.iter().map(|r| (r.object.kind, r.in_arrow)).collect();
+    assert_eq!(kinds.iter().filter(|(_, tip)| !tip).count(), 1, "{kinds:?}");
+    assert!(kinds.iter().any(|(_, tip)| *tip), "{kinds:?}");
+    assert_eq!(facts.arrows.len(), 1);
+    assert_eq!(facts.arrows[0].start[1], -1.0);
 }
 
 /// A text in `colour` at size 21.
@@ -864,117 +755,47 @@ fn coloured(content: &str, colour: Color) -> Mob {
 }
 
 #[test]
-fn contrast_dark_text_on_the_default_background_warns() {
-    let s = order(&|s| {
-        s.play(&here!(), fade_in(&coloured("dark", BLACK).move_to([0.0, 0.0]))).unwrap();
-        s.hold(&here!(), None).unwrap();
-    });
-    let hit = s
-        .report()
-        .iter()
-        .find(|d| d.code.as_deref() == Some("layout-contrast"))
-        .unwrap_or_else(|| panic!("no layout-contrast finding in {:#?}", s.report()));
-    assert_eq!(hit.severity, Severity::Warning, "{hit:#?}");
-    assert!(
-        hit.message.ends_with("low contrast: \"dark\" has 1.0:1 on its background"),
-        "{hit:#?}"
-    );
-    assert_eq!(
-        hit.hint.as_deref(),
-        Some("use a colour with a contrast of 4.5:1 or more on its background")
-    );
-}
-
-#[test]
-fn contrast_white_text_on_the_default_background_is_fine() {
-    let lines = audit(vec![label("white", 21.0).move_to([0.0, 0.0])]);
-    assert!(lines.iter().all(|l| !l.contains("low contrast")), "{lines:#?}");
-}
-
-#[test]
-fn contrast_white_text_at_opacity_03_warns() {
-    let pale = label("pale", 21.0).set_opacity(0.3).move_to([0.0, 0.0]);
-    let lines = audit(vec![pale]);
-    assert!(
-        lines.iter().any(|l| l.ends_with("low contrast: \"pale\" has 2.5:1 on its background")),
-        "{lines:#?}"
-    );
-}
-
-#[test]
-fn contrast_dark_text_in_a_covering_box() {
-    let dark = coloured("dark", BLACK).move_to([0.0, 0.0]);
-    let white_box = rectangle(4.0, 2.0).set_fill(WHITE, 1.0).move_to([0.0, 0.0]);
-    assert!(
-        audit(vec![white_box.clone(), dark.clone()]).iter().all(|l| !l.contains("low contrast")),
-        "dark on a covering white box is 21:1"
-    );
-    let faint_box = rectangle(4.0, 2.0).set_fill(WHITE, 0.2).move_to([0.0, 0.0]);
-    let lines = audit(vec![faint_box, dark]);
-    assert!(
-        lines.iter().any(|l| l.contains("low contrast: \"dark\"")),
-        "the same box at fill opacity 0.2 leaves the dark text at 1.7:1: {lines:#?}"
-    );
-}
-
-#[test]
-fn contrast_a_stroke_only_box_does_not_change_the_backdrop() {
+fn contrast_of_each_line_on_its_backdrop() {
+    let ratio = |objects: Vec<Mob>, content: &str| {
+        let (facts, _) = facts_of(objects);
+        text_fact(&facts, content).contrast[0]
+    };
+    let near = |found: Option<f64>, want: f64| found.is_some_and(|r| (r - want).abs() < 0.05);
+    // Dark text on the default (black) background: 1:1.
+    assert!(near(ratio(vec![coloured("dark", BLACK)], "dark"), 1.0));
+    // White on black: 21:1.
+    assert!(near(ratio(vec![label("white", 21.0)], "white"), 21.0));
+    // White at opacity 0.3: 2.5:1.
+    assert!(near(ratio(vec![label("pale", 21.0).set_opacity(0.3)], "pale"), 2.5));
+    // Dark text in a covering white box: 21:1; at fill opacity 0.2: 1.7:1.
+    let white_box = rectangle(4.0, 2.0).set_fill(WHITE, 1.0);
+    assert!(near(ratio(vec![white_box, coloured("dark", BLACK)], "dark"), 21.0));
+    let faint_box = rectangle(4.0, 2.0).set_fill(WHITE, 0.2);
+    assert!(near(ratio(vec![faint_box, coloured("dark", BLACK)], "dark"), 1.7));
+    // A stroke-only box does not change the backdrop.
     let frame = rectangle(4.0, 2.0).set_fill(WHITE, 0.0).set_stroke(WHITE, 2.0, 1.0);
-    let dark = coloured("dark", BLACK).move_to([0.0, 0.0]);
-    let lines = audit(vec![frame, dark]);
-    assert!(
-        lines.iter().any(|l| l.ends_with("low contrast: \"dark\" has 1.0:1 on its background")),
-        "the inside of a stroke-only box is the colour under it: {lines:#?}"
-    );
-}
-
-#[test]
-fn contrast_text_on_a_picture_is_not_checked() {
+    assert!(near(ratio(vec![frame, coloured("dark", BLACK)], "dark"), 1.0));
+    // Over a picture: none.
     let picture = image(ImageFile {
         path: "shot.png".into(),
         mime: "image/png".into(),
         width: 800,
         height: 400,
         bytes: vec![],
-    })
-    .move_to([0.0, 0.0]);
-    let dark = coloured("dark", BLACK).move_to([0.0, 0.0]);
-    let lines = audit(vec![picture, dark]);
-    assert!(lines.iter().all(|l| !l.contains("low contrast")), "{lines:#?}");
+    });
+    assert_eq!(ratio(vec![picture, coloured("dark", BLACK)], "dark"), None);
 }
 
 #[test]
-fn contrast_a_text_that_fades_in_and_ends_with_good_contrast_is_not_checked_mid_move() {
-    // `audit` fades the text in: the order pass jumps to its end (white on the black
-    // default, 21:1), and only that end state is audited.
-    let lines = audit(vec![label("rising", 21.0).move_to([0.0, 0.0])]);
-    assert!(lines.iter().all(|l| !l.contains("low contrast")), "{lines:#?}");
-}
-
-#[test]
-fn contrast_checks_the_chrome_too() {
-    let s = order(&|s| {
+fn the_chrome_is_marked() {
+    let (facts, _) = facts_after(&|s| {
         let card = coloured("card", BLACK).move_to([0.0, 1.0]);
         s.add(&card);
         s.set_chrome(vec![card]);
         s.play(&here!(), fade_in(&label("body", 21.0).move_to([0.0, -1.0]))).unwrap();
     });
-    let found = contrast(&s);
-    assert_eq!(found.len(), 1, "{found:#?}");
-    assert!(found[0].ends_with("low contrast: \"card\" has 1.0:1 on its background"), "{found:#?}");
-}
-
-#[test]
-fn contrast_rechecks_a_text_when_the_box_under_it_leaves() {
-    let s = order(&|s| {
-        let white_box = rectangle(4.0, 2.0).set_fill(WHITE, 1.0);
-        let dark = coloured("dark", BLACK);
-        s.play(&here!(), vec![fade_in(&white_box), fade_in(&dark)]).unwrap();
-        s.play(&here!(), fade_out(&white_box)).unwrap();
-    });
-    let found = contrast(&s);
-    assert_eq!(found.len(), 1, "{found:#?}");
-    assert!(found[0].ends_with("low contrast: \"dark\" has 1.0:1 on its background"), "{found:#?}");
+    assert!(text_fact(&facts, "card").object.chrome);
+    assert!(!text_fact(&facts, "body").object.chrome);
 }
 
 /// An axis of `Axes`: a number line from -2 to 2 with a tip and numbers, at `rotation`.
@@ -1010,18 +831,14 @@ fn axis(length: f64, rotation: f64) -> Mob {
 fn axes_are_not_arrows_but_a_line_with_a_tip_is() {
     let tipped = line([-3.0, -3.0], [3.0, -3.0]);
     assert!(tipped.add_tip(0.35, 0.35, false));
-    let lines = audit(vec![
+    let (facts, _) = facts_of(vec![
         axis(8.0, 0.0),
         axis(4.0, std::f64::consts::FRAC_PI_2),
         label("x", 21.0).move_to([3.0, 0.0]),
-        label("y", 21.0).move_to([0.0, 1.5]),
         tipped,
-        label("bonds", 21.0).move_to([0.0, -3.0]),
     ]);
-    let crossings: Vec<&String> =
-        lines.iter().filter(|l| l.contains("arrow crosses text")).collect();
-    assert_eq!(crossings.len(), 1, "{lines:#?}");
-    assert!(crossings[0].ends_with("arrow crosses text: \"bonds\""), "{lines:#?}");
+    assert_eq!(facts.arrows.len(), 1, "{:?}", facts.arrows);
+    assert_eq!(facts.arrows[0].start, [-3.0, -3.0]);
 }
 
 /// A code block with a long line 1 and a short line 2 (no line numbers).
@@ -1049,36 +866,37 @@ fn code_block() -> Mob {
 }
 
 #[test]
-fn a_label_in_the_empty_space_of_a_code_line_does_not_overlap() {
+fn a_label_in_the_empty_space_of_a_code_line_is_not_a_text_pair() {
+    let pairs = |objects: Vec<Mob>| {
+        let found = RefCell::new(vec![]);
+        order(&|s| {
+            s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
+            s.stage_facts();
+            found.replace(s.last_facts().text_pairs(0.06));
+        });
+        found.into_inner()
+    };
     let block = code_block();
     let lines = block.child(1);
     let second = lines.child(1);
     // Right of the short line 2, below the long line 1: inside the bounds of the code text.
     let tag = label("tag", 18.0).next_to(&second, aula_core::RIGHT, 0.5);
     assert!(tag.right() < lines.right(), "the tag must be inside the code text");
-    assert!(audit(vec![block.clone(), tag]).iter().all(|l| !l.contains("text overlap")));
-    // On the characters of line 2: an overlap.
+    assert!(pairs(vec![block.clone(), tag]).is_empty());
+    // On the characters of line 2: a pair.
     let over = label("over", 18.0).move_to_mob(&second);
-    let found = audit(vec![block, over]);
-    assert!(found.iter().any(|l| l.contains("text overlap")), "{found:#?}");
+    assert_eq!(pairs(vec![block, over]).len(), 1);
 }
 
 #[test]
-fn brief() {
+fn an_empty_paragraph_is_an_engine_error() {
     let s = order(&|s| {
         let note = label("cash", 21.0);
         s.play(&here!(), fade_in(&note)).unwrap();
         s.play(&here!(), fade_out(&note)).unwrap();
     });
-    let lines = layout(&s);
-    // The paragraph also ends empty (the text left in its move): its slide is empty (#1262).
-    assert_eq!(
-        lines,
-        [
-            "this paragraph ends with no picture: its last frame is empty",
-            "brief: \"cash\" leaves in the move that shows it"
-        ]
-    );
+    // The paragraph ends empty (the text left in its move): its slide is empty (#1262).
+    assert_eq!(layout(&s), ["this paragraph ends with no picture: its last frame is empty"]);
 }
 
 /// The hooks of the card: the times of the heading cue, and the chrome that `clear` and

@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/aula": "workspace:*"
+    "@beff/aula": "workspace:*",
+    "@beff/aula-method": "workspace:*"
   }
 }

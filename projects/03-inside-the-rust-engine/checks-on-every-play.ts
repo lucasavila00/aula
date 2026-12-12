@@ -4,9 +4,9 @@ import { paragraph } from "@beff/aula-method";
 
 import { AUDIO, FAINT, GREY, INK, RED, VALUE, label } from "./parts.ts";
 
-const AUDIT = "crates/aula-engine/src/audit.rs";
+const AUDIT = "packages/aula-method/src/rules/layout.ts";
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
-const SCREEN = "crates/aula-engine/src/screen.rs";
+const SCREEN = "crates/aula-engine/src/facts.rs";
 const ENGINE_TS = "packages/aula-core/src/engine.ts";
 const DIAGNOSTIC = "crates/aula-diagnostic/src/lib.rs";
 

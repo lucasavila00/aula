@@ -11,13 +11,15 @@ import {
   show,
   type OpenMove,
   type Row,
+  type Rule,
 } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
-import { paragraph, type ParagraphNotes } from "./index.ts";
+import { paragraph, rules } from "./index.ts";
 
 const theme: m.ThemePart = {
+  ruleSet: rules,
   picture: {
     background: "#000000",
     heading: "#FFFFFF",
@@ -68,7 +70,7 @@ test("a paragraph with no mechanism is a warning", () => {
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
-      "warning line 65: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 67: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
@@ -82,18 +84,35 @@ test("a paragraph with a mechanism passes", () => {
   expect(diagnostics(clean)).toMatchInlineSnapshot(`[]`);
 });
 
-test("a kit adds its own findings", () => {
-  const notes: ParagraphNotes = { sources: [], mechanism: "the area grows." };
-  const wrapped = paragraph`the area grows.`(notes, (p) =>
-    p.moves
-      .filter((move) => !move.note.includes("unit"))
-      .map((move) => ({ code: "kit-name-unit", message: "name the unit", at: move.place })),
-  );
-  expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
-    [
-      "warning line 92: name the unit",
-    ]
-  `);
+test("a kit adds its own rule beside the rules of the method", () => {
+  const nameTheUnit: Rule = {
+    id: "kit-name-unit",
+    options: {},
+    create: () => ({
+      paragraph(p, _, report) {
+        for (const move of p.moves.filter((each) => !each.note.includes("unit")))
+          report({ message: "name the unit", at: move.place });
+      },
+    }),
+  };
+  const kitTheme: m.ThemePart = { ...theme, ruleSet: [...rules, nameTheUnit] };
+  const project = AulaVideo({
+    id: "a-project",
+    music: false,
+    title: say`A project`,
+    theme: kitTheme,
+    chapters: [
+      chapter(paragraph`the area grows.`({ sources: [] }), say`The square grows.`, show`the square grows``25%`),
+    ],
+  });
+  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const checked = checkChapter(project, 1, { host }).diagnostics;
+  expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
+    .toMatchInlineSnapshot(`
+      [
+        "warning kit-name-unit line 105: name the unit",
+      ]
+    `);
 });
 
 /** A one-paragraph chapter whose one move runs `move`. */
@@ -133,7 +152,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 128: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 147: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
@@ -208,8 +227,8 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   ]);
   expect(escape?.message).toBe("paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
-  expect(escape?.location?.line).toBe(206);
+  expect(escape?.location?.line).toBe(225);
   const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(212);
+  expect(broken?.location?.line).toBe(231);
 });

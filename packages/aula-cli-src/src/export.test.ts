@@ -29,6 +29,7 @@ import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
+import { missingGlyph } from "./fixtures/rules.ts";
 import { ffmpeg, ffmpegFed, VIDEO, videoFormat } from "./media.ts";
 import { loadVideo } from "./video.ts";
 import { run } from "./process.ts";
@@ -744,7 +745,7 @@ test("export stops at check on an open move", async () => {
   expect(out.join("\n")).toContain('show: the move "a move to come" has no animation yet');
 });
 
-test("export stops at check on a missing glyph (#1330)", async () => {
+test("export stops at check on an error of a rule of the theme (#1330)", async () => {
   const glyph = AulaChapter({
     id: "missing-glyph",
     heading: say`Missing glyph`,
@@ -781,11 +782,17 @@ test("export stops at check on a missing glyph (#1330)", async () => {
   const ok = await exportVideo(
     capabilities,
     ROOT,
-    AulaVideo({ id: "missing-glyph", music: false, title: say`Missing glyph`, theme, chapters: [glyph] }),
+    AulaVideo({
+      id: "missing-glyph",
+      music: false,
+      title: say`Missing glyph`,
+      theme: { ...theme, ruleSet: [missingGlyph] },
+      chapters: [glyph],
+    }),
     "x.mp4",
   );
   expect(ok).toBe(false);
-  expect(out.join("\n")).toContain('error[layout-glyph]: no glyph for "日本" (a box is drawn): "ok 日本"');
+  expect(out.join("\n")).toContain("error[test-missing-glyph]: no glyph for 日本: ok日本");
   expect(out.join("\n")).toContain("export missing-glyph: stopped at check: fix the errors above");
 });
 

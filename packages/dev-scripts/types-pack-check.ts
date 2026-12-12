@@ -1,11 +1,13 @@
-// `node packages/dev-scripts/types-pack-check.ts`: packs @beff/aula (or reuses AULA_TGZ) and
-// checks its types as a user gets them (#1070). pack-check.sh runs it in CI and before a publish.
+// `node packages/dev-scripts/types-pack-check.ts`: packs @beff/aula and @beff/aula-method (or
+// reuses AULA_TGZ / METHOD_TGZ) and checks their types as a user gets them (#1070). pack-check.sh
+// runs it in CI and before a publish.
 // - The names that `dist/index.d.ts` exports are the names that `src/index.ts` exports, values
 //   and types.
 // - The value names of `dist/index.d.ts` are the keys of `dist/index.js`.
 // - `tsc --noEmit` passes on examples/kit-logo (a `AulaSeries` index, a kit that imports
-//   `type FontFile`) and on example-kit, with `@beff/aula` from the tarball, not the source.
-// It needs no network: the tarball is unpacked into a temporary node_modules.
+//   `type FontFile`) and on example-kit, with `@beff/aula` and `@beff/aula-method` from the
+//   tarballs, not the sources (example-kit imports `rules` from `@beff/aula-method`).
+// It needs no network: the tarballs are unpacked into a temporary node_modules.
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempDisposableSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -18,6 +20,7 @@ import ts from "typescript";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const AULA = join(ROOT, "packages/aula");
+const METHOD = join(ROOT, "packages/aula-method");
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-types-"));
 const temp = tempFolder.path;
 
@@ -26,14 +29,23 @@ if (process.env.AULA_TGZ === undefined) {
   execFileSync("pnpm", ["--filter", "@beff/aula", "build"], { cwd: ROOT, stdio: "inherit" });
   execFileSync("pnpm", ["pack", "--out", tgz], { cwd: AULA, stdio: ["ignore", "ignore", "inherit"] });
 }
+const methodTgz = process.env.METHOD_TGZ ?? join(temp, "aula-method.tgz");
+if (process.env.METHOD_TGZ === undefined) {
+  execFileSync("pnpm", ["--filter", "@beff/aula-method", "build"], { cwd: ROOT, stdio: "inherit" });
+  execFileSync("pnpm", ["pack", "--out", methodTgz], { cwd: METHOD, stdio: ["ignore", "ignore", "inherit"] });
+}
 
-// A user project: the packed @beff/aula and its one dependency in node_modules, the example
-// kits next to it.
+// A user project: the packed @beff/aula and @beff/aula-method and @beff/aula's one dependency
+// in node_modules, the example kits next to it.
 const app = join(temp, "app");
 const modules = join(app, "node_modules");
 mkdirSync(join(modules, "@beff"), { recursive: true });
 execFileSync("tar", ["-xzf", tgz, "-C", temp]);
 cpSync(join(temp, "package"), join(modules, "@beff/aula"), { recursive: true });
+const methodFolder = join(temp, "method");
+mkdirSync(methodFolder, { recursive: true });
+execFileSync("tar", ["-xzf", methodTgz, "-C", methodFolder]);
+cpSync(join(methodFolder, "package"), join(modules, "@beff/aula-method"), { recursive: true });
 const mathjax = realpathSync(
   dirname(createRequire(join(ROOT, "packages/aula-core/package.json")).resolve("mathjax-full/package.json")),
 );
