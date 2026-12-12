@@ -7,7 +7,7 @@ import path from "node:path";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { PoolFailure, taskRef } from "@beff/aula-video/pool";
+import { PoolFailure, poolSize, taskRef } from "@beff/aula-video/pool";
 import { describe, expect, test } from "vitest";
 
 import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "./capabilities.ts";
@@ -16,7 +16,7 @@ import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { silentLog } from "./fixtures/capabilities.ts";
 import { testPool } from "./fixtures/test-pool.ts";
-import { LOW_PRIORITY, nodePool, nodeTask, physicalCores } from "./pool-node.ts";
+import { LOW_PRIORITY, nodePool, nodeTask, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
 
 const tasks = (name: string): URL => new URL(`fixtures/pool-tasks/${name}.ts`, import.meta.url);
 const MEET = nodeTask<typeof barrier.meet>(tasks("barrier"), "meet");
@@ -152,6 +152,7 @@ function threadsOf(
   capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>;
   ended: () => boolean[];
   heard: (line: string) => Promise<void>;
+  lines: () => string[];
 } {
   const threads: { done: boolean }[] = [];
   const err: string[] = [];
@@ -179,7 +180,7 @@ function threadsOf(
   });
   const heard = (line: string): Promise<void> =>
     err.includes(line) ? Promise.resolve() : new Promise((resolve) => listeners.push({ line, resolve }));
-  return { capabilities, ended: () => threads.map((t) => t.done), heard };
+  return { capabilities, ended: () => threads.map((t) => t.done), heard, lines: () => [...err] };
 }
 
 /** Fake worker threads that run `scripts` in order (the last one again). */
@@ -275,4 +276,21 @@ describe("the pool with fake worker threads", () => {
       expect(ended()).toEqual([true, true]);
     },
   );
+
+  test("the first worker writes one line to err: the size for the cores given (#1366)", async () => {
+    const { capabilities, lines } = threadsOf(
+      (_entry, options) => new Worker(BIG, { ...options, eval: true }),
+      2 * 1024 ** 3,
+    );
+    const cores = 8;
+    const size = poolSize(cores, 2 * 1024 ** 3, WORKER_MEMORY);
+    const pool = nodePool(capabilities, size, undefined, cores);
+    expect(lines()).toEqual([]);
+    // BIG answers with a memory of 2 GiB, so each task ends its worker: the second task starts a
+    // second worker, and the line still goes out once.
+    await expect(pool.run(ANY, 1)).resolves.toBe("ok");
+    await expect(pool.run(ANY, 1)).resolves.toBe("ok");
+    expect(lines()).toEqual([`aula: worker pool: ${String(size)} workers on ${String(cores)} cores`]);
+    await pool.close();
+  });
 });

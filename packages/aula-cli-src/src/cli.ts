@@ -66,13 +66,17 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
 
-/** The size of the worker pool: one for each core that this process may use, and not more than the free memory holds (`poolSize`). */
-function workers(): number {
+/** The size of the worker pool and the cores behind it: one worker for each core that this process
+ * may use, and not more than the free memory holds (`poolSize`). The pool writes one line with both
+ * numbers when its first worker starts (#1366). */
+function workers(): { readonly size: number; readonly cores: number } {
   const available = os.availableParallelism();
   const cpuinfo = existsSync("/proc/cpuinfo") ? readFileSync("/proc/cpuinfo", "utf8") : "";
   const cores = Math.min(available, physicalCores(cpuinfo) ?? available);
-  return poolSize(cores, os.freemem(), WORKER_MEMORY);
+  return { size: poolSize(cores, os.freemem(), WORKER_MEMORY), cores };
 }
+
+const sizedWorkers = workers();
 
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: {
@@ -80,7 +84,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
     timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
     pause: () => new Promise((done) => setImmediate(done)),
   },
-  env: { variables: process.env, temp: os.tmpdir(), parallelism: workers() },
+  env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
     out: (line) => process.stdout.write(`${line}\n`),
@@ -111,6 +115,8 @@ await using workerPool = nodePool(
     }),
   ),
   base.env.parallelism,
+  undefined,
+  sizedWorkers.cores,
 );
 const pool = Capabilities.create<PoolCapability>({ pool: workerPool });
 const render = createRender(pool);
