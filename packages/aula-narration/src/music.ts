@@ -9,6 +9,12 @@
 // A project turns the bed on with `AulaVideo({ music: { seed } })`. The seed picks one take of
 // each instrument with a fixed hash (`pickBed`, in the engine). The seed has no other meaning.
 //
+// The instruments follow an arc across the chapters: each one enters at its place of the video
+// (`enterAt` of `MUSIC_LIBRARY`: the pad and the bass play in every chapter, the pulse from a
+// quarter of the way through the video, the piano from half way; a video of one chapter plays
+// them all). No set gets more gain, so the bed starts quieter and comes up to the level of the
+// full bed in the second half of the video. The arc is not a setting.
+//
 // The engine makes the music of each chapter from the chapter's timeline: it knows where the
 // narration speaks, so the music is low under the speech and up in the long pauses.
 //
@@ -29,11 +35,14 @@ export type StemFile = AssetFile;
 /** The name of an instrument of the library. */
 export type InstrumentName = "pulse" | "piano" | "pad" | "bass";
 
-/** One instrument of the library: its takes, and its level in decibels (`gainDb`). This is aula's
- * value, not the value of the release's manifest. Its duck is in the mix (`MusicMix`). */
+/** One instrument of the library: its takes, its level in decibels (`gainDb`) and the place of
+ * the arc of the chapters where it enters (`enterAt`: the position of the video, from 0 to 1,
+ * from which it plays; 0 plays in every chapter). These are aula's values, not the values of the
+ * release's manifest. Its duck is in the mix (`MusicMix`). */
 export interface Instrument {
   name: InstrumentName;
   gainDb: number;
+  enterAt: number;
   takes: readonly StemFile[];
 }
 
@@ -89,6 +98,7 @@ export const MUSIC_LIBRARY: {
     {
       name: "pulse",
       gainDb: -14,
+      enterAt: 0.25,
       takes: [
         {
           path: "pulse-0.wav",
@@ -115,6 +125,7 @@ export const MUSIC_LIBRARY: {
     {
       name: "piano",
       gainDb: -9,
+      enterAt: 0.5,
       takes: [
         {
           path: "piano-0.wav",
@@ -141,6 +152,7 @@ export const MUSIC_LIBRARY: {
     {
       name: "pad",
       gainDb: -12,
+      enterAt: 0,
       takes: [
         {
           path: "pad-0.wav",
@@ -167,6 +179,7 @@ export const MUSIC_LIBRARY: {
     {
       name: "bass",
       gainDb: -12,
+      enterAt: 0,
       takes: [
         {
           path: "bass-0.wav",
@@ -347,12 +360,14 @@ export function joinChapters(parts: readonly { samples: Float32Array; length: nu
   return new Float32Array(music.join(parts.map(({ samples, length }) => ({ samples, length }))));
 }
 
-/** The engine's timeline of chapter `index` of `count`. */
+/** The engine's timeline of chapter `index` of `count`: its place in the video gives the
+ * instruments of the arc (0 is the title card), and whether it fades in (the first) or fades out
+ * (the last). */
 const chapterOf = (timeline: ChapterTimeline, index: number, count: number): MusicChapter => ({
   sampleRate: timeline.narration.sampleRate,
   length: chapterLength(timeline),
-  first: index === 0,
-  last: index === count - 1,
+  index,
+  count,
   spans: musicSpans(timeline),
 });
 
@@ -366,7 +381,12 @@ export function loadMusicBed(stems: readonly Int16Array[], mix: MusicMix = MUSIC
     stems.map((samples, i) => {
       const instrument = instruments[i];
       if (!instrument) throw new Error("a music bed has one stem for each instrument");
-      return { samples, gainDb: instrument.gainDb, duckDb: ducksDb[instrument.name] };
+      return {
+        samples,
+        gainDb: instrument.gainDb,
+        duckDb: ducksDb[instrument.name],
+        enter: instrument.enterAt,
+      };
     }),
     sampleRate,
     rest,
