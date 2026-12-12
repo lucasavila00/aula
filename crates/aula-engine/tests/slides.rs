@@ -5,7 +5,7 @@
 
 use aula_core::Mob;
 use aula_core::anim::{fade_in, fade_out};
-use aula_core::color::WHITE;
+use aula_core::color::{BLACK, WHITE};
 use aula_core::text::text;
 use aula_engine::{Chapter, Header};
 
@@ -23,7 +23,7 @@ fn label(content: &str) -> Mob {
 /// The codes of the findings of a chapter of two paragraphs: the first shows `shown`, the
 /// second fades it out when `clears` (else it holds the picture).
 fn codes(shown: &[Mob], clears: bool) -> Vec<String> {
-    let mut s = Chapter::order_pass(1, 2);
+    let mut s = Chapter::order_pass(1, 2, BLACK);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     let heading = label("A heading").move_to([-5.0, 3.5]);
     s.set_chrome(vec![heading.clone()]);

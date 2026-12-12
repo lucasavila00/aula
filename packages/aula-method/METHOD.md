@@ -196,6 +196,7 @@ When the order pass has no error, `aula timeline` times the moves on the narrato
 | Slow move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly` | animation | Give the move a smaller share. |
 | Safe area: `out of the safe area: "label"` | animation | Move the object into the safe area (Pictures 11). The camera mode does not change this check. |
 | Caption band: `in the caption band: "label"` | animation | Move the text above y −2 (Pictures 12). |
+| Low contrast | animation | Use a lighter or darker colour of the palette. |
 
 ## Rewrites
 

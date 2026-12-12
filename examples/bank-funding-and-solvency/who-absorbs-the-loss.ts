@@ -355,9 +355,7 @@ export default AulaChapter({
           ];
           spots = rungTargets(claims, 0.9, -0.3, 2.8, 0.85);
           rects = ["equity", "AT1", "Tier 2", "deposits"].map((key) => csSheet.block(key).submobjects[0]);
-          rungNames = claims.map(([n], i) =>
-            m.Text(n, { fontSize: 21, color: n === "shares" ? kit.DIM : kit.INK }).moveTo(spots[i]),
-          );
+          rungNames = claims.map(([n], i) => m.Text(n, { fontSize: 21, color: kit.INK }).moveTo(spots[i]));
           for (const key of ["AT1", "Tier 2", "deposits"]) {
             s.remove(csSheet.block(key).submobjects[2]);
           }
@@ -397,6 +395,8 @@ export default AulaChapter({
         (s) => {
           const opened = sheetDoc.copy().scale(1.7).nextTo(spots[1], m.LEFT, { buff: 0.3 }).shift(m.mul(m.UP, 0.1));
           opened.submobjects[1].setStroke({ opacity: 0 });
+          // A fainter page fill, so the red 0 keeps its contrast on the page.
+          opened.submobjects[0].setFill(kit.VIOLET, { opacity: 0.1 });
           // The contract's text gives way to the same 0 as the emptied AT1 rung.
           sheetZero = m.Text("0", { fontSize: 30, color: kit.LOSS, weight: m.BOLD }).moveTo(opened.submobjects[0]);
           s.play(m.FadeOut(amount), m.Transform(sheetDoc, opened), m.FadeIn(sheetZero));

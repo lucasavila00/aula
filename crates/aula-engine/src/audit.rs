@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use aula_core::{Mob, P, Vec2Ext};
+use aula_core::{Color, Mob, P, Vec2Ext};
 
 use aula_core::limits::PICTURE_SIDE;
 use aula_core::{FRAME_HEIGHT, FRAME_WIDTH, PIXEL_HEIGHT, SCALE};
@@ -48,6 +48,7 @@ fn layout_code(key: &str) -> &'static str {
         "arrow" => "layout-arrow",
         "overlap" => "layout-overlap",
         "shape" => "layout-shape",
+        "contrast" => "layout-contrast",
         "picture" => "picture-too-large",
         _ => unreachable!("no code for the layout key {key}"),
     }
@@ -71,6 +72,7 @@ fn fix(key: &str) -> &'static str {
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
         "shape" => "move the text clear of the box, or fade the box before the caption",
+        "contrast" => "use a colour with a contrast of 4.5:1 or more on its background",
         "picture" => {
             "show the picture smaller: aula draws it at the limit, so it is less sharp than the frame"
         }
@@ -187,6 +189,10 @@ pub(crate) struct Memo {
     regions: HashSet<usize>,
     /// The boxes of the texts and of their lines.
     boxes: Boxes,
+    /// Per text, the ids in draw order of the backdrop members under it (filled shapes and
+    /// pictures) at the last audit: a text is checked again for `layout-contrast` only when
+    /// that list changes or one of them was written.
+    contrast: HashMap<usize, Vec<usize>>,
 }
 
 impl Boxes {
@@ -236,6 +242,47 @@ fn covers(outer: &Bx, inner: &Bx) -> bool {
         && right(inner) <= right(outer)
         && bottom(inner) >= bottom(outer)
         && top(inner) <= top(outer)
+}
+
+/// `over` mixed over `under` by `alpha` (clamped to 0..=1), per channel in sRGB.
+fn mix(over: Color, alpha: f64, under: Color) -> Color {
+    let alpha = alpha.clamp(0.0, 1.0);
+    Color {
+        r: over.r * alpha + under.r * (1.0 - alpha),
+        g: over.g * alpha + under.g * (1.0 - alpha),
+        b: over.b * alpha + under.b * (1.0 - alpha),
+    }
+}
+
+/// The relative luminance of a colour (WCAG 2.2), as in `theme.ts`.
+fn luminance(c: Color) -> f64 {
+    let linear = |v: f64| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+    0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+}
+
+/// The contrast ratio of two colours (WCAG 2.2), as in `theme.ts`.
+fn contrast_ratio(a: Color, b: Color) -> f64 {
+    let (hi, lo) = (luminance(a).max(luminance(b)), luminance(a).min(luminance(b)));
+    (hi + 0.05) / (lo + 0.05)
+}
+
+/// The colour of a text as it is drawn: its fill colour mixed by the highest fill opacity
+/// drawn in its family (its glyphs, whatever the text node's own style says).
+fn drawn_colour(t: &Mob, backdrop: Color) -> Color {
+    mix(t.fill_color(), t.drawn_fill_opacity(), backdrop)
+}
+
+/// A stage member that can be the backdrop of a text: a filled shape, or a picture (whose
+/// colours the audit does not know: a piece over one is not checked).
+struct Backdrop {
+    id: usize,
+    /// The draw order: `z_index`, then the place in the stage family (a stable sort, as in
+    /// the frame).
+    rank: (f64, usize),
+    bx: Bx,
+    fill: Color,
+    opacity: f64,
+    image: bool,
 }
 
 /// A visible 2D painted region: closed outline, fill, or image. Open strokes (lines, arrow
@@ -421,6 +468,90 @@ impl Chapter {
                 }
             }
         }
+        // Text contrast (WCAG 2.2, at least 4.5:1 for every size): the backdrop of a piece
+        // is the frame background with each filled region that covers the piece and is drawn
+        // before the text mixed over it, low to high in draw order. A picture under the
+        // piece skips it; a region that only crosses the piece is not in the backdrop (the
+        // shape check above warns for it), and a stroke-only shape has no fill to mix. The
+        // chrome (the card, the docked heading) is in `texts`, so it is checked too. A text
+        // is checked again only when it changed or the backdrop under it changed (the list
+        // in the memo differs, or a member of it was written).
+        let mut rank: HashMap<usize, (f64, usize)> = HashMap::new();
+        for (index, m) in members.iter().enumerate() {
+            rank.entry(m.id()).or_insert((m.z_index(), index));
+        }
+        let mut seen: HashSet<usize> = HashSet::new();
+        let mut backdrop: Vec<Backdrop> = members
+            .iter()
+            .filter(|m| !in_text.contains(&m.id()) && seen.insert(m.id()))
+            .filter_map(|m| {
+                let opacity = m.fill_opacity();
+                if opacity <= 0.0 {
+                    return None;
+                }
+                let bx = Bx::own(m);
+                (bx.width > 0.0 && bx.height > 0.0).then(|| Backdrop {
+                    id: m.id(),
+                    rank: rank[&m.id()],
+                    bx,
+                    fill: m.fill_color(),
+                    opacity,
+                    image: m.is_image(),
+                })
+            })
+            .collect();
+        backdrop.sort_by(|a, b| a.rank.0.total_cmp(&b.rank.0).then(a.rank.1.cmp(&b.rank.1)));
+        let mut contrast_memo: HashMap<usize, Vec<usize>> = HashMap::new();
+        for (i, t) in texts.iter().enumerate() {
+            let pieces = &parts[i];
+            let text_rank = rank[&t.id()];
+            let mut per_piece: Vec<Vec<usize>> = Vec::new();
+            let mut under: HashSet<usize> = HashSet::new();
+            for piece in pieces {
+                let covering: Vec<usize> = backdrop
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.rank < text_rank && covers(&r.bx, piece))
+                    .map(|(k, _)| k)
+                    .collect();
+                for &k in &covering {
+                    under.insert(backdrop[k].id);
+                }
+                per_piece.push(covering);
+            }
+            let under: Vec<usize> =
+                backdrop.iter().map(|r| r.id).filter(|id| under.contains(id)).collect();
+            let backdrop_changed = memo.contrast.get(&t.id()) != Some(&under)
+                || under.iter().any(|id| written.contains(id));
+            contrast_memo.insert(t.id(), under);
+            if !is_fresh[i] && !backdrop_changed {
+                continue;
+            }
+            for (at, _) in pieces.iter().enumerate() {
+                let covering = &per_piece[at];
+                if covering.iter().any(|&k| backdrop[k].image) {
+                    continue;
+                }
+                let mut colour = self.background();
+                for &k in covering {
+                    let r = &backdrop[k];
+                    colour = mix(r.fill, r.opacity, colour);
+                }
+                let ratio = contrast_ratio(drawn_colour(t, colour), colour);
+                if ratio < 4.5 {
+                    self.layout.keep_first(
+                        format!("contrast|{}", t.text()),
+                        format!(
+                            "low contrast: {} has {:.1}:1 on its background",
+                            debug(&t.text()),
+                            ratio
+                        ),
+                    );
+                    break;
+                }
+            }
+        }
+        memo.contrast = contrast_memo;
         memo.texts = texts.iter().map(Mob::id).collect();
         memo.regions = regions.iter().map(|r| r.0).collect();
         memo.boxes = boxes;

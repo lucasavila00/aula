@@ -665,12 +665,11 @@ impl Chapter {
 
     /// The order pass of chapter `chapter` of `chapter_count` (`aula check`): the rows and the
     /// moves with no narration, no clock and no frames. Each animation jumps to its end, and
-    /// the checks look at the picture after it.
-    pub fn order_pass(chapter: usize, chapter_count: usize) -> Chapter {
-        Chapter {
-            pass: Pass::Order,
-            ..Chapter::blank(chapter, chapter_count, aula_core::color::BLACK)
-        }
+    /// the checks look at the picture after it. The picture is on frames of colour
+    /// `background` (the theme's `picture.background`, as in the render pass): the contrast
+    /// check reads the backdrop from it.
+    pub fn order_pass(chapter: usize, chapter_count: usize, background: Color) -> Chapter {
+        Chapter { pass: Pass::Order, ..Chapter::blank(chapter, chapter_count, background) }
     }
 
     /// In a move, the ids of the objects on the real clock on the stage and of all their

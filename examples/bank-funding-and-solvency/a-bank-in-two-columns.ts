@@ -125,7 +125,9 @@ export default AulaChapter({
       say`When a customer deposits fifteen,`,
       show`a +15 chunk leaves a customer figure and travels to the bank``25%`((s) => {
         const first = customers.submobjects[0];
-        plus = kit.chip(15 * UNIT, kit.CASH, { width: 0.9, label: "+15", size: 20 }).moveTo(first.getCenter());
+        plus = kit
+          .chip(15 * UNIT, kit.CASH, { width: 0.9, label: "+15", size: 20, opacity: 0.4 })
+          .moveTo(first.getCenter());
         const aboveCash: m.Point = [left, sheet.top("a") + 0.6];
         s.play(kit.travel(plus, [first.getCenter(), [right, sheet.top("l") + 0.9], aboveCash]));
       }),
