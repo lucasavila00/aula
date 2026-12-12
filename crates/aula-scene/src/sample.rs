@@ -174,13 +174,15 @@ pub struct OwnedFrame {
 /// scaled into the top part of the slide. A chapter camera never goes past its mode's most
 /// (`aula_engine::camera`: a push-in of 4 %, a drift of 0.11 units), so the text grows by at
 /// most 12 % and shifts by at most 0.33 units: the tallest text of the band's inner box
-/// (2.2 units) stays inside the band (2.67 units) at the most, and legible throughout.
+/// (2.2 units) stays inside the band (2.67 units) at the most, and legible throughout. The
+/// widest text of that box (10.8 units, #1349) likewise keeps at least 1 unit at each side of
+/// the frame (14.22 units) even at that most: 10.8 × 1.12 = 12.1.
 pub const TEXT_DEPTH: f64 = 3.0;
 
 /// The share of the frame's height that a paragraph slide's text band takes (#1311): the
 /// bottom third (240 of 720 pixels). The picture takes the top two thirds, scaled to fit.
 /// `slideTextScene` (`@beff/aula-video`) sizes its text to the band's inner box by this share:
-/// at most 12.8 by 2.2 scene units (a frame is 14.22 by 8), centred in its own scene, and this
+/// at most 10.8 by 2.2 scene units (a frame is 14.22 by 8), centred in its own scene, and this
 /// sampler moves that centred text into the band.
 pub const SLIDE_BAND_SHARE: f64 = 1.0 / 3.0;
 
@@ -1461,7 +1463,7 @@ mod tests {
         // a push-in grows the content by 4 % (zoom 0.04) and a drift shifts it by 0.11 units.
         // No mode does both, but together they bound every mode. The text at TEXT_DEPTH grows
         // by at most TEXT_DEPTH x 4 % and shifts by at most TEXT_DEPTH x 0.11 units; even the
-        // widest and tallest text of the band's inner box (12.8 x 2.2 units, `slideTextScene`)
+        // widest and tallest text of the band's inner box (10.8 x 2.2 units, `slideTextScene`)
         // must stay inside the band (the bottom third) at that most, so no word reaches the
         // picture above the band or the frame's bottom edge.
         let recording = Rc::new(RefCell::new(Recording::default()));
@@ -1476,7 +1478,7 @@ mod tests {
         ]);
         let mut s = sampler(&recording.borrow());
         let mut text_recording = Recording::default();
-        let green = rectangle(12.8, 2.2).set_fill(Color::hex("#00FF00"), 1.0);
+        let green = rectangle(10.8, 2.2).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
         let owned = text.owned_text_frame(0);

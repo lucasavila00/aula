@@ -1,6 +1,6 @@
 // The slides of a video (#1262): their ids and order, the wrapping of a paragraph's text,
 // and its text scene (the words, with no shadow, centred and sized to the band's inner box;
-// the sampler moves them into the band, #1311).
+// the sampler moves them into the band, #1311), at the one size of its video (#1349).
 
 import { m } from "@beff/aula-core";
 import { loadSampler, OP, sceneInfo, type FrameCommands } from "@beff/aula-core/sampler";
@@ -8,11 +8,14 @@ import { expect, test } from "vitest";
 
 import {
   SLIDE_MOVE_SECONDS,
+  SLIDE_TEXT_MAX_FONT_SIZE,
   slideMoveFrame,
   slideMoveShare,
   slideOf,
   slideRefs,
+  slideTextFontSize,
   slideTextScene,
+  slideWrapChars,
   wrapSlideText,
 } from "./slides.ts";
 
@@ -67,9 +70,9 @@ function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
   return out;
 }
 
-/** The white (ink) fills of the text scene of `text`, with their bounds. */
-async function inkBounds(text: string) {
-  const scene = slideTextScene(text, m.theme);
+/** The white (ink) fills of the text scene of `text` at `layout`, with their bounds. */
+async function inkBounds(text: string, layout: { fontSize: number; chars: number }) {
+  const scene = slideTextScene(text, m.theme, layout.fontSize, layout.chars);
   const info = sceneInfo(scene);
   const module = await loadSampler();
   using sampler = module.load(scene);
@@ -90,11 +93,21 @@ test("a paragraph's text wraps at spaces", () => {
   expect(wrapSlideText("One.")).toBe("One.");
 });
 
+test("the wrap follows the width and the size (#1349)", () => {
+  // 72 characters at fontSize 28 filled the old inner width of 12.8 (#1311); at the new width
+  // of 10.8 and the largest size it is floor(72 × 10.8 / 12.8) = 60, and half the size fits
+  // twice the count.
+  expect(slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)).toBe(60);
+  expect(slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE / 2)).toBe(121);
+});
+
 test("the text scene of a slide has the words and no shadow (#1262, #1311)", async () => {
-  const ink = await inkBounds("A gold dot appears at the centre.");
+  const text = "A gold dot appears at the centre.";
+  const layout = slideTextFontSize([text], m.theme);
+  const ink = await inkBounds(text, layout);
   // The words in the ink of the theme (white by default), and no black shadow copy under them.
   expect(ink.length).toBeGreaterThan(0);
-  const scene = slideTextScene("A gold dot appears at the centre.", m.theme);
+  const scene = slideTextScene(text, m.theme, layout.fontSize, layout.chars);
   const info = sceneInfo(scene);
   const module = await loadSampler();
   using sampler = module.load(scene);
@@ -102,22 +115,36 @@ test("the text scene of a slide has the words and no shadow (#1262, #1311)", asy
   expect(fills.some((f) => f.rgb[0] === 0 && f.rgb[1] === 0 && f.rgb[2] === 0)).toBe(false);
 });
 
-test("the text of a slide is centred and fits the band's inner box, even at the longest paragraph (#1311)", async () => {
-  // The longest paragraph of "Bitcoin and Centralized Digital Money" (354 characters).
-  const longest =
-    "It could also take tax out of every payment. Rick's example was a bill he already pays under today's system: Zoom, fifteen thousand six hundred and fifty-four pesos. On top came four thousand four hundred and fifteen pesos of tax on spending in dollars, and five thousand one hundred and fifty-one of income-tax withholding. About sixty-one percent more.";
-  for (const text of ["A gold dot appears at the centre.", longest]) {
-    const ink = await inkBounds(text);
+/** The longest paragraph of "Bitcoin and Centralized Digital Money" (354 characters): longer
+ * than the longest paragraph of the real videos in `projects/` today (256 characters), so it
+ * stands for them here (#1349); the build measures each video's own paragraphs itself. */
+const LONGEST =
+  "It could also take tax out of every payment. Rick's example was a bill he already pays under today's system: Zoom, fifteen thousand six hundred and fifty-four pesos. On top came four thousand four hundred and fifteen pesos of tax on spending in dollars, and five thousand one hundred and fifty-one of income-tax withholding. About sixty-one percent more.";
+
+test("the text of a slide is centred, fits the band's inner box, and keeps its margin at a push-in's most (#1311, #1349)", async () => {
+  const short = "A gold dot appears at the centre.";
+  // One size for the video, from its short and its longest paragraph together (#1349).
+  const layout = slideTextFontSize([short, LONGEST], m.theme);
+  for (const text of [short, LONGEST]) {
+    const ink = await inkBounds(text, layout);
     expect(ink.length).toBeGreaterThan(0);
-    // The band's inner box in the scene's pixels (854×480, 60.05 px a unit): 12.8 × 2.2 units,
+    // The band's inner box in the scene's pixels (854×480, 60.05 px a unit): 10.8 × 2.2 units,
     // centred on the frame (427, 240). The sampler moves that centre into the band.
     for (const f of ink) {
-      expect(f.hi[0] - f.lo[0]).toBeLessThanOrEqual(12.8 * 60.05 + 1);
+      expect(f.hi[0] - f.lo[0]).toBeLessThanOrEqual(10.8 * 60.05 + 1);
       expect(f.hi[1] - f.lo[1]).toBeLessThanOrEqual(2.2 * 60.05 + 1);
-      expect((f.lo[0] + f.hi[0]) / 2).toBeGreaterThan(427 - 12.8 * 60.05);
+      expect((f.lo[0] + f.hi[0]) / 2).toBeGreaterThan(427 - 10.8 * 60.05);
       expect(f.lo[1]).toBeGreaterThanOrEqual(240 - 2.2 * 60.05);
       expect(f.hi[1]).toBeLessThanOrEqual(240 + 2.2 * 60.05);
     }
+    // The whole block fits the box (the longest paragraph still fits the band, #1349), and at
+    // a push-in's most (the text grows by 12 %, `TEXT_DEPTH` × the camera's 4 %, #1312) it
+    // keeps at least 1 unit (60.05 px here) at each side of the 854 px frame.
+    const width = Math.max(...ink.map((f) => f.hi[0])) - Math.min(...ink.map((f) => f.lo[0]));
+    const height = Math.max(...ink.map((f) => f.hi[1])) - Math.min(...ink.map((f) => f.lo[1]));
+    expect(width).toBeLessThanOrEqual(10.8 * 60.05 + 1);
+    expect(height).toBeLessThanOrEqual(2.2 * 60.05 + 1);
+    expect((854 - width * 1.12) / 2).toBeGreaterThanOrEqual(60.05 - 1);
   }
 });
 
@@ -147,4 +174,21 @@ test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tai
   expect(slideMoveFrame(100, 200, 0.6)).toBe(190);
   expect(slideMoveFrame(100, 200, 8)).toBe(200);
   expect(slideMoveFrame(200, 100, 0.6)).toBe(110);
+});
+
+test("all the paragraph slides of a video have the same text size (#1349)", async () => {
+  const short = "A gold dot appears at the centre.";
+  // A long paragraph that begins with the short one's words, then filler in letters no taller
+  // than its tallest, so the tallest glyph of each scene is the same glyph at the same size.
+  const long = `${short} ${"was seen on the mat. ".repeat(16)}`.trim();
+  // Alone, the short paragraph is set at the largest size; with the long one in its video,
+  // both slides use the one size the long one fits at.
+  expect(slideTextFontSize([short], m.theme).fontSize).toBe(SLIDE_TEXT_MAX_FONT_SIZE);
+  const layout = slideTextFontSize([short, long], m.theme);
+  expect(layout.fontSize).toBeLessThan(SLIDE_TEXT_MAX_FONT_SIZE);
+  const tallest = (ink: Awaited<ReturnType<typeof inkBounds>>): number =>
+    Math.max(...ink.map((f) => f.hi[1] - f.lo[1]));
+  expect(
+    Math.abs(tallest(await inkBounds(short, layout)) - tallest(await inkBounds(long, layout))),
+  ).toBeLessThanOrEqual(1);
 });
