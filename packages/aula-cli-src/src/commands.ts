@@ -80,7 +80,7 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
+import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { diagnosticsOf, printDiagnostics } from "./problems.ts";
@@ -524,12 +524,13 @@ export async function preview(
 }
 
 /** `aula export`: checks (it stops on an error or an open move), narrates the script with
- * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 60 fps, puts the
- * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file with the
- * captions as a `mov_text` subtitle track in the language of the voice (`VOICES`). With
- * `srt`, it also writes the same captions to that path as an SRT file. It keeps no narration.
- * `notice` (`--notice`) is the text of the notice of this file, in place of the notice of the
- * theme. The file has the notice in its `comment` and `copyright` tags. */
+ * the narrator, draws every chapter on the narration, in parallel, at the size and rate of
+ * `format` (by default `VIDEO`: 1280×720 at 60 fps), puts the waits of the narration into its
+ * audio, and writes `file`: one H.264 and AAC MP4 file with the captions as a `mov_text`
+ * subtitle track in the language of the voice (`VOICES`). With `srt`, it also writes the same
+ * captions to that path as an SRT file. It keeps no narration. `notice` (`--notice`) is the
+ * text of the notice of this file, in place of the notice of the theme. The file has the
+ * notice in its `comment` and `copyright` tags. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
   root: string,
@@ -538,6 +539,7 @@ export async function exportVideo(
   srt?: string,
   given?: Voice,
   notice?: string,
+  format: VideoFormat = VIDEO,
 ): Promise<boolean> {
   const project =
     notice === undefined ? declared : { ...declared, theme: m.mergeTheme(declared.theme, { picture: { notice } }) };
@@ -587,7 +589,7 @@ export async function exportVideo(
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
     const plan = clipPlan(
       drawn.map((d) => d.narration),
-      VIDEO.fps,
+      format.fps,
     );
     const clips = names.map((name) => path.join(work, `${name}.mp4`));
     await parallel(
@@ -595,7 +597,14 @@ export async function exportVideo(
       capabilities.env.parallelism,
       async (index) => {
         const clip = plan.clips[index] ?? { from: 0, frames: 0 };
-        await capabilities.render.clip({ scene: scenes[index] ?? "", out: clips[index] ?? "", ...clip });
+        await capabilities.render.clip({
+          scene: scenes[index] ?? "",
+          out: clips[index] ?? "",
+          width: format.width,
+          height: format.height,
+          fps: format.fps,
+          ...clip,
+        });
       },
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
@@ -621,6 +630,7 @@ export async function exportVideo(
       language,
       notice: noticeText(project.theme.picture.notice),
       noticeShare: noticeBand(project.theme) / m.FRAME_HEIGHT,
+      format,
     });
     capabilities.log.out(file);
     if (srt !== undefined) {

@@ -19,6 +19,8 @@ interface Option {
   value?: string;
   /** The value is a whole number. */
   number?: boolean;
+  /** The values the option takes, as written on the command line. */
+  choices?: readonly string[];
   about: string;
 }
 
@@ -29,6 +31,18 @@ export const OPTIONS = {
     about: "the video of a series, by the id of AulaVideo({ id }); a series needs it",
   },
   "--srt": { value: "<file.srt>", about: "also write the captions to this SRT file" },
+  "--resolution": {
+    value: "<720|1080|1440|2160>",
+    number: true,
+    choices: ["720", "1080", "1440", "2160"],
+    about: "the height of the exported video in pixels; its width is the height × 16 / 9 (default: 720)",
+  },
+  "--fps": {
+    value: "<30|60>",
+    number: true,
+    choices: ["30", "60"],
+    about: "the frame rate of the exported video (default: 60)",
+  },
   "--notice": {
     value: "<text>",
     about:
@@ -115,10 +129,10 @@ export const COMMANDS = {
   },
   export: {
     arguments: [FOLDER, { name: "<file.mp4>", about: "the video file to write" }],
-    options: ["--srt", "--notice", "--video", "--include-drafts", "--voice"],
+    options: ["--srt", "--notice", "--resolution", "--fps", "--video", "--include-drafts", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, its width × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",
   },
   web: {
     arguments: [FOLDER],
@@ -281,6 +295,8 @@ export function parseArgs(command: CommandName, argv: readonly string[]): Args {
     if (value === undefined) throw argumentError(command, `missing ${option.value} after ${arg}`);
     if (option.number === true && !/^[0-9]+$/.test(value))
       throw argumentError(command, `${arg} ${value} is not a number`);
+    if (option.choices !== undefined && !option.choices.includes(value))
+      throw argumentError(command, `${arg} ${value} must be one of ${option.choices.join(", ")}`);
     args.values.set(arg, option.number === true ? Number(value) : value);
   }
   const required = row.arguments.filter((argument) => argument.kind === undefined);

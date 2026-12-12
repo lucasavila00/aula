@@ -19,6 +19,7 @@ import type {
 } from "./capabilities.ts";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
+import { videoFormat, type VideoFormat } from "./media.ts";
 
 /** The project folder (absolute, from `cwd`) of a command of one video, and the arguments after
  * it. `parseArgs` (args.ts) checked their number. */
@@ -80,6 +81,18 @@ export function fileArgument(cwd: string, value: string, options: FileArgumentOp
   return file;
 }
 
+/** The format of `aula export` (`--resolution` and `--fps`, as numbers by `parseArgs`, which
+ * checks them against their choices in args.ts): the height × 16 / 9 wide, at the rate given.
+ * Without them, the default format (720 at 60 fps). */
+export function exportFormat(values: ReadonlyMap<string, number | string>): VideoFormat {
+  const resolution = values.get("--resolution");
+  const fps = values.get("--fps");
+  return videoFormat(
+    typeof resolution === "number" ? resolution : undefined,
+    typeof fps === "number" ? fps : undefined,
+  );
+}
+
 /** The text of `--notice`, or undefined without it: one line that is not empty. */
 function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined {
   const given = values.get("--notice");
@@ -133,7 +146,16 @@ export async function run(
       const srt = values.get("--srt");
       const captions =
         srt === undefined ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
-      return commands.exportVideo(capabilities, cwd, project, file, captions, voice, noticeOption(values));
+      return commands.exportVideo(
+        capabilities,
+        cwd,
+        project,
+        file,
+        captions,
+        voice,
+        noticeOption(values),
+        exportFormat(values),
+      );
     }
     case "timeline":
       return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"), voice);

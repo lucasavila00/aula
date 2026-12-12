@@ -9,9 +9,22 @@ import type { Capabilities } from "@beff/diy";
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
 import { run } from "./process.ts";
 
-/** The one format of `aula export`: H.264 at 1280×720 and 60 fps, with AAC-LC audio at 48 kHz,
+/** The picture and rate of `aula export`: its width and height in pixels, and its frames a second. */
+export interface VideoFormat {
+  width: number;
+  height: number;
+  fps: number;
+}
+
+/** The default format of `aula export`: H.264 at 1280×720 and 60 fps, with AAC-LC audio at 48 kHz,
  * 256 kb/s, mono. */
-export const VIDEO = { width: 1280, height: 720, fps: 60 } as const;
+export const VIDEO: VideoFormat = { width: 1280, height: 720, fps: 60 };
+
+/** The format of `aula export` at the height `height` (its width is the height × 16 / 9) and the
+ * rate `fps`: by default the default format (`VIDEO`). */
+export function videoFormat(height: number = VIDEO.height, fps: number = VIDEO.fps): VideoFormat {
+  return { width: (height * 16) / 9, height, fps };
+}
 
 /** The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
  * filter of 64 taps with the cutoff at 0.97 makes a tone at 11 kHz 0.12 dB weaker; 256 taps with
@@ -96,13 +109,18 @@ const ffmpegColor = (color: string): string => (/^#[0-9a-fA-F]{6}$/.test(color) 
 
 /** The ffmpeg arguments that lay `placed` over the joined chapter videos (input 0) and mix their
  * sound into the narration audio (input 1). The captions are input 2, so the clips are inputs 3
- * and up. Each picture fits 1280x720 on `background`, less the notice band at the bottom edge
- * (the share `noticeShare` of the height, 0 for none): the notice of the video shows under a
- * clip too. The
- * narration and the sound of each clip are resampled to 48 kHz mono before the mix. */
-function overlayArgs(placed: readonly Placed[], background: string, noticeShare: number): string[] {
-  const { width, fps } = VIDEO;
-  const height = VIDEO.height - Math.round(noticeShare * VIDEO.height);
+ * and up. Each picture fits the size of `format` on `background`, less the notice band at the
+ * bottom edge (the share `noticeShare` of the height, 0 for none): the notice of the video shows
+ * under a clip too. The narration and the sound of each clip are resampled to 48 kHz mono before
+ * the mix. */
+function overlayArgs(
+  placed: readonly Placed[],
+  background: string,
+  noticeShare: number,
+  format: VideoFormat,
+): string[] {
+  const { width, height: fullHeight, fps } = format;
+  const height = fullHeight - Math.round(noticeShare * fullHeight);
   const fit = [
     `fps=${String(fps)}`,
     `scale=${String(width)}:${String(height)}:force_original_aspect_ratio=decrease`,
@@ -157,9 +175,10 @@ const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
  * code `language` and the `default` disposition), and writes `out` with its index at the start (`+faststart`). The clips `placed` (the
  * `embed` rows) go over the picture and into the audio: with some, the video is encoded again
  * (H.264) and a picture that does not fill 16:9 sits on `background`, above the notice band
- * (the share `noticeShare` of the height). The file has `notice`, the notice of the video, in its `comment`
+ * (the share `noticeShare` of the height), at the size and rate of `format` (the default
+ * format, `VIDEO`). The file has `notice`, the notice of the video, in its `comment`
  * and `copyright` tags. Checks that the video is as long as the narration (`seconds`), within
- * one frame. */
+ * one frame at the rate of `format`. */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   options: {
@@ -174,8 +193,10 @@ export async function assemble(
     background?: string;
     notice?: string | undefined;
     noticeShare?: number;
+    format?: VideoFormat;
   },
 ): Promise<void> {
+  const format = options.format ?? VIDEO;
   const concat = path.join(options.work, "concat.txt");
   await capabilities.fs.writeFile(concat, options.clips.map((v) => `file '${v}'\n`).join(""));
   const captions = path.join(options.work, "captions.srt");
@@ -185,7 +206,7 @@ export async function assemble(
   const mapped =
     placed.length === 0
       ? ["-map", "0:v:0", "-map", "1:a:0", "-af", RESAMPLE]
-      : overlayArgs(placed, options.background ?? "black", options.noticeShare ?? 0);
+      : overlayArgs(placed, options.background ?? "black", options.noticeShare ?? 0, format);
   const video =
     placed.length === 0
       ? ["-c:v", "copy"]
@@ -209,7 +230,7 @@ export async function assemble(
   const length = await duration(capabilities, options.out);
   const diff = length - options.seconds;
   capabilities.log.out(`video ${length.toFixed(2)}s  narration ${options.seconds.toFixed(2)}s  diff ${signed(diff)}s`);
-  if (Math.abs(diff) > 1 / VIDEO.fps) {
+  if (Math.abs(diff) > 1 / format.fps) {
     throw new Error(`Out of sync: video and narration differ by more than one frame (${options.out})`);
   }
 }
