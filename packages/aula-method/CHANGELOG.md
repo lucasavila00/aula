@@ -1,5 +1,31 @@
 # @beff/aula-method
 
+## 0.28.0
+
+### Minor Changes
+
+- b981c0a: Caption band (#1356): the bottom quarter of the frame (y below −2), where captions show. `aula check` warns `caption-overlap` when a text of the content is in the band after a move (a text in the notice band gets only `notice-overlap`, and a text out of the safe area only `layout-frame`; a shape in the band is no finding). `aula preview` draws the top of the band as a thin amber dashed line. Captions are always at the bottom: `theme.captions.position` is removed, and the web player loses the Caption position setting (`aula.captions.position`); a stored value is ignored. The method gains Pictures 12.
+
+### Patch Changes
+
+- Updated dependencies [0a388dc]
+- Updated dependencies [b981c0a]
+- Updated dependencies [b56d5bf]
+- Updated dependencies [4c0dcd7]
+- Updated dependencies [886a0d8]
+- Updated dependencies [3969bb3]
+- Updated dependencies [bf1af41]
+- Updated dependencies [03d501a]
+- Updated dependencies [4ce748f]
+- Updated dependencies [b6a1c4f]
+- Updated dependencies [cb245ac]
+- Updated dependencies [07867e6]
+- Updated dependencies [c0a0530]
+- Updated dependencies [291b25a]
+- Updated dependencies [9060ba9]
+- Updated dependencies [b16c3d9]
+  - @beff/aula@0.28.0
+
 ## 0.27.0
 
 ### Patch Changes
