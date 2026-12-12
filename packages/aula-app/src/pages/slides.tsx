@@ -64,12 +64,28 @@ function backingSize(canvas: HTMLCanvasElement): { width: number; height: number
   };
 }
 
-/** True when the focus is in a link, a button or a field: the carousel keys then do not walk
- * the slides (the link or button keeps its own keys). */
+/** True when the focus is in a link, a button or a field: Home and End then do not walk the
+ * slides (the link or button keeps its own keys). */
 function inControl(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement && target.closest("a, button, input, textarea, select, [contenteditable]") !== null
   );
+}
+
+/** The `input` types that hold text, whose Left and Right move the caret. A missing or unknown
+ * `type` defaults to `text` in HTML, and the `type` property of an `HTMLInputElement` gives that
+ * default too, so it is a text type here as well. */
+const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password"]);
+
+/** True when the focus is in a text field: a `textarea`, a `[contenteditable]`, or an `input` of
+ * a text type. Left and Right there move the caret, and the slides do not move. Everywhere else
+ * (a button, a link, a select, a non-text field, the body) Left and Right step the slides. */
+function inTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const field = target.closest("textarea, [contenteditable], input");
+  if (field === null) return false;
+  if (field.matches("textarea, [contenteditable]")) return true;
+  return field instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(field.type);
 }
 
 export function Slides() {
@@ -296,18 +312,21 @@ export function Slides() {
     };
   }, [ready, shell]);
 
-  // Left, Right, Home and End walk the slides when the focus is not in a link or a button.
-  // Left and Right step from the target (#1324), like the buttons and the swipe.
+  // Left and Right step the slides wherever the focus is in the app — on a button (Next,
+  // Previous, a dot, a tab), a link, a select or the body — except in a text field, where they
+  // move the caret. They step from the target (#1324), like the buttons and the swipe. Home and
+  // End keep their rule: they walk the slides only when the focus is not in a control.
   useEffect(() => {
     const pageWindow = shell.main.ownerDocument.defaultView;
     if (!ready || pageWindow === null) return undefined;
     const key = (event: KeyboardEvent): void => {
-      if (inControl(event.target)) return;
-      if (event.key === "ArrowLeft") step(-1);
-      else if (event.key === "ArrowRight") step(1);
-      else if (event.key === "Home") go(0);
-      else if (event.key === "End") go(slides.length - 1);
-      else return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        if (inTextField(event.target)) return;
+        step(event.key === "ArrowLeft" ? -1 : 1);
+      } else if (event.key === "Home" || event.key === "End") {
+        if (inControl(event.target)) return;
+        go(event.key === "Home" ? 0 : slides.length - 1);
+      } else return;
       event.preventDefault();
     };
     pageWindow.addEventListener("keydown", key);
