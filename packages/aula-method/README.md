@@ -14,3 +14,7 @@ The aula method: one way to make a narrated explainer video with [aula](https://
 Each skill is a folder with its `SKILL.md`. It reads METHOD.md, RULES.md and REVIEW.md from the package. To let the agent find the skills, link the two folders into the skills folder of the agent (refer to [Set up a repository](METHOD.md#set-up-a-repository)).
 
 A project writes a short skill that names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds its sources, its guide, its extra rubric items and its gates. Its series root gives `base: method()`, and its kit can add its own rules in the `ruleSet` of its theme, which adds up over the rules of the method. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#the-skills-of-the-method) and [How a project adds to the skills](METHOD.md#how-a-project-adds-to-the-skills).
+
+## Upgrading
+
+Read [CHANGELOG.md](CHANGELOG.md) in this package for each release: it lists the breaking changes and the steps to migrate.

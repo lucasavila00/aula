@@ -130,7 +130,7 @@ const published = {
   description: pkg.description,
   license: pkg.license,
   repository: pkg.repository,
-  files: ["dist", "README.md"],
+  files: ["dist", "README.md", "CHANGELOG.md"],
   exports: {
     ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
     "./vitest": { types: "./dist/vitest.d.ts", default: "./dist/vitest.js" },
