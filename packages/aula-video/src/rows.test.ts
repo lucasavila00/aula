@@ -15,7 +15,7 @@ import {
 } from "@beff/aula-core/text";
 import { chapterIndexes } from "./check.ts";
 import { error, type Diagnostic } from "./diagnostics.ts";
-import { countLine, findingsOf, formatDuration, formatTimeline } from "./rows.ts";
+import { countLine, findingsOf, formatDuration, formatTimeline, notesOf, warningsAsErrors } from "./rows.ts";
 import { rowAt, type ChapterTimeline, timelineRow, type VideoTimeline } from "./video-timeline.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
@@ -218,6 +218,36 @@ test("a finding is under its row with no source block, and with its place only w
     "inside the move function",
   ]);
   expect(countLine(video)).toBe("v: 2 errors, 2 warnings, 0 open moves");
+});
+
+test("warningsAsErrors turns each warning of the model into an error, counts included, notes unchanged (#1409)", () => {
+  const chapter = chapterOf(sampleText(), undefined);
+  const show = chapter.rows[2];
+  if (show === undefined) throw new Error("no show row");
+  show.findings.push(warning("on the show line", 12));
+  chapter.findings.push(warning("on the chapter", 1));
+  chapter.notes.push({ word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 1, place: null });
+  const video: VideoTimeline = {
+    ...model([chapter]),
+    findings: [warning("on the video", 1), error("already an error", { code: "test" })],
+    notes: [{ word: "aula", kind: "unknown", reading: "ˈɔːlə", uses: 1, place: null }],
+    errors: 1,
+    warnings: 3,
+    others: { errors: 1, warnings: 2 },
+  };
+  const strict = warningsAsErrors(video);
+  expect(strict.errors).toBe(4);
+  expect(strict.warnings).toBe(0);
+  expect(strict.others).toEqual({ errors: 3, warnings: 0 });
+  expect(findingsOf(strict).map((d) => d.severity)).toEqual(["error", "error", "error", "error"]);
+  expect(findingsOf(strict).map((d) => d.code)).toEqual(["test", "test", "test", "test"]);
+  expect(countLine(strict)).toBe("v: 4 errors, 0 warnings, 0 open moves");
+  // Notes are not findings: they are the same list, untouched.
+  expect(notesOf(strict)).toEqual(notesOf(video));
+  // The model it was given is unchanged.
+  expect(video.errors).toBe(1);
+  expect(video.warnings).toBe(3);
+  expect(findingsOf(video)[0]?.severity).toBe("warning");
 });
 
 test("a part of a chapter (<chapter>:<line>) has no pace", () => {

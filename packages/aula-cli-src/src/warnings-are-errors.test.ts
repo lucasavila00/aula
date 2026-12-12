@@ -1,0 +1,247 @@
+// The warnings-are-errors mode of `aula check` (#1409): when the resolved `warningsAreErrors`
+// of a video is true, each warning becomes an error in the text, in the JSON and in the exit
+// code; without it, a warning stays a warning and the check passes. A note is not a warning and
+// does not change, and `aula timeline` keeps the warnings as warnings.
+import { fileURLToPath } from "node:url";
+
+import { AulaChapter, AulaSeries, AulaVideo, m, paragraph, say, show, type Rule } from "@beff/aula";
+import type { AulaVideo as AulaVideoType } from "@beff/aula";
+import { seriesVideos } from "@beff/aula-core";
+import { Capabilities } from "@beff/diy";
+import { expect, test } from "vitest";
+
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import { stillClock } from "./fixtures/clock.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { theme as errorsTheme } from "./fixtures/errors/theme.ts";
+import notes from "./fixtures/notes/index.ts";
+import unloaded from "./fixtures/unloaded/index.ts";
+import { check, timeline } from "./commands.ts";
+import { oneNarrator } from "@beff/aula-narration";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+/** `aula check` on `project` with a fake predicted clock: its result (`false` is exit code 1)
+ * and its output lines. The clock has no word times: enough for the findings under test. */
+async function runCheck(
+  project: AulaVideoType,
+  only: readonly string[] = [],
+  json = false,
+): Promise<{ ok: boolean; out: string[] }> {
+  const out: string[] = [];
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
+    fs: testFs,
+    log: collectingLog(out),
+    narrator: oneNarrator({
+      speak: () => Promise.reject(new Error("check does not speak")),
+      time: () => Promise.reject(new Error("check does not time the sound")),
+      tryTime: () => Promise.reject(new Error("check does not time the sound")),
+      predict: async (_capabilities, words) => ({
+        _tag: "Right" as const,
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
+    }),
+  });
+  const ok = await check(capabilities, ROOT, project, only, json);
+  return { ok, out };
+}
+
+/** `aula timeline` on `project` with the same fake clock: its result and its text. */
+async function runTimeline(project: AulaVideoType): Promise<{ ok: boolean; text: string }> {
+  const out: string[] = [];
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
+    fs: testFs,
+    log: collectingLog(out),
+    narrator: oneNarrator({
+      speak: () => Promise.reject(new Error("timeline does not speak")),
+      time: () => Promise.reject(new Error("timeline does not time the sound")),
+      tryTime: () => Promise.reject(new Error("timeline does not time the sound")),
+      predict: async (_capabilities, words) => ({
+        _tag: "Right" as const,
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
+    }),
+  });
+  const ok = await timeline(capabilities, ROOT, project, []);
+  return { ok, text: out.join("") };
+}
+
+/** The parsed JSON object of a `check --json` run (its only output): the counts and others as
+ * they are, each finding as its `severity` and `code`, and the notes as they are. */
+function jsonOf(out: string[]): {
+  name: unknown;
+  errors: unknown;
+  warnings: unknown;
+  openMoves: unknown;
+  others: unknown;
+  findings: readonly { severity: unknown; code: unknown }[];
+  notes: readonly unknown[];
+} {
+  const parsed: unknown = JSON.parse(out[0] ?? "");
+  if (typeof parsed !== "object" || parsed === null) throw new Error("check --json is not an object");
+  const findings: unknown = Reflect.get(parsed, "findings");
+  if (!Array.isArray(findings)) throw new Error("check --json has no findings array");
+  const parsedNotes: unknown = Reflect.get(parsed, "notes");
+  if (!Array.isArray(parsedNotes)) throw new Error("check --json has no notes array");
+  return {
+    name: Reflect.get(parsed, "name"),
+    errors: Reflect.get(parsed, "errors"),
+    warnings: Reflect.get(parsed, "warnings"),
+    openMoves: Reflect.get(parsed, "openMoves"),
+    others: Reflect.get(parsed, "others"),
+    findings: findings.map((finding: unknown) => {
+      if (typeof finding !== "object" || finding === null) throw new Error("a finding is not an object");
+      return { severity: Reflect.get(finding, "severity"), code: Reflect.get(finding, "code") };
+    }),
+    notes: parsedNotes.map((note: unknown) => note),
+  };
+}
+
+// One warning and nothing else: a video with no base theme warns `theme-no-base` once (#1402).
+const oneWarning = AulaVideo({ id: "one-warning", title: say`One warning`, music: false, chapters: [] });
+const oneWarningStrict: AulaVideoType = { ...oneWarning, warningsAreErrors: true };
+
+test("one warning with warningsAreErrors is an error in the JSON, the count line and the exit code (#1409)", async () => {
+  const json = await runCheck(oneWarningStrict, [], true);
+  expect(json.ok).toBe(false);
+  const parsed = jsonOf(json.out);
+  expect(parsed.errors).toBe(1);
+  expect(parsed.warnings).toBe(0);
+  expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "theme-no-base" })]);
+
+  const text = await runCheck(oneWarningStrict);
+  expect(text.ok).toBe(false);
+  expect(text.out.join("\n")).toContain("error[theme-no-base]:");
+  expect(text.out).toContain("one-warning: 1 errors, 0 warnings, 0 open moves");
+});
+
+test("the same warning without the field stays a warning and passes (#1409)", async () => {
+  const json = await runCheck(oneWarning, [], true);
+  expect(json.ok).toBe(true);
+  const parsed = jsonOf(json.out);
+  expect(parsed.errors).toBe(0);
+  expect(parsed.warnings).toBe(1);
+  expect(parsed.findings).toEqual([expect.objectContaining({ severity: "warning", code: "theme-no-base" })]);
+
+  const text = await runCheck(oneWarning);
+  expect(text.ok).toBe(true);
+  expect(text.out.join("\n")).toContain("warning[theme-no-base]:");
+  expect(text.out).toContain("one-warning: 0 errors, 1 warnings, 0 open moves");
+});
+
+test("a series with true and a video with false: the video's value wins (#1409)", async () => {
+  const root = AulaSeries({
+    id: "strict-series",
+    title: "Strict series",
+    warningsAreErrors: true,
+    videos: [
+      AulaVideo({ id: "own-off", title: say`Own off`, music: false, warningsAreErrors: false, chapters: [] }),
+      AulaVideo({ id: "inherits", title: say`Inherits`, music: false, chapters: [] }),
+    ],
+  });
+  const resolved = new Map(seriesVideos(root).videos.map((each) => [each.video.id, each.video]));
+  expect(resolved.get("own-off")?.warningsAreErrors).toBe(false);
+  expect(resolved.get("inherits")?.warningsAreErrors).toBe(true);
+
+  const ownOff = resolved.get("own-off");
+  if (ownOff === undefined) throw new Error("no own-off video");
+  const offRun = await runCheck(ownOff, [], true);
+  expect(offRun.ok).toBe(true);
+  expect(jsonOf(offRun.out).findings).toEqual([
+    expect.objectContaining({ severity: "warning", code: "theme-no-base" }),
+  ]);
+
+  const inherits = resolved.get("inherits");
+  if (inherits === undefined) throw new Error("no inherits video");
+  const onRun = await runCheck(inherits, [], true);
+  expect(onRun.ok).toBe(false);
+  expect(jsonOf(onRun.out).findings).toEqual([expect.objectContaining({ severity: "error", code: "theme-no-base" })]);
+});
+
+// A rule of the theme that warns once per chapter, in the order pass.
+const rule: Rule = {
+  id: "one-warning-rule",
+  options: {},
+  create: () => ({
+    chapter: (_chapter, report) => report({ message: "one warning from a rule" }),
+  }),
+};
+
+const ruleProject = (warningsAreErrors?: boolean): AulaVideoType =>
+  AulaVideo({
+    base: {},
+    id: "rule-warning",
+    title: say`Rule warning`,
+    music: false,
+    ...(warningsAreErrors === undefined ? {} : { warningsAreErrors }),
+    theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
+    chapters: [
+      AulaChapter({
+        id: "one",
+        heading: say`One`,
+        metaphor: "a square",
+        camera: "off",
+        rows: () => [
+          paragraph(),
+          say`A square appears.`,
+          show`a square fades in``25%`((s) => {
+            s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+          }),
+        ],
+      }),
+    ],
+  });
+
+test("a warning of a rule of the theme becomes an error under the mode (#1409)", async () => {
+  const off = await runCheck(ruleProject(), [], true);
+  expect(off.ok).toBe(true);
+  expect(jsonOf(off.out).findings).toEqual([
+    expect.objectContaining({ severity: "warning", code: "one-warning-rule" }),
+  ]);
+
+  const on = await runCheck(ruleProject(true), [], true);
+  expect(on.ok).toBe(false);
+  const parsed = jsonOf(on.out);
+  expect(parsed.errors).toBe(1);
+  expect(parsed.warnings).toBe(0);
+  expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "one-warning-rule" })]);
+});
+
+test("a warning of s.warn in a move becomes an error under the mode (#1409)", async () => {
+  // The unloaded fixture's good chapter warns once with `s.warn` (#1367 fixture); its broken
+  // chapter is out of scope here, so it counts only in `others`.
+  const strict: AulaVideoType = { ...unloaded, warningsAreErrors: true };
+  const on = await runCheck(strict, ["good"], true);
+  expect(on.ok).toBe(false);
+  const parsed = jsonOf(on.out);
+  expect(parsed.errors).toBe(1);
+  expect(parsed.warnings).toBe(0);
+  expect(parsed.others).toEqual({ errors: 1, warnings: 0 });
+  expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "fixture-good-ran" })]);
+
+  const off = await runCheck(unloaded, ["good"], true);
+  expect(off.ok).toBe(true);
+  expect(jsonOf(off.out).findings).toEqual([
+    expect.objectContaining({ severity: "warning", code: "fixture-good-ran" }),
+  ]);
+});
+
+test("notes are not warnings: under the mode they still only note and the check passes (#1409)", async () => {
+  const strict: AulaVideoType = { ...notes, warningsAreErrors: true };
+  const run = await runCheck(strict, [], true);
+  expect(run.ok).toBe(true);
+  const parsed = jsonOf(run.out);
+  expect(parsed.errors).toBe(0);
+  expect(parsed.warnings).toBe(0);
+  expect(parsed.findings).toEqual([]);
+  expect(parsed.notes).toHaveLength(5);
+});
+
+test("timeline does not take the mode: the same warning stays a warning there (#1409)", async () => {
+  const run = await runTimeline(oneWarningStrict);
+  expect(run.ok).toBe(true);
+  expect(run.text).toContain("warning[theme-no-base]:");
+  expect(run.text).toContain("one-warning: 0 errors, 1 warnings, 0 open moves");
+});

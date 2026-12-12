@@ -7,6 +7,16 @@ import type { Diagnostic } from "@beff/aula-core/text";
 export type { Diagnostic };
 export { error, isError } from "@beff/aula-core/run";
 
+/** The findings with each warning as an error (#1409): the warnings-are-errors mode of `aula
+ * check`, applied only where `check` reports its findings. An error is unchanged, and a finding
+ * that a rule or a kit never gave (an off rule) is not here to change. Notes are not findings
+ * and are not touched. */
+export function asErrors(findings: readonly Diagnostic[]): Diagnostic[] {
+  return findings.map((finding) =>
+    finding.severity === "warning" ? { ...finding, severity: "error" as const } : finding,
+  );
+}
+
 /** The error of an operation that could not run: its diagnostics. */
 export class Problems extends Error {
   readonly diagnostics: Diagnostic[];

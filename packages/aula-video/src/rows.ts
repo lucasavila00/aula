@@ -2,7 +2,7 @@
 // and notes and the count line of `aula check`. Pure functions: the callers print.
 
 import { renderDiagnostic, type Location, type Pace, type PaceStretch } from "@beff/aula-core/text";
-import type { Diagnostic } from "./diagnostics.ts";
+import { asErrors, type Diagnostic } from "./diagnostics.ts";
 import { noteLine, notesLine, type WordNote } from "./notes.ts";
 import type { ChapterTimeline, ChapterRow, VideoTimeline } from "./video-timeline.ts";
 
@@ -103,6 +103,27 @@ export function timelineJson(model: VideoTimeline): string {
  * each chapter its own and those of its rows. */
 export function findingsOf(model: VideoTimeline): Diagnostic[] {
   return [...model.findings, ...model.chapters.flatMap((c) => [...c.findings, ...c.rows.flatMap((r) => r.findings)])];
+}
+
+/** The model with each warning as an error (#1409), for `aula check` when the video's resolved
+ * `warningsAreErrors` is true: every finding of the model (the video's, each chapter's and each
+ * row's, from the order pass and from the timed runs alike, rules and `s.warn` alike) becomes an
+ * error, the counts move with them (the warnings of the other chapters too), and the notes are
+ * unchanged. `timeline` does not take this form, so only `check` changes: its text, its JSON and
+ * its exit code. Applied after every pass has run, so no pass is cut short by a warning. */
+export function warningsAsErrors(model: VideoTimeline): VideoTimeline {
+  return {
+    ...model,
+    errors: model.errors + model.warnings,
+    warnings: 0,
+    others: { errors: model.others.errors + model.others.warnings, warnings: 0 },
+    findings: asErrors(model.findings),
+    chapters: model.chapters.map((chapter) => ({
+      ...chapter,
+      findings: asErrors(chapter.findings),
+      rows: chapter.rows.map((row) => ({ ...row, findings: asErrors(row.findings) })),
+    })),
+  };
 }
 
 /** The notes of the model as one list, in the order of the timeline. */

@@ -1,6 +1,7 @@
 // The commands. Each resolves `true` when it found no error, `false` when it found errors (it
 // printed them). A failure that stops a command is thrown where it happens (Problems or an
-// error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
+// error) and goes up to the CLI entry, which prints it. Warnings do not change the result, except
+// in `check` with the warnings-are-errors mode (#1409), where each warning becomes an error.
 //
 // The commands take the project that the CLI entry loaded, call the project operations of
 // @beff/aula-video and print their results. `check` first runs the order pass (no clock), then
@@ -38,6 +39,7 @@ import {
   wav,
 } from "@beff/aula-narration";
 import {
+  asErrors,
   checkTimed,
   type Checked,
   clipPlan,
@@ -69,6 +71,7 @@ import {
   timelineJson,
   type VideoTimeline,
   videoTimeline,
+  warningsAsErrors,
   seriesChecks,
   projectNarrator,
   runVoice,
@@ -229,7 +232,9 @@ function modelOf(
  * waits, slow moves, long paragraphs and fast chapters). After the findings, it prints a note for
  * each word of the narration of those chapters whose reading is not clear: a note does not change
  * the result. With `json`, it prints one JSON object in place of the text: the counts, the findings
- * and the notes. */
+ * and the notes. When the resolved `warningsAreErrors` of `project` is true (#1409), each warning
+ * of the model becomes an error here — this one funnel for the text, the JSON and the exit code —
+ * after every pass has run; `timeline`, `preview` and `export` do not take this form. */
 export async function check(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
@@ -237,7 +242,8 @@ export async function check(
   only: readonly string[],
   json = false,
 ): Promise<boolean> {
-  const model = await modelOf(capabilities, root, project, only);
+  const built = await modelOf(capabilities, root, project, only);
+  const model = project.warningsAreErrors === true ? warningsAsErrors(built) : built;
   const findings = findingsOf(model);
   const notes = notesOf(model);
   if (json) {
@@ -399,11 +405,14 @@ export async function checkRoot(
   );
 
   // The series hooks of the rules: one call with every video of the check (two videos with the
-  // same music bed). An error of a rule fails the check.
-  const series = seriesChecks(
+  // same music bed). An error of a rule fails the check. A series finding is one finding for the
+  // whole folder, not for one video: when any video of the check has the resolved
+  // warnings-are-errors mode (#1409), its warnings become errors here too, as in `check`.
+  const built = seriesChecks(
     projects.map((each) => each.video),
     host(capabilities, cwd),
   );
+  const series = projects.some((each) => each.video.warningsAreErrors === true) ? asErrors(built) : built;
   if (series.length > 0) await printDiagnostics(capabilities, cwd, series);
   if (series.some((d) => d.severity === "error")) ok = false;
   if (progress) {
