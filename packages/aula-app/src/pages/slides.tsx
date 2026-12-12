@@ -6,8 +6,9 @@
 // slide picture is made or kept for slides the viewer has not reached, and the site
 // writes no slide picture files. There is no new camera or render mechanism: a move between
 // two paragraph slides of a chapter paints the sampler frames along the chapter's own
-// timeline from one slide's frame to the next ("scrubbed" like the player at a speed, with
-// the chapter's existing camera), and lands settled on the target; across chapters it cuts,
+// timeline from one slide's frame to the next (with the chapter's existing camera), timed by
+// the clock on one smooth curve (#1350: 90 % of the way at 0.6 s, a long tail, settled at
+// 8 s, `slideMoveShare` of @beff/aula-video), and lands settled on the target; across chapters it cuts,
 // as the video cuts to a card. The browser only holds the canvas and the navigation: it
 // sends the target slide to the engine, and the fragment follows the slide by replace (no
 // history entry), so Back leaves the slides. The player hides and pauses here, and `main`
@@ -33,7 +34,7 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { useEffect, useRef, useState } from "react";
 
-import { nextOf, slideOf, slideRefs, type SlideRef } from "@beff/aula-video";
+import { nextOf, SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "@beff/aula-video";
 
 import { type ChapterSlidesMeta, slideChapterKey } from "../build/protocol.ts";
 import { DELAY } from "../playback.ts";
@@ -41,9 +42,6 @@ import type { ToSlide } from "../render/protocol.ts";
 import { waitText } from "../view.ts";
 import { useShell } from "./context.ts";
 
-/** The frames painted between two paragraph slides of a chapter: the sampler frames along
- * the timeline, as the player paints them at a speed. */
-const MOVE_STEPS = 24;
 /** A swipe is a touch that moves at least this many pixels sideways on the canvas. */
 const SWIPE_PX = 40;
 
@@ -197,14 +195,28 @@ export function Slides() {
       target.paragraph !== null &&
       reduced !== true
     ) {
+      // The move is timed by the clock (#1350): at each animation frame, the timeline frame at
+      // the share `slideMoveShare` of the way, from the frame on the screen now. A slow paint
+      // skips frames, and the move still ends on time.
       const fromFrame = from.frame;
       const toFrame = frameOf(target);
-      for (let step = 1; step <= MOVE_STEPS; step++) {
+      let start: number | null = null;
+      let painted = fromFrame;
+      for (;;) {
+        const now = await shell.slides.frame();
         if (seq !== move.current) return;
-        const k = Math.round(fromFrame + ((toFrame - fromFrame) * step) / MOVE_STEPS);
-        const paragraph =
-          paragraphAtFrame(data, k) ?? (step * 2 <= MOVE_STEPS ? from.slide.paragraph : target.paragraph);
-        await send(k, paragraph);
+        start ??= now;
+        const seconds = (now - start) / 1000;
+        const k = slideMoveFrame(fromFrame, toFrame, seconds);
+        if (k !== painted || seconds >= SLIDE_MOVE_SECONDS) {
+          const paragraph =
+            paragraphAtFrame(data, k) ??
+            (Math.abs(k - fromFrame) <= Math.abs(toFrame - k) ? from.slide.paragraph : target.paragraph);
+          await send(k, paragraph);
+          if (seq !== move.current) return;
+          painted = k;
+        }
+        if (seconds >= SLIDE_MOVE_SECONDS) break;
       }
     } else {
       await send(frameOf(target), target.paragraph);
