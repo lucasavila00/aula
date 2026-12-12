@@ -118,7 +118,12 @@ export function phononModel(files: readonly PinnedFile[], parts: PhononParts): P
 }
 
 /** The narrator of the Phonon voice `name`, whose file is `voice`, on `model`, with the narrator
- * of aula-voice `reference` (the reference of the word times). */
+ * of aula-voice `reference` (the reference of the word times). Its `tryTime` (the clock of the
+ * sound) runs the reference first: that call makes and keeps the aula-voice speech of the cue,
+ * builds its cue phonemes in the run storage, and gives its clock as `Timing.reference`, so the
+ * Phonon speech it then makes reuses the kept reference speech (one layout per cue in the worker,
+ * #1365) and the result carries both clocks. A cue with no spoken sound is the reference's `Left`
+ * for each voice. Its `predict` is the reference's, as it is (#1362). */
 export function phononNarrator(
   name: string,
   voice: PinnedFile,
@@ -126,18 +131,21 @@ export function phononNarrator(
   reference: () => Narrator,
 ): Narrator {
   const sound = async (text: string): Promise<Float32Array> => model.sound(await model.voice(voice, name), text, name);
-  const narrator: Narrator = speechNarrator(
-    (words, text) => speech(words, text, sound, reference()),
-    async (storage, words, text) => {
-      // aula-voice's check of the cue: a cue with no spoken sound is a Left for each voice.
-      const checked = await reference().tryTime(storage, words, text);
-      if (checked._tag === "Left") return checked;
-      return { _tag: "Right", right: await narrator.time(words, text) };
-    },
+  const base = speechNarrator(
+    async (words, text) => ({ _tag: "Right" as const, right: await speech(words, text, sound, reference()) }),
     // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
     (storage, words, text) => reference().predict(storage, words, text),
   );
-  return narrator;
+  return {
+    ...base,
+    tryTime: async (storage, words, text) => {
+      const checked = await reference().tryTime(storage, words, text);
+      if (checked._tag === "Left") return checked;
+      const timed = await base.tryTime(storage, words, text);
+      if (timed._tag === "Left") return timed;
+      return { _tag: "Right", right: { ...timed.right, reference: checked.right } };
+    },
+  };
 }
 
 /** The samples of `frames`, one after the other. */

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import { predictAulaVoice, tryTimeAulaVoice } from "@beff/aula-narration";
+import { predictAulaVoice, speakAulaVoice, speechNarrator } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
@@ -18,6 +18,10 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const parts = fakeParts();
 const storage = fakeStorage;
+const fakeNarrator = speechNarrator(
+  (words, text) => speakAulaVoice(parts, words, text),
+  (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
+);
 
 beforeAll(async () => {
   await loadEngine();
@@ -26,7 +30,7 @@ beforeAll(async () => {
 
 /** The narrator's count of the spoken words of `words` (`Timing.spoken`). */
 async function spoken(words: readonly string[]): Promise<number> {
-  const timed = await tryTimeAulaVoice(storage, parts, words, { sentences: [0], sentencePause: 0 });
+  const timed = await fakeNarrator.tryTime(storage, words, { plain: words, sentences: [0], sentencePause: 0 });
   if (timed._tag === "Left" || timed.right.spoken === undefined) throw new Error("no count");
   return timed.right.spoken;
 }
@@ -42,11 +46,11 @@ function capabilities(
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check and timeline do not speak")),
       time: async (words, text) => {
-        const timed = await tryTimeAulaVoice(storage, parts, words, text);
+        const timed = await fakeNarrator.tryTime(storage, words, text);
         if (timed._tag === "Left") throw new Error("no spoken sound");
         return timed.right;
       },
-      tryTime: (runStorage, words, text) => tryTimeAulaVoice(runStorage, parts, words, text),
+      tryTime: (runStorage, words, text) => fakeNarrator.tryTime(runStorage, words, text),
       predict: (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
     }),
   });

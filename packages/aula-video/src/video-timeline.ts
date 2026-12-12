@@ -132,17 +132,20 @@ export type Clocks = (
 
 /** The clocks of the voices of a run: the cues on the clock of `voice`, and also on the clock of
  * aula-voice when `voice` is another voice: a viewer can get either (a viewer can pick aula-voice
- * in the player). The cues of both voices go to the pool at once. `aula timeline` times the cues
- * with it. */
-export const voiceClocks: Clocks = (narrators, project, host, cues, only, voice) => {
+ * in the player). The project's voice is clocked first and aula-voice after it (#1365): a non-aula
+ * timing carries the aula clock of its cue, and `keepingCueTimes` serves the aula lookup from it,
+ * so the aula clock of a Phonon project enqueues no task. The cues of the first voice fill the
+ * pool, so it loses no parallelism. `aula timeline` times the cues with it; `aula check` uses
+ * `predictedClock` instead (#1362), which has one clock and nothing to sequence. */
+export const voiceClocks: Clocks = async (narrators, project, host, cues, only, voice) => {
   const names = chapterNames(project);
-  return Promise.all(
-    [...new Set<Voice>([voice, DEFAULT_VOICE])].map(async (each) => {
-      const narrator = await projectNarrator(narrators, project, each, host);
-      if (timedChapters(project, only).length === 0) return { voice: each, clocked: null };
-      return { voice: each, clocked: await clockWithUnclear(narrator, cues, only, names) };
-    }),
-  );
+  const clocks: VoiceClock[] = [];
+  for (const each of new Set<Voice>([voice, DEFAULT_VOICE])) {
+    const narrator = await projectNarrator(narrators, project, each, host);
+    if (timedChapters(project, only).length === 0) clocks.push({ voice: each, clocked: null });
+    else clocks.push({ voice: each, clocked: await clockWithUnclear(narrator, cues, only, names) });
+  }
+  return clocks;
 };
 
 /** The predicted clock of a run (#1362): the cues on the clock of aula-voice's duration predictor

@@ -42,13 +42,7 @@ import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
 import type { PhonemeTime, WordTime } from "./align.ts";
 import type { AssetFile } from "./assets.ts";
 import { type SentencePace, pacedSpeech, paceSpans, sentenceRanges, type Span } from "./pace.ts";
-import {
-  type CuePhonemes,
-  getOrCompute,
-  processRunStorage,
-  type RunStorageCapability,
-  runStorageCapabilities,
-} from "./run-storage.ts";
+import { type CuePhonemes, getOrCompute, type RunStorageCapability } from "./run-storage.ts";
 import {
   batchesFromPhonemes,
   isSound,
@@ -65,11 +59,6 @@ export type { CuePhonemes } from "./run-storage.ts";
 /** Diy bag for per-run storage. Top-level alias for the diy analyzer. */
 type RunStorageCaps = Capabilities<RunStorageCapability>;
 
-/** Diy bag for paths that do not collect cue phonemes (still the process store; they write nothing). */
-function unusedRunStorage(): RunStorageCaps {
-  return runStorageCapabilities(processRunStorage);
-}
-
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
  * and the time of each of its words, or null for an estimate with no word times. */
 export interface Timing {
@@ -81,11 +70,14 @@ export interface Timing {
   spoken?: number;
   /** The G2P of this cue when `tryTime` or `predict` built it: the notes of `aula check` take this value. */
   cue?: CuePhonemes;
+  /** The aula-voice clock of the same cue, set when the voice is not aula-voice: word times only,
+   * so a Phonon cue brings both its clocks back in one result (#1365). */
+  reference?: Timing;
   /** The start of the samples of each sentence (`Speech.sentences`). Null for an estimate. */
   sentences: number[] | null;
 }
 
-/** Why `layout` / `tryTimeAulaVoice` refused a cue: no phonemes, or phonemes with no sound. */
+/** Why `prepare` refused a cue: no phonemes, or phonemes with no sound. */
 export type NoSpokenKind = "no-phonemes" | "no-spoken";
 
 /** A file of the pinned model: its name, its size and its SHA-256. */
@@ -168,8 +160,9 @@ function cuePhonemesOf(words: readonly string[]): CuePhonemes {
   return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words) };
 }
 
-/** Cue G2P for `words` through diy `runStorage`. Key is the cue spoken text (pure input). */
-function cuePhonemesFor(capabilities: RunStorageCaps, words: readonly string[]): CuePhonemes {
+/** Cue G2P for `words` through diy `runStorage`. Key is the cue spoken text (pure input). The
+ * clock of the sound (`tryTime` of `narratorOf`) takes it from here too (#1365). */
+export function cuePhonemesFor(capabilities: RunStorageCaps, words: readonly string[]): CuePhonemes {
   return getOrCompute(capabilities.runStorage.cuePhonemes, words.join(" "), () => cuePhonemesOf(words));
 }
 
@@ -183,7 +176,6 @@ interface LaidOut {
   spoken: number;
   /** The start of the samples of each sentence in seconds (`Speech.sentences`). */
   sentences: number[];
-  cue?: CuePhonemes;
 }
 
 /** One sentence of a cue, phonemized: its words, its phonemes, and the token ids of each of its
@@ -195,18 +187,17 @@ interface Sentence {
 }
 
 /** The sentences of `words` at the pace `pace`: each one (`sentenceRanges`) phonemized in its own
- * pass and cut into calls of at most `MAX_TOKENS`. When `collectCue` is set, it also asks diy
- * `runStorage` for the cue phonemes, for the notes of `aula check`. A cue with no phonemes or no
- * spoken sound is a `Left`; a batch whose phonemes are not in the token table still throws. */
+ * pass and cut into calls of at most `MAX_TOKENS`. The caller gives the cue phonemes when its
+ * clock carries them (only `predictAulaVoice` here; the sound clock's are added by `narratorOf`,
+ * #1365), already built through its diy `runStorage`. A cue with no phonemes or no spoken sound
+ * is a `Left`; a batch whose phonemes are not in the token table still throws. */
 async function prepare(
-  capabilities: RunStorageCaps,
   parts: AulaVoiceParts,
   words: readonly string[],
   pace: SentencePace,
-  collectCue: boolean,
+  cue?: CuePhonemes,
 ): Promise<Either<NoSpokenKind, { cue?: CuePhonemes; sentences: Sentence[] }>> {
   const text = words.join(" ");
-  const cue = collectCue ? cuePhonemesFor(capabilities, words) : undefined;
   const ranges = words.length ? sentenceRanges(pace.sentences, words.length) : [];
   const sentences = await Promise.all(
     ranges.map(async ([first, end]) => {
@@ -264,26 +255,18 @@ function phonemeTimes(edges: readonly PhonemeEdge[]): PhonemeTime[] {
   return edges.map(({ phoneme, start, end }) => ({ phoneme, start: start / SAMPLE_RATE, end: end / SAMPLE_RATE }));
 }
 
-/** Throws the same error `speak` / `time` used for a cue the model cannot say. */
-function throwNoSpoken(kind: NoSpokenKind, text: string): never {
-  if (kind === "no-phonemes") throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
-  throw new Error(`Nothing to say: ${JSON.stringify(text)} has no spoken sounds`);
-}
-
 /** The speech of `words` at the pace `pace`: each sentence is phonemized in its own pass and spoken
  * in its own calls (batches of at most `MAX_TOKENS`, whole, one after the other), its words are
  * timed from its token lengths, and `pacedSpeech` joins the sentences. A cue with no phonemes or
  * no spoken sound is a `Left`. */
 async function layout(
-  capabilities: RunStorageCaps,
   parts: AulaVoiceParts,
   words: readonly string[],
   pace: SentencePace,
-  collectCue: boolean,
 ): Promise<Either<NoSpokenKind, LaidOut>> {
-  const prepared = await prepare(capabilities, parts, words, pace, collectCue);
+  const prepared = await prepare(parts, words, pace);
   if (prepared._tag === "Left") return prepared;
-  const { sentences, cue } = prepared.right;
+  const { sentences } = prepared.right;
   const sounds: Float32Array[] = [];
   const times: WordTime[][] = [];
   for (const { own, batches } of sentences) {
@@ -319,47 +302,22 @@ async function layout(
       words: paced.words ?? [],
       sentences: paced.begins.map((begin) => begin / SAMPLE_RATE),
       spoken: sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0),
-      ...(cue === undefined ? {} : { cue }),
     },
   };
 }
 
-/** Speaks `words` (the words of a cue) at the pace `pace`, and times each of them. */
+/** The speech of `words` (the words of a cue) at the pace `pace`, as an Either: `Left` when the
+ * cue has no phonemes or no spoken sound, and each of its words timed. This is the `make` of
+ * `narratorOf`: its `speak` / `time` throw the `Left`, its `tryTime` returns it. */
 export async function speakAulaVoice(
   parts: AulaVoiceParts,
   given: readonly string[],
   pace: SentencePace,
-): Promise<Speech> {
-  const laid = await layout(unusedRunStorage(), parts, given, pace, false);
-  if (laid._tag === "Left") throwNoSpoken(laid.left, given.join(" "));
-  const { samples, words, spoken, sentences } = laid.right;
-  return { samples, sampleRate: SAMPLE_RATE, words, spoken, sentences };
-}
-
-/** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound. It
- * makes the speech: the clock is read from the audio. Builds the cue phonemes once when successful
- * so `aula check` notes can take that value. Pass diy `runStorage` so the same cue text can reuse
- * pure G2P. */
-export async function tryTimeAulaVoice(
-  capabilities: RunStorageCaps,
-  parts: AulaVoiceParts,
-  given: readonly string[],
-  pace: SentencePace,
-): Promise<Either<NoSpokenKind, Timing>> {
-  const laid = await layout(capabilities, parts, given, pace, true);
+): Promise<Either<NoSpokenKind, Speech>> {
+  const laid = await layout(parts, given, pace);
   if (laid._tag === "Left") return laid;
-  const { samples, words, spoken, cue, sentences } = laid.right;
-  return {
-    _tag: "Right",
-    right: {
-      samples: samples.length,
-      sampleRate: SAMPLE_RATE,
-      words,
-      spoken,
-      sentences,
-      ...(cue === undefined ? {} : { cue }),
-    },
-  };
+  const { samples, words, spoken, sentences } = laid.right;
+  return { _tag: "Right", right: { samples, sampleRate: SAMPLE_RATE, words, spoken, sentences } };
 }
 
 /** The predicted clock of `words` as an Either (#1362): `Left` when the cue has no phonemes or no
@@ -368,7 +326,7 @@ export async function tryTimeAulaVoice(
  * The sound of a sentence is from the start of its first sound token to the end of its last one,
  * and `paceSpans` puts the margins and the pauses around it, as `pacedSpeech` does with the
  * measured sound. `aula check` times every cue with it, whatever the voice of the run. It builds
- * the cue phonemes once, as `tryTime`, for the notes of `aula check`. Pass diy `runStorage` so the
+ * the cue phonemes once for the notes of `aula check`. Pass diy `runStorage` so the
  * same cue text can reuse pure G2P. */
 export async function predictAulaVoice(
   capabilities: RunStorageCaps,
@@ -376,7 +334,7 @@ export async function predictAulaVoice(
   given: readonly string[],
   pace: SentencePace,
 ): Promise<Either<NoSpokenKind, Timing>> {
-  const prepared = await prepare(capabilities, parts, given, pace, true);
+  const prepared = await prepare(parts, given, pace, cuePhonemesFor(capabilities, given));
   if (prepared._tag === "Left") return prepared;
   const { sentences, cue } = prepared.right;
   const spans: Span[] = [];

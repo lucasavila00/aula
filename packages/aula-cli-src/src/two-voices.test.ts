@@ -1,7 +1,8 @@
 // The clocks of a run with a voice other than aula-voice (#1068): `aula timeline` times two
-// clocks, and the cues of both voices go to the narrator at once, before it reads either clock. So
-// the pool has the cues of both voices at the same time. `aula check` times one clock, the
-// predicted clock (#1362): it is aula-voice's, whatever the voice of the run, and it makes no sound.
+// clocks, the voice of the run first and aula-voice after it (#1365: its cues fill the pool, and
+// the aula clock of a Phonon cue comes back with its timing, so in the CLI no aula task is
+// enqueued at all). `aula check` times one clock, the predicted clock (#1362): it is aula-voice's,
+// whatever the voice of the run, and it makes no sound.
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
@@ -45,7 +46,7 @@ function capabilities(
   });
 }
 
-test("timeline with another voice gives the cues of both voices before either clock ends", async () => {
+test("timeline with another voice clocks its voice first and aula-voice after it", async () => {
   /** The cues that wait, with their voice and how to end them. */
   const held: { voice: Voice; end: () => void }[] = [];
   const running = timeline(
@@ -61,15 +62,21 @@ test("timeline with another voice gives the cues of both voices before either cl
     "phonon/zoey",
   );
   const voices = (): Set<Voice> => new Set(held.map((cue) => cue.voice));
-  for (let wait = 0; wait < 100 && voices().size < 2; wait++) {
+  for (let wait = 0; wait < 100 && voices().size < 1; wait++) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
-  // No clock ended: each cue waits. The cues of both voices are there.
+  // No clock ended: each cue waits. Only the cues of the voice of the run are there: aula-voice
+  // is clocked after it (#1365), so its cues go to the narrator only when the first clock ends.
+  expect(voices()).toEqual(new Set(["phonon/zoey"]));
+  for (const cue of held) cue.end();
+  for (let wait = 0; wait < 100 && !voices().has("aula/aula"); wait++) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
   expect(voices()).toEqual(new Set(["phonon/zoey", "aula/aula"]));
   const count = held.length;
   for (const cue of held) cue.end();
   await running;
-  // The two clocks gave every cue at once: none came after the first ended.
+  // The aula clock gave every cue at once: none came after it ended.
   expect(held).toHaveLength(count);
 });
 
