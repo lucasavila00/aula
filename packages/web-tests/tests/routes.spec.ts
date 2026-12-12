@@ -328,14 +328,18 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   await slides(page).getByRole("button", { name: "Next slide" }).click();
   await settled(page, "c1");
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1");
-  // The keys work with the focus out of a control.
+  // Right and Left step with no other click, the focus still being where the click on Next
+  // left it (#1355).
+  await page.keyboard.press("ArrowRight");
+  await settled(page, "c1p1");
+  await expect(page).toHaveURL((url) => url.hash === "#c1p1");
+  await page.keyboard.press("ArrowLeft");
+  await settled(page, "c1");
+  // Home and End keep their rule: they walk the slides with the focus out of a control.
   await page.evaluate(() => {
     const active = document.activeElement;
     if (active instanceof HTMLElement) active.blur();
   });
-  await page.keyboard.press("ArrowRight");
-  await settled(page, "c1p1");
-  await expect(page).toHaveURL((url) => url.hash === "#c1p1");
   await page.keyboard.press("Home");
   await settled(page, "c0");
   await page.keyboard.press("End");

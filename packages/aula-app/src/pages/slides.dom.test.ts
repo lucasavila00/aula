@@ -56,6 +56,42 @@ const pressKey = (pressed: string): void => {
   });
 };
 
+/** Dispatches a cancelable keydown of `pressed` on `element` (it bubbles to the page's window
+ * listener, as a key pressed with the focus on the element does). Returns the dispatch result:
+ * false when a handler prevented the default. */
+const pressOn = (element: HTMLElement, pressed: string): boolean => {
+  let result = true;
+  shown(() => {
+    result = element.dispatchEvent(new KeyboardEvent("keydown", { key: pressed, bubbles: true, cancelable: true }));
+  });
+  return result;
+};
+
+/** Focuses `element` as a browser click on it would. happy-dom's `click()` does not move the
+ * focus to the clicked control as a browser's does, so a click in these tests is followed by
+ * this to put the focus where the viewer has it after the click. */
+const focusAfterClick = (element: HTMLElement): void => {
+  element.focus();
+  expect(document.activeElement).toBe(element);
+};
+
+/** Puts `element` in the side column when a re-render of it dropped the element. */
+const placeInSide = <T extends HTMLElement>(element: T): T => {
+  if (!element.isConnected) {
+    const side = document.querySelector<HTMLElement>(".side") ?? document.body;
+    side.appendChild(element);
+  }
+  return element;
+};
+
+/** An `input` of `type` (no `type` attribute when omitted) holding text, in the side column. */
+const injectedInput = (type?: string): HTMLInputElement => {
+  const element = document.createElement("input");
+  if (type !== undefined) element.setAttribute("type", type);
+  element.value = "ab";
+  return placeInSide(element);
+};
+
 const section = (): HTMLElement => {
   const found = document.querySelector<HTMLElement>("section.slides");
   if (!found) throw new Error("the slides section is not there");
@@ -159,15 +195,17 @@ test("a click on a progress dot goes to its slide by replace", async () => {
   expect(router.history.location.hash).toBe("#c2p1");
   // The current dot moved with the slide.
   expect(section().querySelector(".slide-dot[data-state='current']")?.getAttribute("data-slide")).toBe("c2p1");
-  // A key with the focus in a dot is the dot's, not the carousel's.
-  dot?.focus();
-  shown(() => {
-    dot?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-  });
-  expect(section().getAttribute("data-settled")).toBe("c2p1");
+  // After the click the focus is on the dot: Left and Right step the slides from there, with
+  // no other click (#1355).
+  if (dot === undefined) throw new Error("the c2p1 dot is not there");
+  focusAfterClick(dot);
+  expect(pressOn(dot, "ArrowLeft")).toBe(false);
+  await settled("c2");
+  expect(pressOn(dot, "ArrowRight")).toBe(false);
+  await settled("c2p1");
 });
 
-test("the arrow and Home/End keys walk the slides when the focus is not in a control, and a swipe does too", async () => {
+test("the arrow keys walk the slides wherever the focus is, Home and End only outside a control, and a swipe does too (#1355)", async () => {
   open = await loaded("intro/slides/#c1p1");
   await settled("c1p1");
   pressKey("ArrowRight");
@@ -182,12 +220,23 @@ test("the arrow and Home/End keys walk the slides when the focus is not in a con
   expect(section().querySelector(".next-video")).toBeNull();
   pressKey("ArrowLeft");
   await settled("c2");
-  // A key with the focus in a button is the button's.
+  // With the focus in the Next button, Right steps from there (#1355).
   const next = section().querySelector<HTMLButtonElement>(".next-slide");
-  next?.focus();
-  shown(() => {
-    next?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-  });
+  if (next === null) throw new Error("the Next button is not there");
+  focusAfterClick(next);
+  expect(pressOn(next, "ArrowRight")).toBe(false);
+  await settled("c2p1");
+  // On the last slide the › button is disabled (#1348) and cannot take the focus, so step
+  // back with the focus out of it.
+  pressKey("ArrowLeft");
+  await settled("c2");
+  // Home and End keep their rule (#1355): with the focus in a button they do not walk the slides.
+  const nextAgain = section().querySelector<HTMLButtonElement>(".next-slide");
+  if (nextAgain === null) throw new Error("the Next button is not there");
+  focusAfterClick(nextAgain);
+  expect(pressOn(nextAgain, "Home")).toBe(true);
+  expect(section().getAttribute("data-settled")).toBe("c2");
+  expect(pressOn(nextAgain, "End")).toBe(true);
   expect(section().getAttribute("data-settled")).toBe("c2");
   // A swipe left on the canvas goes to the next slide.
   const swipe = (x0: number, x1: number): void => {
@@ -204,6 +253,151 @@ test("the arrow and Home/End keys walk the slides when the focus is not in a con
   await settled("c2p1");
   swipe(120, 300);
   await settled("c2");
+});
+
+test("after a click on Next, a progress dot, Previous and a Chapters-list link, Right and Left step with no other click (#1355)", async () => {
+  open = await loaded("intro/slides/#c0");
+  await settled("c0");
+  // Click Next (›): the focus lands on the button, and Right and Left step from there.
+  const next = section().querySelector<HTMLButtonElement>(".next-slide");
+  if (next === null) throw new Error("the Next button is not there");
+  shown(() => {
+    next.click();
+  });
+  await settled("c1");
+  focusAfterClick(next);
+  expect(pressOn(next, "ArrowRight")).toBe(false);
+  await settled("c1p1");
+  expect(pressOn(next, "ArrowLeft")).toBe(false);
+  await settled("c1");
+  // Click a progress dot: Right and Left step from the dot.
+  const dot = [...section().querySelectorAll<HTMLButtonElement>(".slide-dot")].find(
+    (one) => one.getAttribute("data-slide") === "c2p1",
+  );
+  if (dot === undefined) throw new Error("the c2p1 dot is not there");
+  shown(() => {
+    dot.click();
+  });
+  await settled("c2p1");
+  focusAfterClick(dot);
+  expect(pressOn(dot, "ArrowLeft")).toBe(false);
+  await settled("c2");
+  expect(pressOn(dot, "ArrowRight")).toBe(false);
+  await settled("c2p1");
+  // Click Previous: Right and Left step from the button.
+  const previous = section().querySelector<HTMLButtonElement>(".previous-slide");
+  if (previous === null) throw new Error("the Previous button is not there");
+  shown(() => {
+    previous.click();
+  });
+  await settled("c2");
+  focusAfterClick(previous);
+  expect(pressOn(previous, "ArrowRight")).toBe(false);
+  await settled("c2p1");
+  expect(pressOn(previous, "ArrowLeft")).toBe(false);
+  await settled("c2");
+  // Click a link of the Chapters list: Right and Left step from the link.
+  const chapterLink = [...document.querySelectorAll<HTMLAnchorElement>(".slide-chapters ol.chapters a")].find(
+    (one) => one.getAttribute("href") === "/site/intro/slides/#c1",
+  );
+  if (chapterLink === undefined) throw new Error("the c1 chapter link is not there");
+  shown(() => {
+    chapterLink.click();
+  });
+  await settled("c1");
+  focusAfterClick(chapterLink);
+  expect(pressOn(chapterLink, "ArrowRight")).toBe(false);
+  await settled("c1p1");
+  expect(pressOn(chapterLink, "ArrowLeft")).toBe(false);
+  await settled("c1");
+});
+
+test("with the focus on the tab bar of the side column, Right and Left step the slides (#1355)", async () => {
+  open = await loaded("intro/slides/#c1p1");
+  await settled("c1p1");
+  // The slides view shows the Chapters list in the side column, not the Chapters/Transcript tab
+  // bar (Tabs renders only for the video view, side.tsx), so a tab button is put in the side
+  // column here: focused, it is a button like Next or a dot, and the arrows step the slides.
+  const tab = document.createElement("button");
+  tab.type = "button";
+  tab.setAttribute("role", "tab");
+  tab.dataset["tab"] = "chapters";
+  tab.textContent = "Chapters";
+  const placeAndFocus = (): void => {
+    // A re-render of the side column may have dropped the injected tab; put it back first.
+    if (!tab.isConnected) {
+      const side = document.querySelector<HTMLElement>(".side") ?? document.body;
+      side.appendChild(tab);
+    }
+    tab.focus();
+    expect(document.activeElement).toBe(tab);
+  };
+  placeAndFocus();
+  expect(pressOn(tab, "ArrowRight")).toBe(false);
+  await settled("c1p2");
+  placeAndFocus();
+  expect(pressOn(tab, "ArrowLeft")).toBe(false);
+  await settled("c1p1");
+});
+
+test("in a text field, Left and Right are the caret's and do not change the slide (#1355)", async () => {
+  open = await loaded("intro/slides/#c1p1");
+  await settled("c1p1");
+  // The slides page has no text field (the player is hidden here, and its inputs are range
+  // sliders), so fields are put in the side column to exercise the guard. happy-dom does not
+  // move a caret for a synthetic keydown; here the keys must leave the slide alone and, where
+  // asserted below, not be prevented, so their default (moving the caret) is the browser's.
+  const cases: { field: HTMLElement; target: HTMLElement }[] = [];
+  const text = injectedInput("text");
+  text.setSelectionRange(1, 1);
+  cases.push({ field: text, target: text });
+  const missing = injectedInput();
+  cases.push({ field: missing, target: missing });
+  for (const type of ["search", "email", "url", "tel", "password"]) {
+    const field = injectedInput(type);
+    cases.push({ field, target: field });
+  }
+  const bogus = injectedInput("bogus");
+  cases.push({ field: bogus, target: bogus });
+  const area = placeInSide(document.createElement("textarea"));
+  area.value = "ab";
+  cases.push({ field: area, target: area });
+  for (const { field, target } of cases) {
+    placeInSide(field);
+    field.focus();
+    expect(pressOn(target, "ArrowRight")).toBe(true);
+    expect(pressOn(target, "ArrowLeft")).toBe(true);
+    expect(section().getAttribute("data-slide")).toBe("c1p1");
+    expect(section().getAttribute("data-settled")).toBe("c1p1");
+  }
+  // A span inside a `[contenteditable]`: the keys leave the slide alone. Not being prevented is
+  // not asserted here: an earlier test's player shortcut handler stays on the document in this
+  // file (one is registered per page and never removed) and its owned-keys list has no
+  // `[contenteditable]`, so it preventDefaults the key here; on a fresh page the player is
+  // hidden on the slides, so nothing does.
+  const editable = placeInSide(document.createElement("div"));
+  editable.setAttribute("contenteditable", "");
+  const inside = document.createElement("span");
+  inside.textContent = "ab";
+  editable.appendChild(inside);
+  editable.focus();
+  pressOn(inside, "ArrowRight");
+  pressOn(inside, "ArrowLeft");
+  expect(section().getAttribute("data-slide")).toBe("c1p1");
+  expect(section().getAttribute("data-settled")).toBe("c1p1");
+  // The converse: a non-text input and a select are not text fields, so the arrows step there.
+  const range = injectedInput("range");
+  range.focus();
+  expect(pressOn(range, "ArrowRight")).toBe(false);
+  await settled("c1p2");
+  expect(pressOn(range, "ArrowLeft")).toBe(false);
+  await settled("c1p1");
+  const select = placeInSide(document.createElement("select"));
+  select.focus();
+  expect(pressOn(select, "ArrowRight")).toBe(false);
+  await settled("c1p2");
+  expect(pressOn(select, "ArrowLeft")).toBe(false);
+  await settled("c1p1");
 });
 
 test("on the last slide of a video that is not the last (#1348): Next is disabled, and no click or key opens the next video", async () => {
