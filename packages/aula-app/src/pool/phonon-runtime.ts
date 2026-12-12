@@ -1,7 +1,7 @@
 // The runtime of the Phonon voices in a worker of the player's pool (#934): the raw module of
 // `phonon-tts`, with the SIMD build (no Relaxed SIMD: it can give other bits on another CPU).
 // The worker of the first cue of a Phonon voice on an isolated page loads the thread build
-// (`phonon-tts/raw-threads`, a pnpm patch until xn-ptts#429): its first sentence plays sooner.
+// (`phonon-tts/raw-threads`): its first sentence plays sooner.
 // The other workers load the one-thread build, as the CLI does. Both builds give the same
 // samples (tests/phonon.spec.ts of web-tests), so the worker of a cue does not change its sound.
 // The worker gets the compiled module of its build from the page (phonon-wasm.ts): it does not
