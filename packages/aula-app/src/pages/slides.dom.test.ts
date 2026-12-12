@@ -176,7 +176,10 @@ test("the arrow and Home/End keys walk the slides when the focus is not in a con
   await settled("c0");
   pressKey("End");
   await settled("c2p1");
-  // On the last slide, Next is the link to the next video's slides.
+  // On the last slide, Next stays the (disabled) Next button (#1348): it never goes on to
+  // the next video (intro is not the last video here: rates follows it).
+  expect(section().querySelector<HTMLButtonElement>(".next-slide")?.disabled).toBe(true);
+  expect(section().querySelector(".next-video")).toBeNull();
   pressKey("ArrowLeft");
   await settled("c2");
   // A key with the focus in a button is the button's.
@@ -201,6 +204,35 @@ test("the arrow and Home/End keys walk the slides when the focus is not in a con
   await settled("c2p1");
   swipe(120, 300);
   await settled("c2");
+});
+
+test("on the last slide of a video that is not the last (#1348): Next is disabled, and no click or key opens the next video", async () => {
+  open = await loaded("intro/slides/#c2p1");
+  const { router } = open;
+  await settled("c2p1");
+  // intro is the first of VIDEOS; rates is the next video. On its last slide the › control
+  // is the same next-slide button as elsewhere, disabled — never a link onwards.
+  const next = section().querySelector<HTMLButtonElement>(".next-slide");
+  expect(next?.disabled).toBe(true);
+  expect([next?.textContent, next?.getAttribute("aria-label")]).toEqual(["›", "Next slide"]);
+  expect(section().querySelector(".next-video")).toBeNull();
+  // No link to the next video's slides anywhere on the slides page.
+  const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+  expect(hrefs.some((href) => href?.includes("rates/slides"))).toBe(false);
+  // A click on the disabled button opens nothing: the slide and the URL stay.
+  shown(() => {
+    next?.click();
+  });
+  expect(section().getAttribute("data-settled")).toBe("c2p1");
+  expect(section().getAttribute("data-slide")).toBe("c2p1");
+  expect(router.history.location.pathname).toBe("/site/intro/slides/");
+  expect(router.history.location.hash).toBe("#c2p1");
+  // Right, with the focus out of any control, does nothing either.
+  pressKey("ArrowRight");
+  expect(section().getAttribute("data-settled")).toBe("c2p1");
+  expect(section().getAttribute("data-slide")).toBe("c2p1");
+  expect(router.history.location.pathname).toBe("/site/intro/slides/");
+  expect(router.history.location.hash).toBe("#c2p1");
 });
 
 test("a chapter slide is its card frame with the chrome, and the Chapters list links to the chapter slides", async () => {
