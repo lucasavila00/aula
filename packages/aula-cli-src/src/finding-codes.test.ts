@@ -55,9 +55,13 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
   return JSON.parse(out[0] ?? "");
 }
 
-test("a video with a notice (#1319): content at the bottom edge is above the band, and content in the band is one finding", async () => {
-  // The chapter `above` puts its notes with toEdge and toCorner: no finding. `inside` has a note in the band.
+test("a video with a notice (#1319): content at the bottom edge is above the notice band but in the caption band (#1356), and content in the notice band is one finding", async () => {
+  // The chapter `above` puts its notes with toEdge and toCorner: above the notice band, so no
+  // `notice-overlap`, but in the caption band. `inside` has a note in the notice band: only
+  // `notice-overlap` for it.
   expect(findingsOf(await checkJson(notice))).toEqual([
+    { code: "caption-overlap", message: expect.stringContaining("in the caption band") },
+    { code: "caption-overlap", message: expect.stringContaining("in the caption band") },
     { code: "notice-overlap", message: expect.stringContaining("in the notice band") },
   ]);
 });

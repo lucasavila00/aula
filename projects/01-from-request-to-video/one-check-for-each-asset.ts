@@ -176,8 +176,13 @@ export default AulaChapter({
       noteTile([TX[1] ?? 0, TY - 0.3], true).group,
     );
     const gate4 = gate((TX[1] ?? 0) + TRAY_W / 2 + 0.55);
+    // This paragraph sits higher in the free room under the heading, so the code panel stays
+    // above the caption band (y −2, #1356).
+    animTray.shift([0, 0.7]);
+    animTiles.shift([0, 0.7]);
+    gate4.group.shift([0, 0.7]);
     const panel = kit.aula.code(EXCERPT, 16);
-    panel.moveTo([gate4.group.getCenter()[0] - 3.1, TY - 2.15]);
+    panel.moveTo([gate4.group.getCenter()[0] - 3.1, TY - 1.45]);
 
     const socketRow = m.Line([-3.4, TY - 1.55], [3.4, TY - 1.55]).setStroke(GREY, { width: 2 });
     const sockets = [0, 1, 2, 3, 4].map((i) =>
@@ -239,7 +244,7 @@ export default AulaChapter({
         .moveTo([x, TY + 2.1]);
       return { group: m.VGroup(postL, postR, bar, lamp), lamp };
     })();
-    const browser = browserWindow([0.8, TY - 1.85]);
+    const browser = browserWindow([0.8, TY - 1.35]);
 
     return [
       paragraph`each finished asset has one check, and the check runs before the next asset is built on it.`({

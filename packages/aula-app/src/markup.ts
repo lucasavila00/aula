@@ -27,7 +27,7 @@ export const MARKUP = `
         </div>
         <div class="stage">
           <p class="hint">Choose a video.</p>
-          <p class="caption" data-size="medium" data-position="bottom" data-colors="white-on-dark" hidden aria-live="polite"></p>
+          <p class="caption" data-size="medium" data-colors="white-on-dark" hidden aria-live="polite"></p>
           <div class="waits">
             <p class="busy" role="status" aria-live="polite"></p>
             <button class="voice-cancel" hidden>Cancel</button>

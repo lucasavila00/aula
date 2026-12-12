@@ -171,7 +171,15 @@ The camera is a part of the engine, not of a move: a move cannot read or change 
 
 ### Safe area
 
-**Keep the content in the safe area.** This is the one rule of the layout for the camera.
+**Keep the content in the safe area, and what the viewer reads above the caption band.** This is the one rule of the layout for the camera.
+
+| Zone | Where | What can be there |
+| --- | --- | --- |
+| Margin | Out of the safe area: less than 0.27 units from the left and right edges, 0.15 units from the top and bottom edges. | Nothing of the content (`layout-frame`, as today). |
+| Docked heading | The top left corner, above about y 3.3. | The chrome only. The content stays clear of it by the margin (`layout-frame`, as today). |
+| Content area | The safe area above the band: x from −6.83 to 6.83, y from −2 to 3.84, below the docked heading. | Everything. Each text, each number and the object that the note of a move is about must be here. |
+| Caption band | y from −4 to −2 (the content: down to −3.84, or to −3.45 with a notice). | Shapes that the viewer does not need to read at that moment: the lower part of a large shape, a ground line, a track, an object that passes through or that waits for a later move. No text. |
+| Notice band | y from −4 to −3.6, only in a video with a notice. | The notice only (`notice-overlap`, as today). |
 
 The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` units (about 14.2 by 8), with the origin at the centre. The safe area is the frame less a margin on each side, and less the docked heading with the same margin around it:
 
@@ -185,7 +193,18 @@ The engine computes the margin from the `MODES` table (`camera::safe_area`). It 
 - `aula check` warns when a text or a shape of the content is out of the safe area, or nearer to the docked heading than the margin, after any move (`layout-frame`). The rule is the same for every chapter and every mode, `"off"` too. So a change of mode never changes the findings.
 - A shape that is fully out of the frame is not seen, and is no finding. The chrome (the card and the docked heading) does not move: it needs only to be in the frame.
 - A video with a [notice](./kits.md#the-notice) (`theme.picture.notice`) has a band 0.4 units high at the bottom edge of the frame, with the text of the notice. The safe area ends above the band, by the same margin: y from −3.45. `toEdge` and `toCorner` take the top of the band as the bottom edge of the frame, so `toEdge(m.DOWN)` and `toCorner(m.DL)` put the content above the notice. `aula check` warns when a text or a shape of the content is in the band or nearer to it than the margin (`notice-overlap`).
-- `aula preview` draws the edge of the safe area on each still and motion still as a thin blue dashed line. The docked heading and its margin are not drawn: keep the content about 0.15 units below the heading. `aula preview --no-guides` leaves the line out, so each still is the frame as the player and the export show it.
+- `aula preview` draws the edge of the safe area on each still and motion still as a thin blue dashed line, and the top of the caption band as a thin amber dashed line. The docked heading and its margin are not drawn: keep the content about 0.15 units below the heading. `aula preview --no-guides` leaves the lines out, so each still is the frame as the player and the export show it.
+
+### Caption band
+
+The caption band is the bottom quarter of the frame: y from −4 to −2, on the full width. Captions show there. The web player draws them near the bottom of the picture, the players of the exported MP4 draw its subtitle track at the bottom, and the control bar of a player is at the bottom. A two-line caption takes 13% to 22% of the height of the frame, by its size and the size of the window.
+
+**Keep each text, each number and the object that a move is about above the band.** The band can hold shapes that the viewer does not need to read at that moment.
+
+- `aula check` warns when a text of the content is in the band after any move (`caption-overlap`). A shape in the band is no finding.
+- `aula preview` draws the top of the band on each still and motion still as an amber dashed line.
+- The band is the same for every video. Captions are always at the bottom. `toEdge` and `toCorner` do not use the band.
+- The notice band is in the caption band. The caption of the web player is above the notice: its bottom edge is 8% above the edge of the picture.
 
 ## State across moves
 

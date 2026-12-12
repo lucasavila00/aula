@@ -78,7 +78,7 @@ const itemOf = (element: Element | null): ItemId | null => {
 };
 
 /** True or false when the item `item` is a radio item of a submenu (the Captions, the Caption
- * position, the Caption colours, the Highlight spoken word, the Speed, the Appearance) and is
+ * colours, the Highlight spoken word, the Speed, the Appearance) and is
  * checked in `state`; null for the other items. */
 const checked = (state: UiState, item: ItemId): boolean | null => {
   const captions = setting(state, "captions");
@@ -87,7 +87,6 @@ const checked = (state: UiState, item: ItemId): boolean | null => {
   if (item === "show:off") return !captions.on;
   if (item.startsWith("size:")) return item === `size:${captions.size}`;
   if (item.startsWith("speed:")) return item === `speed:${speed}`;
-  if (item.startsWith("position:")) return item === `position:${setting(state, "captionPosition")}`;
   if (item.startsWith("colors:")) return item === `colors:${setting(state, "captionColors")}`;
   if (item === "words:on") return setting(state, "captionWords");
   if (item === "words:off") return !setting(state, "captionWords");
@@ -118,7 +117,6 @@ const mixText = ({ levelDb }: MusicMix): string => `Level ${String(levelDb)} dB`
 const TEXTS: { [K in SettingName]: (value: SettingValues[K]) => string } = {
   narrator: (voice) => NARRATORS[voice].name,
   captions: captionsText,
-  captionPosition: (position) => labelOf(MENU_OPTIONS.position[0].options, position),
   captionColors: (colors) => labelOf(MENU_OPTIONS.colors[0].options, colors),
   captionWords: (on) => labelOf(MENU_OPTIONS.words[0].options, on),
   speed: (speed) => labelOf(MENU_OPTIONS.speed[0].options, speed),

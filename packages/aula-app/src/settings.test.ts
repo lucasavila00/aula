@@ -86,17 +86,20 @@ test("a captions value that does not parse here is the video's value, and its ke
     expect({ text, ...read(SETTINGS.captions, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
-test("the caption position and colours parsers take each value of the menu; a value that does not parse is the video's value, and its key stays (#1159)", () => {
-  expect(read(SETTINGS.captionPosition, '{"position":"top"}')).toEqual({ value: viewer("top"), kept: true });
-  expect(read(SETTINGS.captionPosition, '{"position":"bottom","margin":10}').value).toEqual(viewer("bottom"));
+test("the caption colours parser takes each value of the menu; a value that does not parse is the video's value, and its key stays (#1159)", () => {
   expect(read(SETTINGS.captionColors, '{"colors":"yellow-on-dark"}')).toEqual({
     value: viewer("yellow-on-dark"),
     kept: true,
   });
-  for (const text of ["{bad", '"top"', '{"position":"middle"}', "{}"])
-    expect({ text, ...read(SETTINGS.captionPosition, text) }).toEqual({ text, value: VIDEO, kept: true });
   for (const text of ['{"colors":"#FFFF00"}', '{"colors":"black-on-white"}', '{"color":"yellow-on-dark"}'])
     expect({ text, ...read(SETTINGS.captionColors, text) }).toEqual({ text, value: VIDEO, kept: true });
+});
+
+test("a stored aula.captions.position value is ignored (#1356): there is no such setting, and its key stays", () => {
+  expect(SETTINGS).not.toHaveProperty("captionPosition");
+  const store = memory({ "aula.captions.position": '{"position":"top"}' });
+  expect(readSettings(store).captions).toEqual(VIDEO);
+  expect(store.entries.get("aula.captions.position")).toBe('{"position":"top"}');
 });
 
 test("the speed parser takes each speed of the menu, and nothing else; a value that does not parse is the video's value, and its key stays", () => {
@@ -153,7 +156,6 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(readSettings(store)).toEqual({
     narrator: VIDEO,
     captions: VIDEO,
-    captionPosition: VIDEO,
     captionColors: VIDEO,
     captionWords: VIDEO,
     speed: VIDEO,
@@ -178,14 +180,11 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.getItem(SETTINGS.captionWords.key)).toBe('{"on":true}');
   writeSetting(store, SETTINGS.mode, viewer("dark"));
   expect(store.getItem(SETTINGS.mode.key)).toBe('{"mode":"dark"}');
-  writeSetting(store, SETTINGS.captionPosition, viewer("top"));
-  expect(store.getItem("aula.captions.position")).toBe('{"position":"top"}');
   writeSetting(store, SETTINGS.captionColors, viewer("yellow-on-dark"));
   expect(store.getItem("aula.captions.colors")).toBe('{"colors":"yellow-on-dark"}');
   expect(readSettings(store)).toEqual({
     narrator: viewer("phonon/hugh"),
     captions: VIDEO,
-    captionPosition: viewer("top"),
     captionColors: viewer("yellow-on-dark"),
     captionWords: viewer(true),
     speed: viewer(1),
@@ -204,17 +203,15 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   writeSetting(store, SETTINGS.captionWords, VIDEO);
   writeSetting(store, SETTINGS.speed, VIDEO);
   writeSetting(store, SETTINGS.mode, VIDEO);
-  writeSetting(store, SETTINGS.captionPosition, VIDEO);
   writeSetting(store, SETTINGS.captionColors, VIDEO);
   expect(store.entries.size).toBe(0);
 });
 
-test("the video's value comes from the theme of the video: its narrator, its captions (with their position and colours) and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
+test("the video's value comes from the theme of the video: its narrator, its captions (with their colours) and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
   expect(videoValues(null, "light")).toEqual({
     narrator: "aula/aula",
     captions: { on: true, size: "medium" },
-    captionPosition: "bottom",
     captionColors: "white-on-dark",
     captionWords: false,
     speed: 1,
@@ -225,7 +222,7 @@ test("the video's value comes from the theme of the video: its narrator, its cap
   const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
   const theme = {
     narrator: "phonon/maeve",
-    captions: { on: false, size: "large", position: "top", colors: "yellow-on-dark" },
+    captions: { on: false, size: "large", colors: "yellow-on-dark" },
     pauses: slow,
     mode: "viewer",
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
@@ -234,7 +231,6 @@ test("the video's value comes from the theme of the video: its narrator, its cap
   expect(videoValues(theme, "dark")).toEqual({
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
-    captionPosition: "top",
     captionColors: "yellow-on-dark",
     captionWords: false,
     speed: 1,

@@ -51,14 +51,14 @@ export default AulaChapter({
       .moveTo([-3.4, 1.3]);
     code.scale(0.6).moveTo([3.4, 2.6]);
     table.scale(0.45).moveTo([3.4, 1.4]);
-    numberLine.scale(0.7).moveTo([-3.4, -1.4]);
+    numberLine.scale(0.7).moveTo([-3.4, -0.9]);
     const { tex, mathText, title, list, barChart, axisLabel, braceText, variable } = kinds;
     const right = m
       .VGroup(tex, mathText, list, m.VGroup(braceText, variable).arrange(m.RIGHT, { buff: 0.5 }), axisLabel)
       .arrange(m.DOWN, { buff: 0.25 })
       .scale(0.55)
-      .moveTo([3.2, -1.2]);
-    barChart.scale(0.55).moveTo([-0.4, -2.4]);
+      .moveTo([3.2, -0.7]);
+    barChart.scale(0.55).moveTo([-0.4, -1.7]);
 
     return [
       paragraph(),

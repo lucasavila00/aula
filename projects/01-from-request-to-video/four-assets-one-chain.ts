@@ -148,7 +148,7 @@ export default AulaChapter({
     const flatFrame = m
       .RoundedRectangle({ width: 11.6, height: 0.9, cornerRadius: 0.16 })
       .setStroke(GREY, { width: 3 })
-      .moveTo([0, TY - 2.05]);
+      .moveTo([0, TY - 1.7]);
 
     return [
       paragraph`a video is a chain of four assets, and each asset is made from the one before it.`({

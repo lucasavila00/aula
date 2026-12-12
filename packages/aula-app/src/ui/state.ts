@@ -7,7 +7,7 @@ import { type Mode, NARRATORS, type Voice } from "@beff/aula-core";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
 
-import type { CaptionColors, CaptionPosition, CaptionSize, KeptCaptions } from "../parsers.ts";
+import type { CaptionColors, CaptionSize, KeptCaptions } from "../parsers.ts";
 import {
   type Choice,
   type Choices,
@@ -148,9 +148,6 @@ export interface UiState {
 /** An item of the Captions submenu that sets the captions. */
 type PickId = "show:on" | "show:off" | `size:${CaptionSize}`;
 
-/** An item of the Caption position submenu that sets the place of the captions (#1159). */
-type PositionId = `position:${CaptionPosition}`;
-
 /** An item of the Caption colours submenu that sets the colours of the captions (#1159). */
 type ColorsId = `colors:${CaptionColors}`;
 
@@ -187,7 +184,6 @@ export type ItemId =
   | `back:${Row}`
   | ResetId
   | PickId
-  | PositionId
   | ColorsId
   | WordsId
   | SpeedId
@@ -213,7 +209,6 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
   main: [...rowsIn("main"), "info"],
   advanced: ["back:advanced", ...rowsIn("advanced")],
   captions: ["back:captions", "reset:captions", ...optionItems("captions")],
-  position: ["back:position", "reset:position", ...optionItems("position")],
   colors: ["back:colors", "reset:colors", ...optionItems("colors")],
   words: ["back:words", "reset:words", ...optionItems("words")],
   speed: ["back:speed", "reset:speed", ...optionItems("speed")],
@@ -315,7 +310,6 @@ export const ITEMS: readonly ItemId[] = [
   ...PANELS.main,
   ...PANELS.advanced,
   ...PANELS.captions,
-  ...PANELS.position,
   ...PANELS.colors,
   ...PANELS.words,
   ...PANELS.speed,
@@ -473,7 +467,6 @@ export function start(): UiState {
     settings: {
       narrator: VIDEO,
       captions: VIDEO,
-      captionPosition: VIDEO,
       captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
@@ -603,13 +596,12 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
 });
 
 /** The settings that a submenu changes. */
-type Changed = "captions" | "captionPosition" | "captionColors" | "captionWords" | "speed" | "pauses" | "mix" | "mode";
+type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "pauses" | "mix" | "mode";
 
 /** The effect of a change of each setting of a submenu, after it is kept: the player plays at a new
  * speed, and the build makes the video again with new pauses or a new mix. */
 const AFTER: Record<Changed, readonly Effect[]> = {
   captions: [],
-  captionPosition: [],
   captionColors: [],
   captionWords: [],
   speed: [{ kind: "speed" }],
@@ -663,7 +655,6 @@ const last = (shown: readonly ItemId[]): ItemId | undefined => shown.at(-1);
  * captions), its first field, or the first row after Back (Advanced). */
 const FOCUS: Record<Row, (state: UiState) => ItemId> = {
   captions: (state) => (setting(state, "captions").on ? "show:on" : "show:off"),
-  position: (state) => `position:${setting(state, "captionPosition")}`,
   colors: (state) => `colors:${setting(state, "captionColors")}`,
   words: (state) => (setting(state, "captionWords") ? "words:on" : "words:off"),
   speed: (state) => `speed:${setting(state, "speed")}`,
@@ -682,7 +673,6 @@ const PARENT: Record<Row, Panel> = {
   speed: "main",
   advanced: "main",
   words: "advanced",
-  position: "advanced",
   colors: "advanced",
   pauses: "advanced",
   mix: "advanced",
@@ -745,7 +735,6 @@ function menuClick(state: UiState, item: ItemId): Step {
     case "info":
       return same({ ...state, menu: { open: false }, info: true });
     case "captions":
-    case "position":
     case "colors":
     case "words":
     case "speed":
@@ -756,8 +745,6 @@ function menuClick(state: UiState, item: ItemId): Step {
       return submenu(state, item);
     case "back:captions":
       return back(state, "captions");
-    case "back:position":
-      return back(state, "position");
     case "back:colors":
       return back(state, "colors");
     case "back:words":
@@ -774,13 +761,8 @@ function menuClick(state: UiState, item: ItemId): Step {
       return back(state, "advanced");
     case "reset:captions":
       return change(state, "captions", VIDEO);
-    case "reset:position":
-      return change(state, "captionPosition", VIDEO);
     case "reset:colors":
       return change(state, "captionColors", VIDEO);
-    case "position:bottom":
-    case "position:top":
-      return change(state, "captionPosition", viewer(item === "position:top" ? "top" : "bottom"));
     case "colors:white-on-dark":
     case "colors:yellow-on-dark":
       return change(

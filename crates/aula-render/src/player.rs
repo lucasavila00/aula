@@ -260,8 +260,8 @@ impl Player {
     /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
     /// `guides`) the safe area ([`aula_engine::camera::safe_area`]) drawn over it as a thin
     /// dashed line, with its bottom edge higher by `notice_band` (the height of the notice band
-    /// of the video, 0 for none). Without `guides` it is the frame as the player and the export
-    /// show it.
+    /// of the video, 0 for none), and the top of the caption band as a second amber dashed
+    /// line. Without `guides` it is the frame as the player and the export show it.
     pub fn still(&mut self, frame: u32, guides: bool, notice_band: f64) -> Pixmap {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
         let Player { sampler, pictures, paths, resources, context, pixmap, .. } = self;
@@ -286,8 +286,13 @@ impl Player {
 /// The colour of the guide of the safe area: a light blue, half transparent.
 const GUIDE: [f32; 4] = [0.45, 0.7, 1.0, 0.55];
 
+/// The colour of the guide of the caption band: amber.
+const CAPTION_GUIDE: [f32; 4] = [1.0, 0.72, 0.2, 0.85];
+
 /// Draws the edge of the safe area as a dashed line, 1 pixel wide, on a picture of `w`×`h`
-/// pixels of the whole frame. The bottom edge is higher by `notice_band` scene units.
+/// pixels of the whole frame. The bottom edge is higher by `notice_band` scene units. It also
+/// draws the top of the caption band ([`aula_core::CAPTION_BAND`], y −2) as a second dashed
+/// horizontal line, from the left edge to the right edge of the safe-area guide, in amber.
 fn guide(context: &mut RenderContext, w: f64, h: f64, notice_band: f64) {
     let [hx, hy] = aula_engine::camera::safe_area().half();
     let per_unit = w / aula_core::FRAME_WIDTH;
@@ -316,6 +321,18 @@ fn guide(context: &mut RenderContext, w: f64, h: f64, notice_band: f64) {
     context.set_paint(vello_cpu::color::AlphaColor::<vello_cpu::color::Srgb>::new(GUIDE));
     context.set_fill_rule(Fill::NonZero);
     context.fill_path(&path);
+    // The top of the caption band: y −2, edge to edge of the safe-area guide, in amber.
+    let caption_y = h / 2.0 + aula_core::CAPTION_BAND * per_unit;
+    let mut caption = BezPath::new();
+    let mut x = left;
+    while x < right {
+        let end = (x + dash).min(right);
+        caption
+            .extend(kurbo::Rect::new(x, caption_y - 0.5, end, caption_y + 0.5).path_elements(0.1));
+        x += dash + gap;
+    }
+    context.set_paint(vello_cpu::color::AlphaColor::<vello_cpu::color::Srgb>::new(CAPTION_GUIDE));
+    context.fill_path(&caption);
 }
 
 /// The stroke of the words of a stroke command: its width, and `cap | join << 8`.
@@ -547,6 +564,19 @@ mod tests {
         assert_ne!(at(&still, left + 2, bottom(0.0)), at(&frame, left + 2, bottom(0.0)));
         assert_eq!(at(&banded, left + 2, bottom(0.0)), at(&frame, left + 2, bottom(0.0)));
         assert_ne!(at(&banded, left + 2, bottom(0.4)), at(&frame, left + 2, bottom(0.4)));
+        // The top of the caption band (y −2, #1356): a second dashed line in amber, from the
+        // left edge to the right edge of the safe-area guide; `--no-guides` (the clean still)
+        // leaves it out too.
+        let caption_y = (h as f64 / 2.0 + aula_core::CAPTION_BAND * per_unit).floor() as usize;
+        assert_ne!(at(&still, left + 2, caption_y), at(&frame, left + 2, caption_y));
+        assert_eq!(at(&clean, left + 2, caption_y), at(&frame, left + 2, caption_y));
+        let amber = at(&still, left + 2, caption_y);
+        assert!(amber[0] > amber[1] && amber[1] > amber[2], "amber guide: {amber:?}");
+        let right = (w as f64 / 2.0 + hx * per_unit).floor() as usize;
+        assert!(
+            (right - 15..right).any(|x| at(&still, x, caption_y) != at(&frame, x, caption_y)),
+            "the amber line reaches the right edge of the guide"
+        );
     }
 
     /// Text and shapes that move and change: the same frames drawn twice, and by two players, are

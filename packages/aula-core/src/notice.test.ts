@@ -84,7 +84,9 @@ test("a notice is a text, { text } or false; a video takes the notice of its ser
 });
 
 /** The bottom of a text at the bottom edge and of a text in the bottom right corner, each with
- * a `buff` of 0.3, in a video with the part `picture` of a theme: the check has no finding. */
+ * a `buff` of 0.3, in a video with the part `picture` of a theme. `toEdge` and `toCorner` do not
+ * use the caption band (#1356), so each text is in it: the check warns `caption-overlap` for
+ * each, and never `notice-overlap` or `layout-frame` here. */
 function edges(picture: NonNullable<m.ThemePart["picture"]>): number[] {
   const bottoms: number[] = [];
   const project = video(() => {
@@ -93,7 +95,7 @@ function edges(picture: NonNullable<m.ThemePart["picture"]>): number[] {
     bottoms.push(down.getBottom()[1], corner.getBottom()[1]);
     return m.VGroup(down, corner);
   }, picture);
-  expect(codes(project)).toEqual([]);
+  expect(codes(project)).toEqual(["caption-overlap", "caption-overlap"]);
   return bottoms;
 }
 
@@ -105,8 +107,8 @@ test("with a notice, toEdge and toCorner take the top of the band as the bottom 
 /** A note in the notice band, in the safe area of a video with no notice. */
 const low = (): m.Mobject => m.Text("too low", { fontSize: 20 }).moveTo([3, -3.6]);
 
-test("content in the notice band is a finding (notice-overlap); with no notice the same content is none", () => {
-  expect(codes(video(low, {}))).toEqual([]);
+test("content in the notice band is a finding (notice-overlap); with no notice the same content is in the caption band (caption-overlap, #1356)", () => {
+  expect(codes(video(low, {}))).toEqual(["caption-overlap"]);
   const found = checkChapter(video(low, { notice: NOTICE }), 1).diagnostics;
   expect(found.map((d) => [d.severity, d.code])).toEqual([["warning", "notice-overlap"]]);
   expect(found[0]?.message).toContain("in the notice band");

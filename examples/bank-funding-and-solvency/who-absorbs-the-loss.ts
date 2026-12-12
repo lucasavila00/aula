@@ -10,7 +10,7 @@ const NOTES = "examples/bank-funding-and-solvency/notes.md";
 // General Motors: the business survives, the old shares do not. Credit Suisse: the host's
 // breakup, the takeover by UBS, and the AT1 rung erased by its own contract.
 
-const FLOOR = -2.7;
+const FLOOR = -1.5;
 
 /** Rectangles of a claims ladder (top rung first), for blocks to morph into. */
 const rungTargets = (rows: [string, m.Color][], x: number, y: number, width: number, height: number) => {
@@ -106,7 +106,7 @@ export default AulaChapter({
           ["other debt", kit.LIAB],
           ["depositors", kit.LIAB],
         ];
-        targets = rungTargets(order, 1, -0.6, 3.2, 0.8);
+        targets = rungTargets(order, 1, -0.35, 3.2, 0.8);
         rungs = ["equity", "_bonds", "_debt", "_dep"].map((key) => sheet.block(key).submobjects[0]);
         s.play(rungs.map((r, i) => m.Transform(r, targets[i])));
       }),
@@ -353,7 +353,7 @@ export default AulaChapter({
             ["Tier 2", kit.LIAB],
             ["deposits", kit.LIAB],
           ];
-          spots = rungTargets(claims, 0.9, -0.6, 2.8, 0.85);
+          spots = rungTargets(claims, 0.9, -0.3, 2.8, 0.85);
           rects = ["equity", "AT1", "Tier 2", "deposits"].map((key) => csSheet.block(key).submobjects[0]);
           rungNames = claims.map(([n], i) =>
             m.Text(n, { fontSize: 21, color: n === "shares" ? kit.DIM : kit.INK }).moveTo(spots[i]),

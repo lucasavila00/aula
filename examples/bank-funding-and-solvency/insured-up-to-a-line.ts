@@ -10,7 +10,7 @@ const NOTES = "examples/bank-funding-and-solvency/notes.md";
 // money above it is not (red). Then SVB: its uninsured depositors run, regulators
 // close it, and a one-off rescue covers every depositor of that one bank.
 
-const FLOOR = -2.9;
+const FLOOR = -1.65;
 const CAP = 250;
 const U = 0.0082;
 const UNIT = 0.06;
@@ -154,7 +154,7 @@ export default AulaChapter({
         tag = m.Text("Host's bank", { fontSize: 19, color: kit.LIAB }).nextTo(bar, m.UP, { buff: 0.15 });
         const [gu, gcap] = [0.001, 250];
         xs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => -4.3 + 1.1 * i);
-        floors = [-2.4, 0.3];
+        floors = [-1.7, 1.0];
         slots = floors.flatMap((f) => xs.map((x) => kit.Slot(x, f, gcap, gu, { width: 0.66, depth: 0.6 })));
         for (const sl of slots) {
           sl.capLine().setOpacity(0);
@@ -251,7 +251,7 @@ export default AulaChapter({
             ],
             {
               unit: UNIT,
-              center: [-1, -0.6],
+              center: [-1, 0.05],
               width: 2.2,
               gap: 0.4,
               headers: false,
@@ -427,7 +427,7 @@ export default AulaChapter({
         const svbGroup = m.VGroup(sheet.mob(), frame, svb, barrier, capLine, owners);
         others = [2.6, 4.1, 5.6].map((x) => kit.Slot(x, -2.8, 250, 0.006, { width: 1 }));
         held = others.map((o, i) => o.contents([[[180, 200, 160][i], "new"]]));
-        const othersLabel = m.Text("other banks", { fontSize: 19, color: kit.INK }).moveTo([4.1, -3.25]);
+        const othersLabel = m.Text("other banks", { fontSize: 19, color: kit.INK }).moveTo([4.1, 0.35]);
         const cap3 = m
           .Text("$250,000", { fontSize: 17, color: kit.EQUITY })
           .nextTo(others[0].capLine(), m.LEFT, { buff: 0.12 });

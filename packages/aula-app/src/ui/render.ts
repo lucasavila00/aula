@@ -122,8 +122,8 @@ function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typ
 }
 
 /** Writes the DOM of `dom` from `state`: the settings button (expanded while the menu is open,
- * which React shows), the mode and colours of the page, the captions button, the size, the
- * place and the colours of the caption line, the mute button and the volume slider, the context
+ * which React shows), the mode and colours of the page, the captions button, the size and
+ * the colours of the caption line, the mute button and the volume slider, the context
  * menu at its point, the banner and the toast, and the controls over the picture. */
 export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.settings, "aria-expanded", String(state.menu.open));
@@ -138,7 +138,6 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   const { on, size } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
   writes.attribute(dom.captionLine, "data-size", size);
-  writes.attribute(dom.captionLine, "data-position", setting(state, "captionPosition"));
   writes.attribute(dom.captionLine, "data-colors", setting(state, "captionColors"));
   writes.attribute(dom.mute, "aria-pressed", String(state.muted));
   writes.value(dom.volume, String(state.volume));

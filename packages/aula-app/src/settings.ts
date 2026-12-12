@@ -13,7 +13,7 @@ import { isVoice, type Mode, type Theme, type Voice } from "@beff/aula-core";
 import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
 import type { Pauses } from "@beff/aula-video";
 
-import { type CaptionColors, type CaptionPosition, type CaptionSize, type KeptCaptions, Parsers } from "./parsers.ts";
+import { type CaptionColors, type CaptionSize, type KeptCaptions, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -53,8 +53,6 @@ const isSpeed = (speed: number): speed is Speed => SPEEDS.some((known) => known 
 export interface SettingValues {
   narrator: Voice;
   captions: KeptCaptions;
-  /** The place of the captions on the picture (#1159). */
-  captionPosition: CaptionPosition;
   /** The colours of the captions (#1159). */
   captionColors: CaptionColors;
   /** The captions on the video mark the word that is spoken (#1198). */
@@ -121,8 +119,9 @@ const times =
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not in `NARRATORS` is not valid here. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
- * - `aula.captions.position`: `{ "position": "top" }` (#1159).
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
+ * - `aula.captions.position` is no longer read (#1356): a stored value is ignored, and the
+ *   captions are always at the bottom.
  * - `aula.captionWords`: `{ "on": true }` (#1198).
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
@@ -151,15 +150,6 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     default: { on: true, size: "medium" },
     keep: (captions) => captions,
     parse: plain(Parsers.KeptCaptions),
-  },
-  captionPosition: {
-    key: "aula.captions.position",
-    default: "bottom",
-    keep: (position) => ({ position }),
-    parse: (value) => {
-      const parsed = Parsers.KeptCaptionPosition.safeParse(value);
-      return parsed.success ? { success: true, data: viewer(parsed.data.position) } : { success: false };
-    },
   },
   captionColors: {
     key: "aula.captions.colors",
@@ -272,12 +262,6 @@ export const MENU_ROWS = {
     setting: "captionWords",
     note: "Marks each word in the captions on the video while the narrator says it. The transcript always marks it.",
   },
-  position: {
-    label: "Caption position",
-    panel: "advanced",
-    setting: "captionPosition",
-    note: "Shows the captions at the bottom or at the top of the video.",
-  },
   colors: {
     label: "Caption colours",
     panel: "advanced",
@@ -327,15 +311,6 @@ export const MENU_OPTIONS = {
       ],
     },
   ],
-  position: [
-    {
-      label: MENU_ROWS.position.label,
-      options: [
-        { id: "position:bottom", value: "bottom", label: "Bottom" },
-        { id: "position:top", value: "top", label: "Top" },
-      ],
-    },
-  ],
   colors: [
     {
       label: MENU_ROWS.colors.label,
@@ -366,7 +341,6 @@ export const MENU_OPTIONS = {
   ],
 } as const satisfies {
   captions: readonly [MenuGroup<boolean>, MenuGroup<CaptionSize>];
-  position: readonly [MenuGroup<CaptionPosition>];
   colors: readonly [MenuGroup<CaptionColors>];
   words: readonly [MenuGroup<boolean>];
   speed: readonly [MenuGroup<Speed>];
@@ -379,7 +353,6 @@ export const MENU_OPTIONS = {
 export const videoValues = (theme: VideoTheme | null, scheme: Mode): SettingValues => ({
   narrator: theme?.narrator ?? SETTINGS.narrator.default,
   captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS.captions.default,
-  captionPosition: theme?.captions.position ?? SETTINGS.captionPosition.default,
   captionColors: theme?.captions.colors ?? SETTINGS.captionColors.default,
   captionWords: SETTINGS.captionWords.default,
   speed: SETTINGS.speed.default,
@@ -416,7 +389,6 @@ export function readSetting<T>(store: SettingStore, setting: Setting<T>): Choice
 export const readSettings = (store: SettingStore): Choices => ({
   narrator: readSetting(store, SETTINGS.narrator),
   captions: readSetting(store, SETTINGS.captions),
-  captionPosition: readSetting(store, SETTINGS.captionPosition),
   captionColors: readSetting(store, SETTINGS.captionColors),
   captionWords: readSetting(store, SETTINGS.captionWords),
   speed: readSetting(store, SETTINGS.speed),

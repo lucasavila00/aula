@@ -169,7 +169,7 @@ export default AulaChapter({
     const miniScript = sayTile([TX[1] ?? 0, 1.45]);
     const miniNotes = noteTile([TX[2] ?? 0, 1.45], false);
     const miniPlugged = noteTile([TX[3] ?? 0, 1.45], true);
-    const browser4 = browserWindow([0, -1.35], 5.2, 2.3);
+    const browser4 = browserWindow([0, -0.75], 5.2, 2.3);
 
     const browser5 = browserWindow([0, 1.4], 4.2, 2.0);
     const chain5Trays = TX.map((x) => tray([x, -1.35], 2.4, 1.8));

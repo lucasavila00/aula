@@ -61,7 +61,6 @@ const twoVoices = (): UiState =>
     settings: {
       narrator: VIDEO,
       captions: VIDEO,
-      captionPosition: VIDEO,
       captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
@@ -78,7 +77,6 @@ const kept = (narrator: Choice<Voice> = VIDEO, speed: Choice<Speed> = VIDEO): Ui
   settings: {
     narrator,
     captions: VIDEO,
-    captionPosition: VIDEO,
     captionColors: VIDEO,
     captionWords: VIDEO,
     speed,
@@ -95,7 +93,7 @@ const themeOf = (narrator: Voice | null): VideoTheme | null =>
     ? null
     : {
         narrator,
-        captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+        captions: { on: true, size: "medium", colors: "white-on-dark" },
         pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
         mode: "viewer",
         page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
@@ -119,7 +117,6 @@ test("the start state: the menu closed, each setting at the video's value (the c
     settings: {
       narrator: VIDEO,
       captions: VIDEO,
-      captionPosition: VIDEO,
       captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
@@ -130,7 +127,6 @@ test("the start state: the menu closed, each setting at the video's value (the c
     videoValues: {
       narrator: "aula/aula",
       captions: { on: true, size: "medium" },
-      captionPosition: "bottom",
       captionColors: "white-on-dark",
       captionWords: false,
       speed: 1,
@@ -207,16 +203,7 @@ test("the Highlight spoken word submenu: On and Off are the viewer's value, and 
   expect(reset.effects).toEqual(keep);
 });
 
-test("the Caption position and Caption colours submenus (#1159): a pick is the viewer's value, the reset the video's; each is kept; each opens on its checked item", () => {
-  const open = reduce(start(), { type: "menu click", item: "position" });
-  expect(open.effects).toEqual(focus("position:bottom"));
-  const top = reduce(open.state, { type: "menu click", item: "position:top" });
-  expect(top.state.settings.captionPosition).toEqual(viewer("top"));
-  expect(setting(top.state, "captionPosition")).toBe("top");
-  expect(top.effects).toEqual([{ kind: "keep", setting: "captionPosition" }]);
-  const reset = reduce(top.state, { type: "menu click", item: "reset:position" });
-  expect(reset.state.settings.captionPosition).toEqual(VIDEO);
-  expect(reset.effects).toEqual([{ kind: "keep", setting: "captionPosition" }]);
+test("the Caption colours submenu (#1159): a pick is the viewer's value, the reset the video's; it is kept; it opens on its checked item", () => {
   const yellow = after(
     start(),
     { type: "menu click", item: "colors" },
@@ -279,17 +266,10 @@ test("items: none while the menu is closed; the rows of the main panel, with the
   expect(items(reduce(open, { type: "menu click", item: "advanced" }).state)).toEqual([
     "back:advanced",
     "words",
-    "position",
     "colors",
     "pauses",
     "mix",
     "mode",
-  ]);
-  expect(items(reduce(open, { type: "menu click", item: "position" }).state)).toEqual([
-    "back:position",
-    "reset:position",
-    "position:bottom",
-    "position:top",
   ]);
   expect(items(reduce(open, { type: "menu click", item: "colors" }).state)).toEqual([
     "back:colors",
@@ -451,7 +431,7 @@ test("the Speed row: Right and a click open its submenu on the checked speed; a 
 test("each setting with no kept key is the video's value: the captions of the theme of the video, the speed 1", () => {
   const theme: VideoTheme = {
     narrator: "phonon/maeve",
-    captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" },
+    captions: { on: false, size: "large", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
@@ -477,7 +457,7 @@ test("each setting with no kept key is the video's value: the captions of the th
 test("'Auto: the video's value' of the Captions and the Speed submenus sets the video's value, and keeps it (its key goes)", () => {
   const theme: VideoTheme = {
     narrator: "aula/aula",
-    captions: { on: false, size: "small", position: "bottom", colors: "white-on-dark" },
+    captions: { on: false, size: "small", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
@@ -550,7 +530,6 @@ test("the kept settings are the state, with no effect: the app read them from th
     settings: {
       narrator: viewer("phonon/hugh"),
       captions: viewer({ on: false, size: "small" }),
-      captionPosition: VIDEO,
       captionColors: VIDEO,
       captionWords: viewer(true),
       speed: VIDEO,
@@ -574,7 +553,6 @@ test("a kept voice stays: the setting is the kept voice, with no effect and no t
     settings: {
       narrator: viewer("phonon/hugh"),
       captions: VIDEO,
-      captionPosition: VIDEO,
       captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
@@ -761,7 +739,6 @@ test("no banner for the recommended voice, or for a project with none", () => {
       settings: {
         narrator: viewer("aula/aula"),
         captions: VIDEO,
-        captionPosition: VIDEO,
         captionColors: VIDEO,
         captionWords: VIDEO,
         speed: VIDEO,
@@ -1079,7 +1056,7 @@ test("full screen with no turn of the screen: a toast says to turn the device, f
 test("the Pauses and the Music rows open their submenus on their first field; a field change keeps the viewer's value, and the build makes the video again with it", () => {
   const theme: VideoTheme = {
     narrator: "aula/aula",
-    captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+    captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
     mode: "viewer",
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },

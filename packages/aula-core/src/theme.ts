@@ -121,10 +121,6 @@ export interface Theme {
     on: boolean;
     /** The size of the captions. */
     size: "small" | "medium" | "large";
-    /** The place of the captions on the picture: near the bottom edge (a margin of 8 % of the
-     * height), or near the top edge, for a video with content at the bottom. While the controls
-     * of the player show, the captions at the bottom move above its bar. */
-    position: "bottom" | "top";
     /** The colours of the text of the captions and of the box behind it: a preset, each with good
      * contrast. White text or yellow text, on a dark box. */
     colors: "white-on-dark" | "yellow-on-dark";
@@ -156,7 +152,7 @@ export type ThemePart = { readonly mode?: Theme["mode"] } & {
 };
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
- * the house font, the default card, the voice `"aula/aula"`, and the captions on, at the bottom,
+ * the house font, the default card, the voice `"aula/aula"`, and the captions on,
  * white on dark. */
 export const theme: Theme = {
   mode: "viewer",
@@ -186,7 +182,7 @@ export const theme: Theme = {
     sentencePauseSeconds: 1.0,
     lexicon: {},
   },
-  captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+  captions: { on: true, size: "medium", colors: "white-on-dark" },
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
 };
 
@@ -409,7 +405,6 @@ const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof 
   captions: {
     on: oneOf([true, false]),
     size: oneOf(["small", "medium", "large"]),
-    position: oneOf(["bottom", "top"]),
     colors: oneOf(["white-on-dark", "yellow-on-dark"]),
   },
   page: { accent: pageColor(mode), article: oneOf([true, false]), slides: oneOf([true, false]) },

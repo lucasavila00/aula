@@ -86,7 +86,7 @@ async function settingsPage(
 /** The theme of a video that recommends Maeve, with the default captions. */
 const maeveTheme = {
   narrator: "phonon/maeve",
-  captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+  captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   mode: "viewer",
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
@@ -203,15 +203,7 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
       settings: { ...page.ui.state.settings, captions: viewer({ on: false, size: "small" }) },
     });
   });
-  expect(checked()).toEqual([
-    "show:off",
-    "size:small",
-    "position:bottom",
-    "colors:white-on-dark",
-    "words:off",
-    "speed:1",
-    "mode:light",
-  ]);
+  expect(checked()).toEqual(["show:off", "size:small", "colors:white-on-dark", "words:off", "speed:1", "mode:light"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("Off");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: Off");
   expect(item("captions").getAttribute("title")).toBe("Captions: Off");
@@ -221,15 +213,7 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
       settings: { ...page.ui.state.settings, captions: viewer({ on: true, size: "large" }) },
     });
   });
-  expect(checked()).toEqual([
-    "show:on",
-    "size:large",
-    "position:bottom",
-    "colors:white-on-dark",
-    "words:off",
-    "speed:1",
-    "mode:light",
-  ]);
+  expect(checked()).toEqual(["show:on", "size:large", "colors:white-on-dark", "words:off", "speed:1", "mode:light"]);
   expect(item("captions").querySelector(".value")?.textContent).toBe("On · Large");
   expect(item("captions").getAttribute("aria-label")).toBe("Captions: On · Large");
 });
@@ -254,7 +238,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
     page.send({
       type: "video",
       name: "quiet",
-      theme: { ...maeveTheme, captions: { on: false, size: "large", position: "bottom", colors: "white-on-dark" } },
+      theme: { ...maeveTheme, captions: { on: false, size: "large", colors: "white-on-dark" } },
     });
   });
   const shownRow = (id: "narrator" | "captions" | "speed") => ({
@@ -315,7 +299,7 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
 
 test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", async () => {
   await settingsPage();
-  const submenus = ["captions", "speed", "advanced", "words", "position", "colors", "pauses", "mix", "mode"] as const;
+  const submenus = ["captions", "speed", "advanced", "words", "colors", "pauses", "mix", "mode"] as const;
   // The list is each row of the table with a note.
   expect(submenus).toHaveLength(Object.values(MENU_ROWS).filter((entry) => "note" in entry).length);
   expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
@@ -346,17 +330,7 @@ test("the open menu is described by the note of the panel that shows (#1266); th
     return menu().getAttribute("aria-describedby");
   };
   expect(showing("main")).toBeNull();
-  for (const panelId of [
-    "advanced",
-    "captions",
-    "position",
-    "colors",
-    "words",
-    "speed",
-    "pauses",
-    "mix",
-    "mode",
-  ] as const)
+  for (const panelId of ["advanced", "captions", "colors", "words", "speed", "pauses", "mix", "mode"] as const)
     expect(showing(panelId)).toBe(`settings-note-${panelId}`);
   shown(() => {
     page.send({ type: "settings click" });

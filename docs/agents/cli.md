@@ -66,7 +66,7 @@ When the folder lists more than one video, `check` prints progress on stderr: on
 - **Narration waits, slow moves, long paragraphs, fast chapters and held pictures**: when the order pass has no error, `check` times the moves and prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file in a format that aula does not play (`asset-kind`), above 50 MB or with no length (`asset-file`). An import of a file that is not there stops at the line of the import (`import-missing`, refer to [Files](./api.md#files)). It warns when the `say` above an `embed` does not end a sentence.
 - **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call, with the codes of [Files](./api.md#files), a file in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
-- **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the [safe area](./chapters.md#safe-area) (`layout-frame`), or in the band of the [notice](./kits.md#the-notice) of the video (`notice-overlap`).
+- **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the [safe area](./chapters.md#safe-area) (`layout-frame`), or in the band of the [notice](./kits.md#the-notice) of the video (`notice-overlap`), or when a text is in the [caption band](./chapters.md#caption-band) (`caption-overlap`).
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
@@ -112,7 +112,7 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 | `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
 | `motion/sheet-00.png` | Contact sheets (4 × 4) of these frames. |
 
-Each still and each motion still shows the edge of the [safe area](./chapters.md#safe-area) as a thin blue dashed line. Keep the content inside it. The guide is only in the pictures of `preview`: `export` and `aula web` do not draw it. With `--no-guides`, `preview` leaves the guide out, and each still is the frame as the player and the export show it, for example to show a still to a person.
+Each still and each motion still shows the edge of the safe area as a thin blue dashed line, and the top of the caption band as a thin amber dashed line. Keep the content inside it. The guide is only in the pictures of `preview`: `export` and `aula web` do not draw it. With `--no-guides`, `preview` leaves the guides out, and each still is the frame as the player and the export show it, for example to show a still to a person.
 
 ```bash
 pnpm aula preview examples/first-video out --no-guides
@@ -429,6 +429,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | --- | --- | --- | --- |
 | `layout-frame` | warning | A text or a shape is out of the safe area, or nearer to the docked heading than the margin. | Move it into the [safe area](./chapters.md#safe-area). |
 | `notice-overlap` | warning | A text or a shape is in the notice band of a video with a notice, or nearer to it than the margin. | Move it up: `toEdge` and `toCorner` take the top of the band as the bottom edge. Refer to [The notice](./kits.md#the-notice). |
+| `caption-overlap` | warning | A text is in the caption band: the bottom quarter of the frame, where captions show. | Move it above y −2. Refer to [Caption band](./chapters.md#caption-band). |
 | `layout-overlap` | warning | Two texts overlap, or are too near. | Move one of the texts. |
 | `layout-shape` | warning | A text touches the edge of a box or a shape. | Move the text clear of the box, or fade the box first. |
 | `layout-arrow` | warning | An arrow crosses a text. | Move the arrow or the text. |

@@ -46,6 +46,11 @@ pub const SCALE: f64 = PIXEL_WIDTH as f64 / FRAME_WIDTH;
 pub const FRAME_HEIGHT: f64 = 8.0;
 /// Frame width in units: Manim's `config.frame_width`, 16:9 of the height.
 pub const FRAME_WIDTH: f64 = FRAME_HEIGHT * 16.0 / 9.0;
+/// The height of the caption band in frame units: the bottom quarter of the frame
+/// (y from −4 to −2), where captions show. It is the same for every video: no theme
+/// field, no setting and no setter from the host. A text of the content stays above
+/// it (`caption-overlap`); shapes may be in it.
+pub const CAPTION_BAND: f64 = 2.0;
 
 thread_local! {
     static NOTICE_BAND: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
