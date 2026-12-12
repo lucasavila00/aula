@@ -128,7 +128,7 @@ test("the still of each paragraph (#1265): below its text, in the element of its
   expect(open.stilled).toEqual(["intro/0", "intro/1"]);
 });
 
-test("the notice of the video (#1319) is in the title block, under the title, and at the top of the article for a print; a video with none has no such line", async () => {
+test("the notice of the video (#1319, #1345) is in the title block, under the title, and as a bordered box at the top of the article, before its first heading, on the screen and in a print; a video with none has no such line", async () => {
   open = await article();
   expect(document.querySelectorAll(".notice")).toHaveLength(0);
   shown(() => {
@@ -141,8 +141,18 @@ test("the notice of the video (#1319) is in the title block, under the title, an
     "views",
   ]);
   expect(block?.querySelector(".notice")?.textContent).toBe("Confidential — do not share");
+  // The article notice (#1345): the first element of the article, before the h1, in the same
+  // text style as the notice of the title block (`text-note`, `text-page-fg-2`), as a bordered
+  // box across the article column. It has no `hidden`/`print:block`: it shows on the screen,
+  // and a print (which leaves the side column out) shows it once, at the top.
   const top = document.querySelector("main article")?.firstElementChild;
-  expect([top?.textContent, top?.classList.contains("print:block")]).toEqual(["Confidential — do not share", true]);
+  expect(top?.textContent).toBe("Confidential — do not share");
+  expect(top?.nextElementSibling?.id).toBe("c0");
+  for (const name of ["w-full", "rounded-l", "border", "border-page-line", "text-note", "text-page-fg-2"])
+    expect(top?.classList.contains(name)).toBe(true);
+  for (const name of ["hidden", "print:block"]) expect(top?.classList.contains(name)).toBe(false);
+  const sideNotice = block?.querySelector(".notice");
+  for (const name of ["text-note", "text-page-fg-2"]) expect(sideNotice?.classList.contains(name)).toBe(true);
   shown(() => {
     open?.page.notice(null);
   });
