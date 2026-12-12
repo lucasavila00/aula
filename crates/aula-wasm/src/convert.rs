@@ -114,6 +114,7 @@ pub(crate) fn wit_stage(x: &aula_engine::StageFacts) -> StageFacts {
         box_: wit_box(&t.object.bounds),
         chrome: t.object.chrome,
         text: t.text.clone(),
+        content: t.content.clone(),
         lines: t.lines.iter().map(wit_box).collect(),
         font_size: t.font_size,
         opacity: t.opacity,

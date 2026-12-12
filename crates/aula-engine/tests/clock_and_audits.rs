@@ -693,6 +693,8 @@ fn a_text_gives_its_font_size_its_opacity_and_its_missing_glyphs() {
     assert!((text_fact(&facts, "tiny").font_size - 10.0).abs() < 1e-9);
     assert!(text_fact(&facts, "ʃˈɛlfə→").missing_glyphs.is_empty());
     assert_eq!(text_fact(&facts, "ok日本").missing_glyphs, ['日', '本']);
+    // The fact also gives the text as written, with its whitespace (#1400).
+    assert_eq!(text_fact(&facts, "ok日本").content, "ok 日本");
     assert!((text_fact(&facts, "pale").opacity - 0.3).abs() < 1e-9);
     assert!((text_fact(&facts, "tiny").opacity - 1.0).abs() < 1e-9);
 }

@@ -105,14 +105,15 @@ interface engine {
   /// A text on the stage (#1392). `id` is the same for the same object in every play of the
   /// chapter; `kind` is its Manim class (`Text`, `Paragraph`); `place` is the chapter line of the
   /// call that first showed it; `box` is the box of its family; `chrome` is true for the card, the
-  /// docked heading and the notice. `text` is Manim's `Text.text` (no whitespace); `lines` is one
+  /// docked heading and the notice. `text` is Manim's `Text.text` (no whitespace); `content`
+  /// is the text as written, with its whitespace (a finding quotes `content`: #1400); `lines` is one
   /// box for each line of a paragraph (and of `m.Code`), else the one box of the text;
   /// `font-size` is its size now; `opacity` is the largest drawn fill opacity of its letters;
   /// `missing-glyphs` are the characters that no font of the video has. `contrast` is, for each
   /// line, the contrast ratio (WCAG 2.2) of its drawn colour on its backdrop (the frame
   /// background with each filled object that covers the line and is drawn before it): none over
   /// a picture.
-  record text-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, text: string, lines: list<rect>, font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
+  record text-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, text: string, content: string, lines: list<rect>, font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
   /// A painted region that is not a part of a text: a closed outline, a fill or a picture. `box`
   /// is the box of its own path; `opacity` is the larger of its fill and stroke opacity;
   /// `in-arrow` is true for a part of an arrow (its tip).
