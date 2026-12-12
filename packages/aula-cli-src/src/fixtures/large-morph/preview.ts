@@ -70,9 +70,9 @@ const capabilities = Capabilities.extend(
   Capabilities.create<NarratorCapability | RenderCapability>({
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("preview does not speak")),
-      time: (words) => Promise.resolve(timing(words)),
-      tryTime: (_capabilities, words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
-      predict: () => Promise.reject(new Error("preview does not use the predicted clock")),
+      time: () => Promise.reject(new Error("preview does not time the sound")),
+      tryTime: () => Promise.reject(new Error("preview does not time the sound")),
+      predict: (_capabilities, words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
     }),
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),

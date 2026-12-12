@@ -1,9 +1,9 @@
 // `check` of a project: its findings, its counts and the text of each chapter. The order pass
 // needs no narration: each move belongs to its say, so its checks look at the pictures in the
-// order of the moves. The narrator's clock times the cues at the same time (`checkTimed`), and the
-// CLI's `check` command then runs the moves on it with `lint: true`, as `timeline` and `preview` do.
-// `aula check` times the cues on the predicted clock (#1362, `clockPredicted`): the duration
-// predictor of aula-voice alone, whatever the voice of the run.
+// order of the moves. The clock times the cues at the same time (`checkTimed`), and the CLI's
+// `check` command then runs the moves on it with `lint: true`, as `timeline` and `preview` do.
+// `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
+// `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
 import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type AulaVideo } from "@beff/aula-core";
 import { type Either, settled } from "@beff/aula-core/errors";
@@ -24,25 +24,10 @@ import { chapterIndex, openCount } from "./chapters.ts";
 import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";
 import { type ScriptUnclear } from "./notes.ts";
 
-/** The clock of the narrator: the times of the words of a cue, with no audio. */
-export interface Clock {
-  time(words: readonly string[], text?: TextCue): Promise<Timing>;
-}
-
-/** The check clock: `Left` when the cue has no phonemes or no spoken sound (no catch). Pass diy
+/** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
+ * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with
+ * no sound. `Left` when the cue has no phonemes or no spoken sound (no catch). Pass diy
  * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
-export interface CheckClock {
-  tryTime(
-    capabilities: Capabilities<RunStorageCapability>,
-    words: readonly string[],
-    text?: TextCue,
-  ): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
-}
-
-/** The predicted clock of `aula check` (#1362): the times of the words of a cue from aula-voice's
- * duration predictor alone, whatever the voice of the run, with no sound. `Left` when the cue has
- * no phonemes or no spoken sound (no catch). Pass diy `runStorage` so G2P of the same cue text can
- * reuse a pure in-memory value. */
 export interface PredictClock {
   predict(
     capabilities: Capabilities<RunStorageCapability>,
@@ -106,12 +91,6 @@ async function timeCues(
   return { timings, unspoken };
 }
 
-/** `narrator.tryTime` for the cues that have words. */
-const tryTimeOf =
-  (narrator: CheckClock): TimeCue =>
-  (storage, cue) =>
-    cue.words.length ? narrator.tryTime(storage, cue.words, cue) : Promise.resolve(null);
-
 /** `source.predict` for the cues that have words. */
 const predictOf =
   (source: PredictClock): TimeCue =>
@@ -119,16 +98,15 @@ const predictOf =
     cue.words.length ? source.predict(storage, cue.words, cue) : Promise.resolve(null);
 
 /** The narration of chapters `only` (all when null) of `chapters` (the narration script) on the
- * clock of the narrator, with no audio. Throws Problems at the cue's line when a cue has no
- * spoken words. Does not phonemize the cue before `narrator.time`: that call already rejects a
- * cue with no spoken sound, and a second pass would run the tagger again on the same words. */
+ * predicted clock, with no audio. Throws Problems at the cue's line when a cue has no spoken
+ * words. `aula preview` times its cues with it. */
 export async function clock(
-  narrator: CheckClock,
+  source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<ReadonlyMap<number, Narration>> {
-  const { timings, unspoken } = await timeCues(tryTimeOf(narrator), chapters, only, names);
+  const { timings, unspoken } = await timeCues(predictOf(source), chapters, only, names);
   const first = [...unspoken.values()].flat()[0];
   if (first !== undefined) throw new Problems([first]);
   const narrations = new Map<number, Narration>();
@@ -139,9 +117,9 @@ export async function clock(
   return narrations;
 }
 
-/** The result of the check clock: the narrations and the unclear words of each cue (one list per
- * chapter, one list per cue). The unclear lists come from the cue phonemes on each `Timing`
- * (`time` builds them once and returns them). `aula check` passes `unclear` to `wordNotes`. A
+/** The result of the predicted clock: the narrations and the unclear words of each cue (one list
+ * per chapter, one list per cue). The unclear lists come from the cue phonemes on each `Timing`
+ * (`predict` builds them once and returns them). `aula check` passes `unclear` to `wordNotes`. A
  * cue with no spoken words stops the clock: `unspoken` has its finding, by chapter, and there are
  * no narrations. */
 export interface Clocked {
@@ -150,16 +128,15 @@ export interface Clocked {
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
-/** The unclear words of one cue from the phonemes `time` already returned. When the clock has no
- * `cue` (a fake narrator in a test), fall back to `unclearWords`. */
+/** The unclear words of one cue from the phonemes `predict` already returned. When the clock has
+ * no `cue` (a fake narrator in a test), fall back to `unclearWords`. */
 function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWord[] {
   const cue = timing.cue;
   if (cue === undefined) return unclearWords(words);
   return unclearWordsFrom(words, cue.unknowns, cue.alonePhonemes);
 }
 
-/** `clockWithUnclear` with the cue timing `time`: the clock of the sound (`tryTime`) or the
- * predicted clock (`predict`, #1362). */
+/** The predicted clock with the cue timing `time` (`predict`, #1362). */
 async function clockedWith(
   time: TimeCue,
   chapters: readonly ScriptCue[][],
@@ -182,21 +159,11 @@ async function clockedWith(
   return { narrations, unclear, unspoken };
 }
 
-/** Like `clock`, and also the unclear words of each cue of `chapters` (for chapters `only`).
- * Each `narrator.tryTime` builds the cue phonemes once; this turns that value into the note lists.
+/** Like `clock`, on the predicted clock (#1362, #1384), and also the unclear words of each cue
+ * of `chapters` (for chapters `only`): the cues are timed by aula-voice's duration predictor
+ * alone, whatever the voice of the run, so `check` and `timeline` make no sound and run no other
+ * voice. Each `predict` builds the cue phonemes once; this turns that value into the note lists.
  * Diy `runStorage` is the process `InMemoryRunStorage` (pure cue-text keys; no end-of-run clear). */
-export async function clockWithUnclear(
-  narrator: CheckClock,
-  chapters: readonly ScriptCue[][],
-  only: readonly number[] | null = null,
-  names: readonly string[] = [],
-): Promise<Clocked> {
-  return clockedWith(tryTimeOf(narrator), chapters, only, names);
-}
-
-/** Like `clockWithUnclear`, on the predicted clock (#1362): the cues are timed by aula-voice's
- * duration predictor alone, whatever the voice of the run. `aula check` uses it, so the check
- * makes no sound and runs no other voice. */
 export async function clockPredicted(
   source: PredictClock,
   chapters: readonly ScriptCue[][],

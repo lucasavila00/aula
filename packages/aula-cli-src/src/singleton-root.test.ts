@@ -7,11 +7,24 @@ import { folderArgs } from "./run.ts";
 
 test("options of one video: --video and --include-drafts; a missing folder is the one error", () => {
   for (const command of ["preview", "export", "timeline"] as const) {
-    // timeline also prints its model as JSON; export also writes an SRT file (--srt). Each
-    // command that narrates takes the voice of the run (--voice).
-    expect(COMMANDS[command].options).toEqual(expect.arrayContaining(["--video", "--include-drafts", "--voice"]));
+    // timeline also prints its model as JSON; export also writes an SRT file (--srt).
+    expect(COMMANDS[command].options).toEqual(expect.arrayContaining(["--video", "--include-drafts"]));
     expect(() => parseArgs(command, [])).toThrow("missing <folder>");
   }
+  // Only `export` takes the voice of the run (#1384): `check`, `timeline` and `preview` time the
+  // narration only with aula-voice's durations, so they take no `--voice`.
+  expect(COMMANDS.export.options).toEqual(expect.arrayContaining(["--voice"]));
+  for (const command of ["preview", "timeline"] as const) {
+    expect(COMMANDS[command].options).not.toContain("--voice");
+  }
+  expect(COMMANDS.check.options).not.toContain("--voice");
+  expect(() => parseArgs("check", ["first-video", "--voice", "aula/aula"])).toThrow("aula check takes no --voice");
+  expect(() => parseArgs("timeline", ["first-video", "--voice", "aula/aula"])).toThrow(
+    "aula timeline takes no --voice",
+  );
+  expect(() => parseArgs("preview", ["first-video", "out", "--voice", "aula/aula"])).toThrow(
+    "aula preview takes no --voice",
+  );
   expect(folderArgs("/work", parseArgs("timeline", [".", "--include-drafts"]))).toEqual({
     folder: "/work",
     rest: [],

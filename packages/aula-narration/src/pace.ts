@@ -8,8 +8,9 @@
 // sound, for each voice, and the engine puts the pause between two cues in the same way
 // (`chapterNarration`).
 //
-// `paceSpans` is these places with no audio: the predicted clock of `aula check` (#1362) gives it
-// the sound of each sentence from the durations of its tokens.
+// `paceSpans` is these places with no audio: the predicted clock of `aula check`, `aula timeline`
+// and `aula preview` (#1362, #1384) gives it the sound of each sentence from the durations of its
+// tokens.
 
 import { LEAD_MARGIN, TRAIL_MARGIN } from "@beff/aula-core/text";
 

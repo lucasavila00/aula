@@ -1,9 +1,10 @@
 // The one model of a video (#1130): its chapters, their rows, the findings on each row, the notes
-// and the pace. `aula check`, `aula timeline` and `aula preview` read it. It runs the order pass
-// and times the chapters on the narrator's clock at the same time (`checkTimed`); with no error,
-// it runs each one time with `lint: true` (no frames): the seconds of the rows, the pace and the
-// timing warnings come from that run. `aula check` times the cues on the predicted clock
-// (`predictedClock`, #1362), `aula timeline` on the clocks of the voices of the run.
+// and the pace. `aula check` and `aula timeline` read it (`aula preview` times its cues on the
+// same clock). It runs the order pass and times the chapters at the same time (`checkTimed`);
+// with no error, it runs each one time with `lint: true` (no frames): the seconds of the rows, the
+// pace and the timing warnings come from that run. All three commands time the cues only with the
+// predicted clock (`predictedClock`, #1362, #1384): aula-voice's duration predictor alone, whatever
+// the voice of the run. No sound is made and no other voice runs.
 
 import { DEFAULT_VOICE, NARRATORS, renderChapter, type AulaChapter, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
@@ -19,11 +20,10 @@ import {
 } from "@beff/aula-core/text";
 import type { Narrators } from "@beff/aula-narration";
 import { paragraphCue } from "./chapters.ts";
-import { checkTimed, type Clocked, clockPredicted, clockWithUnclear, narrationAt, type Pause } from "./check.ts";
+import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
 import { chapterTargets, targetChapters } from "./preview.ts";
 import { type Diagnostic, isError } from "./diagnostics.ts";
 import { providerNotes, type ScriptUnclear, type WordNote, wordNotes } from "./notes.ts";
-import { twoTimelines } from "./timelines.ts";
 import { projectNarrator } from "./voice.ts";
 
 /** One row of the timeline of a chapter: a paragraph, a `say`, a move (`show`, or `open` when it
@@ -74,7 +74,7 @@ export interface VideoTimeline {
   name: string;
   title: string;
   storyboard: string;
-  /** The voice of the run (`--voice`, or the narrator that the video recommends). */
+  /** aula-voice (`aula/aula`): the voice whose durations time `check`, `timeline` and `preview`. */
   voice: Voice;
   errors: number;
   warnings: number;
@@ -89,7 +89,7 @@ export interface VideoTimeline {
   video: Pace | null;
 }
 
-/** One chapter run on the clock of one voice, with no frames. */
+/** One chapter run on the predicted clock, with no frames. */
 interface ClockRun {
   /** The narration on the clock of the picture, or undefined when the run failed. */
   narration: Narration | undefined;
@@ -113,50 +113,22 @@ function timedChapters(project: AulaVideo, only: readonly number[] | null): numb
   return (only ?? chapterNames(project).map((_, i) => i)).filter((i) => i > 0);
 }
 
-/** The cues of chapters `only` on the clock of one voice, or null when no chapter has a clock. */
-export interface VoiceClock {
-  voice: Voice;
-  clocked: Clocked | null;
-}
-
-/** How the cues of a video are timed: on the clocks of the voices of the run (`voiceClocks`, the
- * clock of the sound), or on the predicted clock (`predictedClock`, the duration predictor alone). */
-export type Clocks = (
+/** The predicted clock of a run (#1362, #1384): the cues on the clock of aula-voice's duration
+ * predictor alone, whatever the voice of the run. No sound is made and no other voice runs, so
+ * only aula-voice's weight file is needed. `check`, `timeline` and `preview` time the cues with
+ * it, and the narrator of the theme is not read. Null when no chapter has a clock. */
+async function predictedClock(
   narrators: Narrators,
   project: AulaVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null,
-  voice: Voice,
-) => Promise<VoiceClock[]>;
-
-/** The clocks of the voices of a run: the cues on the clock of `voice`, and also on the clock of
- * aula-voice when `voice` is another voice: a viewer can get either (a viewer can pick aula-voice
- * in the player). The project's voice is clocked first and aula-voice after it (#1365): a non-aula
- * timing carries the aula clock of its cue, and `keepingCueTimes` serves the aula lookup from it,
- * so the aula clock of a Phonon project enqueues no task. The cues of the first voice fill the
- * pool, so it loses no parallelism. `aula timeline` times the cues with it; `aula check` uses
- * `predictedClock` instead (#1362), which has one clock and nothing to sequence. */
-export const voiceClocks: Clocks = async (narrators, project, host, cues, only, voice) => {
-  const names = chapterNames(project);
-  const clocks: VoiceClock[] = [];
-  for (const each of new Set<Voice>([voice, DEFAULT_VOICE])) {
-    const narrator = await projectNarrator(narrators, project, each, host);
-    if (timedChapters(project, only).length === 0) clocks.push({ voice: each, clocked: null });
-    else clocks.push({ voice: each, clocked: await clockWithUnclear(narrator, cues, only, names) });
-  }
-  return clocks;
-};
-
-/** The predicted clock of a run (#1362): the cues on the clock of aula-voice's duration predictor
- * alone, whatever the voice of the run. No sound is made and no other voice runs, so only
- * aula-voice's weight file is needed. `aula check` times the cues with it. */
-export const predictedClock: Clocks = async (narrators, project, host, cues, only, voice) => {
+): Promise<Clocked | null> {
+  if (timedChapters(project, only).length === 0) return null;
   const names = chapterNames(project);
   const narrator = await projectNarrator(narrators, project, DEFAULT_VOICE, host);
-  const clocked = timedChapters(project, only).length === 0 ? null : await clockPredicted(narrator, cues, only, names);
-  return [{ voice, clocked }];
-};
+  return clockPredicted(narrator, cues, only, names);
+}
 
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
 function clockRuns(
@@ -182,34 +154,6 @@ function clockRuns(
     });
   }
   return { runs, unclear, unspoken };
-}
-
-/** The runs on the clocks of the run. The rows, the pace and the errors are those of the first
- * voice. A timing warning of one timeline only names its voice (`twoTimelines`). The unclear words
- * come from aula-voice's clock. */
-function timeVoices(
-  project: AulaVideo,
-  host: Host,
-  cues: readonly ScriptCue[][],
-  only: readonly number[] | null,
-  clocks: readonly VoiceClock[],
-): Clock {
-  const timelines = clocks.map(({ voice, clocked }) => ({ voice, ...clockRuns(project, host, cues, only, clocked) }));
-  const [first, second] = timelines;
-  if (first === undefined) throw new Error("timeVoices: no timeline");
-  if (second === undefined || first.unspoken.size > 0) return first;
-  if (second.unspoken.size > 0) return second;
-  const runs = new Map(
-    [...first.runs].map(([index, run]) => {
-      const other = second.runs.get(index)?.warnings ?? [];
-      const warnings = twoTimelines(
-        { voice: first.voice, warnings: run.warnings },
-        { voice: second.voice, warnings: other },
-      );
-      return [index, { ...run, warnings }];
-    }),
-  );
-  return { runs, unclear: second.unclear, unspoken: new Map() };
 }
 
 /** The index of the row of `rows` that owns a finding at `at`: the last row of its file whose
@@ -271,8 +215,8 @@ function paragraphRows(rows: readonly ChapterRow[], cue: number): ChapterRow[] {
   });
 }
 
-/** The model of `project` with the voice `voice`, for the targets `given` (`<chapter>` or
- * `<chapter>:<line>`; every chapter when none), with the cues timed by `clocks`. Every finding is
+/** The model of `project`, for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
+ * chapter when none), with the cues timed only with aula-voice's durations. Every finding is
  * in one place: on its row, on its chapter, or on the video. With an error in the chapters (or a
  * cue with no spoken words), it does not time them: the rows have no seconds and the chapters no
  * pace. A `<chapter>:<line>` target has only the rows of the paragraph of that line, and no pace.
@@ -282,30 +226,28 @@ export async function videoTimeline(
   narrators: Narrators,
   project: AulaVideo,
   host: Host,
-  voice: Voice,
   given: readonly string[],
   pause: Pause,
-  clocks: Clocks,
 ): Promise<VideoTimeline> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
   const {
     checked,
     cues,
-    timed: timedClocks,
-  } = await checkTimed(project, host, only, pause, (script) => clocks(narrators, project, host, script, only, voice));
-  const timed = timedClocks === null ? null : timeVoices(project, host, cues, only, timedClocks);
+    timed: clocked,
+  } = await checkTimed(project, host, only, pause, (script) => predictedClock(narrators, project, host, script, only));
+  const timed = clocked === null ? null : clockRuns(project, host, cues, only, clocked);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const notes = [
     ...wordNotes(cues, only, timed?.unclear ?? null),
-    ...providerNotes(cues, only, NARRATORS[voice].provider),
+    ...providerNotes(cues, only, NARRATORS[DEFAULT_VOICE].provider),
   ];
   const video: VideoTimeline = {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard,
-    voice,
+    voice: DEFAULT_VOICE,
     errors: checked.errors,
     warnings: checked.warnings,
     openMoves: checked.open,

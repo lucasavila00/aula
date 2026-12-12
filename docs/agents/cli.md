@@ -8,7 +8,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 - `--video <id>` picks one video of a series for `preview`, `export` and `timeline`: these commands need one video. On a series with no `--video`, the command stops and lists the ids. The id is the `id` of `AulaVideo({ id })`. Use `--video` for a video of a series: a command on the folder of the video itself uses only the fields of that video, so the video does not get the `theme`, `card`, `fonts`, `lexicon`, voice and pauses of its series ([API](./api.md#a-series-aulaseries)).
 - `<chapter>` is a chapter name: its `id` from `AulaChapter({ id })`, such as `double-the-side`. The name has no number, so it stays when the order of `chapters` changes. The title card is the first scene of the video, but it is not a chapter: `title` is not a chapter name. A `check` or `preview` of the whole video includes the title card.
 - `--include-drafts` keeps the videos with `draft: true`. With no flag, each command skips them.
-- `--voice <voice>` gives the voice of the run: `aula/aula` or `phonon/<name>`. With no `--voice`, the voice is the narrator of the theme of the video (`theme.narration.narrator`: its own part, else the nearest series above it that gives one, else `aula/aula`). Refer to [Narration](./narration.md#voices).
+- `--voice <voice>` gives the voice of the run of `export`: `aula/aula` or `phonon/<name>`. With no `--voice`, the voice is the narrator of the theme of the video (`theme.narration.narrator`: its own part, else the nearest series above it that gives one, else `aula/aula`). `check`, `timeline` and `preview` take no `--voice` and do not read the narrator of the theme (#1384): they time the narration only with the durations of aula-voice. Refer to [Narration](./narration.md#voices).
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 
@@ -29,17 +29,17 @@ Each command reads the video's modules. A result goes to the path that the comma
 
 | Command | Description |
 | --- | --- |
-| [`aula check <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
-| [`aula timeline <folder> [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
-| [`aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--voice <voice>] [--no-guides]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
+| [`aula check <folder> [<chapter> ...] [--json] [--include-drafts]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
+| [`aula timeline <folder> [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
+| [`aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--no-guides]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
 | [`aula export <folder> <file.mp4> [--srt <file.srt>] [--notice <text>] [--resolution <720|1080|1440|2160>] [--fps <30|60>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps by default, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
 | [`aula web <folder> [--port <port>] [--host <host>] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. After each change of the files, it prints one line for each fact that it saw: a video added or removed, a new order or new titles in the list, the changed files of each video, and each changed file that no video folder holds. |
 | [`aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
 | [`aula tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
-`check`, `timeline` and `preview` do not narrate. `timeline` and `preview` time the moves on the clock of the sound (`time`, no audio); `check` times them on the predicted clock (#1362: aula-voice's duration predictor alone, with no sound and with no other voice, whatever the voice of the run), so a check of a whole series is fast, and a finding near a limit can move by the difference between the two clocks. `export` narrates in its run, and `aula web` in the browser. aula keeps no narration sound on disk. A `timeline` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
+`check`, `timeline` and `preview` do not narrate and make no audio. They time the moves only on the predicted clock (#1362, #1384: aula-voice's duration predictor alone, with no sound head and with no other voice), whatever the narrator of the theme, so their result does not change with the voice of a run, and a check of a whole series is fast. The predicted clock is close to the clock of the sound, so a timing finding near a limit can move by the difference between the two clocks. `export` narrates in its run, and `aula web` in the browser. aula keeps no narration sound on disk. Refer to [Narration](./narration.md#word-timings).
 
-The clock of each cue (its word times and its length) is kept between runs in `node_modules/.cache/aula/cues/` of the aula install. The key of a cue is its voice, its words and its pauses, so the next `check`, `timeline` or `preview` times only the cues that changed; the predicted clocks of `check` have no voice in their key, because the predicted clock is the same for each voice. A new version of aula times each cue again. An entry that does not parse stops the command with its path: delete `node_modules/.cache/aula` to clear the kept cues. A source checkout of aula keeps nothing.
+The clock of each cue (its word times and its length) is kept between runs in `node_modules/.cache/aula/cues/` of the aula install. The key of a cue is its voice, its words and its pauses, so the next `check`, `timeline` or `preview` times only the cues that changed; their predicted clocks have no voice in their key, because the predicted clock is the same for each voice. A new version of aula times each cue again. An entry that does not parse stops the command with its path: delete `node_modules/.cache/aula` to clear the kept cues. A source checkout of aula keeps nothing.
 
 ## What to use for each check
 
@@ -215,7 +215,7 @@ interface VideoTimeline {
   name: string; // the id of the video, as in `check --json`
   title: string;
   storyboard: string;
-  voice: string; // the voice of the run
+  voice: string; // aula/aula: `check`, `timeline` and `preview` time the cues with it
   errors: number;
   warnings: number;
   openMoves: number;
@@ -271,7 +271,7 @@ Pace: 170 words a minute (214 words in 1 min 16 s)
   Waits: 0 (0.0 s)
 ```
 
-The engine computes each number on the narrator's clock (the clock of the sound: the real narrator's spoken words ("1,024" is the words that it says) and its word times, with the pauses and the narration waits). A chapter whose narration has no word counts prints `Pace: none`. The pace is printed by `timeline` only; the density warnings of `check` use the same numbers on the predicted clock, so a warning near a limit can move by the difference between the two clocks.
+The engine computes each number on the predicted clock (aula-voice's duration predictor: the spoken words ("1,024" is the words that aula-voice says) and its word times, with the pauses and the narration waits). A chapter whose narration has no word counts prints `Pace: none`. The pace is printed by `timeline` only; the density warnings of `check` use the same numbers on the same clock.
 
 | Number | What it is |
 | --- | --- |
@@ -307,7 +307,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 - Work files (the scene files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends, also when an error stops it.
 - The asset cache is `~/.cache/aula/assets/<sha256>/<file>`. The variable `AULA_CACHE` moves it. The CLI downloads a file from its host only when the file is not there, and checks its SHA-256.
 - The first command that narrates or times the video downloads the narrator's weight file into the asset cache. Those commands are `check`, `timeline`, `preview`, `export` and `aula web`. Refer to [Narration](./narration.md#the-release-and-the-download) for the release, its model card and the download. When the narrator cannot load, the command stops with the error. It has no other clock.
-- A command with a Phonon voice ([`--voice`](#arguments), or the narrator of the theme of the video) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `aula check` downloads neither: it times the cues with aula-voice's duration predictor, whatever the voice of the run (#1362). `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
+- A command with a Phonon voice (`export --voice`, or its narrator of the theme) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `check`, `timeline` and `preview` download neither: they time the cues with aula-voice's duration predictor and do not read the narrator of the theme (#1384). `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
 - The first command that needs the music of a video downloads the stems of its bed (4 files of 1.7 MB) from their host into the asset cache. Those commands are `export` and `aula web` (when the page asks for them). `aula site` writes no stems (the page loads them from the host), unless you pass `--copy-assets`. Refer to [Narration](./narration.md#the-music-bed).
 - Results go to the paths that the commands take: `preview` writes to `<out>`, and `export` writes `<file.mp4>`.
 
