@@ -3,9 +3,10 @@ import { expect, test } from "vitest";
 import { checkChapter, AulaChapter, AulaVideo, m, say, show } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 
-import { paragraph } from "./index.ts";
+import { paragraph, rules } from "./index.ts";
 
 const theme: m.ThemePart = {
+  ruleSet: rules,
   picture: {
     background: "#000000",
     heading: "#FFFFFF",

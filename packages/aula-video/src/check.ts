@@ -8,7 +8,7 @@
 import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type AulaVideo } from "@beff/aula-core";
 import { type Either, settled } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
-import { check as rules, narrationScript, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
+import { check as textProblems, narrationScript, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
 import type { Capabilities } from "@beff/diy";
 import {
@@ -223,11 +223,11 @@ export interface CheckedAndTimed<T> {
   timed: T | null;
 }
 
-/** `check` on one project: reads every chapter (its text and text problems) and runs the text
- * rules on each chapter that loaded. With no error in chapters `only` (all when null), it gives
+/** `check` on one project: reads every chapter (its text and text problems) and checks the text
+ * of each chapter that loaded. With no error in chapters `only` (all when null), it gives
  * the narration script to `time` (the clock of the cues) and, while the clock runs, runs their
- * moves in order with no clock (`checkChapter`), with every engine and kit check: the paragraph
- * checks run then, one time. The order pass needs no narration, and it calls `pause` before each
+ * moves in order with no clock (`checkChapter`), with the engine's checks and the rules of the
+ * theme: their play, paragraph and chapter hooks run then, one time. The order pass needs no narration, and it calls `pause` before each
  * chapter, so the cues go to the narrator during it. With an error, the result of the clock is
  * dropped (a failed clock too: the error of the order pass is the one to report), and `timed` is
  * null. It counts the open moves of chapters `only`. A chapter that does not load is an error
@@ -251,13 +251,13 @@ export async function checkTimed<T>(
     if (r.value === undefined) unloaded.set(i + 1, r.diagnostics);
   });
   const all = reads.map((r) => r.value ?? EMPTY);
-  // The diagnostics of each chapter that loaded: its read, then the text rules. Call
-  // `rules` once per chapter: the order pass keeps that list and does not call it again.
+  // The diagnostics of each chapter that loaded: its read, then the problems of its text. Call
+  // `textProblems` once per chapter: the order pass keeps that list and does not call it again.
   const own = new Map<number, Diagnostic[]>();
   const textRules = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
     if (r.value !== undefined) {
-      const checked = rules(r.value);
+      const checked = textProblems(r.value);
       textRules.set(i + 1, checked);
       own.set(i + 1, [...r.diagnostics, ...checked]);
     }

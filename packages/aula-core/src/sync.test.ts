@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { checkChapter, AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
-import type { Row } from "./index.ts";
+import type { Row, Rule, TimedMove } from "./index.ts";
 import { FPS } from "./run.ts";
 import { KIND, LAYER, SLOT, type SceneLayer, sceneLayers } from "./sampler.ts";
 import { chapterNarration, narrationScript, type ScriptCue } from "./text.ts";
@@ -32,19 +32,22 @@ function narrate(cues: readonly ScriptCue[]) {
   return chapterNarration(cues, spoken, 1000);
 }
 
-/** A one-chapter project with these rows, drawn on a fake narration. */
+/** A one-chapter project with these rows, drawn on a fake narration, and the clock of each of
+ * its moves, as a rule sees it (`timedMove`). */
 function draw(rows: () => Row[]) {
+  const moves: TimedMove[] = [];
+  const clock: Rule = { id: "clock", options: {}, create: () => ({ timedMove: (move) => moves.push(move) }) };
   const project = AulaVideo({
     id: "sync",
     music: false,
     title: say`Sync`,
-    theme,
+    theme: { ...theme, ruleSet: [clock] },
     chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", rows })],
   });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
-  return { project, narration, run: renderChapter(project, 1, { narration }) };
+  return { project, narration, run: renderChapter(project, 1, { narration }), moves };
 }
 
 /** Whether a segment of this kind is an animation. */
@@ -148,8 +151,8 @@ test("a move with no timing, or a wrong one, stops at its row", () => {
   }
 });
 
-test("a move longer than its say makes the narration wait, with a warning at the move", () => {
-  const { run, narration } = draw(() => [
+test("a move longer than its say makes the narration wait, and its clock gives the wait", () => {
+  const { run, narration, moves } = draw(() => [
     paragraph(),
     say`A slow build.`,
     show`the square builds slowly``6s`((s) => {
@@ -161,29 +164,31 @@ test("a move longer than its say makes the narration wait, with a warning at the
   ]);
   const then = narration.cues[1]?.words.find((w) => w.text === "Then")?.startFrame ?? 0;
   expect(run.value?.waits.filter((w) => w.sample === then).length).toBe(1);
-  expect(run.diagnostics.map((d) => d.message)).toEqual([
-    expect.stringMatching(/^the narration waits \d\.\d s for this move$/),
-  ]);
+  // The core has no style rule: no finding. The wait is a fact of the move (narration-waits of
+  // @beff/aula-method reads it).
+  expect(run.diagnostics).toEqual([]);
+  expect(moves).toHaveLength(1);
+  expect(moves[0]?.narrationWaits).toBeGreaterThan(1);
+  expect(moves[0]?.place.line).toBeGreaterThan(0);
 });
 
-/** The findings of a draw of a fade of 0.3 s on a say of 6 s; `row` makes its show. */
+/** The clock of the move of a draw of a fade of 0.3 s on a say of 6 s; `row` makes its show:
+ * its seconds, its Manim length and whether each play is at the floor of 0.5 s. */
 const fade = (row: (move: (s: m.Scene) => void) => Row) =>
   draw(() => [
     paragraph(),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
     row((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
     say`It stays.`,
-  ]).run.diagnostics.map((d) => d.message);
+  ]).moves.map((move) => [Number(move.seconds.toFixed(1)), move.manim, move.atFloor]);
 
-test("a move much slower than its Manim length is a warning", () => {
+test("the clock of a move gives its seconds and its Manim length (slow-move of @beff/aula-method)", () => {
   // A quarter of 6 s is 1.5 s, for a fade of 0.3 s.
-  expect(fade((move) => show`a square``25%`(move))).toEqual([
-    expect.stringMatching(/^this move runs 1\.5 s, \d\.\d times its 0\.3 s in Manim: it moves slowly$/),
-  ]);
-  // 10% is 0.6 s: no warning.
-  expect(fade((move) => show`a square``10%`(move))).toEqual([]);
-  // Two parts of 0.75 s for animations of 1 s: no warning.
-  expect(twoPlays((move) => show`a square, then a circle``25%`(move)).run.diagnostics).toEqual([]);
+  expect(fade((move) => show`a square``25%`(move))).toEqual([[1.5, 0.3, false]]);
+  // 10% is 0.6 s.
+  expect(fade((move) => show`a square``10%`(move))).toEqual([[0.6, 0.3, false]]);
+  // Two parts of 0.75 s for animations of 1 s.
+  expect(twoPlays((move) => show`a square, then a circle``25%`(move)).moves.map((move) => move.manim)).toEqual([2]);
 });
 
 /** The first finding of `check` on a chapter with `move` as its one move. */

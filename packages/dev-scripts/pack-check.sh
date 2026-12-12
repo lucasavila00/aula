@@ -90,5 +90,5 @@ rm -rf "$clean"
 
 AULA_TGZ="$out/aula.tgz" CLI_TGZ="$out/aula-cli.tgz" METHOD_TGZ="$out/aula-method.tgz" \
   node packages/dev-scripts/consumer-pack-check.ts
-AULA_TGZ="$out/aula.tgz" node packages/dev-scripts/types-pack-check.ts
+AULA_TGZ="$out/aula.tgz" METHOD_TGZ="$out/aula-method.tgz" node packages/dev-scripts/types-pack-check.ts
 echo "pack check ok"

@@ -1,51 +1,19 @@
-/** The checks of the aula method: each paragraph names its sources (each path a file) and the
- * one mechanism that the viewer must understand, and the texts on screen name things. RULES.md
- * tags these rules [check]. The core never imports this package: `paragraph` returns a core paragraph row whose
- * check returns each broken rule as a finding with a message that says the fix, which
- * `aula check` prints. */
-import {
-  paragraph as row,
-  tagText,
-  type Check,
-  type CheckedChapter,
-  type CheckedParagraph,
-  type Finding,
-  type Row,
-} from "@beff/aula";
+/** The aula method in code: ``paragraph`mechanism`({ sources })``, the paragraph row of the
+ * method, and `rules`, the rules of the method for `aula check` (RULES.md tags each rule that a
+ * program checks with its code). A theme gives the rules as its `ruleSet`; the core never
+ * imports this package. */
+import { paragraph as row, tagText, type Row } from "@beff/aula";
+
+export * from "./rules/index.ts";
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it. A source with no space and no `://`, and with a `/` or a
-   * `.`, is a path from the working directory, and it must be a file. */
+   * `.`, is a path from the working directory, and it must be a file
+   * (`method-missing-source`). */
   sources: readonly string[];
-  /** What the viewer must understand, in one sentence. */
+  /** What the viewer must understand, in one sentence (`method-no-mechanism`). */
   mechanism: string;
-}
-
-const quote = (s: string): string => JSON.stringify(s);
-
-/** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
- * So URLs and free text are not paths. */
-function isPath(source: string): boolean {
-  return !/\s/.test(source) && !source.includes("://") && /[/.]/.test(source);
-}
-
-/** The broken rules of paragraph `p` of the complete chapter text `chapter`. */
-function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: ParagraphNotes): Finding[] {
-  const out: Finding[] = [];
-  const add = (code: string, message: string, at = p.place): void => {
-    out.push({ code, message, ...(at === undefined ? {} : { at }) });
-  };
-  if (notes.mechanism.trim() === "")
-    add(
-      "method-no-mechanism",
-      "the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-    );
-  for (const source of notes.sources) {
-    if (isPath(source) && !chapter.exists(source))
-      add("method-missing-source", `${quote(source)}: this path is not a file: correct the path or add the file`);
-  }
-  return out;
 }
 
 /** The seconds that each move of a paragraph of the method starts before the first word of
@@ -55,18 +23,9 @@ const LEAD = 0.1;
 
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, a core paragraph
  * row. The text of the tag is the mechanism: one line, with no `${…}`. `aula timeline` prints the
- * notes. Each finding is a warning at the paragraph's line. The default check is the method's
- * rules. A kit gives its own check to add findings:
- * ``paragraph`…`(notes, (p, chapter) => mine(p))``. Each move of the paragraph starts
+ * notes, and the rules of the method (`rules`) check them. Each move of the paragraph starts
  * 0.1 seconds before the first word of its `say`. */
-export function paragraph(
-  strings: TemplateStringsArray,
-): (notes: Omit<ParagraphNotes, "mechanism">, check?: Check) => Row {
+export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row {
   const mechanism = tagText("paragraph", strings);
-  return ({ sources }, check) =>
-    row(
-      { mechanism, sources },
-      (p, chapter) => [...findings(p, chapter, { mechanism, sources }), ...(check?.(p, chapter) ?? [])],
-      { lead: LEAD },
-    );
+  return ({ sources }) => row({ mechanism, sources }, { lead: LEAD });
 }

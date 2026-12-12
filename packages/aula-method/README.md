@@ -9,8 +9,8 @@ The aula method: one way to make a narrated explainer video with [aula](https://
 | [METHOD.md](METHOD.md) | What the two skills share: the assets of a video and the check of each one, the commands, the effort levels, when a new agent pays off, and the rewrites. |
 | [RULES.md](RULES.md) | The rules for scripts, storyboards and pictures. |
 | [REVIEW.md](REVIEW.md) | What blocks a review, what is polish, and the text review and the picture review: the checks of the script and storyboard, and of the animation. |
-| `index.ts` | ``paragraph`mechanism`({ sources })``: the checks of the rules that a program can check. |
+| `src/` | ``paragraph`mechanism`({ sources })``, the paragraph of the method, and `rules`: the rules that a program can check, for the `ruleSet` of a theme. |
 
 Each skill is a folder with its `SKILL.md`. It reads METHOD.md, RULES.md and REVIEW.md from the package. To let the agent find the skills, link the two folders into the skills folder of the agent (refer to [Set up a repository](METHOD.md#set-up-a-repository)).
 
-A project writes a short skill that names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds its sources, its guide, its extra rubric items and its gates. Its kit can wrap `paragraph` to add its own checks. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#the-skills-of-the-method) and [How a project adds to the skills](METHOD.md#how-a-project-adds-to-the-skills).
+A project writes a short skill that names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds its sources, its guide, its extra rubric items and its gates. Its kit gives `rules` in the `ruleSet` of its theme, and can add its own rules to them. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#the-skills-of-the-method) and [How a project adds to the skills](METHOD.md#how-a-project-adds-to-the-skills).

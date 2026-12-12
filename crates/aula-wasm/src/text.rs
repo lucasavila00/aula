@@ -325,7 +325,7 @@ pub(crate) fn chapter_narration(
 
 pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
     let t = chapter_text(t);
-    let mut out = storyboard::check(&t);
+    let mut out = Vec::new();
     if !t.heading.trim().is_empty() && !has_spoken_sound(&t.heading_spoken) {
         let mut d = aula_diagnostic::Diagnostic::error(format!(
             "AulaChapter: heading {:?} has no spoken words",

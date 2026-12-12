@@ -3,7 +3,7 @@
 // (src/settings.ts). Each shape is an object, so a later version can add a field without a new
 // key; a parser ignores the fields that it does not know.
 
-import type { Theme } from "@beff/aula-core";
+import type { Captions } from "@beff/aula-core";
 
 import parse from "../generated/parser.js";
 
@@ -13,16 +13,16 @@ import parse from "../generated/parser.js";
 export type NarratorSetting = { _tag: "recommended" } | { _tag: "picked"; narrator: string };
 
 /** The size of the captions: a value of the captions of a theme. */
-export type CaptionSize = Theme["captions"]["size"];
+export type CaptionSize = Captions["size"];
 
 /** The kept captions: shown or not, and their size. */
 export interface KeptCaptions {
-  on: Theme["captions"]["on"];
+  on: Captions["on"];
   size: CaptionSize;
 }
 
 /** The colours of the captions (#1159): a preset of the colour of the text and of the box. */
-export type CaptionColors = Theme["captions"]["colors"];
+export type CaptionColors = Captions["colors"];
 
 /** The kept colours of the captions. */
 export interface KeptCaptionColors {

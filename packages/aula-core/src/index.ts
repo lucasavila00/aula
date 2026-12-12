@@ -39,10 +39,6 @@ export type {
   Card,
   AulaChapterFields,
   ChapterRun,
-  CheckedChapter,
-  CheckedParagraph,
-  Check,
-  Finding,
   Heading,
   CameraMode,
   Notes,
@@ -52,13 +48,30 @@ export type {
   Pronounce,
   SceneRun,
   Untimed,
-  Instant,
   EmbedOptions,
   Row,
   SayRow,
-  Screen,
-  Shown,
 } from "./engine.ts";
+export type {
+  ArrowFact,
+  ChapterFacts,
+  Hooks,
+  ObjectFact,
+  ParagraphFacts,
+  PictureFact,
+  RegionFact,
+  Rect,
+  Report,
+  Rule,
+  RuleSet,
+  Stage,
+  TextFact,
+  TimedChapter,
+  TimedMove,
+  TimedParagraph,
+  VideoFacts,
+} from "./rules.ts";
+export { seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
-export type { ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";
+export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";
