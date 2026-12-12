@@ -97,6 +97,49 @@ test("FadeIn and FadeOut take several mobjects, which fade as one group", () => 
   `);
 });
 
+/** The fill and stroke opacity of each member of `mob`. */
+const opacities = (mob: m.Mobject): [number, number][] =>
+  mob.getFamily().map((f) => [f.getFillOpacity(), f.getStrokeOpacity()]);
+
+/** Fades `mob` in half way and to the end, checking that halfway each opacity is half of its end
+ * value; returns the end opacities. */
+function playFadeIn(mob: m.Mobject): [number, number][] {
+  const a = m.FadeIn(mob, { rateFunc: m.linear });
+  a.begin();
+  a.interpolate(0.5);
+  const mid = opacities(mob);
+  a.finish();
+  expect(mid).toEqual(opacities(mob).map(([fill, stroke]) => [fill / 2, stroke / 2]));
+  return opacities(mob);
+}
+
+test("FadeIn reveals a mobject built at opacity 0, and ends others at their own opacity", () => {
+  // Built hidden: revealed to full opacity, visible halfway.
+  for (const [fill, stroke] of playFadeIn(m.Text("entry").setOpacity(0))) {
+    expect(fill).toBe(1);
+    expect(stroke).toBe(1);
+  }
+  // Never hidden: a hollow square (fill 0, stroke 1) stays hollow.
+  expect(playFadeIn(m.Square())).toEqual([[0, 1]]);
+  // At opacity 0.5: ends at 0.5, as in Manim.
+  expect(playFadeIn(m.Square().setOpacity(0.5))).toEqual([[0.5, 0.5]]);
+  // The target that createTarget makes (Manim's hook) is the revealed copy, not the hidden mobject.
+  const target = m.FadeIn(m.Text("entry").setOpacity(0)).createTarget();
+  expect(target?.getFamily().map((f) => f.getFillOpacity())).toEqual([1, 1, 1, 1, 1, 1]);
+});
+
+// In a group, FadeIn reveals the hidden members and leaves the visible ones at their own opacity.
+test("FadeIn of a group reveals only its hidden members", () => {
+  const label = m.Text("entry").setOpacity(0);
+  const box = m.Square();
+  const a = m.FadeIn(label, box, { rateFunc: m.linear });
+  a.begin();
+  a.interpolate(0.5);
+  a.finish();
+  for (const f of label.getFamily()) expect(f.getFillOpacity()).toBe(1);
+  expect([box.getFillOpacity(), box.getStrokeOpacity()]).toEqual([0, 1]);
+});
+
 test("Indicate takes scaleFactor and color", () => {
   const box = m.Square({ sideLength: 1 });
   const indicate = m.Indicate(box, { scaleFactor: 2, color: m.BLACK, rateFunc: m.linear });
