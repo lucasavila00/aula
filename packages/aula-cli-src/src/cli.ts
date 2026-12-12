@@ -66,6 +66,12 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
 
+// The interface is made only when `tokens` reads it: made before the folder is loaded, the
+// piped stdin would run out and close before a line is read.
+function readLines(): ReturnType<typeof createInterface> {
+  return createInterface({ input: process.stdin, crlfDelay: Infinity });
+}
+
 /** The size of the worker pool and the cores behind it: one worker for each core that this process
  * may use, and not more than the free memory holds (`poolSize`). The pool writes one line with both
  * numbers when its first worker starts (#1366). */
@@ -221,13 +227,12 @@ async function main(argv: readonly string[]): Promise<number> {
     const [folder] = args.positional;
     const language = args.values.get("--language");
     refusePortugueseFolder(folder, language);
-    const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
     if (language === "pt-BR") {
-      return (await tokens(capabilities, portugueseTokens(), lines)) ? 0 : 1;
+      return (await tokens(capabilities, portugueseTokens(), readLines())) ? 0 : 1;
     }
     const lexicon =
       folder === undefined ? {} : (await pickVideo(args, command, resolve(cwd, folder), [])).theme.narration.lexicon;
-    return (await tokens(capabilities, createTokens(lexicon), lines)) ? 0 : 1;
+    return (await tokens(capabilities, createTokens(lexicon), readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, args);
