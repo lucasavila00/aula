@@ -43,8 +43,8 @@ use aula_core::path::{part_piece, part_range, point_at_share};
 use aula_core::rate::{Named, table_at};
 
 use crate::binary::{
-    CHROME, FILL, LayerRef, PICTURE, STROKE, SceneView, SegmentRef, TIME, TrackRef, kind, slot,
-    window,
+    CHROME, FILL, LayerRef, NOTICE, PICTURE, STROKE, SceneView, SegmentRef, TIME, TrackRef, kind,
+    slot, window,
 };
 use crate::scene::RATE_TABLE;
 
@@ -316,7 +316,8 @@ impl Sampler {
 
     /// Like [`Sampler::frame`], without the chrome: the card and the docked heading do not show.
     /// The stills of an article (#1284) are the picture of a paragraph alone, so the web app
-    /// paints them with this; the player and the export keep `frame`.
+    /// paints them with this; the player and the export keep `frame`. The notice of a video
+    /// with one shows (#1344): it is chrome, and a notice layer besides.
     pub fn frame_without_chrome(&mut self, k: u32, camera: f64) -> Frame<'_> {
         self.sample(k, camera, false)
     }
@@ -354,7 +355,8 @@ impl Sampler {
     /// centre. The text then takes the camera of `camera` at [`TEXT_DEPTH`]: the same existing
     /// camera path as the picture, taken farther from rest, so the text and the picture move
     /// at different speeds in a camera move (parallax). With `chrome`, the card and the docked
-    /// heading are scaled with the picture; a paragraph slide asks without chrome. An empty
+    /// heading are scaled with the picture; a paragraph slide asks without chrome, and the
+    /// notice of a video with one is scaled with the picture all the same (#1344). An empty
     /// `text` gives this frame alone, unscaled and without a band.
     pub fn frame_with_text(
         &mut self,
@@ -511,10 +513,10 @@ impl Sampler {
             if k < layer.start || k >= layer.stop {
                 continue;
             }
-            if !chrome && layer.flags & CHROME != 0 {
+            if !chrome && layer.flags & CHROME != 0 && layer.flags & NOTICE == 0 {
                 continue;
             }
-            let view = if layer.flags & CHROME != 0 { IDENTITY } else { camera };
+            let view = if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera };
             let seg = segment_at(&scene, &layer, t);
             if layer.flags & PICTURE != 0 {
                 picture(&scene, &layer, &seg, t, view, out.commands);
@@ -670,7 +672,8 @@ pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
         };
         for k in layer.start..layer.stop {
             let t = f64::from(k);
-            let view = if layer.flags & CHROME != 0 { IDENTITY } else { camera_at(scene, t) };
+            let view =
+                if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera_at(scene, t) };
             let seg = segment_at(scene, &layer, t);
             if let Some((m, _)) = picture_at(scene, &seg, t, view) {
                 most[0] = most[0].max(m[0].hypot(m[1]));
@@ -1278,6 +1281,7 @@ mod tests {
                 start: 0,
                 stop: 3,
                 chrome: false,
+                notice: false,
                 content: Content::Shape(Shape {
                     segments: vec![Segment {
                         from: f64::NEG_INFINITY,
@@ -1348,6 +1352,39 @@ mod tests {
         let still = fills(s.frame_without_chrome(5, 5.0));
         assert_eq!(still.len(), 1, "only the content");
         assert_eq!(still[0].color, [1.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn a_frame_without_chrome_keeps_the_notice() {
+        // The notice is chrome and a notice layer besides (#1344): the host names it with
+        // both calls, as the engine does.
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        let mut sink = Recorder(recording.clone());
+        let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
+        let strip = rectangle(3.0, 0.4).set_fill(Color::hex("#0000FF"), 1.0).shift([-5.0, -3.4]);
+        let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        sink.chrome(&bar.family().iter().map(|m| m.id()).collect::<Vec<_>>());
+        sink.chrome(&strip.family().iter().map(|m| m.id()).collect::<Vec<_>>());
+        sink.notice(&strip.family().iter().map(|m| m.id()).collect::<Vec<_>>());
+        for at in 0..10 {
+            sink.frame(&[bar.clone(), strip.clone(), box_.clone()], Some(at), &HashSet::new());
+        }
+        let mut s = sampler(&recording.borrow());
+        let whole = fills(s.frame(5, 5.0));
+        assert_eq!(whole.len(), 3, "the chrome, the notice and the content");
+        let still = fills(s.frame_without_chrome(5, 5.0));
+        assert_eq!(still.len(), 2, "the notice and the content, without the chrome");
+        assert!(still.iter().any(|c| c.color == [0.0, 0.0, 1.0, 1.0]), "the notice shows");
+        assert!(!still.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "the chrome does not");
+        // A paragraph slide (without the chrome) scales the notice with its picture.
+        let mut text_recording = Recording::default();
+        let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
+        text_recording.frame(std::slice::from_ref(&green));
+        let mut text = sampler(&text_recording);
+        let owned = text.owned_text_frame(0);
+        let slide = fills(s.frame_with_text(5, 5.0, false, &owned));
+        assert!(slide.iter().any(|c| c.color == [0.0, 0.0, 1.0, 1.0]), "the notice in the slide");
+        assert!(!slide.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "no chrome in the slide");
     }
 
     #[test]
@@ -2127,6 +2164,7 @@ mod tests {
             start: i,
             stop: i + 10,
             chrome: false,
+            notice: false,
             content: Content::Shape(Shape {
                 segments: vec![Segment {
                     from: f64::NEG_INFINITY,
