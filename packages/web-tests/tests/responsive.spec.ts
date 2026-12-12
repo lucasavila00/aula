@@ -109,19 +109,20 @@ async function article(page: Page, check: () => Promise<void> = () => Promise.re
 /** The panel of the selected tab: the one that shows. */
 const shownPanel = (page: Page): Locator => page.locator(".side .panel:not([hidden])");
 
-/** The boxes of the four parts of each layout (#1202): the player, the title block, the tab bar and
- * the panel of the selected tab. */
+/** The boxes of the parts of each layout (#1202, #1393): the player, the playlist box, the title
+ * block, the tab bar and the panel of the selected tab. */
 const parts = async (page: Page) => ({
   player: await box(player(page)),
+  playlist: await box(page.locator(".playlist")),
   title: await box(page.locator(".title-block")),
   tabs: await box(page.getByRole("tablist", { name: "Lists" })),
   panel: await box(shownPanel(page)),
 });
 
-/** Checks the levels of the side column (#1260) and the panel: the title block, then the playlist
- * box (closed: its header only, `control` px high or more), then the tab bar; exactly one panel
- * shows, 240 px high or more; the two tabs of the video fit in the bar, each `control` px high or
- * more (to half a pixel), with its name whole. */
+/** Checks the levels of the side column (#1260, #1393) and the panel: the playlist box (closed:
+ * its header only, `control` px high or more) first, then the title block, then the tab bar;
+ * exactly one panel shows, 240 px high or more; the two tabs of the video fit in the bar, each
+ * `control` px high or more (to half a pixel), with its name whole. */
 async function tabsAndPanel(page: Page, control: number): Promise<void> {
   const title = await box(page.locator(".title-block"));
   const playlist = await box(page.locator(".playlist"));
@@ -129,8 +130,8 @@ async function tabsAndPanel(page: Page, control: number): Promise<void> {
   expect(header.height).toBeGreaterThanOrEqual(control - 0.5);
   expect(inside(header, playlist)).toBe(true);
   await expect(page.getByRole("region", { name: "Videos" })).toBeHidden();
-  expect(title.y + title.height).toBeLessThanOrEqual(playlist.y + 0.5);
-  expect(playlist.y + playlist.height).toBeLessThanOrEqual((await box(page.getByRole("tablist"))).y + 0.5);
+  expect(playlist.y + playlist.height).toBeLessThanOrEqual(title.y + 0.5);
+  expect(title.y + title.height).toBeLessThanOrEqual((await box(page.getByRole("tablist"))).y + 0.5);
   await expect(page.locator(".side .panel")).toHaveCount(2);
   await expect(shownPanel(page)).toHaveCount(1);
   const bar = await box(page.getByRole("tablist", { name: "Lists" }));
@@ -148,13 +149,15 @@ async function tabsAndPanel(page: Page, control: number): Promise<void> {
   expect((await box(shownPanel(page))).height).toBeGreaterThanOrEqual(240);
 }
 
-/** Checks the column of the narrow, medium and short layouts: the player, the title block, the tab
- * bar and the panel, from the top, with no horizontal scroll. No header: the player is at the top
- * of the page. The picture has the shape of the scene, but in the short layout (`shaped` false). */
+/** Checks the column of the narrow, medium and short layouts: the player, then the playlist box
+ * directly under it, the title block, the tab bar and the panel, from the top, with no horizontal
+ * scroll. No header: the player is at the top of the page. The picture has the shape of the scene,
+ * but in the short layout (`shaped` false). */
 async function oneColumn(page: Page, shaped = true): Promise<Awaited<ReturnType<typeof parts>>> {
   const found = await parts(page);
   await expect(page.locator(".site-header")).toHaveCount(0);
-  expect(found.player.y + found.player.height).toBeLessThanOrEqual(found.title.y);
+  expect(found.player.y + found.player.height).toBeLessThanOrEqual(found.playlist.y);
+  expect(found.playlist.y + found.playlist.height).toBeLessThanOrEqual(found.title.y);
   expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.tabs.y);
   expect(found.tabs.y + found.tabs.height).toBeLessThanOrEqual(found.panel.y + 0.5);
   await tabsAndPanel(page, 44);
@@ -464,12 +467,12 @@ test.describe("on a tablet, 768 × 1024, with touch", () => {
 test.describe("on a desktop, 1280 × 800, with a mouse", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("the wide layout: the side column with the title block, the tabs and the panel, the controls for a mouse, the menu in the player", async ({
+  test("the wide layout: the side column with the playlist box, the title block, the tabs and the panel, the controls for a mouse, the menu in the player", async ({
     page,
   }) => {
     await open(page);
 
-    await test.step("no header; the player alone in its column, as high as the viewport; a side column of 360 px with the title block, the tab bar and the panel; the page does not scroll", async () => {
+    await test.step("no header; the player alone in its column, as high as the viewport; a side column of 360 px with the playlist box first, then the title block, the tab bar and the panel; the page does not scroll", async () => {
       await noScroll(page, "at the start");
       await expect(page.locator(".site-header")).toHaveCount(0);
       const found = await parts(page);
@@ -481,8 +484,9 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       expect(found.player.x + found.player.width).toBeLessThanOrEqual(side.x);
       expect(Math.abs(found.player.x - (920 - found.player.x - found.player.width))).toBeLessThanOrEqual(1);
       expect(Math.abs(found.player.y - (800 - found.player.y - found.player.height))).toBeLessThanOrEqual(1);
-      for (const part of [found.title, found.tabs, found.panel])
+      for (const part of [found.playlist, found.title, found.tabs, found.panel])
         expect(part.x >= side.x && part.x + part.width <= side.x + side.width + 0.5).toBe(true);
+      expect(found.playlist.y + found.playlist.height).toBeLessThanOrEqual(found.title.y);
       expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.tabs.y);
       expect(found.tabs.y + found.tabs.height).toBeLessThanOrEqual(found.panel.y + 0.5);
       await tabsAndPanel(page, 40);

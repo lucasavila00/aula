@@ -1,7 +1,6 @@
-// The side column of the page (#1202, #1260, #1281): one set of components for each view. It has
-// the title block of the video (its title, its notice when it has one (`theme.picture.notice`),
-// then the view switch with its MD segment), the errors,
-// the playlist box (the level of the series), then the parts of the video: in the player, the tabs
+// The side column of the page (#1202, #1260, #1281, #1393): one set of components for each view. It has
+// the playlist box (the level of the series), then the title block of the video (its title, its notice when it has one (`theme.picture.notice`),
+// then the view switch with its MD segment), the errors, then the parts of the video: in the player, the tabs
 // (Chapters, Transcript) and the panel of the selected tab; in the article, the list of its
 // chapters, each a link to its section. The island (view.ts) keeps what it shows in the store
 // `side` of `Shell`, and the UI state (src/ui/state.ts) has the tab and the playlist box: each
@@ -724,13 +723,13 @@ export function Side() {
     <aside
       className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-2 wide:pr-wide-right wide:pb-aula-4 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"}`}
     >
+      <Playlist view={view} meta={meta} headerRef={headerRef} listRef={listRef} currentRef={currentRef} />
       <div className="title-block wide:px-aula-3">
         <Title className="video-title mt-aula-3 text-title leading-title font-semibold">{title}</Title>
         {notice === null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}
         {video === undefined ? null : <ViewSwitch video={video} />}
       </div>
       <Errors />
-      <Playlist view={view} meta={meta} headerRef={headerRef} listRef={listRef} currentRef={currentRef} />
       {shown.data.view === "video" ? (
         <Tabs tabRefs={{ chapters: chaptersTabRef, transcript: transcriptTabRef }} />
       ) : shown.data.view === "slides" ? (
