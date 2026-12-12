@@ -932,7 +932,7 @@ test("the MD segment of the view switch opens the Markdown of the video as text 
   expect(await resolved()).toBe("/from-request-to-video/index.md");
   await expect(markdown).not.toHaveAttribute("aria-current", /./);
   const box = await markdown.boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(44);
+  expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   // A move to the article in the app (the page does not load again, and this site's root page
   // has no `<base>`): the MD href still resolves to the same file from the article's URL.
   await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();

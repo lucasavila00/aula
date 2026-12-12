@@ -102,7 +102,7 @@ async function backKeepsScroll(
 
 test("Back to the article gives it back at its scroll", async ({ page }) => {
   // A short desktop window: the links of the views are below the article, and stay in view.
-  await backKeepsScroll(page, { width: 1280, height: 500 }, (p) => p.getByRole("heading", { level: 1 }), 300);
+  await backKeepsScroll(page, { width: 1280, height: 500 }, (p) => p.getByRole("heading", { level: 1 }), 354);
 });
 
 test("on a phone, a wheel over the chapter list of the article scrolls the page, and Back gives that scroll back", async ({
