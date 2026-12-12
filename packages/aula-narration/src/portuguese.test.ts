@@ -31,9 +31,8 @@ test("coração keeps its nasal vowel and its tap", async () => {
 
 test("a pt-BR read leaves the British eSpeak voice as it was", async () => {
   const vocab = new Set(KOKORO_VOCAB.keys());
-  const word = "Kolmogorov"; // no dictionary has it: eSpeak NG reads it
-  const before = await britishPhonemizer(vocab)(word);
+  const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
   await tokenBatches(KOKORO_VOCAB, phonemize, "coração");
-  // A new phonemizer: the first one's cache would answer without reading again.
-  expect(await britishPhonemizer(vocab)(word)).toBe(before);
+  // A fresh British read, after the pt-BR calls above: the literal is a British-only read.
+  expect(await britishPhonemizer(vocab)(word)).toBe("kˈɒlməɡˌɔːɹɒv");
 });
