@@ -24,6 +24,6 @@
   },
   "dependencies": {
     "esbuild-wasm": "^0.28.2",
-    "phonon-tts": "0.8.2"
+    "phonon-tts": "0.8.5"
   }
 }
