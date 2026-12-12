@@ -16,7 +16,7 @@ import { fileAsset } from "@beff/aula-core/asset";
 import { v8Frames, type Host } from "@beff/aula-core/run";
 import { loadSampler, sceneInfo } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
-import { slideTextScene } from "@beff/aula-video";
+import { SLIDE_TEXT_MAX_FONT_SIZE, slideTextScene } from "@beff/aula-video";
 import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "./paint.ts";
@@ -204,7 +204,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   if (scene === undefined) throw new Error("chapter 1 did not draw");
   const module = await loadSampler();
   using pic = module.load(scene);
-  using words = module.load(slideTextScene("A red dot appears.", m.theme));
+  using words = module.load(slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);
