@@ -6,6 +6,10 @@ It needs Node 24. Narration (aula-voice, the voice `aula/aula`) needs only Node.
 
 The package has no model file and no music file: the first command that narrates or times a video downloads the narrator's weight file into the asset cache (`~/.cache/aula/assets/`, which `AULA_CACHE` moves), and a video's music bed downloads its stems there too. Refer to [Narration](https://github.com/lucasavila00/aula/blob/main/docs/agents/narration.md#the-release-and-the-download) for the aula-voice release, its model card and the download, and to [The music bed](https://github.com/lucasavila00/aula/blob/main/docs/agents/narration.md#the-music-bed) for the music.
 
+## Upgrading
+
+Read [CHANGELOG.md](CHANGELOG.md) in this package for each release: it lists the breaking changes and the steps to migrate.
+
 ## Licenses
 
 aula's own code is MIT; the engine includes eSpeak NG, GPL-3.0-or-later, so the package as a whole is MIT AND GPL-3.0-or-later. The engine component also has third-party code and data, with their own licenses, in `dist/licenses/`: eSpeak NG (GPL-3.0-or-later), misaki (Apache-2.0), spaCy (MIT) and the fonts Nunito Sans, JetBrains Mono and Noto Sans (SIL Open Font License 1.1).
