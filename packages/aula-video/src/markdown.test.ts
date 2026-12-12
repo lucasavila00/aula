@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { parse } from "yaml";
 
 import type { ChapterText } from "@beff/aula-core/text";
 
@@ -50,16 +51,51 @@ test("the Markdown: the title as #, a numbered ## per chapter, one paragraph per
   ).toBe("# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n\nThen it moves.\n\n## 2. Empty\n");
 });
 
-test("the notice of a video is the first line of its Markdown, and is after its link in llms.txt", () => {
-  expect(videoMarkdown("Start Here", [chapter("A dot appears", [paragraph(["A dot appears."])])], "Draft *1*")).toBe(
-    "Draft \\*1\\*\n\n# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n",
+test("the notice of a video is in the YAML front matter of its Markdown, not a bare first line (#1346)", () => {
+  // The title and notice of the fixture `packages/aula-cli-src/src/fixtures/notice` (its
+  // `index.md` is this Markdown): the file starts with the front matter, then its `#` title.
+  expect(
+    videoMarkdown(
+      "A video with a notice",
+      [chapter("A dot appears", [paragraph(["A dot appears."])])],
+      "Confidential — do not share",
+    ),
+  ).toBe(
+    '---\ntitle: "A video with a notice"\nnotice: "Confidential — do not share"\n---\n\n# A video with a notice\n\n## 1. A dot appears\n\nA dot appears.\n',
   );
+  // A YAML reader reads the title and the notice back, also with `:`, `"` and `#` in them: each
+  // value is a double-quoted string with `\` and `"` escaped (#1346).
+  const title = 'A "quoted": title #1 \\ draft';
+  const notice = 'Internal: do "not" share #1 \\copy';
+  const markdown = videoMarkdown(title, [chapter("A dot appears", [paragraph(["A dot appears."])])], notice);
+  expect(parse(markdown.slice(4, markdown.indexOf("\n---\n")))).toEqual({ title, notice });
+  // No notice: no front matter, the file starts with the `#` title, as before (#1346).
+  expect(videoMarkdown(title, [chapter("A dot appears", [paragraph(["A dot appears."])])])).toBe(
+    '# A "quoted": title \\#1 \\\\ draft\n\n## 1. A dot appears\n\nA dot appears.\n',
+  );
+});
+
+test("llms.txt: a notice that every video shares is a > Notice: blockquote under the title (#1347)", () => {
+  expect(
+    llmsTxt("My Course", [
+      { id: "start-here", title: "Start Here", notice: "Confidential — do not share" },
+      { id: "next", title: "Next", notice: "Confidential — do not share" },
+    ]),
+  ).toBe(
+    "# My Course\n\n> Notice: Confidential — do not share\n\n- [Start Here](start-here/index.md)\n- [Next](next/index.md)\n",
+  );
+});
+
+test("llms.txt: notices that are not all the same are marked after their link (#1347)", () => {
   expect(
     llmsTxt("My Course", [
       { id: "start-here", title: "Start Here", notice: "Confidential — do not share" },
       { id: "next", title: "Next", notice: null },
+      { id: "third", title: "Third", notice: "Draft *1*" },
     ]),
-  ).toBe("# My Course\n\n- [Start Here](start-here/index.md): Confidential — do not share\n- [Next](next/index.md)\n");
+  ).toBe(
+    "# My Course\n\n- [Start Here](start-here/index.md): Notice: Confidential — do not share\n- [Next](next/index.md)\n- [Third](third/index.md): Notice: Draft \\*1\\*\n",
+  );
 });
 
 test("the Markdown marks of the words are escaped", () => {
