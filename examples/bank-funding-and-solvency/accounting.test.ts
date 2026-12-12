@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
 import { checkChapter, AulaChapter, AulaVideo, say, show, type OpenMove } from "@beff/aula-core";
 
+import { paragraph } from "@beff/aula-method";
 import { theme } from "example-kit";
-import { paragraph } from "./paragraph.ts";
+import { accounting } from "./accounting.ts";
 
-/** The findings of `check` on a one-paragraph chapter with these open moves, each under
- * its own say: the paragraph checks run when the chapter is checked. */
+/** The findings of the accounting rule of `check` on a one-paragraph chapter with these open
+ * moves, each under its own say: the rule runs when the chapter is checked. */
 function findings(...moves: OpenMove[]): string[] {
   const chapter = AulaChapter({
     id: "a-run",
@@ -17,7 +18,13 @@ function findings(...moves: OpenMove[]): string[] {
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });
-  const project = AulaVideo({ id: "a-run", music: false, title: say`A run`, theme, chapters: [chapter] });
+  const project = AulaVideo({
+    id: "a-run",
+    music: false,
+    title: say`A run`,
+    theme: { ...theme, ruleSet: [accounting] },
+    chapters: [chapter],
+  });
   return checkChapter(project, 1).diagnostics.map((d) => d.message);
 }
 

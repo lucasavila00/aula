@@ -203,18 +203,6 @@ fn a_file_problem_is_an_error_at_the_embed_and_the_chapter_goes_on() {
 }
 
 #[test]
-fn a_say_that_does_not_end_a_sentence_is_a_warning() {
-    let warnings = |first: &str| {
-        let mut s = Chapter::order_pass(1, 2, BLACK);
-        written(&mut s, first, &|s| s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0))).unwrap();
-        s.report().iter().map(|d| d.message.clone()).collect::<Vec<_>>()
-    };
-    assert!(warnings("A line ends there.").is_empty());
-    assert!(warnings("Watch the clip.").is_empty());
-    assert_eq!(warnings("A line ends,"), vec!["embed: the say above does not end a sentence"]);
-}
-
-#[test]
 fn an_embed_after_the_last_say_waits_at_the_end_of_the_speech() {
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: true }, None);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });

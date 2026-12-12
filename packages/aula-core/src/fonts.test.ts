@@ -20,6 +20,7 @@ import {
   show,
   type FontFile,
   type Row,
+  type Rule,
 } from "./index.ts";
 import type { Mobject } from "./engine.ts";
 import { type Host, v8Frames, withProjectFonts } from "./run.ts";
@@ -204,13 +205,27 @@ describe("the font of a text", () => {
   });
 
   test("aula check measures a text in its own font", () => {
-    // A long line is wider than the frame in the house font, and fits in Monospace at the same
-    // size only if the font is used: the check of the frame edge sees the glyphs of the font.
+    // A line of 60 "i" fits in the safe area in the house font, and not in Monospace at the same
+    // size: the facts of the stage that the rules read have the glyphs of the font.
     const line = "i".repeat(60);
-    const off = (family?: string) =>
-      check(project(() => m.Text(line, { font: family, fontSize: 48 }))).filter((d) => d.includes("frame"));
-    expect(off(undefined)).toEqual([]);
-    expect(off("Monospace").length).toBeGreaterThan(0);
+    const width = (family?: string): number => {
+      const seen: number[] = [];
+      const measured: Rule = {
+        id: "measure",
+        options: {},
+        create: () => ({
+          play(stage) {
+            for (const t of stage.texts) if (t.text === line) seen.push(t.box.high[0] - t.box.low[0]);
+          },
+        }),
+      };
+      const p = project(() => m.Text(line, { font: family, fontSize: 48 }));
+      checkChapter({ ...p, theme: { ...p.theme, ruleSet: [measured] } }, 1, { host });
+      return Math.max(...seen);
+    };
+    const safe = m.FRAME_WIDTH - 2 * 0.27;
+    expect(width(undefined)).toBeLessThan(safe);
+    expect(width("Monospace")).toBeGreaterThan(safe);
   });
 });
 

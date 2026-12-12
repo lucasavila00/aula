@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { fileAsset } from "./asset.ts";
-import { checkChapter, AulaChapter, AulaVideo, m, paragraph, say, show, type Row } from "./index.ts";
+import { checkChapter, AulaChapter, AulaVideo, m, paragraph, say, show, type Row, type Rule } from "./index.ts";
 import { MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, probePicture, type Picture } from "./picture.ts";
 import { type Host, v8Frames } from "./run.ts";
 
@@ -234,8 +234,20 @@ function check(given: string): string[] {
   );
 }
 
-/** The findings `picture-too-large` of a chapter whose move scales the SVG logo by `scale`. */
+/** The pixels of each side in the export of the pictures of the stage that a rule sees, after
+ * each play of a chapter whose move scales the SVG logo by `scale`. */
 function sized(scale: number): string[] {
+  const seen: string[] = [];
+  const pixels: Rule = {
+    id: "pixels",
+    options: {},
+    create: () => ({
+      play(stage) {
+        for (const p of stage.pictures)
+          seen.push(`${p.file}: ${p.exportPixels.map((side) => side.toFixed(0)).join("×")}`);
+      },
+    }),
+  };
   const rows = (): Row[] => [
     paragraph(),
     say`A picture grows.`,
@@ -246,10 +258,15 @@ function sized(scale: number): string[] {
     }),
   ];
   const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "push-in", rows });
-  const project = AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] });
-  return checkChapter(project, 1, { host })
-    .diagnostics.filter((d) => d.code === "picture-too-large")
-    .map((d) => `${d.severity}: ${d.message}`);
+  const project = AulaVideo({
+    id: "pictures",
+    music: false,
+    title: say`Pictures`,
+    theme: { ...theme, ruleSet: [pixels] },
+    chapters: [chapter],
+  });
+  checkChapter(project, 1, { host });
+  return seen;
 }
 
 describe("aula check", () => {
@@ -287,13 +304,10 @@ describe("aula check", () => {
     `);
   });
 
-  test("a picture that needs more than 8192 pixels for a side in the export is named, with its size", () => {
+  test("the facts of a picture give the pixels of each side in the export, with the most zoom of the camera", () => {
     // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.04 for
-    // the most zoom of the camera.
-    expect(sized(20)).toEqual([]);
-    expect(sized(30)).toEqual([
-      'warning: picture too large: "pictures/logo.svg" shows 11241×5620 pixels in the 720p export, more than 8192 pixels for a side',
-    ]);
+    // the most zoom of the camera. The rule picture-too-large of @beff/aula-method reads them.
+    expect(sized(30)).toEqual(["pictures/logo.svg: 11241×5620"]);
   });
 
   test("a picture made where no chapter runs is an error", () => {

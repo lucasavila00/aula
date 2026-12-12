@@ -1,7 +1,7 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
-import { paragraph } from "./paragraph.ts";
+import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
 const NOTES = "examples/bank-funding-and-solvency/notes.md";

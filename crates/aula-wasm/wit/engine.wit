@@ -100,17 +100,44 @@ interface host {
 interface engine {
   use types.{point, color, diagnostic, location, note, chapter-text, embed-kind, providers};
 
-  /// One object on screen: its id (the same in every instant while it lives), the chapter line
-  /// of the call that first showed it, its text as written (empty for a shape), the corners
-  /// of its bounds at that instant, and how opaque it is drawn then (from 0 to 1: the largest
-  /// fill opacity of a text's glyphs, the largest stroke opacity of a dashed shape's dashes).
-  record shown { id: u32, place: location, text: string, low: point, high: point, opacity: f64 }
-  /// What was on screen at the end of one animation: the chapter line of the move that played
-  /// it (its `show`), the texts (`Text`, not code or formulas), one for each text object, and
-  /// the dashed shapes.
-  record instant { place: location, texts: list<shown>, dashed: list<shown> }
-  /// What was on screen while one paragraph played: its instants in order, each one time.
-  record screen { instants: list<instant> }
+  /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
+  record rect { low: point, high: point }
+  /// A text on the stage (#1392). `id` is the same for the same object in every play of the
+  /// chapter; `kind` is its Manim class (`Text`, `Paragraph`); `place` is the chapter line of the
+  /// call that first showed it; `box` is the box of its family; `chrome` is true for the card, the
+  /// docked heading and the notice. `text` is Manim's `Text.text` (no whitespace); `lines` is one
+  /// box for each line of a paragraph (and of `m.Code`), else the one box of the text;
+  /// `font-size` is its size now; `opacity` is the largest drawn fill opacity of its letters;
+  /// `missing-glyphs` are the characters that no font of the video has. `contrast` is, for each
+  /// line, the contrast ratio (WCAG 2.2) of its drawn colour on its backdrop (the frame
+  /// background with each filled object that covers the line and is drawn before it): none over
+  /// a picture.
+  record text-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, text: string, lines: list<rect>, font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
+  /// A painted region that is not a part of a text: a closed outline, a fill or a picture. `box`
+  /// is the box of its own path; `opacity` is the larger of its fill and stroke opacity;
+  /// `in-arrow` is true for a part of an arrow (its tip).
+  record region-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, opacity: f64, in-arrow: bool }
+  /// An arrow: the start and the end of its shaft, and its stroke opacity.
+  record arrow-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, start: point, end: point, opacity: f64 }
+  /// A picture (`m.Image`): its file, and the pixels of each side in the 720p export with the
+  /// most zoom of the camera mode.
+  record picture-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, file: string, export-pixels: tuple<f64, f64> }
+  /// The stage at the end of one animation of the order pass (#1392): what a rule reads. `place`
+  /// is the chapter line of the call; `moves` the number of moves (`show` and `open`) so far;
+  /// `margin` the margin of the camera modes on each side, and `safe-area` the frame less it;
+  /// `notice-band` the band of the notice of the video at the bottom of the frame (none without
+  /// a notice); `caption-band` the bottom quarter of the frame, where captions show. `shared` is
+  /// the first two animations (counted from 1) of the play whose objects share a member.
+  record stage-facts { place: location, moves: u32, frame: rect, margin: point, safe-area: rect, notice-band: option<rect>, caption-band: rect, texts: list<text-fact>, regions: list<region-fact>, arrows: list<arrow-fact>, pictures: list<picture-fact>, shared: option<tuple<u32, u32>> }
+  /// One move on the narrator's clock (render pass): its `show` line, its seconds, the sum of
+  /// the Manim lengths of its parts, whether no play of it is above the least length of a part
+  /// (`at-floor`), and the seconds that the narration waits for it.
+  record timed-move { place: location, seconds: f64, manim: f64, at-floor: bool, narration-waits: f64 }
+  /// One paragraph on the narrator's clock (render pass): the words that the narrator spoke
+  /// (none in an estimate), the seconds of its speech, whether the narrator gave the time of
+  /// each word, and the second at which each `say` starts from the start of its cue, and last
+  /// the end of the speech.
+  record timed-paragraph { spoken-words: option<u32>, seconds: f64, word-times: bool, says: list<f64> }
 
   /// The built-in rate functions (Manim `rate_functions`).
   enum rate-name {
@@ -774,11 +801,22 @@ interface engine {
     text: func() -> chapter-text;
     /// Text problems that did not stop the chapter.
     problems: func() -> list<diagnostic>;
-    /// The findings, after `finish`: the checks of the order pass, or the long waits of the
-    /// narration of the render pass.
+    /// The engine errors that did not stop the chapter, after `finish` (`slide-empty`).
     report: func() -> list<diagnostic>;
-    /// What was on screen while each paragraph played, in order (order pass, after `finish`).
-    screens: func() -> list<screen>;
+    /// The facts of the stage now (order pass, after a `play` or a `fade-all`). `near` and
+    /// `text-pairs` query them until the next call.
+    stage: func() -> stage-facts;
+    /// The texts and the regions of the last `stage` whose box is nearer than `gap` to the box:
+    /// their indexes in its texts, then in its regions (region k is the number of texts plus
+    /// k), in order.
+    near: func(box: rect, gap: f64) -> list<u32>;
+    /// Each pair of texts (i, j), i < j, of the last `stage` with two lines nearer than `gap`,
+    /// one time, in order.
+    text-pairs: func(gap: f64) -> list<tuple<u32, u32>>;
+    /// Each move on the narrator's clock, in order (render pass, after `finish`).
+    timed-moves: func() -> list<timed-move>;
+    /// Each paragraph on the narrator's clock, in order (render pass, after `finish`).
+    timed-paragraphs: func() -> list<timed-paragraph>;
     /// In a move, the ids of the objects on the real clock on the stage and of their members:
     /// the move does not read or change them. Empty outside a move.
     closed: func() -> list<u32>;
@@ -855,7 +893,7 @@ interface engine {
   /// `speech-start-frame`. A speech with another number of starts than the words of its cue is
   /// an error.
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
-  /// The engine's rules on the text of a chapter.
+  /// The engine errors on the text of a chapter: a heading or a paragraph with no spoken words.
   check: func(text: chapter-text) -> list<diagnostic>;
   /// The kind of a row of the timeline: a paragraph, a `say`, a move with its function, an
   /// open move, or an `embed`.

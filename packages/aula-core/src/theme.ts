@@ -8,6 +8,7 @@ import { type Card, type Color, type Notice, type Weight, weightNumber } from ".
 import { AulaError, fault } from "./errors.ts";
 import type { Lexicon } from "./lexicon.ts";
 import { PAGE_TOKENS } from "./page-tokens.ts";
+import type { RuleSet } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
 
@@ -30,12 +31,28 @@ export type ColorPart = Color | { readonly light?: Color; readonly dark?: Color 
  * the complete default; a kit, a series and a video each give a part (`ThemePart`). The card reads
  * the complete theme of the video (`Heading.theme`). The page shows in the viewer's mode, so each
  * colour of `page` is a pair (#1214); the picture keeps its colours in both modes. */
+/** The captions group of a theme: the defaults of the captions of the player. */
+export interface Captions {
+  /** Whether the player shows the captions. */
+  on: boolean;
+  /** The size of the captions. */
+  size: "small" | "medium" | "large";
+  /** The colours of the text of the captions and of the box behind it: a preset, each with good
+   * contrast. White text or yellow text, on a dark box. */
+  colors: "white-on-dark" | "yellow-on-dark";
+}
+
 export interface Theme {
   /** The mode of the page: `"viewer"` (the viewer's choice: the player's Appearance setting, which
    * follows the browser by default), or a mode that the video forces (`"light"` or `"dark"`): it
    * wins over the viewer's, and the player has no Appearance setting. The picture does not change
    * with the mode. */
   mode: "viewer" | Mode;
+  /** The style rules of `aula check` (#1392): each rule reads the facts of the video and reports
+   * its findings. `m.theme` has none: the core holds no style rule. A kit gives them, as
+   * `example-kit` gives the rules of `@beff/aula-method`. A part that gives `ruleSet` replaces the
+   * whole list of the parts before it. */
+  ruleSet: RuleSet;
   /** What the engine draws: the frame, the chrome (the title card, the chapter cards and the
    * docked heading) and the fonts of the texts. The same in the player and in the export. */
   picture: {
@@ -116,15 +133,7 @@ export interface Theme {
     lexicon: Lexicon;
   };
   /** The captions of the player: the default of each caption setting of a viewer. */
-  captions: {
-    /** Whether the player shows the captions. */
-    on: boolean;
-    /** The size of the captions. */
-    size: "small" | "medium" | "large";
-    /** The colours of the text of the captions and of the box behind it: a preset, each with good
-     * contrast. White text or yellow text, on a dark box. */
-    colors: "white-on-dark" | "yellow-on-dark";
-  };
+  captions: Captions;
   /** The page of the player. */
   page: {
     /** The brand colour of the site, "#RRGGBB" in each mode: the selected tab, the chosen row, the
@@ -142,12 +151,12 @@ export interface Theme {
 }
 
 /** The groups of a theme. */
-type Group = Exclude<keyof Theme, "mode">;
+type Group = Exclude<keyof Theme, "mode" | "ruleSet">;
 
 /** A part of a theme: each group and each field is optional, and each colour is a `ColorPart`. A
  * kit exports one, and a series and a video give one (`AulaSeries({ theme })`,
  * `AulaVideo({ theme })`). */
-export type ThemePart = { readonly mode?: Theme["mode"] } & {
+export type ThemePart = { readonly mode?: Theme["mode"]; readonly ruleSet?: RuleSet } & {
   readonly [G in Group]?: { readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : Theme[G][F] };
 };
 
@@ -156,6 +165,7 @@ export type ThemePart = { readonly mode?: Theme["mode"] } & {
  * white on dark. */
 export const theme: Theme = {
   mode: "viewer",
+  ruleSet: [],
   picture: {
     background: "#0F1318",
     ink: "#FFFFFF",
@@ -413,6 +423,27 @@ const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof 
 /** The modes of a theme. */
 const MODES = ["viewer", "light", "dark"] as const;
 
+/** The check of `ruleSet`: a list of rules, each with a string `id`, an object of `options` and a
+ * function `create`, and no two with one id. */
+const ruleSet: FieldCheck = (at, value) => {
+  const usage =
+    'ruleSet: [...rules] of rules { id: "my-rule", options: {}, create: (options) => ({ play(stage, report) {} }) }';
+  if (!Array.isArray(value)) fault(`${at} must be a list of rules`, usage);
+  const ids = new Set<string>();
+  for (const [i, rule] of value.entries()) {
+    const id: unknown = isObject(rule) ? Reflect.get(rule, "id") : undefined;
+    if (
+      typeof id !== "string" ||
+      !isObject(Reflect.get(rule, "options")) ||
+      typeof Reflect.get(rule, "create") !== "function"
+    ) {
+      fault(`${at}[${String(i)}] is not a rule`, usage);
+    }
+    if (ids.has(id)) fault(`${at} has two rules with the id ${JSON.stringify(id)}`, "give each rule one id");
+    ids.add(id);
+  }
+};
+
 /** Throws at the call `call` of `name` when `part` (from JavaScript with no types) is not a part
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
  * its field (`undefined` too: a part leaves out a field that it does not give). */
@@ -427,9 +458,16 @@ export function checkThemePart(name: string, part: unknown, call: Error): void {
       oneOf(MODES)(`${name}: theme.mode`, fields, call);
       continue;
     }
+    if (group === "ruleSet") {
+      ruleSet(`${name}: theme.ruleSet`, fields, call);
+      continue;
+    }
     const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
     if (fieldChecks === undefined) {
-      fault(`${name}: a theme has no group ${group}`, `give only mode and the groups ${Object.keys(table).join(", ")}`);
+      fault(
+        `${name}: a theme has no group ${group}`,
+        `give only mode, ruleSet and the groups ${Object.keys(table).join(", ")}`,
+      );
     }
     if (!isObject(fields)) fault(`${name}: theme.${group} must be an object of fields`, usage);
     for (const [field, value] of Object.entries(fields)) {
@@ -477,13 +515,15 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   const call = new Error("m.mergeTheme");
   const merged: Record<string, Record<string, unknown>> = {};
   let mode: Theme["mode"] | undefined;
+  let given: RuleSet | undefined;
   let files: readonly FontFile[] | undefined;
   let words: Lexicon | undefined;
   let accent: Partial<ColorPair> | undefined;
   for (const part of parts) {
     checkThemePart("m.mergeTheme", part, call);
-    const { mode: forced, ...groups } = part;
+    const { mode: forced, ruleSet: rules, ...groups } = part;
     if (forced !== undefined) mode = forced;
+    if (rules !== undefined) given = rules;
     for (const [group, fields] of Object.entries(groups)) {
       Object.assign((merged[group] ??= {}), fields);
     }
@@ -494,5 +534,6 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   if (files !== undefined) Object.assign((merged["picture"] ??= {}), { fonts: files });
   if (words !== undefined) Object.assign((merged["narration"] ??= {}), { lexicon: words });
   if (accent !== undefined) Object.assign((merged["page"] ??= {}), { accent });
-  return mode === undefined ? merged : { mode, ...merged };
+  const withRules = given === undefined ? merged : { ruleSet: given, ...merged };
+  return mode === undefined ? withRules : { mode, ...withRules };
 }

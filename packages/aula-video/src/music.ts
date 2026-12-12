@@ -1,51 +1,33 @@
-// The music beds of the videos of one check: a warning when two videos get the same bed.
+// The series hook of the rules of a check: one call with the videos of the checked folder (the
+// rules of aula-method warn there when two videos get the same music bed).
 
-import type { AulaVideo } from "@beff/aula-core";
+import { type AulaVideo, type Rule, seriesFindings, type VideoFacts } from "@beff/aula-core";
 import { definedAt, type Host } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { bedName, pickBed } from "@beff/aula-narration";
 
-/** A warning for each group of two or more videos of `videos` with the same music bed (the
- * same take of each instrument), and for each group with the same seed. A video with
- * `music: false` has no bed. Each warning is at the `AulaVideo` call of each video of the
- * group, and says to change the seed of one. Load the engine first. */
-export function musicCollisions(videos: readonly { label: string; video: AulaVideo }[], host: Host): Diagnostic[] {
-  const beds = new Map<string, { label: string; seed: string; video: AulaVideo }[]>();
-  const seeds = new Map<string, { label: string; video: AulaVideo }[]>();
-  for (const { label, video } of videos) {
-    if (video.music === false) continue;
-    const { seed } = video.music;
-    const bed = bedName(pickBed(seed));
-    beds.set(bed, [...(beds.get(bed) ?? []), { label, seed, video }]);
-    seeds.set(seed, [...(seeds.get(seed) ?? []), { label, video }]);
-  }
-  const out: Diagnostic[] = [];
-  const at = (video: AulaVideo): { file: string; line: number; col: number } => {
-    const frame = definedAt(video, host);
-    return { file: frame.file, line: frame.line, col: frame.col };
+/** The facts of `video` for the series hook: its id, the line of its `AulaVideo` call, and its
+ * music (the seed, and the bed that the seed picks). Load the engine first. */
+function factsOf(video: AulaVideo, host: Host): VideoFacts {
+  const frame = definedAt(video, host);
+  return {
+    id: video.id,
+    place: { file: frame.file, line: frame.line, col: frame.col },
+    music: video.music === false ? undefined : { seed: video.music.seed, bed: bedName(pickBed(video.music.seed)) },
   };
-  const warn = (code: string, message: string, group: readonly { video: AulaVideo }[]): void => {
-    const [first, ...rest] = group;
-    if (!first) return;
-    out.push({
-      severity: "warning",
-      code,
-      message,
-      location: at(first.video),
-      hint: 'change the seed of one video (for example, add "-2" to it): the seed only picks the bed',
-      stack: [],
-      related: rest.map(({ video }) => ({ label: "and here", location: at(video) })),
-    });
-  };
-  for (const [seed, group] of seeds) {
-    if (group.length < 2) continue;
-    const names = group.map((g) => g.label).join(", ");
-    warn("music-same-seed", `the videos ${names} have the same music seed ${JSON.stringify(seed)}`, group);
+}
+
+/** The findings of the `series` hooks of the rules of `videos` (the videos of one check): each
+ * rule of the theme of any of them, one time (the first video with a rule of that id gives it),
+ * with all the videos. */
+export function seriesChecks(videos: readonly AulaVideo[], host: Host): Diagnostic[] {
+  const rules = new Map<string, Rule>();
+  for (const video of videos) {
+    for (const rule of video.theme.ruleSet) if (!rules.has(rule.id)) rules.set(rule.id, rule);
   }
-  for (const [bed, group] of beds) {
-    if (group.length < 2 || new Set(group.map((g) => g.seed)).size < 2) continue;
-    const names = group.map((g) => `${g.label} (seed ${JSON.stringify(g.seed)})`).join(", ");
-    warn("music-same-bed", `the videos ${names} get the same music bed: ${bed}`, group);
-  }
-  return out;
+  if (rules.size === 0) return [];
+  return seriesFindings(
+    [...rules.values()],
+    videos.map((video) => factsOf(video, host)),
+  );
 }

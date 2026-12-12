@@ -53,7 +53,7 @@ export interface Host {
    * for a frame that is not a workspace file. */
   name(file: string): string | undefined;
   /** True when `path`, from the working directory (as the paths in diagnostics are), is a
-   * file. The paragraph checks get it (`CheckedChapter.exists`). The CLI reads the file
+   * file. The rules of the theme get it (`ChapterFacts.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
   /** The file at `path` (from the root of the run, as `name` gives the paths, with
