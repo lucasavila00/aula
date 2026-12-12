@@ -10,8 +10,8 @@ export interface WordNote {
   word: string;
   /** `ambiguous`: the context decides its reading, and aula's lexicon gives it one reading.
    * `unknown`: no dictionary has it, so eSpeak NG guesses it. `provider`: it has a reading for
-   * another provider of voices, but none for the provider of the voice of the run (#1071): that
-   * voice says the word as written. */
+   * one provider of voices, but none for the other (`reading` names it, #1071, #1385): the
+   * voices of that provider say the word as written. */
   kind: UnclearKind | "provider";
   /** The reading now: words for an ambiguous word, phonemes for an unknown word, and the
    * provider with no reading (`aula` or `phonon`) for a `provider` note. */
@@ -75,27 +75,28 @@ const INLINE = /\[([^\]\s]+)\]\(\/[^/]*\/\)/;
 /** The marks around a word, and a possessive `'s` at its end. */
 const MARKS = /^[^\p{L}\p{N}]+|(?:['’]s)?[^\p{L}\p{N}]*$/gu;
 
-/** The notes of a run whose voice is of `provider` (#1071): one for each word that has a reading
- * (`pronounce` or the project lexicon) for another provider, but none for `provider`, at its
- * first use: a reading with phonemes and no say (#1132), for a provider that reads text. The
- * voice of the run says that word as written. */
-export function providerNotes(
-  script: readonly ScriptCue[][],
-  only: readonly number[] | null,
-  provider: "aula" | "phonon",
-): WordNote[] {
+/** The notes of the two providers in each run (#1071, #1385): one for each word that has a
+ * reading (`pronounce` or the project lexicon) for one provider, but none for the other, at its
+ * first use, naming the provider with no reading. A reading with phonemes and no say (#1132)
+ * gets a note for `phonon`, which reads text; a reading with a say and no phonemes for `aula`
+ * gets a note for `aula`. The voices of that provider say that word as written. */
+export function providerNotes(script: readonly ScriptCue[][], only: readonly number[] | null): WordNote[] {
   const notes = new Map<string, WordNote>();
   script.forEach((cues, index) => {
     if (only !== null && !only.includes(index)) return;
     for (const cue of cues) {
       cue.words.forEach((spoken, i) => {
         const readers = cue.readers[i];
-        if (readers === undefined || readers[provider] || !(readers.aula || readers.phonon)) return;
+        if (readers === undefined || !(readers.aula || readers.phonon)) return;
         const word = INLINE.exec(spoken)?.[1] ?? spoken.replace(MARKS, "");
-        const note = notes.get(word);
-        if (note === undefined)
-          notes.set(word, { word, kind: "provider", reading: provider, uses: 1, place: cue.place ?? null });
-        else note.uses += 1;
+        for (const provider of ["aula", "phonon"] as const) {
+          if (readers[provider]) continue;
+          const key = `${provider} ${word}`;
+          const note = notes.get(key);
+          if (note === undefined)
+            notes.set(key, { word, kind: "provider", reading: provider, uses: 1, place: cue.place ?? null });
+          else note.uses += 1;
+        }
       });
     }
   });
