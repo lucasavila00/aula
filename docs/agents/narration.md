@@ -200,7 +200,7 @@ A word that `pronounce` or the video lexicon decides has no note. So to remove a
 - In the video lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it, with a `say` for the voices that read text: `Lottie: { say: "lotty", phonemes: { aula: "lˈɒti" } }`. This entry tells the next reader that a person, or an agent, decided the reading.
 - With `pronounce` at that use, when the reading changes with the context (`sin`, `3:00`, `*`).
 
-A word whose reading has phonemes but no `say` gets a note too in a run with a Phonon voice: that voice reads text, so it says the word as written (`providerNotes` of `@beff/aula-video`):
+A word whose reading has phonemes but no `say` gets a note too, in each run: Phonon reads text, so its voices say the word as written (`providerNotes` of `@beff/aula-video`):
 
 ```
 note: "Felix": it has no reading for phonon, so the voices of phonon say it as written. Give its reading a say: { say: "…", phonemes: … } (1 use, at chapters/names.ts:12)
