@@ -5,7 +5,7 @@
 // timing warnings come from that run. `aula check` times the cues on the predicted clock
 // (`predictedClock`, #1362), `aula timeline` on the clocks of the voices of the run.
 
-import { DEFAULT_VOICE, NARRATORS, renderChapter, type AulaChapter, type AulaVideo, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, renderChapter, type AulaChapter, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import {
   timeline as rowsOf,
@@ -297,10 +297,7 @@ export async function videoTimeline(
   const timed = timedClocks === null ? null : timeVoices(project, host, cues, only, timedClocks);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
-  const notes = [
-    ...wordNotes(cues, only, timed?.unclear ?? null),
-    ...providerNotes(cues, only, NARRATORS[voice].provider),
-  ];
+  const notes = [...wordNotes(cues, only, timed?.unclear ?? null), ...providerNotes(cues, only)];
   const video: VideoTimeline = {
     name: project.id,
     title: project.title,
