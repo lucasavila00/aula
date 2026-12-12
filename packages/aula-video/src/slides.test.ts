@@ -6,7 +6,15 @@ import { m } from "@beff/aula-core";
 import { loadSampler, OP, sceneInfo, type FrameCommands } from "@beff/aula-core/sampler";
 import { expect, test } from "vitest";
 
-import { slideOf, slideRefs, slideTextScene, wrapSlideText } from "./slides.ts";
+import {
+  SLIDE_MOVE_SECONDS,
+  slideMoveFrame,
+  slideMoveShare,
+  slideOf,
+  slideRefs,
+  slideTextScene,
+  wrapSlideText,
+} from "./slides.ts";
 
 /** The points of the outline at word `at` of `words`/`floats`. */
 function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {
@@ -111,4 +119,32 @@ test("the text of a slide is centred and fits the band's inner box, even at the 
       expect(f.hi[1]).toBeLessThanOrEqual(240 + 2.2 * 60.05);
     }
   }
+});
+
+test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tail, settled at 8 s", () => {
+  expect(SLIDE_MOVE_SECONDS).toBe(8);
+  expect(slideMoveShare(-1)).toBe(0);
+  expect(slideMoveShare(0)).toBe(0);
+  expect(slideMoveShare(0.6)).toBeCloseTo(0.9, 3);
+  expect(slideMoveShare(1)).toBeCloseTo(0.941, 3);
+  expect(slideMoveShare(2)).toBeCloseTo(0.974, 3);
+  expect(slideMoveShare(4)).toBeCloseTo(0.991, 3);
+  expect(slideMoveShare(8)).toBe(1);
+  expect(slideMoveShare(9)).toBe(1);
+  // It only goes forward, and it has no corner: the speed falls smoothly.
+  let last = 0;
+  let lastSpeed = Infinity;
+  for (let t = 0.01; t <= 8; t += 0.01) {
+    const share = slideMoveShare(t);
+    const speed = (share - last) / 0.01;
+    expect(share).toBeGreaterThanOrEqual(last);
+    expect(speed).toBeLessThanOrEqual(lastSpeed);
+    last = share;
+    lastSpeed = speed;
+  }
+  // The frame of a move, both ways.
+  expect(slideMoveFrame(100, 200, 0)).toBe(100);
+  expect(slideMoveFrame(100, 200, 0.6)).toBe(190);
+  expect(slideMoveFrame(100, 200, 8)).toBe(200);
+  expect(slideMoveFrame(200, 100, 0.6)).toBe(110);
 });

@@ -384,6 +384,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   const slides = videoSlides({
     ask: (name, chapter, key) => built.slides(name, chapter, key),
     paint: (message) => services.slidePaint(message),
+    frame: () =>
+      new Promise((resolve) => {
+        services.frame(resolve);
+      }),
   });
   /** The listeners of the changes of the files: the React part of the page (`Shell.changed`). */
   const changes: (() => void)[] = [];

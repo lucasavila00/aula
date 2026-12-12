@@ -32,6 +32,31 @@ export function slideRefs(paragraphs: readonly number[]): SlideRef[] {
   return slides;
 }
 
+/** The time of a move between two paragraph slides, in seconds (#1350): the move ends, and the
+ * target slide settles, this long after the click. */
+export const SLIDE_MOVE_SECONDS = 8;
+
+/** The time constant of the move's curve, in seconds: the value at which the move is at 90 %
+ * of its distance 0.6 s after the click (#1350). */
+const SLIDE_MOVE_TAU = 0.0727;
+
+/** The share of the distance of a move between two slides that is done `seconds` after the
+ * click (#1350): `p(t) = (1 − (1 + t/τ)^−1) / (1 − (1 + T/τ)^−1) = t (τ + T) / (T (τ + t))`,
+ * with `T` = `SLIDE_MOVE_SECONDS`. It is fast at the start (90 % at 0.6 s), turns with a round
+ * knee, and has a long, soft tail that uses all of the 8 s: no corner and no jerk. 0 before
+ * the click, 1 from `T` on. */
+export function slideMoveShare(seconds: number): number {
+  if (seconds <= 0) return 0;
+  if (seconds >= SLIDE_MOVE_SECONDS) return 1;
+  return (seconds * (SLIDE_MOVE_TAU + SLIDE_MOVE_SECONDS)) / (SLIDE_MOVE_SECONDS * (SLIDE_MOVE_TAU + seconds));
+}
+
+/** The timeline frame of a move from frame `from` to frame `to`, `seconds` after the click
+ * (#1350): the frame at the share `slideMoveShare(seconds)` of the way, rounded. */
+export function slideMoveFrame(from: number, to: number, seconds: number): number {
+  return Math.round(from + (to - from) * slideMoveShare(seconds));
+}
+
 /** The slide of the fragment `id` (`c0`, `c<n>`, `c<n>p<m>`) in `slides`, or the title slide
  * when the fragment names no slide. */
 export function slideOf(slides: readonly SlideRef[], id: string): SlideRef {
