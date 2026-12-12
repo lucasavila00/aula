@@ -118,6 +118,10 @@ export function Slides() {
   const targetRef = useRef<SlideRef | null>(null);
   /** The number of the last navigation: a stale move paints no more. */
   const move = useRef(0);
+  /** Whether this mount is still the page: toggling the view away unmounts it (#1386), and a
+   * paint still in flight then settles stale here, so it paints nothing — its canvas ref is
+   * gone, and its `show` would reach the render worker before the next mount gives its canvas. */
+  const mounted = useRef(true);
   /** The indicator delay timer of the current navigation. */
   const waitTimer = useRef<number | null>(null);
   /** The fragment the last navigation replaced the URL with: its own change is no navigation. */
@@ -181,14 +185,16 @@ export function Slides() {
    * indicator: it clears as this slide settles. */
   const paint = async (target: SlideRef, from: typeof shown.current, seq: number): Promise<void> => {
     if (video === undefined) return;
+    /** This paint is superseded, or its mount unmounted while it flew (#1386). */
+    const gone = (): boolean => seq !== move.current || !mounted.current;
     const data = await shell.slides.chapter(video, target.chapter, revision);
-    if (seq !== move.current) return;
+    if (gone()) return;
     if (data === null) {
       endWaiting(seq);
       return;
     }
     await giveCanvas();
-    if (seq !== move.current) return;
+    if (gone()) return;
     const frameOf = (slide: SlideRef): number =>
       slide.paragraph === null ? data.cardFrame : (data.frames[slide.paragraph] ?? 0);
     const send = async (frame: number, paragraph: number | null): Promise<void> => {
@@ -220,7 +226,7 @@ export function Slides() {
       let painted = fromFrame;
       for (;;) {
         const now = await shell.slides.frame();
-        if (seq !== move.current) return;
+        if (gone()) return;
         start ??= now;
         const seconds = (now - start) / 1000;
         const k = slideMoveFrame(fromFrame, toFrame, seconds);
@@ -229,7 +235,7 @@ export function Slides() {
             paragraphAtFrame(data, k) ??
             (Math.abs(k - fromFrame) <= Math.abs(toFrame - k) ? from.slide.paragraph : target.paragraph);
           await send(k, paragraph);
-          if (seq !== move.current) return;
+          if (gone()) return;
           painted = k;
         }
         if (seconds >= SLIDE_MOVE_SECONDS) break;
@@ -237,7 +243,7 @@ export function Slides() {
     } else {
       await send(frameOf(target), target.paragraph);
     }
-    if (seq !== move.current) return;
+    if (gone()) return;
     setSettled(target.id);
     setInfo({ chapter: target.chapter, alts: data.alts, embeds: data.embeds });
     endWaiting(seq);
@@ -287,6 +293,19 @@ export function Slides() {
     if (base === undefined) return;
     go(slides.findIndex((slide) => slide.id === base.id) + delta);
   };
+
+  // This mount is the page, until the view toggles away and unmounts it (#1386): the cleanup
+  // marks it, so a paint still in flight (its chapter held, say) settles stale and sends no
+  // `show`. StrictMode's double mount marks and re-marks it in the same commit, before any
+  // paint continues, so it does not settle a live paint stale.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (waitTimer.current !== null) shell.main.ownerDocument.defaultView?.clearTimeout(waitTimer.current);
+      waitTimer.current = null;
+    };
+  }, [shell]);
 
   // The slide of the URL: on a cold load it lands settled (nothing shown yet, so no move);
   // a change of the fragment from outside (a Chapters link, Back and Forward) navigates

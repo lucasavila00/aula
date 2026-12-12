@@ -88,6 +88,23 @@ test("the player's texture task fails with the decode message, and fails again i
   await take(null, { kind: "clear" });
 });
 
+// Before the slide decode test below gives one: this module's slide canvas is still none here.
+// A `show` that reaches the worker before any canvas (a page unmounted by a view toggle while
+// its chapter loaded, #1386) paints nothing, as a `show` whose bytes never came does, instead
+// of failing with "the slide canvas is not given yet".
+test("a slide show before any canvas is given paints nothing instead of failing (#1386)", async () => {
+  if (bad === undefined) throw new Error("the bad scene was not made");
+  const channel = new MessageChannel();
+  await slidePort(null, { port: channel.port2 });
+  channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: bad.slice(), texts: [] });
+  await expect(
+    slide(null, { kind: "show", key: "chapter-early", frame: 0, camera: 0, chrome: false, textKey: null }),
+  ).resolves.toEqual({ frame: 0 });
+  await slide(null, { kind: "forget" });
+  channel.port1.close();
+  channel.port2.close();
+});
+
 test("a slide whose picture does not decode fails the slide task with the decode message (#1326)", async () => {
   if (bad === undefined) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();

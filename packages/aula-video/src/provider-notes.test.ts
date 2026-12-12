@@ -1,12 +1,13 @@
-// The notes of the provider of the voice of a run (#1071): a word that has a reading for another
-// provider, but none for the provider of the voice, gets a note. A word with a reading for that
-// provider, or with no reading at all, does not. A say is for every provider (#1132), so only a
-// reading with phonemes and no say has a note: for the voices of Phonon, which read text.
+// The provider notes of each run (#1071, #1385): a word that has a reading for one provider, but
+// none for the other, gets a note naming the provider with no reading. A word with a reading for
+// each provider, or with no reading at all, does not. A reading with phonemes and no say (#1132)
+// has no reading for Phonon, which reads text; a reading with a say and no phonemes for aula
+// has no reading for aula.
 import path from "node:path";
 
 import { AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
-import { narrationScript, phonemize } from "@beff/aula-core/text";
+import { narrationScript, phonemize, type ScriptCue } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { noteLine, providerNotes } from "./notes.ts";
@@ -43,11 +44,11 @@ const read = readChapter(project, 1, { host });
 if (read.value === undefined) throw new Error("the chapter did not read");
 const script = narrationScript(project, [read.value]);
 
-test("a voice of phonon: a note for each word with phonemes and no say, with its uses", () => {
-  const notes = providerNotes(script, null, "phonon");
-  expect(notes.map((note) => [note.word, note.uses])).toEqual([
-    ["lead", 2],
-    ["Lottie", 1],
+test("each run: a note for each word with phonemes and no say, for phonon, with its uses", () => {
+  const notes = providerNotes(script, null);
+  expect(notes.map((note) => [note.word, note.kind, note.reading, note.uses])).toEqual([
+    ["lead", "provider", "phonon", 2],
+    ["Lottie", "provider", "phonon", 1],
   ]);
   const [note] = notes;
   if (note === undefined) throw new Error("no note");
@@ -56,8 +57,39 @@ test("a voice of phonon: a note for each word with phonemes and no say, with its
   );
 });
 
-test("a voice of aula: no note, as each reading has a say or phonemes for aula", () => {
-  expect(providerNotes(script, null, "aula")).toEqual([]);
+test("one run: a word with phonemes and no say gives a note for phonon, and a word with a reading only for phonon gives a note for aula", () => {
+  // One run, with the readers of each word: `lead` has phonemes for aula and no say, `read` has
+  // a say (for Phonon) and no phonemes for aula, `Felix` has each, and `plain` has neither.
+  const oneRun: ScriptCue[][] = [
+    [
+      {
+        text: "Lead read Felix plain.",
+        words: ["Lead", "read", "Felix", "plain."],
+        plain: ["Lead", "read", "Felix", "plain."],
+        readers: [
+          { aula: true, phonon: false },
+          { aula: false, phonon: true },
+          { aula: true, phonon: true },
+          { aula: false, phonon: false },
+        ],
+        sentences: Uint32Array.of(0),
+        sentencePause: 1,
+        kind: "paragraph",
+        place: "providers.ts:3",
+        pause: 0,
+      },
+    ],
+  ];
+  const notes = providerNotes(oneRun, null);
+  expect(notes.map((note) => [note.word, note.kind, note.reading, note.uses])).toEqual([
+    ["Lead", "provider", "phonon", 1],
+    ["read", "provider", "aula", 1],
+  ]);
+  const [, aulaNote] = notes;
+  if (aulaNote === undefined) throw new Error("no aula note");
+  expect(noteLine(aulaNote)).toBe(
+    'note: "read": it has no reading for aula, so the voices of aula say it as written. Give its reading a say: { say: "…", phonemes: … } (1 use, at providers.ts:3)',
+  );
 });
 
 test("a voice of each provider speaks its own reading", () => {

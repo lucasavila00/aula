@@ -6,7 +6,7 @@
 // predicted clock (`predictedClock`, #1362, #1384): aula-voice's duration predictor alone, whatever
 // the voice of the run. No sound is made and no other voice runs.
 
-import { DEFAULT_VOICE, NARRATORS, renderChapter, type AulaChapter, type AulaVideo, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, renderChapter, type AulaChapter, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import {
   timeline as rowsOf,
@@ -239,10 +239,7 @@ export async function videoTimeline(
   const timed = clocked === null ? null : clockRuns(project, host, cues, only, clocked);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
-  const notes = [
-    ...wordNotes(cues, only, timed?.unclear ?? null),
-    ...providerNotes(cues, only, NARRATORS[DEFAULT_VOICE].provider),
-  ];
+  const notes = [...wordNotes(cues, only, timed?.unclear ?? null), ...providerNotes(cues, only)];
   const video: VideoTimeline = {
     name: project.id,
     title: project.title,
