@@ -21,14 +21,6 @@ export interface KeptCaptions {
   size: CaptionSize;
 }
 
-/** The place of the captions on the picture (#1159). */
-export type CaptionPosition = Theme["captions"]["position"];
-
-/** The kept place of the captions. */
-export interface KeptCaptionPosition {
-  position: CaptionPosition;
-}
-
 /** The colours of the captions (#1159): a preset of the colour of the text and of the box. */
 export type CaptionColors = Theme["captions"]["colors"];
 
@@ -72,7 +64,6 @@ export interface KeptMode {
 export const Parsers = parse.buildParsers<{
   NarratorSetting: NarratorSetting;
   KeptCaptions: KeptCaptions;
-  KeptCaptionPosition: KeptCaptionPosition;
   KeptCaptionColors: KeptCaptionColors;
   KeptCaptionWords: KeptCaptionWords;
   KeptSpeed: KeptSpeed;

@@ -348,14 +348,19 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
           changed.push([x, y]);
       }
     }
-    // The guide is there by default: it changes pixels, and only on the border of its rectangle.
+    // The guides are there by default: they change pixels, and only on the border of the safe
+    // rectangle and on the amber caption line (y −2, #1356).
     expect(changed.length).toBeGreaterThan(0);
     const xs = changed.map(([x]) => x);
     const ys = changed.map(([, y]) => y);
     const [left, right] = [Math.min(...xs), Math.max(...xs)];
     const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+    const captionY = Math.floor(height / 2 + 2 * (width / m.FRAME_WIDTH));
+    expect(changed.some(([, y]) => Math.abs(y - captionY) <= 1)).toBe(true);
     for (const [x, y] of changed) {
-      expect(x <= left + 1 || x >= right - 1 || y <= top + 1 || y >= bottom - 1).toBe(true);
+      expect(x <= left + 1 || x >= right - 1 || y <= top + 1 || y >= bottom - 1 || Math.abs(y - captionY) <= 1).toBe(
+        true,
+      );
     }
     // Away from the border nothing changes.
     const centre = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;

@@ -21,7 +21,7 @@ export interface RecapOptions {
 
 const RECAP: RecapOptions = {
   top: 2.7,
-  bottom: -3.3,
+  bottom: -1.9,
   total: 13.6,
   gap: 0.5,
   columns: null,

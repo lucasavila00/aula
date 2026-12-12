@@ -3,10 +3,10 @@ import { m } from "@beff/aula";
 
 import { DIM, EQUITY, INK, LOSS, LOSS_FILL } from "./palette.ts";
 
-/** Small corner tag (bottom right, size 15, DIM) marking schematic quantities.
- * Required on illustrative numbers. */
+/** Small tag on the right edge above the caption band (size 15, DIM) marking schematic
+ * quantities. Required on illustrative numbers. */
 export function note(text: string): m.Mobject {
-  return m.Text(text, { fontSize: 15.0, color: DIM }).toCorner(m.DR, { buff: 0.3 });
+  return m.Text(text, { fontSize: 15.0, color: DIM }).toEdge(m.RIGHT, { buff: 0.3 }).setY(2.85);
 }
 
 /** A date pinned to the top-right corner (size 19, EQUITY). */

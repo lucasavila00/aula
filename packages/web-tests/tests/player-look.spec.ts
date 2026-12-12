@@ -358,7 +358,7 @@ const captionLook = (
     };
   });
 
-test("the captions are 8 % of the picture above its bottom edge and white by default; the settings menu moves them to the top and makes them yellow", async () => {
+test("the captions are 8 % of the picture above its bottom edge and white by default; the settings menu makes them yellow", async () => {
   test.setTimeout(3 * 60_000);
   const main = page.locator("main");
   // Chapter 1, with its words: a caption shows.
@@ -376,14 +376,8 @@ test("the captions are 8 % of the picture above its bottom edge and white by def
       .poll(() => captionLook(page), poll)
       .toEqual({ half: "lower", raised: true, aboveBar: true, color: "rgb(255, 255, 255)" });
   });
-  await test.step("Caption position: Top moves the caption to the top; Caption colours: Yellow on dark makes it yellow", async () => {
-    const position = menu.getByRole("menuitem", { name: /^Caption position/ });
-    await expect(position).toHaveAccessibleName("Caption position: Auto · Bottom");
-    await position.click();
-    await page.getByRole("menuitemradio", { name: "Top", exact: true }).click();
-    await expect.poll(async () => (await captionLook(page))?.half, poll).toBe("upper");
-    expect(await page.evaluate(() => localStorage.getItem("aula.captions.position"))).toBe('{"position":"top"}');
-    await page.getByRole("menuitem", { name: "Back: Caption position" }).click();
+  await test.step("Caption colours: Yellow on dark makes it yellow; there is no Caption position row (#1356)", async () => {
+    await expect(menu.getByRole("menuitem", { name: /^Caption position/ })).toHaveCount(0);
     await menu.getByRole("menuitem", { name: /^Caption colours/ }).click();
     await page.getByRole("menuitemradio", { name: "Yellow on dark" }).click();
     await expect.poll(async () => (await captionLook(page))?.color, poll).toBe("rgb(255, 225, 77)");

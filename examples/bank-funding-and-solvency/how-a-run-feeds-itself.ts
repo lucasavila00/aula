@@ -104,7 +104,7 @@ export default AulaChapter({
 
     const sheet = kit.BalanceSheet(START_ASSETS, START_LIAB, {
       unit: UNIT,
-      center: [-2.4, -0.7],
+      center: [-2.4, -0.05],
       width: 2.2,
       gap: 0.4,
       headers: false,

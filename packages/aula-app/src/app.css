@@ -491,8 +491,8 @@
     color: var(--aula-fg-2);
   }
   /* Accessibility captions near the bottom of the picture (8 % of its height above its edge, as
-   * the common players), or near its top; not storyboard text on the frame. The settings menu sets
-   * their size, their place and their colours (#1159). While the controls show, the caption at
+   * the common players); not storyboard text on the frame. The settings menu sets
+   * their size and their colours (#1159). While the controls show, the caption at
    * the bottom is above the bar: a transform, so no layout. */
   .caption {
     --aula-caption-fg: var(--aula-fg);
@@ -514,10 +514,6 @@
     text-align: center;
     white-space: pre-line;
     pointer-events: none;
-  }
-  .caption[data-position="top"] {
-    top: max(var(--aula-space-4), 8%);
-    bottom: auto;
   }
   /* Yellow text on the dark box: 9:1 on the box over a white picture, the dim words 4.8:1. */
   .caption[data-colors="yellow-on-dark"] {
@@ -548,7 +544,7 @@
       font-size: 18px;
     }
   }
-  .player[data-controls="shown"] .caption:not([data-position="top"]) {
+  .player[data-controls="shown"] .caption {
     transform: translate(-50%, calc(var(--aula-space-4) - var(--aula-bar-height)));
   }
   /* On a phone the picture is low: between the bar and the buttons in the middle there is no room

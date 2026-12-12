@@ -44,6 +44,7 @@ fn layout_code(key: &str) -> &'static str {
         "glyph" => "layout-glyph",
         "frame" => "layout-frame",
         "notice" => "notice-overlap",
+        "caption" => "caption-overlap",
         "arrow" => "layout-arrow",
         "overlap" => "layout-overlap",
         "shape" => "layout-shape",
@@ -63,6 +64,9 @@ fn fix(key: &str) -> &'static str {
         }
         "notice" => {
             "move it up: the notice band takes the bottom of the frame, and the content stays above it by the margin of the camera modes (toEdge and toCorner take the top of the band as the bottom edge)"
+        }
+        "caption" => {
+            "move it up: captions and the controls of a player cover the bottom quarter of the frame (y below −2), so a text stays above it"
         }
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
@@ -430,7 +434,10 @@ impl Chapter {
     /// clear of the visible chrome by the same margin. So no camera mode can move it out of the
     /// frame or onto the docked heading. With a notice band ([`aula_core::notice_band`]), the
     /// content must also be above the band by the margin (`notice-overlap`): the notice of the
-    /// video is chrome in the band. The chrome does not move: it needs only the frame. A
+    /// video is chrome in the band. A text of the content must also be above the caption band
+    /// ([`aula_core::CAPTION_BAND`], the bottom quarter of the frame) (`caption-overlap`); a
+    /// shape in it is no finding. One finding for a text: in the notice band only
+    /// `notice-overlap`, out of the safe area only `layout-frame`. The chrome does not move: it needs only the frame. A
     /// region that is out of the frame, and so not seen, is no finding. `texts` are the visible
     /// texts; `in_text` the ids of their members; `members` every member of the stage; `chrome`
     /// the ids of the chrome.
@@ -516,6 +523,12 @@ impl Chapter {
                 continue;
             }
             if b.within(area.half()) && !keep_off.iter().any(|c| overlap(&b, c)) {
+                if m.is_text() && b.y - b.height / 2.0 < -aula_core::CAPTION_BAND {
+                    self.layout.keep_first(
+                        format!("caption|{key}"),
+                        format!("in the caption band: {what}"),
+                    );
+                }
                 continue;
             }
             self.layout.keep_first(format!("frame|{key}"), format!("out of the safe area: {what}"));

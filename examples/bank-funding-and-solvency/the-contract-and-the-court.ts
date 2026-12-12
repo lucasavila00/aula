@@ -69,7 +69,7 @@ export default AulaChapter({
         lane = m
           .RoundedRectangle({ width: 5.8, height: 0.9, cornerRadius: 0.35 })
           .setStroke(kit.INK, { width: 2.5, opacity: 1 })
-          .moveTo([0.3, -1.2]);
+          .moveTo([0.3, -0.95]);
         court = m
           .Text("court", { fontSize: 19, color: kit.INK })
           .nextTo(lane, m.DOWN, { buff: 0.12 })
@@ -195,7 +195,7 @@ export default AulaChapter({
               .nextTo(slots.submobjects[0], m.UP, { buff: 0.1 }),
             m
               .Text("appeal fails", { fontSize: 18, color: kit.DIM })
-              .nextTo(slots.submobjects[1], m.DOWN, { buff: 0.1 }),
+              .nextTo(slots.submobjects[1], m.RIGHT, { buff: 0.12 }),
           );
           const laneC = lane.getCenter();
           s.play(m.Create(slots), m.Create(feeds), m.FadeIn(outcomes), tokens.animate.moveTo(laneC));

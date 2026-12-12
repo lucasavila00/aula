@@ -34,7 +34,7 @@ const captioned = (captions: KeptCaptions): UiState => choosing({ captions: view
 const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState => {
   const theme = {
     narrator: "phonon/maeve",
-    captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+    captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
@@ -391,7 +391,7 @@ test("the mode of the page is the `data-mode` of the root (#1214)", () => {
   expect(root.getAttribute("data-mode")).toBe("light");
   const theme = {
     narrator: "aula/aula",
-    captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+    captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
@@ -411,7 +411,7 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   expect([accent(), stage()]).toEqual(["", ""]);
   const look = {
     narrator: "aula/aula",
-    captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+    captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
     page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },

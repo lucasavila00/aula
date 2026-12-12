@@ -109,7 +109,7 @@ function setup(
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
     narrator: "aula/aula",
-    captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+    captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
     page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
@@ -322,7 +322,7 @@ describe("the app's build", () => {
     // the mode that the video forces, and the colours of the page.
     expect(state("demo").theme).toEqual({
       narrator: "aula/aula",
-      captions: { on: true, size: "medium", position: "bottom", colors: "white-on-dark" },
+      captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "dark",
       page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },

@@ -30,7 +30,7 @@ export default AulaChapter({
 
     const sheet = kit.BalanceSheet([], [], {
       unit: UNIT,
-      center: [-1.6, -0.75],
+      center: [-1.6, -0.45],
       width: 2.5,
       gap: 0.45,
       headers: false,

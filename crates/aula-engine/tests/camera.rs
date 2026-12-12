@@ -97,12 +97,18 @@ fn content_in_the_notice_band_is_a_finding() {
         let height = note.height();
         note.move_to([0.0, bottom + height / 2.0])
     };
-    // In the safe area of a video with no notice: no finding.
-    assert!(findings("off", &[at(lowest - 0.02)]).is_empty());
+    // In the safe area of a video with no notice, but in the caption band: `caption-overlap` (#1356).
+    assert_eq!(findings("off", &[at(lowest - 0.02)]), vec!["caption-overlap".to_string()]);
     aula_core::set_notice_band(band);
     for camera in ["push-in", "off"] {
+        // In the notice band: only `notice-overlap`, not also `caption-overlap`.
         assert_eq!(findings(camera, &[at(lowest - 0.02)]), vec!["notice-overlap".to_string()]);
-        assert!(findings(camera, &[at(lowest + 0.02)]).is_empty(), "{camera}");
+        // Above the notice band by the margin, but still in the caption band (y below −2).
+        assert_eq!(
+            findings(camera, &[at(lowest + 0.02)]),
+            vec!["caption-overlap".to_string()],
+            "{camera}"
+        );
     }
     let low = rectangle(1.0, 1.0).move_to([0.0, lowest + 0.4]);
     assert_eq!(findings("off", &[low]), vec!["notice-overlap".to_string()]);
@@ -115,9 +121,70 @@ fn content_in_the_notice_band_is_a_finding() {
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "a label fades in", Some("25%")).unwrap();
-    s.play(&here!(), fade_in(&at(lowest + 0.02))).unwrap();
+    // Above both bands: the chrome in the notice band is no finding, and neither is this content.
+    s.play(&here!(), fade_in(&at(-1.9))).unwrap();
     s.finish().unwrap();
     aula_core::set_notice_band(0.0);
+    assert!(s.report().is_empty(), "{:?}", s.report());
+}
+
+#[test]
+fn content_in_the_caption_band_is_a_finding() {
+    use aula_core::shapes::rectangle;
+    // A text whose bottom is at `bottom`, in the middle of the frame.
+    let at = |bottom: f64| {
+        let note = label("note");
+        let height = note.height();
+        note.move_to([0.0, bottom + height / 2.0])
+    };
+    // Below y −2: `caption-overlap`, with the exact finding and hint (#1356).
+    assert_eq!(findings("off", &[at(-2.02)]), vec!["caption-overlap".to_string()]);
+    assert_eq!(findings("push-in", &[at(-2.02)]), vec!["caption-overlap".to_string()]);
+    // Above y −2: no finding.
+    assert!(findings("off", &[at(-1.98)]).is_empty());
+    assert!(findings("off", &[at(-1.9)]).is_empty());
+    // A shape in the band: no finding (a shape is no finding).
+    let low = rectangle(1.0, 1.0).move_to([0.0, -2.4]);
+    assert!(findings("off", &[low]).is_empty());
+    // A text in the band but out of the safe area (past its right edge): only `layout-frame`.
+    let edge = label("edge");
+    let width = edge.width();
+    let height = edge.height();
+    let past = edge.move_to([safe()[0] + 0.02 - width / 2.0, -2.5 + height / 2.0]);
+    assert_eq!(findings("off", &[past]), vec!["layout-frame".to_string()]);
+    // The exact message and hint.
+    let mut s = Chapter::order_pass(1, 3);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
+    let heading = label("A heading").move_to([-5.0, 3.5]);
+    s.set_chrome(vec![heading.clone()]);
+    s.play(&here!(), fade_in(&heading)).unwrap();
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    s.show(&here!(), "the labels fade in", Some("25%")).unwrap();
+    s.play(&here!(), fade_in(&at(-2.02))).unwrap();
+    s.finish().unwrap();
+    let report = s.report();
+    assert_eq!(report.len(), 1, "{report:?}");
+    assert_eq!(report[0].code.as_deref(), Some("caption-overlap"));
+    assert_eq!(report[0].severity, aula_engine::Severity::Warning);
+    assert_eq!(report[0].message, "in the caption band: \"note\"");
+    assert_eq!(
+        report[0].hint.as_deref(),
+        Some(
+            "move it up: captions and the controls of a player cover the bottom quarter of the frame (y below −2), so a text stays above it"
+        )
+    );
+    // Chrome text in the band: no `caption-overlap` (the chrome is not checked for the band).
+    let mark = label("Confidential").move_to([-5.0, -3.5]);
+    let mut s = Chapter::order_pass(1, 3);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
+    s.set_chrome(vec![mark.clone()]);
+    s.play(&here!(), fade_in(&mark)).unwrap();
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    s.show(&here!(), "a label fades in", Some("25%")).unwrap();
+    s.play(&here!(), fade_in(&at(-1.9))).unwrap();
+    s.finish().unwrap();
     assert!(s.report().is_empty(), "{:?}", s.report());
 }
 
