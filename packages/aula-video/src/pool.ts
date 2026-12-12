@@ -194,9 +194,9 @@ export interface PoolOptions {
   };
 }
 
-/** The size of a pool: one worker for each core (the second hardware thread of a core gives
- * little to this work), and not more workers than the free memory holds at `workerMemory` bytes
- * each. At least 1. */
+/** The size of a pool: one worker for each core (on 2 cores × 2 threads, 4 workers were 1.15×
+ * faster than 2 on aula-voice and slower on a Phonon voice, at +600–840 MB a worker (#1368)), and
+ * not more workers than the free memory holds at `workerMemory` bytes each. At least 1. */
 export function poolSize(cores: number, freeMemory: number, workerMemory: number): number {
   return Math.max(1, Math.min(cores, Math.floor(freeMemory / workerMemory)));
 }
