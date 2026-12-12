@@ -1,5 +1,20 @@
 # @beff/aula-cli
 
+## 0.29.0
+
+### Minor Changes
+
+- 612831e: `aula export` chooses its resolution and frame rate (#1378): `--resolution <720|1080|1440|2160>` gives the height in pixels (the width is the height × 16 / 9), and `--fps <30|60>` gives the frame rate. By default it is 1280 × 720 at 60 fps, as before.
+- 1ba872e: `aula check`, `aula timeline` and `aula preview` time the narration only with the durations of aula-voice (#1384), as `aula check` already did (#1362): they make no audio, run no Phonon and do not read the narrator of the theme, so their result no longer changes with the voice of a run. `--voice` is removed from `check`, `timeline` and `preview`; only `aula export` keeps `--voice`, the narrator of the theme and the clock of the audio. The predicted clock is close to the clock of the sound (the largest cue-length difference over the paragraphs of `projects/` is 0.39 s), so a timing finding near a limit can move by the difference.
+
+### Patch Changes
+
+- 3897f38: `aula check` gives the provider notes for the two providers in each run (#1385): a word with phonemes and no `say` gets a note for `phonon`, and a word with a reading only for `phonon` gets a note for `aula`, whatever the voice of the run. Before, only the provider of the voice of the run got its notes.
+- 8a8a722: `aula check` warns `layout-contrast` when a text has a contrast below 4.5:1 on its background (#1387): after each move, each visible text (the chrome included) is measured against the frame background and the filled regions drawn under it that cover it, mixed in draw order; a text over a picture is not checked. A fade or colour change that passes through low contrast mid-move is not flagged.
+- 24118f6: A Phonon cue computes aula-voice's layout once (#1365): `tryTime`, `time` and `speak` of a cue share one kept speech, a Phonon timing carries the aula-voice clock of its cue as its reference, and the project's voice is clocked before aula-voice so the aula lookup enqueues no separate cue.
+- 5a82936: The side column of the page (#1393) shows the playlist box first, above the title block of the video: the series, then the video, then the errors, the tab bar and the panel, in each layout. In the narrow, medium and short layouts the side column follows the player, so the playlist box comes directly after the player. The playlist box itself does not change. Patch, as in #1345: a user-visible change of the page, which the published packages ship.
+- b761175: A file shared by voices downloads once.
+
 ## 0.28.0
 
 ### Minor Changes
