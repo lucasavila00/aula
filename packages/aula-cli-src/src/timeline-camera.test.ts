@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import { tryTimeAulaVoice } from "@beff/aula-narration";
+import { predictAulaVoice, speakAulaVoice, speechNarrator } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
@@ -18,6 +18,10 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const parts = fakeParts();
 const storage = fakeStorage;
+const fakeNarrator = speechNarrator(
+  (words, text) => speakAulaVoice(parts, words, text),
+  (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
+);
 
 beforeAll(async () => {
   await loadEngine();
@@ -35,11 +39,11 @@ function capabilities(
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("timeline does not speak")),
       time: async (words, text) => {
-        const timed = await tryTimeAulaVoice(storage, parts, words, text);
+        const timed = await fakeNarrator.tryTime(storage, words, text);
         if (timed._tag === "Left") throw new Error("no spoken sound");
         return timed.right;
       },
-      tryTime: (runStorage, words, text) => tryTimeAulaVoice(runStorage, parts, words, text),
+      tryTime: (runStorage, words, text) => fakeNarrator.tryTime(runStorage, words, text),
       predict: () => Promise.reject(new Error("timeline does not use the predicted clock")),
     }),
   });

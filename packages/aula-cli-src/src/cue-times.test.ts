@@ -7,8 +7,16 @@ import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import { type Narrators, oneNarrator, predictAulaVoice, type TextCue, tryTimeAulaVoice } from "@beff/aula-narration";
-import { keepingCueTimes, keptCueTimes } from "@beff/aula-narration/node";
+import {
+  type Narrators,
+  oneNarrator,
+  predictAulaVoice,
+  speakAulaVoice,
+  speechNarrator,
+  type TextCue,
+  type Timing,
+} from "@beff/aula-narration";
+import { keepingCueTimes, keptCueTimes, timeEachCue } from "@beff/aula-narration/node";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
@@ -32,13 +40,17 @@ beforeAll(async () => {
 /** The narrators with the real G2P and the fake model, with the cue times kept in `folder`: each
  * cue that is timed goes to `timed` (its words), and each predicted clock goes to `predicted`. */
 function narrators(folder: string, timed: string[], predicted: string[] = []): Narrators {
+  const fakeNarrator = speechNarrator(
+    (words, text) => speakAulaVoice(parts, words, text),
+    (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
+  );
   return keepingCueTimes(
     oneNarrator({
       speak: () => Promise.reject(new Error("timeline does not speak")),
       time: () => Promise.reject(new Error("timeline uses tryTime")),
       tryTime: (runStorage, words, text) => {
         timed.push(words.join(" "));
-        return tryTimeAulaVoice(runStorage, parts, words, text);
+        return fakeNarrator.tryTime(runStorage, words, text);
       },
       predict: (runStorage, words, text) => {
         predicted.push(words.join(" "));
@@ -144,4 +156,63 @@ test("concurrent writes of one key leave a valid entry", async () => {
   const kept = await narrators(folder.path, again).of("aula/aula").tryTime(storage, words, textOf(words));
   expect(again).toEqual([]);
   expect(kept).toEqual(results[0]);
+});
+
+/** The aula clock of a cue and the Phonon clock that carries it as its `reference` (#1365). */
+const aulaTiming: Timing = {
+  samples: 4800,
+  sampleRate: 24_000,
+  words: [
+    { text: "A", start: 0, end: 0.1 },
+    { text: "square.", start: 0.1, end: 0.2 },
+  ],
+  sentences: [0],
+  spoken: 2,
+};
+const phononTiming: Timing = { ...aulaTiming, samples: 9600, reference: aulaTiming };
+
+/** Fake narrators that count their `tryTime` calls: aula-voice gives `aulaTiming`, each other
+ * voice gives `phononTiming`. */
+function countingNarrators(calls: { count: number }): Narrators {
+  const narratorFor = (timing: Timing) => ({
+    speak: () => Promise.reject(new Error("keepingCueTimes test does not speak")),
+    time: () => Promise.reject(new Error("keepingCueTimes test uses tryTime")),
+    tryTime: () => {
+      calls.count += 1;
+      return Promise.resolve({ _tag: "Right" as const, right: timing });
+    },
+    predict: () => Promise.reject(new Error("keepingCueTimes test uses tryTime")),
+  });
+  return {
+    of: (voice) => narratorFor(voice === "aula/aula" ? aulaTiming : phononTiming),
+    files: () => Promise.resolve({ _tag: "Right" as const, right: undefined }),
+  };
+}
+
+test("tryTime of phonon/hugh then of aula/aula on the same cue calls the inner narrator once", async () => {
+  const calls = { count: 0 };
+  const kept = keepingCueTimes(countingNarrators(calls), timeEachCue);
+  const words = ["A", "square."];
+  const phonon = await kept.of("phonon/hugh").tryTime(storage, words, textOf(words));
+  const aula = await kept.of("aula/aula").tryTime(storage, words, textOf(words));
+  expect(calls.count).toBe(1);
+  expect(phonon).toEqual({ _tag: "Right", right: phononTiming });
+  expect(aula).toEqual({ _tag: "Right", right: aulaTiming });
+});
+
+test("warm kept cue times serve the aula clock from the Phonon entry", async () => {
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
+  const words = ["A", "square."];
+  const firstCalls = { count: 0 };
+  const first = keepingCueTimes(countingNarrators(firstCalls), keptCueTimes(files, folder.path, "1.0.0"));
+  await first.of("phonon/hugh").tryTime(storage, words, textOf(words));
+  await first.of("aula/aula").tryTime(storage, words, textOf(words));
+  expect(firstCalls.count).toBe(1);
+  const warmCalls = { count: 0 };
+  const warm = keepingCueTimes(countingNarrators(warmCalls), keptCueTimes(files, folder.path, "1.0.0"));
+  const phonon = await warm.of("phonon/hugh").tryTime(storage, words, textOf(words));
+  const aula = await warm.of("aula/aula").tryTime(storage, words, textOf(words));
+  expect(warmCalls.count).toBe(0);
+  expect(phonon).toEqual({ _tag: "Right", right: phononTiming });
+  expect(aula).toEqual({ _tag: "Right", right: aulaTiming });
 });

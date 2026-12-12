@@ -61,7 +61,7 @@ function fakeModel(frames = 1): AulaVoiceModel {
 /** The phonemizer of the fake narrator: the real British G2P, keeping Kokoro's tokens. */
 export const testPhonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
-/** The parts of the fake narrator `tryTimeAulaVoice` takes: `fakeModel(frames)` and the real G2P. */
+/** The parts of the fake narrator `speakAulaVoice` takes: `fakeModel(frames)` and the real G2P. */
 export function fakeParts(frames = 1): AulaVoiceParts {
   return { model: fakeModel(frames), phonemize: testPhonemize };
 }

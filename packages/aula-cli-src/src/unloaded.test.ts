@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
-import { predictAulaVoice, speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
+import { predictAulaVoice, speakAulaVoice, speechNarrator } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
 import { diagnosticsOf } from "@beff/aula-video";
 import { Capabilities } from "@beff/diy";
@@ -85,19 +85,23 @@ function realPipelineNarrator(timed: string[]): Narrator {
     }),
     durations: (ids: readonly number[]) => durations(ids),
   };
+  const base = speechNarrator(
+    (words, text) => speakAulaVoice({ model, phonemize: testPhonemize }, words, text),
+    (capabilities, words, text) => predictAulaVoice(capabilities, { model, phonemize: testPhonemize }, words, text),
+  );
   return {
-    speak: (words, text) => speakAulaVoice({ model, phonemize: testPhonemize }, words, text),
+    speak: (words, text) => base.speak(words, text),
     time: async (words, text) => {
       timed.push(words.join(" "));
-      return timingOf(await speakAulaVoice({ model, phonemize: testPhonemize }, words, text));
+      return base.time(words, text);
     },
     tryTime: (capabilities, words, text) => {
       timed.push(words.join(" "));
-      return tryTimeAulaVoice(capabilities, { model, phonemize: testPhonemize }, words, text);
+      return base.tryTime(capabilities, words, text);
     },
     predict: (capabilities, words, text) => {
       timed.push(words.join(" "));
-      return predictAulaVoice(capabilities, { model, phonemize: testPhonemize }, words, text);
+      return base.predict(capabilities, words, text);
     },
   };
 }

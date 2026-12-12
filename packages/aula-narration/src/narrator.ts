@@ -10,11 +10,11 @@ import { initG2p } from "@beff/aula-core/run";
 
 import {
   type AulaVoiceParts,
+  cuePhonemesFor,
   type NoSpokenKind,
   predictAulaVoice,
   speakAulaVoice,
   type Timing,
-  tryTimeAulaVoice,
 } from "./aula-voice.ts";
 import { speechNarrator } from "./speech-narrator.ts";
 import type { SentencePace } from "./pace.ts";
@@ -66,7 +66,10 @@ export interface Narrator {
 }
 
 /** aula-voice on aula's engine (aula-tts), with the weight file that `weights` gives. The model
- * loads on the first text; its import loads only then. */
+ * loads on the first text; its import loads only then. Its `tryTime` adds the cue phonemes of
+ * `aula check` (built only for `tryTime`, in the run storage of the caller) to the clock of its
+ * kept speech: one layout serves `speak`, `time` and `tryTime` (#1365). Its `predict` is
+ * `predictAulaVoice` as it is (#1362). */
 export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
   let loading: Promise<AulaVoiceParts> | null = null;
   const parts = (): Promise<AulaVoiceParts> =>
@@ -76,11 +79,18 @@ export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
       await initG2p();
       return { model: await aulaVoiceModel(await weights()), phonemize };
     })());
-  return speechNarrator(
+  const base = speechNarrator(
     async (words, text) => speakAulaVoice(await parts(), words, text),
-    async (runStorage, words, text) => tryTimeAulaVoice(runStorage, await parts(), words, text),
     async (runStorage, words, text) => predictAulaVoice(runStorage, await parts(), words, text),
   );
+  return {
+    ...base,
+    tryTime: async (storage, words, text) => {
+      const timed = await base.tryTime(storage, words, text);
+      if (timed._tag === "Left") return timed;
+      return { _tag: "Right", right: { ...timed.right, cue: cuePhonemesFor(storage, words) } };
+    },
+  };
 }
 
 /** The files that a narrator loads on its first cue: aula-voice's weight file (each voice needs

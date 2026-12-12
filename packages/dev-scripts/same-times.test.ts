@@ -63,7 +63,8 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const a = await cli.time(words, cue);
     // `time` is `speak` without the samples, in the CLI and in the browser.
     const spoken = await speakAulaVoice(parts, words, cue);
-    expect({ text, clock: timingOf(spoken) }).toEqual({ text, clock: a });
+    if (spoken._tag === "Left") throw new Error("no speech");
+    expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     // Each word is inside the speech, and the words are in order.
     let last = 0;
     for (const word of a.words ?? []) {

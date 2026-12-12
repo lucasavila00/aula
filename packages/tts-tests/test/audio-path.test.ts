@@ -84,7 +84,7 @@ test(
     expect(Math.max(...ab.bands)).toBeLessThan(-65);
 
     // (c) The paced speech: (b) from its place, with the fades at the outer 10 ms only.
-    const speech = await speakAulaVoice(
+    const laid = await speakAulaVoice(
       {
         model: {
           speak: (call, voice) => model.speak(Uint32Array.from(call), { voice }),
@@ -95,6 +95,8 @@ test(
       TEXT.split(" "),
       { sentences: [0], sentencePause: 0.5 },
     );
+    if (laid._tag === "Left") throw new Error("no speech");
+    const speech = laid.right;
     const c = speech.samples;
     expect(speech.sampleRate).toBe(RATE);
     const at = placeOf(c.subarray(FADE, c.length - FADE), b) - FADE;

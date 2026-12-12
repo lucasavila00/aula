@@ -305,8 +305,14 @@ export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: s
 
 /** `given`, with the result of each `tryTime` and of each `predict` kept in `cueTimes`. The key is
  * the input of the cue: its voice, its words, and its text with its pauses (`TextCue`). The
- * predicted clock has no voice in its key: it is the same for each voice. */
+ * predicted clock has no voice in its key: it is the same for each voice. A `tryTime` of a voice
+ * that is not aula-voice also keeps its aula clock (the `reference` of its result, or its `Left`,
+ * which is the reference's `Left`) under the aula-voice key of the cue, when it starts: the aula
+ * clock of the same cue later in this call returns that entry and enqueues no cue (#1365). The map
+ * is one per `keepingCueTimes` call (one per cue group), so a warm kept entry serves both sound
+ * clocks from the Phonon entry, which stores the `reference` too. */
 export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
+  const aulaClocks = new Map<string, Promise<Either<NoSpokenKind, Timing>>>();
   return {
     ...given,
     of: (voice) => {
@@ -315,8 +321,26 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
         ...narrator,
         tryTime: (storage, words, text) => {
           const { plain, sentences, sentencePause } = text;
-          const key = JSON.stringify({ voice, words, plain, sentences: Array.from(sentences), sentencePause });
-          return cueTimes(key, () => narrator.tryTime(storage, words, text));
+          const keyOf = (each: Voice): string =>
+            JSON.stringify({ voice: each, words, plain, sentences: Array.from(sentences), sentencePause });
+          const key = keyOf(voice);
+          if (voice === "aula/aula") {
+            const kept = aulaClocks.get(key);
+            if (kept !== undefined) return kept;
+            return cueTimes(key, () => narrator.tryTime(storage, words, text));
+          }
+          const result = cueTimes(key, () => narrator.tryTime(storage, words, text));
+          aulaClocks.set(
+            keyOf("aula/aula"),
+            result.then((timed) => {
+              if (timed._tag === "Left") return timed;
+              const reference = timed.right.reference;
+              if (reference === undefined)
+                fault("a timing of a voice that is not aula-voice has no aula-voice reference", "report it");
+              return { _tag: "Right" as const, right: reference };
+            }),
+          );
+          return result;
         },
         predict: (storage, words, text) => {
           const { plain, sentences, sentencePause } = text;
