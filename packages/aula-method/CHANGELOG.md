@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- 8a8a722: `aula check` warns `layout-contrast` when a text has a contrast below 4.5:1 on its background (#1387): after each move, each visible text (the chrome included) is measured against the frame background and the filled regions drawn under it that cover it, mixed in draw order; a text over a picture is not checked. A fade or colour change that passes through low contrast mid-move is not flagged.
+- 8a8a722: `aula check` warns `layout-contrast` when a text has a contrast below 4.5:1 on its background (#1387): after each move, each visible text (the chrome included) is measured against the frame background and the filled regions drawn under it that cover it, mixed in draw order; a text over a picture is not checked. A fade or colour change that passes through low contrast mid-move is not flagged. To fix a warning, use a colour with a contrast of 4.5:1 or more on its background.
 - Updated dependencies [3897f38]
 - Updated dependencies [8a8a722]
 - Updated dependencies [1ba872e]
@@ -15,7 +15,7 @@
 
 ### Minor Changes
 
-- b981c0a: Caption band (#1356): the bottom quarter of the frame (y below −2), where captions show. `aula check` warns `caption-overlap` when a text of the content is in the band after a move (a text in the notice band gets only `notice-overlap`, and a text out of the safe area only `layout-frame`; a shape in the band is no finding). `aula preview` draws the top of the band as a thin amber dashed line. Captions are always at the bottom: `theme.captions.position` is removed, and the web player loses the Caption position setting (`aula.captions.position`); a stored value is ignored. The method gains Pictures 12.
+- b981c0a: Caption band (#1356): the bottom quarter of the frame (y below −2), where captions show. `aula check` warns `caption-overlap` when a text of the content is in the band after a move (a text in the notice band gets only `notice-overlap`, and a text out of the safe area only `layout-frame`; a shape in the band is no finding). `aula preview` draws the top of the band as a thin amber dashed line. Captions are always at the bottom: `theme.captions.position` is removed, and the web player loses the Caption position setting (`aula.captions.position`); a stored value is ignored. The method gains Pictures 12. To upgrade, move each text that `aula check` flags with `caption-overlap` above y −2 (Pictures 12).
 
 ### Patch Changes
 

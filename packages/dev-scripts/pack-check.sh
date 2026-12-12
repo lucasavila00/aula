@@ -5,8 +5,8 @@
 # before `npm publish`, so a defect in a package shows on its pull request.
 # The checks:
 # - the CLI manifest has no development dependencies and names no private package;
-# - no tarball has tests or TypeScript sources (only declarations), and no file breaks the size
-#   rule (pack-sizes-check.ts);
+# - no tarball has tests or TypeScript sources (only declarations), each tarball has its
+#   CHANGELOG.md, and no file breaks the size rule (pack-sizes-check.ts);
 # - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later);
 # - the manifest of @beff/aula does not name @beff/aula-core;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
@@ -48,6 +48,7 @@ if grep -E 'devDependencies|aula-narration|aula-bundle|aula-video|aula-cli-src' 
 for package in aula aula-cli aula-method; do
   echo "== $package: $(tar -tzf "$out/$package.tgz" | wc -l) files"
   tar -tvzf "$out/$package.tgz"
+  tar -tzf "$out/$package.tgz" | grep -x 'package/CHANGELOG.md' > /dev/null
   if tar -tzf "$out/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'; then exit 1; fi
 done
 # No model, voice or music file, and no file over 5 MB except the engine's large files: the CLI
