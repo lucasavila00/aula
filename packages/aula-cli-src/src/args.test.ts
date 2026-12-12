@@ -138,6 +138,12 @@ describe("aula", () => {
     });
   });
 
+  test("tokens --language takes pt-BR only", () => {
+    const hint = "run `aula tokens --help`";
+    expectFails(["tokens", "--language", "en-GB"], "--language en-GB must be one of pt-BR", hint);
+    expect(parseArgs("tokens", ["--language", "pt-BR"]).values.get("--language")).toBe("pt-BR");
+  });
+
   test("export --resolution and --fps take only their choices, as numbers", () => {
     const hint = "run `aula export --help`";
     expectFails(

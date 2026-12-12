@@ -215,14 +215,33 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   if (command === "tokens") {
     const { tokens } = await import("./commands.ts");
+    const { portugueseTokens, refusePortugueseFolder } = await import("./tokens.ts");
     // With a folder, the texts are read with the lexicon of its video: a test of a reading.
+    // --language pt-BR takes no folder: the phonemes are eSpeak NG pt-br, not the lexicon.
     const [folder] = args.positional;
+    const language = args.values.get("--language");
+    refusePortugueseFolder(folder, language);
+    const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+    if (language === "pt-BR") {
+      const { startPortugueseEspeak } = await import("./espeak-pt.ts");
+      const espeak = startPortugueseEspeak(process.env.AULA_PYTHON ?? "python3", (python, program) =>
+        spawn(python, ["-c", program], { stdio: ["pipe", "pipe", "pipe"] }),
+      );
+      try {
+        return (await tokens(
+          capabilities,
+          portugueseTokens((text) => espeak.phonemize(text)),
+          lines,
+        ))
+          ? 0
+          : 1;
+      } finally {
+        espeak.close();
+      }
+    }
     const lexicon =
       folder === undefined ? {} : (await pickVideo(args, command, resolve(cwd, folder), [])).theme.narration.lexicon;
-    const tokensOf = createTokens(lexicon);
-    return (await tokens(capabilities, tokensOf, createInterface({ input: process.stdin, crlfDelay: Infinity })))
-      ? 0
-      : 1;
+    return (await tokens(capabilities, createTokens(lexicon), lines)) ? 0 : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, args);

@@ -35,7 +35,7 @@ Each command reads the video's modules. A result goes to the path that the comma
 | [`aula export <folder> <file.mp4> [--srt <file.srt>] [--notice <text>] [--resolution <720|1080|1440|2160>] [--fps <30|60>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps by default, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
 | [`aula web <folder> [--port <port>] [--host <host>] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. After each change of the files, it prints one line for each fact that it saw: a video added or removed, a new order or new titles in the list, the changed files of each video, and each changed file that no video folder holds. |
 | [`aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
-| [`aula tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
+| [`aula tokens [<folder>] [--language <language>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
 `check`, `timeline` and `preview` do not narrate and make no audio. They time the moves only on the predicted clock (#1362, #1384: aula-voice's duration predictor alone, with no sound head and with no other voice), whatever the narrator of the theme, so their result does not change with the voice of a run, and a check of a whole series is fast. The predicted clock is close to the clock of the sound, so a timing finding near a limit can move by the difference between the two clocks. `export` narrates in its run, and `aula web` in the browser. aula keeps no narration sound on disk. Refer to [Narration](./narration.md#word-timings).
 
@@ -307,6 +307,8 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 - A line that is not valid stops the command with exit code 1.
 
 `aula tokens <folder> [--video <id>] [--include-drafts]` reads the texts with the lexicon of the video of the folder: it gives the phonemes that the narrator reads in that video. Use it to test a reading (refer to [Test a reading](./narration.md#test-a-reading)).
+
+`aula tokens --language pt-BR` is the Brazilian Portuguese path ([#1422](https://github.com/lucasavila00/aula/issues/1422)). The phonemes are eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, with the version left unset, so a nasal vowel stays. The batches and the token table are the same as the British path. The flag takes no folder. `AULA_PYTHON` is the Python that has `phonemizer` and `espeakng-loader` (default: `python3`). With no `--language`, the command is the British path above.
 
 ## Files
 

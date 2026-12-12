@@ -70,6 +70,12 @@ export const OPTIONS = {
   "--no-guides": {
     about: "leave out the dashed guide of the safe area from the stills (default: draw it)",
   },
+  "--language": {
+    value: "<language>",
+    choices: ["pt-BR"],
+    about:
+      "the language of the phonemes: pt-BR is eSpeak NG pt-br through misaki 0.9.4 EspeakG2P, and it takes no folder (default: British English)",
+  },
 } as const satisfies Readonly<Record<`--${string}`, Option>>;
 
 /** The name of an option. */
@@ -150,10 +156,10 @@ export const COMMANDS = {
   },
   tokens: {
     arguments: [{ name: "<folder>", kind: "optional", about: "a video: read the texts with its lexicon" }],
-    options: ["--video", "--include-drafts"],
+    options: ["--language", "--video", "--include-drafts"],
     summary: "Kokoro v1.0's token ids of texts: for training data, and to test a reading.",
     description:
-      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With a folder, it reads the texts with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
+      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With a folder, it reads the texts with the lexicon of the video: the phonemes that the narrator reads, to test a reading. --language pt-BR uses eSpeak NG pt-br through misaki 0.9.4 EspeakG2P, and it takes no folder.',
   },
 } as const satisfies Readonly<Record<string, Command>>;
 
