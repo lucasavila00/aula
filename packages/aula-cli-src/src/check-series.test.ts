@@ -178,6 +178,14 @@ async function gatedCheck(
               right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
             };
           },
+          predict: async (_capabilities, words) => {
+            await waitGate;
+            if (fail) throw new Error("the cue failed");
+            return {
+              _tag: "Right" as const,
+              right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+            };
+          },
         });
       },
     }),
