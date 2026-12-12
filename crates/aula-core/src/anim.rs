@@ -771,10 +771,30 @@ pub fn animate_to(mob: &Mob, target: Mob) -> Anim {
     Anim::new(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target))))
 }
 
+/// The target of `fade_in`: a copy of `m` with each member hidden at opacity 0 (both
+/// opacities 0, as `set_opacity(0)` leaves it) revealed to opacity 1. A member with any
+/// opacity above 0 keeps its own opacities, as in Manim: a hollow shape (fill 0 and
+/// stroke 1) stays hollow, and a shape at opacity 0.5 ends at 0.5. Only the fully hidden
+/// member deviates from Manim, whose fade to a target at 0 stays invisible all the way.
+fn fade_in_target(m: &Mob) -> Mob {
+    let target = m.copy();
+    for member in target.family() {
+        let style = member.style();
+        if style.fill_opacity == 0.0 && style.stroke_opacity == 0.0 {
+            member.restyle(false, |s| {
+                s.fill_opacity = 1.0;
+                s.stroke_opacity = 1.0;
+            });
+        }
+    }
+    target
+}
+
 /// Manim `FadeIn(m)`: adds `mob` and raises it from transparent. Add a motion with
-/// `.shift(v)`: the object arrives moving by `v`.
+/// `.shift(v)`: the object arrives moving by `v`. A mobject built hidden
+/// (`set_opacity(0)`) is revealed and ends at full opacity; see `fade_in_target`.
 pub fn fade_in(mob: &Mob) -> Anim {
-    let mut m = Morph::new(mob, Box::new(|m| m.copy().fade(1.0)), Box::new(Mob::copy));
+    let mut m = Morph::new(mob, Box::new(|m| m.copy().fade(1.0)), Box::new(fade_in_target));
     m.introducer = true;
     m.shift_start = true;
     Anim::new(Box::new(m))
@@ -1686,6 +1706,32 @@ mod tests {
         play(fade_out(&a), &mut stage, 3);
         assert!(stage.mobjects().is_empty());
         assert_eq!(a.stroke_opacity(), 1.0);
+    }
+
+    #[test]
+    fn fade_in_reveals_a_mobject_at_opacity_zero() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0).set_opacity(0.0);
+        let mut anim = fade_in(&a).rate(linear);
+        anim.0.begin(&mut stage);
+        anim.0.interpolate(0.5, &mut stage);
+        assert_eq!(a.stroke_opacity(), 0.5, "visible halfway through the fade");
+        anim.0.finish(&mut stage);
+        assert_eq!((a.fill_opacity(), a.stroke_opacity()), (1.0, 1.0));
+        assert_eq!(stage.mobjects(), [a]);
+    }
+
+    #[test]
+    fn fade_in_ends_at_the_mobjects_own_opacity() {
+        let mut stage = Stage::default();
+        // Never hidden: a hollow rectangle (fill 0, stroke 1) stays hollow.
+        let a = rectangle(1.0, 1.0);
+        play(fade_in(&a), &mut stage, 3);
+        assert_eq!((a.fill_opacity(), a.stroke_opacity()), (0.0, 1.0));
+        // At opacity 0.5: ends at 0.5, as in Manim.
+        let b = rectangle(1.0, 1.0).set_opacity(0.5);
+        play(fade_in(&b), &mut stage, 3);
+        assert_eq!((b.fill_opacity(), b.stroke_opacity()), (0.5, 0.5));
     }
 
     #[test]

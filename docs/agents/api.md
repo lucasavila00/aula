@@ -293,7 +293,7 @@ Every animation takes Manim's options: `rateFunc`, `lagRatio`, `runTime`, `rever
 
 | Call | Options |
 | --- | --- |
-| `m.FadeIn(...mobs, opts)` | One or more mobjects. Several mobjects fade in as one group. `shift`: a vector. The mobject starts at its place minus `shift`, and moves to its place. `scale`: the size at the start, as a factor. The rate function is `smooth` by default. |
+| `m.FadeIn(...mobs, opts)` | One or more mobjects. Several mobjects fade in as one group. `shift`: a vector. The mobject starts at its place minus `shift`, and moves to its place. `scale`: the size at the start, as a factor. The rate function is `smooth` by default. A mobject built hidden (`setOpacity(0)`) is revealed and ends at full opacity; a mobject at any opacity above 0 ends at its own opacity, as in Manim. |
 | `m.FadeOut(...mobs, opts)` | One or more mobjects. Several mobjects fade out as one group. `shift`: a vector. The mobject moves by `shift` while it fades. `scale`: the size at the end, as a factor. `targetPosition`: a point. The mobject moves its center to the point while it fades. At the end, the mobject is off the stage. |
 | `m.LaggedStart(...animations, opts)` | `lagRatio`: each animation starts when the one before it is this fraction done. The default is 0.05, as in Manim. `rateFunc`: the rate of the whole group. The default is `linear`. |
 | `m.AnimationGroup(...animations, opts)` | As `LaggedStart`, with `lagRatio` 0 by default: all together. |
