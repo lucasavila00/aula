@@ -84,8 +84,8 @@ export const METHOD_RULES: readonly string[] = [
  * computed here as the last frame before the next move would land inside that move there. */
 const methodStub = (aula: string): string =>
   [
-    `import { paragraph as row } from ${JSON.stringify(aula)};`,
-    "export const paragraph = () => () => row({}, { lead: 0.1 });",
+    `import { paragraph as coreParagraph } from ${JSON.stringify(aula)};`,
+    "export const paragraph = () => () => coreParagraph({}, { lead: 0.1 });",
     "export const rules = [];",
     "export const method = () => ({});",
     ...METHOD_RULES.map(

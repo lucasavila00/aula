@@ -1,4 +1,4 @@
-// The rows as tagged templates: the types, the text errors, and the notes that `timeline` prints.
+// The timeline as tagged templates: the types, the text errors, and the notes that `timeline` prints.
 import path from "node:path";
 
 import { expect, expectTypeOf, test } from "vitest";
@@ -14,11 +14,11 @@ import {
   tagText,
   type OpenMove,
   type Pronounce,
-  type Row,
+  type TimelineItem,
 } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { theme as defaultTheme } from "./theme.ts";
-import { estimateNarration, narrationScript, phonemize, timeline, type ThemePart } from "./text.ts";
+import { estimateNarration, narrationScript, phonemize, timeline as engineTimeline, type ThemePart } from "./text.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -36,20 +36,20 @@ const theme: ThemePart = {
 /** Diagnostics name this file by its base name. */
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
-/** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
+/** Reads a one-chapter project with this timeline. The snapshots below have the line numbers of
  * this file. */
-const read = (rows: () => Row[]) => {
-  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", camera: "off", rows });
-  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
+const read = (timeline: () => TimelineItem[]) => {
+  const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
+  const project = AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] });
   const options = { host };
   // The chapter reads here.
   const result = readChapter(project, 1, options);
   return result;
 };
 
-/** The first diagnostic of reading these rows, as `file:line: message`. */
-const failure = (rows: () => Row[]): string => {
-  const d = read(rows).diagnostics[0];
+/** The first diagnostic of reading this timeline, as `file:line: message`. */
+const failure = (timeline: () => TimelineItem[]): string => {
+  const d = read(timeline).diagnostics[0];
   return `${d?.location?.file ?? ""}:${String(d?.location?.line)}: ${d?.message ?? ""}`;
 };
 
@@ -57,7 +57,7 @@ test("the tags take only a template", () => {
   expectTypeOf(say).parameters.toEqualTypeOf<[TemplateStringsArray, ...Pronounce[]]>();
   expectTypeOf(show).parameters.toEqualTypeOf<[TemplateStringsArray]>();
   expectTypeOf(show`a note``25%`).toEqualTypeOf<OpenMove>();
-  expectTypeOf(show`a note``25%`(() => {})).toEqualTypeOf<Row>();
+  expectTypeOf(show`a note``25%`(() => {})).toEqualTypeOf<TimelineItem>();
   const n = 4;
   // @ts-expect-error a string is not a template
   expect(() => say("a plain string")).toThrow("say: write the text as it is");
@@ -73,16 +73,16 @@ test("the tags take only a template", () => {
   expect(() => show("a note", () => {})).toThrow("show: write the text as it is");
 });
 
-test("a line break in the text is an error at the row", () => {
+test("a line break in the text is an error at the item", () => {
   expect(failure(() => [paragraph(), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"rows.test.ts:77: say: write the text on one line"`,
+    `"timeline.test.ts:77: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph(), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"rows.test.ts:80: show: write the text on one line"`,
+    `"timeline.test.ts:80: show: write the text on one line"`,
   );
 });
 
-test("reading the text runs no move, and each row has the line of its call", () => {
+test("reading the text runs no move, and each item has the line of its call", () => {
   let moves = 0;
   const text = read(() => [
     paragraph(),
@@ -94,7 +94,7 @@ test("reading the text runs no move, and each row has the line of its call", () 
     show`it holds``25%`,
   ]).value;
   expect(moves).toBe(0);
-  // Vitest transforms the module, so the lines are counted from the paragraph row.
+  // Vitest transforms the module, so the lines are counted from the paragraph item.
   const first = text?.paragraphs[0]?.place?.line ?? 0;
   const lines = text?.paragraphs.flatMap((p) => [
     ...p.says.map((s) => `+${String(s.place.line - first)} say ${s.text}`),
@@ -116,7 +116,7 @@ test("a say has one move at most", () => {
   );
 });
 
-test("timeline gives each row with its line, its second and the notes of each paragraph", () => {
+test("timeline gives each item with its line, its second and the notes of each paragraph", () => {
   const text = read(() => [
     paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }),
     say`A square with sides of one unit has an area of one.`,
@@ -126,12 +126,12 @@ test("timeline gives each row with its line, its second and the notes of each pa
     show`it holds``25%`,
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
-  const rows = timeline(
-    estimateNarration(narrationScript({ titleParts: [{ text: "Rows" }], theme: defaultTheme }, [text])[1] ?? []),
+  const items = engineTimeline(
+    estimateNarration(narrationScript({ titleParts: [{ text: "Timeline" }], theme: defaultTheme }, [text])[1] ?? []),
     text,
   );
   expect(
-    rows.map((r) =>
+    items.map((r) =>
       [
         `${r.place?.file ?? ""}:${String(r.place?.line ?? 0)}`,
         r.seconds?.toFixed(1),
@@ -143,19 +143,19 @@ test("timeline gives each row with its line, its second and the notes of each pa
     ),
   ).toMatchInlineSnapshot(`
     [
-      "rows.test.ts:121 | 1.8 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
-      "rows.test.ts:122 | 1.8 | say | A square with sides of one unit has an area of one. | ",
-      "rows.test.ts:123 | 1.8 | show | a unit square fades in | 25%",
-      "rows.test.ts:124 | 6.4 | paragraph |  | ",
-      "rows.test.ts:125 | 6.4 | say | So. | ",
-      "rows.test.ts:126 | 6.4 | open | it holds | 25%",
+      "timeline.test.ts:121 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "timeline.test.ts:122 | 2.0 | say | A square with sides of one unit has an area of one. | ",
+      "timeline.test.ts:123 | 2.0 | show | a unit square fades in | 25%",
+      "timeline.test.ts:124 | 6.6 | paragraph |  | ",
+      "timeline.test.ts:125 | 6.6 | say | So. | ",
+      "timeline.test.ts:126 | 6.6 | open | it holds | 25%",
     ]
   `);
-  // With no narration, every row is there with no second.
-  expect(timeline(undefined, text).map((r) => r.seconds)).toEqual(rows.map(() => undefined));
+  // With no narration, every item is there with no second.
+  expect(engineTimeline(undefined, text).map((r) => r.seconds)).toEqual(items.map(() => undefined));
 });
 
-/** A row tag of a kit: the written text of its template. */
+/** An item tag of a kit: the written text of its template. */
 const tag = (strings: TemplateStringsArray, ...values: unknown[]) => tagText("note", strings, ...values);
 
 /** `pronounce` called with any values, as plain JavaScript can. */
@@ -163,8 +163,8 @@ const loose = (...args: unknown[]): void => {
   Reflect.apply(pronounce, undefined, args);
 };
 
-/** The severity and the message of each diagnostic of reading these rows. */
-const errors = (rows: () => Row[]) => read(rows).diagnostics.map((d) => [d.severity, d.message]);
+/** The severity and the message of each diagnostic of reading this timeline. */
+const errors = (timeline: () => TimelineItem[]) => read(timeline).diagnostics.map((d) => [d.severity, d.message]);
 
 test("tagText takes only the value of pronounce, and gives the written text", () => {
   const gb = pronounce("GB", { say: "gigabytes" });
@@ -215,7 +215,7 @@ test("a say keeps the written text and the spoken text", () => {
     ["No change.", "No change."],
   ]);
   const cue = narrationScript(
-    { titleParts: [{ text: "Rows" }], theme: defaultTheme },
+    { titleParts: [{ text: "Timeline" }], theme: defaultTheme },
     text === undefined ? [] : [text],
   )[1]?.[1];
   expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
@@ -251,18 +251,24 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
 test("a lead below 0 or not a number is an error at its paragraph", () => {
   for (const lead of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
     const first = () => failure(() => [paragraph({}, { lead }), say`A square.`, show`it holds``25%`]);
-    expect(first()).toMatch(/^rows\.test\.ts:\d+: paragraph: lead must be a number of 0 or more$/);
+    expect(first()).toMatch(/^timeline\.test\.ts:\d+: paragraph: lead must be a number of 0 or more$/);
   }
 });
 
 /** One paragraph with one open move. */
-const oneMove = (): Row[] => [paragraph(), say`A square.`, show`a square``25%`];
+const oneMove = (): TimelineItem[] => [paragraph(), say`A square.`, show`a square``25%`];
 
 /** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
 const cameraCodes = (fields: Record<string, unknown>) => {
   // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
-  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", rows: oneMove, ...fields });
-  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
+  const chapter = AulaChapter({
+    id: "timeline",
+    heading: say`Timeline`,
+    metaphor: "a sheet",
+    timeline: oneMove,
+    ...fields,
+  });
+  const project = AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] });
   return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
 };
 

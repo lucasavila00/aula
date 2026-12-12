@@ -34,7 +34,7 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
     heading: say`Notes`,
     metaphor: "a sheet",
     camera: "push-in",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A note fades in near the bottom edge.`,
       show`a note fades in``25%`((s) => {

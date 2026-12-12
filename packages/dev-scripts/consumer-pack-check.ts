@@ -109,7 +109,7 @@ id: "one",
 heading: say\`One\`,
 metaphor: "a test",
 camera: "off",
-rows: () => [
+timeline: () => [
   paragraph(),
   say\`A square appears.\`,
   show\`a square\`\`25%\`((s) => {

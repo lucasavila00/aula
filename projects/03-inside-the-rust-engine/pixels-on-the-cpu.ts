@@ -44,7 +44,7 @@ export default AulaChapter({
   metaphor:
     "the renderer as a press: the layers of a scene go into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     const BOX: m.Point = [-0.8, 0.2];
     const box = frameBox(2.6, 1.8, BLUE, 0.16).moveTo(BOX);
     const boxName = label("renderer", BLUE).nextTo(box, m.UP, { buff: 0.12 });

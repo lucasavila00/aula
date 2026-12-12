@@ -69,7 +69,7 @@ describe("aula CLI", () => {
   });
 
   test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", () => {
-    const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", rows: () => [] });
+    const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] });
     const project = AulaVideo({ id: "t", music: false, title: say`T`, theme, chapters: [chapter] });
     expect(chapterIndexes(project, [])).toBeNull();
     expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
@@ -235,7 +235,7 @@ describe("aula CLI", () => {
       heading: say`Who absorbs the loss?`,
       metaphor: "m",
       camera: "off",
-      rows: () => [],
+      timeline: () => [],
     });
     const project = AulaVideo({
       id: "demo-two-columns",

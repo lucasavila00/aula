@@ -12,7 +12,7 @@ import {
   checkUnique,
   hasTag,
   isAulaChapter,
-  type SayRow,
+  type SayTimelineItem,
   spokenField,
   type Weight,
 } from "./engine.ts";
@@ -33,7 +33,7 @@ export interface AulaVideoFields {
   /** The project title: the title card (chapter 0), spoken first. A ``say`…` ``, like each text
    * that the narrator speaks. aula derives nothing from it. The title card shows the written
    * text, and the narrator speaks the reading of each `pronounce`. */
-  title: SayRow;
+  title: SayTimelineItem;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
   /** The house style of the video: its part of a theme. For each field, the video's value wins,

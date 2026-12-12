@@ -1049,7 +1049,7 @@ impl Guest for Component {
         narration: Option<bindings::exports::aula::engine::engine::Narration>,
         t: bindings::aula::engine::types::ChapterText,
         starts: Vec<u32>,
-    ) -> Vec<bindings::exports::aula::engine::engine::TimelineRow> {
+    ) -> Vec<bindings::exports::aula::engine::engine::TimelineEntry> {
         text::timeline(narration, t, starts)
     }
     fn video_pace(

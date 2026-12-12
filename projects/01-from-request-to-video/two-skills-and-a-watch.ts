@@ -133,7 +133,7 @@ export default AulaChapter({
   metaphor:
     "two skill folders feeding the left end of the chain, and a browser window at the right end where the person watches the finished video.",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     const researchFolder = folder([-4.6, 0.7]);
     const notesFolder = folder([-0.7, -0.5], 2.7, 1.7);
     const flyPages = [0, 1, 2].map(() => page([-4.6, 0.7]));

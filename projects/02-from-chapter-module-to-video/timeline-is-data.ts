@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, tag } = kit.aula;
+const { GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
 const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
@@ -16,7 +16,7 @@ const EXCERPT = [
   "export default AulaChapter({",
   "  heading: say`Double the side`,",
   '  metaphor: "a square tiled…",',
-  "  rows: () => [",
+  "  timeline: () => [",
   "    paragraph(),",
   "    say`Now double the length…`,",
   "    show`three more unit squares…``25%`,",
@@ -32,8 +32,8 @@ const EXCERPT_DONE = EXCERPT.replace(
   "show`three more unit squares…``25%`((s) => …),",
 );
 
-/** The rows of the excerpt, in order. */
-const EXCERPT_ROWS = ["paragraph", "say", "show", "say", "show"] as const;
+/** The items of the excerpt, in order. */
+const EXCERPT_ITEMS = ["paragraph", "say", "show", "say", "show"] as const;
 
 /** The line of the AulaChapter call in double-the-side.ts. */
 const CALL_LINE = 3;
@@ -68,12 +68,12 @@ function chapterTile(center: m.Point): m.Mobject {
 }
 
 export default AulaChapter({
-  id: "rows-are-data",
-  heading: say`Rows are data`,
+  id: "timeline-is-data",
+  heading: say`Timeline is data`,
   metaphor:
-    "the row column: a chapter's rows as a vertical stack of tiles, grey paragraph bars, teal say tiles and amber show tiles, each show tile with a socket that holds a function plug or stays empty.",
+    "the timeline column: a chapter's items as a vertical stack of tiles, grey paragraph bars, teal say tiles and amber show tiles, each show tile with a socket that holds a function plug or stays empty.",
   camera: "breathe",
-  rows: () => {
+  timeline: () => {
     // Paragraph 1: the chapter module and the video.
     const panel = m.Code({
       codeString: EXCERPT,
@@ -120,8 +120,8 @@ export default AulaChapter({
     const firstLine = panel.codeLines.submobjects[0] ?? panel;
     let fileLine: m.Mobject;
 
-    // Paragraph 4: the row column of the excerpt.
-    const column = rowColumn(EXCERPT_ROWS, { width: 2.0, top: [4.6, 1.2], moves: [true, false] });
+    // Paragraph 4: the timeline column of the excerpt.
+    const column = timelineColumn(EXCERPT_ITEMS, { width: 2.0, top: [4.6, 1.2], moves: [true, false] });
     const [bar, firstSay, firstShow] = column.tiles;
     const names = [
       label("paragraph", INK, 18).nextTo(bar?.body ?? column.group, m.LEFT, { buff: 0.2 }),
@@ -136,7 +136,7 @@ export default AulaChapter({
         sources: [CHAPTERS, ENGINE, "projects/03-inside-the-rust-engine/index.ts"],
       }),
       say`An aula chapter is one TypeScript module.`,
-      show`a code panel fades in at the left: a short AulaChapter excerpt with a heading, a metaphor and a rows function``25%`(
+      show`a code panel fades in at the left: a short AulaChapter excerpt with a heading, a metaphor and a timeline function``25%`(
         (s) => {
           s.play(m.FadeIn(panel, { shift: m.mul(m.RIGHT, 0.3) }), m.FadeIn(panelName));
         },
@@ -217,11 +217,11 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`rows returns an ordered list of rows, and a say row holds the next words.`({
+      paragraph`timeline returns an ordered list of items, and a say item holds the next words.`({
         sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
       }),
-      say`The rows function returns the rows, in time order.`,
-      show`the code panel moves to the left; at the right, the row column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines``25%`(
+      say`The timeline function returns the items, in time order.`,
+      show`the code panel moves to the left; at the right, the timeline column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines``25%`(
         (s) => {
           s.play(m.VGroup(panel, fileLine).animate.shift([-3.2 - panel.getCenter()[0], 0]));
           s.play(
@@ -236,15 +236,15 @@ export default AulaChapter({
           );
         },
       ),
-      say`A say row holds the next words of the narration.`,
+      say`A say item holds the next words of the narration.`,
       show`short teal lines fill each say tile, one line for each phrase``50%`((s) => {
         const words = column.tiles.flatMap((t) => (t.words === undefined ? [] : [t.words]));
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }));
       }),
-      paragraph`a show row holds a note, and can carry a move function.`({
+      paragraph`a show item holds a note, and can carry a move function.`({
         sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
       }),
-      say`A show row holds a note, and can hold a function that changes the picture.`,
+      say`A show item holds a note, and can hold a function that changes the picture.`,
       show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function``40%`(
         (s) => {
           const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));

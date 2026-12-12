@@ -11,14 +11,14 @@
 import type { AulaChapter, ChapterRun, ChapterSlot, StackFrame } from "./engine.ts";
 import type { AulaVideo } from "./video.ts";
 import {
-  checkRows,
+  checkTimeline,
   checkTitleCard,
-  drawRows,
+  drawTimeline,
   drawScene,
   drawTitle,
   noticeBand,
   openRun,
-  readRows,
+  readTimeline,
   type Scene,
   type SceneRun,
   weightNumber,
@@ -505,7 +505,7 @@ export function readChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  const run = withFonts(project, host, () => attempt(slot.source, host, () => readRows(chapter, slot)));
+  const run = withFonts(project, host, () => attempt(slot.source, host, () => readTimeline(chapter, slot)));
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
@@ -531,7 +531,7 @@ export function checkChapter(
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   return withFonts(project, host, () =>
-    attempt(slot.source, host, () => checkRows(chapter, theme, slot, (p) => host.exists(p))),
+    attempt(slot.source, host, () => checkTimeline(chapter, theme, slot, (p) => host.exists(p))),
   );
 }
 
@@ -552,7 +552,7 @@ export function checkLexicon(project: Pick<AulaVideo, "theme" | "call">, options
 }
 
 /** The problems of the `pronounce` words of the project title (``AulaVideo({ id: "video", title: say`…` })``),
- * at the line of its `say`: the problems that a `say` row with the same text gives (the written
+ * at the line of its `say`: the problems that a `say` item with the same text gives (the written
  * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
  * phonemes). `aula check` gives them once for the project. A plain string has none. */
 export function checkTitle(
@@ -608,5 +608,5 @@ export function renderChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  return withFonts(project, host, () => attempt(slot.source, host, () => drawRows(chapter, theme, slot, drawing)));
+  return withFonts(project, host, () => attempt(slot.source, host, () => drawTimeline(chapter, theme, slot, drawing)));
 }

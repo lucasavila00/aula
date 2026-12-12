@@ -16,7 +16,7 @@ import {
 import { theme as defaultTheme } from "./theme.ts";
 
 const chapter = (id: string): AulaChapter =>
-  AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", rows: () => [] });
+  AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", timeline: () => [] });
 
 const video = (id: string, chapters: readonly AulaChapter[] = [chapter("one")]): AulaVideo =>
   AulaVideo({ id, title: say`Video`, music: false, chapters });
@@ -59,7 +59,7 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     headingCall: call,
     metaphor: "a box",
     camera: "off",
-    rows: () => [],
+    timeline: () => [],
     call,
   };
   const madeVideo = video("made", [handChapter]);

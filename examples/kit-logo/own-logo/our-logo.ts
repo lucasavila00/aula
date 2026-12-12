@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`Our own logo`,
   metaphor: "a stamp that the project brings.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const line = m.Text("The project gives its own logo.", { fontSize: 30 });
     return [
       paragraph(),

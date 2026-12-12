@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`Bad LaTeX`,
   metaphor: "a formula",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`Words.`,
     show`a formula``25%`((s) => {

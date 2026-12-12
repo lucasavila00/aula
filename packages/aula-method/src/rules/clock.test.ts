@@ -13,7 +13,7 @@ import {
   say,
   show,
   type Report,
-  type Row,
+  type TimelineItem,
   type TimedChapter,
   type TimedParagraph,
 } from "@beff/aula-core";
@@ -36,14 +36,14 @@ function narrate(cues: readonly ScriptCue[]) {
   return chapterNarration(cues, spoken, 1000);
 }
 
-/** The messages of a draw of a one-chapter video with these rows on the fake narration. */
-function drawn(rows: () => Row[]): string[] {
+/** The messages of a draw of a one-chapter video with this timeline on the fake narration. */
+function drawn(timeline: () => TimelineItem[]): string[] {
   const project = AulaVideo({
     id: "clock",
     music: false,
     title: say`Clock`,
     theme,
-    chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline })],
   });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
@@ -66,12 +66,12 @@ test("a move longer than its say makes the narration wait, with a warning at the
   ).toEqual([expect.stringMatching(/^narration-waits: the narration waits \d\.\d s for this move$/)]);
 });
 
-/** The findings of a fade of 0.3 s on a say of 6 s; `row` makes its show. */
-const fade = (row: (move: (s: m.Scene) => void) => Row) =>
+/** The findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
+const fade = (item: (move: (s: m.Scene) => void) => TimelineItem) =>
   drawn(() => [
     paragraph(),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
-    row((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
+    item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
     say`It stays.`,
   ]);
 

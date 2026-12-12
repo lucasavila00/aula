@@ -12,7 +12,7 @@ import { createStore, type Readable } from "@tanstack/store";
 import type { ChapterStills } from "./build/protocol.ts";
 
 /** The still of a paragraph: the URL of its picture, and its alt text (the notes of its `show`
- * rows, or empty). */
+ * items, or empty). */
 interface StillImage {
   src: string;
   alt: string;

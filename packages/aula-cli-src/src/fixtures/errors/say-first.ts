@@ -5,5 +5,5 @@ export default AulaChapter({
   heading: say`Say first`,
   metaphor: "a sheet",
   camera: "off",
-  rows: () => [say`Words before the paragraph.`],
+  timeline: () => [say`Words before the paragraph.`],
 });

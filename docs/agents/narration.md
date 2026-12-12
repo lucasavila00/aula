@@ -107,7 +107,7 @@ say`The base class is ${pronounce("Mobject", { say: "M object", phonemes: { aula
 - The written part is one word: no space, no square bracket, and no letter or digit joined to it. A mark before or after it is correct (`(GB)`, `GB,`). Its word time covers all of the reading.
 - `aula check` gives an error when the written part is not one word, when a symbol of `phonemes` is not in Kokoro's token table, or when the reading of `aula` has no phonemes. A reading takes only the keys `say` and `phonemes`, it has one of them or both, and `phonemes` takes only the providers that read phonemes (`phonon` is an error). A `say` takes no other `${…}`: the source still shows the words that the narrator speaks.
 
-Use `pronounce` only for a word whose reading changes with the context. `pronounce` goes in a `say`. Each text that the narrator speaks is a `say`: a row, the `title` of `AulaVideo` and the `heading` of `AulaChapter` ([ADR 07](../adr/07-spoken-text-is-say.md)). So a `pronounce` goes in a title or a heading as in a row:
+Use `pronounce` only for a word whose reading changes with the context. `pronounce` goes in a `say`. Each text that the narrator speaks is a `say`: a `say` item, the `title` of `AulaVideo` and the `heading` of `AulaChapter` ([ADR 07](../adr/07-spoken-text-is-say.md)). So a `pronounce` goes in a title or a heading as in a `say` item:
 
 ```ts
 import { AulaChapter, AulaVideo, paragraph, pronounce, say } from "@beff/aula";
@@ -117,7 +117,7 @@ const pipes = AulaChapter({
   heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
   metaphor: "a pipe under a street",
   camera: "push-in",
-  rows: () => [paragraph(), say`The ${pronounce("lead", { say: "led" })} pipes are old.`],
+  timeline: () => [paragraph(), say`The ${pronounce("lead", { say: "led" })} pipes are old.`],
 });
 
 export default AulaVideo({
@@ -159,10 +159,10 @@ export default AulaVideo({
 });
 ```
 
-- **Where it applies.** Each word of every text that the narrator speaks: each `say` of every chapter, the title of the video and the heading of each chapter. The narrator speaks the reading. The word list and `aula timeline` show the written word, and so do the title card, the chapter cards and the docked heading. The written word keeps its word time, and its time covers all of the reading. The engine splits each `say` at the words of the lexicon (`Project::split` in `crates/aula-wasm/src/lexicon.rs`), and each one is spoken in misaki's inline form, `[word](/phonemes/)`, as a `pronounce` word is. A heading is split when the chapter is read, as a `say` row is, and the title when the narration script (`narrationScript`) is made.
+- **Where it applies.** Each word of every text that the narrator speaks: each `say` of every chapter, the title of the video and the heading of each chapter. The narrator speaks the reading. The word list and `aula timeline` show the written word, and so do the title card, the chapter cards and the docked heading. The written word keeps its word time, and its time covers all of the reading. The engine splits each `say` at the words of the lexicon (`Project::split` in `crates/aula-wasm/src/lexicon.rs`), and each one is spoken in misaki's inline form, `[word](/phonemes/)`, as a `pronounce` word is. A heading is split when the chapter is read, as a `say` item is, and the title when the narration script (`narrationScript`) is made.
 - **The match.** It is the match of aula's lexicon: the whole word, with marks around it (`(aula)`, `“aula”`) and a possessive (`aula's`). The case must be the same. One exception: a key that starts with a lowercase letter also matches the word with a capital first letter, for the start of a sentence (`aula` matches `Aula`). `Mobject` does not match `mobject` or `Mobjects`, and `GB` does not match `gb`.
 - **The order.** For each word, the first that has it gives the reading: `pronounce` in the `say`, then the video lexicon, then aula's lexicon (its words and its rules), then misaki's dictionaries, and then eSpeak NG. The title and the headings have the same order.
-- **Titles and headings.** A word of the title or of a heading that has one reading in all of the video goes in the video lexicon, as for a `say` row ([#491](https://github.com/lucasavila00/aula/issues/491)). When the word must have another reading only there, write the title or the heading as a `say` with `pronounce` (refer to [A reading that depends on the context](#a-reading-that-depends-on-the-context)).
+- **Titles and headings.** A word of the title or of a heading that has one reading in all of the video goes in the video lexicon, as for a `say` item ([#491](https://github.com/lucasavila00/aula/issues/491)). When the word must have another reading only there, write the title or the heading as a `say` with `pronounce` (refer to [A reading that depends on the context](#a-reading-that-depends-on-the-context)).
 - **Kits and series.** A kit gives its words in the lexicon of its part of a theme, and a series in its own part (refer to [Kits](./kits.md#lexicon)). The words add up: a word of the video replaces the same word of a series or of the kit.
 - **The same in each place.** The CLI and the browser (`aula web`, a site) read the lexicon from the video module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
 - **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.

@@ -45,7 +45,7 @@ export default AulaChapter({
   metaphor:
     "two sealed boxes, the violet engine and the blue renderer, each with a WIT tag on its edge as the only door; calls go in and out only through that door.",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     const engine = frameBox(3.4, 2.6, ENGINE, 0.16).moveTo([-1.2, -0.15]);
     const engineName = label("engine", ENGINE).nextTo(engine, m.UP, { buff: 0.12 });
     const renderer = frameBox(3.0, 2.6, RENDER, 0.16).moveTo([4.0, -0.15]);

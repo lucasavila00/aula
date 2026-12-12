@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ERROR, GREY, HOST, INK, box, label, rowColumn, segment, tick, timeLine } = kit.aula;
+const { CODE, ERROR, GREY, HOST, INK, box, label, timelineColumn, segment, tick, timeLine } = kit.aula;
 
 const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";
@@ -88,8 +88,8 @@ export default AulaChapter({
   metaphor:
     "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and the engine writes one scene file block from it.",
   camera: "breathe",
-  rows: () => {
-    const column = rowColumn(["paragraph", "say", "show", "say", "show"], {
+  timeline: () => {
+    const column = timelineColumn(["paragraph", "say", "show", "say", "show"], {
       width: 1.8,
       top: [-4.8, 2.5],
     });
@@ -156,8 +156,8 @@ export default AulaChapter({
       paragraph`the render pass runs each move from the first word of the say above it.`({
         sources: [RUN, ENGINE, CHAPTERS, CLOCK],
       }),
-      say`aula reads the rows again to make the picture, now with the word times.`,
-      show`the row column stands above the time line of one chapter, with its word ticks``50%`((s) => {
+      say`aula reads the timeline again to make the picture, now with the word times.`,
+      show`the timeline column stands above the time line of one chapter, with its word ticks``50%`((s) => {
         s.play(
           m.LaggedStart(...tileGroups.map((g) => m.FadeIn(g)), { lagRatio: 0.15 }),
           m.LaggedStart(m.Create(line), ...audio.map((a) => m.FadeIn(a)), ...ticks.map((t) => m.FadeIn(t)), {
@@ -256,7 +256,7 @@ export default AulaChapter({
         sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "packages/aula-video/src/stills.ts"],
       }),
       say`Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.`,
-      show`the red marks, the rows and the time line leave; the scene file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the scene, appears beside it toward a grey PNG files box``25%`(
+      show`the red marks, the timeline and the time line leave; the scene file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the scene, appears beside it toward a grey PNG files box``25%`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, waitName)));
           s.play(

@@ -182,7 +182,7 @@ export default AulaChapter({
   metaphor:
     "the time line: a horizontal line where each cue is a green segment of audio with gaps of silence, and each word gets a white tick where it starts.",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const cues = CUES.map((w, i) => cueBlock(PACKED[i] ?? 0, (PACKED[i] ?? 0) + w));
     const names = ["title", "heading", "paragraph"].map((n, i) =>

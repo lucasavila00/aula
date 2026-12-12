@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, rowColumn, tag } = kit.aula;
+const { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, timelineColumn, tag } = kit.aula;
 
 const BUILD = "packages/aula-core/scripts/engine-build.ts";
 const WIT = "crates/aula-wasm/wit/engine.wit";
@@ -50,7 +50,7 @@ export default AulaChapter({
   metaphor:
     "a wall between two sides: TypeScript at the left in blue, the violet engine at the right; calls cross the wall as arrows, and handles and numbers come back.",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     const wall = m
       .Rectangle({ width: 0.16, height: SIDE_H + 0.4 })
       .setStroke(GREY, { width: 0 })
@@ -150,14 +150,14 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`each row crosses with its file and line, so an engine error points at the chapter line.`({
+      paragraph`each item crosses with its file and line, so an engine error points at the chapter line.`({
         sources: [ENGINE_TS, RUN, WIT],
       }),
-      say`Each row crosses the wall the same way, with its file and its line.`,
+      say`Each item crosses the wall the same way, with its file and its line.`,
       show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag; the amber plug of the show tile stays in the TypeScript box``50%`(
         (s) => {
           s.play(...[panel, call, circle, handle, thread].map((x) => m.FadeOut(x)));
-          const column = rowColumn(["say", "show"], { width: 1.6, top: [-4.4, 0.4] });
+          const column = timelineColumn(["say", "show"], { width: 1.6, top: [-4.4, 0.4] });
           const [sayTile, showTile] = column.tiles;
           if (sayTile === undefined || showTile === undefined) return;
           const sayGroup = m.VGroup(sayTile.body, ...(sayTile.words ? [sayTile.words] : []));
@@ -172,7 +172,7 @@ export default AulaChapter({
           s.play(crossing.animate.shift([7.0, 0]), kept.animate.shift([-0.5, 0]));
         },
       ),
-      say`So an engine error points at the row's line in the chapter.`,
+      say`So an engine error points at the item's line in the chapter.`,
       show`a red arrow comes back from the engine box and lands on the grey tag of the show tile``40%`((s) => {
         s.play(showBody.animate.setStroke(ERROR, { width: 2.5 }).setFill(ERROR, { opacity: 0.22 }));
         const y = showTag.getCenter()[1];

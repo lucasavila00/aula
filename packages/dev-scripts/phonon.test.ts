@@ -17,7 +17,7 @@ import {
   paragraph,
   pronounce,
   readChapter,
-  type Row,
+  type TimelineItem,
   say,
   show,
 } from "@beff/aula-core";
@@ -128,7 +128,7 @@ test(
       heading: say`Units`,
       metaphor: "a pipe",
       camera: "off",
-      rows: () => [paragraph(), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
+      timeline: () => [paragraph(), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
     const project = AulaVideo({ id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] });
     const read = readChapter(project, 1, { host });
@@ -140,11 +140,11 @@ test(
   },
 );
 
-/** The paragraph cue of a project with the say `row` and the lexicon `lexicon`. */
-const cueOf = (row: Row, lexicon: Lexicon = {}) => {
+/** The paragraph cue of a project with the say `item` and the lexicon `lexicon`. */
+const cueOf = (item: TimelineItem, lexicon: Lexicon = {}) => {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
-  const rows = () => [paragraph(), row, show`a hold``25%`];
-  const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", rows });
+  const timeline = () => [paragraph(), item, show`a hold``25%`];
+  const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
   const project = AulaVideo({
     id: "names",
     music: false,

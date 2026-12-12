@@ -1063,7 +1063,7 @@ fn reading_phonemes(reading: Pronunciation) -> Result<String, Diagnostic> {
     })
 }
 
-/// The engine parts of the parts of a `say` (a row, the title or a heading). The reading of the
+/// The engine parts of the parts of a `say` (a `say` item, the title or a heading). The reading of the
 /// voices of `aula` (the phonemes, else the `say` in words) becomes phonemes here, with the
 /// front end of the narrator ([`reading_phonemes`]). So the spoken text has one inline form for
 /// the written word, and the word times keep the written word as one word. The `say` is the

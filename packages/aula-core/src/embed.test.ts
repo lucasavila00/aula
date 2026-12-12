@@ -1,4 +1,4 @@
-// The `embed` row: what `readChapter` and `timeline` say of it, with the files that the host
+// The `embed` item: what `readChapter` and `timeline` say of it, with the files that the host
 // gives.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { fileAsset } from "./asset.ts";
-import { AulaChapter, AulaVideo, embed, paragraph, readChapter, say, show, type Row } from "./index.ts";
+import { AulaChapter, AulaVideo, embed, paragraph, readChapter, say, show, type TimelineItem } from "./index.ts";
 import { type Host, v8Frames } from "./run.ts";
 import { type ThemePart } from "./text.ts";
 
@@ -48,17 +48,17 @@ const host: Host = {
 /** The imported file `name` of the host. */
 const file = fileAsset;
 
-/** The rows of a say and an embed of the file `given`. */
+/** The timeline of a say and an embed of the file `given`. */
 const clipRows = (given: string, image?: string) => () => [
   paragraph(),
   say`A clip plays.`,
   embed`a clip`(file(given), image === undefined ? undefined : { image: file(image) }),
 ];
 
-/** Reads a one-chapter project with these rows: its diagnostics as `severity line: message`. */
-function diagnostics(rows: () => Row[]): string[] {
-  const chapter = AulaChapter({ id: "rows", heading: say`Rows`, metaphor: "a sheet", camera: "off", rows });
-  const project = AulaVideo({ id: "rows", music: false, title: say`Rows`, theme, chapters: [chapter] });
+/** Reads a one-chapter project with these timeline: its diagnostics as `severity line: message`. */
+function diagnostics(timeline: () => TimelineItem[]): string[] {
+  const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
+  const project = AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] });
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);
 }

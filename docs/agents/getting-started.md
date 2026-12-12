@@ -83,7 +83,7 @@ export default AulaChapter({
   heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A square with sides of one unit has an area of one.`,
     show`a yellow unit square fades in, with its area under it``25%`,
@@ -111,7 +111,7 @@ pnpm aula check first-video-draft
 pnpm aula timeline first-video-draft
 ```
 
-`timeline` is the view of the agent: it prints the video as text, each paragraph with its notes, and each `say` and move with its line and its second, with each finding of `check` under its row. It uses the same clock as `check`, and plays no sound. Refer to [CLI](./cli.md#timeline).
+`timeline` is the view of the agent: it prints the video as text, each paragraph with its notes, and each `say` and move with its line and its second, with each finding of `check` under its item. It uses the same clock as `check`, and plays no sound. Refer to [CLI](./cli.md#timeline).
 
 ## Play it in the web player
 
@@ -123,7 +123,7 @@ pnpm aula web first-video-draft
 
 ## Animate the moves
 
-Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes the share of its `say` that its timing gives, and its plays split that time in proportion to their Manim run times (refer to [Chapters](./chapters.md#how-long-a-move-takes)). Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then run `aula preview` and open each of its contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`) with your image tool (refer to [CLI](./cli.md#preview)). `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
+Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes the share of its `say` that its timing gives, and its plays split that time in proportion to their Manim run times (refer to [Chapters](./chapters.md#how-long-a-move-takes)). Do not change the texts. Objects for the whole chapter go before `return [` in `timeline`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then run `aula preview` and open each of its contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`) with your image tool (refer to [CLI](./cli.md#preview)). `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
 
 ```bash
 pnpm exec tsc --noEmit

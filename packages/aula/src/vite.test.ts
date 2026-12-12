@@ -27,7 +27,7 @@ test("an imported picture is an Asset that m.Image draws in a chapter", () => {
     heading: say`A picture`,
     metaphor: "a photo",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A photo appears.`,
       show`the photo fades in``25%`((s) => {

@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
-import type { Row } from "./index.ts";
+import type { TimelineItem } from "./index.ts";
 import { chapterNarration, narrationScript } from "./text.ts";
 
 const theme: m.ThemePart = {
@@ -25,16 +25,16 @@ function here(): number {
   return Number(frame?.match(/:(\d+):\d+\)?$/)?.[1]);
 }
 
-/** The first error of a one-chapter project with `rows`, read and drawn as `aula preview` does,
+/** The first error of a one-chapter project with `timeline`, read and drawn as `aula preview` does,
  * on a narration where each cue lasts `seconds`: its message, its fix and its line in this
  * file. Undefined when the chapter draws. */
-function firstError(rows: () => Row[], seconds = 1) {
+function firstError(timeline: () => TimelineItem[], seconds = 1) {
   const project = AulaVideo({
     id: "limits",
     music: false,
     title: say`Limits`,
     theme,
-    chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", timeline })],
   });
   const read = readChapter(project, 1);
   const errors = read.diagnostics.filter((d) => d.severity === "error");
@@ -54,7 +54,11 @@ const described = (d: { message: string; hint?: string; location?: { file: strin
     : { message: d.message, hint: d.hint, line: d.location?.file.endsWith("limits.test.ts") ? d.location.line : -1 };
 
 /** One paragraph whose move runs `move`. */
-const moving = (move: (s: m.Scene) => void): Row[] => [paragraph(), say`It moves.`, show`it moves``100%`(move)];
+const moving = (move: (s: m.Scene) => void): TimelineItem[] => [
+  paragraph(),
+  say`It moves.`,
+  show`it moves``100%`(move),
+];
 
 /** A chain of `levels` groups: each group holds the group before it and a dot. */
 function chain(levels: number): m.Mobject {

@@ -24,7 +24,7 @@ test("each cue has the text of each word for a text voice, and the first word of
     heading: say`Units`,
     metaphor: "a pipe",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`It takes 50 ms. Then the ${pronounce("GB", { say: "Gee Bee" })} drive and the ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} pipe end.`,
       show`a hold``25%`,
@@ -63,7 +63,7 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
     heading: say`Long`,
     metaphor: "a pipe",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`,
       say`Short. Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`,
@@ -86,7 +86,7 @@ test("a number counts as its words", () => {
     heading: say`Numbers`,
     metaphor: "a pipe",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word 250,000.`,
       show`a hold``25%`,

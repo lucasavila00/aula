@@ -37,7 +37,7 @@ const theme: ThemePart = {
 /** Diagnostics name this file by its base name. */
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
-const rows = () => [paragraph(), say`The pipes are old.`, show`a hold``25%`];
+const timeline = () => [paragraph(), say`The pipes are old.`, show`a hold``25%`];
 
 /** The chapter text of chapter 1 and the narration script of a one-chapter project. */
 function script(chapter: AulaChapter, title: Parameters<typeof AulaVideo>[0]["title"], lexicon?: Lexicon) {
@@ -61,7 +61,7 @@ test("a title and a heading with pronounce show the written text and speak the r
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe under a street",
     camera: "off",
-    rows,
+    timeline,
   });
   const { project, text, cues } = script(
     chapter,
@@ -91,7 +91,7 @@ test("the title card and the chapter card draw the written text", () => {
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
     camera: "off",
-    rows,
+    timeline,
   });
   const project = AulaVideo({
     id: "video",
@@ -112,7 +112,7 @@ test("pronounce comes before the project lexicon in the title and in a heading",
     heading: say`${pronounce("GB", { say: "Great Britain" })} and GB`,
     metaphor: "a map",
     camera: "off",
-    rows,
+    timeline,
   });
   const { cues } = script(chapter, say`${pronounce("GB", { say: "Great Britain" })} and GB`, lexicon);
   const expected = [`[GB](/${phonemize("Great Britain")}/)`, "and", `[GB](/${phonemize("gigabytes")}/).`];
@@ -120,24 +120,24 @@ test("pronounce comes before the project lexicon in the title and in a heading",
   expect(cues[1]?.[0]?.words).toEqual(expected);
 });
 
-test("a heading has the same spoken text and phonemes as the same words in a say row", () => {
+test("a heading has the same spoken text and phonemes as the same words in a say item", () => {
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed.`,
     metaphor: "a pipe",
     camera: "off",
-    rows: () => [paragraph(), say`Why ${pronounce("lead", { say: "led" })} pipes failed.`, show`a hold``25%`],
+    timeline: () => [paragraph(), say`Why ${pronounce("lead", { say: "led" })} pipes failed.`, show`a hold``25%`],
   });
   const { cues } = script(chapter, say`Pipes`);
-  const [heading, row] = [cues[1]?.[0], cues[1]?.[1]];
-  if (heading === undefined || row === undefined) throw new Error("no cue");
-  expect(heading.text).toBe(row.text);
-  expect(heading.words).toEqual(row.words);
-  expect(phonemize(heading.words.join(" "))).toBe(phonemize(row.words.join(" ")));
+  const [heading, cue] = [cues[1]?.[0], cues[1]?.[1]];
+  if (heading === undefined || cue === undefined) throw new Error("no cue");
+  expect(heading.text).toBe(cue?.text);
+  expect(heading.words).toEqual(cue?.words);
+  expect(phonemize(heading.words.join(" "))).toBe(phonemize(cue?.words.join(" ") ?? ""));
 });
 
 test("a say with no pronounce is one part with no reading", () => {
-  const chapter = AulaChapter({ id: "summary", heading: say`Summary`, metaphor: "a sheet", camera: "off", rows });
+  const chapter = AulaChapter({ id: "summary", heading: say`Summary`, metaphor: "a sheet", camera: "off", timeline });
   const { project, text, cues } = script(chapter, say`Pipes`);
   expect(project.titleParts).toEqual([{ text: "Pipes" }]);
   expect(chapter.headingParts).toEqual([{ text: "Summary" }]);
@@ -154,7 +154,7 @@ test("the word time of a pronounce word of a title and of a heading is on its wr
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
     camera: "off",
-    rows,
+    timeline,
   });
   const { cues } = script(chapter, say`The ${pronounce("GB", { say: "Great Britain" })} story`);
   for (const cue of [cues[0]?.[0], cues[1]?.[0]]) {
@@ -186,7 +186,7 @@ test("a title or a heading that is not a say does not compile, and is an error w
       heading: paragraph(),
       metaphor: "a sheet",
       camera: "off",
-      rows,
+      timeline,
     }),
   ).toThrow("AulaChapter: write heading: say`…`");
 });
@@ -218,7 +218,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     heading: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })}`,
     metaphor: "a pipe",
     camera: "off",
-    rows,
+    timeline,
   });
   const line = 218;
   const project = AulaVideo({ id: "pipes", music: false, title: say`Pipes`, theme, chapters: [chapter] });
@@ -249,7 +249,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     heading: say`...`,
     metaphor: "a pipe",
     camera: "off",
-    rows: () => [paragraph(), say`...`, show`hold``25%`],
+    timeline: () => [paragraph(), say`...`, show`hold``25%`],
   });
   const headingLine = 249;
   const paragraphLine = 252;
@@ -284,7 +284,7 @@ test("a plain string title or heading is an error at the line of its call, with 
   const titleLine = 283;
   const heading = diagnosticOfCall(() =>
     // @ts-expect-error A heading is a say.
-    AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", rows }),
+    AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline }),
   );
   const headingLine = 287;
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([

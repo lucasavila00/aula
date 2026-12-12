@@ -6,7 +6,7 @@ export default AulaChapter({
   heading: say`A high tone`,
   metaphor: "a square that waits while a high tone plays.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const square = m.Square({ sideLength: 1.5 }).setFill(m.YELLOW, { opacity: 0.5 });
 
     return [

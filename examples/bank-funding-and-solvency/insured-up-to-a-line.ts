@@ -25,7 +25,7 @@ export default AulaChapter({
   metaphor:
     "insurance as capped slots — each depositor, at each bank, in each ownership category, gets one slot with the same gold cap line; money below the line is insured (teal), money above it is uninsured (red).",
   camera: "breathe",
-  rows: () => {
+  timeline: () => {
     const schematic = kit.note("schematic units");
     const date = kit.dateTag("March 2023");
     let slotA: ReturnType<typeof kit.Slot>;

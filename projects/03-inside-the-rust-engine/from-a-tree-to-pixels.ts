@@ -14,7 +14,7 @@ export default AulaChapter({
   heading: say`From a tree to pixels`,
   metaphor: "the three core objects side by side: the scene tree, the frame grid and the pixel grid.",
   camera: "breathe",
-  rows: () => {
+  timeline: () => {
     // Left: the scene tree and the teal box that it draws.
     const group = treeNode("group", [-4.6, 1.3]);
     const boxNode = treeNode("box", [-5.4, 0.2], 1.1);

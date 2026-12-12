@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { checkLexicon, AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "./index.ts";
-import type { Lexicon, Row } from "./index.ts";
+import type { Lexicon, TimelineItem } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { theme as defaultTheme } from "./theme.ts";
 import { chapterNarration, narrationScript, phonemize, type ThemePart } from "./text.ts";
@@ -32,9 +32,9 @@ const LEXICON: Lexicon = {
   GB: { say: "Great Britain" },
 };
 
-/** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
-const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
-  const chapter = AulaChapter({ id: "words", heading: say`Words`, metaphor: "a sheet", camera: "off", rows });
+/** The cue of the first paragraph of a one-chapter project with these timeline and this lexicon. */
+const cue = (timeline: () => TimelineItem[], lexicon: Lexicon = LEXICON) => {
+  const chapter = AulaChapter({ id: "words", heading: say`Words`, metaphor: "a sheet", camera: "off", timeline });
   const project = AulaVideo({
     id: "words",
     music: false,
@@ -52,7 +52,7 @@ const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
 };
 
 /** The spoken text of one say: its words, as the narrator joins them. */
-const spoken = (rows: () => Row[], lexicon?: Lexicon) => cue(rows, lexicon).words.join(" ");
+const spoken = (timeline: () => TimelineItem[], lexicon?: Lexicon) => cue(timeline, lexicon).words.join(" ");
 
 const one = (text: TemplateStringsArray) => () => [paragraph(), say(text), show`a hold``25%`];
 
@@ -180,13 +180,13 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
 });
 
 test("the title and a heading are spoken with the lexicon, and the screen shows them as written (#491)", () => {
-  const rows = one`In aula, a Mobject is a thing.`;
+  const timeline = one`In aula, a Mobject is a thing.`;
   const chapter = AulaChapter({
     id: "what-aula-s-mobject-draws",
     heading: say`What aula's Mobject draws`,
     metaphor: "a sheet",
     camera: "off",
-    rows,
+    timeline,
   });
   const project = AulaVideo({
     id: "aula-and-gb",

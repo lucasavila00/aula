@@ -1,7 +1,7 @@
 // The Markdown of a video (#1263): all its text in one file, `<video>/index.md`, for an agent or
 // an LLM to read with one request instead of running the app. The text only: `#` title, then per
 // chapter its heading (`##`, numbered as its card) and one paragraph per paragraph (the written
-// words of its `say` rows, as the article has them), with the notice of the video when it has
+// words of its `say` items, as the article has them), with the notice of the video when it has
 // one (`theme.picture.notice`) in a YAML front matter block before the title (#1346). No pictures,
 // no sources, no notes for the author. Pure functions of the chapter texts. The text of a paragraph
 // (`paragraphText`) is the one helper of it: the Markdown and the article of the app read the same
@@ -9,7 +9,7 @@
 
 import type { ChapterText } from "@beff/aula-core/text";
 
-/** The text of a paragraph: the written words of its `say` rows, joined with one space. Its notes
+/** The text of a paragraph: the written words of its `say` items, joined with one space. Its notes
  * for the author (the sources, the mechanism) are not in it. */
 export const paragraphText = (paragraph: ChapterText["paragraphs"][number]): string =>
   paragraph.says.map((say) => say.text).join(" ");

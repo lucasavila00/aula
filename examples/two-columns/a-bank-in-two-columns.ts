@@ -6,7 +6,7 @@ export default AulaChapter({
   heading: say`A bank in two columns`,
   metaphor: "the bank as a two-column balance sheet.",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     const LOANS = [kit.row("loans", 60, kit.ASSET)];
     const DEPOSITS = [kit.row("deposits", 45, kit.LIAB)];
 

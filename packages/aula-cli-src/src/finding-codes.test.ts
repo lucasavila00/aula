@@ -92,7 +92,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
     heading: say`Missing glyph`,
     metaphor: "a box",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A word shows on the page.`,
       show`the word fades in``25%`((s) => {

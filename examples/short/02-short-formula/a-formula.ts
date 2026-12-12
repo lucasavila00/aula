@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`A formula`,
   metaphor: "one line of algebra",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`Equity is the gap.`,
     show`the formula writes itself``25%`((s) => {

@@ -4,13 +4,13 @@ import {
   AulaChapter,
   AulaVideo,
   m,
-  paragraph as row,
+  paragraph as coreParagraph,
   readChapter,
   renderChapter,
   say,
   show,
   type OpenMove,
-  type Row,
+  type TimelineItem,
   type Rule,
 } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
@@ -47,13 +47,13 @@ function diagnostics(
 
 /** A one-paragraph chapter: `first` starts it, then one say and the open move `note` with a
  * function. */
-const chapter = (first: Row, line: Row, note: OpenMove) =>
+const chapter = (first: TimelineItem, line: TimelineItem, note: OpenMove) =>
   AulaChapter({
     id: "two-squares",
     heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       first,
       line,
       note((s) => {
@@ -122,7 +122,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
     heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph`the area grows four times.`({ sources: [] }),
       say`So the square with sides of two holds four unit squares.`,
       show`the square appears with its names``25%`(move),
@@ -159,7 +159,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
 
 /** The frame where each move of a one-paragraph chapter starts, drawn on a fixed clock:
  * `first` starts the paragraph, then two says, each with a move. */
-function moveStarts(first: Row): number[] {
+function moveStarts(first: TimelineItem): number[] {
   const project = AulaVideo({
     id: "a-project",
     music: false,
@@ -171,7 +171,7 @@ function moveStarts(first: Row): number[] {
         heading: say`Two squares`,
         metaphor: "a square tiled with unit squares",
         camera: "off",
-        rows: () => [
+        timeline: () => [
           first,
           say`A square with sides of one unit has an area of one.`,
           show`a square fades in``25%`((s) => {
@@ -195,21 +195,21 @@ function moveStarts(first: Row): number[] {
 }
 
 test("the method starts each move 0.1 s before its words", () => {
-  const core = moveStarts(row());
+  const core = moveStarts(coreParagraph());
   const method = moveStarts(paragraph`a square doubles its area`({ sources: [] }));
   // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
   // 1.5 s after the heading, and the card docks after 1.0 s, so the first move has its lead too.
   expect(method).toEqual([(core[0] ?? 0) - 6, (core[1] ?? 0) - 6]);
 });
 
-/** The first diagnostic of reading a chapter with `rows` (no errors: undefined). */
-const firstDiagnostic = (rows: () => Row[]) => {
+/** The first diagnostic of reading a chapter with `timeline` (no errors: undefined). */
+const firstDiagnostic = (timeline: () => TimelineItem[]) => {
   const bad = AulaChapter({
     id: "two-squares",
     heading: say`Two squares`,
     metaphor: "a square tiled with unit squares",
     camera: "off",
-    rows,
+    timeline,
   });
   const project = AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [bad] });
   const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };

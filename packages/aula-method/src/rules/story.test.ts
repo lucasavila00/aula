@@ -14,7 +14,7 @@ import {
   show,
   type ChapterFacts,
   type ParagraphFacts,
-  type Row,
+  type TimelineItem,
 } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 import type { ThemePart } from "@beff/aula-core/text";
@@ -30,9 +30,9 @@ const theme: ThemePart = {
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
-/** The codes of `aula check` on a chapter with these rows. */
-const codesOf = (rows: () => Row[], metaphor = "a sheet"): string[] => {
-  const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", rows });
+/** The codes of `aula check` on a chapter with this timeline. */
+const codesOf = (timeline: () => TimelineItem[], metaphor = "a sheet"): string[] => {
+  const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
   const project = AulaVideo({ id: "sparse", music: false, title: say`Sparse`, theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map((d) => d.code ?? "");
 };

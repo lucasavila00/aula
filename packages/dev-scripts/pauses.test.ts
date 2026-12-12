@@ -62,7 +62,7 @@ async function paragraphs() {
     heading: say`Banks`,
     metaphor: "a vault",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`The bank keeps a part of the money. It lends the rest to other people.`,
       paragraph(),

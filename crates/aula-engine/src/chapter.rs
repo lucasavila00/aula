@@ -1,7 +1,7 @@
 //! The narration clock.
 //!
-//! A [`Chapter`] is one narration chapter, written in rows, in time order. The JS runner
-//! gives it the rows of a chapter module and, after each `show`, the calls of its move:
+//! A [`Chapter`] is one narration chapter, written as timeline items, in time order. The JS runner
+//! gives it the items of a chapter module and, after each `show`, the calls of its move:
 //!
 //! ```ignore
 //! c.header(Header { heading: "A square and a circle", metaphor: "…", camera: "push-in" });
@@ -19,12 +19,12 @@
 //! joined with one space. `open` is an open move (a `show` with no animation yet); `show` is a
 //! move with its calls after it. A chapter is written in passes:
 //!
-//! 1. **Text** ([`Chapter::text_pass`]): the rows only, with no move, no narration and no
+//! 1. **Text** ([`Chapter::text_pass`]): the items only, with no move, no narration and no
 //!    timing. It collects the [`ChapterText`]: the chapter's narration script and storyboard.
-//! 2. **Order** ([`Chapter::order_pass`]): the rows and the calls of the moves, with no clock.
+//! 2. **Order** ([`Chapter::order_pass`]): the items and the calls of the moves, with no clock.
 //!    Each animation jumps to its end, and the checks look at the picture after each one. This
 //!    is `aula check`.
-//! 3. **Render** ([`Chapter::new`] with the text in [`Options`]): the rows and the calls of the
+//! 3. **Render** ([`Chapter::new`] with the text in [`Options`]): the items and the calls of the
 //!    moves, on the narration word times. Each move runs once.
 //!
 //! **A move starts a lead before its say.** A paragraph can give a lead in seconds
@@ -76,7 +76,7 @@
 //! of it is an error, and the runner makes a read of it from the move code an error
 //! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
 //!
-//! Every row takes its place in the chapter file (the JS binding passes the line and
+//! Every item takes its place in the chapter file (the JS binding passes the line and
 //! column of the call), so errors name it. A rule that the chapter breaks stops it with a
 //! [`Diagnostic`]; a text rule that does not stop it is recorded in [`Chapter::problems`], so
 //! one run reports them all. Time is
@@ -216,7 +216,7 @@ pub trait FrameSink {
 /// A clip that the render pass played: where its sound starts, and what it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Played {
-    /// The path of the file, as the `embed` row has it.
+    /// The path of the file, as the `embed` item has it.
     pub path: String,
     /// The path of its picture, for a sound.
     pub image: Option<String>,
@@ -229,7 +229,7 @@ pub struct Played {
     pub frames: i64,
 }
 
-/// The file behind an `embed` row, as the host read its header: what it is and its length in
+/// The file behind an `embed` item, as the host read its header: what it is and its length in
 /// seconds.
 pub type ClipFile = Result<(EmbedKind, f64), String>;
 
@@ -437,7 +437,7 @@ fn compress(start: i64, tapes: &[i64], finals: &[i64]) -> Result<Vec<f64>, (i64,
 }
 
 /// A wait of the narration (the render pass): the audio sample where it waits, its frames,
-/// and its row: the move that it waits for, or the `embed` whose clip plays in it (`clip`).
+/// and its item: the move that it waits for, or the `embed` whose clip plays in it (`clip`).
 #[derive(Clone, Debug)]
 pub(crate) struct Wait {
     pub(crate) at: i64,
@@ -494,7 +494,7 @@ pub struct Chapter {
     /// The notice of the video ([`Chapter::set_notice`]): in the chrome list too, and named
     /// apart so that every frame draws it (#1344).
     pub(crate) notice: Vec<Mob>,
-    /// The chapter line of the current call (the row, the `play` or the hold).
+    /// The chapter line of the current call (the item, the `play` or the hold).
     pub(crate) place: Place,
     /// The chapter line that first showed each object, by mobject id (the order pass).
     pub(crate) first_shown: HashMap<usize, Place>,
@@ -518,7 +518,7 @@ pub struct Chapter {
     pub(crate) narration: Narration,
     /// The moves (`show` and `open`) written so far.
     moves: usize,
-    /// The move that runs now, until the next row.
+    /// The move that runs now, until the next item.
     moving: Option<Moving>,
     /// The frames of the current `say`, from its first word to the first word of the next
     /// `say`, or to the end of the speech of its paragraph (the render pass).
@@ -674,7 +674,7 @@ impl Chapter {
         }
     }
 
-    /// The order pass of chapter `chapter` of `chapter_count` (`aula check`): the rows and the
+    /// The order pass of chapter `chapter` of `chapter_count` (`aula check`): the items and the
     /// moves with no narration, no clock and no frames. Each animation jumps to its end, and
     /// the checks look at the picture after it. The picture is on frames of colour
     /// `background` (the theme's `picture.background`, as in the render pass): the contrast
@@ -754,18 +754,18 @@ impl Chapter {
         Ok(self.written.paragraphs.last_mut().unwrap())
     }
 
-    // --- the rows ------------------------------------------------------------
+    // --- the items ------------------------------------------------------------
 
     /// The chapter header: its heading (spoken first) and its metaphor. The runner calls it
     /// once, before the chapter body. The engine draws no card: in the render pass, the runner
-    /// draws it after this row, with [`Chapter::heading_cue`] and [`Chapter::set_chrome`].
+    /// draws it after this header, with [`Chapter::heading_cue`] and [`Chapter::set_chrome`].
     pub fn header(&mut self, place: &Place, header: Header) {
         let heading = [SayPart::Text(header.heading.to_string())];
         self.header_parts(place, &heading, header.metaphor, Some(header.camera));
     }
 
     /// [`Chapter::header`] with a heading that is a `say`: its parts, with the rules of a
-    /// `say` row ([`crate::say_texts`]). The cards show the written text, and the narrator
+    /// `say` item ([`crate::say_texts`]). The cards show the written text, and the narrator
     /// speaks the spoken text. `camera` is the name of the camera mode: none, or a name that is not
     /// a mode, is a problem, and the chapter has no camera.
     pub fn header_parts(
@@ -777,7 +777,7 @@ impl Chapter {
     ) {
         let place = self.here(place);
         let hint = format!(
-            "give the chapter a camera mode, one of {}: AulaChapter({{ heading, metaphor, camera: \"push-in\", rows }}); see Camera modes in the Chapters page",
+            "give the chapter a camera mode, one of {}: AulaChapter({{ heading, metaphor, camera: \"push-in\", timeline }}); see Camera modes in the Chapters page",
             CameraMode::names()
         );
         match camera.map(|name| (name, CameraMode::named(name))) {
@@ -901,7 +901,7 @@ impl Chapter {
                 "empty-say",
                 "say: empty text".into(),
                 &place,
-                "give the next words of the narration, or delete the row",
+                "give the next words of the narration, or delete the say",
             );
         } else if let Some(found) = latex_in(text) {
             self.problem(
@@ -1014,7 +1014,7 @@ impl Chapter {
 
     /// A prepared clip, after the `say` above it: the narration is silent for the clip and
     /// `EMBED_TAIL` frames, then the next `say` starts. `file` is what the host read in the file
-    /// header: a problem is an error at this row, and the chapter goes on.
+    /// header: a problem is an error at this item, and the chapter goes on.
     pub fn embed(
         &mut self,
         place: &Place,
@@ -1832,7 +1832,7 @@ impl Chapter {
             return Err(Diagnostic::error("the chapter has no paragraph")
                 .code("chapter-no-paragraph")
                 .at_opt(self.written.place.clone())
-                .hint("add paragraph() and its say rows"));
+                .hint("add paragraph() and its say items"));
         }
         match self.pass {
             Pass::Text => {}

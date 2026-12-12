@@ -40,7 +40,7 @@ beforeAll(() => {
     heading: say`A bank in two columns`,
     metaphor: "two columns",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A photo appears.`,
       show`a photo fades in``25%`((s) => {

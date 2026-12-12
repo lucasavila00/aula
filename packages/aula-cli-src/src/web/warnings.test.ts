@@ -47,7 +47,7 @@ function slowProject() {
         heading: say`Slow`,
         metaphor: "a clock",
         camera: "off",
-        rows: () => [
+        timeline: () => [
           paragraph(),
           say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
           show`a square``25%`((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),

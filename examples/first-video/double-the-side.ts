@@ -8,7 +8,7 @@ export default AulaChapter({
   heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     const first = tile([-0.5, 0.5]);
     const more = [tile([0.5, 0.5]), tile([-0.5, -0.5]), tile([0.5, -0.5])];
     const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);

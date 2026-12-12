@@ -19,7 +19,7 @@ import {
   say,
   show,
   type FontFile,
-  type Row,
+  type TimelineItem,
   type Rule,
 } from "./index.ts";
 import type { Mobject } from "./engine.ts";
@@ -68,10 +68,10 @@ const SERIF: FontFile[] = [
   { family: "Serif", style: "italic", file: fileAsset("fonts/serif-italic.ttf") },
 ];
 
-/** A one-chapter project whose rows run `make` (with the project fonts set) and show what it
+/** A one-chapter project whose timeline run `make` (with the project fonts set) and show what it
  * returns. */
 function project(make: () => Mobject, fonts: readonly FontFile[] = SERIF, projectTheme: ThemePart = theme) {
-  const rows = (): Row[] => {
+  const timeline = (): TimelineItem[] => {
     const shown = make();
     return [
       paragraph(),
@@ -81,7 +81,7 @@ function project(make: () => Mobject, fonts: readonly FontFile[] = SERIF, projec
       }),
     ];
   };
-  const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", rows });
+  const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", timeline });
   return AulaVideo({
     id: "fonts",
     music: false,
@@ -120,7 +120,7 @@ function made(make: () => Mobject, fonts: readonly FontFile[] = SERIF): Measured
     }, fonts),
   );
   expect(found.filter((d) => d.startsWith("error"))).toEqual([]);
-  if (measured === undefined) throw new Error("the rows did not run");
+  if (measured === undefined) throw new Error("the timeline did not run");
   return measured;
 }
 

@@ -13,7 +13,7 @@ function findings(...moves: OpenMove[]): string[] {
     heading: say`A run`,
     metaphor: "the balance sheet",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph`a run drains cash.`({ sources: [] }),
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],

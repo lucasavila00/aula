@@ -8,7 +8,7 @@ export default AulaChapter({
   heading: say`A square`,
   metaphor: "a yellow square",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph``({ sources: [] }),
     say`A square fades in.`,
     show`a yellow square fades in``25%`((s) => {

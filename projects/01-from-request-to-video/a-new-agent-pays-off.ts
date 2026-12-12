@@ -98,7 +98,7 @@ export default AulaChapter({
   metaphor:
     "separate dashed context boxes, one for each piece of work; chapter boxes side by side fill in parallel, and a blank box holds no old version.",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     const boxes = [-4.9, -1.65, 1.65, 4.9].map((x) => contextBox([x, 0.3]));
     const lone = figure();
 
@@ -117,9 +117,9 @@ export default AulaChapter({
     const colBoxes = colX.map((x) => contextBox([x, 0.3], 3.1, 2.7));
     const colTiles = colX.map((x) => [0.85, 0.3, -0.25].map((dy) => noteTile([x - 0.35, 0.3 + dy])));
     const colPlugs = colTiles.map((tiles) => tiles.slice(0, 2).map((t) => plugAt([t.socket[0] + 0.7, t.socket[1]])));
-    const laterPlugs = [[2], [2]].map((rows, ci) => {
+    const laterPlugs = [[2], [2]].map((indexes, ci) => {
       const tiles = colTiles[ci + 1] ?? [];
-      return rows.map((r) => plugAt([(tiles[r]?.socket[0] ?? 0) + 0.7, tiles[r]?.socket[1] ?? 0]));
+      return indexes.map((r) => plugAt([(tiles[r]?.socket[0] ?? 0) + 0.7, tiles[r]?.socket[1] ?? 0]));
     });
     const colGate = gateAt(-2.35, 0.3);
     const firstCol = (): m.Mobject[] => [...(colTiles[0] ?? []).map((t) => t.group), ...(colPlugs[0] ?? [])];

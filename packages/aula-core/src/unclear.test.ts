@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "./index.ts";
-import type { Lexicon, Row } from "./index.ts";
+import type { Lexicon, TimelineItem } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript, phonemize, unclearWords, words, type ThemePart } from "./text.ts";
 
@@ -23,10 +23,10 @@ const theme: ThemePart = {
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
-/** The unclear words of each cue of a one-chapter project with these rows: the title, the
+/** The unclear words of each cue of a one-chapter project with these timeline: the title, the
  * heading and the first paragraph. */
-const ofProject = (rows: () => Row[], lexicon: Lexicon, title = say`Words`, heading = say`Words`) => {
-  const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", rows });
+const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title = say`Words`, heading = say`Words`) => {
+  const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", timeline });
   const project = AulaVideo({
     id: "video",
     music: false,
@@ -40,8 +40,8 @@ const ofProject = (rows: () => Row[], lexicon: Lexicon, title = say`Words`, head
   return script.flat().map((cue) => unclearWords(cue.words));
 };
 
-/** The unclear words of the first paragraph of a one-chapter project with these rows. */
-const ofRows = (rows: () => Row[], lexicon: Lexicon = {}) => ofProject(rows, lexicon)[2];
+/** The unclear words of the first paragraph of a one-chapter project with these timeline. */
+const ofTimeline = (timeline: () => TimelineItem[], lexicon: Lexicon = {}) => ofProject(timeline, lexicon)[2];
 
 /** Each unclear word of a text as `kind word: reading`. */
 const lines = (text: string) => unclearWords(words(text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
@@ -106,11 +106,11 @@ const short = () => [paragraph(), say`A square.`, show`a hold``25%`];
 
 test("a word that pronounce decides is not in the list", () => {
   // Only the use with no `pronounce`.
-  expect(ofRows(withPronounce)).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim") }]);
+  expect(ofTimeline(withPronounce)).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim") }]);
 });
 
 test("a word that the video lexicon decides is not in the list", () => {
-  expect(ofRows(plain)?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
+  expect(ofTimeline(plain)?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
     // An entry with the reading that the word has now says that the reading is correct.
@@ -118,7 +118,7 @@ test("a word that the video lexicon decides is not in the list", () => {
     GB: { say: "gigabytes" },
     sin: { say: "sine" },
   };
-  expect(ofRows(plain, lexicon)).toEqual([]);
+  expect(ofTimeline(plain, lexicon)).toEqual([]);
 });
 
 /** The words of each cue of a project with unclear words in its title and its heading. */

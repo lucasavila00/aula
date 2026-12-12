@@ -9,7 +9,7 @@ export default AulaChapter({
   heading: say`A picture that zooms`,
   metaphor: "a magnifying glass over a logo.",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     const still = m.Image(logo, { height: 4 / 3 }).shift(m.mul(m.LEFT, 4.6));
     const zoomed = m.Image(logo, { height: 4 / 3 }).shift(m.mul(m.RIGHT, 1.4));
 

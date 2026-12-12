@@ -104,14 +104,14 @@ export function picturePages(groups: readonly TileGroup[]): PicturePage[] {
   });
 }
 
-/** What a still of an `embed` row draws over its frame: the picture of a sound (its path from the
+/** What a still of an `embed` item draws over its frame: the picture of a sound (its path from the
  * root of the run), or the lines of the card of a video. */
 export interface TileEmbed {
   picture: string | undefined;
   lines: string[];
 }
 
-/** What the still of an `embed` row draws: a sound shows its image (or the picture that stays);
+/** What the still of an `embed` item draws: a sound shows its image (or the picture that stays);
  * a video shows a card with its note, its file and its length. */
 export function tileEmbed(still: Still): TileEmbed | undefined {
   const clip = still.embed;

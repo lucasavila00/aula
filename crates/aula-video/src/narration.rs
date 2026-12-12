@@ -26,7 +26,7 @@ pub struct Line {
     pub words: Vec<String>,
     /// What it is.
     pub kind: Kind,
-    /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
+    /// The chapter line of its `header` or `paragraph` item (`file:line`), none for the title.
     pub place: Option<String>,
     /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], or the pause between
     /// paragraphs of [`Pauses`]), from its last sound to the first sound of the next cue. The last

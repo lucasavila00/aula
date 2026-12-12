@@ -19,7 +19,7 @@ const chapter = AulaChapter({
   heading: say`Pipes`,
   metaphor: "a pipe",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`The ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} pipe, Felix and ${pronounce("GB", { say: "Gee Bee" })}.`,
     say`Old ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} again, with Lottie and Felix's pipe.`,

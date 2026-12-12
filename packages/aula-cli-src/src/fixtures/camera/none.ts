@@ -5,7 +5,7 @@ export default AulaChapter({
   id: "no-camera",
   heading: say`No camera`,
   metaphor: "a square with no camera",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A square comes in.`,
     show`a square fades in``25%`((s) => {

@@ -79,7 +79,7 @@ const chapter = AulaChapter({
   heading: say`One square`,
   metaphor: "a tile",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A square comes in from the left, and it stays in the middle of the frame.`,
     show`the square comes in``25%`((s) => {
@@ -544,8 +544,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
 
 const near = (a: number | undefined, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
 
-/** A video with the embed rows of examples/embed-clip and a short say between two clips. */
-const EMBED_ROWS = fileURLToPath(new URL("./fixtures/embed-rows", import.meta.url));
+/** A video with the embed items of examples/embed-clip and a short say between two clips. */
+const EMBED_ITEMS = fileURLToPath(new URL("./fixtures/embed-items", import.meta.url));
 
 /** The seconds (every quarter) where the pixel of the frame of `file` at the centre of row `y`
  * (the centre of the frame by default) is the green of the pictures of `examples/embed-clip`
@@ -600,7 +600,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       }),
     );
     // The embed rows of examples/embed-clip, with short says and no animation.
-    const example = await loadVideo(capabilities, ROOT, EMBED_ROWS);
+    const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS);
     const file = path.join(temp, "out", "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
     // Without --srt, export writes the MP4 and nothing else.
@@ -643,7 +643,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       }),
     );
     // The video has no notice in its theme: the option gives the notice of this file.
-    const example = await loadVideo(capabilities, ROOT, EMBED_ROWS);
+    const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS);
     const notice = "Internal — do not distribute";
     const file = path.join(temp, "notice.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file, undefined, undefined, notice)).toBe(true);
@@ -709,7 +709,7 @@ test("export stops at check on an open move", async () => {
     heading: say`Open`,
     metaphor: "a gap",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`Nothing moves here yet, and the frame waits for its move.`,
       show`a move to come``25%`,
@@ -751,7 +751,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     heading: say`Missing glyph`,
     metaphor: "a box",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A word shows on the page.`,
       show`the word fades in``25%`((s) => {

@@ -94,7 +94,7 @@ export interface LocalVideo {
   /** The name of each chapter: `title`, then the id of each chapter (`chapterNames`). */
   names: string[];
   /** `script` after it reads the files that the texts of the chapters ask for (the clips of the
-   * `embed` rows, in the web build), which the engine cannot read at once. It runs `script` once
+   * `embed` items, in the web build), which the engine cannot read at once. It runs `script` once
    * when no file is missing. A host with synchronous files has none: the build calls `script`. */
   readScript?(pauses?: Pauses): Promise<Either<Diagnostic[], { script: ScriptCue[][] }>>;
   /** Reads the files that the moves of chapter `index` ask for (the pictures of `m.Image`: a move
@@ -125,16 +125,16 @@ interface DrawnChapter {
   scene: Uint8Array<ArrayBuffer>;
   /** The number of frames of the scene. */
   frames: number;
-  /** The frame where each move starts, in row order (`ChapterRun.moves`). */
+  /** The frame where each move starts, in timeline order (`ChapterRun.moves`). */
   moves: readonly number[];
   /** The narration on the clock of the picture, after its waits (`ChapterRun.narration`). */
   narration: Narration;
   /** The waits of the narration, while a move that is longer than its say ends: the audio
    * gets them (`withWaits`). */
   waits: NarrationWait[];
-  /** The clips of its `embed` rows that play, in order. */
+  /** The clips of its `embed` items that play, in order. */
   embeds: PlayedEmbed[];
-  /** The background of its theme: the clips of its `embed` rows sit on it. */
+  /** The background of its theme: the clips of its `embed` items sit on it. */
   background: string;
   /** A warning at each move that the narration waits for 1 second or more. */
   warnings: Diagnostic[];

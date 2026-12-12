@@ -51,7 +51,7 @@ export default AulaChapter({
   metaphor:
     "a morph: a faint start copy and a solid target copy of the teal box, with an amber progress bar under them that fills from zero to one.",
   camera: "breathe",
-  rows: () => {
+  timeline: () => {
     // Paragraph 1: the trait and the bar that fills in frame steps.
     const panel = code(TRAIT, { size: 15 });
     panel.moveTo([-3.2, 0.4]).alignTo([-6.8, 0.4], m.LEFT);

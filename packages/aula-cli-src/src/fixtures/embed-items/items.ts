@@ -7,11 +7,11 @@ import tonePng from "./samples/tone.png";
 import toneWav from "./samples/tone.wav";
 
 export default AulaChapter({
-  id: "embed-rows",
-  heading: say`Embed rows`,
+  id: "embed-items",
+  heading: say`Embed items`,
   metaphor: "clips between says",
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`An MP4 video.`,
     embed`a test pattern with a tone, in MP4`(demoMp4),

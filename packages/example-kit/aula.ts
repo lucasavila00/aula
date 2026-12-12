@@ -68,10 +68,10 @@ export const code = (codeString: string, size = 20): m.CodeMobject =>
     paragraphConfig: { fontSize: size },
   });
 
-/** The kind of one row of the row column. */
+/** The kind of one item of the timeline column. */
 export type Kind = "paragraph" | "say" | "show";
 
-/** One tile of the row column. A show tile has a socket and, when it has a move, a plug. */
+/** One tile of the timeline column. A show tile has a socket and, when it has a move, a plug. */
 export interface Tile {
   kind: Kind;
   /** The tile: a bar, a teal tile with word lines, or an amber tile with its socket. */
@@ -84,10 +84,10 @@ export interface Tile {
   plug?: m.Mobject;
 }
 
-/** The row column: the rows of a chapter as a stack of tiles, top first. `moves[i]` says if the
+/** The timeline column: the items of a chapter as a stack of tiles, top first. `moves[i]` says if the
  * i-th show tile has a move function (default: yes). The tiles are built, not added: a move
  * shows them. */
-export function rowColumn(
+export function timelineColumn(
   kinds: readonly Kind[],
   opts: { width?: number; top?: m.Point; moves?: readonly boolean[] } = {},
 ): { group: m.Mobject; tiles: Tile[] } {

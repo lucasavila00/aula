@@ -28,7 +28,7 @@ function video(ruleSet: readonly Rule[]): AulaVideo {
     heading: say`Rules`,
     metaphor: "a sheet",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph({ topic: "a label" }),
       say`A label fades in.`,
       show`a label fades in``25%`((s) => {

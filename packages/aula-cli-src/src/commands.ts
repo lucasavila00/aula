@@ -128,7 +128,7 @@ interface Drawn {
   frames: number;
   /** The waits of the narration. */
   waits: NarrationWait[];
-  /** The clips of the `embed` rows that play, in order. */
+  /** The clips of the `embed` items that play, in order. */
   embeds: PlayedEmbed[];
   /** The frame where each move started, in order. */
   moves: number[];
@@ -422,10 +422,10 @@ export async function checkRoot(
 }
 
 /** `aula timeline`: the one text view of a video, for the agent that makes it: the storyboard
- * header, then each chapter (all when none is given; `<chapter>:<line>` gives only the rows of the
- * paragraph of that line) with its metaphor, its camera mode and each of its rows (paragraph,
+ * header, then each chapter (all when none is given; `<chapter>:<line>` gives only the items of the
+ * paragraph of that line) with its metaphor, its camera mode and each of its items (paragraph,
  * `say`, move and `embed`) with its line, its second on the narrator's clock and its note, each
- * finding of `aula check` under its row, the notes, the pace of each chapter and of the video, and
+ * finding of `aula check` under its item, the notes, the pace of each chapter and of the video, and
  * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters
  * have an error. */
 export async function timeline(
@@ -445,7 +445,7 @@ export async function timeline(
  * that paragraph): one still for each move, motion stills every 0.5 seconds, and contact sheets.
  * The pictures are the frames of the scene that the engine gives. It writes only PNG files. It
  * prints the errors that stop it, or the paths of the contact sheets; then the count line, as
- * `aula check` prints it: `aula timeline` shows each finding under its row. With `noGuides` the
+ * `aula check` prints it: `aula timeline` shows each finding under its item. With `noGuides` the
  * stills leave out the dashed guide of the safe area, so each still is the frame as the player
  * and the export show it. */
 export async function preview(

@@ -5,7 +5,7 @@ export default AulaChapter({
   heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A square with sides of one unit has an area of one.`,
     show`a yellow unit square fades in, with its area under it``25%`,

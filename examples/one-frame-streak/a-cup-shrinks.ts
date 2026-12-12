@@ -23,7 +23,7 @@ export default AulaChapter({
   // Off: the spike detector finds a frame that differs from both neighbours while they agree. A
   // moving camera makes each frame differ, so it would hide the spike of #338.
   camera: "off",
-  rows: () => [
+  timeline: () => [
     paragraph(),
     say`A cup appears and waits. Then it shrinks to the upper right.`,
     show`the cup grows, waits, then shrinks into a wider small cup``25%`((s) => {

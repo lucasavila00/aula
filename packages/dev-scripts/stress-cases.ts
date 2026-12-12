@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, embed, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import type { Asset, Host, SayRow } from "@beff/aula-core";
+import type { Asset, Host, SayTimelineItem } from "@beff/aula-core";
 import { fileAsset } from "@beff/aula-core/asset";
 import { v8Frames } from "@beff/aula-core/run";
 import {
@@ -21,8 +21,8 @@ import {
 } from "@beff/aula-core/text";
 
 type Project = ReturnType<typeof AulaVideo>;
-type Rows = ReturnType<Parameters<typeof AulaChapter>[0]["rows"]>;
-type Row = Rows[number];
+type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;
+type TimelineItem = TimelineItems[number];
 
 /** A project of a case: `timed` has the paragraphs (from 1, in each chapter) whose cue lasts
  * `t` seconds. The cue of each other paragraph has 0.3 s for each word. */
@@ -101,12 +101,12 @@ const project = (chapters: Project["chapters"]): Project =>
 let chapters = 0;
 
 /** A chapter of the cases. */
-const chapter = (heading: SayRow, rows: () => Rows): Project["chapters"][number] =>
-  AulaChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", rows });
+const chapter = (heading: SayTimelineItem, timeline: () => TimelineItems): Project["chapters"][number] =>
+  AulaChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", timeline });
 
-/** One chapter with `rows`, and its paragraphs `timed` that last `t`. */
-const one = (heading: SayRow, timed: readonly number[], rows: () => Rows): Built => ({
-  project: project([chapter(heading, rows)]),
+/** One chapter with `timeline`, and its paragraphs `timed` that last `t`. */
+const one = (heading: SayTimelineItem, timed: readonly number[], timeline: () => TimelineItems): Built => ({
+  project: project([chapter(heading, timeline)]),
   timed,
 });
 
@@ -134,9 +134,9 @@ const glyphs = (count: number, letters: string): m.Mobject => {
   return m.Paragraph(...lines, { fontSize: 14 }).scaleToFitHeight(Math.min(6.5, 0.2 * lines.length));
 };
 
-/** The rows of one paragraph of `crates/aula-bench/src/workload.rs`: a title, a box, a text
+/** The items of one paragraph of `crates/aula-bench/src/workload.rs`: a title, a box, a text
  * morph, a shift, shapes, and all fade out, on 3 says. */
-const workParagraph = (i: number): Row[] => {
+const workParagraph = (i: number): TimelineItem[] => {
   const title = m.Text(`Part ${String(i + 1)}`, { fontSize: 36 }).toEdge(m.UP, { buff: 1 });
   const box = m.Rectangle({ width: 4, height: 2 }).setStroke(m.YELLOW);
   const before = m.Text("before the change", { fontSize: 28 });
@@ -447,19 +447,19 @@ export const CASES: readonly StressCase[] = [
           .VGroup(...words)
           .arrangeInGrid({ cols: 20, buff: [0.15, 0.1] })
           .scaleToFitHeight(Math.min(6, 0.15 * Math.ceil(n / 20)));
-        const rows: Row[] = [
+        const items: TimelineItem[] = [
           paragraph(),
           say`A long text is written.`,
           show`the text is written``25%`((s) => s.play(m.Write(text))),
         ];
         words.forEach((word, i) => {
-          if (i % 20 === 0) rows.push(paragraph());
-          rows.push(
+          if (i % 20 === 0) items.push(paragraph());
+          items.push(
             say`Next.`,
             show`the next word turns yellow``25%`((s) => s.play(word.animate.setColor(m.YELLOW))),
           );
         });
-        return rows;
+        return items;
       }),
   },
   {
@@ -479,7 +479,7 @@ export const CASES: readonly StressCase[] = [
         const table = m.MobjectTable(cells, { includeOuterLines: true }).scaleToFitHeight(6.5);
         const rows = table.getRows();
         const frame = m.SurroundingRectangle(rows[0] ?? table, { color: m.YELLOW });
-        const out: Row[] = [
+        const out: TimelineItem[] = [
           paragraph(),
           say`The rows of the table come in.`,
           show`the rows fade in one after the other``25%`((s) => {
@@ -624,7 +624,7 @@ export const CASES: readonly StressCase[] = [
     build: (n) =>
       one(say`Many cues`, [], () => {
         const square = m.Square({ sideLength: 1 });
-        return Array.from({ length: n }, (_, i): Row[] => [
+        return Array.from({ length: n }, (_, i): TimelineItem[] => [
           paragraph(),
           say`A short line.`,
           show`the square moves a little``25%`((s) =>
@@ -651,7 +651,7 @@ export const CASES: readonly StressCase[] = [
   },
   {
     name: "embeds",
-    builds: "n `embed` rows between `say`s, with the files of `examples/embed-clip`, over 20 objects that stay.",
+    builds: "n `embed` items between `say`s, with the files of `examples/embed-clip`, over 20 objects that stay.",
     sizes: [10, 20, 40],
     order: { n: 1 },
     sceneBudget: 32 * MIB,
@@ -660,14 +660,14 @@ export const CASES: readonly StressCase[] = [
         const shapes = Array.from({ length: 20 }, (_, i) =>
           m.Square({ sideLength: 0.5 }).shift([-5 + (i % 10), i < 10 ? 1 : -1]),
         );
-        const rows: Row[] = [
+        const items: TimelineItem[] = [
           paragraph(),
           say`Twenty squares come in.`,
           show`the squares fade in``25%`((s) => s.play(...shapes.map((q) => m.FadeIn(q)))),
         ];
         for (let i = 0; i < n; i++) {
           const shape = shapes[i % shapes.length] ?? m.Square();
-          rows.push(
+          items.push(
             paragraph(),
             say`Here is a clip.`,
             i % 2 === 0
@@ -677,7 +677,7 @@ export const CASES: readonly StressCase[] = [
             show`one square turns``25%`((s) => s.play(m.Rotate(shape, Math.PI / 4))),
           );
         }
-        return rows;
+        return items;
       }),
   },
 ];

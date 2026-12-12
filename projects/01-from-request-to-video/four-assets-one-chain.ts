@@ -88,7 +88,7 @@ export default AulaChapter({
   metaphor:
     "a chain of four open trays running left to right — source pages, teal text tiles, amber note tiles and amber plugs — linked tray to tray, with a wide frame around the whole chain standing apart from it.",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     const trays = TX.map((x) => tray([x, TY]));
     const arrows = [0, 1, 2].map((i) =>
       arrow([(TX[i] ?? 0) + TRAY_W / 2 + 0.05, TY + 1.35], [(TX[i + 1] ?? 0) - TRAY_W / 2 - 0.05, TY + 1.35], GREY),
@@ -192,7 +192,7 @@ export default AulaChapter({
       }),
       say`Every source opens on its own page, with its address at the top.`,
 
-      paragraph`the script is the chapters, each paragraph with its mechanism and its sources, and each say row with the next spoken words.`(
+      paragraph`the script is the chapters, each paragraph with its mechanism and its sources, and each say item with the next spoken words.`(
         {
           sources: [
             "packages/aula-method/METHOD.md",
@@ -207,7 +207,7 @@ export default AulaChapter({
           s.play(m.LaggedStart(m.FadeIn(bar), m.FadeIn(tile2), m.FadeIn(tile3), { lagRatio: 0.3 }));
         },
       ),
-      say`Each say row holds the next words of the narration.`,
+      say`Each say item holds the next words of the narration.`,
       show`a small mechanism tag and a sources tag clip onto the paragraph bar``25%`((s) => {
         s.play(m.Succession(m.FadeIn(tags, { runTime: 0.3 }), tags.animate.shift([0, -1.15])));
       }),
@@ -228,15 +228,15 @@ export default AulaChapter({
         s.play(m.FadeIn(ring, { runTime: 0.4 }));
         s.play(ring.animate.scale(0.8, { aboutPoint: [TX[2] ?? 0, TY] }));
       }),
-      say`Each show row keeps a note and a timing.`,
+      say`Each show item keeps a note and a timing.`,
       show`a timing wedge grows in one note tile to a quarter of a small pie beside it``25%`((s) => {
         s.play(m.Create(pie), m.GrowFromCenter(wedge));
       }),
 
-      paragraph`the animation is the function of each show row, and the kit functions behind recurring objects.`({
+      paragraph`the animation is the function of each show item, and the kit functions behind recurring objects.`({
         sources: ["packages/aula-method/METHOD.md", "packages/aula-method/skills/aula-video/SKILL.md"],
       }),
-      say`The animation holds the code that draws each move. Each show row carries a function.`,
+      say`The animation holds the code that draws each move. Each show item carries a function.`,
       show`amber plugs slide into the empty sockets of the note tiles in the fourth tray``40%`((s) => {
         s.play(m.LaggedStart(m.FadeIn(at1.group), m.FadeIn(at2.group), { lagRatio: 0.3 }));
         s.play(m.LaggedStart(...plugs.map((p) => p.animate.shift([-0.85, 0])), { lagRatio: 0.3 }));

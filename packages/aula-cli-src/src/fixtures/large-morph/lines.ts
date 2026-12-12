@@ -26,7 +26,7 @@ export default AulaChapter({
   heading: say`Lines into a wave`,
   metaphor: "a column of lines",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const white = column(301, -4);
     return [
       paragraph(),

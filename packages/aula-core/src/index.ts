@@ -1,5 +1,5 @@
 // `@beff/aula`: a chapter module imports `m` (the Manim-style API, ./manim.ts), `AulaChapter`
-// and the rows; a video module imports `AulaVideo`, and a series module `AulaSeries`:
+// and the timeline items; a video module imports `AulaVideo`, and a series module `AulaSeries`:
 //
 //   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 //   import { AulaVideo } from "@beff/aula";
@@ -49,8 +49,8 @@ export type {
   SceneRun,
   Untimed,
   EmbedOptions,
-  Row,
-  SayRow,
+  TimelineItem,
+  SayTimelineItem,
 } from "./engine.ts";
 export type {
   ArrowFact,

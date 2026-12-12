@@ -1,7 +1,7 @@
 import { AulaVideo, say } from "@beff/aula";
 import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
-import rowsAreData from "./rows-are-data.ts";
+import timelineIsData from "./timeline-is-data.ts";
 import readWithoutRunning from "./read-without-running.ts";
 import wordsBecomeTimes from "./words-become-times.ts";
 import drawingOnTheClock from "./drawing-on-the-clock.ts";
@@ -17,7 +17,7 @@ export default AulaVideo({
   storyboard: `How aula's Node.js side turns a chapter module into a narrated video. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`.
 
 Recurring objects:
-- The row column: a chapter's rows as a vertical stack of tiles, in time order. A paragraph row is a thin grey bar, a say row is a teal tile with short teal lines for its words, a show row is an amber tile. A show tile has a socket at its right; a move function is an amber plug in the socket. An empty socket is an open move.
+- The timeline column: a chapter's items as a vertical stack of tiles, in time order. A paragraph item is a thin grey bar, a say item is a teal tile with short teal lines for its words, a show item is an amber tile. A show tile has a socket at its right; a move function is an amber plug in the socket. An empty socket is an open move.
 - The engine: one violet box. It is the same box in every chapter, also inside the browser.
 - The time line: a horizontal line with ticks. A green segment is spoken audio, a gap is silence, a short white tick is the start of a word.
 - Code panels: m.Code excerpts of the real files, a few lines each.
@@ -26,7 +26,7 @@ Colours: teal is text (say words and notes), amber is code that runs (move funct
 
 Sizes are schematic. The spoken numbers are exact: one frame each half second, one second of narration wait.`,
   chapters: [
-    rowsAreData,
+    timelineIsData,
     readWithoutRunning,
     wordsBecomeTimes,
     drawingOnTheClock,

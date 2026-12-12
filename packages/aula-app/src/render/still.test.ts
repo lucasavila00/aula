@@ -96,7 +96,7 @@ function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
     heading: say`A bank in two columns`,
     metaphor: "two columns",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A photo appears.`,
       show`a photo fades in``25%`((s) => {
@@ -152,7 +152,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
     heading: say`A bank in two columns`,
     metaphor: "two columns",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
@@ -187,7 +187,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
     heading: say`A bank in two columns`,
     metaphor: "two columns",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
@@ -263,7 +263,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
     heading: say`A bank in two columns`,
     metaphor: "two columns",
     camera: "off",
-    rows: () => [
+    timeline: () => [
       paragraph(),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
