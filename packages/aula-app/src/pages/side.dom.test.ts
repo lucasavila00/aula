@@ -55,6 +55,10 @@ const links = (selector: string): (string | null)[][] =>
 const resolvedLinks = (rows: (string | null)[][], at: string): (string | null)[][] =>
   rows.map((row) => [row[0] ?? null, row[1] == null ? null : new URL(row[1], at).pathname, row[2] ?? null]);
 
+/** The first class of each child of the side column, in their order. */
+const sideOrder = (): string[] =>
+  [...(document.querySelector("main > .side")?.children ?? [])].map((child) => child.className.split(" ")[0] ?? "");
+
 test("the article waits for the loaded video (#1283): no text, and the splash stays, until its timeline and its paragraphs come; then it shows and the splash ends", async () => {
   open = await openPage("intro/article/", { intro: LOADED });
   shown(() => {
@@ -162,6 +166,14 @@ test("the notice of the video (#1319, #1345) is in the title block, under the ti
 test("the side column of the article: the title as a p, the switch with Article open and MD, the playlist box, and the chapters as links to their sections", async () => {
   open = await article();
   const side = document.querySelector("main > .side");
+  // The order of the side column (#1393): the playlist box first, then the title block, the
+  // errors, then the list of the chapters of the article.
+  expect([...(side?.children ?? [])].map((child) => child.className.split(" ")[0])).toEqual([
+    "playlist",
+    "title-block",
+    "error",
+    "article-chapters",
+  ]);
   expect(side?.querySelector(".title-block > p.video-title")?.textContent).toBe("1. Intro");
   expect(
     resolvedLinks(links('.title-block nav[aria-label="Views"] a'), "https://host.example/site/intro/article/"),
@@ -193,6 +205,30 @@ test("the side column of the article: the title as a p, the switch with Article 
   ]);
   // No section in the URL: no chapter row is current.
   expect(document.querySelectorAll("ol.chapters [aria-current]")).toHaveLength(0);
+});
+
+test("the side column order (#1393): the playlist box first, then the title block, the errors, then the tab bar and the panel", async () => {
+  open = await openPage("intro/", { intro: LOADED });
+  shown(() => {
+    open?.page.siteTitle("Course");
+    open?.page.videos(VIDEOS);
+    open?.page.pick("intro");
+    open?.page.chapters(
+      LOADED.titles.map((title, at) => ({ title, start: at })),
+      LOADED.titles.length,
+    );
+  });
+  const parts = ["playlist", "title-block", "error", "tabs", "panel", "panel"];
+  expect(sideOrder()).toEqual(parts);
+  expect(document.querySelector(".side .playlist .series-name")?.textContent).toBe("Course");
+  expect(document.querySelector(".side .title-block > h1.video-title")?.textContent).toBe("1. Intro");
+  // The errors keep their place, after the title block, when one shows.
+  shown(() => {
+    open?.page.fail("Something failed");
+  });
+  expect(document.querySelector<HTMLElement>(".side .error")?.hidden).toBe(false);
+  expect(document.querySelector(".side .error")?.textContent).toContain("Something failed");
+  expect(sideOrder()).toEqual(parts);
 });
 
 test("at the site root, the player of the first video shows, and its Video segment is the current one: it links to the root", async () => {

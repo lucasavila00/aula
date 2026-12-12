@@ -1027,7 +1027,7 @@ test("a click on a video gives its id; the chosen video is the one marked, and N
   expect(page.nextButton.hidden).toBe(true);
 });
 
-test("the title block names the chosen video, with its number, and the header of the playlist box under it names its sections and its place; the tabs have no counts", () => {
+test("the title block names the chosen video, with its number, and the header of the playlist box above it names its sections and its place; the tabs have no counts", () => {
   shown(() => {
     page.videos(VIDEOS);
   });
@@ -1068,8 +1068,8 @@ test("the view switch: under the title, above the tabs, a link for each view of 
   });
   const order = [...document.querySelectorAll('nav[aria-label="Views"], .playlist, [role="tablist"]')];
   expect(order.map((one) => one.getAttribute("aria-label") ?? one.classList.item(0))).toEqual([
-    "Views",
     "playlist",
+    "Views",
     "Lists",
   ]);
   expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(query(".video-title"));
