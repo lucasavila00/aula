@@ -89,8 +89,8 @@ export default AulaChapter({
     const engine = engineBox(2.4, 1.8);
     engine.group.shift(m.sub(CORE, engine.frame.getCenter()));
 
-    const blocks = [textBlock([-1.2, -0.55]), textBlock([-1.2, -1.4])];
-    const textName = label("chapter text", TEXT).moveTo([-1.2, -2.15]);
+    const blocks = [textBlock([-1.2, -0.3]), textBlock([-1.2, -1.1])];
+    const textName = label("chapter text", TEXT).moveTo([-1.2, -1.68]);
     // Fully inside each teal block (left of centre), not clipped across its edge.
     const tags = [tag("chapter.ts:3"), tag("chapter.ts:8")].map((t, i) => {
       const block = blocks[i];
@@ -98,10 +98,10 @@ export default AulaChapter({
     });
 
     const from: m.Point = [0.0, -0.95];
-    const script = terminal("script", [4.0, 1.55]);
-    const timeline = terminal("timeline", [4.0, 0.2]);
-    const check = terminal("check", [4.0, -1.15]);
-    const voice = speaker([3.4, -2.85]);
+    const script = terminal("script", [4.0, 1.65]);
+    const timeline = terminal("timeline", [4.0, 0.45]);
+    const check = terminal("check", [4.0, -0.75]);
+    const voice = speaker([3.35, -1.8]);
     const narrate = label("narrate", AUDIO).nextTo(voice, m.RIGHT, { buff: 0.3 });
 
     return [

@@ -12,9 +12,9 @@ const WEB = "docs/agents/web.md";
 const BUNDLE = "packages/aula-bundle/src/index.ts";
 const WORKSPACE = "packages/aula-video/src/workspace.ts";
 const VIDEOS = "packages/aula-video/src/videos.ts";
-const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
+const NARRATOR = "packages/aula-narration/src/narrator.ts";
 const PLAYER = "packages/aula-app/src/player.ts";
-const RENDER_WORKER = "packages/aula-app/src/render/render-worker.ts";
+const RENDER_TASK = "packages/aula-app/src/render/render-task.ts";
 const PAGES = "packages/aula-web-pages/src/main.ts";
 const PAGES_BUNDLE = "packages/aula-app/src/site-bundle.ts";
 
@@ -118,7 +118,7 @@ export default AulaChapter({
     engine.group.shift([3.4, 0.3]);
 
     // Paragraph 3: the time line of six chapters at the bottom of the browser.
-    const lineY = -2.8;
+    const lineY = -2.2;
     const segW = (7.0 - 0.5) / 6;
     const segX = [0, 1, 2, 3, 4, 5].map((i) => -1.0 + i * (segW + 0.1));
     const line = timeLine(-1.0, 6.0, lineY);
@@ -232,7 +232,7 @@ export default AulaChapter({
 
       paragraph`the page narrates one cue at a time in the browser, and draws a chapter when all of its cues are narrated.`(
         {
-          sources: [VIDEOS, WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
+          sources: [VIDEOS, NARRATOR, PLAYER, WEB, "packages/aula-app/src/view.ts"],
         },
       ),
       say`The page narrates one cue at a time. It draws each chapter after its last cue.`,
@@ -247,7 +247,7 @@ export default AulaChapter({
       ),
 
       paragraph`a render worker paints the scene of each built chapter with Canvas 2D, in time with its audio.`({
-        sources: [VIDEOS, RENDER_WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
+        sources: [VIDEOS, RENDER_TASK, PLAYER, WEB, "packages/aula-app/src/view.ts"],
       }),
       say`A render worker paints each built chapter with Canvas 2D, in time with its audio.`,
       show`a white play head moves along the green segments and stops at the edge of the first segment that is not yet green``25%`(
@@ -275,7 +275,7 @@ export default AulaChapter({
 
       paragraph`the GitHub Pages build is the same app with no server: it lists the videos of this repository in order, plays the one that you choose, and opens a folder.`(
         {
-          sources: [PAGES, PAGES_BUNDLE, WEB, "packages/aula-web-pages/src/files.ts"],
+          sources: [PAGES, PAGES_BUNDLE, WEB],
         },
       ),
       say`The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open your own folder.`,

@@ -16,12 +16,12 @@ const G2P = "crates/aula-g2p/src/lib.rs";
 const NARRATION = "docs/agents/narration.md";
 const REPRODUCIBLE = "packages/aula-cli-src/src/reproducibility.test.ts";
 const CLI_AULA_VOICE = "packages/aula-cli-src/src/aula-voice.ts";
-const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
+const NARRATOR = "packages/aula-narration/src/narrator.ts";
 const TEXT_TS = "packages/aula-core/src/text.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
 /** The time line: its height, and its ends. */
-const LINE_Y = -3.0;
+const LINE_Y = -1.75;
 const LINE_X0 = -6.05;
 const LINE_X1 = 6.15;
 /** The cues of the narration script: a title, a heading and three paragraphs (schematic widths). */
@@ -168,7 +168,7 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
 }
 
 /** The model call and the speak call of the narrator, as the CLI (packages/aula-narration/src/node.ts)
- * and the page's worker (packages/aula-app/src/narrator/aula-voice-worker.ts) make them, shortened. */
+ * and the page's worker (packages/aula-narration/src/narrator.ts) make them, shortened. */
 const SPEAK_CALL = [
   "const model = await aulaVoiceModel(",
   "  await weights(),",
@@ -186,7 +186,7 @@ export default AulaChapter({
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const cues = CUES.map((w, i) => cueBlock(PACKED[i] ?? 0, (PACKED[i] ?? 0) + w));
     const names = ["title", "heading", "paragraph"].map((n, i) =>
-      label(n, INK, 17).moveTo([(PACKED[i] ?? 0) + (CUES[i] ?? 0) / 2, LINE_Y - 0.32]),
+      label(n, INK, 17).moveTo([(PACKED[i] ?? 0) + (CUES[i] ?? 0) / 2, LINE_Y + 0.75]),
     );
     const panel = code(SPEAK_CALL, 16);
     const inferLines = m.VGroup(...panel.codeLines.submobjects.slice(0, 3));
@@ -200,8 +200,8 @@ export default AulaChapter({
     const top = lane("CLI", 1.7);
     const bottom = lane("browser", 0.4);
     const lanesEnd: m.Point = [(SPREAD[SPOKEN] ?? 0) - 0.05, WAVE_Y];
-    const old = folder("run 1", [-3.3, -0.7]);
-    const fresh = folder("run 2", [3.3, -0.7]);
+    const old = folder("run 1", [-3.3, -0.05]);
+    const fresh = folder("run 2", [3.3, -0.05]);
 
     let highlight: m.Mobject;
     let webApp: m.Mobject;
@@ -242,12 +242,12 @@ export default AulaChapter({
       }),
 
       paragraph`the CLI and the web app run one narration pipeline, with the same model call.`({
-        sources: [CLI_AULA_VOICE, AULA_VOICE, TTS, WORKER, NARRATION],
+        sources: [CLI_AULA_VOICE, AULA_VOICE, TTS, NARRATOR, NARRATION],
       }),
       say`The package aula narration speaks each cue.`,
       show`a code panel slides in above the time line: the speak call of the CLI, with its model call``25%`((s) => {
-        panel.moveTo([-6.3 + panel.width / 2, 0.6]);
-        s.play(m.FadeIn(panel, { shift: m.DOWN }));
+        panel.moveTo([-6.3 + panel.width / 2, 1.5]);
+        s.play(m.FadeIn(panel, { shift: m.DOWN }), ...names.map((n) => m.FadeOut(n)));
       }),
       say`The command line tool and the web app both run this pipeline, with the same model call.`,
       show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in under the panel, with a copy of the same amber model call inside``35%`(
@@ -308,7 +308,7 @@ export default AulaChapter({
 
       paragraph`one model call per batch gives the audio and the length of each phoneme, on the same engine in the CLI and in the browser.`(
         {
-          sources: [AULA_VOICE, TTS, CLI_AULA_VOICE, WORKER, NARRATION],
+          sources: [AULA_VOICE, TTS, CLI_AULA_VOICE, NARRATOR, NARRATION],
         },
       ),
       say`Each batch goes to the model in one call. The model gives back the audio and each phoneme's length.`,

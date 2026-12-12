@@ -37,7 +37,7 @@ function witTag(center: m.Point, vertical: boolean): m.Mobject {
 }
 
 /** A height of the boxes' middle row, `dy` above it. */
-const y = (dy: number): number => -0.5 + dy;
+const y = (dy: number): number => -0.15 + dy;
 
 export default AulaChapter({
   id: "two-components",
@@ -46,14 +46,14 @@ export default AulaChapter({
     "two sealed boxes, the violet engine and the blue renderer, each with a WIT tag on its edge as the only door; calls go in and out only through that door.",
   camera: "push-in",
   rows: () => {
-    const engine = frameBox(3.4, 2.6, ENGINE, 0.16).moveTo([-1.2, -0.5]);
+    const engine = frameBox(3.4, 2.6, ENGINE, 0.16).moveTo([-1.2, -0.15]);
     const engineName = label("engine", ENGINE).nextTo(engine, m.UP, { buff: 0.12 });
-    const renderer = frameBox(3.0, 2.6, RENDER, 0.16).moveTo([4.0, -0.5]);
+    const renderer = frameBox(3.0, 2.6, RENDER, 0.16).moveTo([4.0, -0.15]);
     const rendererName = label("renderer", RENDER).nextTo(renderer, m.UP, { buff: 0.12 });
     // Fully outside each component so "WIT" does not cross the box edge.
-    const engineDoor = witTag([engine.left() - 0.2, -0.5], true);
+    const engineDoor = witTag([engine.left() - 0.2, -0.15], true);
     const rendererDoor = witTag([4.0, renderer.bottom() - 0.2], false);
-    const host = frameBox(1.7, 1.3, GREY, 0.3).moveTo([-5.6, -0.5]);
+    const host = frameBox(1.7, 1.3, GREY, 0.3).moveTo([-5.6, -0.15]);
     const hostName = label("host", INK).moveTo(host.getCenter());
     const callIn = arrow([host.right(), y(0.25)], [engineDoor.left(), y(0.25)], INK);
     const returnOut = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], GREY);
@@ -98,7 +98,7 @@ export default AulaChapter({
     const enginePanel = code(ENGINE_WORLD, { size: 14 });
     enginePanel.moveTo([1.4, 2.55]);
     // eSpeak NG: a small violet box that the build plugs into the engine box, where it stays.
-    const espeak = m.VGroup(frameBox(1.3, 0.46, ENGINE, 0.35), label("eSpeak NG", INK, 16)).moveTo([-0.15, -1.4]);
+    const espeak = m.VGroup(frameBox(1.3, 0.46, ENGINE, 0.35), label("eSpeak NG", INK, 16)).moveTo([-0.15, -1.0]);
     const renderPanel = code(RENDER_WORLD, { size: 20 });
     renderPanel.moveTo([4.0, 2.4]);
 

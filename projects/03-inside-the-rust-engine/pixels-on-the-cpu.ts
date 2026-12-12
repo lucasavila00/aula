@@ -45,7 +45,7 @@ export default AulaChapter({
     "the renderer as a press: the layers of a scene go into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
   camera: "drift",
   rows: () => {
-    const BOX: m.Point = [-0.8, -0.3];
+    const BOX: m.Point = [-0.8, 0.2];
     const box = frameBox(2.6, 1.8, BLUE, 0.16).moveTo(BOX);
     const boxName = label("renderer", BLUE).nextTo(box, m.UP, { buff: 0.12 });
     const sampler = label("sampler", INK, 20).moveTo([BOX[0], BOX[1] + 0.35]);
@@ -63,9 +63,9 @@ export default AulaChapter({
     const layersName = label("scene", GREY).nextTo(layers, m.UP, { buff: 0.15 });
 
     // The frame tag under the box, and the pixel grids at the right.
-    let tag = frameTag(12).moveTo([-5.0, -2.5]);
-    const tagAt: m.Point = [BOX[0], -2.1];
-    const feed = arrow([BOX[0], -1.88], [BOX[0], box.bottom()], GREY);
+    let tag = frameTag(12).moveTo([-5.0, -1.45]);
+    const tagAt: m.Point = [BOX[0], -1.45];
+    const feed = arrow([BOX[0], -1.18], [BOX[0], box.bottom()], GREY);
     const TOP: m.Point = [4.3, 0.8];
     const LOW: m.Point = [4.3, -1.8];
     const first = pixelGrid(TOP, COLS, ROWS, CELL, paint(0));

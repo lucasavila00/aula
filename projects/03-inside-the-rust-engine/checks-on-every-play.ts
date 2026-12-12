@@ -341,7 +341,7 @@ export default AulaChapter({
           const first = stacks[0];
           if (first === undefined) return;
           const [cx, cy] = check.getCenter();
-          s.play(first.group.animate.shift([0, -2.3]));
+          s.play(first.group.animate.shift([0, -0.55]));
           s.play(first.group.animate.moveTo([cx, first.group.getCenter()[1]]));
           s.play(first.group.animate.moveTo([cx, cy]));
           const { dashed, tag: view } = first;
