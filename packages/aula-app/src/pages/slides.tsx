@@ -29,12 +29,12 @@
 // name the chapter and the frame to show, and keeps only what it shows (`alts`, `embeds`,
 // `frames`, `windows` and the keys).
 
-import { Link, useParams, useRouter, useRouterState } from "@tanstack/react-router";
+import { useParams, useRouter, useRouterState } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { useEffect, useRef, useState } from "react";
 
-import { nextOf, SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "@beff/aula-video";
+import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "@beff/aula-video";
 
 import { type ChapterSlidesMeta, slideChapterKey } from "../build/protocol.ts";
 import { DELAY } from "../playback.ts";
@@ -92,9 +92,9 @@ export function Slides() {
   const video = useParams({ strict: false }).video;
   const hash = useRouterState({ select: (state) => state.location.hash });
   const revision = useSelector(shell.slides.revision, (now) => now);
-  const { chapters, paragraphs, chosen, videos } = useSelector(
+  const { chapters, paragraphs, chosen } = useSelector(
     shell.side,
-    (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen, videos: side.videos }),
+    (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen }),
     { compare: shallow },
   );
   const ready = video !== undefined && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
@@ -356,10 +356,6 @@ export function Slides() {
       ? (chapters[current.chapter]?.title ?? title)
       : (paragraphs[current.chapter]?.[current.paragraph] ?? "");
   const index = slides.findIndex((slide) => slide.id === current.id);
-  const next = nextOf(
-    videos ?? [],
-    (videos ?? []).findIndex((one) => one.id === video),
-  );
   const embed = current.paragraph === null ? false : (here?.embeds[current.paragraph] ?? false);
   /** The name of a slide for assistive tools: its chapter title, or its paragraph text. */
   const nameOf = (slide: SlideRef): string =>
@@ -473,28 +469,17 @@ export function Slides() {
               <span className="slide-chapter-after shrink-0 text-row text-page-fg-2">{afterChapter}</span>
             )}
           </div>
-          {index === slides.length - 1 && next !== null ? (
-            <Link
-              to="/$video/slides/"
-              params={{ video: next.video.id }}
-              aria-label={next.label}
-              className="next-video flex h-control w-control shrink-0 items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg no-underline hover:bg-page-hover"
-            >
-              ›
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className="next-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
-              disabled={index === slides.length - 1}
-              aria-label="Next slide"
-              onClick={() => {
-                step(1);
-              }}
-            >
-              ›
-            </button>
-          )}
+          <button
+            type="button"
+            className="next-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
+            disabled={index === slides.length - 1}
+            aria-label="Next slide"
+            onClick={() => {
+              step(1);
+            }}
+          >
+            ›
+          </button>
         </div>
       </section>
     </div>

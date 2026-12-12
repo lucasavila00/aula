@@ -214,7 +214,10 @@ test("the arrow keys walk the slides wherever the focus is, Home and End only ou
   await settled("c0");
   pressKey("End");
   await settled("c2p1");
-  // On the last slide, Next is the link to the next video's slides.
+  // On the last slide, Next stays the (disabled) Next button (#1348): it never goes on to
+  // the next video (intro is not the last video here: rates follows it).
+  expect(section().querySelector<HTMLButtonElement>(".next-slide")?.disabled).toBe(true);
+  expect(section().querySelector(".next-video")).toBeNull();
   pressKey("ArrowLeft");
   await settled("c2");
   // With the focus in the Next button, Right steps from there (#1355).
@@ -223,11 +226,9 @@ test("the arrow keys walk the slides wherever the focus is, Home and End only ou
   focusAfterClick(next);
   expect(pressOn(next, "ArrowRight")).toBe(false);
   await settled("c2p1");
-  // On the last slide the › control is the link to the next video's slides: Left steps there too.
-  const nextLink = section().querySelector<HTMLElement>(".next-video");
-  if (nextLink === null) throw new Error("the next-video link is not there");
-  focusAfterClick(nextLink);
-  expect(pressOn(nextLink, "ArrowLeft")).toBe(false);
+  // On the last slide the › button is disabled (#1348) and cannot take the focus, so step
+  // back with the focus out of it.
+  pressKey("ArrowLeft");
   await settled("c2");
   // Home and End keep their rule (#1355): with the focus in a button they do not walk the slides.
   const nextAgain = section().querySelector<HTMLButtonElement>(".next-slide");
@@ -397,6 +398,35 @@ test("in a text field, Left and Right are the caret's and do not change the slid
   await settled("c1p2");
   expect(pressOn(select, "ArrowLeft")).toBe(false);
   await settled("c1p1");
+});
+
+test("on the last slide of a video that is not the last (#1348): Next is disabled, and no click or key opens the next video", async () => {
+  open = await loaded("intro/slides/#c2p1");
+  const { router } = open;
+  await settled("c2p1");
+  // intro is the first of VIDEOS; rates is the next video. On its last slide the › control
+  // is the same next-slide button as elsewhere, disabled — never a link onwards.
+  const next = section().querySelector<HTMLButtonElement>(".next-slide");
+  expect(next?.disabled).toBe(true);
+  expect([next?.textContent, next?.getAttribute("aria-label")]).toEqual(["›", "Next slide"]);
+  expect(section().querySelector(".next-video")).toBeNull();
+  // No link to the next video's slides anywhere on the slides page.
+  const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+  expect(hrefs.some((href) => href?.includes("rates/slides"))).toBe(false);
+  // A click on the disabled button opens nothing: the slide and the URL stay.
+  shown(() => {
+    next?.click();
+  });
+  expect(section().getAttribute("data-settled")).toBe("c2p1");
+  expect(section().getAttribute("data-slide")).toBe("c2p1");
+  expect(router.history.location.pathname).toBe("/site/intro/slides/");
+  expect(router.history.location.hash).toBe("#c2p1");
+  // Right, with the focus out of any control, does nothing either.
+  pressKey("ArrowRight");
+  expect(section().getAttribute("data-settled")).toBe("c2p1");
+  expect(section().getAttribute("data-slide")).toBe("c2p1");
+  expect(router.history.location.pathname).toBe("/site/intro/slides/");
+  expect(router.history.location.hash).toBe("#c2p1");
 });
 
 test("a chapter slide is its card frame with the chrome, and the Chapters list links to the chapter slides", async () => {

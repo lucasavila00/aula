@@ -345,9 +345,17 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   await page.keyboard.press("End");
   await settled(page, "c1p1");
   // A click on a dot goes to its slide, by replace like the keys and Next. On this last
-  // slide the round next control is the link to the next video's slides, not a Next button.
-  await expect(slides(page).getByRole("button", { name: "Next slide" })).toHaveCount(0);
-  await expect(slides(page).locator(".next-video")).toBeVisible();
+  // slide the round next control stays the Next button, disabled (#1348): the slides never
+  // go on to the next video (start-here is not the last video: next-steps follows it), and
+  // the slides section has no link to the next video's slides. (The playlist box of the side
+  // column still links there, as in the article: that is how the viewer chooses another video.)
+  await expect(slides(page).getByRole("button", { name: "Next slide" })).toBeVisible();
+  await expect(slides(page).getByRole("button", { name: "Next slide" })).toBeDisabled();
+  await expect(slides(page).locator(".next-video")).toHaveCount(0);
+  await expect(slides(page).locator(`a[href$="${BASE_PATH}next-steps/slides/"]`)).toHaveCount(0);
+  // Right here does nothing either: the URL stays on this video's last slide.
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1p1");
   await slides(page).getByRole("button", { name: "A dot appears", exact: true }).click();
   await settled(page, "c1");
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1");
@@ -367,7 +375,7 @@ test("the slides on a phone: a swipe moves between slides, the buttons are 44 px
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("start-here/slides/#c1p1");
   await settled(page, "c1p1");
-  for (const control of [".previous-slide", ".next-slide, .next-video"]) {
+  for (const control of [".previous-slide", ".next-slide"]) {
     const box = await slides(page).locator(control).boundingBox();
     expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   }
