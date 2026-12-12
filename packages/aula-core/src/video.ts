@@ -1,7 +1,8 @@
 // The video and the series (#1003): `AulaVideo`, one project in the `index.ts` of its folder, and
 // `AulaSeries`, a group of videos and series. The theme of each video (#1157, #1402) is `m.theme`,
 // then the nearest `base` (the video's, else the nearest series above it), then the part of each
-// series above it from the root down, then its own part (`seriesVideos`).
+// series above it from the root down, then its own part (`seriesVideos`). The warnings-are-errors
+// mode (#1409) resolves the same way: the video's value, else the nearest series above it.
 // Apart from `engine.ts`: the default theme holds the default card, which is made of the classes
 // of the engine.
 import { type Asset, ownModule } from "./asset.ts";
@@ -49,6 +50,13 @@ export interface AulaVideoFields {
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
   draft?: boolean;
+  /** Whether `aula check` reports each warning of the video as an error (#1409): a finding of a
+   * rule of the theme or of a kit (`s.warn`) prints as `error[<code>]`, counts as an error and
+   * makes the exit code 1. The nearest value applies: the video's, else the nearest series above
+   * it. The default is false. A note (a word whose reading is not clear) is not a warning and
+   * does not change; a rule that is off gives no finding. Only `aula check` changes: `timeline`,
+   * `preview` and `export` keep the warnings as warnings. */
+  warningsAreErrors?: boolean;
   /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.
    * Required: there is no default. The seed picks one take of each instrument of aula's stem
    * library, with a fixed hash; it has no other meaning, so a change of the seed is safe. In one
@@ -83,7 +91,7 @@ export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music">
 };
 
 /** What `AulaVideo` returns: a plain object with the tag `"AulaVideo"`. */
-export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "title" | "base">> {
+export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "title" | "base" | "warningsAreErrors">> {
   /** The title as written: the title card, the list of videos and `aula timeline` show it. */
   readonly title: string;
   /** The parts of the title's `say`. */
@@ -98,6 +106,11 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
   /** The base that applies to the video: the video's own `base`, or, in a series, the nearest
    * series above it that gives one (`seriesVideos`). `undefined` when no base applies. */
   readonly base: ThemePart | undefined;
+  /** The warnings-are-errors mode that applies to the video (#1409): the video's own value, or,
+   * in a series, the nearest series above it that gives one (`seriesVideos` resolves it to a
+   * boolean there, as it does for a video alone). `undefined` on a video that no `seriesVideos`
+   * has resolved and that gives none: `aula check` reads that as the default, false. */
+  readonly warningsAreErrors: boolean | undefined;
   /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
   readonly _tag: "AulaVideo";
   /** The AulaVideo call: its second frame is the project module (`definedAt` in
@@ -105,11 +118,38 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
   readonly call: Error;
 }
 
-/** `export default AulaVideo({ id, title, storyboard, base, theme, draft, music, chapters })`:
+/** The fields that a video has. */
+const VIDEO_KEYS: readonly (keyof AulaVideoFields)[] = [
+  "id",
+  "title",
+  "storyboard",
+  "theme",
+  "base",
+  "chapters",
+  "draft",
+  "music",
+  "warningsAreErrors",
+];
+
+/** Faults when `warningsAreErrors` is given and is not a boolean: a project in JavaScript has no
+ * type check. `name` is `"AulaVideo"` or `"AulaSeries"`. */
+function checkWarningsAreErrors(name: "AulaVideo" | "AulaSeries", value: unknown): void {
+  if (value !== undefined && typeof value !== "boolean") {
+    fault(`${name}: warningsAreErrors must be true or false`, "warningsAreErrors: true");
+  }
+}
+
+/** `export default AulaVideo({ id, title, storyboard, base, theme, draft, warningsAreErrors, music, chapters })`:
  * one project, in the `index.ts` of its folder. Makes no engine call. */
 export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaVideo {
   const call = new Error("AulaVideo");
   checkId("AulaVideo", fields.id, call);
+  for (const key of Object.keys(fields)) {
+    if (!(VIDEO_KEYS as readonly string[]).includes(key)) {
+      fault(`AulaVideo: a video has no field ${key}`, `give only ${VIDEO_KEYS.join(", ")}`);
+    }
+  }
+  checkWarningsAreErrors("AulaVideo", fields.warningsAreErrors);
   const title = spokenField("AulaVideo", "title", fields.title, call);
   checkMusic(fields.music);
   checkThemePart("AulaVideo", fields.theme, call);
@@ -140,6 +180,7 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     theme: mergeTheme(defaultTheme, fields.base ?? {}, ownTheme),
     ownTheme,
     base: fields.base,
+    warningsAreErrors: fields.warningsAreErrors,
     title: title.text,
     titleParts: title.parts,
     titleCall: title.call,
@@ -189,6 +230,10 @@ export interface AulaSeriesFields {
    * `theme` parts. The nearest `base` applies: a video's own, else the nearest series above it
    * that gives one. A series root writes it one time for all its videos. */
   base?: ThemePart;
+  /** Whether `aula check` reports each warning of its videos as an error (#1409). The nearest
+   * value applies: a video's own, else the nearest series above it that gives one. A series root
+   * writes it one time for all its videos. The default is false. */
+  warningsAreErrors?: boolean;
 }
 
 /** What `AulaSeries` returns: a plain object with the tag `"AulaSeries"`. */
@@ -200,9 +245,16 @@ export interface AulaSeries extends Readonly<AulaSeriesFields> {
 }
 
 /** The fields that a series has. */
-const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = ["id", "title", "videos", "theme", "base"];
+const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = [
+  "id",
+  "title",
+  "videos",
+  "theme",
+  "base",
+  "warningsAreErrors",
+];
 
-/** `export default AulaSeries({ id, title, videos, base, theme })`: a group of videos, in the
+/** `export default AulaSeries({ id, title, videos, base, theme, warningsAreErrors })`: a group of videos, in the
  * `index.ts` of its folder. Each entry of `videos` is a video or a nested series. The series
  * gives its videos its part of a theme (`seriesVideos`). Makes no engine call. */
 export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
@@ -235,6 +287,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   checkUnique("AulaSeries", "series", series, call);
   checkThemePart("AulaSeries", fields.theme, call);
   checkThemePart("AulaSeries", fields.base, call, "base");
+  checkWarningsAreErrors("AulaSeries", fields.warningsAreErrors);
   return { ...fields, _tag: "AulaSeries", call };
 }
 
@@ -259,14 +312,21 @@ export interface SeriesVideo {
 /** The videos of `root` (the default export of an `index.ts`), in the order of `videos`, and
  * its title. Each video has its complete theme: `m.theme`, then the nearest `base` (the video's
  * own, else the nearest series above it that gives one), then the part of each series from the
- * root down, then its own part. A video alone is a list of one, with only its base and its own
- * part. Two videos with one id, or the same video two times, throw `id-duplicate` at the
- * AulaVideo call of the second. */
+ * root down, then its own part; and its resolved `warningsAreErrors` (#1409): its own value, else
+ * the nearest series above it that gives one, else false, so the value the check layer reads is
+ * always a boolean here. A video alone is a list of one, with only its base and its own part.
+ * Two videos with one id, or the same video two times, throw `id-duplicate` at the AulaVideo
+ * call of the second. */
 export function seriesVideos(root: AulaVideo | AulaSeries): {
   title: string;
   videos: SeriesVideo[];
 } {
-  if (isAulaVideo(root)) return { title: root.title, videos: [{ video: root, sections: [] }] };
+  if (isAulaVideo(root)) {
+    return {
+      title: root.title,
+      videos: [{ video: { ...root, warningsAreErrors: root.warningsAreErrors ?? false }, sections: [] }],
+    };
+  }
   const videos: SeriesVideo[] = [];
   const seen = new Map<string, AulaVideo>();
   const visit = (
@@ -274,12 +334,14 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
     given: readonly ThemePart[],
     headings: readonly SeriesSection[],
     nearestBase: ThemePart | undefined,
+    nearestWarnings: boolean | undefined,
   ): void => {
     const here = series.theme === undefined ? given : [...given, series.theme];
     const hereBase = series.base ?? nearestBase;
+    const hereWarnings = series.warningsAreErrors ?? nearestWarnings;
     for (const entry of series.videos) {
       if (isAulaSeries(entry)) {
-        visit(entry, here, [...headings, { id: entry.id, title: entry.title }], hereBase);
+        visit(entry, here, [...headings, { id: entry.id, title: entry.title }], hereBase, hereWarnings);
         continue;
       }
       const first = seen.get(entry.id);
@@ -301,12 +363,18 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
       }
       seen.set(entry.id, entry);
       const base = entry.base ?? hereBase;
+      const warningsAreErrors = entry.warningsAreErrors ?? hereWarnings ?? false;
       videos.push({
-        video: { ...entry, base, theme: mergeTheme(defaultTheme, base ?? {}, ...here, entry.ownTheme) },
+        video: {
+          ...entry,
+          base,
+          warningsAreErrors,
+          theme: mergeTheme(defaultTheme, base ?? {}, ...here, entry.ownTheme),
+        },
         sections: headings,
       });
     }
   };
-  visit(root, [], [], undefined);
+  visit(root, [], [], undefined, undefined);
   return { title: root.title, videos };
 }

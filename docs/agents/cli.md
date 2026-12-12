@@ -23,7 +23,7 @@ The CLI reads the arguments of each command from one table in the code (`package
 | An option of another command | `error[wrong-argument]: aula check takes no --video` |
 | An option with no value | `error[wrong-argument]: missing <port> after --port` |
 
-Each command reads the video's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings do not change the exit code. An error stops `preview`; a warning is advice.
+Each command reads the video's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings do not change the exit code, except in `check` with the warnings-are-errors mode (#1409, refer to [`check`](#check)): there each warning counts as an error and the exit code is 1. An error stops `preview`; a warning is advice.
 
 ## Commands
 
@@ -85,6 +85,8 @@ The rules of the method on the text (with the rules of the method in the theme):
 Style rules belong to the kit: the rules of its theme, and `s.warn` in a component. `check` prints their findings. Refer to [Kits](./kits.md#editorial-rules).
 
 `check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning[<code>]: …`) is the same in the two commands: search for it in the output of `timeline` to see its row.
+
+With the warnings-are-errors mode (#1409: `warningsAreErrors: true` on the video, or on the nearest series above it; refer to [API](./api.md#a-series-aulaseries)), `check` reports each warning as an error instead: it prints as `error[<code>]: …`, N counts it (and the `other chapters:` line counts the warnings of the other chapters as errors), `check --json` gives `severity: "error"`, and the exit code is 1 when there is one. A rule that is off gives no finding, so it gives no error either; a note is not a warning and does not change. The mode is a field of the video, not a flag, so a local `check` and CI see the same errors. `timeline`, `preview` and `export` do not take it: there the warnings stay warnings, with the same count line as before.
 
 After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `timeline` prints each note under the row of its first use. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
 

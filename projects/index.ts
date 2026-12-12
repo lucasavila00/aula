@@ -9,5 +9,6 @@ export default AulaSeries({
   id: "aula-videos",
   title: "Aula videos",
   base: method(),
+  warningsAreErrors: true,
   videos: [fromRequestToVideo, fromChapterModuleToVideo, insideTheRustEngine],
 });

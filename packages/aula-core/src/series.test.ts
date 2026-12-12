@@ -189,11 +189,62 @@ test("a base that is not a part of a theme is an error of the call, at the base"
   ).toThrow('AulaSeries: base.picture.ink must be a colour "#RRGGBB"; it is 0');
 });
 
+test("the nearest warningsAreErrors applies: the video's, else the nearest series above it, else false (#1409)", () => {
+  const root = AulaSeries({
+    id: "root",
+    title: "Root",
+    warningsAreErrors: true,
+    videos: [
+      video("inherits"),
+      video("own-off", { warningsAreErrors: false }),
+      video("own-on", { warningsAreErrors: true }),
+      AulaSeries({
+        id: "inner",
+        title: "Inner",
+        warningsAreErrors: false,
+        videos: [video("nested-off"), video("nested-on", { warningsAreErrors: true })],
+      }),
+      AulaSeries({ id: "plain", title: "Plain", videos: [video("nested-inherits")] }),
+    ],
+  });
+  // The video's own value wins over the series above it, false included.
+  expect(of(root, "inherits").warningsAreErrors).toBe(true);
+  expect(of(root, "own-off").warningsAreErrors).toBe(false);
+  expect(of(root, "own-on").warningsAreErrors).toBe(true);
+  // The nearest series above the video wins over the root series.
+  expect(of(root, "nested-off").warningsAreErrors).toBe(false);
+  expect(of(root, "nested-on").warningsAreErrors).toBe(true);
+  expect(of(root, "nested-inherits").warningsAreErrors).toBe(true);
+  // No value anywhere: false, resolved by seriesVideos for a series and for a video alone.
+  expect(of(AulaSeries({ id: "s", title: "S", videos: [video("v")] }), "v").warningsAreErrors).toBe(false);
+  const alone = video("alone-warnings");
+  expect(alone.warningsAreErrors).toBeUndefined();
+  expect(seriesVideos(alone).videos[0]?.video.warningsAreErrors).toBe(false);
+  expect(seriesVideos(video("alone-on", { warningsAreErrors: true })).videos[0]?.video.warningsAreErrors).toBe(true);
+});
+
+test("warningsAreErrors must be a boolean, and a video has no other field than its own (#1409)", () => {
+  expect(() =>
+    Reflect.apply(AulaVideo, undefined, [
+      { id: "v", title: say`V`, music: false, chapters: [], warningsAreErrors: "yes" },
+    ]),
+  ).toThrow("AulaVideo: warningsAreErrors must be true or false");
+  expect(() =>
+    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", warningsAreErrors: 1, videos: [video("v")] }]),
+  ).toThrow("AulaSeries: warningsAreErrors must be true or false");
+  expect(() =>
+    Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], bogus: true }]),
+  ).toThrow("AulaVideo: a video has no field bogus");
+});
+
 test("a video alone has its own part over m.theme, and no part of a series", () => {
   const alone = video("alone", { theme: { picture: { background: "#202020" } } });
   AulaSeries({ id: "root", title: "Root", theme: { narration: { narrator: "phonon/maeve" } }, videos: [alone] });
   const { videos } = seriesVideos(alone);
-  expect(videos).toEqual([{ video: alone, sections: [] }]);
+  // seriesVideos resolves warningsAreErrors (false here) on the copy it returns (#1409); the
+  // video alone keeps its own value, undefined.
+  expect(videos).toEqual([{ video: { ...alone, warningsAreErrors: false }, sections: [] }]);
+  expect(alone.warningsAreErrors).toBeUndefined();
   expect(alone.theme).toEqual({ ...m.theme, picture: { ...m.theme.picture, background: "#202020" } });
   expect(video("plain").theme).toEqual(m.theme);
 });
