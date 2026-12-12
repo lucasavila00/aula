@@ -85,7 +85,13 @@ test(
 
     // (c) The paced speech: (b) from its place, with the fades at the outer 10 ms only.
     const speech = await speakAulaVoice(
-      { model: { speak: (call, voice) => model.speak(Uint32Array.from(call), { voice }) }, phonemize },
+      {
+        model: {
+          speak: (call, voice) => model.speak(Uint32Array.from(call), { voice }),
+          durations: (call, voice) => model.durations(Uint32Array.from(call), { voice }),
+        },
+        phonemize,
+      },
       TEXT.split(" "),
       { sentences: [0], sentencePause: 0.5 },
     );

@@ -43,6 +43,10 @@ function capabilities(out: string[]) {
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
+      predict: async (_capabilities, words) => ({
+        _tag: "Right" as const,
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
     }),
   });
 }

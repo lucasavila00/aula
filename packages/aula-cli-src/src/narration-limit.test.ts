@@ -35,7 +35,7 @@ function capabilities(out: string[]) {
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out),
-    narrator: oneNarrator({ speak: never, time: never, tryTime: never }),
+    narrator: oneNarrator({ speak: never, time: never, tryTime: never, predict: never }),
   });
 }
 

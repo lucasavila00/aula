@@ -58,6 +58,7 @@ function narratorOf(signal: (i: number) => number): { speak: Narrator["speak"]; 
       const { samples, sampleRate, words } = await speak(given);
       return { _tag: "Right", right: { samples: samples.length, sampleRate, words, sentences: null } };
     },
+    predict: () => Promise.reject(new Error("export does not use the predicted clock")),
   };
   return { speak, narrator };
 }

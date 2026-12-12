@@ -58,6 +58,10 @@ function capabilities(
         events.push("cue");
         return { _tag: "Right" as const, right: await answer(words) };
       },
+      predict: async (_storage, words) => {
+        events.push("cue");
+        return { _tag: "Right" as const, right: await answer(words) };
+      },
     }),
   });
 }

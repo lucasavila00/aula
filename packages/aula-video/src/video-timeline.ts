@@ -2,7 +2,8 @@
 // and the pace. `aula check`, `aula timeline` and `aula preview` read it. It runs the order pass
 // and times the chapters on the narrator's clock at the same time (`checkTimed`); with no error,
 // it runs each one time with `lint: true` (no frames): the seconds of the rows, the pace and the
-// timing warnings come from that run.
+// timing warnings come from that run. `aula check` times the cues on the predicted clock
+// (`predictedClock`, #1362), `aula timeline` on the clocks of the voices of the run.
 
 import { DEFAULT_VOICE, NARRATORS, renderChapter, type AulaChapter, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
@@ -18,7 +19,7 @@ import {
 } from "@beff/aula-core/text";
 import type { Narrators } from "@beff/aula-narration";
 import { paragraphCue } from "./chapters.ts";
-import { checkTimed, type Clocked, clockWithUnclear, narrationAt, type Pause } from "./check.ts";
+import { checkTimed, type Clocked, clockPredicted, clockWithUnclear, narrationAt, type Pause } from "./check.ts";
 import { chapterTargets, targetChapters } from "./preview.ts";
 import { type Diagnostic, isError } from "./diagnostics.ts";
 import { providerNotes, type ScriptUnclear, type WordNote, wordNotes } from "./notes.ts";
@@ -113,22 +114,27 @@ function timedChapters(project: AulaVideo, only: readonly number[] | null): numb
 }
 
 /** The cues of chapters `only` on the clock of one voice, or null when no chapter has a clock. */
-interface VoiceClock {
+export interface VoiceClock {
   voice: Voice;
   clocked: Clocked | null;
 }
 
-/** The cues on the clock of `voice`, and also on the clock of aula-voice when `voice` is another
- * voice: a viewer can get either (a viewer can pick aula-voice in the player). The cues of
- * both voices go to the pool at once. */
-function clockVoices(
+/** How the cues of a video are timed: on the clocks of the voices of the run (`voiceClocks`, the
+ * clock of the sound), or on the predicted clock (`predictedClock`, the duration predictor alone). */
+export type Clocks = (
   narrators: Narrators,
   project: AulaVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null,
   voice: Voice,
-): Promise<VoiceClock[]> {
+) => Promise<VoiceClock[]>;
+
+/** The clocks of the voices of a run: the cues on the clock of `voice`, and also on the clock of
+ * aula-voice when `voice` is another voice: a viewer can get either (a viewer can pick aula-voice
+ * in the player). The cues of both voices go to the pool at once. `aula timeline` times the cues
+ * with it. */
+export const voiceClocks: Clocks = (narrators, project, host, cues, only, voice) => {
   const names = chapterNames(project);
   return Promise.all(
     [...new Set<Voice>([voice, DEFAULT_VOICE])].map(async (each) => {
@@ -137,7 +143,17 @@ function clockVoices(
       return { voice: each, clocked: await clockWithUnclear(narrator, cues, only, names) };
     }),
   );
-}
+};
+
+/** The predicted clock of a run (#1362): the cues on the clock of aula-voice's duration predictor
+ * alone, whatever the voice of the run. No sound is made and no other voice runs, so only
+ * aula-voice's weight file is needed. `aula check` times the cues with it. */
+export const predictedClock: Clocks = async (narrators, project, host, cues, only, voice) => {
+  const names = chapterNames(project);
+  const narrator = await projectNarrator(narrators, project, DEFAULT_VOICE, host);
+  const clocked = timedChapters(project, only).length === 0 ? null : await clockPredicted(narrator, cues, only, names);
+  return [{ voice, clocked }];
+};
 
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
 function clockRuns(
@@ -165,9 +181,9 @@ function clockRuns(
   return { runs, unclear, unspoken };
 }
 
-/** The runs on the clocks of `clockVoices`. The rows, the pace and the errors are those of the
- * first voice. A timing warning of one timeline only names its voice (`twoTimelines`). The
- * unclear words come from aula-voice's clock. */
+/** The runs on the clocks of the run. The rows, the pace and the errors are those of the first
+ * voice. A timing warning of one timeline only names its voice (`twoTimelines`). The unclear words
+ * come from aula-voice's clock. */
 function timeVoices(
   project: AulaVideo,
   host: Host,
@@ -253,12 +269,12 @@ function paragraphRows(rows: readonly ChapterRow[], cue: number): ChapterRow[] {
 }
 
 /** The model of `project` with the voice `voice`, for the targets `given` (`<chapter>` or
- * `<chapter>:<line>`; every chapter when none). Every finding is in one place: on its row, on its
- * chapter, or on the video. With an error in the chapters (or a cue with no spoken words), it does
- * not time them: the rows have no seconds and the chapters no pace. A `<chapter>:<line>` target
- * has only the rows of the paragraph of that line, and no pace. The counts are those of the
- * chapters of the targets. Throws Problems for a wrong target. The cues go to the narrator during
- * the order pass, which calls `pause` before each chapter. */
+ * `<chapter>:<line>`; every chapter when none), with the cues timed by `clocks`. Every finding is
+ * in one place: on its row, on its chapter, or on the video. With an error in the chapters (or a
+ * cue with no spoken words), it does not time them: the rows have no seconds and the chapters no
+ * pace. A `<chapter>:<line>` target has only the rows of the paragraph of that line, and no pace.
+ * The counts are those of the chapters of the targets. Throws Problems for a wrong target. The cues
+ * go to the narrator during the order pass, which calls `pause` before each chapter. */
 export async function videoTimeline(
   narrators: Narrators,
   project: AulaVideo,
@@ -266,17 +282,16 @@ export async function videoTimeline(
   voice: Voice,
   given: readonly string[],
   pause: Pause,
+  clocks: Clocks,
 ): Promise<VideoTimeline> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
   const {
     checked,
     cues,
-    timed: clocks,
-  } = await checkTimed(project, host, only, pause, (script) =>
-    clockVoices(narrators, project, host, script, only, voice),
-  );
-  const timed = clocks === null ? null : timeVoices(project, host, cues, only, clocks);
+    timed: timedClocks,
+  } = await checkTimed(project, host, only, pause, (script) => clocks(narrators, project, host, script, only, voice));
+  const timed = timedClocks === null ? null : timeVoices(project, host, cues, only, timedClocks);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const notes = [

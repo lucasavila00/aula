@@ -7,6 +7,9 @@
 // each speech has exactly `LEAD_MARGIN` before its first sound and `TRAIL_MARGIN` after its last
 // sound, for each voice, and the engine puts the pause between two cues in the same way
 // (`chapterNarration`).
+//
+// `paceSpans` is these places with no audio: the predicted clock of `aula check` (#1362) gives it
+// the sound of each sentence from the durations of its tokens.
 
 import { LEAD_MARGIN, TRAIL_MARGIN } from "@beff/aula-core/text";
 
@@ -19,8 +22,8 @@ export interface SentencePace {
   sentencePause: number;
 }
 
-/** The sound of one sentence in the raw audio: samples `[start, end)`. */
-interface Span {
+/** The sound of one sentence: samples `[start, end)`. */
+export interface Span {
   start: number;
   end: number;
 }
@@ -54,6 +57,54 @@ export interface Paced {
   words: WordTime[] | null;
 }
 
+/** The places of a cue that is paced, without its samples: the same numbers as `Paced`, for a
+ * clock that needs no audio (#1362). */
+export interface PacedTimes {
+  /** The sample of the first sound of each sentence. */
+  starts: number[];
+  /** The sample where the samples of each sentence start: `LEAD_MARGIN` before its first sound. */
+  begins: number[];
+  /** The number of samples of the paced cue. */
+  length: number;
+  /** The time of each word, when the voice gave the word times of each sentence. */
+  words: WordTime[] | null;
+}
+
+/** The places of a cue whose sentences have the sound `spans[k]` (samples `[start, end)` of the
+ * sentence k, at `rate`): each sentence takes `LEAD_MARGIN` before its first sound and
+ * `TRAIL_MARGIN` after its last sound, and the sentences go one after the other with `pause`
+ * seconds from the last sound of one to the first sound of the next. A pause shorter than the two
+ * margins is the two margins. `times[k]`, when given, is the time of each word of sentence k in
+ * its own sound: each moves with its sentence, and stays inside its span. `pacedSpeech` fills the
+ * samples of these places; the predicted clock of `aula check` (`predictAulaVoice`) reads them
+ * with no audio. */
+export function paceSpans(
+  spans: readonly Span[],
+  rate: number,
+  pause: number,
+  times?: readonly (readonly WordTime[])[],
+): PacedTimes {
+  const lead = Math.round(LEAD_MARGIN * rate);
+  const trail = Math.round(TRAIL_MARGIN * rate);
+  const gap = Math.max(0, Math.round(pause * rate) - lead - trail);
+  const starts: number[] = [];
+  let length = 0;
+  for (const [k, span] of spans.entries()) {
+    if (k > 0) length += gap;
+    starts.push(length + lead);
+    length += lead + span.end - span.start + trail;
+  }
+  const words =
+    times?.flatMap((sentence, k) => {
+      const span = spans[k] ?? { start: 0, end: 0 };
+      const at = starts[k] ?? 0;
+      const move = (seconds: number): number =>
+        (at + Math.min(Math.max(Math.round(seconds * rate), span.start), span.end) - span.start) / rate;
+      return sentence.map((word) => ({ text: word.text, start: move(word.start), end: move(word.end) }));
+    }) ?? null;
+  return { starts, begins: starts.map((start) => start - lead), length, words };
+}
+
 /** The speech of a cue from the audio of each of its sentences (`sounds[k]`, at `rate`): each sound
  * kept from `LEAD_MARGIN` before its span of sound (`soundSpan`) to `TRAIL_MARGIN` after it, with
  * silence where the audio is shorter, one after the other with `pause` seconds from the last sound
@@ -74,16 +125,9 @@ export function pacedSpeech(
     if (!span) throw new Error(`the voice gave no sound for the sentence ${JSON.stringify(texts[k] ?? "")}`);
     return span;
   });
+  const { starts, begins, length, words } = paceSpans(spans, rate, pause, times);
   const lead = Math.round(LEAD_MARGIN * rate);
   const trail = Math.round(TRAIL_MARGIN * rate);
-  const gap = Math.max(0, Math.round(pause * rate) - lead - trail);
-  const starts: number[] = [];
-  let length = 0;
-  for (const [k, span] of spans.entries()) {
-    if (k > 0) length += gap;
-    starts.push(length + lead);
-    length += lead + span.end - span.start + trail;
-  }
   const samples = new Float32Array(length);
   const fade = frameOf(rate);
   for (const [k, span] of spans.entries()) {
@@ -98,15 +142,7 @@ export function pacedSpeech(
       samples[end - 1 - i] = (samples[end - 1 - i] ?? 0) * (i / fade);
     }
   }
-  const words =
-    times?.flatMap((sentence, k) => {
-      const span = spans[k] ?? { start: 0, end: 0 };
-      const at = starts[k] ?? 0;
-      const move = (seconds: number): number =>
-        (at + Math.min(Math.max(Math.round(seconds * rate), span.start), span.end) - span.start) / rate;
-      return sentence.map((word) => ({ text: word.text, start: move(word.start), end: move(word.end) }));
-    }) ?? null;
-  return { samples, starts, begins: starts.map((start) => start - lead), words };
+  return { samples, starts, begins, words };
 }
 
 /** Samples of one frame of the level scan: 10 ms at `rate`. */

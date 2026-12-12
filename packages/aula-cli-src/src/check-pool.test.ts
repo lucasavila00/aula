@@ -90,13 +90,13 @@ async function checkOn(
 /** The answer of a fake worker to a task: its result, or its error. */
 type Reply = { kind: "result"; value: unknown } | { kind: "fail"; message: string };
 
-/** The answer of a fake cue worker: a clock of the cue from the length of its words. */
+/** The answer of a fake cue worker: the predicted clock of the cue, from the length of its words.
+ * `aula check` runs no other task of the cue: no sound, and no clock of the sound. */
 function cueReply(request: TaskRequest): Reply {
   const words: unknown = Reflect.get(Object(request.arg), "words");
   if (!Array.isArray(words)) return { kind: "fail", message: "the task is not a cue" };
   const timing = { samples: words.join(" ").length * 6, sampleRate: 100, words: null };
-  if (request.name === "tryTime") return { kind: "result", value: { _tag: "Right", right: timing } };
-  if (request.name === "time") return { kind: "result", value: timing };
+  if (request.name === "predict") return { kind: "result", value: { _tag: "Right", right: timing } };
   return { kind: "fail", message: `check does not run ${request.name}` };
 }
 

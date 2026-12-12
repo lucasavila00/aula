@@ -54,6 +54,7 @@ function fakeModel(frames = 1): AulaVoiceModel {
       audio: new Float32Array(ids.length * 300 * frames).fill(0.25),
       durations: ids.map(() => frames),
     }),
+    durations: (ids) => ids.map(() => frames),
   };
 }
 

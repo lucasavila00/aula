@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import { tryTimeAulaVoice } from "@beff/aula-narration";
+import { predictAulaVoice, tryTimeAulaVoice } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
@@ -47,6 +47,7 @@ function capabilities(
         return timed.right;
       },
       tryTime: (runStorage, words, text) => tryTimeAulaVoice(runStorage, parts, words, text),
+      predict: (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
     }),
   });
 }

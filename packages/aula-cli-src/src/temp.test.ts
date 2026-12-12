@@ -68,6 +68,7 @@ test("a preview that a render error stops removes its work folder", async () => 
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
+      predict: () => Promise.reject(new Error("preview does not use the predicted clock")),
     }),
     render: {
       pictures: () => Promise.reject(new Error("the renderer stopped")),

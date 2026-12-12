@@ -3,7 +3,7 @@
 // download, and the line that names a download.
 
 import type { Capabilities } from "@beff/diy";
-import type { Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, type Voice } from "@beff/aula-core";
 import { type Either, fault } from "@beff/aula-core/errors";
 import {
   AULA_VOICE_WEIGHTS,
@@ -71,6 +71,7 @@ export function createAulaVoice(
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
 const TIME = nodeTask<typeof cue.time>(CUE_TASK, "time");
 const TRY_TIME = nodeTask<typeof cue.tryTime>(CUE_TASK, "tryTime");
+const PREDICT = nodeTask<typeof cue.predict>(CUE_TASK, "predict");
 const PREPARE = nodeTask<typeof cue.prepare>(CUE_TASK, "prepare");
 
 /** The narrators on the worker pool, `warm` (a command that narrates calls it first) and `group`. */
@@ -89,8 +90,8 @@ export interface PooledNarrators extends Narrators {
  * so a caller that gives many cues at once gets them made in parallel, with the same bytes as one
  * process. This process gets the files of the voice before the first cue (it downloads them
  * once), so the workers only read them. A cue that fails stops the other cues of its group that
- * are not done: they fail with its error. `tryTime` keeps the G2P of the cue in the run storage of
- * the worker, and its result in `cueTimes`: a kept cue is not timed again. */
+ * are not done: they fail with its error. `tryTime` and `predict` keep the G2P of the cue in the run
+ * storage of the worker, and their results in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
   capabilities: Capabilities<CueTimesCapability | FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
@@ -136,6 +137,9 @@ export function pooledNarrators(
           speak: (words, text) => run(SPEAK, voice, words, text),
           time: (words, text) => run(TIME, voice, words, text),
           tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
+          // The predicted clock is aula-voice's, whatever the voice of the run (#1362): the task
+          // needs only aula-voice's weight file.
+          predict: (_storage, words, text) => run(PREDICT, DEFAULT_VOICE, words, text),
         }),
         files: checked,
       },
