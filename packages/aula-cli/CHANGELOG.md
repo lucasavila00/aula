@@ -1,5 +1,18 @@
 # @beff/aula-cli
 
+## 0.30.0
+
+### Minor Changes
+
+- bf20979: The style rules of `aula check` move out of the core into `@beff/aula-method` (#1392). The core holds no style rule: it gives read-only facts (the stage after each animation, with measured boxes and a spatial query, the text of each paragraph and chapter, the narrator's clock of each move and paragraph, the videos of the folder) and calls the hooks of the rules of the theme, `theme.ruleSet` (`Rule`, `Hooks` and the fact types are exported from `@beff/aula`). `rules` of `@beff/aula-method` has every rule that was in the engine, with the same codes, messages and hints; a kit gives them in the `ruleSet` of its theme, and adds its own rules on the same API. `paragraph(notes, check)` loses its `check`, and `Check`, `Finding`, `CheckedParagraph`, `CheckedChapter` and `Screen` are removed: a paragraph check is now a rule with a `paragraph` hook. A video whose theme gives no rules gets no style finding. A rule that throws is an error (`rule-threw`).
+- bf5ac3c: `AulaVideo` and `AulaSeries` take `warningsAreErrors` (#1409): when the resolved value is `true` (the video's own, else the nearest series above it), `aula check` reports each warning of the video as an error — a finding of a rule of the theme or of a kit (`s.warn`) prints as `error[<code>]`, counts as an error in the count line (`--json` gives `severity: "error"`) and makes the exit code 1. A note is not a warning and does not change, a rule that is off gives no finding, and `timeline`, `preview` and `export` keep the warnings as warnings. The default is false.
+
+### Patch Changes
+
+- b62d451: Each package ships its `CHANGELOG.md` in its tarball, so a bump finds the release notes in `node_modules`, and each README has an Upgrading section that points to it (#1401, #1399). The entries of 0.28.0 and 0.29.0 now also state the migration for `caption-overlap` (move each flagged text above y −2, Pictures 12), for `layout-contrast` (use a colour with a contrast of 4.5:1 or more on its background) and for the removal of `--voice` from `check`, `timeline` and `preview` (remove it from each script that passes it to those commands).
+- 74cc3fa: The music bed has an arc of instruments across the chapters: the pad and the bass play in every chapter, the pulse joins from a quarter of the way through the video, and the piano from half way. A video of one chapter plays all four. Each instrument keeps its level, its duck and the level of the bed in each set, so no set gets more gain: the bed starts up to 1.3 LU quieter and comes up to the level it has today in the second half of the video. An instrument that enters comes in with the crossfade of 2 seconds between the two chapters, with no fade of its own. The API does not change.
+- e22f17e: `phonon-tts` is upgraded from 0.8.2 to 0.8.5 (#989), removing the pnpm patch that added its `./raw-threads` export: upstream now exports the thread build, so the player's first Phonon cue uses it with no patch.
+
 ## 0.29.0
 
 ### Minor Changes
