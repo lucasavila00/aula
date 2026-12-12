@@ -131,8 +131,8 @@ export default AulaChapter({
         (s) => {
           s.play(
             ...[panel, beginTick, beginName, finishTick, finishName, frameName].map((x) => m.FadeOut(x)),
-            bar.group.animate.shift([-3.8, -2.5]),
-            m.VGroup(...steps).animate.shift([-3.8, -2.5]),
+            bar.group.animate.shift([-3.8, -1.7]),
+            m.VGroup(...steps).animate.shift([-3.8, -1.7]),
           );
           s.play(m.LaggedStart(...steps.toReversed().map((x) => m.FadeOut(x)), { lagRatio: 0.5 }), {
             rateFunc: m.linear,
@@ -188,7 +188,7 @@ export default AulaChapter({
             ...[targetName, ...bar.group.submobjects.slice(1)].map((x) => m.FadeOut(x)),
             m.ReplacementTransform(m.VGroup(bar.outline, full), xAxis),
           );
-          s.play(target.group.animate.moveTo([-4.6, -2.3]));
+          s.play(target.group.animate.moveTo([-4.6, -1.55]));
           s.play(m.Create(yAxis), m.FadeIn(xName));
           s.play(m.Create(diagonal));
           s.play(m.Create(curve), m.FadeIn(label("smooth", VALUE, 20).moveTo(at(1.25, 0.95))));
@@ -199,7 +199,7 @@ export default AulaChapter({
         s.play(m.FadeIn(runner));
         s.play(
           m.UpdateFromAlphaFunc(runner, (d, a) => d.moveTo(at(a, smooth(a))), { rateFunc: m.linear }),
-          target.group.animate({ rateFunc: m.smooth }).moveTo([4.6, -2.3]),
+          target.group.animate({ rateFunc: m.smooth }).moveTo([4.6, -1.55]),
         );
       }),
     ];

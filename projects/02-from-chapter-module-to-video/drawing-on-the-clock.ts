@@ -17,9 +17,11 @@ const CLOCK = "crates/aula-engine/src/chapter.rs";
 const SCENE = "crates/aula-scene/src/lib.rs";
 
 /** The height of the time line. */
-const LINE_Y = -1.8;
+const LINE_Y = -1.15;
 /** The height of the play bars, under the time line. */
-const BAR_Y = -1.95;
+const BAR_Y = -1.3;
+/** The height of the scene file block, under the play bars. Its name sits above it, over the caption band. */
+const SCENE_Y = -2.2;
 /** The two says of the time line: the start and the end of their audio, and their word ticks. */
 const SAYS = [
   { x0: -6.0, x1: -0.6, words: [-6.0, -5.0, -4.0, -3.1, -2.2, -1.3] },
@@ -108,8 +110,8 @@ export default AulaChapter({
     ];
     const [plug0, plug1] = plugs;
     if (plug0 === undefined || plug1 === undefined) throw new Error("two show tiles");
-    const scene = fileBlock(-6.0, -5.95, -3.0, 0.6);
-    const sceneName = label("scene").moveTo([-0.5, -3.0]);
+    const scene = fileBlock(-6.0, -5.95, SCENE_Y, 0.6);
+    const sceneName = label("scene").moveTo([-0.5, SCENE_Y + 0.3 + 0.27]);
     const checkName = label("check");
     // Above the gap in the green audio, where no plug and no tick stands.
     const gap = m.Line([SAYS[1].x0, LINE_Y + 0.4], [SAYS[1].x0 + LONGER - 0.05, LINE_Y + 0.4]);
@@ -193,13 +195,13 @@ export default AulaChapter({
       show`one file block labelled scene grows out of the time line, from left to right, as the line is played, while the second move's bar grows a quarter of its say and its grey hold line runs to the end of the audio``50%`(
         (s) => {
           s.add(scene);
-          s.play(m.Transform(scene, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }));
+          s.play(m.Transform(scene, fileBlock(-6.0, SAYS[1].x0, SCENE_Y, 0.6), { rateFunc: m.linear }));
           s.play(
-            m.Transform(scene, fileBlock(-6.0, LAST_END, -3.0, 0.6), { rateFunc: m.linear }),
+            m.Transform(scene, fileBlock(-6.0, LAST_END, SCENE_Y, 0.6), { rateFunc: m.linear }),
             m.GrowFromEdge(last, m.LEFT, { rateFunc: m.linear }),
           );
           s.play(
-            m.Transform(scene, fileBlock(-6.0, AUDIO_END, -3.0, 0.6), { rateFunc: m.linear }),
+            m.Transform(scene, fileBlock(-6.0, AUDIO_END, SCENE_Y, 0.6), { rateFunc: m.linear }),
             m.Create(holds[1]),
             m.FadeIn(sceneName),
           );
@@ -215,8 +217,8 @@ export default AulaChapter({
           .Rectangle({ width: AUDIO_END + 6.0, height: 0.4 })
           .setStroke(GREY, { width: 1.5 })
           .setFill(INK, { opacity: 0 })
-          .moveTo([(AUDIO_END - 6.0) / 2, -3.0]);
-        checkName.nextTo(outline, m.DOWN, { buff: 0.1 }).alignTo(outline, m.RIGHT);
+          .moveTo([(AUDIO_END - 6.0) / 2, SCENE_Y]);
+        checkName.nextTo(outline, m.UP, { buff: 0.1 }).alignTo(outline, m.RIGHT);
         s.play(m.Transform(scene, outline), m.FadeIn(checkName));
       }),
 
@@ -241,7 +243,7 @@ export default AulaChapter({
             .Rectangle({ width: AUDIO_END + LONGER + 6.0, height: 0.4 })
             .setStroke(GREY, { width: 1.5 })
             .setFill(INK, { opacity: 0 })
-            .moveTo([(AUDIO_END + LONGER - 6.0) / 2, -3.0]);
+            .moveTo([(AUDIO_END + LONGER - 6.0) / 2, SCENE_Y]);
           s.play(...later.map((x) => x.animate.shift([LONGER, 0])), m.Transform(scene, longer));
         },
       ),

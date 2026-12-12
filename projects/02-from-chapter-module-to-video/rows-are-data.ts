@@ -80,22 +80,22 @@ export default AulaChapter({
       language: "typescript",
       background: "rectangle",
       addLineNumbers: false,
-      paragraphConfig: { fontSize: 20 },
+      paragraphConfig: { fontSize: 16 },
     });
-    panel.moveTo([-3.2, -0.4]);
+    panel.moveTo([-3.2, 0.15]);
     const panelDone = m.Code({
       codeString: EXCERPT_DONE,
       language: "typescript",
       background: "rectangle",
       addLineNumbers: false,
-      paragraphConfig: { fontSize: 20 },
+      paragraphConfig: { fontSize: 16 },
     });
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
     const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
     // The engine under the Node.js side: the subject of the sibling video.
     const rust = engineBox(2.4, 0.8);
-    rust.group.shift(m.sub([4.3, -2.75], rust.frame.getCenter()));
+    rust.group.shift(m.sub([4.3, -2.3], rust.frame.getCenter()));
     const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
 
     // Paragraph 2: the project box, its index.ts, and the Node box that imports it.
@@ -204,7 +204,7 @@ export default AulaChapter({
       paragraph`AulaChapter stores the fields and the place of its call, and runs nothing.`({ sources: [ENGINE] }),
       say`Define chapter makes no engine call.`,
       show`the boxes leave; the AulaChapter code panel comes back at the center``25%`((s) => {
-        panel.moveTo([0, -0.5]);
+        panel.moveTo([0, 0.15]);
         s.play(...[node.group, nodeArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)));
         s.play(m.FadeIn(panel));
       }),

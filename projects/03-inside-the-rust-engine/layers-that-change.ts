@@ -96,18 +96,18 @@ export default AulaChapter({
     const bendIcons = [pathIcon(6, 0.08), pathIcon(7, 0.18)];
 
     // Paragraph 3: the panel of one letter lane.
-    const glyph = m.Text("aula", { fontSize: 140, color: INK }).submobjects[0] ?? m.VGroup();
-    glyph.setFill(INK, { opacity: 0 }).setStroke(INK, { width: 3 }).moveTo([-1.1, -2.1]);
+    const glyph = m.Text("aula", { fontSize: 110, color: INK }).submobjects[0] ?? m.VGroup();
+    glyph.setFill(INK, { opacity: 0 }).setStroke(INK, { width: 3 }).moveTo([-1.1, -1.1]);
     const swatch = m
       .Square({ sideLength: 0.7 })
       .setStroke(GREY, { width: 2 })
       .setFill(INK, { opacity: 1 })
-      .moveTo([1.1, -2.1]);
+      .moveTo([1.1, -1.1]);
     const panel = m
       .RoundedRectangle({ width: 4.6, height: 1.75, cornerRadius: 0.1 })
       .setStroke(GREY, { width: 2.5 })
       .setFill(FAINT, { opacity: 0.4 })
-      .moveTo([0, -2.35]);
+      .moveTo([0, -1.35]);
     // The opened lane stays marked: an outline around it and a grey link down to the panel.
     const laneY = LANES[1];
     const laneMark = m
@@ -119,12 +119,12 @@ export default AulaChapter({
       .setPointsAsCorners([
         [col(1) - 0.68, laneY],
         [-3.95, laneY],
-        [-3.95, -2.35],
-        [-2.3, -2.35],
+        [-3.95, -1.35],
+        [-2.3, -1.35],
       ])
       .setStroke(GREY, { width: 2.5 });
-    const pathName = label("path", INK, 18).moveTo([-1.1, -2.9]);
-    const fillName = label("fill", INK, 18).moveTo([1.1, -2.9]);
+    const pathName = label("path", INK, 18).moveTo([-1.1, -1.78]);
+    const fillName = label("fill", INK, 18).moveTo([1.1, -1.78]);
 
     return [
       paragraph`the recorder is the frame sink: on every frame it reads each leaf and keeps its look only when it changes.`(
