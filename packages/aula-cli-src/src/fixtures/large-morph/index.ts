@@ -4,4 +4,11 @@ import { AulaVideo, say } from "@beff/aula";
 import { theme } from "../errors/theme.ts";
 import lines from "./lines.ts";
 
-export default AulaVideo({ id: "large-morph", music: false, title: say`Large morph`, theme, chapters: [lines] });
+export default AulaVideo({
+  base: {},
+  id: "large-morph",
+  music: false,
+  title: say`Large morph`,
+  theme,
+  chapters: [lines],
+});

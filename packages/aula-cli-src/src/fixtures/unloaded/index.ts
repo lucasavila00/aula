@@ -4,4 +4,11 @@ import good from "./good.ts";
 import broken from "./broken.ts";
 import { theme } from "../errors/theme.ts";
 
-export default AulaVideo({ id: "unloaded", music: false, title: say`Unloaded`, theme, chapters: [good, broken] });
+export default AulaVideo({
+  base: {},
+  id: "unloaded",
+  music: false,
+  title: say`Unloaded`,
+  theme,
+  chapters: [good, broken],
+});

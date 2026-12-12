@@ -1,4 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import rowsAreData from "./rows-are-data.ts";
 import readWithoutRunning from "./read-without-running.ts";
@@ -8,6 +9,7 @@ import typescriptOverWebassembly from "./typescript-over-webassembly.ts";
 import theSameEngineInABrowser from "./the-same-engine-in-a-browser.ts";
 
 export default AulaVideo({
+  base: method(),
   id: "from-chapter-module-to-video",
   music: { seed: "from-chapter-module-to-video" },
   title: say`From Chapter Module to Video`,

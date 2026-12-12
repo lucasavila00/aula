@@ -102,6 +102,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
   });
   const project = AulaVideo({
     id: "missing-glyph",
+    base: {},
     music: false,
     title: say`Missing glyph`,
     theme: { ...theme, ruleSet: [missingGlyph] },

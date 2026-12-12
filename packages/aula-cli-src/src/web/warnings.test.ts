@@ -37,6 +37,7 @@ const theme = {
 function slowProject() {
   return AulaVideo({
     id: "slow",
+    base: {},
     music: false,
     title: say`Slow`,
     theme,

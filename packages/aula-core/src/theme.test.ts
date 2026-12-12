@@ -38,10 +38,18 @@ const rule = (id: string): Rule => ({ id, options: {}, create: () => ({}) });
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a theme from JavaScript, with no types
 const badRules = (ruleSet: unknown) => () => m.mergeTheme(m.theme, { ruleSet } as m.ThemePart);
 
-test("the last part that gives ruleSet gives the whole list; a list that is not of rules is an error", () => {
+test("a part that gives ruleSet adds its rules to the parts before it, and the nearest part wins for one id; a list that is not of rules is an error", () => {
   const [a, b] = [rule("a"), rule("b")];
   expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { picture: { ink: "#000000" } }).ruleSet).toEqual([a]);
-  expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { ruleSet: [b] }).ruleSet).toEqual([b]);
+  expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { ruleSet: [b] }).ruleSet).toEqual([a, b]);
+  // The nearest rule of one id wins, and keeps the place of its first appearance in the parts.
+  const aAgain: Rule = { ...a, options: { again: true } };
+  const c = rule("c");
+  const merged = m.mergeTheme(m.theme, { ruleSet: [a, b] }, { ruleSet: [aAgain, c] });
+  expect(merged.ruleSet.map((each) => each.id)).toEqual(["a", "b", "c"]);
+  expect(merged.ruleSet[0]).toBe(aAgain);
+  expect(merged.ruleSet[1]).toBe(b);
+  expect(merged.ruleSet[2]).toBe(c);
   const bad = badRules;
   expect(bad([a, undefined])).toThrow("theme.ruleSet[1] is not a rule");
   expect(bad([a, a])).toThrow('theme.ruleSet has two rules with the id "a"');

@@ -4,6 +4,7 @@ import { AulaVideo, say } from "@beff/aula";
 import aDotAppears from "./a-dot-appears.ts";
 
 export default AulaVideo({
+  base: {},
   id: "offline-site",
   music: { seed: "offline" },
   title: say`Offline`,

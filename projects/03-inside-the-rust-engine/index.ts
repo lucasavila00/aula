@@ -1,4 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import aTreeOfSharedNodes from "./a-tree-of-shared-nodes.ts";
 import fromStartToTarget from "./from-start-to-target.ts";
@@ -10,6 +11,7 @@ import pixelsOnTheCpu from "./pixels-on-the-cpu.ts";
 import fromATreeToPixels from "./from-a-tree-to-pixels.ts";
 
 export default AulaVideo({
+  base: method(),
   id: "inside-the-rust-engine",
   music: { seed: "inside-the-rust-engine" },
   title: say`Inside the Rust Engine`,

@@ -10,6 +10,9 @@ test("the stub of @beff/aula-method has every rule of the package", async () => 
   const load: unknown = await import(source("aula-cli-src/src/workspace-load.ts"));
   if (typeof method !== "object" || method === null || typeof load !== "object" || load === null)
     throw new Error("the modules did not load");
-  const names = Object.keys(method).filter((name) => name !== "paragraph" && name !== "rules");
+  const names = Object.keys(method).filter((name) => name !== "paragraph" && name !== "rules" && name !== "method");
   expect(Reflect.get(load, "METHOD_RULES")).toEqual(names.toSorted());
+  // `method` is not a rule: the stub gives it as a function that gives an empty part (#1402),
+  // which the loading of a workspace with `base: method()` exercises.
+  expect(Object.keys(method)).toContain("method");
 });

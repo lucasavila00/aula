@@ -1,4 +1,5 @@
 import { AulaSeries } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import fromRequestToVideo from "./01-from-request-to-video/index.ts";
 import fromChapterModuleToVideo from "./02-from-chapter-module-to-video/index.ts";
 import insideTheRustEngine from "./03-inside-the-rust-engine/index.ts";
@@ -7,5 +8,6 @@ import insideTheRustEngine from "./03-inside-the-rust-engine/index.ts";
 export default AulaSeries({
   id: "aula-videos",
   title: "Aula videos",
+  base: method(),
   videos: [fromRequestToVideo, fromChapterModuleToVideo, insideTheRustEngine],
 });

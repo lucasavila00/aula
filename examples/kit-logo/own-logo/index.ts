@@ -1,9 +1,11 @@
 import { AulaVideo, say } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import { makeCard } from "logo-kit";
 import logo from "./brand/logo.svg";
 import ourLogo from "./our-logo.ts";
 
 export default AulaVideo({
+  base: method(),
   id: "own-logo",
   music: false,
   title: say`Our Own Logo`,
