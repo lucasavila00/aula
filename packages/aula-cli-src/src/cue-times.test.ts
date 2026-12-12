@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import { type Narrators, oneNarrator, type TextCue, tryTimeAulaVoice } from "@beff/aula-narration";
+import { type Narrators, oneNarrator, predictAulaVoice, type TextCue, tryTimeAulaVoice } from "@beff/aula-narration";
 import { keepingCueTimes, keptCueTimes } from "@beff/aula-narration/node";
 import { beforeAll, expect, test } from "vitest";
 
@@ -30,8 +30,8 @@ beforeAll(async () => {
 });
 
 /** The narrators with the real G2P and the fake model, with the cue times kept in `folder`: each
- * cue that is timed goes to `timed` (its words). */
-function narrators(folder: string, timed: string[]): Narrators {
+ * cue that is timed goes to `timed` (its words), and each predicted clock goes to `predicted`. */
+function narrators(folder: string, timed: string[], predicted: string[] = []): Narrators {
   return keepingCueTimes(
     oneNarrator({
       speak: () => Promise.reject(new Error("timeline does not speak")),
@@ -39,6 +39,10 @@ function narrators(folder: string, timed: string[]): Narrators {
       tryTime: (runStorage, words, text) => {
         timed.push(words.join(" "));
         return tryTimeAulaVoice(runStorage, parts, words, text);
+      },
+      predict: (runStorage, words, text) => {
+        predicted.push(words.join(" "));
+        return predictAulaVoice(runStorage, parts, words, text);
       },
     }),
     keptCueTimes(files, folder, "1.0.0"),
@@ -91,6 +95,28 @@ test("a changed word times only its cue", async () => {
       ["It", "moves."],
     ]),
   ).toEqual(["A blue square."]);
+});
+
+test("the predicted clock of a cue is kept apart from the clock of its sound", async () => {
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
+  const words = ["A", "square."];
+  const first: string[] = [];
+  const firstPredicted: string[] = [];
+  const narrator = narrators(folder.path, first, firstPredicted).of("aula/aula");
+  const clock = await narrator.tryTime(storage, words, textOf(words));
+  const predicted = await narrator.predict(storage, words, textOf(words));
+  expect(first).toEqual(["A square."]);
+  expect(firstPredicted).toEqual(["A square."]);
+  // The same cue, another voice: the predicted clock is the same for each voice, so it is kept
+  // once, and the clock of the sound is another entry.
+  const second: string[] = [];
+  const secondPredicted: string[] = [];
+  const other = narrators(folder.path, second, secondPredicted).of("phonon/maeve");
+  expect(await other.predict(storage, words, textOf(words))).toEqual(predicted);
+  expect(second).toEqual([]);
+  expect(secondPredicted).toEqual([]);
+  expect(await fs.readdir(folder.path)).toHaveLength(2);
+  expect(clock).not.toEqual(predicted);
 });
 
 test("a damaged entry fails with its path", async () => {

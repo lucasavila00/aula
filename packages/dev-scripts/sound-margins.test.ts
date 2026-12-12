@@ -82,6 +82,7 @@ async function rawSound(
           calls.push(spoken.audio);
           return spoken;
         },
+        durations: (...args) => real.durations(...args),
       };
       await speakAulaVoice({ model, phonemize }, text.split(" "), { sentences: [0], sentencePause: 0 });
       const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));

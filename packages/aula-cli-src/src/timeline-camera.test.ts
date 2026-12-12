@@ -40,6 +40,7 @@ function capabilities(
         return timed.right;
       },
       tryTime: (runStorage, words, text) => tryTimeAulaVoice(runStorage, parts, words, text),
+      predict: () => Promise.reject(new Error("timeline does not use the predicted clock")),
     }),
   });
 }

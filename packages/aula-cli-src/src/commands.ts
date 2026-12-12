@@ -4,10 +4,11 @@
 //
 // The commands take the project that the CLI entry loaded, call the project operations of
 // @beff/aula-video and print their results. `check` first runs the order pass (no clock), then
-// times the moves on the narrator's clock (`time`, no audio) with `lint: true` so it prints the
-// same timing warnings as `aula preview`. `timeline` and `preview` also draw on that clock;
-// `export` draws on the narration. Work files (the scene files) go to a temporary folder that the
-// command removes. A result goes to the path that the command takes.
+// times the moves on the predicted clock (#1362: the duration predictor of aula-voice alone, with
+// no sound) with `lint: true`, so it prints the same kind of timing warnings as `aula timeline`.
+// `timeline` and `preview` time the cues on the clock of the sound (`time`, no audio), and draw
+// on it; `export` draws on the narration. Work files (the scene files) go to a temporary folder
+// that the command removes. A result goes to the path that the command takes.
 
 import path from "node:path";
 
@@ -30,6 +31,7 @@ import {
 import {
   checkTimed,
   type Checked,
+  type Clocks,
   clipPlan,
   clock,
   countLine,
@@ -51,6 +53,7 @@ import {
   pictureGroups,
   picturePages,
   pictureStills,
+  predictedClock,
   previewJobs,
   chapterTargets,
   scriptSubtitles,
@@ -59,6 +62,7 @@ import {
   timelineJson,
   type VideoTimeline,
   videoTimeline,
+  voiceClocks,
   musicCollisions,
   projectNarrator,
   runVoice,
@@ -202,24 +206,34 @@ function printCounts(
 }
 
 /** The model of `project` for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
- * chapter when none), with the voice of the run. */
+ * chapter when none), with the voice of the run and the cues timed by `clocks`. */
 function modelOf(
   capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
   root: string,
   project: AulaVideo,
   given: readonly string[],
-  voice?: Voice,
+  voice: Voice | undefined,
+  clocks: Clocks,
 ): Promise<VideoTimeline> {
   const run = runVoice(project, voice);
-  return videoTimeline(capabilities.narrator, project, host(capabilities, root), run, given, capabilities.clock.pause);
+  return videoTimeline(
+    capabilities.narrator,
+    project,
+    host(capabilities, root),
+    run,
+    given,
+    capabilities.clock.pause,
+    clocks,
+  );
 }
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
- * the order pass, and with no error the timing on the narrator's clock (`time`, no audio) with its
- * warnings (narration waits, slow moves, long paragraphs and fast chapters). After the findings,
- * it prints a note for each word of the narration of those chapters whose reading is not clear: a
- * note does not change the result. With `json`, it prints one JSON object in place of the text:
- * the counts, the findings and the notes. */
+ * the order pass, and with no error the timing on the predicted clock (#1362: the duration
+ * predictor of aula-voice alone, whatever the voice of the run) with its warnings (narration
+ * waits, slow moves, long paragraphs and fast chapters). After the findings, it prints a note for
+ * each word of the narration of those chapters whose reading is not clear: a note does not change
+ * the result. With `json`, it prints one JSON object in place of the text: the counts, the findings
+ * and the notes. */
 export async function check(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
@@ -228,7 +242,7 @@ export async function check(
   json = false,
   given?: Voice,
 ): Promise<boolean> {
-  const model = await modelOf(capabilities, root, project, only, given);
+  const model = await modelOf(capabilities, root, project, only, given, predictedClock);
   const findings = findingsOf(model);
   const notes = notesOf(model);
   if (json) {
@@ -406,7 +420,7 @@ export async function timeline(
   json = false,
   voice?: Voice,
 ): Promise<boolean> {
-  const model = await modelOf(capabilities, root, project, given, voice);
+  const model = await modelOf(capabilities, root, project, given, voice, voiceClocks);
   capabilities.log.write(json ? timelineJson(model) : formatTimeline(model));
   return model.errors === 0;
 }

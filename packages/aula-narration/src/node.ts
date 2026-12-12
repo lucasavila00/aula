@@ -271,8 +271,8 @@ export function aulaVoice(capabilities: Capabilities<FsCapability>, options: Aul
  * compiled file next to the chunk of this module in the CLI's bundle. */
 export const CUE_TASK = new URL(import.meta.url.endsWith(".ts") ? "cue-task.ts" : "cue-task.js", import.meta.url);
 
-/** The result of timing a cue (`Narrator.tryTime`) with the key `key`: the kept result, or the
- * result of `make`. The CLI entry gives it as a capability. */
+/** The result of timing a cue (`Narrator.tryTime` or `Narrator.predict`) with the key `key`: the
+ * kept result, or the result of `make`. The CLI entry gives it as a capability. */
 export type CueTimes = (
   key: string,
   make: () => Promise<Either<NoSpokenKind, Timing>>,
@@ -303,8 +303,9 @@ export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: s
   };
 }
 
-/** `given`, with the result of each `tryTime` kept in `cueTimes`. The key is the input of the
- * cue: its voice, its words, and its text with its pauses (`TextCue`). */
+/** `given`, with the result of each `tryTime` and of each `predict` kept in `cueTimes`. The key is
+ * the input of the cue: its voice, its words, and its text with its pauses (`TextCue`). The
+ * predicted clock has no voice in its key: it is the same for each voice. */
 export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
   return {
     ...given,
@@ -316,6 +317,17 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
           const { plain, sentences, sentencePause } = text;
           const key = JSON.stringify({ voice, words, plain, sentences: Array.from(sentences), sentencePause });
           return cueTimes(key, () => narrator.tryTime(storage, words, text));
+        },
+        predict: (storage, words, text) => {
+          const { plain, sentences, sentencePause } = text;
+          const key = JSON.stringify({
+            predicted: true,
+            words,
+            plain,
+            sentences: Array.from(sentences),
+            sentencePause,
+          });
+          return cueTimes(key, () => narrator.predict(storage, words, text));
         },
       };
     },

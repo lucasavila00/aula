@@ -1,7 +1,8 @@
 // The one narrator path of every voice (#1009): a voice gives only the speech of a cue (each
-// voice paces it with `pacedSpeech` of pace.ts) and its check for `aula check`. The clock of a cue
-// (`time`) is read from its speech, so a cue costs the same for its clock and for its speech: the
-// narrator keeps its last speeches, and the speech after the clock of a cue is not made again.
+// voice paces it with `pacedSpeech` of pace.ts), its check for `aula check` (`tryTime`) and its
+// predicted clock (`predict`, #1362: the duration predictor alone, with no speech). The clock of a
+// cue (`time`) is read from its speech, so a cue costs the same for its clock and for its speech:
+// the narrator keeps its last speeches, and the speech after the clock of a cue is not made again.
 // `speak` gives a copy of the kept samples, so a caller can transfer it to another thread.
 
 import type { Timing } from "./aula-voice.ts";
@@ -17,10 +18,11 @@ export function timingOf({ samples, sampleRate, words, spoken, sentences }: Spee
 }
 
 /** The narrator of the voice whose speech is `make`, with its last `KEPT` speeches kept by the
- * words and the text of their cue, and the check `tryTime`. */
+ * words and the text of their cue, the check `tryTime` and the predicted clock `predict`. */
 export function speechNarrator(
   make: (words: readonly string[], text: TextCue) => Promise<Speech>,
   tryTime: Narrator["tryTime"],
+  predict: Narrator["predict"],
 ): Narrator {
   const kept = new Map<string, Promise<Speech>>();
   /** The kept speech of the cue: its samples stay with the narrator. */
@@ -45,5 +47,6 @@ export function speechNarrator(
     },
     time: async (words, text) => timingOf(await speech(words, text)),
     tryTime,
+    predict,
   };
 }

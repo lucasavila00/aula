@@ -6,7 +6,7 @@
 // size. It uses no Node API: the player runs it in a Web Worker of its pool too (#939).
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, type Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -43,9 +43,23 @@ export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Ei
   return capabilities.narrator.of(cue.voice).tryTime(runStorageCapabilities(processRunStorage), cue.words, cue.text);
 }
 
+/** The predicted clock of a cue for `aula check` (#1362): aula-voice's duration predictor alone,
+ * whatever the voice of the cue. `Left` when it has no spoken sound. The G2P of the cue is kept in
+ * the run storage of the worker. */
+export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
+  return capabilities.narrator
+    .of(DEFAULT_VOICE)
+    .predict(runStorageCapabilities(processRunStorage), cue.words, cue.text);
+}
+
 /** Loads aula-voice in the worker (the engine, the G2P data and the model) with no cue: the warm
  * worker of a command runs it before the first cue (`Pool.warm`). Each voice needs aula-voice:
- * it is the reference of the word times and the fallback of the page. */
+ * it is the reference of the word times and the fallback of the page. It runs the duration
+ * predictor alone, so no sound is made for it. */
 export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
-  await capabilities.narrator.of("aula/aula").time(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
+  await capabilities.narrator.of(DEFAULT_VOICE).predict(runStorageCapabilities(processRunStorage), ["Ready."], {
+    plain: ["Ready."],
+    sentences: [0],
+    sentencePause: 0,
+  });
 }

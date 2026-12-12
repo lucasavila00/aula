@@ -1,10 +1,10 @@
-// `aula check`: the `held-picture-speech` warning gives the seconds of the narrator's clock, not
-// an estimate from the written words.
+// `aula check`: the `held-picture-speech` warning gives the seconds of the predicted clock (the
+// word times of the narrator), not an estimate from the written words.
 import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import { tryTimeAulaVoice } from "@beff/aula-narration";
+import { predictAulaVoice } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
@@ -27,7 +27,7 @@ beforeAll(async () => {
 test("held-picture-speech gives the seconds of the narrator's word times", async () => {
   // The paragraph cue: the two says, as the engine splits them.
   const words = Array.from({ length: 2 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
-  const timed = await tryTimeAulaVoice(fakeStorage, parts, words, {
+  const timed = await predictAulaVoice(fakeStorage, parts, words, {
     sentences: [0, 5],
     sentencePause: 1,
   });
@@ -44,8 +44,9 @@ test("held-picture-speech gives the seconds of the narrator's word times", async
     log: collectingLog(out, null),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
-      time: () => Promise.reject(new Error("check uses tryTime")),
-      tryTime: (runStorage, cue, text) => tryTimeAulaVoice(runStorage, parts, cue, text),
+      time: () => Promise.reject(new Error("check uses predict")),
+      tryTime: () => Promise.reject(new Error("check uses predict")),
+      predict: (runStorage, cue, text) => predictAulaVoice(runStorage, parts, cue, text),
     }),
   });
   await check(capabilities, ROOT, project, [], true);

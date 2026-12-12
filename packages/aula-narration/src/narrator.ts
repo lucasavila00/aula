@@ -8,7 +8,14 @@ import type { Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { initG2p } from "@beff/aula-core/run";
 
-import { type AulaVoiceParts, type NoSpokenKind, speakAulaVoice, type Timing, tryTimeAulaVoice } from "./aula-voice.ts";
+import {
+  type AulaVoiceParts,
+  type NoSpokenKind,
+  predictAulaVoice,
+  speakAulaVoice,
+  type Timing,
+  tryTimeAulaVoice,
+} from "./aula-voice.ts";
 import { speechNarrator } from "./speech-narrator.ts";
 import type { SentencePace } from "./pace.ts";
 import { britishPhonemizer } from "./phonemize.ts";
@@ -47,6 +54,15 @@ export interface Narrator {
     words: readonly string[],
     text: TextCue,
   ): Promise<Either<NoSpokenKind, Timing>>;
+  /** Like `tryTime`, on the predicted clock (#1362): the word times and the length of `words` from
+   * aula-voice's duration predictor alone, with no sound and with no other voice (a Phonon
+   * narrator gives the clock of its reference, aula-voice). `aula check` times every cue with it,
+   * whatever the voice of the run. */
+  predict(
+    capabilities: Capabilities<RunStorageCapability>,
+    words: readonly string[],
+    text: TextCue,
+  ): Promise<Either<NoSpokenKind, Timing>>;
 }
 
 /** aula-voice on aula's engine (aula-tts), with the weight file that `weights` gives. The model
@@ -63,6 +79,7 @@ export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
   return speechNarrator(
     async (words, text) => speakAulaVoice(await parts(), words, text),
     async (runStorage, words, text) => tryTimeAulaVoice(runStorage, await parts(), words, text),
+    async (runStorage, words, text) => predictAulaVoice(runStorage, await parts(), words, text),
   );
 }
 

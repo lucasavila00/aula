@@ -14,5 +14,6 @@ export async function aulaVoiceModel(weights: Uint8Array): Promise<AulaVoiceMode
   const model = tts.TtsModel.load(weights);
   return {
     speak: (ids, voice) => model.speak(Uint32Array.from(ids), { voice }),
+    durations: (ids, voice) => model.durations(Uint32Array.from(ids), { voice }),
   };
 }

@@ -10,6 +10,8 @@
 //   engine maps the start of each word of the reference to the Phonon speech. The start of each
 //   sentence is an anchor: it is exact in both sounds.
 // - `time` is `speak` with no samples, as for each voice (`speechNarrator`).
+// - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
+//   not run for it.
 
 import { tts } from "@beff/aula-core/run";
 import { fault, inStep } from "@beff/aula-core/errors";
@@ -132,6 +134,8 @@ export function phononNarrator(
       if (checked._tag === "Left") return checked;
       return { _tag: "Right", right: await narrator.time(words, text) };
     },
+    // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
+    (storage, words, text) => reference().predict(storage, words, text),
   );
   return narrator;
 }

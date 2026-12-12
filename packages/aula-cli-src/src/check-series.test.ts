@@ -59,9 +59,9 @@ async function withCaps<T>(
       cueGroup: () =>
         oneNarrator({
           speak: () => Promise.reject(new Error("check does not speak")),
-          time: (words) =>
-            Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
-          tryTime: async (_capabilities, words) => ({
+          time: () => Promise.reject(new Error("check does not time the sound")),
+          tryTime: () => Promise.reject(new Error("check does not time the sound")),
+          predict: async (_capabilities, words) => ({
             _tag: "Right" as const,
             right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
           }),

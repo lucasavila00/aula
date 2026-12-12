@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
-import { speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
+import { predictAulaVoice, speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
 import { diagnosticsOf } from "@beff/aula-video";
 import { Capabilities } from "@beff/diy";
@@ -40,9 +40,9 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
     // A clock of 17 characters a second, with no word times.
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
-      time: (words) =>
-        Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
-      tryTime: async (_capabilities, words) => ({
+      time: () => Promise.reject(new Error("check does not time the sound")),
+      tryTime: () => Promise.reject(new Error("check does not time the sound")),
+      predict: async (_capabilities, words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
@@ -83,6 +83,7 @@ function realPipelineNarrator(timed: string[]): Narrator {
       audio: new Float32Array(durations(ids).length * 600).fill(0.25),
       durations: durations(ids),
     }),
+    durations: (ids: readonly number[]) => durations(ids),
   };
   return {
     speak: (words, text) => speakAulaVoice({ model, phonemize: testPhonemize }, words, text),
@@ -93,6 +94,10 @@ function realPipelineNarrator(timed: string[]): Narrator {
     tryTime: (capabilities, words, text) => {
       timed.push(words.join(" "));
       return tryTimeAulaVoice(capabilities, { model, phonemize: testPhonemize }, words, text);
+    },
+    predict: (capabilities, words, text) => {
+      timed.push(words.join(" "));
+      return predictAulaVoice(capabilities, { model, phonemize: testPhonemize }, words, text);
     },
   };
 }
