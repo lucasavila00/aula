@@ -126,7 +126,8 @@ export default AulaChapter({
       show`two more large balances appear in their own slots: each is mostly red above the line``25%`((s) => {
         const slotC = slot(4.4, 1.6);
         fills = [slotB.contents([[550, "new"]]), slotC.contents([[600, "new"]])];
-        const deps = m.Text("depositors", { fontSize: 19, color: kit.LIAB }).moveTo([0.9, 2.3]);
+        // Above the red fill of the middle slot, so the label sits on the background.
+        const deps = m.Text("depositors", { fontSize: 19, color: kit.LIAB }).moveTo([0.9, 3.1]);
         s.play(
           m.FadeOut(date),
           m.FadeOut(aLabel),

@@ -3,7 +3,7 @@
 
 use aula_core::Mob;
 use aula_core::anim::fade_in;
-use aula_core::color::WHITE;
+use aula_core::color::{BLACK, WHITE};
 use aula_core::text::text;
 use aula_engine::{Chapter, Header, SayPart};
 
@@ -21,7 +21,7 @@ fn label(content: &str) -> Mob {
 /// The codes of the findings of the order pass of chapter `chapter` in mode `camera`, with a
 /// docked heading at the top left and the objects `shown` in one move.
 fn findings_in(chapter: usize, camera: &str, shown: &[Mob]) -> Vec<String> {
-    let mut s = Chapter::order_pass(chapter, 3);
+    let mut s = Chapter::order_pass(chapter, 3, BLACK);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
     let heading = label("A heading").move_to([-5.0, 3.5]);
     s.set_chrome(vec![heading.clone()]);
@@ -114,7 +114,7 @@ fn content_in_the_notice_band_is_a_finding() {
     assert_eq!(findings("off", &[low]), vec!["notice-overlap".to_string()]);
     // The notice of the video is chrome in the band: no finding.
     let mark = label("Confidential").move_to([-5.0, band / 2.0 - aula_core::FRAME_HEIGHT / 2.0]);
-    let mut s = Chapter::order_pass(1, 3);
+    let mut s = Chapter::order_pass(1, 3, BLACK);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.set_chrome(vec![mark.clone()]);
     s.play(&here!(), fade_in(&mark)).unwrap();
@@ -153,7 +153,7 @@ fn content_in_the_caption_band_is_a_finding() {
     let past = edge.move_to([safe()[0] + 0.02 - width / 2.0, -2.5 + height / 2.0]);
     assert_eq!(findings("off", &[past]), vec!["layout-frame".to_string()]);
     // The exact message and hint.
-    let mut s = Chapter::order_pass(1, 3);
+    let mut s = Chapter::order_pass(1, 3, BLACK);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     let heading = label("A heading").move_to([-5.0, 3.5]);
     s.set_chrome(vec![heading.clone()]);
@@ -176,7 +176,7 @@ fn content_in_the_caption_band_is_a_finding() {
     );
     // Chrome text in the band: no `caption-overlap` (the chrome is not checked for the band).
     let mark = label("Confidential").move_to([-5.0, -3.5]);
-    let mut s = Chapter::order_pass(1, 3);
+    let mut s = Chapter::order_pass(1, 3, BLACK);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.set_chrome(vec![mark.clone()]);
     s.play(&here!(), fade_in(&mark)).unwrap();

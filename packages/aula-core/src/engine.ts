@@ -4641,7 +4641,7 @@ export function checkRows(
 ): { diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter, slot);
   const { text } = textOf(chapter, rows, slot);
-  const handle = ofRun(engine.Chapter.orderPass(slot.number, slot.count + 1));
+  const handle = ofRun(engine.Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   let cardScene: Scene | undefined;
@@ -4670,7 +4670,7 @@ export function checkTitleCard(
   at: Location,
 ): { diagnostics: Diagnostic[] } {
   freshSeed();
-  const handle = ofRun(engine.Chapter.orderPass(0, slot.count + 1));
+  const handle = ofRun(engine.Chapter.orderPass(0, slot.count + 1, theme.picture.background));
   const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
   handle.finish();
   return { diagnostics: [...reportOf(handle, theme.page.slides), ...scene.warnings] };

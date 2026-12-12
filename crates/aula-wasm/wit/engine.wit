@@ -691,8 +691,9 @@ interface engine {
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
     text-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
     /// The order pass of chapter `chapter` of `count` (`aula check`): the moves with no clock
-    /// and no frames, and the checks of the picture after each animation.
-    order-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
+    /// and no frames, and the checks of the picture after each animation. The picture is on
+    /// frames of colour `background` (the theme's `picture.background`).
+    order-pass: static func(chapter: u32, count: u32, background: color) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` against the narration of this chapter, on
     /// frames of colour `background`. The narration has a cue for the heading (or the title) and
     /// for each paragraph. Each move runs once. The scene leaves out the linear keys that the

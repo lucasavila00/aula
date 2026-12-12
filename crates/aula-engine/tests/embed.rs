@@ -131,7 +131,7 @@ fn a_move_longer_than_the_say_ends_before_the_clip() {
 #[test]
 fn the_clip_length_is_rounded_up_to_a_frame() {
     let frames = |seconds: f64| {
-        let mut s = Chapter::order_pass(1, 2);
+        let mut s = Chapter::order_pass(1, 2, BLACK);
         written(&mut s, "A line ends there.", &|s| {
             s.embed(&here!(), "a clip", "a.mp4", None, clip(seconds))
         })
@@ -159,7 +159,7 @@ fn the_text_pass_has_the_embeds_with_their_say() {
 
 #[test]
 fn an_embed_before_a_say_is_an_error() {
-    let mut s = Chapter::order_pass(1, 2);
+    let mut s = Chapter::order_pass(1, 2, BLACK);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     let error = s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)).unwrap_err();
@@ -168,7 +168,7 @@ fn an_embed_before_a_say_is_an_error() {
 
 #[test]
 fn a_second_embed_after_one_say_is_an_error() {
-    let mut s = Chapter::order_pass(1, 2);
+    let mut s = Chapter::order_pass(1, 2, BLACK);
     let error = written(&mut s, "A line ends there.", &|s| {
         s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)).unwrap();
         s.embed(&here!(), "another clip", "b.mp4", None, clip(1.0))
@@ -179,7 +179,7 @@ fn a_second_embed_after_one_say_is_an_error() {
 
 #[test]
 fn a_move_after_an_embed_is_an_error() {
-    let mut s = Chapter::order_pass(1, 2);
+    let mut s = Chapter::order_pass(1, 2, BLACK);
     let error = written(&mut s, "A line ends there.", &|s| {
         s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)).unwrap();
         s.show(&here!(), "a move", Some("25%"))
@@ -205,7 +205,7 @@ fn a_file_problem_is_an_error_at_the_embed_and_the_chapter_goes_on() {
 #[test]
 fn a_say_that_does_not_end_a_sentence_is_a_warning() {
     let warnings = |first: &str| {
-        let mut s = Chapter::order_pass(1, 2);
+        let mut s = Chapter::order_pass(1, 2, BLACK);
         written(&mut s, first, &|s| s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0))).unwrap();
         s.report().iter().map(|d| d.message.clone()).collect::<Vec<_>>()
     };

@@ -2,7 +2,7 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { ENGINE, GREY, INK, RED, RENDER, arrow, code, frameBox, label } from "./parts.ts";
+import { BG, ENGINE, GREY, INK, RED, RENDER, arrow, code, frameBox, label } from "./parts.ts";
 
 const ENGINE_WIT = "crates/aula-wasm/wit/engine.wit";
 const RENDER_WIT = "crates/aula-render/wit/render.wit";
@@ -31,7 +31,7 @@ function witTag(center: m.Point, vertical: boolean): m.Mobject {
     .setStroke(INK, { width: 2 })
     .setFill(GREY, { opacity: 1 })
     .moveTo(center);
-  const word = label("WIT", INK, 16);
+  const word = label("WIT", BG, 16);
   if (vertical) word.rotate(m.PI / 2);
   return m.VGroup(plate, word.moveTo(center));
 }
@@ -230,7 +230,7 @@ export default AulaChapter({
           s.wait();
           s.play(
             engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }),
-            espeak.animate.setOpacity(0.3),
+            espeak.submobjects[0].animate.setOpacity(0.3),
           );
         },
       ),

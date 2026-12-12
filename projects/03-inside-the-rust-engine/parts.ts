@@ -21,6 +21,8 @@ export const RED = kit.LOSS;
 export const GREY = kit.DIM;
 export const FAINT = kit.FAINT;
 export const INK = kit.INK;
+/** The background: dark text on a mid-grey plate. */
+export const BG = kit.BG;
 
 /** A label in the house font. */
 export const label = (text: string, color: m.Color = INK, size = 22): m.Mobject =>

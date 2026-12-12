@@ -9,9 +9,9 @@ use aula_core::anim::{animate, fade_in, fade_out};
 use aula_core::code::{Background, CodeOptions, Panel, code};
 use aula_core::color::{BLACK, WHITE};
 use aula_core::graphing::{NumberLineOpts, number_line};
-use aula_core::shapes::{ArrowOpts, arrow, line, rectangle};
+use aula_core::shapes::{ArrowOpts, arrow, image, line, rectangle};
 use aula_core::text::text;
-use aula_core::{Color, Mob};
+use aula_core::{Color, ImageFile, Mob};
 use aula_engine::narration::{Cue, Word};
 use aula_engine::{
     Chapter, ChapterText, Diagnostic, FrameSink, Header, Length, Narration, Options, Severity,
@@ -94,7 +94,7 @@ fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagno
 
 /// The order pass of [`written`] (`aula check`).
 fn order(between: &dyn Fn(&mut Chapter)) -> Chapter {
-    let mut s = Chapter::order_pass(1, 2);
+    let mut s = Chapter::order_pass(1, 2, BLACK);
     written(&mut s, between).unwrap();
     s
 }
@@ -577,7 +577,7 @@ fn the_parts_of_a_move_split_it_by_their_manim_lengths() {
 
 #[test]
 fn a_run_time_or_seconds_that_are_not_above_0_are_errors_at_the_call() {
-    let s = &mut Chapter::order_pass(1, 2);
+    let s = &mut Chapter::order_pass(1, 2, BLACK);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
@@ -821,6 +821,134 @@ fn text_overlaps_shape_names_the_chapter_line() {
     );
 }
 
+/// The `layout-contrast` messages of `s`.
+fn contrast(s: &Chapter) -> Vec<String> {
+    s.report()
+        .iter()
+        .filter(|d| d.code.as_deref() == Some("layout-contrast"))
+        .map(|d| d.message.clone())
+        .collect()
+}
+
+/// A text in `colour` at size 21.
+fn coloured(content: &str, colour: Color) -> Mob {
+    text(content, 21.0, colour).expect("the house font")
+}
+
+#[test]
+fn contrast_dark_text_on_the_default_background_warns() {
+    let s = order(&|s| {
+        s.play(&here!(), fade_in(&coloured("dark", BLACK).move_to([0.0, 0.0]))).unwrap();
+        s.hold(&here!(), None).unwrap();
+    });
+    let hit = s
+        .report()
+        .iter()
+        .find(|d| d.code.as_deref() == Some("layout-contrast"))
+        .unwrap_or_else(|| panic!("no layout-contrast finding in {:#?}", s.report()));
+    assert_eq!(hit.severity, Severity::Warning, "{hit:#?}");
+    assert!(
+        hit.message.ends_with("low contrast: \"dark\" has 1.0:1 on its background"),
+        "{hit:#?}"
+    );
+    assert_eq!(
+        hit.hint.as_deref(),
+        Some("use a colour with a contrast of 4.5:1 or more on its background")
+    );
+}
+
+#[test]
+fn contrast_white_text_on_the_default_background_is_fine() {
+    let lines = audit(vec![label("white", 21.0).move_to([0.0, 0.0])]);
+    assert!(lines.iter().all(|l| !l.contains("low contrast")), "{lines:#?}");
+}
+
+#[test]
+fn contrast_white_text_at_opacity_03_warns() {
+    let pale = label("pale", 21.0).set_opacity(0.3).move_to([0.0, 0.0]);
+    let lines = audit(vec![pale]);
+    assert!(
+        lines.iter().any(|l| l.ends_with("low contrast: \"pale\" has 2.5:1 on its background")),
+        "{lines:#?}"
+    );
+}
+
+#[test]
+fn contrast_dark_text_in_a_covering_box() {
+    let dark = coloured("dark", BLACK).move_to([0.0, 0.0]);
+    let white_box = rectangle(4.0, 2.0).set_fill(WHITE, 1.0).move_to([0.0, 0.0]);
+    assert!(
+        audit(vec![white_box.clone(), dark.clone()]).iter().all(|l| !l.contains("low contrast")),
+        "dark on a covering white box is 21:1"
+    );
+    let faint_box = rectangle(4.0, 2.0).set_fill(WHITE, 0.2).move_to([0.0, 0.0]);
+    let lines = audit(vec![faint_box, dark]);
+    assert!(
+        lines.iter().any(|l| l.contains("low contrast: \"dark\"")),
+        "the same box at fill opacity 0.2 leaves the dark text at 1.7:1: {lines:#?}"
+    );
+}
+
+#[test]
+fn contrast_a_stroke_only_box_does_not_change_the_backdrop() {
+    let frame = rectangle(4.0, 2.0).set_fill(WHITE, 0.0).set_stroke(WHITE, 2.0, 1.0);
+    let dark = coloured("dark", BLACK).move_to([0.0, 0.0]);
+    let lines = audit(vec![frame, dark]);
+    assert!(
+        lines.iter().any(|l| l.ends_with("low contrast: \"dark\" has 1.0:1 on its background")),
+        "the inside of a stroke-only box is the colour under it: {lines:#?}"
+    );
+}
+
+#[test]
+fn contrast_text_on_a_picture_is_not_checked() {
+    let picture = image(ImageFile {
+        path: "shot.png".into(),
+        mime: "image/png".into(),
+        width: 800,
+        height: 400,
+        bytes: vec![],
+    })
+    .move_to([0.0, 0.0]);
+    let dark = coloured("dark", BLACK).move_to([0.0, 0.0]);
+    let lines = audit(vec![picture, dark]);
+    assert!(lines.iter().all(|l| !l.contains("low contrast")), "{lines:#?}");
+}
+
+#[test]
+fn contrast_a_text_that_fades_in_and_ends_with_good_contrast_is_not_checked_mid_move() {
+    // `audit` fades the text in: the order pass jumps to its end (white on the black
+    // default, 21:1), and only that end state is audited.
+    let lines = audit(vec![label("rising", 21.0).move_to([0.0, 0.0])]);
+    assert!(lines.iter().all(|l| !l.contains("low contrast")), "{lines:#?}");
+}
+
+#[test]
+fn contrast_checks_the_chrome_too() {
+    let s = order(&|s| {
+        let card = coloured("card", BLACK).move_to([0.0, 1.0]);
+        s.add(&card);
+        s.set_chrome(vec![card]);
+        s.play(&here!(), fade_in(&label("body", 21.0).move_to([0.0, -1.0]))).unwrap();
+    });
+    let found = contrast(&s);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].ends_with("low contrast: \"card\" has 1.0:1 on its background"), "{found:#?}");
+}
+
+#[test]
+fn contrast_rechecks_a_text_when_the_box_under_it_leaves() {
+    let s = order(&|s| {
+        let white_box = rectangle(4.0, 2.0).set_fill(WHITE, 1.0);
+        let dark = coloured("dark", BLACK);
+        s.play(&here!(), vec![fade_in(&white_box), fade_in(&dark)]).unwrap();
+        s.play(&here!(), fade_out(&white_box)).unwrap();
+    });
+    let found = contrast(&s);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].ends_with("low contrast: \"dark\" has 1.0:1 on its background"), "{found:#?}");
+}
+
 /// An axis of `Axes`: a number line from -2 to 2 with a tip and numbers, at `rotation`.
 fn axis(length: f64, rotation: f64) -> Mob {
     number_line(&NumberLineOpts {
@@ -1000,7 +1128,7 @@ fn an_updater_on_the_real_clock_keeps_its_speed_in_the_move_and_the_hold() {
 #[test]
 fn a_move_does_not_animate_an_object_on_the_real_clock() {
     use aula_core::Clock;
-    let s = &mut Chapter::order_pass(1, 2);
+    let s = &mut Chapter::order_pass(1, 2, BLACK);
     let dot = aula_core::shapes::dot([0.0, 0.0], 0.1, WHITE);
     dot.add_keyed_updater(1, false, Clock::Real, |m, dt| {
         m.shift([dt, 0.0]);

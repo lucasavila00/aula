@@ -148,9 +148,14 @@ impl GuestChapter for ChapterRes {
     fn order_pass(
         chapter: u32,
         count: u32,
+        background: crate::bindings::aula::engine::types::Color,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
-            inner: RefCell::new(Chapter::order_pass(chapter as usize, count as usize)),
+            inner: RefCell::new(Chapter::order_pass(
+                chapter as usize,
+                count as usize,
+                color("theme", "background", &background)?,
+            )),
             recording: Rc::default(),
             trace: Rc::default(),
             lexicon: RefCell::default(),

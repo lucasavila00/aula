@@ -434,6 +434,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `layout-shape` | warning | A text touches the edge of a box or a shape. | Move the text clear of the box, or fade the box first. |
 | `layout-arrow` | warning | An arrow crosses a text. | Move the arrow or the text. |
 | `layout-tiny` | warning | The font size is below 14. | Make the font size larger. |
+| `layout-contrast` | warning | A text has a contrast below 4.5:1 on its background (WCAG 2.2). | Use a colour with a contrast of 4.5:1 or more on its background. |
 | `layout-glyph` | error | No font has a glyph for a character, so it shows as a box. | Use characters that the font has, or draw the symbol as a shape. |
 | `layout-brief` | warning | A text leaves in the move that shows it, so it is never on screen at the end of a move. | Keep the text until a later move, or do not show it. |
 | `picture-too-large` | warning | A picture needs more than 8192 pixels for a side in the export. | Show the picture smaller ([Images](./api.md#images)). |
