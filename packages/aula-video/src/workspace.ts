@@ -39,7 +39,8 @@ import {
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 import { error, wrongArgument } from "./diagnostics.ts";
-import { slideTextScene } from "./slides.ts";
+import { paragraphText } from "./markdown.ts";
+import { slideTextFontSize, slideTextScene } from "./slides.ts";
 import type { Pauses, PlayerTheme, Video } from "./video-types.ts";
 import { viewsOf } from "./views.ts";
 
@@ -112,8 +113,9 @@ export interface LocalVideo {
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
   /** The scene of a paragraph's slide text (#1262): its words, centred for the band, shaped with
-   * the fonts of this video. Undefined in a host that gives none (the slides then have no
-   * text scene: the page falls back to no text over the picture). */
+   * the fonts of this video at the one size of the video (#1349). Undefined in a host that
+   * gives none (the slides then have no text scene: the page falls back to no text over the
+   * picture). */
   slideText?(text: string): Uint8Array;
 }
 
@@ -272,6 +274,9 @@ export function localProject(
     }
     return { _tag: "Right", right: runs };
   };
+  /** The one size and wrap of this video's slide text (#1349), computed on its first text
+   * scene from all its paragraphs and kept for the rest. */
+  let slideLayout: ReturnType<typeof slideTextFontSize> | undefined;
   return {
     id: definition.id,
     file: definedAt(definition, host).file,
@@ -316,7 +321,16 @@ export function localProject(
     walk: (index) => {
       Engine.checkChapter(definition, index, { host });
     },
-    slideText: (text) => withProjectFonts(definition, host, () => slideTextScene(text, definition.theme)),
+    slideText: (text) =>
+      withProjectFonts(definition, host, () => {
+        if (slideLayout === undefined) {
+          const read = reads();
+          const paragraphs =
+            read._tag === "Right" ? read.right.flatMap((run) => run.value.paragraphs.map(paragraphText)) : [text];
+          slideLayout = slideTextFontSize(paragraphs, definition.theme);
+        }
+        return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);
+      }),
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
