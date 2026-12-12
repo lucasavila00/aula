@@ -4574,7 +4574,8 @@ function findings(
 /** Plays the card of the theme of `heading` for the heading cue of `handle` on its own scene, at
  * place `at`. Gives the scene: its warnings are the card's findings. The notice of the theme
  * (`theme.picture.notice`) is on the stage before the card, in the notice band, and is chrome
- * with what the card names: it is on every frame. */
+ * with what the card names and the notice besides: every frame draws it, also without the
+ * chrome (#1344). */
 function playCard(
   handle: RawChapter,
   slot: ChapterSlot,
@@ -4600,6 +4601,7 @@ function playCard(
   };
   if (notice.length > 0) {
     scene.add(...notice);
+    handle.notice(mobjects(notice));
     chrome();
   }
   heading.theme.picture.card(scene, { ...heading, start, end, chrome });

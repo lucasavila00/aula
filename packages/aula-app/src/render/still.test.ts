@@ -179,6 +179,83 @@ test("a still has no docked heading: the title and its chapter number do not pai
   expect(text).toContain("fill rgb(255 0 0)");
 });
 
+/** The scene of a one-paragraph chapter with a red dot, of a video with a notice (`notice`) or without. */
+async function dotScene(notice: boolean): Promise<Uint8Array> {
+  await loadEngine();
+  const chapter = AulaChapter({
+    id: "bank",
+    heading: say`A bank in two columns`,
+    metaphor: "two columns",
+    camera: "off",
+    rows: () => [
+      paragraph(),
+      say`A red dot appears.`,
+      show`a red dot fades in``25%`((s) => {
+        s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
+      }),
+    ],
+  });
+  const project = AulaVideo({
+    id: "still",
+    music: false,
+    title: say`Still`,
+    ...(notice ? { theme: { picture: { notice: "Confidential — do not share" } } } : {}),
+    chapters: [chapter],
+  });
+  const read = readChapter(project, 1);
+  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  const drawn = renderChapter(project, 1, {
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+  });
+  const scene = drawn.value?.scene;
+  if (scene === undefined) throw new Error("chapter 1 did not draw");
+  return scene;
+}
+
+test("a still of a video with a notice paints the notice, in the docked colour, with the picture of the paragraph (#1344)", async () => {
+  const scene = await dotScene(true);
+  const { made } = surface();
+  const blobs = await paintStills(await loadSampler(), scene, [sceneInfo(scene).frames - 1], made);
+  const text = await blobs[0]?.text();
+  // Without the chrome, a still has no docked heading ("a still has no docked heading"
+  // above): the fills in the docked colour are the notice, which every frame draws.
+  expect(text).toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
+  expect(text).toContain("fill rgb(255 0 0)");
+});
+
+test("a paragraph slide of a video with a notice paints the notice with its picture, before the band (#1344)", async () => {
+  const scene = await dotScene(true);
+  const module = await loadSampler();
+  using pic = module.load(scene);
+  using words = module.load(slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE));
+  const { made } = surface();
+  const canvas = made.makeCanvas(1280, 720);
+  const info = sceneInfo(scene);
+  const last = Math.max(info.frames - 1, 0);
+  paint(
+    canvas.context,
+    pic.slide(last, last, false, words),
+    { info, paths: new Map(), textures: [] },
+    fitOf(info.width, info.height, 1280, 720),
+    {
+      newPath: () => made.newPath(),
+      pick: (...args) => module.pick(...args),
+      scratch: (width, height): Scratch<Path, string> => {
+        const madeCanvas = made.makeCanvas(width, height);
+        return { context: madeCanvas.context, image: madeCanvas.image };
+      },
+    },
+  );
+  const text = await canvas.blob().then((blob) => blob.text());
+  // The notice, in the docked colour, is scaled with the picture in the top part: it paints
+  // before the solid band, as the picture does — and no docked heading paints with it (the
+  // slide above, of a video with no notice, has no fill in that colour at all).
+  expect(text).toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
+  const at = (needle: string) => text.indexOf(needle);
+  expect(at(`fill ${cssRgb(m.theme.picture.docked)}`)).toBeLessThan(at(`fill ${cssRgb(m.theme.picture.background)}`));
+  expect(at(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(at("fill rgb(255 255 255)"));
+});
+
 test("a slide paints its paragraph's text in a solid band in the same frame as its picture, with no chrome and no shadow (#1262, #1311)", async () => {
   await loadEngine();
   const chapter = AulaChapter({

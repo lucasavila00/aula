@@ -655,6 +655,8 @@ pub struct Recording {
     /// The leaves of the chrome (the card and the docked heading): the camera does not move
     /// them.
     pub(crate) chrome: HashSet<usize>,
+    /// The leaves of the notice: chrome too, and every frame draws them (#1344).
+    pub(crate) notice: HashSet<usize>,
     /// The keys of the camera of the camera mode ([`aula_engine::camera`]): with keys, the file
     /// has a camera layer, and it is the parent of each layer that is not chrome.
     pub(crate) camera: Vec<Key>,
@@ -1391,7 +1393,13 @@ impl Recording {
                     &self.times,
                 )),
             };
-            Box::new(Layer { start: start as u32, stop: stop as u32, chrome: false, content })
+            Box::new(Layer {
+                start: start as u32,
+                stop: stop as u32,
+                chrome: false,
+                notice: false,
+                content,
+            })
         });
         let keys = layer.as_ref().map_or(0, |l| crate::scene::key_bytes(&l.content));
         let span = &mut self.spans[s];
@@ -1484,6 +1492,10 @@ impl FrameSink for Recorder {
 
     fn chrome(&mut self, leaves: &[usize]) {
         self.0.borrow_mut().chrome.extend(leaves.iter().copied());
+    }
+
+    fn notice(&mut self, leaves: &[usize]) {
+        self.0.borrow_mut().notice.extend(leaves.iter().copied());
     }
 
     fn camera(&mut self, keys: &[Key]) {

@@ -11,11 +11,16 @@ import {
   m,
   noticeText,
   paragraph,
+  readChapter,
+  renderChapter,
+  renderScene,
   say,
   seriesVideos,
   show,
   type Card,
 } from "./index.ts";
+import { LAYER, loadSampler, OP, sceneInfo, sceneLayers, type FrameCommands } from "./sampler.ts";
+import { estimateNarration, narrationScript } from "./text.ts";
 
 const NOTICE = "Confidential — do not share";
 
@@ -111,6 +116,82 @@ test("content in the notice band is a finding (notice-overlap); with no notice t
 const over: Card = (s) => {
   s.play(m.FadeIn(m.Text("over the notice", { fontSize: 16 }).toEdge(m.LEFT, { buff: 0.35 }).setY(-3.8)));
 };
+
+/** The scene of chapter `index` of `project` drawn (0 is the title card). */
+function drawnScene(project: AulaVideo, index: number): Uint8Array {
+  const cues =
+    index === 0
+      ? (narrationScript(project, [])[0] ?? [])
+      : (() => {
+          const read = readChapter(project, index);
+          if (read.value === undefined) throw new Error(`chapter ${index} did not read`);
+          return narrationScript(project, [read.value])[index] ?? [];
+        })();
+  const drawn = renderChapter(project, index, { narration: estimateNarration(cues) });
+  if (!drawn.ok || drawn.value?.scene === undefined) {
+    throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
+  }
+  return drawn.value.scene;
+}
+
+/** How many fills of `frame` have the docked colour of the theme: the notice is drawn in it,
+ * and so is the docked heading — which a frame without the chrome leaves out. */
+function dockedFills(frame: FrameCommands): number {
+  const hex = m.theme.picture.docked;
+  const rgb = [0, 2, 4].map((at) => Number.parseInt(hex.slice(1 + at, 3 + at), 16) / 255);
+  const { words, floats } = frame;
+  let count = 0;
+  let i = frame.commands;
+  while (i < frame.commands + frame.length) {
+    const op = words[i];
+    if (op === OP.CLEAR) i += 4;
+    else if (op === OP.FILL || op === OP.STROKE) {
+      if ([0, 1, 2].every((k) => Math.abs((floats[i + 9 + k] ?? 0) - (rgb[k] ?? 0)) < 0.01)) count += 1;
+      i += op === OP.FILL ? 13 : 15;
+    } else if (op === OP.PICTURE) i += 9;
+    else throw new Error(`unknown op ${String(op)}`);
+  }
+  return count;
+}
+
+test("the notice is on every frame (#1344): the title and chapter cards, a frame without the chrome (the article stills), a paragraph slide and a move frame; a video with no notice has none there", async () => {
+  const module = await loadSampler();
+  const text = renderScene((s) => {
+    s.add(m.Text("Hello", { color: m.WHITE }));
+    s.wait(0.1);
+  });
+  using words = module.load(text.scene);
+  const noticed = video(() => m.Dot(), { notice: NOTICE });
+  const plain = video(() => m.Dot(), {});
+  for (const [project, present] of [
+    [noticed, true],
+    [plain, false],
+  ] as const) {
+    // The title card (chapter 0) and chapter 1: the notice is its own layer, with the chrome.
+    for (const index of [0, 1]) {
+      const scene = drawnScene(project, index);
+      const notices = sceneLayers(scene).filter((layer) => (layer.flags & LAYER.NOTICE) !== 0);
+      expect(notices.length > 0).toBe(present);
+      expect(notices.every((layer) => (layer.flags & LAYER.CHROME) !== 0)).toBe(true);
+      using sampler = module.load(scene);
+      const last = Math.max(sceneInfo(scene).frames - 1, 0);
+      // The frame with the chrome, and the frame without it (the article stills): the notice
+      // is in both, the docked heading only in the first — with no notice, neither is in the
+      // second.
+      expect(dockedFills(sampler.frame(last, last)) > 0).toBe(true);
+      expect(dockedFills(sampler.frameWithoutChrome(last, last)) > 0).toBe(present);
+    }
+    // Chapter 1 as slides: a paragraph slide (without the chrome, with its text) and a frame
+    // of the move to it, halfway through the chapter — the notice is scaled with the picture
+    // in both.
+    const scene = drawnScene(project, 1);
+    using sampler = module.load(scene);
+    const last = Math.max(sceneInfo(scene).frames - 1, 0);
+    expect(dockedFills(sampler.slide(last, last, false, words)) > 0).toBe(present);
+    const mid = Math.floor(last / 2);
+    expect(dockedFills(sampler.slide(mid, mid, false, words)) > 0).toBe(present);
+  }
+});
 
 test("the notice is on the title card and on each chapter card, as chrome: a text over it is an overlap that names it", () => {
   for (const index of [0, 1]) {

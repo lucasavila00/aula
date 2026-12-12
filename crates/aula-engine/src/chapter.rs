@@ -202,6 +202,9 @@ pub trait FrameSink {
     /// The leaves (by id) of the chrome: the card and the docked heading. The camera of the
     /// chapter does not move them. Each call adds to the leaves before.
     fn chrome(&mut self, _leaves: &[usize]) {}
+    /// The leaves (by id) of the notice of the video: chrome too, and every frame draws them,
+    /// also without the chrome (#1344). Each call adds to the leaves before.
+    fn notice(&mut self, _leaves: &[usize]) {}
     /// When the chapter ends: the keys of the camera of its camera mode, which moves every leaf
     /// that is not chrome ([`crate::camera::keys`]). No keys: no camera.
     fn camera(&mut self, _keys: &[crate::camera::Key]) {}
@@ -477,6 +480,9 @@ pub struct Chapter {
     pub(crate) lint: bool,
     /// The chrome: the card and the docked heading ([`Chapter::set_chrome`]).
     pub(crate) chrome: Vec<Mob>,
+    /// The notice of the video ([`Chapter::set_notice`]): in the chrome list too, and named
+    /// apart so that every frame draws it (#1344).
+    pub(crate) notice: Vec<Mob>,
     pub(crate) layout: Layout,
     pub(crate) shown_at: HashMap<usize, (f64, Mob)>,
     pub(crate) text_since: Vec<(usize, f64, String)>,
@@ -584,6 +590,7 @@ impl Chapter {
             frame: 0,
             lint: true,
             chrome: vec![],
+            notice: vec![],
             layout: Layout::default(),
             shown_at: HashMap::new(),
             text_since: vec![],
@@ -1528,7 +1535,8 @@ impl Chapter {
 
     /// Gives the sink the leaves of the chrome as they are now, before a call draws frames: a
     /// card can make new leaves after it named its chrome (`become` in an updater), and the
-    /// limit of the shapes of a frame does not count the chrome.
+    /// limit of the shapes of a frame does not count the chrome. The leaves of the notice go
+    /// with them (#1344).
     fn renew_chrome(&mut self) {
         if self.pass == Pass::Render
             && !self.lint
@@ -1537,6 +1545,9 @@ impl Chapter {
             let leaves: Vec<usize> =
                 self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
             sink.chrome(&leaves);
+            let leaves: Vec<usize> =
+                self.notice.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+            sink.notice(&leaves);
         }
     }
 
@@ -1895,6 +1906,21 @@ impl Chapter {
         self.chrome = mobs;
     }
 
+    /// The hook of the notice of the video: `mobs` become the notice of the chapter. They are
+    /// in the chrome list too (the host puts them there), so `clear`, `canvas` and `mobjects`
+    /// leave them and the reading checks skip them; named apart, every frame of the scene
+    /// draws them, also without the chrome (#1344). Each call replaces the list.
+    pub fn set_notice(&mut self, mobs: Vec<Mob>) {
+        if self.pass == Pass::Render
+            && !self.lint
+            && let Some(sink) = self.sink.as_mut()
+        {
+            let leaves: Vec<usize> = mobs.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+            sink.notice(&leaves);
+        }
+        self.notice = mobs;
+    }
+
     /// The camera mode of the chapter.
     pub fn camera_mode(&self) -> &'static CameraMode {
         self.camera
@@ -1949,6 +1975,9 @@ impl Chapter {
                     let chrome: Vec<usize> =
                         self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
                     sink.chrome(&chrome);
+                    let notice: Vec<usize> =
+                        self.notice.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+                    sink.notice(&notice);
                     sink.camera(&keys);
                 }
             }
