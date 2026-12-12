@@ -128,16 +128,33 @@ test("FadeIn reveals a mobject built at opacity 0, and ends others at their own 
   expect(target?.getFamily().map((f) => f.getFillOpacity())).toEqual([1, 1, 1, 1, 1, 1]);
 });
 
-// In a group, FadeIn reveals the hidden members and leaves the visible ones at their own opacity.
-test("FadeIn of a group reveals only its hidden members", () => {
-  const label = m.Text("entry").setOpacity(0);
-  const box = m.Square();
-  const a = m.FadeIn(label, box, { rateFunc: m.linear });
-  a.begin();
-  a.interpolate(0.5);
-  a.finish();
-  for (const f of label.getFamily()) expect(f.getFillOpacity()).toBe(1);
-  expect([box.getFillOpacity(), box.getStrokeOpacity()]).toEqual([0, 1]);
+// In a visible composite, FadeIn ends exactly as built: members hidden inside it (a label
+// hidden in place, an outline counterpart at opacity 0, a subgroup not drawn) stay hidden.
+// This is the balance-sheet shape: fading the sheet in must not draw its hidden labels or
+// turn an outline counterpart into an opaque fill over the slab.
+test("FadeIn of a visible composite does not reveal its hidden members", () => {
+  const rect = m.Square();
+  const phantom = m.Square().setOpacity(0);
+  const label = m.Text("l1").setOpacity(0);
+  const hiddenMember = m.Square().setOpacity(0);
+  const sheet = m.VGroup(rect, phantom, label, m.VGroup(hiddenMember));
+  playFadeIn(sheet);
+  expect(opacities(rect)).toEqual([[0, 1]]);
+  expect(opacities(phantom)).toEqual([[0, 0]]);
+  for (const [fill, stroke] of opacities(label)) expect([fill, stroke]).toEqual([0, 0]);
+  expect(opacities(hiddenMember)).toEqual([[0, 0]]);
+  // The target that createTarget makes is the composite as built, not a revealed copy.
+  const target = m.FadeIn(sheet).createTarget();
+  expect(target?.getFamily().map((f) => f.getFillOpacity())).toEqual(sheet.getFamily().map((f) => f.getFillOpacity()));
+});
+
+// A group built hidden as a whole is revealed whole; a hidden part of a visible group is
+// revealed by fading that part in itself, not by fading the group.
+test("FadeIn reveals a group built hidden as a whole", () => {
+  const whole = m.VGroup(m.Square(), m.Text("entry")).setOpacity(0);
+  for (const [fill, stroke] of playFadeIn(whole)) expect([fill, stroke]).toEqual([1, 1]);
+  const part = m.Text("entry").setOpacity(0);
+  for (const [fill, stroke] of playFadeIn(part)) expect([fill, stroke]).toEqual([1, 1]);
 });
 
 test("Indicate takes scaleFactor and color", () => {
