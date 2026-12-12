@@ -1,5 +1,6 @@
-// `aula check`: the `held-picture-speech` warning gives the seconds of the predicted clock (the
-// word times of the narrator), not an estimate from the written words.
+// `aula check`: the clock of a paragraph that the rules read (`held-picture-speech` of
+// @beff/aula-method) gives the seconds of the predicted clock (the word times of the narrator),
+// not an estimate from the written words.
 import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
@@ -24,7 +25,7 @@ beforeAll(async () => {
   await initG2p();
 });
 
-test("held-picture-speech gives the seconds of the narrator's word times", async () => {
+test("the clock of a paragraph gives the start of each say from the narrator's word times", async () => {
   // The paragraph cue: the two says, as the engine splits them.
   const words = Array.from({ length: 2 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
   const timed = await predictAulaVoice(fakeStorage, parts, words, {
@@ -50,12 +51,14 @@ test("held-picture-speech gives the seconds of the narrator's word times", async
     }),
   });
   await check(capabilities, ROOT, project, [], true);
-  expect(JSON.parse(out.join(""))).toMatchObject({
-    findings: expect.arrayContaining([
-      expect.objectContaining({
-        code: "held-picture-speech",
-        message: `this picture holds for ${seconds.toFixed(0)} s of speech across 2 spoken lines`,
-      }),
-    ]),
-  });
+  const parsed: unknown = JSON.parse(out.join(""));
+  const findings: unknown = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "findings") : [];
+  const messages = (Array.isArray(findings) ? findings : []).map((f: unknown) =>
+    typeof f === "object" && f !== null ? String(Reflect.get(f, "message")) : "",
+  );
+  const paragraph = messages.find((message) => message.includes("word times true"));
+  const says = (paragraph?.split("says at ")[1] ?? "").split(" ").map(Number);
+  // The picture holds from the first word of the first say to the end of the speech.
+  expect(says).toHaveLength(3);
+  expect(((says[2] ?? 0) - (says[0] ?? 0)).toFixed(0)).toBe(seconds.toFixed(0));
 });

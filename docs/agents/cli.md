@@ -54,31 +54,35 @@ The clock of each cue (its word times and its length) is kept between runs in `n
 
 ## check
 
-`check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the engine checks look at the picture after each play. Then the paragraph checks of the kit run one time, with what was on screen. The predicted clock (#1362: aula-voice's duration predictor alone, with no audio and with no other voice) times the cues while the order pass runs, and the order pass lets the worker pool run between chapters. When there is still no error, it runs the moves on that clock with no frames (`lint: true`), and prints the timing warnings: each move that the narration waits for 1 second or more, and each move that runs 3 times its Manim length or more. It makes no sound, and it writes no files.
+`check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the rules of the theme (`theme.ruleSet`, refer to [Kits](./kits.md#editorial-rules)) see the picture after each animation, each paragraph after its last move and the chapter at its end. The predicted clock (#1362: aula-voice's duration predictor alone, with no audio and with no other voice) times the cues while the order pass runs, and the order pass lets the worker pool run between chapters. When there is still no error, it runs the moves on that clock with no frames (`lint: true`), and the rules of the theme see the seconds of each move and of each paragraph. Last, the rules see the videos of the folder one time. It makes no sound, and it writes no files.
+
+The core has no style rule: the engine reports only its errors (the codes of the chapter rows, the files, the fonts, the narration and `slide-empty`). The style rules are in [`@beff/aula-method`](../../packages/aula-method/RULES.md), and a theme gives them (`example-kit` does). The rules below with a code of [The rules of `@beff/aula-method`](#finding-codes) run only with them.
 
 `aula check` finds the videos the same way as [`aula web`](./web.md) and `aula site`: a video, or the videos of a series and of its nested series, in the order of `videos`. For each draft that it skips, it prints one line. It prints the result for each video that it checks. If any video fails, the exit code is 1. If every video is a draft, the exit code is 0. You can pass chapter names only when the folder is one video.
 
 When the folder lists more than one video, `check` prints progress on stderr: one line `checking N/M <id>` before each video, in the same count for drafts that it skips. Each result prints as its video finishes, headed on stderr by a line `checked N/M <id>, <time>` with that video's time (a skipped draft prints `skipped N/M <id>, <time>` and its skip line at once, before any video still running). At the end it prints a short summary on stderr: how many videos passed, failed and were skipped, and the total time. A single-video run does not print those lines. Progress, the per-video lines and the summary stay on stderr so `--json` on stdout stays valid. The videos run at the same time, up to the CPU count.
 
 - With chapter ids, it runs the code of only those chapters. The text rules always run on the whole video. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
-- **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
+- **Sources**: a rule can ask if a path, from the working directory, is a file. The rules of `@beff/aula-method` report each path in the `sources` of a paragraph that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
-- **Narration waits, slow moves, long paragraphs, fast chapters and held pictures**: when the order pass has no error, `check` times the moves and prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
-- **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file in a format that aula does not play (`asset-kind`), above 50 MB or with no length (`asset-file`). An import of a file that is not there stops at the line of the import (`import-missing`, refer to [Files](./api.md#files)). It warns when the `say` above an `embed` does not end a sentence.
+- **Narration waits, slow moves, long paragraphs, fast chapters and held pictures**: when the order pass has no error, `check` times the moves, and the rules of the method warn. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
+- **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file in a format that aula does not play (`asset-kind`), above 50 MB or with no length (`asset-file`). An import of a file that is not there stops at the line of the import (`import-missing`, refer to [Files](./api.md#files)). The rules of the method warn when the `say` above an `embed` does not end a sentence.
 - **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call, with the codes of [Files](./api.md#files), a file in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
-- **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the [safe area](./chapters.md#safe-area) (`layout-frame`), or in the band of the [notice](./kits.md#the-notice) of the video (`notice-overlap`), or when a text is in the [caption band](./chapters.md#caption-band) (`caption-overlap`).
+- **Safe area**: after each animation, the rules of the method warn when a text or a shape of the content is out of the [safe area](./chapters.md#safe-area) (`layout-frame`), or in the band of the [notice](./kits.md#the-notice) of the video (`notice-overlap`), or when a text is in the [caption band](./chapters.md#caption-band) (`caption-overlap`).
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
 
 - The video title, each chapter heading and each paragraph have words that the narrator can say.
-- **Music**: when the folder gives more than one video, `check` warns when two of them have the same music seed, or get the same music bed. Refer to [Narration](./narration.md#the-music-bed).
-- Each chapter has a metaphor.
 - Each chapter has a camera mode (`camera`), and it is one of the modes. Refer to [Chapters](./chapters.md#camera-modes).
-- Each paragraph has a minimum of one move.
-- **Sparse pictures**: when a chapter has more than two spoken lines for each picture change (`show` or `embed`), `check` warns (`sparse-pictures`). When two or more spoken lines in a row have no new picture, it warns (`held-picture-says`). These two warnings need no narrator clock: they run with the other text rules. When one picture covers two or more spoken lines for more than 14 seconds of speech, it warns (`held-picture-speech`). The seconds come from the narrator's word times, so this warning comes with the timing warnings. A short quiet hold with no speech does not warn.
 
-Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
+The rules of the method on the text (with the rules of the method in the theme):
+
+- **Music**: when the folder gives more than one video, two of them with the same music seed, or with the same music bed, are a warning. Refer to [Narration](./narration.md#the-music-bed).
+- Each chapter has a metaphor, and each paragraph a minimum of one move.
+- **Sparse pictures**: a chapter with more than two spoken lines for each picture change (`show` or `embed`) is a warning (`sparse-pictures`), and so are two or more spoken lines in a row with no new picture (`held-picture-says`). One picture over two or more spoken lines for more than 14 seconds of speech is a warning (`held-picture-speech`). Its seconds come from the narrator's word times, so it comes with the timing warnings. A short quiet hold with no speech does not warn.
+
+Style rules belong to the kit: the rules of its theme, and `s.warn` in a component. `check` prints their findings. Refer to [Kits](./kits.md#editorial-rules).
 
 `check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning[<code>]: …`) is the same in the two commands: search for it in the output of `timeline` to see its row.
 
@@ -348,7 +352,7 @@ Fix the first error first: a later error can come from it. An error stops the ch
 
 ### Finding codes
 
-This is the one list of the codes of aula. `check --json` and `timeline --json` give the code in the `code` field of each finding. Tests assert on the code, never on the message ([Kits](./kits.md#tests)). A kit gives its own codes (`s.warn(code, …)` and the `code` of a finding of a paragraph check: [Kits](./kits.md#editorial-rules)): a code that is not in this list comes from a kit of the video. The numbers in the messages (seconds, words, sizes) are the limits of this release.
+This is the one list of the codes of aula. `check --json` and `timeline --json` give the code in the `code` field of each finding. Tests assert on the code, never on the message ([Kits](./kits.md#tests)). A kit gives its own codes (`s.warn(code, …)` and the id of a rule of its `ruleSet`: [Kits](./kits.md#editorial-rules)): a code that is not in this list comes from a kit of the video. The numbers in the messages (seconds, words, sizes) are the limits of this release.
 
 **Chapter rows and the author API**
 
@@ -410,6 +414,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `reference-error` | error | A name is not defined. | Run `tsc`: it finds wrong names before aula runs. |
 | `type-error` | error | A value is not a function, or the value before a dot is `undefined` or `null`. | Run `tsc`, and check that the value was made. |
 | `range-error` | error | A `RangeError`, for example a call stack that is too deep. | Look for recursion with no end, or a loop that never ends. |
+| `rule-threw` | error | A rule of the theme threw in one of its hooks. The message names the rule and the hook. | Fix the rule: a rule reports its findings, and never throws ([Kits](./kits.md#editorial-rules)). |
 
 **Limits of the engine**
 
@@ -423,43 +428,16 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `limit-narration-text` | error | A title, a heading or a paragraph is above the token limit of the narrator. | Make the title or the heading shorter, or split the paragraph. |
 | `sentence-too-long` | error | A sentence has more than 22 words. | Split it into shorter sentences ([Narration](./narration.md)). |
 
-**Layout of the frame** (after each move)
+**The slides** (after each paragraph)
 
 | Code | Severity | Meaning | Fix |
 | --- | --- | --- | --- |
-| `layout-frame` | warning | A text or a shape is out of the safe area, or nearer to the docked heading than the margin. | Move it into the [safe area](./chapters.md#safe-area). |
-| `notice-overlap` | warning | A text or a shape is in the notice band of a video with a notice, or nearer to it than the margin. | Move it up: `toEdge` and `toCorner` take the top of the band as the bottom edge. Refer to [The notice](./kits.md#the-notice). |
-| `caption-overlap` | warning | A text is in the caption band: the bottom quarter of the frame, where captions show. | Move it above y −2. Refer to [Caption band](./chapters.md#caption-band). |
-| `layout-overlap` | warning | Two texts overlap, or are too near. | Move one of the texts. |
-| `layout-shape` | warning | A text touches the edge of a box or a shape. | Move the text clear of the box, or fade the box first. |
-| `layout-arrow` | warning | An arrow crosses a text. | Move the arrow or the text. |
-| `layout-tiny` | warning | The font size is below 14. | Make the font size larger. |
-| `layout-contrast` | warning | A text has a contrast below 4.5:1 on its background (WCAG 2.2). | Use a colour with a contrast of 4.5:1 or more on its background. |
-| `layout-glyph` | error | No font has a glyph for a character, so it shows as a box. | Use characters that the font has, or draw the symbol as a shape. |
-| `layout-brief` | warning | A text leaves in the move that shows it, so it is never on screen at the end of a move. | Keep the text until a later move, or do not show it. |
-| `picture-too-large` | warning | A picture needs more than 8192 pixels for a side in the export. | Show the picture smaller ([Images](./api.md#images)). |
 | `slide-empty` | error | The last frame of a paragraph has no object of the author on the stage (the chrome does not count): its slide is empty. Only with `page.slides` on. | Keep the picture to the end of the paragraph, and remove it in the first move of the next paragraph; or set `page.slides: false`. |
-| `shared-object-play` | warning | Two animations of one `play` change the same object, so the change of the first is lost. | Use two plays, or animate the parts apart. |
 
-**Storyboard**
-
-| Code | Severity | Meaning | Fix |
-| --- | --- | --- | --- |
-| `no-metaphor` | warning | The chapter has no `metaphor`. | Name the one picture that recurs in the chapter. |
-| `paragraph-no-move` | warning | The paragraph has no move. | Add a `` show`…` ``. |
-| `sparse-pictures` | warning | The chapter has more than two spoken lines for each picture change. | About one line for each change: split long holds. |
-| `held-picture-says` | warning | Two or more spoken lines in a row have no new picture. | Add a `show`, or join the lines. |
-| `embed-no-sentence` | warning | The `say` above an `embed` does not end a sentence. | End it with `.`, `!` or `?`, or move the `embed`. |
-
-**Narration and timing**
+**Narration**
 
 | Code | Severity | Meaning | Fix |
 | --- | --- | --- | --- |
-| `narration-waits` | warning | The narration waits 1 s or more for a move. | Give the `say` more words, or the move fewer parts or a smaller share. |
-| `slow-move` | warning | A move runs 3 or more times its length in Manim. | Use a smaller share. For slow motion on purpose, give `{ runTime }`. |
-| `long-paragraph` | warning | A paragraph has more than 45 words with no pause. | Split it: 2 to 4 sentences, one idea. |
-| `fast-chapter` | warning | The chapter is faster than 185 words a minute. | Cut words, not pauses. |
-| `held-picture-speech` | warning | One picture holds more than 14 s of speech over two or more lines. | Add a `show` for a later line, or say fewer words. |
 | `empty-title` | error | The video title is empty. | Give the title a few words. |
 | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken` | error | The title, a heading, a paragraph or a cue has no words that the narrator can say. | Give it words that the narrator can say. |
 | `pronounce-word` | error | The written part of `pronounce` is not one word. | One word, with no space and no `[ ]`, apart from the words around it. |
@@ -470,8 +448,6 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `lexicon-key` | error | A word of the lexicon is not one word. | One word, with no space and no `[ ]`. |
 | `lexicon-empty-reading` | error | A reading of the lexicon is empty. | Give `{ say: "…" }` or the phonemes. |
 | `misaki-read-error` | error | The reader cannot read the text. | Change the text, or `pronounce` the word. |
-| `music-same-seed` | warning | Two videos of the folder have the same music seed. | Change one seed. |
-| `music-same-bed` | warning | Two videos get the same music bed. | Change one seed ([Narration](./narration.md#the-music-bed)). |
 
 **The video, its files and its fonts**
 
@@ -501,7 +477,53 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `bundle-error` | error | A file of the video does not bundle. | Fix the source at the place of the error. |
 | `not-listed` | error | The web app: the video is not in the list (a draft, renamed or removed). | Choose a video of the list, or pass `--include-drafts`. |
 
-**aula-method** (the paragraph check of `@beff/aula-method`: [Kits](./kits.md#editorial-rules))
+**The rules of `@beff/aula-method`** (the `ruleSet` of the theme: [Kits](./kits.md#editorial-rules)). The core has no style rule: these codes come only from a video whose theme gives the rules of the method, as `example-kit` does. Each rule has the code of its id.
+
+The picture, after each animation of `check`:
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `layout-frame` | warning | A text or a shape is out of the safe area, or nearer to the docked heading than the margin. | Move it into the [safe area](./chapters.md#safe-area). |
+| `notice-overlap` | warning | A text or a shape is in the notice band of a video with a notice, or nearer to it than the margin. | Move it up: `toEdge` and `toCorner` take the top of the band as the bottom edge. Refer to [The notice](./kits.md#the-notice). |
+| `caption-overlap` | warning | A text is in the caption band: the bottom quarter of the frame, where captions show. | Move it above y −2. Refer to [Caption band](./chapters.md#caption-band). |
+| `layout-overlap` | warning | Two texts overlap, or are too near. | Move one of the texts. |
+| `layout-shape` | warning | A text touches the edge of a box or a shape. | Move the text clear of the box, or fade the box first. |
+| `layout-arrow` | warning | An arrow crosses a text. | Move the arrow or the text. |
+| `layout-tiny` | warning | The font size is below 14. | Make the font size larger. |
+| `layout-contrast` | warning | A text has a contrast below 4.5:1 on its background (WCAG 2.2). | Use a colour with a contrast of 4.5:1 or more on its background. |
+| `layout-glyph` | error | No font has a glyph for a character, so it shows as a box. | Use characters that the font has, or draw the symbol as a shape. |
+| `layout-brief` | warning | A text leaves in the move that shows it, so it is never on screen at the end of a move. | Keep the text until a later move, or do not show it. |
+| `picture-too-large` | warning | A picture needs more than 8192 pixels for a side in the export. | Show the picture smaller ([Images](./api.md#images)). |
+| `shared-object-play` | warning | Two animations of one `play` change the same object, so the change of the first is lost. | Use two plays, or animate the parts apart. |
+
+The storyboard, after each paragraph and at the end of the chapter:
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `no-metaphor` | warning | The chapter has no `metaphor`. | Name the one picture that recurs in the chapter. |
+| `paragraph-no-move` | warning | The paragraph has no move. | Add a `` show`…` ``. |
+| `sparse-pictures` | warning | The chapter has more than two spoken lines for each picture change. | About one line for each change: split long holds. |
+| `held-picture-says` | warning | Two or more spoken lines in a row have no new picture. | Add a `show`, or join the lines. |
+| `embed-no-sentence` | warning | The `say` above an `embed` does not end a sentence. | End it with `.`, `!` or `?`, or move the `embed`. |
+
+The narrator's clock (`check`, `timeline`, `preview` and `export`):
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `narration-waits` | warning | The narration waits 1 s or more for a move. | Give the `say` more words, or the move fewer parts or a smaller share. |
+| `slow-move` | warning | A move runs 3 or more times its length in Manim. | Use a smaller share. For slow motion on purpose, give `{ runTime }`. |
+| `long-paragraph` | warning | A paragraph has more than 45 words with no pause. | Split it: 2 to 4 sentences, one idea. |
+| `fast-chapter` | warning | The chapter is faster than 185 words a minute. | Cut words, not pauses. |
+| `held-picture-speech` | warning | One picture holds more than 14 s of speech over two or more lines. | Add a `show` for a later line, or say fewer words. |
+
+The videos of the checked folder:
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `music-same-seed` | warning | Two videos of the folder have the same music seed. | Change one seed. |
+| `music-same-bed` | warning | Two videos get the same music bed. | Change one seed ([Narration](./narration.md#the-music-bed)). |
+
+The notes of the paragraph of the method:
 
 | Code | Severity | Meaning | Fix |
 | --- | --- | --- | --- |

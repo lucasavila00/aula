@@ -1,7 +1,7 @@
 //! The pace of a chapter and of a video, on the narrator's clock (#811): how fast the narrator
 //! speaks, how long its paragraphs and its silences are, and how often the picture changes.
-//! `aula timeline` prints it. The density warnings of `aula check` ([`crate::LONG_PARAGRAPH`]
-//! and [`crate::FAST_CHAPTER`]) use the same numbers.
+//! `aula timeline` prints it. The density rules of a kit (`long-paragraph` and `fast-chapter`
+//! of `@beff/aula-method`) use the same numbers.
 //!
 //! The clock is the clock of the picture: the narration with its pauses and its waits. The
 //! words are the words that the narrator spoke ([`crate::narration::Cue::spoken`]: a number is

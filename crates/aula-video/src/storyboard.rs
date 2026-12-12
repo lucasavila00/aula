@@ -1,12 +1,11 @@
 //! The storyboard of a project: the notes its chapters write (the chapter metaphor, the
-//! notes of the open moves and of the moves), the engine's checks on them (the structure of
-//! the chapter), and the timeline of a chapter on its narration. Every finding names its
-//! chapter line. Style rules belong to the kit (paragraph checks); the reviewer decides
-//! whether a storyboard is *good*.
+//! notes of the open moves and of the moves), and the timeline of a chapter on its narration.
+//! The style rules of a storyboard belong to the kit (`@beff/aula-method`); the reviewer
+//! decides whether a storyboard is *good*.
 
 use aula_engine::chapter::FPS;
 use aula_engine::narration::{frame_at, sample_at};
-use aula_engine::{ChapterText, Diagnostic, Narration, Place};
+use aula_engine::{ChapterText, Narration, Place};
 
 /// The kind of a row of the timeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,90 +136,6 @@ pub fn timeline(
     out
 }
 
-/// More than this many spoken lines for each picture change is a warning. Measured on the
-/// chapters in `projects/` and `examples/`: their ratios sit near 1.0 (p90 about 1.3; one
-/// clip example reaches 3.5). A good chapter is about one spoken line for each picture.
-const MAX_SAYS_PER_PICTURE: f64 = 2.0;
-
-/// Two or more spoken lines in a row with no new picture is a warning. Measured chapters
-/// keep at most one bare `say` between picture changes.
-const MAX_BARE_SAYS: usize = 1;
-
-/// The findings of the engine's rules on the text of a chapter, each at its chapter line. They
-/// need no narration. Sparse-picture warnings use the row counts, so they run in `aula check`
-/// with the other text rules (not only in `preview`). The speech of a held picture needs the
-/// narrator's clock: the render pass warns on it (`held-picture-speech`, [`aula_engine::HELD_SPEECH`]).
-pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
-    let mut problems = Vec::new();
-    let mut push = |at: &Option<Place>, code: &str, message: String, hint: &str| {
-        let d = Diagnostic::warning(message).code(code).at_opt(at.clone());
-        problems.push(if hint.is_empty() { d } else { d.hint(hint) });
-    };
-    if text.metaphor.trim().is_empty() {
-        push(
-            &text.place,
-            "no-metaphor",
-            "AulaChapter: no metaphor".into(),
-            "name the one recurring picture of the chapter",
-        );
-    }
-    let mut says = 0usize;
-    let mut pictures = 0usize;
-    for p in &text.paragraphs {
-        if p.moves.is_empty() && p.embeds.is_empty() {
-            push(
-                &p.place,
-                "paragraph-no-move",
-                "the paragraph has no move".into(),
-                "add a show`…` with what changes on screen",
-            );
-        }
-        says += p.says.len();
-        pictures += p.moves.len() + p.embeds.len();
-        sparse_picture_holds(p, &mut push);
-    }
-    if pictures > 0 {
-        let ratio = says as f64 / pictures as f64;
-        if ratio > MAX_SAYS_PER_PICTURE {
-            push(
-                &text.place,
-                "sparse-pictures",
-                format!(
-                    "this chapter has {says} spoken lines for {pictures} picture changes ({ratio:.1} lines each)"
-                ),
-                "write about one spoken line for each picture change; split long holds into new shows",
-            );
-        }
-    }
-    problems
-}
-
-/// Warns when several spoken lines in a row share one picture.
-fn sparse_picture_holds(
-    p: &aula_engine::ParagraphText,
-    push: &mut impl FnMut(&Option<Place>, &str, String, &str),
-) {
-    let has_picture =
-        |say: usize| p.moves.iter().any(|m| m.say == say) || p.embeds.iter().any(|e| e.say == say);
-    let mut bare = 0usize;
-    for (i, say) in p.says.iter().enumerate() {
-        if has_picture(i) {
-            bare = 0;
-            continue;
-        }
-        bare += 1;
-        if bare == MAX_BARE_SAYS + 1 {
-            let at = Some(say.place.clone());
-            push(
-                &at,
-                "held-picture-says",
-                format!("{bare} spoken lines in a row have no new picture"),
-                "add a show under a spoken line, or join lines that share one still picture",
-            );
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,94 +185,6 @@ mod tests {
             crate::narration::Pauses::default(),
         );
         crate::narration::estimate(&script[1])
-    }
-
-    #[test]
-    fn a_clean_chapter_passes() {
-        let text = chapter(vec![
-            paragraph(
-                &[
-                    "A new square joins the row",
-                    "and the row grows by the same width, so its height stays.",
-                ],
-                &[(0, "a square appears"), (1, "the row grows")],
-            ),
-            paragraph(&["So the height stays."], &[(0, "the top line holds")]),
-        ]);
-        assert_eq!(check(&text), Vec::<Diagnostic>::new());
-    }
-
-    #[test]
-    fn a_paragraph_with_no_move() {
-        let text = chapter(vec![
-            paragraph(&["A square", "joins the row."], &[(0, "a square appears")]),
-            paragraph(&["So."], &[]),
-        ]);
-        let problems = check(&text);
-        // The empty second paragraph warns first; the chapter ratio (3 says, 1 picture) warns after.
-        assert_eq!(
-            problems.iter().map(|p| p.code.as_deref()).collect::<Vec<_>>(),
-            [Some("paragraph-no-move"), Some("sparse-pictures")]
-        );
-        assert_eq!(problems[0].message, "the paragraph has no move");
-    }
-
-    #[test]
-    fn too_many_spoken_lines_per_picture_warns() {
-        let text = chapter(vec![paragraph(
-            &[
-                "One line names the square.",
-                "Two keeps the same picture.",
-                "Three still has no change.",
-                "Four is still the first picture.",
-            ],
-            &[(0, "a square appears")],
-        )]);
-        let problems = check(&text);
-        let codes: Vec<_> = problems.iter().map(|p| p.code.as_deref()).collect();
-        assert!(codes.contains(&Some("sparse-pictures")), "{problems:?}");
-        assert!(codes.contains(&Some("held-picture-says")), "{problems:?}");
-    }
-
-    #[test]
-    fn two_bare_says_in_a_row_warn() {
-        let text = chapter(vec![paragraph(
-            &[
-                "A square appears on the left.",
-                "Then the narrator keeps talking.",
-                "And still no new picture shows.",
-            ],
-            &[(0, "a square appears")],
-        )]);
-        let problems = check(&text);
-        assert_eq!(
-            problems.iter().map(|p| p.code.as_deref()).collect::<Vec<_>>(),
-            [Some("held-picture-says"), Some("sparse-pictures")]
-        );
-    }
-
-    #[test]
-    fn one_bare_say_is_allowed() {
-        let text = chapter(vec![paragraph(
-            &["A square appears on the left of the screen.", "It stays while we name it."],
-            &[(0, "a square appears")],
-        )]);
-        assert_eq!(check(&text), Vec::<Diagnostic>::new());
-    }
-
-    #[test]
-    fn a_paragraph_with_only_a_clip_needs_no_move() {
-        let mut clip = paragraph(&["A clip plays."], &[]);
-        clip.embeds.push(aula_engine::Embed {
-            place: at(),
-            note: "a test pattern".into(),
-            path: "clips/demo.mp4".into(),
-            image: None,
-            kind: aula_engine::EmbedKind::Video,
-            frames: 20,
-            say: 0,
-        });
-        assert_eq!(check(&chapter(vec![clip])), Vec::<Diagnostic>::new());
     }
 
     /// The narration of `text` where word i of each cue starts at second i, at 1000 samples a

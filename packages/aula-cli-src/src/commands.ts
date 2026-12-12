@@ -69,7 +69,7 @@ import {
   timelineJson,
   type VideoTimeline,
   videoTimeline,
-  musicCollisions,
+  seriesChecks,
   projectNarrator,
   runVoice,
   wrongArgument,
@@ -398,9 +398,14 @@ export async function checkRoot(
     }),
   );
 
-  // Two projects of the check with the same music bed: a warning, not an error.
-  const beds = musicCollisions(projects, host(capabilities, cwd));
-  if (beds.length > 0) await printDiagnostics(capabilities, cwd, beds);
+  // The series hooks of the rules: one call with every video of the check (two videos with the
+  // same music bed). An error of a rule fails the check.
+  const series = seriesChecks(
+    projects.map((each) => each.video),
+    host(capabilities, cwd),
+  );
+  if (series.length > 0) await printDiagnostics(capabilities, cwd, series);
+  if (series.some((d) => d.severity === "error")) ok = false;
   if (progress) {
     capabilities.log.err(checkSummaryLine(passed, failed, skipped, capabilities.clock.now() - started));
   }

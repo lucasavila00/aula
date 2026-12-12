@@ -1,5 +1,5 @@
-// A chapter with a slow move: its timing warning appears in `aula check`, and the page markup has
-// no `.warnings` box (#612). Timing warnings are not reported through `aula web`.
+// A chapter with a slow move: the warning of a rule of the clock appears in `aula check`, and the
+// page markup has no `.warnings` box (#612). Timing warnings are not reported through `aula web`.
 
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -15,10 +15,12 @@ import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
 import { stillClock } from "../fixtures/clock.ts";
 import { collectingLog, testFs } from "../fixtures/capabilities.ts";
+import { clock } from "../fixtures/rules.ts";
 import { check } from "../commands.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const theme = {
+  ruleSet: [clock],
   picture: {
     background: "#000000",
     heading: "#FFFFFF",
@@ -75,7 +77,7 @@ function fakeClock(): Narrator {
 }
 
 describe("aula check timing warnings", () => {
-  test("a slow move warns in aula check; the page has no .warnings", async () => {
+  test("a rule of the clock warns in aula check; the page has no .warnings", async () => {
     const markup = await fs.readFile(
       path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../aula-app/src/markup.ts"),
       "utf8",
@@ -94,8 +96,9 @@ describe("aula check timing warnings", () => {
     });
     expect(await check(capabilities, work, project, [])).toBe(true);
     const checkText = checkOut.join("\n");
-    expect(checkText).toMatch(/it moves slowly/);
+    // The move runs 1.5 s, a quarter of its say, for 0.3 s in Manim.
+    expect(checkText).toMatch(/warning\[test-clock\]: the move runs 1\.5 s, 0\.3 s in Manim/);
     expect(checkText).toMatch(/:\d+:\d+/);
-    expect(checkText).toMatch(/0 errors, 1 warnings/);
+    expect(checkText).toMatch(/0 errors, 2 warnings/);
   });
 });

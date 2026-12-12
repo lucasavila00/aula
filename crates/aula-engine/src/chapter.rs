@@ -49,13 +49,10 @@
 //! The longer one wins: when the move is shorter than its `say`, the picture holds until the
 //! `say` ends; when it is longer (more parts than its length holds at [`MIN_PART`] each), the
 //! narration waits, and the next `say` starts when the move ends. [`Chapter::waits`] gives
-//! these waits, and a wait of [`LONG_WAIT`] seconds or more is a warning at its move. A move
-//! with plays that runs [`SLOW_MOVE`] times its Manim length or more is a warning at the move.
-//! A paragraph of more than [`LONG_PARAGRAPH`] spoken words is a warning at the paragraph, and
-//! a chapter that speaks more than [`FAST_CHAPTER`] words a minute is a warning at the chapter.
-//! When one picture stays over two or more spoken lines of a paragraph for more than
-//! [`HELD_SPEECH`] seconds of their speech, it is a warning at the last of these lines (the
-//! render pass, at the end of the chapter).
+//! these waits. The engine holds no style rule (#1392): it gives the facts of the clock
+//! ([`Chapter::timed_moves`], [`Chapter::timed_paragraphs`], [`Chapter::pace`]) and of the
+//! stage after each animation of the order pass ([`Chapter::stage_facts`]), and the rules of
+//! a kit read them.
 //!
 //! **A move runs once, on a tape.** The number of parts of a move is known only when the move
 //! ends. So the render pass records each part on a tape that is never shorter than its final
@@ -80,9 +77,9 @@
 //! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
 //!
 //! Every row takes its place in the chapter file (the JS binding passes the line and
-//! column of the call), so errors and warnings name it. A rule that the chapter breaks
-//! stops it with a [`Diagnostic`]; a text rule that
-//! does not stop it is recorded in [`Chapter::problems`], so one run reports them all. Time is
+//! column of the call), so errors name it. A rule that the chapter breaks stops it with a
+//! [`Diagnostic`]; a text rule that does not stop it is recorded in [`Chapter::problems`], so
+//! one run reports them all. Time is
 //! counted in whole frames from the chapter start: the narration of a chapter starts at
 //! sample 0.
 
@@ -94,11 +91,10 @@ use aula_core::anim::fade_out;
 use aula_core::motion::TrackerTape;
 use aula_core::{Anim, Clock, Color, Mob, Stage};
 
-use crate::audit::Layout;
 use crate::camera::CameraMode;
+use crate::facts::StageFacts;
 use crate::narration::{Cue, Narration, frame_at, sample_at, wait_sample};
 use crate::pace::Pace;
-use crate::screen::Screen;
 use crate::text::{
     ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart,
     has_inline_form,
@@ -106,21 +102,6 @@ use crate::text::{
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
-/// A narration wait of this many seconds or more is a warning at its move.
-pub const LONG_WAIT: f64 = 1.0;
-/// A move with plays that runs this many times its Manim length, or more, is a warning at the
-/// move (when a play is above [`MIN_PART`]).
-pub const SLOW_MOVE: f64 = 3.0;
-/// A paragraph that speaks more than this many words (about 13 seconds) is a warning at the
-/// paragraph: the narrator speaks it as one cue, with no pause (#798).
-pub const LONG_PARAGRAPH: usize = 45;
-/// A chapter that speaks more than this many words a minute, over its length on the narrator's
-/// clock with its pauses, is a warning at the chapter (#798).
-pub const FAST_CHAPTER: f64 = 185.0;
-/// When one picture stays over two or more spoken lines, more than this many seconds of their
-/// speech on the narrator's clock is a warning at the last of these lines (#700). Measured
-/// multi-say holds stay at or under about 13 s.
-pub const HELD_SPEECH: f64 = 14.0;
 /// The Manim length of a fade of the canvas in a move, and of a wait with no seconds.
 const PART_SECONDS: f64 = 1.0;
 /// The fix of a change of an object on the real clock in a move.
@@ -359,7 +340,7 @@ struct TapePart {
     /// Its Manim length in seconds: the run time of a play, the seconds of a wait, 1 for a
     /// fade. The split of the move and the updaters on the move clock use it.
     manim: f64,
-    /// True for a play (the slow-move warning).
+    /// True for a play ([`TimedMove::at_floor`]).
     play: bool,
 }
 
@@ -465,6 +446,36 @@ pub(crate) struct Wait {
     pub(crate) place: Option<Place>,
 }
 
+/// One move on the narrator's clock (the render pass).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimedMove {
+    /// The chapter line of its `show`.
+    pub place: Place,
+    /// Its length in seconds.
+    pub seconds: f64,
+    /// The sum of the Manim lengths of its parts, in seconds.
+    pub manim: f64,
+    /// True when no play of the move is above the least length of a part ([`MIN_PART`]): its
+    /// length is not the choice of the move.
+    pub at_floor: bool,
+    /// The seconds that the narration waits for this move.
+    pub narration_waits: f64,
+}
+
+/// One paragraph on the narrator's clock (the render pass).
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct TimedParagraph {
+    /// The words that the narrator spoke ([`Cue::spoken`]), or none in an estimate.
+    pub spoken_words: Option<usize>,
+    /// The seconds of its speech: from its first word to the end of its speech.
+    pub seconds: f64,
+    /// True when the narrator gave the time of each word (not an estimate).
+    pub word_times: bool,
+    /// The second at which each `say` starts, from the start of its cue, and last the end of
+    /// the speech.
+    pub says: Vec<f64>,
+}
+
 /// One narration chapter being built. See the module documentation.
 pub struct Chapter {
     /// The objects on screen.
@@ -483,15 +494,16 @@ pub struct Chapter {
     /// The notice of the video ([`Chapter::set_notice`]): in the chrome list too, and named
     /// apart so that every frame draws it (#1344).
     pub(crate) notice: Vec<Mob>,
-    pub(crate) layout: Layout,
-    pub(crate) shown_at: HashMap<usize, (f64, Mob)>,
-    pub(crate) text_since: Vec<(usize, f64, String)>,
-    /// What the last audit leaves for the next one.
-    pub(crate) memo: crate::audit::Memo,
-    /// What was on screen while each paragraph played (the render pass).
-    pub(crate) screens: Vec<Screen>,
-    /// The chapter line that first showed each text or dashed shape, by mobject id and text.
-    pub(crate) first_shown: HashMap<(usize, String), Place>,
+    /// The chapter line of the current call (the row, the `play` or the hold).
+    pub(crate) place: Place,
+    /// The chapter line that first showed each object, by mobject id (the order pass).
+    pub(crate) first_shown: HashMap<usize, Place>,
+    /// The facts of the last [`Chapter::stage_facts`].
+    pub(crate) facts: StageFacts,
+    /// The first two animations of the last play that change the same object.
+    pub(crate) shared: Option<(usize, usize)>,
+    /// Each move on the narrator's clock, in order (the render pass).
+    timed: Vec<TimedMove>,
     /// The colour of the frame: the background of the project's theme.
     background: Color,
     sink: Option<Box<dyn FrameSink>>,
@@ -591,12 +603,11 @@ impl Chapter {
             lint: true,
             chrome: vec![],
             notice: vec![],
-            layout: Layout::default(),
-            shown_at: HashMap::new(),
-            text_since: vec![],
-            memo: Default::default(),
-            screens: vec![],
+            place: Place::default(),
             first_shown: HashMap::new(),
+            facts: StageFacts::default(),
+            shared: None,
+            timed: vec![],
             background,
             sink: None,
             frames_drawn: 0,
@@ -718,9 +729,9 @@ impl Chapter {
         &self.written
     }
 
-    /// Records the chapter line of the current call: lint findings point at it.
+    /// Records the chapter line of the current call: the facts of the stage name it.
     fn here(&mut self, place: &Place) -> Place {
-        self.layout.place = place.clone();
+        self.place = place.clone();
         place.clone()
     }
 
@@ -857,7 +868,7 @@ impl Chapter {
                     "paragraph {cue} has no cue in the narration"
                 ))
                 .code("paragraph-no-cue")
-                .at(self.layout.place.clone()));
+                .at(self.place.clone()));
             };
             // The first say starts on the first word of the speech: its move can lead it.
             let at = self.frame_of(item.speech_start_frame) + self.delay - self.lead;
@@ -951,18 +962,11 @@ impl Chapter {
     fn narration_waits(&mut self, sample: i64, frames: i64) {
         self.delay += frames;
         self.waits.push(Wait { at: sample, frames, clip: false, place: self.last_move.clone() });
-        let seconds = frames as f64 / self.fps;
-        if seconds >= LONG_WAIT
-            && let Some(at) = self.last_move.clone()
+        // The move that the narration waits for is the last one that ended.
+        if self.last_move.is_some()
+            && let Some(last) = self.timed.last_mut()
         {
-            self.report.push(
-                Diagnostic::warning(format!("the narration waits {seconds:.1} s for this move"))
-                    .code("narration-waits")
-                    .at(at)
-                    .hint(
-                        "give its say more words, or give the move fewer parts or a smaller share",
-                    ),
-            );
+            last.narration_waits += frames as f64 / self.fps;
         }
     }
 
@@ -1056,7 +1060,6 @@ impl Chapter {
                 .related("its embed", before)
                 .hint("a say has one embed: put the second one after another say"));
         }
-        let sentence = p.says[say].text.trim_end().ends_with(['.', '!', '?']);
         let frames = (seconds * FPS - 1e-9).ceil().max(0.0) as i64;
         let embed = Embed {
             place: place.clone(),
@@ -1068,14 +1071,6 @@ impl Chapter {
             say,
         };
         p.embeds.push(embed);
-        if self.pass == Pass::Order && !sentence {
-            self.report.push(
-                Diagnostic::warning("embed: the say above does not end a sentence")
-                    .code("embed-no-sentence")
-                    .at(place.clone())
-                    .hint("the narration stops after that say: end it with a period, or put the embed after a say that ends a sentence"),
-            );
-        }
         if self.pass != Pass::Render {
             return Ok(());
         }
@@ -1206,9 +1201,13 @@ impl Chapter {
             .code("engine-part-tape")
             .at(moving.place.clone())
         })?;
-        if moving.parts.iter().zip(&finals).any(|(p, &f)| p.play && f > least) {
-            self.slow_move(finals.iter().sum(), moving.manim, &moving.place);
-        }
+        self.timed.push(TimedMove {
+            place: moving.place.clone(),
+            seconds: finals.iter().sum::<i64>() as f64 / self.fps,
+            manim: moving.manim,
+            at_floor: !moving.parts.iter().zip(&finals).any(|(p, &f)| p.play && f > least),
+            narration_waits: 0.0,
+        });
         let at = moving.start + finals.iter().sum::<i64>();
         let drawing = !self.lint && self.sink.is_some();
         if drawing && let Some(sink) = self.sink.as_mut() {
@@ -1294,8 +1293,8 @@ impl Chapter {
         self.frames_drawn
     }
 
-    /// The findings, after [`Chapter::finish`]: the checks of the order pass, or the long
-    /// waits of the narration of the render pass.
+    /// The engine errors that did not stop the chapter, after [`Chapter::finish`]: an empty
+    /// slide (`slide-empty`).
     pub fn report(&self) -> &[Diagnostic] {
         &self.report
     }
@@ -1495,7 +1494,7 @@ impl Chapter {
     /// Plays animations together until the longest ends. In a move, the play is one part
     /// of the move, of its Manim length: the longest animation lasts the part, and the others
     /// keep their length in proportion. Outside a move (the card), each animation has its run
-    /// time (whole frames, at least one). The order pass then audits the picture.
+    /// time (whole frames, at least one). The order pass then records what it showed.
     pub fn play(&mut self, place: &Place, play: impl Into<Play>) -> Result<(), Diagnostic> {
         let place = self.here(place);
         let play = play.into();
@@ -1511,17 +1510,8 @@ impl Chapter {
         let natural = play.anims.iter().map(|a| a.length()).fold(0.0, f64::max);
         let longest = if natural > 0.0 { natural } else { aula_core::anim::RUN_TIME };
         let part = self.next_part(play.run_time.unwrap_or(longest), true);
-        if self.pass == Pass::Order
-            && let Some((first, second)) = shared_object(&play.anims)
-        {
-            self.report.push(
-                Diagnostic::warning(format!(
-                    "animations {first} and {second} of this play change the same object: animation {second} wins for it, and the change of animation {first} is lost there"
-                ))
-                .code("shared-object-play")
-                .at(place.clone())
-                .hint("play them in two plays, or animate the parts separately"),
-            );
+        if self.pass == Pass::Order {
+            self.shared = shared_object(&play.anims);
         }
         let frames = match part {
             Part::Free => None,
@@ -1588,14 +1578,13 @@ impl Chapter {
                 return;
             }
             Pass::Order => {
-                let before = self.stage.mobjects().to_vec();
                 self.settle(anims);
                 // The updaters see the end of the play once. In a move, the updaters on the
                 // real clock do not run: they run after the move, as in the render pass.
                 let clock = self.moving.as_ref().map(|_| Clock::Move);
                 self.stage.update_clock(0.0, clock);
                 self.update_self(0.0);
-                self.after_play(before);
+                self.note_shown();
                 return;
             }
             Pass::Render => {}
@@ -1681,108 +1670,31 @@ impl Chapter {
         }
     }
 
-    /// The render pass: a warning at the move at `place` when its `frames` run [`SLOW_MOVE`]
-    /// times its Manim length (`manim` seconds), or more: the factor of the move. The caller
-    /// checks that the move has a play above the floor ([`MIN_PART`]): a part at the floor is
-    /// not the choice of the move.
-    fn slow_move(&mut self, frames: i64, manim: f64, place: &Place) {
-        let seconds = frames as f64 / self.fps;
-        if manim <= 0.0 || seconds < SLOW_MOVE * manim {
-            return;
-        }
-        self.report.push(
-            Diagnostic::warning(format!(
-                "this move runs {seconds:.1} s, {:.1} times its {manim:.1} s in Manim: it moves slowly",
-                seconds / manim
-            ))
-            .code("slow-move")
-            .at(place.clone())
-            .hint("give the move a smaller share of its say, as show`note``10%`; for a slow motion on purpose, write its run times in Manim, as { runTime: 3 }"),
-        );
+    /// Each move on the narrator's clock, in order (the render pass, after
+    /// [`Chapter::finish`]).
+    pub fn timed_moves(&self) -> &[TimedMove] {
+        &self.timed
     }
 
-    /// The render pass, at the end of the chapter: a warning at each paragraph that speaks more
-    /// than [`LONG_PARAGRAPH`] words, and at the chapter when it speaks more than
-    /// [`FAST_CHAPTER`] words a minute. The numbers are the ones of the pace of the chapter
-    /// ([`Chapter::pace`]): the words that the narrator spoke for each cue ([`Cue::spoken`]: a
-    /// number is its words), over the length of the chapter on the narrator's clock: its
-    /// heading, its paragraphs, its pauses and its waits. A cue that the narrator did not count
-    /// (an estimate) has no warning, and its chapter has no rate.
-    fn density(&mut self) {
-        if self.chapter == 0 {
-            return;
-        }
-        for (words, seconds, place) in self.paragraph_words() {
-            if words <= LONG_PARAGRAPH {
-                continue;
-            }
-            self.report.push(
-                Diagnostic::warning(format!(
-                    "this paragraph speaks {words} words ({seconds:.0} s) with no pause"
-                ))
-                .code("long-paragraph")
-                .at_opt(place)
-                .hint(format!("split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most {LONG_PARAGRAPH} words")),
-            );
-        }
-        self.held_speech();
-        self.pace = self.measure_pace();
-        let Some(pace) = &self.pace else { return };
-        let rate = pace.words_a_minute();
-        if pace.seconds > 0.0 && rate.round() > FAST_CHAPTER {
-            self.report.push(
-                Diagnostic::warning(format!(
-                    "this chapter speaks {rate:.0} words a minute ({} words in {:.0} s)",
-                    pace.words, pace.seconds
-                ))
-                .code("fast-chapter")
-                .at_opt(self.written.place.clone())
-                .hint(format!("cut words, not pauses: remove words, or split a long paragraph; at most {FAST_CHAPTER:.0} words a minute")),
-            );
-        }
-    }
-
-    /// The render pass, at the end of the chapter: a warning when one picture stays over two or
-    /// more spoken lines of a paragraph for more than [`HELD_SPEECH`] seconds of their speech. A
-    /// picture is a move or an embed under a say; it holds from that say to the say before the
-    /// next picture of the paragraph. The seconds are the narrator's word times: from the first
-    /// word of the first say to the start of the next say (or the end of the speech). A cue with
-    /// no word times (an estimate) has no warning.
-    fn held_speech(&mut self) {
-        let mut found = Vec::new();
-        for (i, p) in self.written.paragraphs.iter().enumerate() {
-            let Some(cue) = self.cues.get(i + 1).filter(|c| !c.words.is_empty()) else {
-                continue;
-            };
-            let pictures: Vec<usize> = (0..p.says.len())
-                .filter(|&k| {
-                    p.moves.iter().any(|m| m.say == k) || p.embeds.iter().any(|e| e.say == k)
-                })
-                .collect();
-            for (n, &from) in pictures.iter().enumerate() {
-                let until = pictures.get(n + 1).map_or(p.says.len(), |&next| next) - 1;
-                let count = until - from + 1;
-                if count < 2 {
-                    continue;
+    /// Each paragraph on the narrator's clock, in order (the render pass): the words that the
+    /// narrator spoke, the seconds of its speech, and the second at which each `say` starts.
+    pub fn timed_paragraphs(&self) -> Vec<TimedParagraph> {
+        self.written
+            .paragraphs
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let Some(cue) = self.cues.get(i + 1) else { return TimedParagraph::default() };
+                TimedParagraph {
+                    spoken_words: cue.spoken,
+                    seconds: (cue.end_frame - cue.speech_start_frame) as f64 / self.rate,
+                    word_times: !cue.words.is_empty(),
+                    says: (0..=p.says.len())
+                        .map(|k| sample_at(cue, p.first_word(k)) as f64 / self.rate)
+                        .collect(),
                 }
-                let start = sample_at(cue, p.first_word(from));
-                let end = sample_at(cue, p.first_word(until + 1));
-                let seconds = (end - start) as f64 / self.rate;
-                if seconds > HELD_SPEECH {
-                    found.push((seconds, count, p.says[until].place.clone()));
-                }
-            }
-        }
-        for (seconds, count, place) in found {
-            self.report.push(
-                Diagnostic::warning(format!(
-                    "this picture holds for {seconds:.0} s of speech across {count} spoken lines"
-                ))
-                .code("held-picture-speech")
-                .at(place)
-                .hint("add a show for a later spoken line, or shorten the words on this still picture"),
-            );
-        }
+            })
+            .collect()
     }
 
     /// The pace of the chapter on the narrator's clock (the render pass, after
@@ -1792,26 +1704,9 @@ impl Chapter {
         self.pace.as_ref()
     }
 
-    /// The order pass, after a play: what left the stage, and the audit of the picture.
-    fn after_play(&mut self, before: Vec<Mob>) {
-        let start = self.moment();
-        // Still on screen inside another group counts as visible.
-        let after: HashSet<usize> = self.stage.family().iter().map(Mob::id).collect();
-        for m in before {
-            if !after.contains(&m.id()) {
-                self.note_removed(&m, &after);
-            }
-        }
-        for m in self.stage.mobjects().to_vec() {
-            self.shown_at.entry(m.id()).or_insert((start, m.clone()));
-        }
-        self.audit();
-    }
-
-    /// The moment of the order pass: the number of moves so far. A text that leaves in the
-    /// moment that showed it was never on screen at the end of a move.
-    pub(crate) fn moment(&self) -> f64 {
-        self.moves as f64
+    /// The number of moves (each `show` and `open`) so far.
+    pub(crate) fn moment_count(&self) -> usize {
+        self.moves
     }
 
     /// New canvas now: fades everything except the header, in one part of the move (0.5 s
@@ -1828,6 +1723,7 @@ impl Chapter {
         let leaving: Vec<Mob> =
             self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
         self.closed_check("s.fadeAll", &place, &leaving)?;
+        self.shared = None;
         let part = self.next_part(PART_SECONDS, false);
         self.renew_chrome();
         self.fade_canvas(keep, part);
@@ -1853,18 +1749,6 @@ impl Chapter {
         }
         let leaving: Vec<Mob> =
             self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
-        if self.pass == Pass::Order {
-            for m in &leaving {
-                let since = self.shown_at.get(&m.id()).map_or(self.moment(), |s| s.0);
-                if since == self.moment() {
-                    let words: Vec<String> =
-                        m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect();
-                    let name = words.first().cloned().unwrap_or_else(|| m.class_name().to_string());
-                    let message = format!("brief: {name:?} leaves in the move that shows it");
-                    self.layout.set(format!("brief|{}", m.id()), message);
-                }
-            }
-        }
         let fades: Vec<Anim> = leaving.iter().map(fade_out).collect();
         match part {
             Part::Of(frames) => self.play_now(fades, Some(frames)),
@@ -1892,8 +1776,8 @@ impl Chapter {
     }
 
     /// The hook of the docked heading: `mobs` become the chrome of the chapter (the card and
-    /// the docked heading). `clear`, `canvas` and `mobjects` leave the chrome, and the reading
-    /// checks skip it. The overlap checks see it as ordinary text. Each call replaces the list.
+    /// the docked heading). `clear`, `canvas` and `mobjects` leave the chrome, and the facts of
+    /// the stage mark it. Each call replaces the list.
     pub fn set_chrome(&mut self, mobs: Vec<Mob>) {
         if self.pass == Pass::Render
             && !self.lint
@@ -1952,9 +1836,7 @@ impl Chapter {
         }
         match self.pass {
             Pass::Text => {}
-            Pass::Order => {
-                self.report.extend(self.layout.diagnostics());
-            }
+            Pass::Order => {}
             Pass::Render => {
                 // The last move ends after the narration: the narration waits at its end.
                 let end = self.chapter_frames + self.delay;
@@ -1962,7 +1844,7 @@ impl Chapter {
                     self.narration_waits(self.narration.end_frame, self.frame - end);
                 }
                 self.wait_frames(self.chapter_frames + self.delay - self.frame);
-                self.density();
+                self.pace = self.measure_pace();
                 let keys = crate::camera::keys(self.camera, self.frame, self.fps);
                 if !self.lint
                     && !keys.is_empty()

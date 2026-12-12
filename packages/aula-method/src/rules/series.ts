@@ -1,0 +1,60 @@
+// The rules of the videos of a series: one call with every video of the checked folder.
+
+import type { Rule, VideoFacts } from "@beff/aula";
+
+const HINT = 'change the seed of one video (for example, add "-2" to it): the seed only picks the bed';
+
+/** The videos of `videos` with music, grouped by `key`, in the order of the videos. */
+function groups(
+  videos: readonly VideoFacts[],
+  key: (music: NonNullable<VideoFacts["music"]>) => string,
+): Map<string, (VideoFacts & { music: NonNullable<VideoFacts["music"]> })[]> {
+  const out = new Map<string, (VideoFacts & { music: NonNullable<VideoFacts["music"]> })[]>();
+  for (const video of videos) {
+    const music = video.music;
+    if (music === undefined) continue;
+    const k = key(music);
+    out.set(k, [...(out.get(k) ?? []), { ...video, music }]);
+  }
+  return out;
+}
+
+/** The place of the first video of `group`, and "and here" at each other one. */
+const places = (group: readonly VideoFacts[]) => ({
+  at: group[0]?.place,
+  related: group.slice(1).map((v) => ["and here", v.place] as const),
+});
+
+/** `music-same-seed`: two videos of the series with the same music seed. */
+export const musicSameSeed: Rule = {
+  id: "music-same-seed",
+  options: {},
+  create: () => ({
+    series(videos, report) {
+      for (const [seed, group] of groups(videos, (m) => m.seed)) {
+        if (group.length < 2) continue;
+        const names = group.map((v) => v.id).join(", ");
+        report({
+          message: `the videos ${names} have the same music seed ${JSON.stringify(seed)}`,
+          hint: HINT,
+          ...places(group),
+        });
+      }
+    },
+  }),
+};
+
+/** `music-same-bed`: two videos of the series whose seeds pick the same music bed. */
+export const musicSameBed: Rule = {
+  id: "music-same-bed",
+  options: {},
+  create: () => ({
+    series(videos, report) {
+      for (const [bed, group] of groups(videos, (m) => m.bed)) {
+        if (group.length < 2 || new Set(group.map((v) => v.music.seed)).size < 2) continue;
+        const names = group.map((v) => `${v.id} (seed ${JSON.stringify(v.music.seed)})`).join(", ");
+        report({ message: `the videos ${names} get the same music bed: ${bed}`, hint: HINT, ...places(group) });
+      }
+    },
+  }),
+};

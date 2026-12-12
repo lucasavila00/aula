@@ -16,7 +16,6 @@ import type {
   Narration,
   NarrationWait,
   Pace,
-  Screen,
   Tracker as RawTracker,
   NumberSettings,
   CapStyle as RawCapStyle,
@@ -36,7 +35,6 @@ import type {
   Location,
   Point,
   ChapterText as RawChapterText,
-  ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { AulaError, fault } from "./errors.ts";
 import { type Asset, type AssetUse, isAsset, isDiagnostic, notAsset, ownModule, type ResolvedAsset } from "./asset.ts";
@@ -44,6 +42,7 @@ import { READING_FORM, type Reading, rawReading, readingProblem } from "./lexico
 import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
+import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFindings } from "./rules.ts";
 import {
   angleOfVector,
   getSmoothCubicBezierHandlePoints,
@@ -53,7 +52,6 @@ import {
   type LineJointType,
 } from "./utils.ts";
 
-export type { Instant, Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
 /** The role of a text: which theme font it gets when it gives no `font` (`"body"`, `"heading"`,
  * `"mono"`). */
 export type { TextRole } from "./generated/interfaces/aula-engine-engine.js";
@@ -3678,43 +3676,7 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
 
 const ROW = Symbol("aula.row");
 
-/** The notes of a paragraph: plain data that a kit gives and `aula timeline` prints, in order. */
-export type Notes = Readonly<Record<string, string | readonly string[]>>;
-
-/** A paragraph of the chapter's text, for a kit check: its place, its says and moves, its
- * index in the chapter (from 0), its notes, and what was on screen while it played. */
-export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
-  index: number;
-  notes: Notes;
-  /** What was on screen while the paragraph played: one instant for each animation that changes it, with the
-   * line of its move, and the texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on
-   * screen at its end, each with the line of the call that first showed it, and its bounds and its
-   * opacity at that instant. */
-  screen: Screen;
-}
-
-/** The chapter's text, for a kit check, with the chapter's number (from 1) and the number of
- * chapters of the project. */
-export interface CheckedChapter extends RawChapterText {
-  number: number;
-  count: number;
-  /** True when `path`, from the working directory (as the paths in diagnostics are), is a
-   * file (`Host.exists`). */
-  exists(path: string): boolean;
-}
-
-/** One kit finding: a warning that `aula check` prints. Assert on `code` in tests, never on
- * `message`: the text can change in any release. */
-export interface Finding {
-  /** Stable id of the finding, for tests and for `aula check --json`. */
-  code: string;
-  message: string;
-  /** The default is the line of the paragraph. */
-  at?: Location;
-}
-
-/** A kit's rules on one paragraph: aula calls it one time, after the chapter is drawn. */
-export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
+export type { Notes } from "./rules.ts";
 
 /** One frame of a call stack: its function, and its file as the host names it, line and
  * column. */
@@ -3734,7 +3696,6 @@ type RowData =
       readonly kind: "paragraph";
       readonly call: Call;
       readonly notes: Notes;
-      readonly check: Check | undefined;
       readonly lead: number;
     }
   | { readonly kind: "say"; readonly call: Call; readonly parts: readonly SayPart[] }
@@ -3977,12 +3938,12 @@ export interface ParagraphOptions {
 }
 
 /** Starts a paragraph: one narration cue. `notes` is plain data that `aula timeline` prints
- * under the paragraph. `check` is for kits: aula calls it one time, after the chapter is drawn,
- * and reports its findings. `options.lead` starts each move of the paragraph a little before
- * its words; a framework sets it (`@beff/aula-method` gives 0.1 s). */
-export function paragraph(notes: Notes = {}, check?: Check, options: ParagraphOptions = {}): Row {
+ * under the paragraph, and that the rules of the theme read (`theme.ruleSet`, the `paragraph`
+ * hook). `options.lead` starts each move of the paragraph a little before its words; a framework
+ * sets it (`@beff/aula-method` gives 0.1 s). */
+export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): Row {
   const lead = options.lead ?? 0;
-  return row("paragraph", (call) => ({ kind: "paragraph", call, notes, check, lead }));
+  return row("paragraph", (call) => ({ kind: "paragraph", call, notes, lead }));
 }
 
 const PRONOUNCE = Symbol("aula.pronounce");
@@ -4209,11 +4170,14 @@ export class Scene {
   readonly #warnings: Diagnostic[] = [];
   /** The scene updaters and their callback ids (Manim `Scene.updaters`). */
   readonly #updaters: { func: (dt: number) => void; id: number }[] = [];
+  /** The rules of the order pass: their `play` hooks after each animation. */
+  readonly #rules: OrderRules | undefined;
 
-  constructor(handle: RawChapter, slot: ChapterSlot, at?: Location) {
+  constructor(handle: RawChapter, slot: ChapterSlot, at?: Location, rules?: OrderRules) {
     this.#raw = handle;
     this.#slot = slot;
     this.#at = at;
+    this.#rules = rules;
   }
 
   /** The place of the calling line: the first frame in the chapter file. */
@@ -4242,6 +4206,7 @@ export class Scene {
     const list = animations("s.play", items);
     this.#part();
     this.#raw.play(at, list, o.runTime);
+    this.#rules?.play(at);
   }
   add(...items: Mobjects[]): void {
     for (const r of mobjects(items)) {
@@ -4353,9 +4318,12 @@ export class Scene {
     const keep = mobjects([opts.keep ?? []]);
     this.#part();
     this.#raw.fadeAll(at, keep);
+    this.#rules?.play(at);
   }
-  /** A kit finding on the picture: a warning with stable `code` and `message`, at the calling
-   * line or at `at`. `aula check` reports it. Assert on `code` in tests, never on `message`. */
+  /** A finding of a component on the picture: a warning with stable `code` and `message`, at the
+   * calling line or at `at`, for what only the code of the component knows. `aula check` reports
+   * it. Assert on `code` in tests, never on `message`. A style rule is a rule of the theme
+   * (`theme.ruleSet`), not a call of `warn`. */
   warn(code: string, message: string, at?: Location): void {
     const location = at ?? this.#place();
     this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });
@@ -4496,6 +4464,7 @@ function write(
   slot: ChapterSlot,
   scene?: Scene,
   card?: () => void,
+  paragraphEnd?: (index: number) => void,
 ): Diagnostic[] {
   using chapterSlot = placed(slot);
   const problems: Diagnostic[] = [];
@@ -4510,9 +4479,12 @@ function write(
     camera === undefined || typeof camera === "string" ? camera : JSON.stringify(camera),
   );
   card?.();
+  let paragraphs = 0;
   for (const r of rows) {
     const at = placeIn(r.call, slot);
     if (r.kind === "paragraph") {
+      if (paragraphs > 0) paragraphEnd?.(paragraphs - 1);
+      paragraphs += 1;
       handle.paragraph(at, noteList(r.notes), r.lead);
     } else if (r.kind === "say") {
       handle.say(at, [...r.parts]);
@@ -4530,45 +4502,22 @@ function write(
       }
     }
   }
+  if (paragraphs > 0) paragraphEnd?.(paragraphs - 1);
   return problems;
 }
 
-/** The findings of the paragraph checks on the complete text and on what was on screen
- * (`screens`, one for each paragraph). A finding that repeats one before it (the same message
- * at the same place) is dropped. */
-function findings(
-  rows: readonly RowData[],
-  text: RawChapterText,
-  slot: ChapterSlot,
-  screens: readonly Screen[],
-  exists: (path: string) => boolean,
-): Diagnostic[] {
-  const chapter: CheckedChapter = { ...text, number: slot.number, count: slot.count, exists };
-  const out: Diagnostic[] = [];
-  const seen = new Set<string>();
-  let index = -1;
-  for (const r of rows) {
-    if (r.kind !== "paragraph") continue;
-    index += 1;
-    const p = text.paragraphs[index];
-    if (r.check === undefined || p === undefined) continue;
-    const screen = screens[index] ?? { instants: [] };
-    for (const f of r.check({ ...p, index, notes: r.notes, screen }, chapter)) {
-      const location = f.at ?? p.place;
-      const key = JSON.stringify([f.code, f.message, location]);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        severity: "warning",
-        code: f.code,
-        message: f.message,
-        ...(location === undefined ? {} : { location }),
-        stack: [],
-        related: [],
-      });
-    }
-  }
-  return out;
+/** The facts of a chapter for its rules: its text (of the text pass), its number and count, and
+ * `exists`. */
+function chapterFacts(text: RawChapterText, slot: ChapterSlot, exists: (path: string) => boolean): ChapterFacts {
+  return { ...text, number: slot.number, count: slot.count, exists };
+}
+
+/** The facts of paragraph `index` of `text`, with the notes of its row. */
+function paragraphFacts(rows: readonly RowData[], text: RawChapterText, index: number): ParagraphFacts | undefined {
+  const p = text.paragraphs[index];
+  const r = rows.filter((each) => each.kind === "paragraph")[index];
+  if (p === undefined || r?.kind !== "paragraph") return undefined;
+  return { ...p, index, notes: r.notes };
 }
 
 /** Plays the card of the theme of `heading` for the heading cue of `handle` on its own scene, at
@@ -4581,8 +4530,9 @@ function playCard(
   slot: ChapterSlot,
   at: Location,
   heading: Pick<Heading, "title" | "chapter" | "count" | "theme">,
+  rules?: OrderRules,
 ): Scene {
-  const scene = new Scene(handle, slot, at);
+  const scene = new Scene(handle, slot, at, rules);
   const [start, end] = handle.headingCue();
   using move = inMove();
   using chapterSlot = placed(slot);
@@ -4621,7 +4571,7 @@ function textOf(
 }
 
 /** Reads a chapter: calls `rows` and no move. It gives the text and the text problems; the
- * paragraph checks run only in `drawRows`. A chapter error is thrown (a AulaError, a WIT
+ * rules of the theme run only in `checkRows` and `drawRows`. A chapter error is thrown (a AulaError, a WIT
  * `result` error or the JS error). */
 export function readRows(chapter: AulaChapter, slot: ChapterSlot): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter, slot);
@@ -4630,9 +4580,10 @@ export function readRows(chapter: AulaChapter, slot: ChapterSlot): { text: RawCh
 }
 
 /** Checks a chapter (`aula check`): calls `rows`, then each move in list order, with no clock
- * and no narration. Each animation jumps to its end, and the engine's checks, the kit findings
- * and the paragraph checks (with `exists`, `Host.exists`) look at the pictures in order. A
- * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
+ * and no narration. Each animation jumps to its end, and the rules of the theme
+ * (`theme.ruleSet`) see the stage after it, each paragraph after its last move (with `exists`,
+ * `Host.exists`) and the chapter at its end. A chapter error is thrown (a AulaError, a WIT
+ * `result` error or the JS error). */
 export function checkRows(
   chapter: AulaChapter,
   theme: Theme,
@@ -4642,13 +4593,27 @@ export function checkRows(
   const rows = rowsOf(chapter, slot);
   const { text } = textOf(chapter, rows, slot);
   const handle = ofRun(engine.Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
-  const scene = new Scene(handle, slot);
+  const rules = new OrderRules(theme.ruleSet, handle, text.place);
+  const scene = new Scene(handle, slot, undefined, rules);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
+  const facts = chapterFacts(text, slot, exists);
   let cardScene: Scene | undefined;
-  const files = write(handle, chapter, rows, slot, scene, () => {
-    cardScene = playCard(handle, slot, placeIn(chapter.call, slot), heading);
-  });
+  const files = write(
+    handle,
+    chapter,
+    rows,
+    slot,
+    scene,
+    () => {
+      cardScene = playCard(handle, slot, placeIn(chapter.call, slot), heading, rules);
+    },
+    (index) => {
+      const p = paragraphFacts(rows, text, index);
+      if (p !== undefined) rules.paragraph(p, facts);
+    },
+  );
   handle.finish();
+  rules.chapter(facts);
   return {
     diagnostics: [
       ...files,
@@ -4656,7 +4621,7 @@ export function checkRows(
       ...reportOf(handle, theme.page.slides),
       ...(cardScene?.warnings ?? []),
       ...scene.warnings,
-      ...findings(rows, text, slot, handle.screens(), exists),
+      ...rules.findings,
     ],
   };
 }
@@ -4671,9 +4636,10 @@ export function checkTitleCard(
 ): { diagnostics: Diagnostic[] } {
   freshSeed();
   const handle = ofRun(engine.Chapter.orderPass(0, slot.count + 1, theme.picture.background));
-  const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
+  const rules = new OrderRules(theme.ruleSet, handle, at);
+  const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, rules);
   handle.finish();
-  return { diagnostics: [...reportOf(handle, theme.page.slides), ...scene.warnings] };
+  return { diagnostics: [...reportOf(handle, theme.page.slides), ...scene.warnings, ...rules.findings] };
 }
 
 /** How a chapter is drawn against a narration. */
@@ -4692,8 +4658,9 @@ export interface Drawing {
 
 /** A drawn chapter: its problems and its scene, on the narration clock. */
 export interface ChapterRun {
-  /** Text problems that did not stop the chapter, and a warning at each move that the
-   * narration waits for 1 second or more. The checks of the picture are `checkChapter`'s. */
+  /** Text problems that did not stop the chapter, and the findings of the rules of the theme on
+   * the narrator's clock (`timedMove`, `timedChapter`). The rules of the picture are
+   * `checkChapter`'s. */
   diagnostics: Diagnostic[];
   /** The scene (crates/aula-scene): the bytes that the sampler reads. */
   scene: Uint8Array;
@@ -4724,10 +4691,24 @@ export interface ChapterRun {
 const reportOf = (handle: RawChapter, slides: boolean): Diagnostic[] =>
   slides ? [...handle.report()] : handle.report().filter((d) => d.code !== "slide-empty");
 
-function finished(handle: RawChapter, files: readonly Diagnostic[] = [], slides = true): ChapterRun {
+function finished(
+  handle: RawChapter,
+  theme: Pick<Theme, "page" | "ruleSet">,
+  files: readonly Diagnostic[] = [],
+  chapter?: ChapterFacts,
+): ChapterRun {
   handle.finish();
+  const pace = handle.pace();
+  const timed =
+    theme.ruleSet.length === 0
+      ? []
+      : timedFindings(
+          theme.ruleSet,
+          handle.timedMoves(),
+          chapter === undefined ? undefined : { ...chapter, pace, timed: handle.timedParagraphs() },
+        );
   return {
-    diagnostics: [...files, ...handle.problems(), ...reportOf(handle, slides)],
+    diagnostics: [...files, ...handle.problems(), ...reportOf(handle, theme.page.slides), ...timed],
     scene: handle.sceneBytes(),
     frames: handle.frames(),
     chapterSeconds: handle.chapterSeconds(),
@@ -4735,7 +4716,7 @@ function finished(handle: RawChapter, files: readonly Diagnostic[] = [], slides 
     embeds: handle.played(),
     moves: [...handle.moveStarts()],
     narration: handle.narration(),
-    pace: handle.pace(),
+    pace,
   };
 }
 
@@ -4762,7 +4743,12 @@ export function drawRows(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, 
   const files = write(handle, chapter, rows, slot, scene, () => {
     playCard(handle, slot, placeIn(chapter.call, slot), heading);
   });
-  return finished(handle, files, theme.page.slides);
+  return finished(
+    handle,
+    theme,
+    files,
+    chapterFacts(handle.text(), slot, () => true),
+  );
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
@@ -4781,7 +4767,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
-  return finished(handle, [], theme.page.slides);
+  return finished(handle, theme);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */
