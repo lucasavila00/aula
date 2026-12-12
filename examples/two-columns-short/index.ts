@@ -1,8 +1,10 @@
 import { AulaVideo, m, say } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import aBankInTwoColumns from "../two-columns/a-bank-in-two-columns.ts";
 
 export default AulaVideo({
+  base: method(),
   id: "two-columns-short",
   music: false,
   title: say`Two Columns Short`,

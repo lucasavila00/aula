@@ -1,8 +1,10 @@
 import { AulaVideo, m, say } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import twoVoices from "./two-voices.ts";
 
 export default AulaVideo({
+  base: method(),
   id: "voice-phonon",
   music: false,
   title: say`Another Voice`,

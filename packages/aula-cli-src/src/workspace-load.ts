@@ -73,9 +73,10 @@ export const METHOD_RULES: readonly string[] = [
 ];
 
 /** Stub for `@beff/aula-method`, with the engine at the URL `aula`: its `paragraph` is a core
- * paragraph with no notes, and each rule is a rule with no hook (`rules` is empty), so the text of
- * a chapter reads and no rule runs. Keeping it external avoids importing the userspace
- * `@beff/aula-method` package from the CLI.
+ * paragraph with no notes, each rule is a rule with no hook (`rules` is empty, and `method()`
+ * gives an empty part, so the core theme gives the values), so the text of a chapter reads and
+ * no rule runs. Keeping it external avoids importing the userspace `@beff/aula-method` package
+ * from the CLI.
  * The stub keeps the method's lead (0.1 s, `LEAD` in `@beff/aula-method`): the clocks computed
  * here (the timeline, the article still frames) must be the clocks of the player and of the
  * article script, which run the real method paragraph — without the lead, every move of a method
@@ -86,6 +87,7 @@ const methodStub = (aula: string): string =>
     `import { paragraph as row } from ${JSON.stringify(aula)};`,
     "export const paragraph = () => () => row({}, { lead: 0.1 });",
     "export const rules = [];",
+    "export const method = () => ({});",
     ...METHOD_RULES.map(
       (name) => `export const ${name} = { id: ${JSON.stringify(name)}, options: {}, create: () => ({}) };`,
     ),

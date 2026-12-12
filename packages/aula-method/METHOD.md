@@ -18,7 +18,7 @@ The docs give the full format: [Chapters](https://github.com/lucasavila00/aula/b
 - **Pronunciation**: write each word as the screen and the code show it. A word that the narrator reads badly goes in the video lexicon (`theme.narration.lexicon`) or in a `pronounce` (Scripts 12).
 - **Imports**: a chapter module imports `m`, `AulaChapter`, `say`, `show` and, when it needs it, `pronounce` from `@beff/aula`, and `paragraph` from `@beff/aula-method`. A project module imports `AulaVideo` from `@beff/aula`, and `theme` and `lexicon` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`. Do not use the core `paragraph()` of `@beff/aula`: it has no notes of the method.
-- **The rules of the method**: `rules` of `@beff/aula-method`, the `ruleSet` of the theme of the video (the theme of the kit gives them). With no rules in the theme, `aula check` reports none of the [check] rules of RULES.md.
+- **The rules of the method**: `method()` of `@beff/aula-method`, the base theme of the method, given as `base: method()` at the series root (or on each video with no series): it gives the style values of the method and its `ruleSet`. With no base, `aula check` warns `theme-no-base`, and with no rules in the theme it reports none of the [check] rules of RULES.md. The agent does not change `method({ rules: { ... } })` to pass a step: only the person, or the project skill, changes the configuration of the rules.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an agent adds functions. When a later fix uses an earlier finding, find the row by its quoted text, not by its old line.
 - **Clock**: the word times. `check`, `timeline` and `preview` time the moves on the narrator's clock, with no audio. `aula web` and `aula export` narrate. The narrator (aula-voice) gives the same times on both.
 
@@ -248,7 +248,7 @@ A project writes its own short skill. It names the skill that it wraps: "follow 
 - **Pipeline**: extra inputs, commands or gates for an asset. The order of the assets does not change.
 - **Gates**: the text gate (after the check of the script and the storyboard) and the watch gate. With no gate, the work continues.
 
-The project's kit can add checks in code: the `ruleSet` of its theme lists `rules` of `@beff/aula-method` with its own rules, written on the same API, or leaves out a rule of the method, or gives one other numbers (`{ ...slowMove, options: { factor: 4 } }`). Refer to [Editorial rules](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#editorial-rules).
+The project's kit can add checks in code: its theme gives its own rules in `ruleSet`, which adds up over the rules of the base theme (`base: method()` of `@beff/aula-method` at the series root), written on the same API. To leave out a rule of the method, or give one other numbers, the person (or the project skill) configures the base: `method({ rules: { "music-same-bed": "off", "slow-move": ["warn", { factor: 4 }] } })`. The agent does not change that configuration to pass a step. Refer to [Editorial rules](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#editorial-rules).
 
 ## Set up a repository
 
@@ -264,7 +264,7 @@ A repository has these files:
 | `tsconfig.json` | The TypeScript settings. Relative imports end in `.ts`. |
 | The kit | A package that exports `theme` (type `m.ThemePart`: its colours, fonts, card and lexicon), and the parts that two or more videos use. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md). |
 | `<slug>/index.ts` | The video module of the video folder `<slug>/`, with `theme` from the kit. |
-| `index.ts` | In a set of videos (a course): the series. The order of its `videos` is the order of the list. The web app numbers the videos: do not write a number in the `title`. Refer to [The order of the videos](https://github.com/lucasavila00/aula/blob/main/docs/agents/web.md#the-order-of-the-videos). |
+| `index.ts` | In a set of videos (a course): the series, with `base: method()` of `@beff/aula-method` one time for all its videos (each video with no series gives it itself). The order of its `videos` is the order of the list. The web app numbers the videos: do not write a number in the `title`. Refer to [The order of the videos](https://github.com/lucasavila00/aula/blob/main/docs/agents/web.md#the-order-of-the-videos). |
 | `<slug>/<chapter>.ts` | One chapter module for each chapter. |
 | `notes/<video>/` | The sources of the video `<video>`, if the project skill gives no other place. |
 

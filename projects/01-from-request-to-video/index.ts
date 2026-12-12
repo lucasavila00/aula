@@ -1,4 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
+import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import fourAssetsOneChain from "./four-assets-one-chain.ts";
 import oneCheckForEachAsset from "./one-check-for-each-asset.ts";
@@ -7,6 +8,7 @@ import aNewAgentPaysOff from "./a-new-agent-pays-off.ts";
 import twoSkillsAndAWatch from "./two-skills-and-a-watch.ts";
 
 export default AulaVideo({
+  base: method(),
   id: "from-request-to-video",
   music: { seed: "from-request-to-video" },
   title: say`From Request to Video`,
