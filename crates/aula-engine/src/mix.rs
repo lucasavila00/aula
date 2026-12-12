@@ -505,14 +505,18 @@ mod tests {
     use crate::music::{Mix, RATE, Span, SpanKind, Stem, TAIL};
     use crate::resample::Resampler;
 
-    fn chapter(length: u32, first: bool, last: bool, spans: Vec<Span>) -> Chapter {
-        Chapter { sample_rate: RATE, length, first, last, spans }
+    fn chapter(length: u32, index: u32, count: u32, spans: Vec<Span>) -> Chapter {
+        Chapter { sample_rate: RATE, length, index, count, spans }
     }
 
     fn bed() -> Bed {
         let values: Vec<i16> = (0..97).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
-        Bed::new(vec![Stem { samples: values, gain_db: 0.0, duck_db: -10.0 }], RATE, Mix::DEFAULT)
-            .unwrap()
+        Bed::new(
+            vec![Stem { samples: values, gain_db: 0.0, duck_db: -10.0, enter: 0.0 }],
+            RATE,
+            Mix::DEFAULT,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -537,7 +541,7 @@ mod tests {
     fn the_mix_is_the_music_and_the_sounds_at_the_gain() {
         let bed = bed();
         let timeline =
-            chapter(300, false, false, vec![Span { start: 50, end: 150, kind: SpanKind::Speech }]);
+            chapter(300, 1, 3, vec![Span { start: 50, end: 150, kind: SpanKind::Speech }]);
         let music = bed.chapter(&timeline).unwrap();
         let mix = ChapterMix::new(&bed, &timeline, RATE as u32).unwrap();
         let speech: Vec<f32> = (0..100).map(|i| i as f32 / 200.0).collect();
@@ -556,7 +560,7 @@ mod tests {
         // same bits, so the player can change the mix with no click. At another rate too: the
         // mixer resamples each sound into the output samples of its own place.
         let bed = bed();
-        let timeline = chapter(4000, true, false, vec![]);
+        let timeline = chapter(4000, 0, 2, vec![]);
         let one: Vec<f32> = (0..500).map(|i| (i as f32 * 0.37).sin() * 0.1).collect();
         let two: Vec<f32> = (0..800).map(|i| (i as f32 * 0.91).sin() * 0.2).collect();
         for rate in [24_000u32, 48_000, 44_100] {
@@ -582,7 +586,7 @@ mod tests {
     #[test]
     fn a_mix_in_steps_is_the_mix() {
         let bed = bed();
-        let timeline = chapter(4000, true, false, vec![]);
+        let timeline = chapter(4000, 0, 2, vec![]);
         let one: Vec<f32> = (0..500).map(|i| (i as f32 * 0.37).sin() * 0.1).collect();
         let two: Vec<f32> = (0..800).map(|i| (i as f32 * 0.91).sin() * 0.2).collect();
         let first = [Sound { at: 0, samples: &one }];
@@ -616,7 +620,7 @@ mod tests {
         // The player's speed (issues #1151, #1247): the chapter is `1 / speed` as long, and its
         // tail stays TAIL seconds of real time. A speed that is not above 0 is an error.
         let bed = bed();
-        let timeline = chapter(24_000, true, false, vec![]);
+        let timeline = chapter(24_000, 0, 2, vec![]);
         let one: Vec<f32> = (0..5000).map(|i| (i as f32 * 0.07).sin() * 0.3).collect();
         let sounds = [Sound { at: 3000, samples: &one }];
         let tail = (TAIL * RATE) as usize;
@@ -645,7 +649,7 @@ mod tests {
         let g = decibels(GAIN_DB) as f32;
         let bed = bed();
         let spans = vec![Span { start: 6000, end: 16_000, kind: SpanKind::Speech }];
-        let timeline = chapter(40_000, false, false, spans);
+        let timeline = chapter(40_000, 1, 3, spans);
         let speech: Vec<f32> = (0..10_000).map(|i| (i as f32 * 0.21).sin() * 0.2).collect();
         let sounds = [Sound { at: 6000, samples: &speech }];
         let total = 40_000 + (TAIL * RATE) as usize;
@@ -682,7 +686,7 @@ mod tests {
         // The mixer keeps the stretch of its last mix, and stretches again from the first sample
         // that a new sound changes: the same bits as a new mixer. A new speed is a new stretch.
         let bed = bed();
-        let timeline = chapter(48_000, true, false, vec![]);
+        let timeline = chapter(48_000, 0, 2, vec![]);
         let one: Vec<f32> = (0..5000).map(|i| (i as f32 * 0.37).sin() * 0.1).collect();
         let two: Vec<f32> = (0..8000).map(|i| (i as f32 * 0.91).sin() * 0.2).collect();
         let first = [Sound { at: 0, samples: &one }];

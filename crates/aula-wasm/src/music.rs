@@ -53,8 +53,8 @@ fn chapter_of(chapter: MusicChapter) -> Chapter {
     Chapter {
         sample_rate: chapter.sample_rate,
         length: chapter.length,
-        first: chapter.first,
-        last: chapter.last,
+        index: chapter.index,
+        count: chapter.count,
         spans,
     }
 }
@@ -97,7 +97,12 @@ impl GuestMusicBed for MusicBedRes {
         run(|| {
             let stems = stems
                 .into_iter()
-                .map(|s| Stem { samples: s.samples, gain_db: s.gain_db, duck_db: s.duck_db })
+                .map(|s| Stem {
+                    samples: s.samples,
+                    gain_db: s.gain_db,
+                    duck_db: s.duck_db,
+                    enter: s.enter,
+                })
                 .collect();
             let mix = Mix {
                 level: mix.level_db,

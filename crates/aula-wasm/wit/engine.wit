@@ -1035,15 +1035,18 @@ interface music {
 
   /// One stem: one take of one instrument. `samples` is the loop, mono 16-bit, at the rate of
   /// the bed. `gain-db` is its level in the library, and `duck-db` its duck under speech.
-  record music-stem { samples: list<s16>, gain-db: f64, duck-db: f64 }
+  /// `enter` is where the instrument enters in the arc of the chapters: the position of the
+  /// video, from 0 to 1, from which it plays (0 plays in every chapter).
+  record music-stem { samples: list<s16>, gain-db: f64, duck-db: f64, enter: f64 }
   /// What a span of a chapter is: the speech of the title or of a heading (`card`), or the
   /// speech of a paragraph or a clip (`speech`).
   enum music-span-kind { card, speech }
   /// One span of a chapter, in samples from the chapter start: `start` up to `end`.
   record music-span { start: u32, end: u32, kind: music-span-kind }
-  /// The timeline of one chapter: its rate, its samples with the waits, whether it is the
-  /// first or the last chapter of the video, and its spans.
-  record music-chapter { sample-rate: f64, length: u32, first: bool, last: bool, spans: list<music-span> }
+  /// The timeline of one chapter: its rate, its samples with the waits, its place in the video
+  /// (`index` of `count` chapters: 0 is the first, the title card, and `count - 1` the last), and
+  /// its spans.
+  record music-chapter { sample-rate: f64, length: u32, index: u32, count: u32, spans: list<music-span> }
   /// The mix of a bed (#1115): the level of every stem in decibels, the duck of every stem under a
   /// card with no speech near it in decibels, and the times of the duck in seconds: the shortest
   /// pause in which the duck ends (`hold`), the start before the speech (`duck-lead`), the full

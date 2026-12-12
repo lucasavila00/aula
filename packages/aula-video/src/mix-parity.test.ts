@@ -7,7 +7,9 @@
 //   narration, and mixes the whole narration of the chapter with its waits (`withWaits`).
 //
 // The test runs both on examples of this repository, with the music on, a fake narrator and fake
-// stems, and compares the audio of each chapter, bit for bit.
+// stems, and compares the audio of each chapter, bit for bit. The chapters of the examples are
+// chapters of each set of the arc of the instruments (#1381), so the two paths mix the arc the
+// same way.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -113,10 +115,34 @@ function exportedAudio(project: Parameters<typeof localProject>[1]): Float32Arra
   return exportAudio(loadMusicBed(stems), chapters).chapters;
 }
 
-test.each(["examples/two-columns", "examples/embed-clip", "examples/bank-funding-and-solvency"])(
+/** The instruments that play in chapter `index` of `count`, in the order of the library: the arc
+ * of `enterAt`. A video of one chapter plays them all. */
+const setOf = (index: number, count: number): string =>
+  count === 1
+    ? MUSIC_LIBRARY.instruments.map(({ name }) => name).join("+")
+    : MUSIC_LIBRARY.instruments
+        .filter(({ enterAt }) => index >= enterAt * (count - 1))
+        .map(({ name }) => name)
+        .join("+");
+
+const PAD_BASS = "pad+bass";
+const PULSE_PAD_BASS = "pulse+pad+bass";
+const ALL = "pulse+piano+pad+bass";
+
+/** Each example with the sets of the arc that its chapters play. The bank video has six chapters:
+ * the title and chapter 1 are the pad and the bass, chapter 2 adds the pulse, and chapters 3 to 5
+ * are all four instruments. The two others have the title card and one chapter: the pad and the
+ * bass, then all four. */
+const EXAMPLES: [string, string[]][] = [
+  ["examples/two-columns", [PAD_BASS, ALL]],
+  ["examples/embed-clip", [PAD_BASS, ALL]],
+  ["examples/bank-funding-and-solvency", [PAD_BASS, PULSE_PAD_BASS, ALL]],
+];
+
+test.each(EXAMPLES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
-  async (folder) => {
+  async (folder, want) => {
     const loaded = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
     const project = { ...loaded, music: { seed: "parity" } };
     const web = await webAudio(project);
@@ -129,5 +155,7 @@ test.each(["examples/two-columns", "examples/embed-clip", "examples/bank-funding
       const differs = samples.findIndex((x, n) => !Object.is(x, other?.[n]));
       expect(differs, `chapter ${String(i)}`).toBe(-1);
     });
+    // The compared chapters are chapters of each set of the arc.
+    expect([...new Set(exported.map((_, i) => setOf(i, exported.length)))].toSorted()).toEqual(want);
   },
 );
