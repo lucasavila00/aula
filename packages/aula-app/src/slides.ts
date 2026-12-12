@@ -19,6 +19,9 @@ export interface SlidesEnv {
   /** Gives `message` to the slide task (render/protocol.ts): it paints the slide frame and
    * says which frame it painted. */
   paint(message: ToSlide): Promise<{ frame: number }>;
+  /** The next animation frame (`requestAnimationFrame`): its time, in milliseconds. A move
+   * between slides is timed by it (#1350). */
+  frame(): Promise<number>;
 }
 
 /** The slides of the videos of the site. */
@@ -31,6 +34,8 @@ export interface Slides {
   chapter(name: string, chapter: number, revision: number): Promise<ChapterSlidesMeta | null>;
   /** Paints one slide frame on the slides canvas, live. */
   show(message: ToSlide): Promise<{ frame: number }>;
+  /** The next animation frame: its time, in milliseconds (#1350). */
+  frame(): Promise<number>;
   /** The files changed: the kept chapters go, and `revision` grows. */
   forget(): void;
 }
@@ -50,6 +55,7 @@ export function videoSlides(env: SlidesEnv): Slides {
       return found;
     },
     show: (message) => env.paint(message),
+    frame: () => env.frame(),
     forget: () => {
       chapters.clear();
       revision.setState((now) => now + 1);

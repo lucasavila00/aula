@@ -209,7 +209,11 @@ const open = (fake: Fake, full: Element | null = null): Ui => {
     choose: () => undefined,
     seek: () => undefined,
     stills: { revision: createStore(0), still: () => Promise.resolve(null) },
-    slides: videoSlides({ ask: () => Promise.resolve(null), paint: () => Promise.resolve({ frame: -1 }) }),
+    slides: videoSlides({
+      ask: () => Promise.resolve(null),
+      paint: () => Promise.resolve({ frame: -1 }),
+      frame: () => Promise.resolve(0),
+    }),
     settled: () => undefined,
     changed: () => undefined,
   });
@@ -573,7 +577,11 @@ const pageOn = (settings: SettingStore): Page => {
       settled: () => undefined,
       changed: () => undefined,
       stills: { revision: createStore(0), still: () => Promise.resolve(null) },
-      slides: videoSlides({ ask: () => Promise.resolve(null), paint: () => Promise.resolve({ frame: -1 }) }),
+      slides: videoSlides({
+        ask: () => Promise.resolve(null),
+        paint: () => Promise.resolve({ frame: -1 }),
+        frame: () => Promise.resolve(0),
+      }),
       buildTag: { tag: "test-tag", commit: "" },
     }),
   );

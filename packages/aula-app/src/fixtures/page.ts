@@ -127,6 +127,7 @@ export async function openPage(
       return [chapter, { promise, release: resolve }];
     }),
   );
+  let clock = 0;
   const slides = videoSlides({
     ask: async (name, chapter, key) => {
       slid.asked.push(`${name}/${String(chapter)}`);
@@ -146,6 +147,12 @@ export async function openPage(
     paint: (message) => {
       if (message.kind === "show") slid.shown.push(message);
       return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });
+    },
+    // A fake frame clock: each animation frame is one second after the one before, so a move
+    // between slides (8 s, #1350) takes nine frames.
+    frame: () => {
+      clock += 1000;
+      return Promise.resolve(clock);
     },
   });
   const shell = page.shell({
