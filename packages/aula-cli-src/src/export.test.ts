@@ -792,7 +792,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     "x.mp4",
   );
   expect(ok).toBe(false);
-  expect(out.join("\n")).toContain("error[test-missing-glyph]: no glyph for 日本: ok日本");
+  expect(out.join("\n")).toContain("error[test-missing-glyph]: no glyph for 日本: ok 日本");
   expect(out.join("\n")).toContain("export missing-glyph: stopped at check: fix the errors above");
 });
 

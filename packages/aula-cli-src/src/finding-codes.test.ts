@@ -107,7 +107,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
     theme: { ...theme, ruleSet: [missingGlyph] },
     chapters: [chapter],
   });
-  const message = "no glyph for 日本: ok日本";
+  const message = "no glyph for 日本: ok 日本";
   const out: string[] = [];
   expect(await check(capabilities(out), ROOT, project, [], true)).toBe(false);
   expect(out).toHaveLength(1);

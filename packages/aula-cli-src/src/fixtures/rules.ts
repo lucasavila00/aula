@@ -11,7 +11,7 @@ export const missingGlyph: Rule = {
   create: () => ({
     play(stage, report) {
       for (const t of stage.texts)
-        if (t.missingGlyphs.length > 0) report({ message: `no glyph for ${t.missingGlyphs.join("")}: ${t.text}` });
+        if (t.missingGlyphs.length > 0) report({ message: `no glyph for ${t.missingGlyphs.join("")}: ${t.content}` });
     },
   }),
 };

@@ -62,7 +62,7 @@ export const layoutBrief: Rule = {
           if (move === stage.move)
             report(`brief|${String(id)}`, out, `brief: ${quote(text)} leaves in the move that shows it`);
         }
-        for (const t of visible) if (!since.has(t.id)) since.set(t.id, { move: stage.move, text: t.text });
+        for (const t of visible) if (!since.has(t.id)) since.set(t.id, { move: stage.move, text: t.content });
       },
     };
   },
@@ -78,7 +78,7 @@ export const layoutTiny: Rule<{ minFontSize: number }> = {
       play(stage, out) {
         for (const t of shownTexts(stage)) {
           if (t.fontSize < minFontSize)
-            report(`tiny|${t.text}`, out, `tiny text (${t.fontSize.toFixed(0)}): ${quote(t.text)}`);
+            report(`tiny|${t.content}`, out, `tiny text (${t.fontSize.toFixed(0)}): ${quote(t.content)}`);
         }
       },
     };
@@ -97,7 +97,7 @@ export const layoutGlyph: Rule = {
         for (const t of shownTexts(stage)) {
           const missing = t.missingGlyphs.join("");
           if (missing !== "")
-            report(`glyph|${t.text}`, out, `no glyph for ${quote(missing)} (a box is drawn): ${quote(t.text)}`);
+            report(`glyph|${t.content}`, out, `no glyph for ${quote(missing)} (a box is drawn): ${quote(t.content)}`);
         }
       },
     };
@@ -106,7 +106,7 @@ export const layoutGlyph: Rule = {
 
 /** Where an object of the stage breaks the safe area: `"frame"` (content out of the safe area,
  * or chrome out of the frame), `"notice"` (content in the notice band) or `"caption"` (a text in
- * the caption band). The key is its text, or the id of a shape. */
+ * the caption band). The key is its content, or the id of a shape. */
 interface Placement {
   where: "frame" | "notice" | "caption";
   key: string;
@@ -127,12 +127,12 @@ function placements(stage: Stage): Placement[] {
   const out: Placement[] = [];
   for (const o of chrome) {
     if (isText(o) && !within(bx(o.box), frame))
-      out.push({ where: "frame", key: o.text, message: `off-frame: ${quote(o.text)}` });
+      out.push({ where: "frame", key: o.content, message: `off-frame: ${quote(o.content)}` });
   }
   for (const o of objects.filter((each) => !each.chrome)) {
     const b = bx(o.box);
     if (!isText(o) && !overlap(b, frameBox)) continue;
-    const [key, what] = isText(o) ? [o.text, quote(o.text)] : [String(o.id), `a ${o.kind}`];
+    const [key, what] = isText(o) ? [o.content, quote(o.content)] : [String(o.id), `a ${o.kind}`];
     if (stage.noticeBand !== undefined && bottom(b) < stage.noticeBand.high[1] + stage.margin[1]) {
       out.push({ where: "notice", key, message: `in the notice band: ${what}` });
       continue;
@@ -217,9 +217,9 @@ export const layoutArrow: Rule = {
             );
             if (crosses)
               report(
-                `arrow|${t.text}|${start[0].toFixed(2)}|${start[1].toFixed(2)}`,
+                `arrow|${t.content}|${start[0].toFixed(2)}|${start[1].toFixed(2)}`,
                 out,
-                `arrow crosses text: ${quote(t.text)}`,
+                `arrow crosses text: ${quote(t.content)}`,
               );
           }
         }
@@ -238,8 +238,8 @@ export const layoutOverlap: Rule<{ gap: number }> = {
       play(stage, out) {
         for (const [a, b] of stage.textPairs(gap)) {
           if (a.opacity <= SEEN || b.opacity <= SEEN) continue;
-          const [lo, hi] = a.text <= b.text ? [a.text, b.text] : [b.text, a.text];
-          report(`overlap|${lo}|${hi}`, out, `text overlap: ${quote(a.text)} / ${quote(b.text)}`);
+          const [lo, hi] = a.content <= b.content ? [a.content, b.content] : [b.content, a.content];
+          report(`overlap|${lo}|${hi}`, out, `text overlap: ${quote(a.content)} / ${quote(b.content)}`);
         }
       },
     };
@@ -261,7 +261,7 @@ export const layoutShape: Rule = {
             const shape = bx(r.box);
             if (shape.width <= 0 || shape.height <= 0) continue;
             if (lines.some((line) => overlap(line, shape) && !covers(shape, line)))
-              report(`shape|${t.text}|${String(r.id)}`, out, `text overlaps shape: ${quote(t.text)}`);
+              report(`shape|${t.content}|${String(r.id)}`, out, `text overlaps shape: ${quote(t.content)}`);
           }
         }
       },
@@ -281,9 +281,9 @@ export const layoutContrast: Rule<{ minContrast: number }> = {
           const low = t.contrast.find((ratio) => ratio !== undefined && ratio < minContrast);
           if (low !== undefined)
             report(
-              `contrast|${t.text}`,
+              `contrast|${t.content}`,
               out,
-              `low contrast: ${quote(t.text)} has ${low.toFixed(1)}:1 on its background`,
+              `low contrast: ${quote(t.content)} has ${low.toFixed(1)}:1 on its background`,
             );
         }
       },
