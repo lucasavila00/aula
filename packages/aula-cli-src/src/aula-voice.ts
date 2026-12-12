@@ -4,19 +4,13 @@
 
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type Voice } from "@beff/aula-core";
-import { type Either, fault } from "@beff/aula-core/errors";
-import {
-  AULA_VOICE_WEIGHTS,
-  type PinnedFile,
-  type StemFile,
-  type TextCue,
-  type VoiceDownload,
-} from "@beff/aula-narration";
+import { fault } from "@beff/aula-core/errors";
+import { AULA_VOICE_WEIGHTS, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
 import {
   type Narrator,
   type Narrators,
   narrators,
-  voiceFiles,
+  voiceFileChecks,
   CUE_TASK,
   aulaVoiceWeightFile,
   cachedAsset,
@@ -98,14 +92,9 @@ export function pooledNarrators(
   cache: string,
 ): PooledNarrators {
   const given = options(capabilities, fetch, cache);
-  // The files of each voice, checked once: `files` (`projectNarrator`) and each cue wait for the
-  // same check, which reads and hashes the weight file.
-  const got = new Map<Voice, Promise<Either<VoiceDownload, void>>>();
-  const checked = (voice: Voice): Promise<Either<VoiceDownload, void>> => {
-    const kept = got.get(voice) ?? voiceFiles(capabilities, given, voice);
-    got.set(voice, kept);
-    return kept;
-  };
+  // The files of each voice, checked once by file: `files` (`projectNarrator`) and each cue wait
+  // for the same check, shared by every group of this process.
+  const checked = voiceFileChecks(capabilities, given);
   const files = async (voice: Voice): Promise<void> => {
     const result = await checked(voice);
     if (result._tag === "Left") {
