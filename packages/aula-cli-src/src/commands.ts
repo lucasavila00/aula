@@ -253,20 +253,26 @@ function checkProgressLine(index: number, total: number, label: string): string 
   return `checking ${String(index)}/${String(total)} ${label}`;
 }
 
+/** One line when a project of a series check ends (stderr): its number, its id and its time.
+ * A skipped draft ends at once, so it reads `skipped`, not `checked`. */
+function checkDoneLine(index: number, total: number, label: string, skipped: boolean, ms: number): string {
+  const verb = skipped ? "skipped" : "checked";
+  return `${verb} ${String(index)}/${String(total)} ${label}, ${checkElapsed(ms)}`;
+}
+
 /** The short summary after a series check (stderr). */
 function checkSummaryLine(passed: number, failed: number, skipped: number, ms: number): string {
   return `${String(passed)} passed, ${String(failed)} failed, ${String(skipped)} skipped, ${checkElapsed(ms)}`;
 }
 
-/** One project's captured check: its exit sense and the stdout lines to print in the order of the series. */
+/** One project's captured check: its exit sense and the stdout lines to print when it finishes. */
 interface CheckSlot {
   ok: boolean;
   lines: readonly string[];
   skipped: boolean;
 }
 
-/** Runs `check` in this process and captures its stdout lines, to print them in the order of
- * the series. */
+/** Runs `check` in this process and captures its stdout lines, to print them when it finishes. */
 async function checkCaptured(
   capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
   cwd: string,
@@ -276,7 +282,7 @@ async function checkCaptured(
   voice?: Voice,
 ): Promise<CheckSlot> {
   const lines: string[] = [];
-  // Capture stdout for printing in order: a fresh log bag, not the parent's.
+  // Capture stdout for printing at the end: a fresh log bag, not the parent's.
   const nested = Capabilities.extend(
     capabilities,
     Capabilities.create<LogCapability>({
@@ -310,8 +316,10 @@ async function failedCheck(
  * and a short summary on stderr. All the videos run `check` in this process at the same time, and
  * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
  * Each video has its own cue group (`cueGroup`), so in a series a cue that fails fails only its
- * video, and the other videos give their results. A pool that fails stops the check. Results
- * print in the order of the series. */
+ * video, and the other videos give their results. A pool that fails stops the check. Each result
+ * prints as its video finishes (a draft's skip line at once), headed on stderr by its
+ * `checked N/M <id>, <time>` line (or `skipped ...` for a draft), so a finished video is never
+ * hidden behind an earlier one that is still running. */
 export async function checkRoot(
   capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
   cwd: string,
@@ -337,25 +345,25 @@ export async function checkRoot(
   // keeps the same stdout and stderr as before.
   const progress = loaded.length > 1;
   const started = capabilities.clock.now();
-  const slots: (CheckSlot | undefined)[] = Array.from({ length: loaded.length });
-  let nextPrint = 0;
   let passed = 0;
   let failed = 0;
   let skipped = 0;
   let ok = true;
 
-  const flush = (): void => {
-    while (nextPrint < loaded.length) {
-      const slot = slots[nextPrint];
-      if (slot === undefined) break;
-      for (const line of slot.lines) capabilities.log.out(line);
-      if (slot.skipped) skipped += 1;
-      else if (slot.ok) passed += 1;
-      else {
-        failed += 1;
-        ok = false;
-      }
-      nextPrint += 1;
+  // Print a finished project's lines at once, in completion order: its own lines stay together,
+  // and a draft prints its skip line as soon as it resolves instead of waiting for earlier videos.
+  // The tally only counts, so the order of publishing does not change the summary or the result.
+  const publish = (slot: CheckSlot, index: number, label: string, projectStarted: number): void => {
+    if (progress) {
+      const elapsed = capabilities.clock.now() - projectStarted;
+      capabilities.log.err(checkDoneLine(index + 1, loaded.length, label, slot.skipped, elapsed));
+    }
+    for (const line of slot.lines) capabilities.log.out(line);
+    if (slot.skipped) skipped += 1;
+    else if (slot.ok) passed += 1;
+    else {
+      failed += 1;
+      ok = false;
     }
   };
 
@@ -373,12 +381,13 @@ export async function checkRoot(
   // in that order.
   await Promise.all(
     loaded.map(async (entry, index) => {
+      const projectStarted = capabilities.clock.now();
       if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
-      slots[index] =
+      const slot: CheckSlot =
         entry.video.draft && !includeDrafts
           ? { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true }
           : await checkOne(entry.video);
-      flush();
+      publish(slot, index, entry.label, projectStarted);
     }),
   );
 

@@ -1,6 +1,7 @@
 // `aula check` on a folder: its `index.ts` is one video or a series, in the order of `videos`.
 // Drafts are skipped with the shared message unless `--include-drafts`; only-drafts exits 0 (#660).
-// A series prints progress and a short summary on stderr (#677).
+// A series prints progress and a short summary on stderr (#677). Each result prints as its video
+// finishes, with its time on stderr; a draft's skip line prints at once (#1367).
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -86,6 +87,114 @@ function jsonResults(out: string[]): { name: string; errors: number }[] {
     });
 }
 
+/** A gate for a fake narrator: `wait` settles when the test calls `open`. With `fail`, the gated
+ * cue fails once opened. */
+interface Gate {
+  wait: Promise<void>;
+  open: () => void;
+  fail?: boolean;
+}
+
+const unopened = (): void => undefined;
+
+function gate(fail = false): Gate {
+  let open = unopened;
+  const wait = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { wait, open, fail };
+}
+
+interface GatedControls {
+  waitForErr: (prefix: string) => Promise<void>;
+  setNow: (ms: number) => void;
+  open: (index: number) => void;
+  out: string[];
+  err: string[];
+}
+
+/** `checkRoot` on `folder` with a mutable fake clock and one gated narrator per cue group, in
+ * series order: group `i` waits `gates[i]`. `drive` runs while the check is in flight: it waits
+ * for stderr lines (promises, no timers), sets the clock and opens gates, so completion order is
+ * the test's choice, not the scheduler's. */
+async function gatedCheck(
+  folder: string,
+  gates: readonly Gate[],
+  drive: (controls: GatedControls) => Promise<void>,
+): Promise<{ ok: boolean; out: string[]; err: string[] }> {
+  const out: string[] = [];
+  const err: string[] = [];
+  let now = 0;
+  const waiters = new Map<string, () => void>();
+  const waitForErr = (prefix: string): Promise<void> => {
+    if (err.some((line) => line.startsWith(prefix))) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      waiters.set(prefix, resolve);
+    });
+  };
+  const log = {
+    out: (line: string) => void out.push(line),
+    write: (text: string) => void out.push(text),
+    err: (line: string) => {
+      err.push(line);
+      for (const [prefix, resolve] of waiters) {
+        if (line.startsWith(prefix)) {
+          waiters.delete(prefix);
+          resolve();
+        }
+      }
+    },
+  };
+  await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-gated-"));
+  const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    clock: { now: () => now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
+    env: { variables: {}, temp: workFolder.path, parallelism: 4 },
+    fs: testFs,
+    log,
+    spawn: () => {
+      throw new Error("check-series tests do not spawn");
+    },
+  });
+  let groups = 0;
+  const capabilities = Capabilities.extend(
+    base,
+    Capabilities.create<CueGroupCapability>({
+      cueGroup: () => {
+        const current = gates[groups++];
+        const waitGate = current?.wait ?? Promise.resolve();
+        const fail = current?.fail ?? false;
+        return oneNarrator({
+          speak: () => Promise.reject(new Error("check does not speak")),
+          time: async (words) => {
+            await waitGate;
+            if (fail) throw new Error("the cue failed");
+            return { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null };
+          },
+          tryTime: async (_capabilities, words) => {
+            await waitGate;
+            if (fail) throw new Error("the cue failed");
+            return {
+              _tag: "Right" as const,
+              right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+            };
+          },
+        });
+      },
+    }),
+  );
+  const checking = checkRoot(capabilities, ROOT, folder, [], true);
+  await drive({
+    waitForErr,
+    setNow: (ms) => {
+      now = ms;
+    },
+    open: (index) => gates[index]?.open(),
+    out,
+    err,
+  });
+  return { ok: await checking, out, err };
+}
+
 const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
 test("check options: required folder, chapters, --json, --include-drafts; . is the current folder", () => {
@@ -109,13 +218,24 @@ test("multi list: skips drafts with the shared message and checks the rest", asy
   const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true));
   expect(ok).toBe(true);
   expect(out).toContain(draftSkipMessage("wip"));
-  expect(jsonResults(out).map((r) => r.name)).toEqual(["start-here", "next-steps"]);
-  expect(err).toEqual([
+  // Results print in completion order, which for these instant narrators is not promised: both
+  // videos are there, each as its own result.
+  expect(
+    jsonResults(out)
+      .map((r) => r.name)
+      .toSorted(),
+  ).toEqual(["next-steps", "start-here"]);
+  expect(err.filter((line) => line.startsWith("checking "))).toEqual([
     "checking 1/3 start-here",
     "checking 2/3 next-steps",
     "checking 3/3 wip",
-    "2 passed, 0 failed, 1 skipped, 0.0 s",
   ]);
+  expect(err.filter((line) => line.startsWith("checked ")).toSorted()).toEqual([
+    "checked 1/3 start-here, 0.0 s",
+    "checked 2/3 next-steps, 0.0 s",
+  ]);
+  expect(err).toContain("skipped 3/3 wip, 0.0 s");
+  expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 0.0 s");
 });
 
 test("singleton list: skips a draft project folder with the shared message and exits 0", async () => {
@@ -142,17 +262,23 @@ test("a series: the order of videos, not of the folder names; false when any vid
   const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true));
   expect(ok).toBe(false);
   expect(out).toContain(draftSkipMessage("wip"));
-  const results = jsonResults(out);
+  const results = new Map(jsonResults(out).map((r) => [r.name, r.errors]));
   // 02-bad is listed before 01-ok, and 04-unlisted, which the series does not import, is not there.
-  expect(results.map((r) => r.name)).toEqual(["bad", "ok"]);
-  expect(results[0]?.errors).toBeGreaterThan(0);
-  expect(results[1]?.errors).toBe(0);
-  expect(err).toEqual([
+  // Results print in completion order, so the map, not the array order, carries the sense.
+  expect(results.get("bad")).toBeGreaterThan(0);
+  expect(results.get("ok")).toBe(0);
+  expect(results.has("unlisted")).toBe(false);
+  expect(err.filter((line) => line.startsWith("checking "))).toEqual([
     "checking 1/3 bad",
     "checking 2/3 ok",
     "checking 3/3 wip",
-    "1 passed, 1 failed, 1 skipped, 0.0 s",
   ]);
+  expect(err.filter((line) => line.startsWith("checked ")).toSorted()).toEqual([
+    "checked 1/3 bad, 0.0 s",
+    "checked 2/3 ok, 0.0 s",
+  ]);
+  expect(err).toContain("skipped 3/3 wip, 0.0 s");
+  expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 0.0 s");
 });
 
 test("multi list: progress and summary stay on stderr with --json", async () => {
@@ -182,6 +308,73 @@ test("multi list: a total of 119.6 seconds is 2 min 0 s, never 60 seconds", asyn
     () => (calls++ === 0 ? 0 : 119_600),
   );
   expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 2 min 0 s");
+});
+
+test("a series: each result prints as its video finishes, with its time; a draft prints at once", async () => {
+  // SERIES order: start-here (slow), next-steps (fast), wip (draft).
+  const slow = gate();
+  const fast = gate();
+  const { ok, out, err } = await gatedCheck(
+    SERIES,
+    [slow, fast],
+    async ({ waitForErr, setNow, open, out: liveOut, err: liveErr }) => {
+      // The draft resolves while both videos are still gated: its lines print now, not in a late burst.
+      await waitForErr("skipped 3/3 wip");
+      expect(liveOut).toEqual([draftSkipMessage("wip")]);
+      expect(liveErr.filter((line) => line.startsWith("checked "))).toEqual([]);
+      setNow(2000);
+      open(1);
+      await waitForErr("checked 2/3 next-steps");
+      // The fast video's result is out; the slow one's is not hidden behind anything or ahead of it.
+      expect(jsonResults(liveOut).map((r) => r.name)).toEqual(["next-steps"]);
+      setNow(5000);
+      open(0);
+    },
+  );
+  expect(ok).toBe(true);
+  expect(out[0]).toBe(draftSkipMessage("wip"));
+  expect(jsonResults(out).map((r) => r.name)).toEqual(["next-steps", "start-here"]);
+  expect(err.filter((line) => line.startsWith("checking "))).toEqual([
+    "checking 1/3 start-here",
+    "checking 2/3 next-steps",
+    "checking 3/3 wip",
+  ]);
+  expect(err.filter((line) => line.startsWith("checked ") || line.startsWith("skipped "))).toEqual([
+    "skipped 3/3 wip, 0.0 s",
+    "checked 2/3 next-steps, 2.0 s",
+    "checked 1/3 start-here, 5.0 s",
+  ]);
+  expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 5.0 s");
+});
+
+test("a series: a fast failure prints before a slow pass; the result stays false", async () => {
+  const slow = gate();
+  const fast = gate(true);
+  const { ok, out, err } = await gatedCheck(
+    SERIES,
+    [slow, fast],
+    async ({ waitForErr, setNow, open, out: liveOut }) => {
+      await waitForErr("skipped 3/3 wip");
+      setNow(2000);
+      open(1);
+      await waitForErr("checked 2/3 next-steps");
+      // The failed video printed; the slow passing one has printed nothing yet.
+      expect(liveOut.join("\n")).not.toContain("start-here");
+      setNow(5000);
+      open(0);
+    },
+  );
+  expect(ok).toBe(false);
+  expect(out[0]).toBe(draftSkipMessage("wip"));
+  // The slow video's result is the last block, after the failed video's block.
+  expect(out.at(-1)).toContain('"name": "start-here"');
+  expect(out.slice(1, -1).join("\n")).toMatch(/next-steps|the cue failed/);
+  expect(err.filter((line) => line.startsWith("checked ") || line.startsWith("skipped "))).toEqual([
+    "skipped 3/3 wip, 0.0 s",
+    "checked 2/3 next-steps, 2.0 s",
+    "checked 1/3 start-here, 5.0 s",
+  ]);
+  expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 5.0 s");
 });
 
 test("a folder with no index.ts is an error that names it", async () => {

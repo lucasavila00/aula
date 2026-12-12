@@ -2,8 +2,8 @@
 // time, and each cue is one task of the pool.
 // - On a pool that holds each task, every cue of both videos is in the pool before any task
 //   ends, and each task is one cue: so every worker has work until the last cue.
-// - On a real pool of 1 and of 4 workers, two times each, the stdout is the same bytes, and the
-//   same as the one-video checks in the order of the series.
+// - On a real pool of 1 and of 4 workers, two times each, the stdout lines are the same, and the
+//   same as the one-video checks (the order is the completion order, not the series order).
 // - A cue that fails fails only its video: the other video prints its normal result.
 // It reads aula-voice's files from the asset cache and never downloads (fetch-assets.ts puts them
 // there). The real pool runs the model. `pnpm test` runs it with the narration tests.
@@ -197,7 +197,13 @@ test("a series: every cue of every video is in the pool before any task ends", {
   const { ok, out } = await checking;
   expect(ok).toBe(true);
   expect(fake.sent).toHaveLength(all.length);
-  expect(out).toEqual([...first.out, ...second.out, draftSkipMessage("wip")]);
+  // The draft resolved while every cue was held, so its line is first. The two results then
+  // follow in completion order, each block intact.
+  expect(out[0]).toBe(draftSkipMessage("wip"));
+  const rest = out.slice(1).join("\n");
+  const inOrder = [...first.out, ...second.out].join("\n");
+  const swapped = [...second.out, ...first.out].join("\n");
+  expect(rest === inOrder || rest === swapped).toBe(true);
 });
 
 test("a series: a cue that fails fails only its video", { timeout: 60_000 }, async () => {
@@ -210,15 +216,18 @@ test("a series: a cue that fails fails only its video", { timeout: 60_000 }, asy
   );
   const { ok, out, err } = await checkOn(fake.pool, SERIES);
   expect(ok).toBe(false);
-  // The first video prints the error of its cue; the second its normal result.
-  const failed = out.slice(0, out.length - second.out.length - 1);
-  expect(failed.join("\n")).toContain("the cue failed");
-  expect(out.slice(failed.length)).toEqual([...second.out, draftSkipMessage("wip")]);
+  // The draft's line prints at once; the failed video prints the error of its cue and the second
+  // its normal result, in completion order, each block intact.
+  expect(out[0]).toBe(draftSkipMessage("wip"));
+  const rest = out.slice(1).join("\n");
+  expect(rest).toContain("the cue failed");
+  const secondText = second.out.join("\n");
+  expect(rest.startsWith(secondText) || rest.endsWith(secondText)).toBe(true);
   expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 0.0 s");
 });
 
 test(
-  "a series on a real pool of 1 and of 4 workers: the same bytes each time, and the same as each video",
+  "a series on a real pool of 1 and of 4 workers: the same lines each time, and the same as each video",
   { timeout: 300_000 },
   async () => {
     const pool = testPool(4);
@@ -228,11 +237,12 @@ test(
       expect(ok).toBe(true);
       each.push(...out);
     }
-    const expected = each.join("\n");
+    // Completion order varies with the pool, so compare the lines, not their order.
+    const expected = each.toSorted().join("\n");
     for (const size of [1, 4, 1, 4]) {
       const { ok, out } = await checkOn(testPool(size), SERIES, true);
       expect(ok).toBe(true);
-      expect(out.join("\n")).toBe(expected);
+      expect(out.toSorted().join("\n")).toBe(expected);
     }
   },
 );
