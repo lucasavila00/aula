@@ -103,6 +103,9 @@ pub struct TextFact {
     pub object: Object,
     /// Manim's `Text.text` (no whitespace).
     pub text: String,
+    /// The text as written, with its whitespace: a finding quotes this, so the quoted text
+    /// can be found in the source (#1400).
+    pub content: String,
     /// One box for each line of a paragraph (and of `m.Code`); else the one box of the text. A
     /// line with no characters has no box.
     pub lines: Vec<Bounds>,
@@ -395,6 +398,7 @@ impl Chapter {
             .map(|((t, lines), contrast)| TextFact {
                 object: object(t, Bounds::of(t)),
                 text: t.text(),
+                content: t.content(),
                 lines,
                 font_size: t.font_size(),
                 opacity: t.drawn_fill_opacity(),

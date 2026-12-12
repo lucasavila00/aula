@@ -64,7 +64,7 @@ test("a tiny text and a text out of the safe area", () => {
 
 test("a missing glyph is an error; the phonetic letters of the house font are not", () => {
   expect(shown(() => [label("ʃˈɛlf ə→").moveTo([0, 1]), label("ok 日本").moveTo([0, -1])])).toEqual([
-    'error layout-glyph: no glyph for "日本" (a box is drawn): "ok日本"',
+    'error layout-glyph: no glyph for "日本" (a box is drawn): "ok 日本"',
   ]);
 });
 
@@ -92,7 +92,7 @@ const touching = () => {
 
 test("a text that crosses the edge of a box warns; a text inside it, clear of it or touching it does not (#618)", () => {
   const crossing = shown(() => [box(), caption(-0.55)]);
-  expect(crossing).toContain('warning layout-shape: text overlaps shape: "601bins·20Hzapart·0–12kHz"');
+  expect(crossing).toContain('warning layout-shape: text overlaps shape: "601 bins · 20 Hz apart · 0–12 kHz"');
   expect(shown(() => [box(), label("head", 32).moveTo([0, 0.6])]).filter((f) => f.includes("layout-shape"))).toEqual(
     [],
   );
@@ -152,6 +152,27 @@ test("a text that leaves in the move that shows it", () => {
       s.play(m.FadeOut(note));
     }),
   ).toEqual(['warning layout-brief: brief: "cash" leaves in the move that shows it']);
+  // The text is quoted as written, with its spaces (#1400).
+  expect(
+    findings((s) => {
+      const note = label("cash note");
+      s.play(m.FadeIn(note));
+      s.play(m.FadeOut(note));
+    }),
+  ).toEqual(['warning layout-brief: brief: "cash note" leaves in the move that shows it']);
+});
+
+test("a finding quotes a text as written, with its spaces (#1400)", () => {
+  const written = "rows never change; old rows stay";
+  expect(shown(() => [label(written).moveTo([0, -2.5])])).toContain(
+    `warning caption-overlap: in the caption band: "${written}"`,
+  );
+  expect(shown(() => [m.Text(written, { fontSize: 21, color: m.BLACK })])).toContain(
+    `warning layout-contrast: low contrast: "${written}" has 1.0:1 on its background`,
+  );
+  expect(shown(() => [box(), label(written, 16).moveTo([0, -0.55])])).toContain(
+    `warning layout-shape: text overlaps shape: "${written}"`,
+  );
 });
 
 test("two animations of one play that change one object; two members of one group are not one object", () => {
@@ -209,8 +230,8 @@ const low = () => label("too low", 20).moveTo([3, -3.6]);
 
 test("content in the notice band, or nearer to it than the margin, is notice-overlap and not also caption-overlap", () => {
   const notice = { notice: "Confidential — do not share" };
-  expect(shown(() => [low()])).toEqual(['warning caption-overlap: in the caption band: "toolow"']);
-  expect(shown(() => [low()], { picture: notice })).toEqual(['warning notice-overlap: in the notice band: "toolow"']);
+  expect(shown(() => [low()])).toEqual(['warning caption-overlap: in the caption band: "too low"']);
+  expect(shown(() => [low()], { picture: notice })).toEqual(['warning notice-overlap: in the notice band: "too low"']);
   // toEdge and toCorner take the top of the band as the bottom edge: in the caption band, above the notice.
   expect(
     shown(
@@ -223,7 +244,7 @@ test("content in the notice band, or nearer to it than the margin, is notice-ove
       },
     ),
   ).toEqual([
-    'warning caption-overlap: in the caption band: "examplevalues"',
+    'warning caption-overlap: in the caption band: "example values"',
     'warning caption-overlap: in the caption band: "schematic"',
   ]);
 });
