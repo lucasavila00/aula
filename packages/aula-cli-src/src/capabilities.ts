@@ -55,12 +55,15 @@ export interface Pictures {
 }
 
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the second of the
- * chapter of its first frame, and its number of frames. */
+ * chapter of its first frame, its number of frames, and the size and rate to draw it at. */
 export interface Clip {
   scene: string;
   out: string;
   from: number;
   frames: number;
+  width: number;
+  height: number;
+  fps: number;
 }
 
 /** The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG
@@ -70,8 +73,8 @@ export interface RenderLike {
    * `<out>/<folder>/<name>.png` at the frame of each tile, and the contact sheet
    * `<out>/<folder>/<sheet>` that tiles them. Returns the sheet path. */
   pictures(job: Pictures): Promise<string>;
-  /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 60 fps
-   * (`ffmpeg`). */
+  /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at the size and rate
+   * of its job (`ffmpeg`). */
   clip(job: Clip): Promise<void>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;

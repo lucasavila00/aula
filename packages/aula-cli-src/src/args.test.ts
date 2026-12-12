@@ -33,8 +33,12 @@ function expectFails(argv: readonly string[], message: string, hint: string): vo
 const required = (command: keyof typeof COMMANDS): string[] =>
   COMMANDS[command].arguments.filter((argument) => !("kind" in argument)).map((_, i) => `a${String(i)}`);
 
-/** An option with its value, when it takes one (`1`, which is also a port). */
-const withValue = (option: OptionName): string[] => ("value" in OPTIONS[option] ? [option, "1"] : [option]);
+/** An option with its value, when it takes one (`1`, which is also a port, or its first choice). */
+const withValue = (option: OptionName): string[] => {
+  const entry = OPTIONS[option];
+  if (!("value" in entry)) return [option];
+  return [option, "choices" in entry ? (entry.choices[0] ?? "1") : "1"];
+};
 
 const ALL_OPTIONS = [...new Set(commandNames().flatMap((name): readonly OptionName[] => COMMANDS[name].options))];
 
@@ -129,6 +133,25 @@ describe("aula", () => {
       values: new Map<string, number | string>([
         ["--port", 8080],
         ["--host", "0.0.0.0"],
+      ]),
+      flags: new Set(),
+    });
+  });
+
+  test("export --resolution and --fps take only their choices, as numbers", () => {
+    const hint = "run `aula export --help`";
+    expectFails(
+      ["export", "a", "b.mp4", "--resolution", "999"],
+      "--resolution 999 must be one of 720, 1080, 1440, 2160",
+      hint,
+    );
+    expectFails(["export", "a", "b.mp4", "--fps", "24"], "--fps 24 must be one of 30, 60", hint);
+    expectFails(["export", "a", "b.mp4", "--resolution", "x"], "--resolution x is not a number", hint);
+    expect(parseArgs("export", ["a", "b.mp4", "--resolution", "1080", "--fps", "30"])).toEqual({
+      positional: ["a", "b.mp4"],
+      values: new Map<string, number | string>([
+        ["--resolution", 1080],
+        ["--fps", 30],
       ]),
       flags: new Set(),
     });

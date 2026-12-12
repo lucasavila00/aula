@@ -29,11 +29,11 @@ import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
-import { ffmpeg, ffmpegFed } from "./media.ts";
+import { ffmpeg, ffmpegFed, VIDEO, videoFormat } from "./media.ts";
 import { loadVideo } from "./video.ts";
 import { run } from "./process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
-import { run as runCommand } from "./run.ts";
+import { exportFormat, run as runCommand } from "./run.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -96,6 +96,29 @@ test("a missing ffmpeg is one clear error", async () => {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- run() calls spawn as (command, args, options)
   const empty = Capabilities.create<SpawnCapability>({ spawn: noPath as typeof spawn });
   await expect(ffmpeg(empty, ["-version"])).rejects.toThrow("ffmpeg is not on the PATH");
+});
+
+test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (width × 16 / 9)", () => {
+  expect(VIDEO).toEqual({ width: 1280, height: 720, fps: 60 });
+  expect(videoFormat()).toEqual(VIDEO);
+  expect(exportFormat(new Map())).toEqual(VIDEO);
+  expect(exportFormat(new Map([["--resolution", 720]]))).toEqual({ width: 1280, height: 720, fps: 60 });
+  expect(exportFormat(new Map([["--resolution", 1080]]))).toEqual({ width: 1920, height: 1080, fps: 60 });
+  expect(exportFormat(new Map([["--resolution", 1440]]))).toEqual({ width: 2560, height: 1440, fps: 60 });
+  expect(exportFormat(new Map([["--resolution", 2160]]))).toEqual({ width: 3840, height: 2160, fps: 60 });
+  expect(exportFormat(new Map([["--fps", 30]]))).toEqual({ width: 1280, height: 720, fps: 30 });
+  expect(
+    exportFormat(
+      new Map([
+        ["--resolution", 2160],
+        ["--fps", 30],
+      ]),
+    ),
+  ).toEqual({
+    width: 3840,
+    height: 2160,
+    fps: 30,
+  });
 });
 
 test("the narration language maps to its ISO 639-2 code; an unknown language is an error", () => {
@@ -429,6 +452,92 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       expect(Math.abs(cue.end - (inFile[i]?.end ?? -9))).toBeLessThanOrEqual(1);
     });
     expect(inTrack.map((cue) => cue.text).join(" ")).toContain("A square comes in from the left");
+  },
+);
+
+test.skipIf(!media && process.env["CI"] === undefined)(
+  "export --resolution and --fps: the file has the size and the rate asked for, as ffprobe reports them",
+  { timeout: 240_000 },
+  async () => {
+    await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-format-test-"));
+    const temp = tempFolder.path;
+    const out: string[] = [];
+    const capabilities = Capabilities.create<
+      | ClockCapability
+      | EnvCapability
+      | FsCapability
+      | LogCapability
+      | MusicCapability
+      | NarratorCapability
+      | RenderCapability
+      | SpawnCapability
+    >({
+      clock: stillClock,
+      env: { variables: {}, temp, parallelism: 2 },
+      fs: testFs,
+      log: collectingLog(out),
+      spawn,
+      narrator: oneNarrator(narrator),
+      music: () => Promise.reject(new Error("these projects have no music")),
+      render: testRender(),
+    });
+    // The options as `parseArgs` gives them (numbers), and the video stream ffprobe must report:
+    // no option (the default, unchanged), a resolution, the other resolutions at 30 fps.
+    const cases: { values: Map<string, number | string>; width: number; height: number; rate: string }[] = [
+      { values: new Map(), width: 1280, height: 720, rate: "60/1" },
+      { values: new Map([["--resolution", 1080]]), width: 1920, height: 1080, rate: "60/1" },
+      {
+        values: new Map([
+          ["--resolution", 1440],
+          ["--fps", 30],
+        ]),
+        width: 2560,
+        height: 1440,
+        rate: "30/1",
+      },
+      {
+        values: new Map([
+          ["--resolution", 2160],
+          ["--fps", 30],
+        ]),
+        width: 3840,
+        height: 2160,
+        rate: "30/1",
+      },
+    ];
+    for (const each of cases) {
+      const name = `export-${String(each.height)}-${each.rate}.mp4`;
+      const ok = await runCommand(
+        capabilities,
+        temp,
+        "export",
+        project,
+        [path.join("out", name)],
+        new Set(),
+        each.values,
+      );
+      expect(ok).toBe(true);
+      const file = path.join(temp, "out", name);
+      expect(await streams(capabilities, file)).toMatchObject({
+        streams: [
+          {
+            codec_type: "video",
+            codec_name: "h264",
+            width: each.width,
+            height: each.height,
+            r_frame_rate: each.rate,
+            pix_fmt: "yuv420p",
+          },
+          { codec_type: "audio", codec_name: "aac", sample_rate: "48000", channels: 1 },
+          SUBTITLES,
+        ],
+      });
+      // The length line: the video is as long as the narration, within one frame at its rate.
+      const line = out.filter((l) => l.startsWith("video ")).at(-1);
+      const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
+      const fps = Number(each.rate.split("/")[0]);
+      expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / fps);
+    }
   },
 );
 
