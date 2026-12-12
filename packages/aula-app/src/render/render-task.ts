@@ -279,7 +279,8 @@ export async function stills(
 // sends only small messages that name a chapter (`show` with its key and frame), and a
 // `show` whose chapter has not arrived yet waits here for its bytes: the build worker sends
 // the bytes before it tells the page the chapter is ready, but the two messages travel to
-// different workers, so the wait is what orders them.
+// different workers, so the wait is what orders them. A `show` that arrives before any canvas
+// paints nothing instead (`loadSlidePicture`, #1386).
 
 /** The slide canvas and what it shows now. */
 let slideCanvas: OffscreenCanvas | null = null;
@@ -347,13 +348,19 @@ function dropSlidePicture(): void {
 }
 
 /** Loads the picture scene `scene` (of key `key`) for the slide canvas and makes its
- * textures for the canvas's size, as `paintStills` does. */
+ * textures for the canvas's size, as `paintStills` does. With no canvas given yet it loads
+ * nothing and paints nothing, as a `show` whose bytes never came does: a page the viewer
+ * toggled away from while its chapter loaded sent its `show` after its canvas was gone
+ * (#1386), and the mount that replaced it gives its canvas and paints its own `show`. */
 async function loadSlidePicture(key: string, scene: Uint8Array<ArrayBuffer>): Promise<void> {
   const module = await (sampler ??= loadSampler());
   dropSlidePicture();
   const info = sceneInfo(scene);
   const loaded = module.load(scene);
-  if (!slideCanvas) throw new Error("the slide canvas is not given yet");
+  if (!slideCanvas) {
+    loaded.release();
+    return;
+  }
   const fit = fitOf(info.width, info.height, slideCanvas.width, slideCanvas.height);
   const bitmaps: Image[] = [];
   try {

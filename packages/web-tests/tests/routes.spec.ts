@@ -537,6 +537,43 @@ test("stepping into a chapter whose bytes are in the render worker shows no load
   await expect(slides(page).locator(".slides-frame")).not.toHaveAttribute("aria-busy", "true");
 });
 
+test("toggling the views away and back while its chapter is still drawing (#1386): no error screen, and the slide paints on the new page", async ({
+  page,
+}) => {
+  await page.goto("start-here/slides/#c1p1");
+  // The slides page shows while its chapter draws (`aria-busy` on the frame, nothing
+  // settled yet): in that window, toggle away to the video and back to the slides. The
+  // first page unmounts with its paint still in flight; the second mounts fresh, gives its
+  // canvas, and paints. Before the fix the unmounted page's `show` reached the render
+  // worker ahead of the new page's canvas and took the app to the error screen ("the slide
+  // canvas is not given yet", then "PoolFailure: the worker pool is closed" as the crash
+  // stopped the pool).
+  await page.waitForFunction(
+    () =>
+      document.querySelector("section.slides") !== null &&
+      document.querySelector(".slides-frame")?.getAttribute("aria-busy") === "true",
+  );
+  const clickView = async (ending: string): Promise<void> => {
+    await page.evaluate((hrefEnding) => {
+      document.querySelector<HTMLAnchorElement>(`nav[aria-label="Views"] a[href$="${hrefEnding}"]`)?.click();
+    }, ending);
+  };
+  await clickView("start-here/");
+  await expect(page.locator("main")).toHaveAttribute("data-view", "video");
+  await clickView("start-here/slides/");
+  await settled(page, "c0");
+  await expect(page.locator(".crash")).toHaveCount(0);
+  await expect(slides(page).locator("canvas")).toBeVisible();
+  // And once more, settled this time: away to the article and back, the new page gives its
+  // (new) canvas to the same render worker and paints again.
+  await views(page).getByRole("link", { name: "Article" }).click();
+  await expect(page.locator("main")).toHaveAttribute("data-view", "article");
+  await views(page).getByRole("link", { name: "Slides" }).click();
+  await settled(page, "c0");
+  await expect(page.locator(".crash")).toHaveCount(0);
+  await expect(slides(page).locator("canvas")).toBeVisible();
+});
+
 test("walking across a chapter boundary records no main-thread longtask over 50 ms (#1324)", async ({ page }) => {
   // Every longtask of the page, with its start, from before the first script: the walk
   // below is then measured from its own start, not from the load. A browser with no

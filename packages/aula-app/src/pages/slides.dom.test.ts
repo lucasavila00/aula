@@ -545,6 +545,40 @@ test("a fast chapter shows no indicator flash (#1324)", async () => {
   expect(busyText()).toBe("");
 });
 
+test("toggling the view away and back while the chapter is held (#1386): the page that unmounted paints nothing, and the new page paints its slide once", async () => {
+  const page = await loaded("intro/slides/#c0", [0]);
+  open = page;
+  // The first mount is there and its chapter is asked for, but held by the test: nothing
+  // settled, and no canvas was given yet (`giveCanvas` waits for the chapter, slides.tsx).
+  await vi.waitFor(() => {
+    expect(page.slid.asked).toContain("intro/0");
+  });
+  expect(section().getAttribute("data-settled")).toBe("");
+  // Away to the video and back to the slides while the chapter is still held: the first
+  // mount unmounts, a new one mounts, and both wait on the same chapter promise.
+  shown(() => {
+    document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="/site/intro/"]')?.click();
+  });
+  await vi.waitFor(() => {
+    expect(document.querySelector("main")?.dataset["view"]).toBe("video");
+  });
+  shown(() => {
+    document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="/site/intro/slides/"]')?.click();
+  });
+  await vi.waitFor(() => {
+    expect(document.querySelector("main")?.dataset["view"]).toBe("slides");
+    expect(section().getAttribute("data-settled")).toBe("");
+  });
+  open.releaseSlides(0);
+  await settled("c0");
+  // The new mount painted its slide once. The unmounted mount's paint, which awaited the
+  // same chapter, settled stale with it and sent no `show` of its own: in the browser that
+  // `show` reached the render worker before the new mount's canvas and took the app down
+  // with "the slide canvas is not given yet" (#1386).
+  expect(open.slid.shown).toHaveLength(1);
+  expect(open.slid.shown[0]?.frame).toBe(0);
+});
+
 test("a step from chapter 2 to chapter 3 after chapter 2 settled shows no indicator: chapter 3 was asked for ahead (#1324)", async () => {
   const four: LoadedText = {
     titles: ["Intro", "One", "Two", "Three"],
