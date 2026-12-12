@@ -1,5 +1,25 @@
 # @beff/aula-method
 
+## 0.30.0
+
+### Minor Changes
+
+- ccb1c2d: An opt-in base theme of the method (#1402): `AulaVideo` and `AulaSeries` take a `base`, a part of a theme laid over `m.theme` and under the `theme` parts (the nearest `base` applies), and `@beff/aula-method` exports `method(config?)`, the base theme of the method (its style values and its rules, configured ESLint-style with `config.rules`). A part that gives `ruleSet` now adds its rules to the parts before it, nearest part winning per rule id, instead of replacing the whole list. `aula check` warns `theme-no-base` when no base applies to a video (`base: {}` uses only the core). `rules` stays exported for a project that builds its own base theme.
+- bf20979: The style rules of `aula check` move out of the core into `@beff/aula-method` (#1392). The core holds no style rule: it gives read-only facts (the stage after each animation, with measured boxes and a spatial query, the text of each paragraph and chapter, the narrator's clock of each move and paragraph, the videos of the folder) and calls the hooks of the rules of the theme, `theme.ruleSet` (`Rule`, `Hooks` and the fact types are exported from `@beff/aula`). `rules` of `@beff/aula-method` has every rule that was in the engine, with the same codes, messages and hints; a kit gives them in the `ruleSet` of its theme, and adds its own rules on the same API. `paragraph(notes, check)` loses its `check`, and `Check`, `Finding`, `CheckedParagraph`, `CheckedChapter` and `Screen` are removed: a paragraph check is now a rule with a `paragraph` hook. A video whose theme gives no rules gets no style finding. A rule that throws is an error (`rule-threw`).
+
+### Patch Changes
+
+- b62d451: Each package ships its `CHANGELOG.md` in its tarball, so a bump finds the release notes in `node_modules`, and each README has an Upgrading section that points to it (#1401, #1399). The entries of 0.28.0 and 0.29.0 now also state the migration for `caption-overlap` (move each flagged text above y −2, Pictures 12), for `layout-contrast` (use a colour with a contrast of 4.5:1 or more on its background) and for the removal of `--voice` from `check`, `timeline` and `preview` (remove it from each script that passes it to those commands).
+- Updated dependencies [ccb1c2d]
+- Updated dependencies [b62d451]
+- Updated dependencies [63e601c]
+- Updated dependencies [885e078]
+- Updated dependencies [7165121]
+- Updated dependencies [74cc3fa]
+- Updated dependencies [bf20979]
+- Updated dependencies [bf5ac3c]
+  - @beff/aula@0.30.0
+
 ## 0.29.0
 
 ### Patch Changes
