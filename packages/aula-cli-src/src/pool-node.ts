@@ -88,11 +88,13 @@ function isPoolWorker(data: unknown): boolean {
 
 /** The pool of this process: at most `size` worker threads (`poolSize` in the CLI), each one only
  * when the free memory holds it now (`memoryHolds` of the pool). In a worker thread, its `run` throws
- * `task-in-task`. `entry` is the worker entry (a test passes its own). */
+ * `task-in-task`. `entry` is the worker entry (a test passes its own). With `cores` (the count `size`
+ * was sized from), the first worker that starts writes one line to `log.err` with both numbers. */
 export function nodePool(
   capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>,
   size: number,
   entry: URL = POOL_WORKER,
+  cores?: number,
 ): Pool {
   return createPool(
     {
@@ -131,6 +133,7 @@ export function nodePool(
     },
     {
       size: Math.max(1, size),
+      cores,
       recycleAt: MEMORY_CAP,
       inWorker: isPoolWorker(workerData),
       log: (line) => capabilities.log.err(line),

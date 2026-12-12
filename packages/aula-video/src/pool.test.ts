@@ -470,6 +470,25 @@ describe("the size and the growth of a pool", () => {
     expect(poolSize(1, 31 * GB, GB / 2)).toBe(1);
   });
 
+  test("the first worker writes one line with the size and the cores (#1366)", async () => {
+    const fake = fakeTransport();
+    const lines: string[] = [];
+    const cores = 8;
+    const size = poolSize(cores, 2 * GB, GB / 2);
+    const pool = createPool(fake.transport, { ...options, size, cores, log: (line) => lines.push(line) });
+    // No worker started: no line (a command that runs no task prints nothing).
+    expect(lines).toEqual([]);
+    const results = [1, 2, 3].map((n) => pool.run(TASK, n));
+    await settle();
+    while (fake.waiting().length > 0) {
+      for (const request of fake.waiting()) fake.finish(request, Number(request.arg) * 2);
+      await settle();
+    }
+    expect(await Promise.all(results)).toEqual([2, 4, 6]);
+    expect(lines).toEqual([`aula: worker pool: ${String(size)} workers on ${String(cores)} cores`]);
+    await pool.close();
+  });
+
   test("a worker for each task that waits, up to the size (#1171)", () => {
     expect(at(0, 0)).toBe(0);
     expect(at(13, 0)).toBe(8);
