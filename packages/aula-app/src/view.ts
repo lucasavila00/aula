@@ -44,6 +44,26 @@ const DRIFT = 0.25;
 /** The media type of a clip file, from its extension (`contentType` of @beff/aula-video). */
 const mime = (path: string): string => contentType(path) ?? "application/octet-stream";
 
+/** The name of `error` when it carries one: `play()` rejects with a DOMException, whose name says why. */
+const errorName = (error: unknown): string =>
+  error instanceof DOMException || error instanceof Error ? error.name : "";
+
+/** `error` as text: its name and message, or the value itself when it has neither. */
+const errorText = (error: unknown): string => {
+  const message = error instanceof DOMException || error instanceof Error ? error.message : String(error);
+  const name = errorName(error);
+  return name !== "" && name !== "Error" ? `${name}: ${message}` : message;
+};
+
+/** The clip that shows now, and whether its failure has been shown. */
+interface ShownClip {
+  key: string;
+  element: HTMLElement;
+  media: HTMLMediaElement;
+  path: string;
+  failed: boolean;
+}
+
 /** `done/total`, after a space; nothing when the total is not known. */
 const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>
   total > 0 ? ` ${String(done)}/${String(total)}${unit}` : "";
@@ -240,7 +260,10 @@ export class Page implements View {
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
   /** The clip of the `embed` row that shows now. */
-  private clip: { key: string; element: HTMLElement; media: HTMLMediaElement } | null = null;
+  private clip: ShownClip | null = null;
+  /** True while the error that shows is a clip's (`failClip`): the clip files changed (`forgetClips`)
+   * clears it, so a clip that reads again after an edit does not leave its old error standing. */
+  private shownClipError = false;
   /** The blob URL of each clip file that was read. */
   private urls = new Map<string, Promise<string | null>>();
   /** Reads the bytes of a workspace file for the clips (`reads` sets it). */
@@ -528,20 +551,29 @@ export class Page implements View {
     this.bytes = bytes;
   }
 
-  /** The clip files changed: the next clip reads them again. */
+  /** The clip files changed: the next clip reads them again. An error that a clip of the old files
+   * showed goes with them: the next clip of the same path reads the file again, and fails again if
+   * it is still missing or unplayable. */
   forgetClips(): void {
     for (const url of this.urls.values()) void url.then((found) => found && URL.revokeObjectURL(found));
     this.urls.clear();
     this.embed(null);
+    if (this.shownClipError) this.recover();
   }
 
-  /** The blob URL of the clip file `path`, or null when there is no such file. */
+  /** The blob URL of the clip file `path`, or null when there is no such file. A null is not kept:
+   * the cache entry goes when it resolves, so a later clip of the same path reads the file again
+   * (an edit that brings the file goes through `forgetClips`, which clears the cache either way). */
   private url(path: string): Promise<string | null> {
     let found = this.urls.get(path);
     if (!found) {
-      found = this.bytes(path).then((bytes) =>
-        bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null,
-      );
+      found = this.bytes(path).then((bytes) => {
+        if (!bytes) {
+          if (this.urls.get(path) === found) this.urls.delete(path);
+          return null;
+        }
+        return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) }));
+      });
       this.urls.set(path, found);
     }
     return found;
@@ -552,6 +584,17 @@ export class Page implements View {
   notice(text: string | null): void {
     this.noticeBand = text === null ? 0 : NOTICE_BAND_SHARE;
     if (text !== this.side.state.notice) this.publish({ notice: text });
+  }
+
+  /** Shows the failure `reason` of the clip `clip`, once: the error the page shows for a build
+   * failure (`fail`), naming the clip file. Later failures of the same clip — its `error` event and
+   * its rejected `play()` can both report one undecodable file — show nothing again, and `embed`
+   * asks `play()` no more for a clip that has failed. */
+  private failClip(clip: ShownClip, reason: string): void {
+    if (clip.failed) return;
+    clip.failed = true;
+    this.shownClipError = true;
+    this.fail(`The embed clip ${clip.path} could not be played: ${reason}`);
   }
 
   embed(clip: Clip | null): void {
@@ -569,6 +612,23 @@ export class Page implements View {
       media.preload = "auto";
       media.volume = this.level;
       if (media instanceof HTMLVideoElement) media.playsInline = true;
+      const state: ShownClip = { key: clip.key, element, media, path: clip.path, failed: false };
+      // A clip the browser cannot load or decode fails here (a missing file never gets a `src`, so
+      // it fails in the `url` handler below instead). Code 1 (`MEDIA_ERR_ABORTED`) is the fetch
+      // stopped at our own pause, seek, `src` change or removal — the only author of this element
+      // is this page — so it shows nothing; each other code is the clip's defect, shown once.
+      media.addEventListener("error", () => {
+        if (this.clip !== state) return;
+        const failure = media.error;
+        if (failure?.code === 1) return;
+        const reason =
+          failure === null
+            ? "the browser could not load it"
+            : failure.message !== ""
+              ? failure.message
+              : `the browser reported error ${String(failure.code)} while loading it`;
+        this.failClip(state, reason);
+      });
       const pictures: HTMLElement[] = [];
       if (clip.kind === "video") pictures.push(media);
       else if (clip.image !== undefined) {
@@ -596,23 +656,47 @@ export class Page implements View {
       }
       if (clip.kind === "sound") element.append(media);
       this.stage.append(element);
-      this.clip = { key: clip.key, element, media };
-      const key = clip.key;
-      void this.url(clip.path).then((found) => {
-        if (found && this.clip?.key === key) media.src = found;
-      });
+      this.clip = state;
+      // The required clip file: no file at that path is the maker's defect, shown naming the path
+      // (and not kept as a cached null, `url` above), never a silent poster. A rejection of the
+      // read itself shows its reason the same way.
+      // oxlint-disable-next-line aula/no-catch -- a clip whose bytes cannot be read is shown as the clip's error, naming its path
+      void this.url(clip.path).then(
+        (found) => {
+          if (this.clip !== state) return;
+          if (!found) {
+            this.failClip(state, "no file was found at that path");
+            return;
+          }
+          media.src = found;
+        },
+        (error: unknown) => {
+          if (this.clip === state) this.failClip(state, errorText(error));
+        },
+      );
     }
-    const { media } = this.clip;
+    const state = this.clip;
+    const { media } = state;
     if (media.readyState === 0) return;
     // The clip follows the speed of the player (#1151): the browser keeps the pitch of its sound.
     if (media.playbackRate !== clip.speed) media.playbackRate = clip.speed;
     const drift = Math.abs(media.currentTime - clip.offset);
     if (clip.playing) {
       if (media.paused || drift > DRIFT) media.currentTime = clip.offset;
-      // The browser can refuse a play (no click yet) or cut it short (a pause while it loads): the
-      // next frame asks again, so the page does not fail on it.
-      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- the play that a browser refuses or interrupts is asked again on the next animation frame
-      if (media.paused) void media.play().catch(() => undefined);
+      if (media.paused && !state.failed) {
+        // A `play()` interrupted while it loaded rejects with an `AbortError`. The only
+        // interruptions this element can take are this page's own pause, seek, `src` change or
+        // removal: the page is its sole author and it has no controls for a viewer to drive. The
+        // frames ask `play()` again while it is still loading, so one aborted request can reach
+        // several frames' handlers; nothing shows for an `AbortError`, and the next playing frame
+        // asks again. Each other rejection — an undecodable clip, a refused play — is shown once
+        // naming the clip, and `failed` stops the asking.
+        // oxlint-disable-next-line aula/no-catch -- an AbortError is our own interrupted play, asked again next frame; each other rejection is shown once
+        void media.play().then(undefined, (error: unknown) => {
+          if (errorName(error) === "AbortError") return;
+          if (this.clip === state) this.failClip(state, errorText(error));
+        });
+      }
     } else {
       if (!media.paused) media.pause();
       if (drift > 0.04) media.currentTime = clip.offset;
@@ -621,6 +705,7 @@ export class Page implements View {
 
   clear(): void {
     this.clip = null;
+    this.shownClipError = false;
     this.post({ kind: "clear" });
     this.loaded.clear();
     this.mark();
@@ -741,6 +826,7 @@ export class Page implements View {
   }
 
   recover(): void {
+    this.shownClipError = false;
     this.publish({ error: null });
   }
 

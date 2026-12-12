@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import type { Subtitle, Video } from "@beff/aula-video";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { Wait } from "./playback.ts";
-import type { Moment, Transcribed } from "./player.ts";
+import type { Clip, Moment, Transcribed } from "./player.ts";
 import type { Page } from "./view.ts";
 
 // The render of the page from the state of the player (#1049): `Page.render(moment)` at each
@@ -624,6 +624,227 @@ test("clear empties the stage, the chapters and the indicator of the video befor
   expect(page.ticks.children).toHaveLength(0);
   expect(busy()).toBe("");
   expect(query(".error").hidden).toBe(true);
+});
+
+/** Lets the promises of a clip settle (its bytes, then its `play()`): a fixed number of microtask
+ * turns, as the other DOM tests flush. No waiting on a clock: each turn is a real step of those
+ * promises, and the assertions after it read the state they leave. */
+const flushClip = async (): Promise<void> => {
+  for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+};
+
+/** A video clip of `clips/a.mp4` at offset 0, paused, unless `changes` say otherwise. */
+const aClip = (changes: Partial<Clip> = {}): Clip => ({
+  key: "a",
+  kind: "video",
+  path: "clips/a.mp4",
+  background: "#000000",
+  offset: 0,
+  playing: false,
+  speed: 1,
+  ...changes,
+});
+
+/** An error with the `name` a browser gives a rejected `play()`. */
+const namedError = (name: string, message: string): Error => Object.assign(new Error(message), { name });
+
+/** The media element of the clip that shows; a clip with no media element fails the test. */
+const clipMedia = (): HTMLMediaElement => {
+  const media = page.stage.querySelector<HTMLMediaElement>(".embed video");
+  if (!media) throw new Error("the clip has no video element");
+  return media;
+};
+
+/** The held `paused` and `currentTime` of a clip's media element, and its `pause()` count: plain
+ * variables the test's fake `play()` drives, with `readyState` 1 so `embed` asks it to play.
+ * happy-dom loads no media, so its element never leaves `readyState` 0 on its own. */
+const stubMedia = (media: HTMLMediaElement): { paused: boolean; currentTime: number; pauses: number } => {
+  const held = { paused: true, currentTime: 0, pauses: 0 };
+  Object.defineProperty(media, "readyState", { configurable: true, get: () => 1 });
+  Object.defineProperty(media, "paused", { configurable: true, get: () => held.paused });
+  Object.defineProperty(media, "currentTime", {
+    configurable: true,
+    get: () => held.currentTime,
+    set: (value: number) => {
+      held.currentTime = value;
+    },
+  });
+  Object.defineProperty(media, "pause", {
+    configurable: true,
+    value: () => {
+      held.pauses += 1;
+      held.paused = true;
+    },
+  });
+  return held;
+};
+
+/** The error the side column shows, or null. */
+const shownError = (): string | null => page.side.state.error?.message ?? null;
+
+test("a clip whose file is missing shows an error naming its path, never a silent poster; when the files change and the file arrives, the error goes and the clip reads again", async () => {
+  let present = false;
+  page.reads(() => Promise.resolve(present ? new Uint8Array([1]) : null));
+  shown(() => {
+    page.embed(aClip({ path: "clips/missing.mp4" }));
+  });
+  await flushClip();
+  expect(shownError()).toBe("The embed clip clips/missing.mp4 could not be played: no file was found at that path");
+  // The same clip again on the next frame shows nothing new, and the error is the visible one.
+  shown(() => {
+    page.embed(aClip({ path: "clips/missing.mp4" }));
+  });
+  expect(query(".error").hidden).toBe(false);
+  expect(query(".error").textContent).toContain("clips/missing.mp4");
+  // The files change (the app calls `forgetClips` then) and the file has arrived.
+  present = true;
+  shown(() => {
+    page.forgetClips();
+  });
+  expect(shownError()).toBeNull();
+  shown(() => {
+    page.embed(aClip({ path: "clips/missing.mp4" }));
+  });
+  await flushClip();
+  expect(shownError()).toBeNull();
+  expect(clipMedia().src).toContain("blob:");
+});
+
+test("a clip whose play() keeps rejecting surfaces once with its reason, and embed asks play() no more for it", async () => {
+  page.reads(() => Promise.resolve(new Uint8Array([1, 2, 3])));
+  shown(() => {
+    page.embed(aClip({ playing: true }));
+  });
+  const media = clipMedia();
+  const held = stubMedia(media);
+  let plays = 0;
+  Object.defineProperty(media, "play", {
+    configurable: true,
+    value: () => {
+      plays += 1;
+      return Promise.reject(namedError("NotSupportedError", "The format is not supported"));
+    },
+  });
+  await flushClip();
+  shown(() => {
+    page.embed(aClip({ playing: true }));
+  });
+  await flushClip();
+  const message = "The embed clip clips/a.mp4 could not be played: NotSupportedError: The format is not supported";
+  expect(plays).toBe(1);
+  expect(shownError()).toBe(message);
+  // The next frames ask no more, and a media `error` event for the same clip shows nothing again.
+  shown(() => {
+    page.embed(aClip({ playing: true }));
+    media.dispatchEvent(new Event("error"));
+  });
+  await flushClip();
+  shown(() => {
+    page.embed(aClip({ playing: true }));
+  });
+  expect(plays).toBe(1);
+  expect(held.paused).toBe(true);
+  expect(shownError()).toBe(message);
+  expect(query(".error").hidden).toBe(false);
+  expect(query(".error").textContent).toContain("clips/a.mp4");
+});
+
+test("a play() aborted by our own pause or seek shows no error, and the next playing frame asks again", async () => {
+  page.reads(() => Promise.resolve(new Uint8Array([1, 2, 3])));
+  shown(() => {
+    page.embed(aClip({ playing: true }));
+  });
+  const media = clipMedia();
+  const held = stubMedia(media);
+  let plays = 0;
+  const pending: { reject: (error: unknown) => void }[] = [];
+  Object.defineProperty(media, "play", {
+    configurable: true,
+    value: () => {
+      plays += 1;
+      held.paused = false;
+      return new Promise<void>((_resolve, reject) => {
+        pending.push({ reject });
+      });
+    },
+  });
+  await flushClip();
+  // Playing asks once; our pause on the next frame interrupts that pending play.
+  shown(() => {
+    page.embed(aClip({ playing: true }));
+  });
+  expect(plays).toBe(1);
+  shown(() => {
+    page.embed(aClip({ playing: false }));
+  });
+  expect(held.pauses).toBe(1);
+  pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted by a call to pause()"));
+  await flushClip();
+  expect(shownError()).toBeNull();
+  // Playing again asks again; our seek to a later offset interrupts that pending play instead.
+  shown(() => {
+    page.embed(aClip({ playing: true }));
+  });
+  expect(plays).toBe(2);
+  shown(() => {
+    page.embed(aClip({ playing: true, offset: 2 }));
+  });
+  expect(held.currentTime).toBe(2);
+  pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted"));
+  await flushClip();
+  expect(shownError()).toBeNull();
+  expect(query(".error").hidden).toBe(true);
+  // An abort with no pause or seek of ours since that play either: this page is the element's sole
+  // author, so an aborted play is its own interruption however it arrived, and nothing shows.
+  // (As after a rejected play in a browser, the media is paused again.)
+  held.paused = true;
+  shown(() => {
+    page.embed(aClip({ playing: true, offset: 2 }));
+  });
+  expect(plays).toBe(3);
+  pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted"));
+  await flushClip();
+  expect(shownError()).toBeNull();
+  // And the next playing frame asks again (the media is paused again after the rejection).
+  held.paused = true;
+  shown(() => {
+    page.embed(aClip({ playing: true, offset: 2 }));
+  });
+  expect(plays).toBe(4);
+});
+
+test("a media error event surfaces once, naming the clip, and embed asks play() no more for it", async () => {
+  page.reads(() => Promise.resolve(new Uint8Array([1, 2, 3])));
+  shown(() => {
+    page.embed(aClip());
+  });
+  const media = clipMedia();
+  let plays = 0;
+  Object.defineProperty(media, "play", {
+    configurable: true,
+    value: () => {
+      plays += 1;
+      return Promise.resolve();
+    },
+  });
+  await flushClip();
+  expect(shownError()).toBeNull();
+  shown(() => {
+    media.dispatchEvent(new Event("error"));
+  });
+  const message = "The embed clip clips/a.mp4 could not be played: the browser could not load it";
+  expect(shownError()).toBe(message);
+  expect(query(".error").hidden).toBe(false);
+  expect(query(".error").textContent).toContain("clips/a.mp4");
+  // A second error event shows nothing again, and a playing frame asks no play of the failed clip.
+  stubMedia(media);
+  shown(() => {
+    media.dispatchEvent(new Event("error"));
+    page.embed(aClip({ playing: true }));
+  });
+  await flushClip();
+  expect(plays).toBe(0);
+  expect(shownError()).toBe(message);
 });
 
 /** The tab of `name`. */
