@@ -353,6 +353,9 @@ pub struct Layer {
     pub stop: u32,
     /// The chrome (the card and the docked heading): the camera does not move it.
     pub chrome: bool,
+    /// The notice of the video: chrome too, and every frame draws it, also without the chrome
+    /// (#1344).
+    pub notice: bool,
     /// What it draws.
     pub content: Content,
 }
@@ -743,12 +746,12 @@ impl Recording {
         self.pool.give(Look { paths, fill: [0.0; 4], stroke: [0.0; 5], ends: [1, 1], image: None });
     }
 
-    /// The layers of the recording, from bottom to top, each with its chrome flag, the pictures
+    /// The layers of the recording, from bottom to top, each with its chrome and notice flags, the pictures
     /// that they name, and the outlines of the scene. A written layer is borrowed
     /// ([`Recording::flush`]); the layer of a span that is not written is made now (a span that
     /// is open ends at the end of the recording), with its outlines in a copy of the pool. The
     /// pictures are in the order of the layers that name them first.
-    fn layers(&self) -> (Vec<(Cow<'_, Layer>, bool)>, Vec<Picture>, Cow<'_, Outlines>) {
+    fn layers(&self) -> (Vec<(Cow<'_, Layer>, bool, bool)>, Vec<Picture>, Cow<'_, Outlines>) {
         let end = self.end.max(1);
         let mut files: Vec<Rc<ImageFile>> = self.files.clone();
         // The place of each file of `files` in `pictures`.
@@ -768,6 +771,7 @@ impl Recording {
         for s in self.order.iter() {
             let span = &self.spans[s];
             let chrome = self.chrome.contains(&span.leaf);
+            let notice = self.notice.contains(&span.leaf);
             if span.written {
                 let Some(layer) = &span.layer else { continue };
                 let layer = match &layer.content {
@@ -781,7 +785,7 @@ impl Recording {
                     }
                     Content::Shape(_) => Cow::Borrowed(&**layer),
                 };
-                layers.push((layer, chrome));
+                layers.push((layer, chrome, notice));
                 continue;
             }
             let open = self.open.get(&span.leaf) == Some(&s);
@@ -806,8 +810,8 @@ impl Recording {
                     &self.times,
                 )),
             };
-            let layer = Layer { start: start as u32, stop: stop as u32, chrome, content };
-            layers.push((Cow::Owned(layer), chrome));
+            let layer = Layer { start: start as u32, stop: stop as u32, chrome, notice, content };
+            layers.push((Cow::Owned(layer), chrome, notice));
         }
         (layers, pictures, pool)
     }
@@ -869,7 +873,7 @@ impl Recording {
             camera: self.camera_keys(),
             layers: layers
                 .into_iter()
-                .map(|(layer, chrome)| Layer { chrome, ..layer.into_owned() })
+                .map(|(layer, chrome, notice)| Layer { chrome, notice, ..layer.into_owned() })
                 .collect(),
             outlines: (0..pool.len() as u32).map(|k| pool.outline(k)).collect(),
             clocks: self.scene_clocks(),
@@ -898,7 +902,7 @@ impl Recording {
         crate::binary::bytes_of(
             &head,
             &self.camera_keys(),
-            layers.iter().map(|(layer, chrome)| (&**layer, *chrome)),
+            layers.iter().map(|(layer, chrome, notice)| (&**layer, *chrome, *notice)),
             &pools,
             &pictures,
         )

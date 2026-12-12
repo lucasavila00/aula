@@ -203,6 +203,7 @@ mod tests {
                 start: 0,
                 stop: 10,
                 chrome: false,
+                notice: false,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
                     opacity: one(opacity),
@@ -414,6 +415,7 @@ mod tests {
                 start: 0,
                 stop: 100,
                 chrome: false,
+                notice: false,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
                     opacity: vec![key(0.0, 0.0), key(30.0, 1.0)],
@@ -459,6 +461,7 @@ mod tests {
                 start: 0,
                 stop: 100,
                 chrome: false,
+                notice: false,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
                     opacity: one(1.0),

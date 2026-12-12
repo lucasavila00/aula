@@ -366,6 +366,12 @@ impl GuestChapter for ChapterRes {
         Ok(())
     }
 
+    fn notice(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+        let ms: Vec<Mob> = ms.iter().map(of).collect();
+        self.inner("notice")?.set_notice(ms);
+        Ok(())
+    }
+
     fn finish(&self) -> Result<(), Diagnostic> {
         self.row("finish", Chapter::finish)
     }

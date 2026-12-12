@@ -6,7 +6,7 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 30 `u32`: the magic `AULS`, [`FORMAT`], the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words, bytes, segments, clocks, outlines, index words and rate tables, then the offset of each section |
-//! | layers | 6 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`PICTURE`]), the cap and join (`cap + (join << 8)`) or the picture, the first segment and the number of segments |
+//! | layers | 6 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`NOTICE`], [`PICTURE`]), the cap and join (`cap + (join << 8)`) or the picture, the first segment and the number of segments |
 //! | camera | 8 `f64` each: the frame, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 6 `u32` each: the kind ([`PictureKind`]), the width, the height, the offset and the length of the file in the bytes section, and 0 |
 //! | keys | 16 bytes each: the time (`f64`), the word where the value starts, and 1 for a hold |
@@ -71,6 +71,9 @@ pub const TIME: u32 = crate::scene::TIME;
 pub const CHROME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
+/// A layer flag: the notice of the video, which every frame draws (also without the chrome,
+/// #1344). A notice layer has the [`CHROME`] flag too.
+pub const NOTICE: u32 = 16;
 /// A flag of a `raw` segment: it has a fill.
 pub const FILL: u32 = 4;
 /// A flag of a `raw` segment: it has a stroke.
@@ -262,7 +265,7 @@ impl Scene {
         bytes_of(
             &head,
             &self.camera,
-            self.layers.iter().map(|layer| (layer, layer.chrome)),
+            self.layers.iter().map(|layer| (layer, layer.chrome, layer.notice)),
             &pools,
             &self.pictures,
         )
@@ -351,12 +354,12 @@ fn segment(w: &mut Writer, s: &Segment) {
     }
 }
 
-/// The buffer of a scene with `head`, `camera`, the layers (each with its chrome flag), the
-/// `pools` and the `pictures` ([the module](self)).
+/// The buffer of a scene with `head`, `camera`, the layers (each with its chrome and notice
+/// flags), the `pools` and the `pictures` ([the module](self)).
 pub(crate) fn bytes_of<'a>(
     head: &Head,
     camera_keys: &[CameraKey],
-    all: impl Iterator<Item = (&'a Layer, bool)>,
+    all: impl Iterator<Item = (&'a Layer, bool, bool)>,
     pools: &Pools,
     pictures_of: &[Picture],
 ) -> Vec<u8> {
@@ -371,7 +374,7 @@ pub(crate) fn bytes_of<'a>(
     // The layers of each node of the tree over the blocks of frames ([`SceneView::nodes`]).
     let leaves = head.frames.div_ceil(BLOCK).max(1).next_power_of_two() as usize;
     let mut in_node: Vec<Vec<u32>> = vec![Vec::new(); 2 * leaves];
-    for (layer, chrome) in all {
+    for (layer, chrome, notice) in all {
         let first = w.segment_count;
         let (flags, extra) = match &layer.content {
             Content::Shape(s) => {
@@ -391,7 +394,7 @@ pub(crate) fn bytes_of<'a>(
                 (PICTURE, p.picture)
             }
         };
-        let flags = flags | if chrome { CHROME } else { 0 };
+        let flags = flags | if chrome { CHROME } else { 0 } | if notice { NOTICE } else { 0 };
         for x in [layer.start, layer.stop, flags, extra, first, w.segment_count - first] {
             layers.extend(x.to_le_bytes());
         }
@@ -558,7 +561,7 @@ pub struct LayerRef {
     pub start: u32,
     /// The output frame after the last one where it shows.
     pub stop: u32,
-    /// [`CHROME`] and [`PICTURE`].
+    /// [`CHROME`], [`NOTICE`] and [`PICTURE`].
     pub flags: u32,
     /// The cap and the join of a shape (`cap | join << 8`), or the picture of a picture layer.
     pub extra: u32,

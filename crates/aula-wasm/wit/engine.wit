@@ -759,6 +759,10 @@ interface engine {
     /// heading). `fade-all`, `clear` and `mobjects` leave them, and the reading checks
     /// skip them. Each call replaces the list.
     chrome: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// The hook of the notice of the video: the objects become the notice. The host puts
+    /// them in the chrome list too; named apart, every frame draws them, also without the
+    /// chrome (#1344). Each call replaces the list.
+    notice: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
     /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)

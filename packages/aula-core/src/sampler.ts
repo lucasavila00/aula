@@ -240,7 +240,7 @@ export class SceneSampler implements Disposable {
 
   /** Like `frame`, without the chrome (the card and the docked heading): the stills of an
    * article (#1284) are the picture of a paragraph alone, so the web app paints them with
-   * this. The player keeps `frame`. */
+   * this. The player keeps `frame`. The notice of a video with one shows (#1344). */
   frameWithoutChrome(k: number, camera: number): FrameCommands {
     return this.#sample(k, camera, true);
   }
@@ -354,8 +354,8 @@ export const SLOT = {
   MORPH: 8,
 } as const;
 
-/** The flags of a layer (`CHROME`, `PICTURE`) and of a `RAW` segment (`FILL`, `STROKE`). */
-export const LAYER = { CHROME: 1, PICTURE: 2, FILL: 4, STROKE: 8 } as const;
+/** The flags of a layer (`CHROME`, `PICTURE`, `NOTICE`) and of a `RAW` segment (`FILL`, `STROKE`). */
+export const LAYER = { CHROME: 1, PICTURE: 2, FILL: 4, STROKE: 8, NOTICE: 16 } as const;
 
 /** The kinds of the segments of a layer. */
 export const KIND = { HOLD: 0, TRANSFORM: 1, MORPH: 2, RAW: 3, PARTIAL: 4, BORDER_FILL: 5, ALONG: 6 } as const;
