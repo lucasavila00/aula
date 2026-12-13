@@ -45,8 +45,8 @@ Each install and build in CI and in the scripts uses the lock file as it is: `ca
 | `packages/tts-tests` | The tests of the narrator engine (private): `crates/aula-tts` through the `tts` export of the component. Random weights in CI (determinism, faults, golden hashes, parity with a copy of ONNX Runtime's arithmetic), and scripts that compare it with ONNX Runtime Web on the model files. |
 | `packages/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and examples. |
 | `packages/dev-scripts` | The scripts and the repository-wide tests of this repository (private). |
-| `projects` | The real videos (private): each folder with `index.ts` is one video, and `index.ts` is the series of the public website (`aula site projects/`): it lists each video in order. |
-| `examples` | The examples and test fixtures (private): each folder with `index.ts` is one video or one series. `index.ts` lists every example; `series/` and `kit-logo/` are series in it. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
+| `projects` | The real videos (private): each folder with `index.ts` is one video, and `index.ts` is the series of the public website (`aula site projects/`): it lists each video in order. `aula.json` names its entry (`./index.ts`) and its theme (`./theme.ts`, the method). |
+| `examples` | The examples and test fixtures (private): each folder with `index.ts` is one video or one series. `index.ts` lists every example; `series/` and `kit-logo/` are nested series in it, each its own root with its own `aula.json`. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `crates/` | The Rust crates: the engine and its narrator engine, the textures of the pictures (`aula-texture`, which the renderer and the sampler module share), the shared float kernels (`aula-kernels`: the matrix product, the voice layer norm, GELU, and little-endian `f32` loads), the engine component (`aula-wasm`, the WIT package `aula:engine`) and the renderer component (`aula-render`, the WIT package `aula:render`). The engine component imports eSpeak NG (`aula:espeak/espeak`), and the build plugs the eSpeak NG component into it (`packages/aula-core/scripts/engine-build.ts`), so the built engine imports only `host`. `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
 
 ## Packages
@@ -280,8 +280,8 @@ pnpm check:static          # the static checks of CI's lint job (also the pre-pu
 pnpm check                 # pnpm check:static, then pnpm test
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
-pnpm aula check projects/<folder> # one video folder, with its sources
-pnpm aula check projects        # each video that is not a draft (CI also runs aula check examples)
+pnpm aula check projects --video <id> # one video of projects, with its sources
+pnpm aula check projects              # each video that is not a draft (CI also runs aula check examples)
 pnpm test:web              # Playwright, against the videos and examples
 pnpm golden:update         # the golden frames, after a change of a frame on purpose (see below)
 ```

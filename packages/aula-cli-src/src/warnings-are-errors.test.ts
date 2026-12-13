@@ -99,36 +99,34 @@ function jsonOf(out: string[]): {
   };
 }
 
-// One warning and nothing else: a video with no base theme warns `theme-no-base` once (#1402).
-const oneWarning = AulaVideo({ id: "one-warning", title: say`One warning`, music: false, chapters: [] });
-const oneWarningStrict: AulaVideoType = { ...oneWarning, warningsAreErrors: true };
-
+// One warning and nothing else: the warning rule below (`ruleProject`, defined below with the
+// rule it exercises), replaced at #1433 the `theme-no-base` warning it used before.
 test("one warning with warningsAreErrors is an error in the JSON, the count line and the exit code (#1409)", async () => {
-  const json = await runCheck(oneWarningStrict, [], true);
+  const json = await runCheck(ruleProject(true), [], true);
   expect(json.ok).toBe(false);
   const parsed = jsonOf(json.out);
   expect(parsed.errors).toBe(1);
   expect(parsed.warnings).toBe(0);
-  expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "theme-no-base" })]);
+  expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "one-warning-rule" })]);
 
-  const text = await runCheck(oneWarningStrict);
+  const text = await runCheck(ruleProject(true));
   expect(text.ok).toBe(false);
-  expect(text.out.join("\n")).toContain("error[theme-no-base]:");
-  expect(text.out).toContain("one-warning: 1 errors, 0 warnings, 0 open moves");
+  expect(text.out.join("\n")).toContain("error[one-warning-rule]: one warning from a rule");
+  expect(text.out).toContain("rule-warning: 1 errors, 0 warnings, 0 open moves");
 });
 
 test("the same warning without the field stays a warning and passes (#1409)", async () => {
-  const json = await runCheck(oneWarning, [], true);
+  const json = await runCheck(ruleProject(), [], true);
   expect(json.ok).toBe(true);
   const parsed = jsonOf(json.out);
   expect(parsed.errors).toBe(0);
   expect(parsed.warnings).toBe(1);
-  expect(parsed.findings).toEqual([expect.objectContaining({ severity: "warning", code: "theme-no-base" })]);
+  expect(parsed.findings).toEqual([expect.objectContaining({ severity: "warning", code: "one-warning-rule" })]);
 
-  const text = await runCheck(oneWarning);
+  const text = await runCheck(ruleProject());
   expect(text.ok).toBe(true);
-  expect(text.out.join("\n")).toContain("warning[theme-no-base]:");
-  expect(text.out).toContain("one-warning: 0 errors, 1 warnings, 0 open moves");
+  expect(text.out.join("\n")).toContain("warning[one-warning-rule]: one warning from a rule");
+  expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
 });
 
 test("a series with true and a video with false: the video's value wins (#1409)", async () => {
@@ -136,10 +134,7 @@ test("a series with true and a video with false: the video's value wins (#1409)"
     id: "strict-series",
     title: "Strict series",
     warningsAreErrors: true,
-    videos: [
-      AulaVideo({ id: "own-off", title: say`Own off`, music: false, warningsAreErrors: false, chapters: [] }),
-      AulaVideo({ id: "inherits", title: say`Inherits`, music: false, chapters: [] }),
-    ],
+    videos: [warnVideo("own-off", false), warnVideo("inherits")],
   });
   const resolved = new Map(seriesVideos(root).videos.map((each) => [each.video.id, each.video]));
   expect(resolved.get("own-off")?.warningsAreErrors).toBe(false);
@@ -150,14 +145,16 @@ test("a series with true and a video with false: the video's value wins (#1409)"
   const offRun = await runCheck(ownOff, [], true);
   expect(offRun.ok).toBe(true);
   expect(jsonOf(offRun.out).findings).toEqual([
-    expect.objectContaining({ severity: "warning", code: "theme-no-base" }),
+    expect.objectContaining({ severity: "warning", code: "one-warning-rule" }),
   ]);
 
   const inherits = resolved.get("inherits");
   if (inherits === undefined) throw new Error("no inherits video");
   const onRun = await runCheck(inherits, [], true);
   expect(onRun.ok).toBe(false);
-  expect(jsonOf(onRun.out).findings).toEqual([expect.objectContaining({ severity: "error", code: "theme-no-base" })]);
+  expect(jsonOf(onRun.out).findings).toEqual([
+    expect.objectContaining({ severity: "error", code: "one-warning-rule" }),
+  ]);
 });
 
 // A rule of the theme that warns once per chapter, in the order pass.
@@ -169,29 +166,39 @@ const rule: Rule = {
   }),
 };
 
+const warnChapter = AulaChapter({
+  id: "one",
+  heading: say`One`,
+  metaphor: "a square",
+  camera: "off",
+  timeline: () => [
+    paragraph(),
+    say`A square appears.`,
+    show`a square fades in``25%`((s) => {
+      s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+    }),
+  ],
+});
+
 const ruleProject = (warningsAreErrors?: boolean): AulaVideoType =>
   AulaVideo({
-    base: {},
     id: "rule-warning",
     title: say`Rule warning`,
     music: false,
     ...(warningsAreErrors === undefined ? {} : { warningsAreErrors }),
     theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
-    chapters: [
-      AulaChapter({
-        id: "one",
-        heading: say`One`,
-        metaphor: "a square",
-        camera: "off",
-        timeline: () => [
-          paragraph(),
-          say`A square appears.`,
-          show`a square fades in``25%`((s) => {
-            s.play(m.FadeIn(m.Square({ sideLength: 1 })));
-          }),
-        ],
-      }),
-    ],
+    chapters: [warnChapter],
+  });
+
+/** A video with the warning rule and nothing else (for the series resolution test above). */
+const warnVideo = (id: string, warningsAreErrors?: boolean): AulaVideoType =>
+  AulaVideo({
+    id,
+    title: say`Warn`,
+    music: false,
+    ...(warningsAreErrors === undefined ? {} : { warningsAreErrors }),
+    theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
+    chapters: [warnChapter],
   });
 
 test("a warning of a rule of the theme becomes an error under the mode (#1409)", async () => {
@@ -240,8 +247,8 @@ test("notes are not warnings: under the mode they still only note and the check 
 });
 
 test("timeline does not take the mode: the same warning stays a warning there (#1409)", async () => {
-  const run = await runTimeline(oneWarningStrict);
+  const run = await runTimeline(ruleProject(true));
   expect(run.ok).toBe(true);
-  expect(run.text).toContain("warning[theme-no-base]:");
-  expect(run.text).toContain("one-warning: 0 errors, 1 warnings, 0 open moves");
+  expect(run.text).toContain("warning[one-warning-rule]: one warning from a rule");
+  expect(run.text).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
 });

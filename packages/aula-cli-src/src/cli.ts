@@ -103,7 +103,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
 const { host, loadIndex } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
-const { checkOptions, folderArgs, run, siteOptions, webOptions } = await import("./run.ts");
+const { checkOptions, folderArgs, refuseNotRoot, run, siteOptions, webOptions } = await import("./run.ts");
 
 // The worker pool of this process: up to one worker thread for each core, started by need, each
 // one only when the free memory holds it now.
@@ -184,6 +184,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (NARRATES.has(command)) narrator.warm();
   if (command === "web") {
     const options = webOptions(cwd, args);
+    await refuseNotRoot(capabilities, cwd, command, options.root, args);
     const { serve } = await import("./web/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
@@ -210,11 +211,14 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command === "site") {
     const { site } = await import("./site.ts");
     const hosted = Capabilities.create<HostedFilesCapability>({ hostedFiles: hostedFileBytes(base, fetch, cache) });
-    return (await site(Capabilities.extend(capabilities, hosted), siteOptions(cwd, args))) ? 0 : 1;
+    const options = siteOptions(cwd, args);
+    await refuseNotRoot(capabilities, cwd, command, options.folder, args);
+    return (await site(Capabilities.extend(capabilities, hosted), options)) ? 0 : 1;
   }
   if (command === "check") {
     const { checkRoot } = await import("./commands.ts");
     const options = checkOptions(cwd, args);
+    await refuseNotRoot(capabilities, cwd, command, options.root, args);
     return (await checkRoot(
       capabilities,
       cwd,
@@ -238,12 +242,14 @@ async function main(argv: readonly string[]): Promise<number> {
     if (language === "pt-BR") {
       return (await tokens(capabilities, portugueseTokens(), readLines())) ? 0 : 1;
     }
+    if (folder !== undefined) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
     const lexicon =
       folder === undefined ? {} : (await pickVideo(args, command, resolve(cwd, folder), [])).theme.narration.lexicon;
     return (await tokens(capabilities, createTokens(lexicon), readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, args);
+  await refuseNotRoot(capabilities, cwd, command, root, args);
   const only = command === "preview" ? after.slice(1) : command === "timeline" ? after : [];
   const picked = await pickVideo(args, command, root, only);
   return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;

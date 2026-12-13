@@ -1,10 +1,8 @@
 import { AulaVideo, say } from "@beff/aula";
-import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import aDot from "./a-dot.ts";
 
 export default AulaVideo({
-  base: method(),
   id: "short-dot",
   music: false,
   title: say`Short Dot`,

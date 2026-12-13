@@ -15,7 +15,6 @@ const card: m.Card = (s, heading) => {
 };
 
 export default AulaVideo({
-  base: {},
   id: "title-logo",
   music: false,
   title: say`A title logo`,

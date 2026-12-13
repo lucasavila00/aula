@@ -6,7 +6,6 @@ import { theme } from "../errors/theme.ts";
 import { clock } from "../rules.ts";
 
 export default AulaVideo({
-  base: {},
   id: "word-count",
   music: false,
   title: say`Word counts`,

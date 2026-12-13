@@ -1,9 +1,7 @@
 import { AulaVideo, say } from "@beff/aula";
-import { method } from "@beff/aula-method";
 import theLogo from "./the-logo.ts";
 
 export default AulaVideo({
-  base: method(),
   id: "talk",
   music: false,
   title: say`A Kit Logo`,

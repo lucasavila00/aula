@@ -1,7 +1,7 @@
 /** The aula method in code: ``paragraph`mechanism`({ sources })``, the paragraph item of the
- * method, `method(config?)`, the base theme of the method, and `rules`, the rules of the method
- * for `aula check` (RULES.md tags each rule that a program checks with its code). A series root
- * gives `base: method()`; the core never imports this package. */
+ * method, `method(config?)`, the theme of the method, and `rules`, the rules of the method
+ * for `aula check` (RULES.md tags each rule that a program checks with its code). A root gives
+ * it as `export default method()` in its `theme.ts` (#1433); the core never imports this package. */
 import { paragraph as coreParagraph, tagText, type TimelineItem } from "@beff/aula";
 
 export * from "./rules/index.ts";

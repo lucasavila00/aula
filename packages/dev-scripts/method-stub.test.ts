@@ -13,6 +13,6 @@ test("the stub of @beff/aula-method has every rule of the package", async () => 
   const names = Object.keys(method).filter((name) => name !== "paragraph" && name !== "rules" && name !== "method");
   expect(Reflect.get(load, "METHOD_RULES")).toEqual(names.toSorted());
   // `method` is not a rule: the stub gives it as a function that gives an empty part (#1402),
-  // which the loading of a workspace with `base: method()` exercises.
+  // which the loading of a workspace whose theme.ts calls it exercises.
   expect(Object.keys(method)).toContain("method");
 });

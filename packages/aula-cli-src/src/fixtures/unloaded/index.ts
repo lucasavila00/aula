@@ -5,7 +5,6 @@ import broken from "./broken.ts";
 import { theme } from "../errors/theme.ts";
 
 export default AulaVideo({
-  base: {},
   id: "unloaded",
   music: false,
   title: say`Unloaded`,

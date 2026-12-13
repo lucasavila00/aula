@@ -13,10 +13,12 @@
     // A command takes a folder and reads its index.ts: a video, or a series that imports its
     // videos. A video folder runs alone too, and a series can nest a series (series/).
     "projects": {
-      "entry": ["index.ts", "*/index.ts"]
+      // theme.ts: loaded by path, as the theme module its aula.json declares.
+      "entry": ["index.ts", "*/index.ts", "theme.ts"]
     },
     "examples": {
-      "entry": ["index.ts", "*/index.ts", "*/*/index.ts"]
+      // theme.ts: loaded by path, as the theme module an aula.json declares.
+      "entry": ["index.ts", "*/index.ts", "*/*/index.ts", "theme.ts", "*/theme.ts"]
     },
     "packages/dev-scripts": {
       // The root package.json and oxlint.config.ts run these files by their paths.
@@ -32,8 +34,11 @@
       // alone, as a folder of one video.
       "entry": [
         "test/fixture/index.ts",
+        "test/fixture/theme.ts",
         "test/check-video/playlist/index.ts",
+        "test/check-video/playlist/theme.ts",
         "test/check-video/strict-playlist/index.ts",
+        "test/check-video/strict-playlist/theme.ts",
         "test/check-video/intro/index.ts"
       ]
     },
@@ -57,6 +62,10 @@
       "ignoreDependencies": ["@beff/client", "core-js"]
     },
     "packages/aula-bundle": {
+      // The generated Beff validators (generated/, ignored by Git) import it.
+      "ignoreDependencies": ["@beff/client"]
+    },
+    "packages/aula-video": {
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },

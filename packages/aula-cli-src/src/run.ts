@@ -6,7 +6,10 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { AulaVideo, Voice } from "@beff/aula";
-import { voiceArgument, wrongArgument } from "@beff/aula-video";
+import { isAulaVideo } from "@beff/aula-core";
+import { attempt } from "@beff/aula-video/pool";
+import { declaredRoot } from "@beff/aula-video/node";
+import { error, Problems, voiceArgument, wrongArgument } from "@beff/aula-video";
 import type {
   ClockCapability,
   EnvCapability,
@@ -17,14 +20,66 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { argumentAt, type Args } from "./args.ts";
+import { argumentAt, type Args, type CommandName } from "./args.ts";
 import * as commands from "./commands.ts";
+import { loadIndex } from "./video.ts";
 import { videoFormat, type VideoFormat } from "./media.ts";
 
 /** The project folder (absolute, from `cwd`) of a command of one video, and the arguments after
  * it. `parseArgs` (args.ts) checked their number. */
 export function folderArgs(cwd: string, args: Args): { folder: string; rest: string[] } {
   return { folder: path.resolve(cwd, argumentAt(args, 0)), rest: args.positional.slice(1) };
+}
+
+/** The id of the video of `folder` when it gives one (a series, or a folder whose `index.ts`
+ * does not load, gives none): the id a `not-root` suggestion selects with `--video`. */
+async function videoIdOf(
+  capabilities: Capabilities<FsCapability>,
+  cwd: string,
+  folder: string,
+): Promise<string | undefined> {
+  const entry = await attempt(loadIndex(capabilities, cwd, folder, []));
+  return entry._tag === "Right" && isAulaVideo(entry.right) ? entry.right.id : undefined;
+}
+
+/** Refuses a folder that an `aula.json` does not declare as its root (#1427): throws
+ * `not-root`, naming the declared root and the command that selects the given folder's video
+ * there with `--video <id>`. The id is the command line's `--video` when given, else the id of
+ * the video of `folder` when it gives one; the arguments after the folder stay in place (the
+ * output of `preview`, `export` and `site` first), and every option is dropped. With no
+ * `aula.json`, or when `folder` is the declared root, it returns and the command runs on the
+ * folder given. A malformed `aula.json` throws `bad-aula-json` (the core lookup). */
+export async function refuseNotRoot(
+  capabilities: Capabilities<FsCapability>,
+  cwd: string,
+  command: CommandName,
+  folder: string,
+  args: Args,
+): Promise<void> {
+  const declared = await declaredRoot(capabilities, cwd, folder);
+  if (declared === null || declared.folder === path.resolve(folder)) return;
+  const shown = (where: string): string => path.relative(cwd, where) || ".";
+  const given = args.values.get("--video");
+  const id =
+    given !== undefined
+      ? String(given)
+      : command === "web" || command === "site"
+        ? undefined
+        : await videoIdOf(capabilities, cwd, folder);
+  const [first, ...more] = args.positional.slice(1);
+  const afterOutput = command === "preview" || command === "export" || command === "site";
+  const suggestion = [
+    shown(declared.folder),
+    ...(afterOutput && first !== undefined ? [first] : []),
+    ...(id === undefined ? [] : ["--video", id]),
+    ...(afterOutput ? more : args.positional.slice(1)),
+  ];
+  throw new Problems([
+    error(
+      `${shown(folder)} is not the root that ${shown(declared.file)} declares: run aula ${command} ${suggestion.join(" ")}`,
+      { code: "not-root" },
+    ),
+  ]);
 }
 
 /** The voice of the run (`--voice <voice>`), when the command line gives one: `voice-unknown`

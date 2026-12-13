@@ -6,7 +6,6 @@ import items from "./items.ts";
 import { theme } from "../errors/theme.ts";
 
 export default AulaVideo({
-  base: {},
   id: "embed-items",
   music: false,
   title: say`Embed items`,

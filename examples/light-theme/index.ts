@@ -1,10 +1,8 @@
 import { AulaVideo, say } from "@beff/aula";
-import { method } from "@beff/aula-method";
 import inkOnPaper from "./ink-on-paper.ts";
 
 export default AulaVideo({
   id: "light-theme",
-  base: method(),
   music: false,
   title: say`A light theme`,
   theme: {

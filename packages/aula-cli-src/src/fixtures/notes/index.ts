@@ -5,7 +5,6 @@ import decided from "./decided.ts";
 import { theme } from "../errors/theme.ts";
 
 export default AulaVideo({
-  base: {},
   id: "notes",
   music: false,
   title: say`Notes on Vello`,

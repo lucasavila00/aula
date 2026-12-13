@@ -361,16 +361,18 @@ export const notIndexMessage = (file: string): string =>
 export const NOT_INDEX_HINT =
   "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`";
 
-/** Bundles the `index.ts` of `tree` (rooted at `root`), with the modules that it imports, into
- * one canonical `WorkspaceBundle` using the host-provided `bundler`. Used by `aula site`, `aula web`,
- * and (for `.zip` files) the browser. Throws `noIndexMessage` when the tree has no `index.ts`. */
+/** Bundles the module `entry` (a path from the root of `tree`; `index.ts` by default) of
+ * `tree`, with the modules that it imports, into one canonical `WorkspaceBundle` using the
+ * host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
+ * Throws `noIndexMessage` when the tree has no `entry` module. */
 export async function bundleWorkspace(
   bundler: Bundler,
   tree: Tree,
   root: string,
+  entry: string = INDEX,
 ): Promise<Either<Diagnostic[], BundledWorkspace>> {
-  if ((await tree.read(INDEX)) === null) throw new Error(noIndexMessage(root));
-  const bundled = await bundle(bundler, tree, INDEX, PROVIDED_IMPORTS);
+  if ((await tree.read(entry)) === null) throw new Error(noIndexMessage(root));
+  const bundled = await bundle(bundler, tree, entry, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;
   const { code, map, inputs } = bundled.right;
   return {

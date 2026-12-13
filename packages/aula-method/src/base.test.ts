@@ -54,17 +54,15 @@ test("method() gives every field of m.theme but picture.fonts, picture.notice an
   expect(m.mergeTheme(m.theme, part)).toEqual({ ...m.theme, ruleSet: rules });
 });
 
-test("a video with base: method() has the base applied under its theme part", () => {
+test("method() as the theme of a root applies under a video's theme part (#1433)", () => {
   const part = method();
   const video = AulaVideo({
     id: "v",
     title: say`V`,
     music: false,
-    base: part,
-    theme: { picture: { ink: "#000000" } },
+    theme: m.mergeTheme(part, { picture: { ink: "#000000" } }),
     chapters: [],
   });
-  expect(video.base).toBe(part);
   expect(video.theme.ruleSet).toEqual(rules);
   expect(video.theme.picture.ink).toBe("#000000");
   expect(video.theme.picture.background).toBe(m.theme.picture.background);

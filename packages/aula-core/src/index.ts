@@ -20,7 +20,7 @@ export {
   show,
   tagText,
 } from "./engine.ts";
-export { AulaSeries, AulaVideo, isAulaSeries, isAulaVideo, seriesVideos } from "./video.ts";
+export { AulaSeries, AulaVideo, isAulaSeries, isAulaVideo, seriesVideos, withRootTheme } from "./video.ts";
 export type {
   AulaSeriesFields,
   AulaVideoFields,
@@ -74,4 +74,5 @@ export type {
 export { seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
+export { checkThemePart } from "./theme.ts";
 export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";

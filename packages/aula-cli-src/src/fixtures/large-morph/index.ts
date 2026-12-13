@@ -5,7 +5,6 @@ import { theme } from "../errors/theme.ts";
 import lines from "./lines.ts";
 
 export default AulaVideo({
-  base: {},
   id: "large-morph",
   music: false,
   title: say`Large morph`,

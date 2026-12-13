@@ -38,8 +38,9 @@ import {
   type Tree,
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
-import { error, wrongArgument } from "./diagnostics.ts";
+import { error, Problems, wrongArgument } from "./diagnostics.ts";
 import { paragraphText } from "./markdown.ts";
+import { attempt } from "./pool.ts";
 import { slideTextFontSize, slideTextScene } from "./slides.ts";
 import type { Pauses, PlayerTheme, Video } from "./video-types.ts";
 import { viewsOf } from "./views.ts";
@@ -161,6 +162,74 @@ export interface LoadedWorkspace {
   projects: LocalVideo[];
 }
 
+/** The `aula.json` a bundle was built from (#1435, #1433), as the synthetic bundle entry
+ * exports it: the file's display path, the `entry` and `theme` fields as written, and the
+ * display paths of both modules (from the root of the bundle). */
+export interface DeclaredModules {
+  file: string;
+  entryWritten: string;
+  themeWritten: string;
+  entryPath: string;
+  themePath: string;
+}
+
+/** The declared modules of a bundled module's exports (`__aulaJson`), or undefined when the
+ * bundle has none (built without an `aula.json`). */
+export function declaredModulesOf(exports: unknown): DeclaredModules | undefined {
+  const value: unknown = propertyOf(exports, "__aulaJson");
+  if (typeof value !== "object" || value === null) return undefined;
+  const field = (name: string): string | undefined => {
+    const given: unknown = Reflect.get(value, name);
+    return typeof given === "string" ? given : undefined;
+  };
+  const file = field("file");
+  const entryWritten = field("entry");
+  const themeWritten = field("theme");
+  const entryPath = field("entryPath");
+  const themePath = field("themePath");
+  return file === undefined ||
+    entryWritten === undefined ||
+    themeWritten === undefined ||
+    entryPath === undefined ||
+    themePath === undefined
+    ? undefined
+    : { file, entryWritten, themeWritten, entryPath, themePath };
+}
+
+/** True for a validated theme part (the narrowing/classification after `checkThemePart`). */
+function isThemePart(value: unknown): value is Engine.ThemePart {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The theme part of a theme module's default export (#1433), validated as a part of a theme.
+ * Throws `bad-entry`, naming the `aula.json` that declares it (`source.file`, display path),
+ * when the export is not a theme part. `source.module` is where the error points. */
+export async function themePartOf(
+  source: { file: string; written: string; module: string },
+  exported: unknown,
+): Promise<Engine.ThemePart> {
+  const checked = await attempt(
+    Promise.resolve().then(() => {
+      if (exported === undefined) throw new Error("the theme must be an object of groups");
+      Engine.checkThemePart(source.file, exported, new Error("aula.json theme"), "theme");
+    }),
+  );
+  if (checked._tag === "Left") {
+    const prefix = `${source.file}: `;
+    const detail = checked.left.message.startsWith(prefix)
+      ? checked.left.message.slice(prefix.length)
+      : checked.left.message;
+    throw new Problems([
+      error(`${source.file} declares theme "${source.written}": ${detail}`, {
+        code: "bad-entry",
+        location: { file: source.module, line: 1, col: 0 },
+      }),
+    ]);
+  }
+  if (!isThemePart(exported)) throw new Error("themePartOf: validated export is not an object");
+  return exported;
+}
+
 /** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links
  * the canonical external specifiers to `player`, imports the module through `modules`, and runs
  * the projects on the engine. `engineLoaded` is called once the engine WebAssembly is ready. */
@@ -178,19 +247,45 @@ export async function loadBuiltVideos(
   const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, INDEX, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
+  const declared = declaredModulesOf(loaded.right.exports);
   if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported)) {
     return {
       _tag: "Left",
       left: [
-        error(notIndexMessage(INDEX), {
-          code: "not-index",
-          location: { file: INDEX, line: 1, col: 0 },
-          hint: NOT_INDEX_HINT,
-        }),
+        declared === undefined
+          ? error(notIndexMessage(INDEX), {
+              code: "not-index",
+              location: { file: INDEX, line: 1, col: 0 },
+              hint: NOT_INDEX_HINT,
+            })
+          : error(
+              `the default export of ${declared.entryPath} is not an AulaVideo or an AulaSeries, as ${declared.file} declares it as entry`,
+              {
+                code: "not-entry",
+                location: { file: declared.entryPath, line: 1, col: 0 },
+                hint: NOT_INDEX_HINT,
+              },
+            ),
       ],
     };
   }
-  const listed = runUserCode(() => Engine.seriesVideos(exported));
+  // The theme of the root's aula.json, when the bundle was built with one (#1433): laid under
+  // the entry's own theme part, as `loadIndex` does for a folder load.
+  let entry: typeof exported = exported;
+  const themeExport: unknown = propertyOf(loaded.right.exports, "__aulaTheme");
+  if (declared !== undefined && themeExport !== undefined) {
+    const part = await attempt(
+      themePartOf({ file: declared.file, written: declared.themeWritten, module: declared.themePath }, themeExport),
+    );
+    if (part._tag === "Left") {
+      return {
+        _tag: "Left",
+        left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(part.left, INDEX, host)],
+      };
+    }
+    entry = Engine.withRootTheme(exported, part.right);
+  }
+  const listed = runUserCode(() => Engine.seriesVideos(entry));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };
   const tree = listed.right;
   const projects = tree.videos.map((video) => localProject(video.sections, video.video, host));

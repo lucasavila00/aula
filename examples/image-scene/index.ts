@@ -1,11 +1,9 @@
 import { AulaVideo, say } from "@beff/aula";
-import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import aPictureThatZooms from "./a-picture-that-zooms.ts";
 import picturesInAScene from "./pictures-in-a-scene.ts";
 
 export default AulaVideo({
-  base: method(),
   id: "image-scene",
   music: false,
   title: say`Image Scene`,

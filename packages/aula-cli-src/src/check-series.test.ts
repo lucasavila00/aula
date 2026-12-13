@@ -32,8 +32,8 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "examples/series");
 const DRAFT = path.join(SERIES, "03-wip");
 const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-series");
-// The shape of #1426 (in the method package, so its series can give `base: method()`):
-// the series root gives the base; neither video gives one.
+// The shape of #1426 (in the method package, so its series root can give the theme of the
+// method in its theme.ts, #1433): the root gives the theme; neither video gives one.
 const CHECK_VIDEO = path.join(ROOT, "packages/aula-method/test/check-video");
 const PLAYLIST = path.join(CHECK_VIDEO, "playlist");
 const STRICT_PLAYLIST = path.join(CHECK_VIDEO, "strict-playlist");
@@ -242,16 +242,15 @@ test("check options: required folder, chapters, --video, --json, --include-draft
   expect(commandHelp("check").split("\n")[0]).toBe(usageLine("check"));
 });
 
-test("--video <id> <chapter> on a series checks only that video and chapter, with the base of the series root (#1426)", async () => {
+test("--video <id> <chapter> on a series checks only that video and chapter, with the theme of the series root (#1426, #1433)", async () => {
   const { ok, out, err } = await withCaps((capabilities) =>
     checkRoot(capabilities, ROOT, PLAYLIST, ["one"], false, false, "intro"),
   );
   expect(ok).toBe(true);
   const text = out.join("\n");
-  // The rule of `method()` runs: the base came from the series root, not from the video (which
-  // gives none, so a check of its folder alone warns `theme-no-base` and has no such rule).
+  // The rule of `method()` runs: the root theme came from the series root's theme.ts, not from
+  // the video (which gives none, so a check of its folder alone has no such rule).
   expect(text).toContain("warning[paragraph-no-move]: the paragraph has no move");
-  expect(text).not.toContain("theme-no-base");
   // Only the chapter `one` of `intro`: not `two` of intro, and not `outro` at all.
   expect(text).toContain("intro/one.ts");
   expect(text).not.toContain("intro/two.ts");
@@ -307,16 +306,16 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
   ).rejects.toThrow(`aula check: ${path.relative(ROOT, INTRO)}/index.ts has no video outro`);
 });
 
-test("--video naming the one video of a folder works, with only its own base (#1426)", async () => {
+test("--video naming the one video of a folder works, with only its own theme (#1426, #1433)", async () => {
   const { ok, out } = await withCaps((capabilities) =>
     checkRoot(capabilities, ROOT, INTRO, ["one"], false, false, "intro"),
   );
   expect(ok).toBe(true);
   const text = out.join("\n");
-  // The folder of the video alone: no base of its own, so no rule of the method runs.
-  expect(text).toContain("warning[theme-no-base]:");
+  // The folder of the video alone: no root theme of its own, so no rule of the method runs,
+  // and nothing warns for the missing root theme.
   expect(text).not.toContain("paragraph-no-move");
-  expect(out).toContain("intro: 0 errors, 1 warnings, 0 open moves");
+  expect(out).toContain("intro: 0 errors, 0 warnings, 0 open moves");
 });
 
 test("warningsAreErrors of the series applies under --video (#1426)", async () => {

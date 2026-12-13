@@ -20,11 +20,15 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { Capabilities } from "@beff/diy";
+
 import { loadTex } from "../aula-core/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { plainFrames } from "../aula-app/src/crash.ts";
+import { declaredRoot, type FsCapability } from "../aula-video/src/node.ts";
 import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
+import { loadVideo } from "../aula-cli-src/src/video.ts";
 import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
 import { assetCache } from "../aula-narration/src/node.ts";
 
@@ -253,7 +257,17 @@ const project = process.argv[2] || DEFAULT_PROJECT;
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(profiles, { recursive: true });
 
-const check = await aula(["check", project]);
+// The spawned commands run on the root its `aula.json` declares, with `--video` for this
+// video, as `aula` requires (#1427); with no declared root, on the folder given, as before.
+const benchCaps = Capabilities.create<FsCapability>({ fs: effects.fs });
+const projectFolder = path.resolve(root, project);
+const declared = await declaredRoot(benchCaps, root, projectFolder);
+const at =
+  declared === null || declared.folder === projectFolder
+    ? [project]
+    : [declared.folder, "--video", (await loadVideo(benchCaps, root, projectFolder)).id];
+
+const check = await aula(["check", ...at]);
 const built = await sceneBuild(project);
 const chapter = firstChapter(built.script, built.names);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
@@ -262,7 +276,7 @@ for (const [what, target] of [
   ["line", `${chapter.name}:${String(chapter.line)}`],
 ]) {
   const folder = path.join(profiles, `preview-${what ?? ""}`);
-  const run = await aula(["preview", project, path.join(out, `preview-${what ?? ""}`), target ?? ""], folder);
+  const run = await aula(["preview", ...at, path.join(out, `preview-${what ?? ""}`), target ?? ""], folder);
   previews.push({
     target: target ?? "",
     seconds: run.seconds,
