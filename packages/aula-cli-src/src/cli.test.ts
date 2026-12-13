@@ -18,6 +18,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { theme } from "./fixtures/errors/theme.ts";
 import { parseArgs } from "./args.ts";
 import { checkOptions, fileArgument, siteOptions, webOptions } from "./run.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -70,7 +71,7 @@ describe("aula CLI", () => {
 
   test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", () => {
     const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] });
-    const project = AulaVideo({ id: "t", music: false, title: say`T`, theme, chapters: [chapter] });
+    const project = resolvedVideo(AulaVideo({ id: "t", music: false, title: say`T`, theme, chapters: [chapter] }));
     expect(chapterIndexes(project, [])).toBeNull();
     expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
     expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
@@ -237,13 +238,15 @@ describe("aula CLI", () => {
       camera: "off",
       timeline: () => [],
     });
-    const project = AulaVideo({
-      id: "demo-two-columns",
-      music: false,
-      title: say`Démo: Two Columns`,
-      theme,
-      chapters: [chapter],
-    });
+    const project = resolvedVideo(
+      AulaVideo({
+        id: "demo-two-columns",
+        music: false,
+        title: say`Démo: Two Columns`,
+        theme,
+        chapters: [chapter],
+      }),
+    );
     expect(chapterNames(project)).toEqual(["title", "who-absorbs-the-loss"]);
     expect(header(project)).toBe("# Démo: Two Columns\n");
   });

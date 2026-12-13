@@ -18,6 +18,7 @@ import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { voiceOption } from "./run.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli-src/src/fixtures/notes/index.ts";
@@ -51,7 +52,7 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
     readFileSync(path.join(ROOT, FIXTURE), "utf8")
       .split("\n")
       .findIndex((l) => l.includes("AulaVideo({")) + 1;
-  const checked = check(capabilities, ROOT, notes, []);
+  const checked = check(capabilities, ROOT, resolvedVideo(notes), []);
   await expect(checked).rejects.toBeInstanceOf(Problems);
   await expect(checked).rejects.toMatchObject({
     diagnostics: [{ code: "voice-download", location: { file: FIXTURE, line } }],

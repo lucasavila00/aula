@@ -16,7 +16,7 @@ import {
   renderChapter,
   renderScene,
   say,
-  seriesVideos,
+  resolveVideos,
   show,
   type Card,
   type Rule,
@@ -24,11 +24,13 @@ import {
 } from "./index.ts";
 import { LAYER, loadSampler, OP, sceneInfo, sceneLayers, type FrameCommands } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
+import { EN, resolvedVideo } from "./test-inputs.ts";
+import type { ResolvedVideo } from "./video.ts";
 
 const NOTICE = "Confidential — do not share";
 
 /** A video of one chapter whose one move shows `drawn`, with the part `picture` of a theme. */
-function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture"]>): AulaVideo {
+function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture"]>): ResolvedVideo {
   const chapter = AulaChapter({
     id: "notes",
     heading: say`Notes`,
@@ -42,16 +44,18 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
       }),
     ],
   });
-  return AulaVideo({ id: "notes", music: false, title: say`Notes`, theme: { picture }, chapters: [chapter] });
+  return resolvedVideo(
+    AulaVideo({ id: "notes", music: false, title: say`Notes`, theme: { picture }, chapters: [chapter] }),
+  );
 }
 
 /** The codes of the findings of chapter `index` of `project`. */
-const codes = (project: AulaVideo, index = 1): (string | undefined)[] =>
+const codes = (project: ResolvedVideo, index = 1): (string | undefined)[] =>
   checkChapter(project, index).diagnostics.map((d) => d.code);
 
 /** What `read` gives of the stage after each play of chapter `index` of `project`, as a rule of
  * its theme sees it. */
-function stages<T>(project: AulaVideo, index: number, read: (stage: Stage) => T): T[] {
+function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) => T): T[] {
   const seen: T[] = [];
   const probe: Rule = { id: "probe", options: {}, create: () => ({ play: (stage) => seen.push(read(stage)) }) };
   checkChapter({ ...project, theme: { ...project.theme, ruleSet: [probe] } }, index);
@@ -82,7 +86,7 @@ test("a notice is a text, { text } or false; a video takes the notice of its ser
     theme: { picture: { notice: NOTICE } },
     videos: [plain, own, open],
   });
-  expect(seriesVideos(series).videos.map((each) => noticeText(each.video.theme.picture.notice))).toEqual([
+  expect(resolveVideos(series, EN).videos.map((each) => noticeText(each.theme.picture.notice))).toEqual([
     NOTICE,
     "Draft",
     undefined,
@@ -133,7 +137,7 @@ const over: Card = (s) => {
 };
 
 /** The scene of chapter `index` of `project` drawn (0 is the title card). */
-function drawnScene(project: AulaVideo, index: number): Uint8Array {
+function drawnScene(project: ResolvedVideo, index: number): Uint8Array {
   const cues =
     index === 0
       ? (narrationScript(project, [])[0] ?? [])

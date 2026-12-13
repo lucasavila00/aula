@@ -16,6 +16,7 @@ import type { Transcribed } from "./player.ts";
 import type { Slides } from "./slides.ts";
 import type { Stills } from "./stills.ts";
 import type { FocusTarget, UiEvent, UiState } from "./ui/state.ts";
+import type { UiStrings } from "@beff/aula-video";
 
 /** The targets of the focus that are in the side column: React moves the focus there after it
  * shows the new state. */
@@ -94,6 +95,8 @@ export interface Shell {
   player: HTMLElement;
   /** The build tag of the Info dialog, from the build of the page. */
   buildTag: BuildTag;
+  /** The strings of the page in the language of its root (#1459), resolved from its hosts. */
+  strings: UiStrings;
   /** The voice that speaks the video, for the build tag of the Info dialog: null before its
    * first build. */
   playingVoice: Readable<Voice | null>;

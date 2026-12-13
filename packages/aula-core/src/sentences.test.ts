@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 import { checkTitle, AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 /** Diagnostics name this file by its base name. */
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
@@ -16,7 +17,7 @@ const CHUNK_WORDS = 22;
 
 /** The project of one chapter. */
 const project = (chapter: AulaChapter, title = say`Pipes`) =>
-  AulaVideo({ id: "video", music: false, title, chapters: [chapter] });
+  resolvedVideo(AulaVideo({ id: "video", music: false, title, chapters: [chapter] }));
 
 test("each cue has the text of each word for a text voice, and the first word of each sentence", () => {
   const chapter = AulaChapter({
@@ -57,7 +58,7 @@ test("each cue has the text of each word for a text voice, and the first word of
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", () => {
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
-  const sayLine = 69;
+  const sayLine = 70;
   const chapter = AulaChapter({
     id: "long",
     heading: say`Long`,
@@ -99,7 +100,7 @@ test("a number counts as its words", () => {
 test("a title with a sentence over the limit is an error at the line of its say", () => {
   // CHUNK_WORDS + 1 words.
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
-  const titleLine = 101;
-  const long = AulaVideo({ id: "video", music: false, title, chapters: [] });
+  const titleLine = 102;
+  const long = resolvedVideo(AulaVideo({ id: "video", music: false, title, chapters: [] }));
   expect(checkTitle(long, { host }).map((d) => [d.code, d.location?.line])).toEqual([["sentence-too-long", titleLine]]);
 });

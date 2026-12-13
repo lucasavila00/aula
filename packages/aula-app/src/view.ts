@@ -33,6 +33,7 @@ import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import { type Shell, SIDE_START, type SideFocus, type SideState, transcriptBlocks } from "./shell.ts";
+import { fill, plural, uiStrings, type UiStrings } from "@beff/aula-video";
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { find, listen, uiDom } from "./ui/render.ts";
@@ -72,28 +73,37 @@ const count = ({ done, total }: { done: number; total: number }, unit = ""): str
 /** The text of the loading indicator for `wait`: the step that the player waits for, with its
  * progress when the player knows it. The slides page uses it for its own indicator (#1324):
  * the same words, "Drawing chapter <n>…", when it waits for a chapter to draw. */
-export function waitText(wait: Wait): string {
-  if (wait.kind === "build") return "Building the video…";
+export function waitText(wait: Wait, strings: UiStrings = uiStrings("en")): string {
+  const waits = strings.waits;
+  if (wait.kind === "build") return waits.build;
   if (wait.kind === "voice") {
     const share = wait.total > 0 ? Math.floor((100 * wait.received) / wait.total) : 0;
-    return `Loading the voice ${NARRATORS[wait.voice].name}… ${String(share)}%`;
+    return fill(waits.voice, { name: NARRATORS[wait.voice].name, percent: share });
   }
-  if (wait.kind === "start") return `Starting the voice ${NARRATORS[wait.voice].name}…`;
-  if (wait.kind === "music") return `Loading music…${count(wait)}`;
-  if (wait.kind === "speak")
-    return `Making the speech of ${wait.chapter === 0 ? "the title card" : `chapter ${String(wait.chapter)}`}…${count(wait, wait.total === 1 ? " cue" : " cues")}`;
+  if (wait.kind === "start") return fill(waits.voiceStart, { name: NARRATORS[wait.voice].name });
+  if (wait.kind === "music") return fill(waits.music, { count: count(wait) });
+  if (wait.kind === "speak") {
+    const part = count(wait, plural(waits.cue, wait.total, strings.language));
+    return wait.chapter === 0
+      ? fill(waits.speakTitleCard, { count: part })
+      : fill(waits.speakChapter, { chapter: wait.chapter, count: part });
+  }
   if (wait.kind === "draw")
-    return wait.chapter === 0 ? "Drawing the title card…" : `Drawing chapter ${String(wait.chapter)}…`;
-  return `Making the narration…${count(wait, " sentences")}`;
+    return wait.chapter === 0 ? waits.drawTitleCard : fill(waits.drawChapter, { chapter: wait.chapter });
+  return fill(waits.narration, { count: count(wait, waits.sentences) });
 }
 
 /** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
  * part, what the build makes in the part that it makes now, else "Not made yet". */
-export function placeState(moment: Pick<Moment, "ready" | "making">, at: number): string {
-  if (readyEnd(moment.ready, at) > at) return "Ready";
+export function placeState(
+  moment: Pick<Moment, "ready" | "making">,
+  at: number,
+  strings: UiStrings = uiStrings("en"),
+): string {
+  if (readyEnd(moment.ready, at) > at) return strings.place.ready;
   const { making } = moment;
-  if (making && making.start <= at && at < making.end) return waitText(making.wait);
-  return "Not made yet";
+  if (making && making.start <= at && at < making.end) return waitText(making.wait, strings);
+  return strings.place.notMadeYet;
 }
 
 /** True when the caption block `b` is the block `old`: the same times, text and word starts. */
@@ -131,9 +141,10 @@ export function placeLabel(
   moment: Pick<Moment, "ready" | "making">,
   chapters: readonly TimelineChapter[],
   at: number,
+  strings: UiStrings = uiStrings("en"),
 ): string {
   const chapter = chapters[chapterAt(chapters, at)]?.title;
-  return [clock(at), chapter, placeState(moment, at)].filter((word) => word !== undefined).join(" · ");
+  return [clock(at), chapter, placeState(moment, at, strings)].filter((word) => word !== undefined).join(" · ");
 }
 
 /** A part of the video as text, in seconds: "start-end". */
@@ -141,9 +152,9 @@ const span = ({ start, end }: Span): string => `${start.toFixed(3)}-${end.toFixe
 
 /** The text of the seek slider for a screen reader: the position, the length, and how far the
  * ready sound goes from the position. */
-export function seekText(now: number, duration: number, ready: number): string {
-  const state = ready > now ? `ready to ${clock(ready)}` : "not ready";
-  return `${clock(now)} of ${clock(duration)}, ${state}`;
+export function seekText(now: number, duration: number, ready: number, strings: UiStrings = uiStrings("en")): string {
+  const state = ready > now ? fill(strings.place.readyTo, { clock: clock(ready) }) : strings.place.notReady;
+  return fill(strings.place.seek, { now: clock(now), duration: clock(duration), state });
 }
 
 export class Page implements View {
@@ -283,6 +294,9 @@ export class Page implements View {
   onViewerChoice: (name: string) => void = () => undefined;
 
   readonly document: Document;
+  /** The strings of the player in the language of its root (#1459), resolved by the app from
+   * the page's hosts; English for a page made without one (the tests). */
+  readonly strings: UiStrings;
 
   /** Gives `event` to the UI, and shows the caption line of its new state. */
   send(event: UiEvent): void {
@@ -318,6 +332,7 @@ export class Page implements View {
       playingVoice: this.voiceInUse,
       playerFocus: this.playerFocus,
       side: this.side,
+      strings: this.strings,
       ui: this.ui.store,
       send: (event) => {
         this.send(event);
@@ -343,7 +358,8 @@ export class Page implements View {
     if (this.voiceInUse.state !== voice) this.voiceInUse.setState(() => voice);
   }
 
-  constructor(document: Document, outside: Outside, renderer?: () => RenderLike) {
+  constructor(document: Document, outside: Outside, renderer?: () => RenderLike, strings: UiStrings = uiStrings("en")) {
+    this.strings = strings;
     this.document = document;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
@@ -395,7 +411,7 @@ export class Page implements View {
         this.playerFocus.setState(() => ({ target, id }));
       },
     });
-    this.ui = createUi(dom, edge, startState());
+    this.ui = createUi(dom, edge, startState(), this.strings);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({
@@ -595,7 +611,7 @@ export class Page implements View {
     if (clip.failed) return;
     clip.failed = true;
     this.shownClipError = true;
-    this.fail(`The embed clip ${clip.path} could not be played: ${reason}`);
+    this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }));
   }
 
   embed(clip: Clip | null): void {
@@ -624,10 +640,10 @@ export class Page implements View {
         if (failure?.code === 1) return;
         const reason =
           failure === null
-            ? "the browser could not load it"
+            ? this.strings.clip.loadFailed
             : failure.message !== ""
               ? failure.message
-              : `the browser reported error ${String(failure.code)} while loading it`;
+              : fill(this.strings.clip.browserError, { code: failure.code });
         this.failClip(state, reason);
       });
       const pictures: HTMLElement[] = [];
@@ -885,7 +901,7 @@ export class Page implements View {
     const chapter = (wait ? ("chapter" in wait ? wait.chapter : moment?.chapter) : null) ?? null;
     if (chapter !== this.side.state.busy) this.publish({ busy: chapter });
     const error = moment?.error ?? null;
-    this.writes.text(this.busy, error ?? (wait ? waitText(wait) : ""));
+    this.writes.text(this.busy, error ?? (wait ? waitText(wait, this.strings) : ""));
     this.writes.attribute(this.busy, "data-wait", error === null ? (wait?.kind ?? null) : "failed");
     this.writes.hidden(this.voiceCancel, error !== null || (wait?.kind !== "voice" && wait?.kind !== "start"));
     // The center buttons hide while the indicator shows (app.css).
@@ -906,7 +922,7 @@ export class Page implements View {
     if (!dragging && (time !== this.last.time || jump || playback !== this.last.playback || playback !== "playing"))
       this.writes.value(this.seekBar, String(now));
     this.last = { now, playback, time };
-    this.writes.attribute(this.seekBar, "aria-valuetext", seekText(now, duration, moment.readyEnd));
+    this.writes.attribute(this.seekBar, "aria-valuetext", seekText(now, duration, moment.readyEnd, this.strings));
     if (!dragging && !this.touching) this.paintBar(duration > 0 ? now / duration : 0);
     this.moment = moment;
     this.paintReady(moment);
@@ -914,7 +930,8 @@ export class Page implements View {
     this.writes.text(this.time, time);
     this.writes.attribute(this.main, "data-playback", playback);
     // The name of the play button says what a press does, as its icon shows.
-    const press = playback === "playing" || playback === "starting" ? "Pause" : "Play";
+    const press =
+      playback === "playing" || playback === "starting" ? this.strings.controls.pause : this.strings.controls.play;
     this.writes.attribute(this.playButton, "aria-label", press);
     this.writes.attribute(this.centerPlay, "aria-label", press);
     // The controls can hide while the video plays: the UI state changes only when that changes.
@@ -987,7 +1004,7 @@ export class Page implements View {
       this.writes.hidden(this.tip, true);
       return;
     }
-    const text = placeLabel(moment, this.timeline, at * moment.duration);
+    const text = placeLabel(moment, this.timeline, at * moment.duration, this.strings);
     this.writes.text(this.tip, text);
     this.writes.hidden(this.tip, false);
     if (this.tipWidth.text !== text) this.tipWidth = { text, width: this.tip.offsetWidth };
@@ -1008,6 +1025,7 @@ export class Page implements View {
     const next = nextOf(
       this.listed,
       this.listed.findIndex((video) => video.id === this.selected),
+      (position, title) => fill(this.strings.next.label, { position, title }),
     );
     if (next === null) {
       this.nextButton.removeAttribute("data-id");

@@ -33,6 +33,7 @@ import { nodePool } from "../../pool-node.ts";
 import { createRender } from "../../render.ts";
 import project from "./index.ts";
 import { oneNarrator } from "@beff/aula-narration";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 await loadEngine();
 await initG2p();
@@ -77,7 +78,7 @@ const capabilities = Capabilities.extend(
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),
 );
-const ok = await preview(capabilities, ROOT, project, `${work}/out`, ["lines-into-a-wave"]);
+const ok = await preview(capabilities, ROOT, resolvedVideo(project), `${work}/out`, ["lines-into-a-wave"]);
 /** The peak memory of this program, in bytes. */
 function peak(): number {
   if (process.platform !== "linux") return process.resourceUsage().maxRSS * 1024;

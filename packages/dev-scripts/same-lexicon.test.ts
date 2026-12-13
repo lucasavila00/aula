@@ -25,6 +25,7 @@ import { wordNotes } from "../aula-video/src/notes.ts";
 import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
 import { host, loadVideo } from "../aula-cli-src/src/video.ts";
+import { recommendedVoice } from "@beff/aula-core";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const EXAMPLE = "examples/video-lexicon";
@@ -78,7 +79,7 @@ async function browser(): Promise<ScriptCue[][]> {
     "@beff/aula": source("packages/aula/src/index.ts"),
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
-  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player);
+  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
   if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
