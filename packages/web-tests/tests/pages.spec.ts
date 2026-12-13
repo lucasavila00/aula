@@ -459,6 +459,9 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   await expect(main).toHaveAttribute("data-playback", "playing");
 });
 
+/** Whether a request of the page, a worker's included, asks for a stem of a music bed. */
+const isStem = (url: URL): boolean => url.pathname.endsWith(".wav");
+
 test("a click on another video starts its sound without waiting for the rest of its build, and its stems load at the same time", async () => {
   const main = page.locator("main");
   await videosTab(page);
@@ -499,7 +502,6 @@ test("a click on another video starts its sound without waiting for the rest of 
   const askedStems: string[] = [];
   const allAsked = holding();
   const stemsHeld = holding();
-  const isStem = (url: URL): boolean => url.pathname.endsWith(".wav");
   const holdStem = async (route: Route): Promise<void> => {
     askedStems.push(route.request().url());
     if (askedStems.length === MUSIC_LIBRARY.instruments.length) allAsked.release();
