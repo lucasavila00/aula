@@ -645,6 +645,17 @@ pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic
     })
 }
 
+/// The phonemes of the word `word` alone, with the phonemizer of the language now: the reading
+/// an unknown word gets when the caller gave no alone-phonemes.
+fn alone_reading(word: &str) -> Result<String, Diagnostic> {
+    use crate::lexicon::FrontEnd;
+    Ok(match front_end() {
+        FrontEnd::Portuguese => phonemize_pt_text(&crate::lexicon::apply_pt(word)),
+        FrontEnd::Spanish => phonemize_es_text(&crate::lexicon::apply_es(word)),
+        FrontEnd::British => phonemize(&crate::lexicon::apply(word))?,
+    })
+}
+
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
 /// the text: each use. `given` is the words of a script cue (`Line::words`), which the narrator
 /// speaks joined with one space (`spoken`). A word that `pronounce` or
@@ -652,23 +663,28 @@ pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic
 /// other word is as it is written.
 ///
 /// - Ambiguous: the context decides its reading, and aula's lexicon gives it one reading
-///   (`lexicon::ambiguous`). Its reading is in words.
+///   (`lexicon::ambiguous`, the English list). Its reading is in words.
 /// - Unknown: a part of it with a letter goes to eSpeak NG, because no dictionary has it. Its
 ///   reading is the phonemes of the word alone. misaki reads `spoken` here as the narrator
 ///   does, so these are the words that eSpeak NG reads in the narration. A symbol that eSpeak
 ///   NG reads (`=`, `≤`) is not a word.
+///
+/// Every language takes this path (#1462). English supplies the dictionary-miss parts of its
+/// G2P pass. A localized language (pt-BR, es-419) has no dictionary in its pipe: eSpeak NG
+/// reads each word by its rules (#1416, decision 5), so it supplies no such parts, and it has
+/// no ambiguous list, so the common loop finds none. That missing data is named to the author
+/// by the check's missing-data note, not by a silent empty list here alone.
 pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagnostic> {
-    // eSpeak NG reads every Portuguese or Spanish word by its rules: there is no dictionary to
-    // miss, and the ambiguous list of the lexicon is English (#1416, decision 5).
-    if portuguese() || spanish() {
-        return Ok(Vec::new());
-    }
     let spoken = given.join(" ");
     // A text over the narration limit has its own error (`limit-narration-text`), and no notes.
     if tokens_over_limit(&spoken).is_some() {
         return Ok(Vec::new());
     }
-    let parts = phonemize_with_unknowns(&crate::lexicon::apply(spoken.as_str()))?.1;
+    let parts = if portuguese() || spanish() {
+        Vec::new()
+    } else {
+        phonemize_with_unknowns(&crate::lexicon::apply(spoken.as_str()))?.1
+    };
     unclear_words_from(given, &parts, None)
 }
 
@@ -680,9 +696,6 @@ pub(crate) fn unclear_words_from(
     parts: &[String],
     alone: Option<&[String]>,
 ) -> Result<Vec<UnclearWord>, Diagnostic> {
-    if portuguese() || spanish() {
-        return Ok(Vec::new());
-    }
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     // The lexicon reads a square bracket as a round one.
     let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();
@@ -705,12 +718,18 @@ pub(crate) fn unclear_words_from(
     for i in (0..words.len()).filter(|i| open(*i)) {
         let word = crate::lexicon::middle(words[i]).to_string();
         let before = i.checked_sub(1).map(|j| words[j]);
-        if let Some(reading) = crate::lexicon::ambiguous(words[i], before) {
+        // The ambiguous list is English data: only the British front end has one (#1462).
+        let ambiguous = if front_end() == crate::lexicon::FrontEnd::British {
+            crate::lexicon::ambiguous(words[i], before)
+        } else {
+            None
+        };
+        if let Some(reading) = ambiguous {
             out.push(UnclearWord { word, kind: UnclearKind::Ambiguous, reading });
         } else if unknown[i] {
             let reading = match alone {
                 Some(alone) if alone.get(i).is_some() => alone[i].trim().to_string(),
-                _ => phonemize(&crate::lexicon::apply(&word))?.trim().to_string(),
+                _ => alone_reading(&word)?.trim().to_string(),
             };
             out.push(UnclearWord { word, kind: UnclearKind::Unknown, reading });
         }
@@ -779,6 +798,35 @@ mod tests {
             .expect("a readable title reading must succeed");
         assert_eq!(texts.text, "The lead pipes.");
         assert_eq!(texts.spoken, "The [lead](/lˈɛd/) pipes.");
+    }
+
+    #[test]
+    fn the_english_ambiguous_list_does_not_read_a_portuguese_cue() {
+        use super::{set_language, unclear_words_from};
+        set_language("pt-BR");
+        // `GB` and `sin` are ambiguous in English; in Portuguese no list gives them a reading.
+        let words: Vec<String> = ["GB", "sin", "coração"].iter().map(|s| s.to_string()).collect();
+        assert!(unclear_words_from(&words, &[], None).expect("the pt-BR cue reads").is_empty());
+        set_language("");
+    }
+
+    #[test]
+    fn a_portuguese_cue_with_supplied_parts_takes_the_unknown_path() {
+        use super::{set_language, unclear_words_from};
+        use crate::bindings::exports::aula::engine::engine::UnclearKind;
+        set_language("pt-BR");
+        // The clock supplies the alone-phonemes of each word: a part that went to eSpeak NG is
+        // an unknown word with that reading, in Portuguese as in English (#1462).
+        let words: Vec<String> = ["O", "Docker"].iter().map(|s| s.to_string()).collect();
+        let parts = vec!["Docker".to_string()];
+        let alone = vec!["u".to_string(), "dˈɔkeʁ".to_string()];
+        let out = unclear_words_from(&words, &parts, Some(&alone)).expect("the pt-BR cue reads");
+        assert_eq!(out.len(), 1, "{out:?}");
+        let word = &out[0];
+        assert_eq!(word.word, "Docker");
+        assert!(matches!(word.kind, UnclearKind::Unknown), "{word:?}");
+        assert_eq!(word.reading, "dˈɔkeʁ");
+        set_language("");
     }
 
     #[test]

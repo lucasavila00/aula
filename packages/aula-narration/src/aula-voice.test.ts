@@ -1,3 +1,4 @@
+import { phonemizePtBr } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -193,6 +194,26 @@ describe("aula-voice", () => {
       phonemes: expect.any(String),
       unknowns: expect.any(Array),
       alonePhonemes: expect.any(Array),
+    });
+  });
+
+  test("the predicted clock of a pt-BR cue carries the phonemes of its own pipe (#1462)", async () => {
+    const model = fakeModel();
+    const predicted = await predictAulaVoice(
+      storage,
+      { model, phonemize, language: "pt-BR" },
+      ["A", "casa", "amarela."],
+      ONE,
+    );
+    expect(predicted._tag).toBe("Right");
+    if (predicted._tag !== "Right") return;
+    // No dictionary in the pt-BR pipe, so no dictionary-miss parts; the phonemes of the cue
+    // and of each word alone are the pt-BR ones, as English has its own.
+    expect(predicted.right.cue).toEqual({
+      spoken: "A casa amarela.",
+      phonemes: phonemizePtBr("A casa amarela."),
+      unknowns: [],
+      alonePhonemes: ["A", "casa", "amarela."].map((word) => phonemizePtBr(word)),
     });
   });
 

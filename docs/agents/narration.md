@@ -222,6 +222,8 @@ The narrator reads each word, also when its reading can be wrong. `aula check` g
 - **Unknown:** no dictionary has the word, so eSpeak NG guesses its phonemes: a name (`Kolmogorov`), a product (`Lottie`, `Manim`), or a code name with a part that is not a word (`rateFunc`). The note shows the phonemes of the guess. A word that eSpeak NG spells or that it reads from its parts (`Node.js`, `PyTorch`) is unknown too. A code name whose parts are all words (`addUpdater`) has no note: misaki reads its words.
 - **Ambiguous:** the context decides the reading, and aula's lexicon gives the word one reading: `sin` ("sine") and `cos` ("koz"), `GB` alone ("gigabytes"; after a number it is the unit, with no note), `*` alone ("times") and a time with no "am" or "pm" (`3:00`, "3 o'clock"). The note shows the words of that reading. The list is `ambiguous` in `crates/aula-wasm/src/lexicon.rs`.
 
+The same notes serve every language (#1462). A language with no ambiguous list and no dictionary in its pipe — pt-BR and es-419 today, where eSpeak NG reads each word by its rules — has no unknown or ambiguous notes to give, so `aula check` gives one **missing-data** note naming that (its word is the language), instead of no notes at all. The provider note below applies in every language.
+
 ```
 note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the first at chapters/drawing.ts:172)
 note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at chapters/files.ts:40)

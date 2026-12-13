@@ -6,7 +6,17 @@ import { expect, test } from "vitest";
 import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import type { Lexicon, SayTimelineItem, TimelineItem } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { narrationScript, phonemize, unclearWords, words, type ThemePart } from "./text.ts";
+import {
+  narrationScript,
+  phonemize,
+  phonemizeEs,
+  phonemizePtBr,
+  setNarrationLanguage,
+  unclearWords,
+  unclearWordsFrom,
+  words,
+  type ThemePart,
+} from "./text.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: ThemePart = {
@@ -138,6 +148,32 @@ test("the title and the headings: the video lexicon decides their words too", ()
   expect(titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
   const lexicon: Lexicon = { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } };
   expect(titleWords(lexicon)).toEqual([[], [], []]);
+});
+
+test("a localized cue takes the same path, with its own data (#1462)", () => {
+  // pt-BR and es-419 have no ambiguous list (the list is English) and no dictionary in their
+  // pipe for a word to miss: eSpeak NG reads each word by its rules. So the English list does
+  // not read their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
+  for (const language of ["pt-BR", "es-419"] as const) {
+    setNarrationLanguage(language);
+    try {
+      expect(lines("Em GB, sin, às 3:00.")).toEqual([]);
+      // A caller that supplies the parts and the alone-phonemes of its language gets the
+      // unknown notes of that language, as English does.
+      const alone = language === "pt-BR" ? phonemizePtBr : phonemizeEs;
+      expect(
+        unclearWordsFrom(words("O Docker aqui"), ["Docker"], [alone("O"), alone("Docker"), alone("aqui")]),
+      ).toEqual([{ word: "Docker", kind: "unknown", reading: alone("Docker") }]);
+    } finally {
+      setNarrationLanguage("en");
+    }
+  }
+  // English is unchanged after the localized cues.
+  expect(lines("The sin of GB at 3:00.")).toEqual([
+    "ambiguous sin: sine",
+    "ambiguous GB: gigabytes",
+    "ambiguous 3:00: 3 o'clock",
+  ]);
 });
 
 test("the phonemes do not change", () => {
