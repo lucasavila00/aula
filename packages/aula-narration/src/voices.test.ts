@@ -12,9 +12,11 @@ import { expect, test } from "vitest";
 
 import {
   AULA_VOICE_HOST,
+  AULA_VOICE_HOST_ES,
   AULA_VOICE_HOST_PT,
   AULA_VOICE_WEIGHT_FILES,
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
   aulaVoiceOf,
   LANGUAGE_PIPES,
@@ -99,17 +101,16 @@ test("each language's pipe row is the one its weights, host and phonemizer come 
   expect(Object.keys(LANGUAGE_PIPES).toSorted()).toEqual(Object.keys(NARRATION_LANGUAGES).toSorted());
   expect(aulaVoiceOf("en")).toEqual({ file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST });
   expect(aulaVoiceOf("pt-BR")).toEqual({ file: AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT });
-  // es-419 has no pin of its own yet (#1418 section 4): the terminal fallback is the default
-  // language's row, file and host alike — the behavior before the table, unchanged.
-  expect(aulaVoiceOf("es-419")).toEqual({ file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST });
-  expect(voiceFiles("aula/aula", "es-419")).toEqual(voiceFiles("aula/aula", "en"));
+  // es-419 speaks with its own model (#1418 section 4), never with the English one.
+  expect(aulaVoiceOf("es-419")).toEqual({ file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES });
+  expect(voiceFiles("aula/aula", "es-419")).not.toEqual(voiceFiles("aula/aula", "en"));
   for (const language of Object.keys(LANGUAGE_PIPES).filter(isNarrationLanguage)) {
     expect(typeof LANGUAGE_PIPES[language].phonemizer(new Set(KOKORO_VOCAB.keys()), {})).toBe("function");
     expect(typeof LANGUAGE_PIPES[language].cue).toBe("function");
   }
-  // The pinned files a warm-up may find: the two pins, each once.
+  // The pinned files a warm-up may find: the three pins, each once.
   expect(AULA_VOICE_WEIGHT_FILES.map((file) => file.sha256).toSorted()).toEqual(
-    [AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS_PT.sha256].toSorted(),
+    [AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS_PT.sha256, AULA_VOICE_WEIGHTS_ES.sha256].toSorted(),
   );
 });
 

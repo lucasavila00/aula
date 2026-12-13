@@ -110,9 +110,7 @@ export function narratorOf(
  * it: aula-voice is the reference and the fallback), and the bytes of a pinned file of the voice.
  * The CLI gets them from the models folder, and the page from its downloads. */
 export interface NarratorParts {
-  /** The weight file of aula-voice for `language`: the English model, or the pt-BR one (the
-   * `es-419` model is pinned with #1418 section 4; until then `es-419` has no weight file of its
-   * own). */
+  /** The weight file of aula-voice for `language`: the model of that language (`aulaVoiceOf`). */
   aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
   file(file: PinnedFile): Promise<Uint8Array>;
   /** The runtime of the Phonon voices, loaded: the CLI and the page each load its build. */
