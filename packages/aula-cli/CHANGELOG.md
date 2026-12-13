@@ -1,5 +1,14 @@
 # @beff/aula-cli
 
+## 0.32.0
+
+### Minor Changes
+
+- 3c42e96: `aula.json` requires `language` (#1449): `"en"` or `"pt-BR"`, as in `{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }`. English is `"en"`: it covers the British and the American voices. A missing `language`, a field that is not in the format, or a value of the wrong type is `bad-aula-json`, with the error of the format.
+- f5c3c08: `aula.json` takes its `theme` from a package (#1444): a `theme` value that does not start with `./` or `../` is a package specifier, resolved like an import from the folder of `aula.json` (the `exports` field included), as `{ "entry": "./index.ts", "theme": "my-kit/theme" }`, where the kit exposes its theme as the default export of that subpath. Several roots can then share one kit's theme with no forwarding `theme.ts` in each. A value that starts with `./` or `../` stays a relative path, and `entry` stays a relative path. The bundle of `aula web`/`aula site` imports the same specifier from the declared root, so both paths load the same module. A specifier that does not resolve, or whose default export is not a theme part, is a `bad-entry` error naming the specifier.
+- 3c42e96: Brazilian Portuguese gets the 12 Phonon 40M voices (#1438), for example `phonon/debora`. They are CC BY-NC 4.0, so they are non-commercial: a video narrated with one shows the notice "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use." on every frame, on its pages and in the MP4 metadata of `aula export`. No theme part and no `--notice` removes it. The player's dialog marks these voices "non-commercial". Each Phonon voice speaks only the language of its model (`speaks`), and a voice of another language is `voice-language`. English does not change: every English voice is Apache-2.0 and free for any use.
+- 16542f8: Brazilian Portuguese narration (#1429): a root whose `aula.json` has `"language": "pt-BR"` is checked, previewed, exported and played in Brazilian Portuguese. `aula/aula` speaks it with the aula-voice model of pt-BR (release v0.0.1-pt-br, distilled from Kokoro's `pf_dora`), read by eSpeak NG `pt-br` through misaki's `EspeakG2P` with aula's Portuguese lexicon rules (units after a number, symbols alone, file names, powers, amounts in reais and percents; no English rule runs). Its durations time `check`, `timeline` and `preview` as English does, `export` writes `por` on the subtitle track, and the example root `examples/language-pt-br/` shows it. The method's limits for pt-BR are 165 words a minute and 40 words a paragraph (given in the root's `theme.ts`); the estimate speaks 15.7 characters a second.
+
 ## 0.31.0
 
 ### Minor Changes
@@ -171,7 +180,7 @@
   - `aula <command> --help` and `aula help <command>` print the usage of that command: its line, its arguments, its options and its description. `aula help` and `aula --help` print the list of the commands.
   - `aula --version` (or `-V`) prints the version of `@beff/aula-cli`.
   - Breaking: `aula` with no command prints the list of the commands on stderr and exits with code 1.
-  - Each argument error has one form, with the hint `` run `aula <command> --help`  ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
+  - Each argument error has one form, with the hint ``run `aula <command> --help` ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
   - `--port N` and `--host H` are now written `--port <port>` and `--host <host>`.
   - METHOD.md links to the command table of docs/agents/cli.md and does not copy it.
 
@@ -818,7 +827,7 @@
 ### Minor Changes
 
 - f811187: New command `aula site <playlist-folder> <out-folder> [--title <text>] [--base <path>]`: a website of a folder of projects, as plain files for any static host. It copies the folder with the packages that its projects import, and writes the web app set to open that tree, with the narrator's weight file beside the page. The order, the titles and the sections are those of `aula web`. The public website is made with it.
-- 40229d8: New row `` embed`note`("clips/demo.mp4") ``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
+- 40229d8: New row ``embed`note`("clips/demo.mp4")``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
 
 ### Patch Changes
 
@@ -899,7 +908,7 @@
 
 - 386f408: The project lexicon (`defineProject({ lexicon })`) now applies to the title of the project and to the heading of each chapter, as it applies to each `say`. Before, the narrator read a word of the lexicon in one way in a `say` and in another way in a heading. The title card and the chapter cards show the written words, and the word times stay on the written words. The title and the headings take no `pronounce`: a word that needs a reading there goes in the project lexicon. `narrationScript` of `@beff/aula/text` now takes the project (or `{ title, lexicon }`) in place of the title: `narrationScript(project, texts)`.
 - 5eecd91: `defineProject` has a new field, `lexicon`. It is a plain object: each key is a written word, and each value is a reading, the same object that `pronounce` takes (`{ say: "…" }` or `{ phonemes: "…" }`). The narrator speaks the reading at each use of the word in a `say`, in every chapter. The screen, the word times and `aula script` show the written word. The match is the whole word, with marks around it and a possessive (`(aula)`, `aula's`). The case must be the same, but a key that starts with a lowercase letter also matches the word with a capital first letter. For each word, the first that has it gives the reading: `pronounce`, then the project lexicon, then aula's own lexicon, then misaki and eSpeak NG. A kit can export a `lexicon` object, and a project spreads it into its own. `phonemize` of `@beff/aula/text` takes an optional lexicon. `aula check` gives an error at the `defineProject` call when a key is not one word, when a `say` reading is empty, or when a phoneme is not in Kokoro's token table.
-- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: `` say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`  ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
+- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
 
 ### Patch Changes
 
