@@ -120,6 +120,14 @@ const pkg = {
   repository: Reflect.get(pkgRaw, "repository"),
   engines: Reflect.get(pkgRaw, "engines"),
 };
+/** The version of `mathjax-full` that aula-core depends on. */
+function coreMathjaxVersion(): string {
+  const corePkg: unknown = require(join(CORE, "package.json"));
+  if (typeof corePkg !== "object" || corePkg == null) throw new Error("aula-core package.json missing");
+  const deps = Reflect.get(corePkg, "dependencies");
+  if (typeof deps !== "object" || deps == null) throw new Error("aula-core has no dependencies");
+  return stringProp(deps, "mathjax-full");
+}
 const published = {
   name: pkg.name,
   version: pkg.version,
@@ -135,13 +143,7 @@ const published = {
   },
   engines: pkg.engines,
   dependencies: {
-    "mathjax-full": (() => {
-      const corePkg: unknown = require(join(CORE, "package.json"));
-      if (typeof corePkg !== "object" || corePkg == null) throw new Error("aula-core package.json missing");
-      const deps = Reflect.get(corePkg, "dependencies");
-      if (typeof deps !== "object" || deps == null) throw new Error("aula-core has no dependencies");
-      return stringProp(deps, "mathjax-full");
-    })(),
+    "mathjax-full": coreMathjaxVersion(),
   },
   publishConfig: { access: "public" },
 };

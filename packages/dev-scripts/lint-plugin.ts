@@ -12,13 +12,6 @@
 // `.catch(() => null)`, and the same handler as the second argument of `.then`. Handle the error,
 // or let it go up to the top-level handler. oxlint's `no-empty` rejects an empty `catch {}`.
 //
-// `aula/no-useless-function-forwarder`: a named function whose only statement returns a call that
-// forwards every parameter, in order, to another function (identifier or member root that is not
-// itself a parameter), an `await` of such a call, a single-props JSX spread (`(props) => <C
-// {...props} />`), or a top-level `const f = g.bind(...)`. Use the called function directly
-// instead. A wrapper that reshapes its parameters (defaults, destructuring, rest, reordering,
-// explicit type arguments) or declares a type predicate is not this pattern.
-//
 // `aula/no-strict-nullish-comparison` (#1466, ported from q's `no-strict-nullish-comparison`):
 // `null` and `undefined` are the same absent value, so a strict comparison to either one
 // (`=== null`, `!== undefined`, ...) is a mistake: it picks a spelling of absent. Use `== null`
@@ -33,6 +26,17 @@
 // `x?: T | null | undefined`. An optional method signature is always reported: it cannot
 // carry `null | undefined`, so write it as an optional function-valued property
 // (`foo?: ((args) => Ret) | null | undefined`).
+//
+// `aula/no-useless-function-forwarder`: a named function whose only statement returns a call that
+// forwards every parameter, in order, to another function (identifier or member root that is not
+// itself a parameter), an `await` of such a call, a single-props JSX spread (`(props) => <C
+// {...props} />`), or a top-level `const f = g.bind(...)`. Use the called function directly
+// instead. A wrapper that reshapes its parameters (defaults, destructuring, rest, reordering,
+// explicit type arguments) or declares a type predicate is not this pattern.
+//
+// `aula/no-inline-iife`: an inline IIFE (`(() => ...)()`, `(function () {...})()`) hides the
+// helper it calls at its use site: declare a named helper function and call it there instead.
+// An IIFE inside a JSX expression container is not reported.
 
 interface Node {
   type: string;
@@ -48,12 +52,19 @@ interface Node {
   argument?: Node | null | undefined;
   body?: Node | readonly Node[] | null | undefined;
   arguments?: readonly Node[] | null | undefined;
-  callee?: Node | null | undefined;
+  callee?:
+    | {
+        type: string;
+        computed?: boolean | null | undefined;
+        object?: Node | null | undefined;
+        property?: Node | null | undefined;
+      }
+    | null
+    | undefined;
   computed?: boolean | null | undefined;
   object?: Node | null | undefined;
   property?: Node | null | undefined;
   id?: Node | null | undefined;
-  parent?: Node | null | undefined;
   params?: readonly Node[] | null | undefined;
   returnType?: Node | null | undefined;
   typeArguments?: Record<string, unknown> | null | undefined;
@@ -63,6 +74,7 @@ interface Node {
   openingElement?: Node | null | undefined;
   attributes?: readonly Node[] | null | undefined;
   expression?: Node | null | undefined;
+  parent?: Node | null | undefined;
 }
 
 interface Context {
@@ -91,6 +103,18 @@ function nothing(node: Node | null | undefined): boolean {
   if (node.type === "Identifier") return node.name === "undefined";
   if (node.type === "Literal") return true;
   return node.type === "UnaryExpression" && node.operator === "void";
+}
+
+const IIFE = "do not inline an IIFE: declare a named helper function and call it";
+
+/** True when an ancestor of `node` is a JSX expression container. */
+function inJsx(node: Node): boolean {
+  let current = node.parent;
+  while (current != null) {
+    if (current.type === "JSXExpressionContainer") return true;
+    current = current.parent;
+  }
+  return false;
 }
 
 /** True when `node` is a function that drops the error that it gets: its body is empty, or it
@@ -217,21 +241,31 @@ function isSinglePropsJsxForwarder(node: Node, param: string, alias: string): bo
 
 /** The root identifier of a static member chain (`ctx.ui.open`), or null when the chain is
  * computed, dynamic, or rooted at something that is not an identifier. */
-function staticRoot(callee: Node): string | null | undefined {
-  let current: Node = callee;
+type Callee = NonNullable<Node["callee"]>;
+
+function staticRoot(callee: Callee | Node): string | null | undefined {
+  let current: Callee | Node = callee;
   while (current.type === "MemberExpression") {
     if (current.computed || current.property?.type !== "Identifier" || current.object == null) return null;
     current = current.object;
   }
-  return current.type === "Identifier" ? (current.name ?? null) : null;
+  const root: unknown = Reflect.get(current, "name");
+  return current.type === "Identifier" && typeof root === "string" ? root : null;
 }
 
 /** True when `callee` is some other function: an identifier that is not the wrapper itself, or a
  * member chain whose root is not one of the wrapper's parameters (a method forwarder through a
  * parameter, such as `(obj, a) => obj.g(obj, a)`, forwards its receiver too and is kept). */
-function isForwarderCallee(callee: Node | null | undefined, alias: string, params: readonly string[]): boolean {
+function isForwarderCallee(
+  callee: Callee | Node | null | undefined,
+  alias: string,
+  params: readonly string[],
+): boolean {
   if (callee == null) return false;
-  if (callee.type === "Identifier") return typeof callee.name === "string" && callee.name !== alias;
+  if (callee.type === "Identifier") {
+    const name: unknown = Reflect.get(callee, "name");
+    return typeof name === "string" && name !== alias;
+  }
   if (callee.type !== "MemberExpression") return false;
   const root = staticRoot(callee);
   return root != null && !params.includes(root);
@@ -354,6 +388,16 @@ export default {
           },
         };
       },
+    },
+    "no-inline-iife": {
+      create: (context: Context) => ({
+        CallExpression: (node: Node) => {
+          const callee = node.callee;
+          if (callee?.type !== "ArrowFunctionExpression" && callee?.type !== "FunctionExpression") return;
+          if (inJsx(node)) return;
+          context.report({ node, message: IIFE });
+        },
+      }),
     },
     "no-strict-nullish-comparison": {
       create: (context: Context) => ({

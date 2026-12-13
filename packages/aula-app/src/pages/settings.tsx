@@ -16,7 +16,6 @@ import { createPortal } from "react-dom";
 
 import { NARRATORS, nonCommercial, type Voice, voices as allVoices } from "@beff/aula-core";
 import type { MusicMix } from "@beff/aula-narration";
-import type { Pauses } from "@beff/aula-video";
 
 import { commitUrl, shortCommit } from "../build-tag.ts";
 import { AULA_URL } from "../markup.ts";
@@ -43,7 +42,7 @@ import {
   type UiState,
 } from "../ui/state.ts";
 import { useShell } from "./context.ts";
-import { fill, type UiStrings } from "@beff/aula-video";
+import { type Pauses, fill, type UiStrings } from "@beff/aula-video";
 
 /** A row of the settings menu. */
 type RowId = MenuRowId;
@@ -768,13 +767,15 @@ export function PlayerDialogs() {
   useLayoutEffect(() => {
     if (focus == null) return;
     const { target } = focus;
-    const element = ((): HTMLElement | null | undefined => {
+    /** The element of the focus `target`, if the player has it. */
+    function targetElement(): HTMLElement | null | undefined {
       if (target === "settings") return shell.player.querySelector<HTMLElement>(".settings-button");
       if (target === "current voice")
         return shell.player.querySelector<HTMLElement>('.voices-list [aria-current="true"]');
       if (target === "context") return shell.player.querySelector<HTMLElement>(".context-menu [role=menuitem]");
       return shell.player.querySelector<HTMLElement>(`[data-item="${target}"]`);
-    })();
+    }
+    const element = targetElement();
     if (element == null) throw new Error(`the page has no element for the focus target ${target}`);
     element.focus();
   }, [focus, shell.player]);

@@ -8,9 +8,11 @@
 // host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
-import type { AulaChapter, ChapterRun, ChapterSlot, StackFrame } from "./engine.ts";
-import type { ResolvedVideo } from "./video.ts";
 import {
+  type AulaChapter,
+  type ChapterRun,
+  type ChapterSlot,
+  type StackFrame,
   checkTimeline,
   checkTitleCard,
   drawTimeline,
@@ -24,6 +26,7 @@ import {
   weightNumber,
   type Weight,
 } from "./engine.ts";
+import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
 import { engine, isComponentError } from "./load.ts";
