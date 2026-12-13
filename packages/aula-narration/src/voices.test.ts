@@ -30,11 +30,11 @@ test("each voice is 24 kHz, with a language, a license and pinned files", () => 
 });
 
 test("the key of a voice has its id and its pins, and each voice has its own key", () => {
-  const keys = voices.map((voice) => voiceKey(voice));
+  const keys = voices.map((voice) => voiceKey(voice, "en"));
   expect(new Set(keys).size).toBe(voices.length);
   for (const voice of voices) {
-    expect(voiceKey(voice).startsWith(`${voice}:`)).toBe(true);
-    for (const file of VOICES[voice].files) expect(voiceKey(voice)).toContain(file.sha256.slice(0, 12));
+    expect(voiceKey(voice, "en").startsWith(`${voice}:`)).toBe(true);
+    for (const file of VOICES[voice].files) expect(voiceKey(voice, "en")).toContain(file.sha256.slice(0, 12));
   }
 });
 
@@ -46,10 +46,10 @@ test("aula/aula speaking pt-BR has the pt-BR weights, its host and its own key",
   expect(files[0]?.url).toBe(
     "https://lucasavila00.github.io/aula-voice/models/aula-voice-pt-br/6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea/aula-voice.avw",
   );
-  expect(voiceKey("aula/aula", "pt-BR")).not.toBe(voiceKey("aula/aula"));
+  expect(voiceKey("aula/aula", "pt-BR")).not.toBe(voiceKey("aula/aula", "en"));
   expect(voiceKey("aula/aula", "pt-BR")).toContain("6d322126e41c");
   // English does not change.
-  expect(voiceFiles("aula/aula")[0]?.sha256).toBe(VOICES["aula/aula"].files[0]?.sha256);
+  expect(voiceFiles("aula/aula", "en")[0]?.sha256).toBe(VOICES["aula/aula"].files[0]?.sha256);
 });
 
 test("the pt-BR Phonon voices run Phonon 40M pt, CC BY-NC 4.0, and speak only pt-BR (#1438)", () => {
@@ -64,13 +64,13 @@ test("the pt-BR Phonon voices run Phonon 40M pt, CC BY-NC 4.0, and speak only pt
     expect(NARRATORS[voice].license).toBe("CC-BY-NC-4.0");
     expect(nonCommercial(voice)).toBe(true);
     expect(speaks(voice, "pt-BR")).toBe(true);
-    expect(speaks(voice, "en-GB")).toBe(false);
+    expect(speaks(voice, "en")).toBe(false);
   }
   // English does not change: every English voice is Apache-2.0 and speaks only English.
   for (const voice of voices.filter((each) => VOICES[each].language !== "pt-BR")) {
     expect(nonCommercial(voice)).toBe(false);
     expect(VOICES[voice].card.license).toBe("Apache-2.0");
-    expect(speaks(voice, "en-GB")).toBe(true);
+    expect(speaks(voice, "en")).toBe(true);
     expect(speaks(voice, "pt-BR")).toBe(voice === "aula/aula");
   }
 });

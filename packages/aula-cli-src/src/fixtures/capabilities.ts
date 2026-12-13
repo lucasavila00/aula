@@ -63,7 +63,7 @@ export const testPhonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
 /** The parts of the fake narrator `speakAulaVoice` takes: `fakeModel(frames)` and the real G2P. */
 export function fakeParts(frames = 1): AulaVoiceParts {
-  return { model: fakeModel(frames), phonemize: testPhonemize };
+  return { model: fakeModel(frames), phonemize: testPhonemize, language: "en" };
 }
 
 /** The run storage of the fake narrator: the process store, as the tests that timed cues with it

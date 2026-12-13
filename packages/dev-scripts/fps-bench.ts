@@ -44,7 +44,7 @@ const effects = {
   log,
   spawn,
 };
-const narrator = createAulaVoice(effects, fetch, assetCache(process.env, os.homedir()));
+const narrator = createAulaVoice(effects, fetch, assetCache(process.env, os.homedir()), "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */

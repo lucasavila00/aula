@@ -43,7 +43,7 @@ test("the whole mixed audio of project 01 has a true peak of -1 dBTP or lower", 
   if (project.music === false) throw new Error("project 01 has no music");
   const hosted = host(capabilities, ROOT);
   const script = narrationScript(project, texts(project, hosted));
-  const narrator = aulaVoice(capabilities, options);
+  const narrator = aulaVoice(capabilities, options, "en");
   const chapters = [];
   for (const [index, cues] of script.entries()) {
     const speeches: Speech[] = [];

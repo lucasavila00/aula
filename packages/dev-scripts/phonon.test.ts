@@ -92,7 +92,7 @@ test(
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
     const speech = await narrators(capabilities, options)
-      .of(PHONON_TEST_VOICE)
+      .of(PHONON_TEST_VOICE, "en")
       .speak(words, { plain: words, sentences, sentencePause: 1 });
     expect(speech.words.map((word) => word.text)).toEqual(words);
     const off = speech.words.map((word, i) => Math.abs(word.start - (ALIGNED[i] ?? 0)));
@@ -106,10 +106,10 @@ test(
   async () => {
     const words = ["It", "runs.", "Then", "it", "stops."];
     const text = { plain: words, sentences: [0, 2], sentencePause: 1 };
-    const first = narrators(capabilities, options).of(PHONON_TEST_VOICE);
+    const first = narrators(capabilities, options).of(PHONON_TEST_VOICE, "en");
     const timing = await first.time(words, text);
     const speech = await first.speak(words, text);
-    const again = await narrators(capabilities, options).of(PHONON_TEST_VOICE).speak(words, text);
+    const again = await narrators(capabilities, options).of(PHONON_TEST_VOICE, "en").speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
     expect(timing).toEqual({
       samples: speech.samples.length,
@@ -141,7 +141,7 @@ test(
     if (read.value === undefined) throw new Error("the chapter did not read");
     const cue = narrationScript(project, [read.value])[1]?.[1];
     if (cue === undefined) throw new Error("the script has no paragraph");
-    const speech = await narrators(capabilities, options).of(PHONON_TEST_VOICE).speak(cue.words, cue);
+    const speech = await narrators(capabilities, options).of(PHONON_TEST_VOICE, "en").speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
   },
 );
@@ -174,7 +174,7 @@ test("each voice speaks the reading of the lexicon for its provider", { timeout:
   const aulaOnly = cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`);
   const phononOnly = cueOf(say`Fee-lix runs.`);
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
-    hash((await narrators(capabilities, options).of(voice).speak(cue.words, cue)).samples);
+    hash((await narrators(capabilities, options).of(voice, "en").speak(cue.words, cue)).samples);
   const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));
   expect(aula[0]).toBe(aula[1]);
   expect(aula[0]).not.toBe(aula[2]);
@@ -208,8 +208,8 @@ test(
     const worker = narratorsOf(parts);
     const words = ["It", "runs."];
     const text = { plain: words, sentences: [0], sentencePause: 1 };
-    const maeve = await worker.of(PHONON_TEST_VOICE).speak(words, text);
-    const hugh = await worker.of(PHONON_SECOND_VOICE).speak(words, text);
+    const maeve = await worker.of(PHONON_TEST_VOICE, "en").speak(words, text);
+    const hugh = await worker.of(PHONON_SECOND_VOICE, "en").speak(words, text);
     expect(hash(hugh.samples)).not.toBe(hash(maeve.samples));
     expect(runtimes).toBe(1);
     const model = VOICES[PHONON_TEST_VOICE].files.slice(0, 3);

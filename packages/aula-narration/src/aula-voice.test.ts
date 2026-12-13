@@ -101,7 +101,7 @@ function fakeModel(): AulaVoiceModel & { calls: number[][]; predicted: number[][
 describe("aula-voice", () => {
   test("each call has the pad token at both ends; the speech is the sound of the call", async () => {
     const model = fakeModel();
-    const speech = await speechOf({ model, phonemize }, ["Hi", "you."], ONE);
+    const speech = await speechOf({ model, phonemize, language: "en" }, ["Hi", "you."], ONE);
     expect(model.calls).toEqual([[0, ...Array.from("hi you.", id), 0]]);
     // 7 tokens of 1 frame, all of them sound in the fake model, and the rest of the last 10 ms frame
     // of the level scan (60 samples of the last pad): the span of sound. Before it 150 ms (3600
@@ -120,7 +120,7 @@ describe("aula-voice", () => {
   test("each sentence is spoken alone and cut to its sound, with the set pause between them", async () => {
     const sentence = `${"a".repeat(149)}.`;
     const model = fakeModel();
-    const speech = await speechOf({ model, phonemize }, [sentence, sentence], {
+    const speech = await speechOf({ model, phonemize, language: "en" }, [sentence, sentence], {
       sentences: [0, 1],
       sentencePause: 1.5,
     });
@@ -141,10 +141,10 @@ describe("aula-voice", () => {
     const text = `Hi you. ${"b".repeat(200)}, ${"c".repeat(100)}. Done.`;
     // Three sentences, 0.7 s between two of them.
     const pace = { sentences: [0, 2, 4], sentencePause: 0.7 };
-    const speech = await speechOf({ model: fakeModel(), phonemize }, split(text), pace);
+    const speech = await speechOf({ model: fakeModel(), phonemize, language: "en" }, split(text), pace);
     const model = fakeModel();
     const narrator = speechNarrator(
-      (words, cue) => speakAulaVoice({ model, phonemize }, words, cue),
+      (words, cue) => speakAulaVoice({ model, phonemize, language: "en" }, words, cue),
       () => expect.unreachable(),
     );
     const cue = { plain: split(text), ...pace };
@@ -169,7 +169,7 @@ describe("aula-voice", () => {
 
   test("the predicted clock: the durations alone, and the sound is from the first sound token to the end of the last", async () => {
     const model = fakeModel();
-    const predicted = await predictAulaVoice(storage, { model, phonemize }, ["Hi", "you."], ONE);
+    const predicted = await predictAulaVoice(storage, { model, phonemize, language: "en" }, ["Hi", "you."], ONE);
     expect(predicted._tag).toBe("Right");
     if (predicted._tag !== "Right") return;
     // No sound is made: `speak` is not called.
@@ -199,7 +199,7 @@ describe("aula-voice", () => {
   test("each sentence is predicted alone and paced with the set pause between them", async () => {
     const sentence = `${"a".repeat(149)}.`;
     const model = fakeModel();
-    const predicted = await predictAulaVoice(storage, { model, phonemize }, [sentence, sentence], {
+    const predicted = await predictAulaVoice(storage, { model, phonemize, language: "en" }, [sentence, sentence], {
       sentences: [0, 1],
       sentencePause: 1.5,
     });
@@ -222,8 +222,8 @@ describe("aula-voice", () => {
     };
     const words = split("It runs. Then it stops.");
     const pace = { sentences: [0, 2], sentencePause: 1.5 };
-    const speech = await speechOf({ model, phonemize }, words, pace);
-    const predicted = await predictAulaVoice(storage, { model, phonemize }, words, pace);
+    const speech = await speechOf({ model, phonemize, language: "en" }, words, pace);
+    const predicted = await predictAulaVoice(storage, { model, phonemize, language: "en" }, words, pace);
     expect(predicted._tag).toBe("Right");
     if (predicted._tag !== "Right") return;
     const { cue: _phonemes, ...clock } = predicted.right;
@@ -237,7 +237,10 @@ describe("aula-voice", () => {
       [["."], "no-spoken"],
       [["..."], "no-spoken"],
     ] as const) {
-      expect(await predictAulaVoice(storage, { model, phonemize }, words, ONE)).toEqual({ _tag: "Left", left });
+      expect(await predictAulaVoice(storage, { model, phonemize, language: "en" }, words, ONE)).toEqual({
+        _tag: "Left",
+        left,
+      });
     }
     expect(model.calls).toEqual([]);
     expect(model.predicted).toEqual([]);
@@ -246,7 +249,7 @@ describe("aula-voice", () => {
   test("the model gets only the ids and the voice: no speed, for a title, a heading and a paragraph", async () => {
     const model = fakeModel();
     for (const words of [["From", "request", "to", "video."], ["A", "bank."], split(`Hi you. ${"b".repeat(200)}.`)]) {
-      await speechOf({ model, phonemize }, words, ONE);
+      await speechOf({ model, phonemize, language: "en" }, words, ONE);
     }
     expect(model.rest.length).toBeGreaterThanOrEqual(3);
     expect(model.rest.every((others) => others.length === 1 && others[0] === 0)).toBe(true);
@@ -265,7 +268,7 @@ describe("aula-voice", () => {
       },
       durations: () => lengths,
     };
-    const speech = await speechOf({ model, phonemize }, ["ab", "cd."], ONE);
+    const speech = await speechOf({ model, phonemize, language: "en" }, ["ab", "cd."], ONE);
     // The rest of the last 10 ms frame of the level scan is 60 samples; the margins are 3600 and
     // 4800 samples.
     expect(speech.samples.length).toBe(3600 + (47 - 20) * 300 + 60 + 4800);
@@ -292,7 +295,7 @@ describe("aula-voice", () => {
       },
       durations: () => lengths,
     };
-    const speech = await speechOf({ model, phonemize }, ["ab."], ONE);
+    const speech = await speechOf({ model, phonemize, language: "en" }, ["ab."], ONE);
     // The samples of the model from frame 16 to frame 28 (the sound), with 3600 samples before and
     // 4800 after it. Only the outer 10 ms (240 samples) of each margin fade.
     const kept = audio.subarray(16 * 300 - 3600, 28 * 300 + 4800);
@@ -306,23 +309,23 @@ describe("aula-voice", () => {
 
   test("a text with nothing to pronounce is an error", async () => {
     const model = fakeModel();
-    await expect(speakAulaVoice({ model, phonemize }, [], ONE)).resolves.toEqual({
+    await expect(speakAulaVoice({ model, phonemize, language: "en" }, [], ONE)).resolves.toEqual({
       _tag: "Left",
       left: "no-phonemes",
     });
-    await expect(speakAulaVoice({ model, phonemize }, ["."], ONE)).resolves.toEqual({
+    await expect(speakAulaVoice({ model, phonemize, language: "en" }, ["."], ONE)).resolves.toEqual({
       _tag: "Left",
       left: "no-spoken",
     });
-    await expect(speakAulaVoice({ model, phonemize }, ["..."], ONE)).resolves.toEqual({
+    await expect(speakAulaVoice({ model, phonemize, language: "en" }, ["..."], ONE)).resolves.toEqual({
       _tag: "Left",
       left: "no-spoken",
     });
     expect(model.calls).toEqual([]);
     // The narrator throws the `Left` from `speak` and `time`, with the same messages.
     const narrator = speechNarrator(
-      (words, cue) => speakAulaVoice({ model, phonemize }, words, cue),
-      (runStorage, words, cue) => predictAulaVoice(runStorage, { model, phonemize }, words, cue),
+      (words, cue) => speakAulaVoice({ model, phonemize, language: "en" }, words, cue),
+      (runStorage, words, cue) => predictAulaVoice(runStorage, { model, phonemize, language: "en" }, words, cue),
     );
     await expect(narrator.speak([], { plain: [], ...ONE })).rejects.toThrow('Nothing to say: "" has no phonemes');
     await expect(narrator.time(["."], { plain: ["."], ...ONE })).rejects.toThrow(
@@ -343,7 +346,11 @@ describe("aula-voice", () => {
   test("the phonemes of a pronounce word reach the model, and its word time covers them", async () => {
     const model = fakeModel();
     const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
-    const speech = await speechOf({ model, phonemize: british }, ["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."], ONE);
+    const speech = await speechOf(
+      { model, phonemize: british, language: "en" },
+      ["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."],
+      ONE,
+    );
     const said = (model.calls[0] ?? []).map((token) => [...KOKORO_VOCAB].find(([, v]) => v === token)?.[0]).join("");
     expect(said).toContain("ɡˈɪɡə bˌIts.");
     expect(speech.words.map((w) => w.text)).toEqual(["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."]);
@@ -357,7 +364,7 @@ describe("aula-voice", () => {
 
   test("the narrator counts the words that it speaks: a number is its words", async () => {
     const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
-    const parts = { model: fakeModel(), phonemize: british };
+    const parts = { model: fakeModel(), phonemize: british, language: "en" as const };
     const words = split("In 2024 we had 1,024 users.");
     // "In twenty twenty-four we had one thousand twenty-four users": 11 words, not the 6 written.
     expect((await speechOf(parts, words, ONE)).spoken).toBe(11);

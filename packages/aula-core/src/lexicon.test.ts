@@ -223,7 +223,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   ]);
   // With no lexicon, the title is spoken as it is written. The heading has its readings in the
   // chapter text, as each say has (#499).
-  const plain = narrationScript({ titleParts: project.titleParts, theme: defaultTheme }, [text]);
+  const plain = narrationScript({ titleParts: project.titleParts, theme: defaultTheme, language: "en" }, [text]);
   expect(plain[0]?.[0]?.words).toEqual(["Aula", "and", "GB."]);
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });

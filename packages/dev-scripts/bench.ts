@@ -50,7 +50,7 @@ const effects = {
 };
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
-const narrator = createAulaVoice(effects, fetch, models);
+const narrator = createAulaVoice(effects, fetch, models, "en");
 
 /** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {

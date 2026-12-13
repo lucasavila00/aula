@@ -4,7 +4,7 @@
 // downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
 
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_LANGUAGE, type NarrationLanguage, speaks, type Voice } from "@beff/aula-core";
+import { type NarrationLanguage, speaks, type Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { initG2p } from "@beff/aula-core/run";
 
@@ -80,7 +80,7 @@ export interface Narrator {
 export function narratorOf(
   weights: () => Promise<Uint8Array>,
   phonemizeOf: Phonemize = phonemize,
-  language: NarrationLanguage = DEFAULT_LANGUAGE,
+  language: NarrationLanguage,
 ): Narrator {
   let loading: Promise<AulaVoiceParts> | null = null;
   const parts = (): Promise<AulaVoiceParts> =>
@@ -128,13 +128,13 @@ export interface VoiceDownload {
 /** The narrators of one process: the CLI makes them one time and asks for the narrator of each
  * project's voice. */
 export interface Narrators {
-  /** The narrator of `voice` speaking `language` (`"en-GB"` by default): `aula/aula` is a voice
+  /** The narrator of `voice` speaking `language` (`"en"` by default): `aula/aula` is a voice
    * of every language, and the language gives its model and its phonemizer (#1429). */
-  of(voice: Voice, language?: NarrationLanguage): Narrator;
+  of(voice: Voice, language: NarrationLanguage): Narrator;
   /** Gets the files of `voice` speaking `language` and of aula-voice into the models folder, and
    * checks their size and SHA-256. A Left is the file that could not be had: `aula` reports it as
    * `voice-download` at the project's AulaVideo call. */
-  files(voice: Voice, language?: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
+  files(voice: Voice, language: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
 }
 
 /** The narrators of the one narrator `given`, for each voice: for tests with a fake narrator. */
@@ -158,7 +158,7 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
     return found;
   };
   const made = new Map<string, Narrator>();
-  const of = (voice: Voice, language: NarrationLanguage = DEFAULT_LANGUAGE): Narrator => {
+  const of = (voice: Voice, language: NarrationLanguage): Narrator => {
     const entry = VOICES[voice];
     const voiceFile = entry.files[3];
     // A Phonon voice speaks the language of its model only (#1438).

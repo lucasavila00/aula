@@ -125,7 +125,9 @@ test(
     // card and the plain texts too.
     const { headingFont, bodyFont, monoFont } = project.theme.picture;
     expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
-    const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
+    const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
+      estimateNarration(cues, project.language),
+    );
     const exported = exportScenes(project, disk, narrations);
     const builtIn = withPicture(project, BUILT_IN);
     const plain = exportScenes(builtIn, disk, narrations);

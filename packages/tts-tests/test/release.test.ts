@@ -137,7 +137,7 @@ test(
         name: "en",
         files: AULA_VOICE_FILES,
         weights: AULA_VOICE_WEIGHTS,
-        language: undefined,
+        language: "en" as const,
         cues: CUES,
         phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
         onnxFile: AULA_VOICE_ONNX,
@@ -162,10 +162,7 @@ test(
         downloadTried: () => undefined,
         downloading: () => undefined,
       };
-      const avw =
-        kase.language === undefined
-          ? await aulaVoiceWeightFile(capabilities, optionsOf)
-          : await aulaVoiceWeightFile(capabilities, optionsOf, kase.language);
+      const avw = await aulaVoiceWeightFile(capabilities, optionsOf, kase.language);
       // The conversion is deterministic: the raw files of the release give the hosted file's bytes.
       const rawModel = await raw(kase.files.model);
       const rawConfig = await raw(kase.files.config);
@@ -182,25 +179,17 @@ test(
         );
       const concurrent = await Promise.all(
         Array.from({ length: 6 }, () =>
-          kase.language === undefined
-            ? aulaVoiceWeightFile(capabilities, {
-                fetch: localFetch,
-                sleep: () => Promise.resolve(),
-                cache: cold,
-                downloadTried: () => undefined,
-                downloading: () => undefined,
-              })
-            : aulaVoiceWeightFile(
-                capabilities,
-                {
-                  fetch: localFetch,
-                  sleep: () => Promise.resolve(),
-                  cache: cold,
-                  downloadTried: () => undefined,
-                  downloading: () => undefined,
-                },
-                kase.language,
-              ),
+          aulaVoiceWeightFile(
+            capabilities,
+            {
+              fetch: localFetch,
+              sleep: () => Promise.resolve(),
+              cache: cold,
+              downloadTried: () => undefined,
+              downloading: () => undefined,
+            },
+            kase.language,
+          ),
         ),
       );
       for (const built of concurrent) expect(hex(built)).toBe(kase.weights.sha256);

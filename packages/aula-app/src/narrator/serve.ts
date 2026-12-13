@@ -19,7 +19,7 @@ export interface PageVoice {
   speak(
     words: readonly string[],
     voice: Voice,
-    language: NarrationLanguage | undefined,
+    language: NarrationLanguage,
     text: TextCue,
     signal: AbortSignal,
   ): Promise<Speech>;

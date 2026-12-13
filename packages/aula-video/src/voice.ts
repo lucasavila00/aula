@@ -3,7 +3,7 @@
 // the voice is aula-voice. A voice that is not in the table is `voice-unknown` where it was given, and a
 // file of the voice that cannot be had is `voice-download`.
 
-import { type AulaVideo, DEFAULT_LANGUAGE, isVoice, speaks, type Voice, voices } from "@beff/aula-core";
+import { type AulaVideo, isVoice, speaks, type Voice, voices } from "@beff/aula-core";
 import { definedAt, type Host } from "@beff/aula-core/run";
 import type { Narrator, Narrators } from "@beff/aula-narration";
 
@@ -74,8 +74,8 @@ export interface VoiceChoice {
  * a page that cannot run a voice, or a voice that fails to load, is an error (#1315). A picked
  * voice that does not speak the language of the video (#1429, #1438) is not a choice for it, so
  * the recommended voice speaks it. */
-export function effectiveVoice(recommended: Voice, choice: VoiceChoice, language?: AulaVideo["language"]): Voice {
+export function effectiveVoice(recommended: Voice, choice: VoiceChoice, language: AulaVideo["language"]): Voice {
   const picked = choice.picked;
-  if (picked !== undefined && picked !== null && !speaks(picked, language ?? DEFAULT_LANGUAGE)) return recommended;
+  if (picked !== undefined && picked !== null && !speaks(picked, language)) return recommended;
   return picked ?? recommended;
 }

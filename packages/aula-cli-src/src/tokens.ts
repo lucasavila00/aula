@@ -10,7 +10,7 @@ import { wrongArgument } from "@beff/aula-video";
 /** The token ids of each model run of a text, on every machine, with the video lexicon
  * `lexicon` (none for the training data). */
 export function createTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
-  return textTokens(lexicon);
+  return textTokens(lexicon, "en");
 }
 
 /** Kokoro batches for Brazilian Portuguese: the video lexicon and aula's Portuguese rules, then

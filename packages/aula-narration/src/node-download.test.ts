@@ -265,8 +265,8 @@ test("voiceFileChecks keeps a failed check: a later voice does not download the 
     return Promise.reject(fetchFailed());
   };
   const voices = narrators(capabilities, optionsFor(cacheFolder.path, fetch, waits));
-  const first = await voices.files("aula/aula");
-  const second = await voices.files("aula/aula");
+  const first = await voices.files("aula/aula", "en");
+  const second = await voices.files("aula/aula", "en");
   expect(first).toEqual({
     _tag: "Left",
     left: { url: expect.stringContaining("/aula-voice.avw"), status: null, reason: "ECONNRESET" },

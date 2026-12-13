@@ -93,7 +93,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
       [2, 1],
     ]);
     expect(cues[0]?.pause).toBe(2);
-    const narrator = narrators(capabilities, options).of(voice);
+    const narrator = narrators(capabilities, options).of(voice, "en");
     const chapters = await narrateScript(
       (words, text) => narrator.speak(words, text),
       [cues],

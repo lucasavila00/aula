@@ -44,7 +44,7 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });
-  const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
+  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);

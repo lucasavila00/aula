@@ -496,7 +496,7 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   expect(maeve.dataset["voice"]).toBe("phonon/maeve");
   expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
   // Each voice of English has its row, after "Use recommended" (#1438: the pt-BR voices are not).
-  const english = allVoices.filter((voice) => speaks(voice, "en-GB"));
+  const english = allVoices.filter((voice) => speaks(voice, "en"));
   expect(
     voiceRows()
       .slice(1)

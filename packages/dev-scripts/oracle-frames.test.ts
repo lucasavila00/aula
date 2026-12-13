@@ -426,7 +426,7 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
     const h = host(capabilities, ROOT);
     const script = narrationScript(project, texts(project, h));
     for (const [index, cues] of script.entries()) {
-      const narration = estimateNarration(cues);
+      const narration = estimateNarration(cues, "en");
       const drawn = renderChapter(project, index, { host: h, narration })?.value?.scene;
       const kept = renderChapter(project, index, { host: h, narration, oracle: true })?.value?.scene;
       if (drawn === undefined || kept === undefined)

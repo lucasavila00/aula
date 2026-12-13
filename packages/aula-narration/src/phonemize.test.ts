@@ -291,7 +291,7 @@ test("two lexicons keep separate cache entries for the same text", async () => {
 test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens <folder>)", async () => {
   const lexicon = { aula: { say: "ow la" } };
   const read = async (text: string, withLexicon: boolean): Promise<string[]> =>
-    (await textTokens(withLexicon ? lexicon : {})(text)).map((batch) => batch.phonemes);
+    (await textTokens(withLexicon ? lexicon : {}, "en")(text)).map((batch) => batch.phonemes);
   expect(await read("I like aula.", true)).toEqual(await read("I like ow la.", false));
   expect(await read("I like aula.", false)).not.toEqual(await read("I like ow la.", false));
 });

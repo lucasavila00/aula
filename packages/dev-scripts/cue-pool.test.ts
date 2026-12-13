@@ -98,7 +98,7 @@ const voiceOn = (pool: Pool) =>
     ),
     noDownload,
     ASSETS,
-  ).of("aula/aula");
+  ).of("aula/aula", "en");
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
@@ -136,13 +136,17 @@ test(
     expect(count).toBeGreaterThan(20);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = aulaVoice(files, {
-      fetch: noDownload,
-      sleep: () => Promise.resolve(),
-      cache: ASSETS,
-      downloading: () => undefined,
-      downloadTried: () => undefined,
-    });
+    const here = aulaVoice(
+      files,
+      {
+        fetch: noDownload,
+        sleep: () => Promise.resolve(),
+        cache: ASSETS,
+        downloading: () => undefined,
+        downloadTried: () => undefined,
+      },
+      "en",
+    );
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(

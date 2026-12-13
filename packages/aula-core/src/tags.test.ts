@@ -77,7 +77,7 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     theme: defaultTheme,
     ownTheme: {},
     warningsAreErrors: undefined,
-    language: "en-GB",
+    language: "en",
     call,
   };
   const handSeries: AulaSeries = {
@@ -85,7 +85,7 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     id: "inner",
     title: "Inner",
     videos: [handVideo],
-    language: "en-GB",
+    language: "en",
     call,
   };
   expect(isAulaVideo(handVideo)).toBe(true);

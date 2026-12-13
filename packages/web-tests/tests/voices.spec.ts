@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
 import { press } from "../controls.ts";
-import { voices } from "../../aula-core/src/voices.ts";
+import { speaks, voices } from "../../aula-core/src/voices.ts";
 
 // The one test that downloads a Phonon voice (#1049), on the isolated page of `aula web examples`,
 // with the real narrators: examples/voice-phonon recommends phonon/maeve. The rules of the voice
@@ -57,8 +57,10 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
     await row.click();
     const dialog = page.getByRole("dialog", { name: "Narrator" });
     await expect(dialog).toBeVisible();
-    // "Use recommended", then each voice of the table.
-    await expect(dialog.locator(".voices-list button")).toHaveCount(voices.length + 1);
+    // "Use recommended", then each voice of the table that speaks English (#1438).
+    await expect(dialog.locator(".voices-list button")).toHaveCount(
+      voices.filter((voice) => speaks(voice, "en")).length + 1,
+    );
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
   });

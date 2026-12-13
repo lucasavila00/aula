@@ -205,7 +205,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter + 1);
-    const drawn = project.render(chapter + 1, estimateNarration(script.right.script[chapter + 1] ?? []));
+    const drawn = project.render(
+      chapter + 1,
+      estimateNarration(script.right.script[chapter + 1] ?? [], project.language),
+    );
     if (drawn._tag === "Left") return null;
     const { scene, narration, frames, moves } = drawn.right;
     // A paragraph past the narrated ones (no `say` item) shows the still of the last narrated one.
@@ -228,7 +231,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
-    const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? []));
+    const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? [], project.language));
     if (drawn._tag === "Left") return null;
     const { scene, narration, frames, moves } = drawn.right;
     const cardFrame = (end: number): number => Math.min(Math.max(Math.floor(0.6 * end), 0), Math.max(frames - 1, 0));

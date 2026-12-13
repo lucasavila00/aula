@@ -77,7 +77,7 @@ test(
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
-    const narrator = aulaVoice(capabilities, options);
+    const narrator = aulaVoice(capabilities, options, "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration, samples } = joinChapter(cues, speeches);

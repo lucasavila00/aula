@@ -203,7 +203,7 @@ test("the real videos play the same from the pruned scene as from the full one",
     const script = narrationScript(project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };
     for (const [index, cues] of script.entries()) {
-      const narration = estimateNarration(cues);
+      const narration = estimateNarration(cues, "en");
       const full = renderChapter(project, index, { host: h, narration, prune: false });
       const pruned = renderChapter(project, index, { host: h, narration });
       expect(full.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

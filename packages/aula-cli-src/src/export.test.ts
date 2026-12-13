@@ -123,7 +123,7 @@ test("the export format: the default is 1280x720 at 60 fps; --resolution gives t
 });
 
 test("the narration language maps to its ISO 639-2 code; an unknown language is an error", () => {
-  expect(iso639Code("en-GB")).toBe("eng");
+  expect(iso639Code("en")).toBe("eng");
   expect(iso639Code("en")).toBe("eng");
   expect(iso639Code("pt-BR")).toBe("por");
   expect(iso639Code("pt")).toBe("por");
@@ -235,7 +235,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: iso639Code("en-GB") },
+  tags: { language: iso639Code("en") },
   disposition: { default: 1 },
 };
 

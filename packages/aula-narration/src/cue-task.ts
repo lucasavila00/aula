@@ -25,7 +25,7 @@ type CueTaskCapabilities = Capabilities<NarratorCapability>;
 export interface Cue {
   words: readonly string[];
   voice: Voice;
-  language?: NarrationLanguage | undefined;
+  language: NarrationLanguage;
   text: TextCue;
 }
 
@@ -59,9 +59,10 @@ export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<Ei
 /** Loads aula-voice in the worker (the engine, the G2P data and the model) with no cue: the warm
  * worker of a command runs it before the first cue (`Pool.warm`). Each voice needs aula-voice:
  * it is the reference of the word times and the fallback of the page. It runs the duration
- * predictor alone, so no sound is made for it. */
+ * predictor alone, so no sound is made for it. The command warms before it reads the root, so
+ * it loads the English model: a pt-BR root loads its own model at its first cue. */
 export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
-  await capabilities.narrator.of(DEFAULT_VOICE).predict(runStorageCapabilities(processRunStorage), ["Ready."], {
+  await capabilities.narrator.of(DEFAULT_VOICE, "en").predict(runStorageCapabilities(processRunStorage), ["Ready."], {
     plain: ["Ready."],
     sentences: [0],
     sentencePause: 0,

@@ -48,7 +48,7 @@ test(
   "the estimate of the paragraphs of projects/ is within 2 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
-    const narrator = aulaVoice(capabilities, options);
+    const narrator = aulaVoice(capabilities, options, "en");
     const found = projects();
     expect(found.length).toBeGreaterThan(0);
     let characters = 0;
@@ -66,7 +66,7 @@ test(
         measured += timing.samples / timing.sampleRate;
         pauses += (cue.sentences.length - 1) * cue.sentencePause;
         margins += LEAD_MARGIN + TRAIL_MARGIN;
-        const estimate = estimateNarration([cue]);
+        const estimate = estimateNarration([cue], "en");
         const [one] = estimate.cues;
         if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
         estimated += (one.endFrame - one.startFrame) / estimate.sampleRate;

@@ -44,7 +44,9 @@ test(
     const project = seriesVideos(series).videos.find((video) => video.video.id === VIDEO)?.video;
     if (project === undefined) throw new Error(`${EXAMPLES}/index.ts has no video ${VIDEO}`);
     const disk = host(capabilities, ROOT);
-    const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
+    const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
+      estimateNarration(cues, project.language),
+    );
     const scenes = narrations.map((narration, index) => {
       const drawn = renderChapter(project, index, { host: disk, narration });
       if (drawn.value === undefined) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));

@@ -41,14 +41,14 @@ export const voices: readonly Voice[] = Object.keys(NARRATORS).filter(isVoice);
  * gives a narrator. */
 export const DEFAULT_VOICE: Voice = "aula/aula";
 
-/** The language of the narration of a root (#1429): the `language` field of its `aula.json`.
- * Absent there, the root narrates in English (`"en-GB"`, the default). `"pt-BR"` narrates in
- * Brazilian Portuguese. The language is a fact of the root, resolved onto each video
+/** The language of the narration of a root (#1429, #1449): the required `language` field of
+ * its `aula.json`. `"en"` narrates in English (its voices are British and American English),
+ * `"pt-BR"` in Brazilian Portuguese. The language is a fact of the root, resolved onto each video
  * (`AulaVideo.language`); it is not a theme field and no video gives it. */
-export type NarrationLanguage = "en-GB" | "pt-BR";
+export type NarrationLanguage = "en" | "pt-BR";
 
 /** The language of a root whose `aula.json` gives none. */
-export const DEFAULT_LANGUAGE: NarrationLanguage = "en-GB";
+export const DEFAULT_LANGUAGE: NarrationLanguage = "en";
 
 /** True when `voice` speaks `language` (#1429, #1438): `aula/aula` is a voice of every language
  * (the language gives its model); each Phonon voice speaks the language of its catalogue locale. */

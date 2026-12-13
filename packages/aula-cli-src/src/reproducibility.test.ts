@@ -37,8 +37,8 @@ const noDownload = (url: string): Promise<Response> =>
   );
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
-  const first = await createAulaVoice(capabilities, noDownload, ASSETS).speak(WORDS, TEXT);
-  const second = await createAulaVoice(capabilities, noDownload, ASSETS).speak(WORDS, TEXT);
+  const first = await createAulaVoice(capabilities, noDownload, ASSETS, "en").speak(WORDS, TEXT);
+  const second = await createAulaVoice(capabilities, noDownload, ASSETS, "en").speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.
   expect({
     words: first.words.map((w) => w.text),

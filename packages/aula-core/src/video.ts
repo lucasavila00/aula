@@ -115,8 +115,8 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
    * has resolved and that gives none: `aula check` reads that as the default, false. */
   readonly warningsAreErrors: boolean | undefined;
   /** The language of the narration of the video (#1429): the `language` field of the root's
-   * `aula.json`, resolved by the loader (`withRootLanguage`); `"en-GB"` when the root gives
-   * none. Not a field of `AulaVideo({…})`: the root has one language for all its videos. */
+   * `aula.json` (required, #1449), resolved by the loader (`withRootLanguage`). Not a field of
+   * `AulaVideo({…})`: the root has one language for all its videos. */
   readonly language: NarrationLanguage;
   /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
   readonly _tag: "AulaVideo";
