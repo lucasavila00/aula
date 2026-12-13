@@ -128,7 +128,7 @@ export function timeline(
   text: ChapterText,
   moves: readonly number[] = [],
 ): TimelineEntry[] {
-  return engine.timeline(narration ?? undefined, text, new Uint32Array(moves));
+  return engine.timeline(narration == null ? undefined : narration, text, new Uint32Array(moves));
 }
 
 /** The frame where each paragraph of a chapter starts (its cue start), in order, up to the

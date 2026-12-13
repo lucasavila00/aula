@@ -125,7 +125,7 @@ async function recorded(page: Page): Promise<void> {
     class Recorded extends AudioContext {
       tap: GainNode;
       constructor(options?: AudioContextOptions | null | undefined) {
-        super(options ?? undefined);
+        super(options == null ? undefined : options);
         window.playedRate = this.sampleRate;
         window.audioClock = () => this.currentTime;
         this.tap = this.createGain();
@@ -157,11 +157,15 @@ async function recorded(page: Page): Promise<void> {
         ) => {
           Object.assign(voice, { length: source.buffer?.length ?? 0, start: Math.max(when ?? 0, this.currentTime) });
           window.voices.push(voice);
-          start(when ?? undefined, offset ?? undefined, duration ?? undefined);
+          start(
+            when == null ? undefined : when,
+            offset == null ? undefined : offset,
+            duration == null ? undefined : duration,
+          );
         };
         source.stop = (when?: number | null | undefined) => {
           voice.stop = Math.max(when ?? 0, this.currentTime);
-          stop(when ?? undefined);
+          stop(when == null ? undefined : when);
         };
         return source;
       }

@@ -85,7 +85,7 @@ let tools: Tools<Path2D, Image> | null | undefined = null;
 /** Paints the wanted frame, when it is not the one on the canvas. */
 function draw(): void {
   if (!context || !canvas || !tools) return;
-  const chapter = wanted.index == null ? null : (chapters.get(wanted.index) ?? null);
+  const chapter = wanted.index == null ? null : chapters.get(wanted.index);
   const frame = chapter ? Math.min(Math.max(Math.round(wanted.frame), 0), chapter.last) : 0;
   const camera = wanted.camera;
   if (painted && painted.chapter === chapter && painted.frame === frame && painted.camera === camera) return;
@@ -414,7 +414,7 @@ function paintSlide(message: Extract<ToSlide, { kind: "show" }>, module: Sampler
   const fit = fitOf(slidePicture.info.width, slidePicture.info.height, slideCanvas.width, slideCanvas.height);
   paint(
     slideContext,
-    slidePicture.sampler.slide(frame, message.camera, message.chrome, slideText?.sampler ?? null),
+    slidePicture.sampler.slide(frame, message.camera, message.chrome, slideText?.sampler),
     slidePicture,
     fit,
     tools,
@@ -447,7 +447,7 @@ export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame
         if (chapter == null || chapter.scene.byteLength === 0) return { frame };
         await loadSlidePicture(message.key, chapter.scene);
       }
-      if (message.textKey !== (slideText?.key ?? null)) {
+      if (message.textKey !== slideText?.key) {
         slideText?.sampler.release();
         slideText = null;
         if (message.textKey != null) {

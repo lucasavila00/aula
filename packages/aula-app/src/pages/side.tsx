@@ -56,7 +56,7 @@ function shownView(leaf: { params: object; loaderData?: ViewData | undefined | n
   const data = leaf?.loaderData;
   if (leaf == null || data == null) throw new Error("the side column shows before the data of its view");
   const params: Partial<Record<string, string>> = leaf.params;
-  return { video: params["video"] ?? null, data };
+  return { video: params["video"], data };
 }
 
 /** The route path of the view `view` of a video. */

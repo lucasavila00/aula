@@ -103,8 +103,11 @@ const themeOf = (narrator: Voice | null | undefined): VideoTheme | null | undefi
 /** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
  * narrator `narrator`. */
 const onMaeve = (narrator?: Choice<Voice> | null | undefined): UiState =>
-  after(start(), kept(narrator ?? undefined), { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") })
-    .state;
+  after(start(), kept(narrator == null ? undefined : narrator), {
+    type: "video",
+    name: "voice-phonon",
+    theme: themeOf("phonon/maeve"),
+  }).state;
 
 /** The id of the pick that downloads in `state`. */
 const pickId = (state: UiState): number => {

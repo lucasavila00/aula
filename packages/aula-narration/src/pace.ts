@@ -95,14 +95,13 @@ export function paceSpans(
     starts.push(length + lead);
     length += lead + span.end - span.start + trail;
   }
-  const words =
-    times?.flatMap((sentence, k) => {
-      const span = spans[k] ?? { start: 0, end: 0 };
-      const at = starts[k] ?? 0;
-      const move = (seconds: number): number =>
-        (at + Math.min(Math.max(Math.round(seconds * rate), span.start), span.end) - span.start) / rate;
-      return sentence.map((word) => ({ text: word.text, start: move(word.start), end: move(word.end) }));
-    }) ?? null;
+  const words = times?.flatMap((sentence, k) => {
+    const span = spans[k] ?? { start: 0, end: 0 };
+    const at = starts[k] ?? 0;
+    const move = (seconds: number): number =>
+      (at + Math.min(Math.max(Math.round(seconds * rate), span.start), span.end) - span.start) / rate;
+    return sentence.map((word) => ({ text: word.text, start: move(word.start), end: move(word.end) }));
+  });
   return { starts, begins: starts.map((start) => start - lead), length, words };
 }
 

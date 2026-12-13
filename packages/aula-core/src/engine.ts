@@ -1509,7 +1509,7 @@ class MobjectClass {
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" && color != null ? color : opts;
-    raw(this).setFill(c, o.opacity ?? undefined, o.family ?? true);
+    raw(this).setFill(c, o.opacity == null ? undefined : o.opacity, o.family ?? true);
     return this;
   }
   /** `setStroke(color, { width, opacity })`; `setStroke({ width })` keeps the colour. */
@@ -1527,7 +1527,12 @@ class MobjectClass {
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" && color != null ? color : opts;
-    raw(this).setStroke(c, o.width ?? undefined, o.opacity ?? undefined, o.family ?? true);
+    raw(this).setStroke(
+      c,
+      o.width == null ? undefined : o.width,
+      o.opacity == null ? undefined : o.opacity,
+      o.family ?? true,
+    );
     return this;
   }
   /** Sets the fill and stroke colour of the family, or of this node only with `family: false`.
@@ -2169,7 +2174,7 @@ class MobjectClass {
     opts: { samplePoints?: number | null | undefined } = {},
   ): [(t: number) => Point, number][] {
     return Array.from({ length: this.getNumCurves() }, (_v, i) =>
-      this.getNthCurveFunctionWithLength(i, opts.samplePoints ?? undefined),
+      this.getNthCurveFunctionWithLength(i, opts.samplePoints == null ? undefined : opts.samplePoints),
     );
   }
   /** `[startAnchors, firstHandles, secondHandles, endAnchors]` (Manim
@@ -2195,7 +2200,7 @@ class MobjectClass {
   /** The length of the own path (Manim `get_arc_length`). */
   getArcLength(samplePointsPerCurve?: number | null | undefined): number {
     return Array.from({ length: this.getNumCurves() }, (_v, i) =>
-      this.getNthCurveLength(i, samplePointsPerCurve ?? undefined),
+      this.getNthCurveLength(i, samplePointsPerCurve == null ? undefined : samplePointsPerCurve),
     ).reduce((a, b) => a + b, 0);
   }
   /** Adds `n` curves to the own path: the curves are cut into pieces (Manim
@@ -2241,8 +2246,13 @@ class MobjectClass {
   setStyle(opts: StyleSettings & { family?: boolean | null | undefined } = {}): this {
     const { fillColor, fillOpacity, strokeColor, strokeWidth, strokeOpacity, family: familyValue = true } = opts;
     const family = familyValue ?? true;
-    raw(this).setFill(fillColor ?? undefined, fillOpacity ?? undefined, family);
-    raw(this).setStroke(strokeColor ?? undefined, strokeWidth ?? undefined, strokeOpacity ?? undefined, family);
+    raw(this).setFill(fillColor == null ? undefined : fillColor, fillOpacity == null ? undefined : fillOpacity, family);
+    raw(this).setStroke(
+      strokeColor == null ? undefined : strokeColor,
+      strokeWidth == null ? undefined : strokeWidth,
+      strokeOpacity == null ? undefined : strokeOpacity,
+      family,
+    );
     return this;
   }
   /** The fill and the stroke (Manim `get_style`). `simple` has no effect: a mobject has one
@@ -2309,8 +2319,9 @@ class MobjectClass {
     color?: Color | null | undefined,
     opacity?: number | null | undefined,
   ): this {
-    if (arrayName === "fill_rgbas") raw(this).setFill(color ?? undefined, opacity ?? undefined, true);
-    else raw(this).setStroke(color ?? undefined, undefined, opacity ?? undefined, true);
+    if (arrayName === "fill_rgbas")
+      raw(this).setFill(color == null ? undefined : color, opacity == null ? undefined : opacity, true);
+    else raw(this).setStroke(color == null ? undefined : color, undefined, opacity == null ? undefined : opacity, true);
     return this;
   }
   /** `[fill colour]` (Manim `get_fill_colors`: one colour each here). */
@@ -3017,11 +3028,15 @@ export interface StyleOptions {
 /** `m` with the style options applied, in Manim's order. */
 export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
   if (style.color != null) raw(m).setColor(style.color, true);
-  raw(m).setFill(style.fillColor ?? undefined, style.fillOpacity ?? undefined, true);
+  raw(m).setFill(
+    style.fillColor == null ? undefined : style.fillColor,
+    style.fillOpacity == null ? undefined : style.fillOpacity,
+    true,
+  );
   raw(m).setStroke(
-    style.strokeColor ?? undefined,
-    style.strokeWidth ?? undefined,
-    style.strokeOpacity ?? undefined,
+    style.strokeColor == null ? undefined : style.strokeColor,
+    style.strokeWidth == null ? undefined : style.strokeWidth,
+    style.strokeOpacity == null ? undefined : style.strokeOpacity,
     true,
   );
   return m;
@@ -3690,7 +3705,7 @@ export function flatPoints(items: readonly Points[]): Point[] {
  * `m.VMobject().setPointsAsCorners(points)` (Manim). */
 export function polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polyline(flatPoints(items)), style ?? undefined);
+  return shape(() => engine.polyline(flatPoints(items)), style == null ? undefined : style);
 }
 export function CubicBezier(
   startAnchor: Point,
@@ -3846,21 +3861,20 @@ export interface StackFrame {
   col: number;
 }
 
-/** A call that needs a place (a timeline item, `AulaChapter`, `AulaVideo`): an Error made at the
- * call. The host reads its frames when the chapter runs (`ChapterSlot.frames`). */
-type Call = Error;
-
+/** The data of a timeline item: its `call` is an Error made at the call that needs a place
+ * (a timeline item, `AulaChapter`, `AulaVideo`); the host reads its frames when the chapter
+ * runs (`ChapterSlot.frames`). */
 type TimelineItemData =
   | {
       readonly kind: "paragraph";
-      readonly call: Call;
+      readonly call: Error;
       readonly notes: Notes;
       readonly lead: number;
     }
-  | { readonly kind: "say"; readonly call: Call; readonly parts: readonly SayPart[] }
+  | { readonly kind: "say"; readonly call: Error; readonly parts: readonly SayPart[] }
   | {
       readonly kind: "embed";
-      readonly call: Call;
+      readonly call: Error;
       readonly note: string;
       /** The file: an imported file, as the call got it. */
       readonly path: Asset;
@@ -3868,7 +3882,7 @@ type TimelineItemData =
     }
   | {
       readonly kind: "show";
-      readonly call: Call;
+      readonly call: Error;
       readonly note: string;
       readonly move: ((s: Scene) => void) | undefined | null;
       /** The timing text after the note: a share of its `say` (`25%`) or seconds (`3s`). The
@@ -4084,7 +4098,7 @@ function inMove(): Disposable {
   };
 }
 
-function item(name: string, data: (call: Call) => TimelineItemData): TimelineItem {
+function item(name: string, data: (call: Error) => TimelineItemData): TimelineItem {
   if (moving) {
     fault(
       `${name}: called while a move runs`,
@@ -4394,7 +4408,7 @@ export class Scene {
     }
     const list = animations("s.play", items);
     this.#part();
-    this.#raw.play(at, list, o?.runTime ?? undefined);
+    this.#raw.play(at, list, o?.runTime == null ? undefined : o?.runTime);
     this.#rules?.play(at);
   }
   add(...items: Mobjects[]): void {
@@ -4423,13 +4437,13 @@ export class Scene {
   wait(duration?: number | null | undefined, _opts: { frozenFrame?: boolean | null | undefined } = {}): void {
     const at = this.#place();
     this.#part();
-    this.#raw.wait(at, duration ?? undefined);
+    this.#raw.wait(at, duration == null ? undefined : duration);
   }
   /** `wait(duration)` (Manim `pause`). */
   pause(duration?: number | null | undefined): void {
     const at = this.#place();
     this.#part();
-    this.#raw.wait(at, duration ?? undefined);
+    this.#raw.wait(at, duration == null ? undefined : duration);
   }
   /** The objects on the stage, without the docked heading, that no other object on the stage
    * holds (Manim `get_top_level_mobjects`). */
@@ -4528,7 +4542,7 @@ export class Scene {
 }
 
 /** The place of `call` in the chapter file: its first frame in that file. */
-function placeIn(call: Call, slot: ChapterSlot): Location {
+function placeIn(call: Error, slot: ChapterSlot): Location {
   const frame = slot.frames(call).find((f) => f.file === slot.source);
   return { file: slot.file, line: frame?.line ?? 0, col: frame?.col ?? 0 };
 }
@@ -4560,7 +4574,7 @@ export interface ChapterSlot {
  * cannot play. */
 function clipFile(
   slot: ChapterSlot,
-  call: Call,
+  call: Error,
   file: Asset,
   image: Asset | undefined | null,
 ): { path: string; image: string | undefined | null; file: Result<ClipFile, string>; problems: Diagnostic[] } {
@@ -4662,11 +4676,12 @@ function write(
   // A chapter of plain JavaScript can leave out `camera`, or give another value: the engine
   // says so, with the list of the modes.
   const camera: unknown = chapter.camera;
+  const cameraText = camera == null || typeof camera === "string" ? camera : JSON.stringify(camera);
   handle.header(
     placeIn(chapter.headingCall, slot),
     [...chapter.headingParts],
     chapter.metaphor,
-    (camera == null || typeof camera === "string" ? camera : JSON.stringify(camera)) ?? undefined,
+    cameraText == null ? undefined : cameraText,
   );
   card?.();
   let paragraphs = 0;
@@ -4681,11 +4696,11 @@ function write(
     } else if (r.kind === "embed") {
       const clip = clipFile(slot, r.call, r.path, r.image);
       problems.push(...clip.problems);
-      handle.embed(at, r.note ?? undefined, clip.path ?? undefined, clip.image ?? undefined, clip.file ?? undefined);
+      handle.embed(at, r.note, clip.path, clip.image == null ? undefined : clip.image, clip.file);
     } else if (r.move == null) {
-      handle.open(at, r.note ?? undefined, r.timing ?? undefined);
+      handle.open(at, r.note, r.timing == null ? undefined : r.timing);
     } else {
-      handle.show(at, r.note ?? undefined, r.timing ?? undefined);
+      handle.show(at, r.note, r.timing == null ? undefined : r.timing);
       if (scene != null) {
         using move = inMove();
         r.move(scene);

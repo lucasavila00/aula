@@ -1068,7 +1068,7 @@ export abstract class CoordinateSystem extends Mobject {
   }
   /** The slope of the tangent of `graph` at `x` (Manim `slope_of_tangent`). */
   slopeOfTangent(x: number, graph: PlotMobject, opts: { dx?: number | null | undefined } = {}): number {
-    return Math.tan(this.angleOfTangent(x, graph, opts.dx ?? undefined));
+    return Math.tan(this.angleOfTangent(x, graph, opts.dx == null ? undefined : opts.dx));
   }
   /** The graph of the derivative of `graph` (Manim `plot_derivative_graph`). */
   plotDerivativeGraph(
@@ -2165,7 +2165,11 @@ export class SampleSpaceMobject extends Mobject {
     colors?: readonly Color[] | null | undefined,
     vect?: Point | null | undefined,
   ): this {
-    this.horizontalParts = this.getHorizontalDivision(pList, colors ?? undefined, vect ?? undefined);
+    this.horizontalParts = this.getHorizontalDivision(
+      pList,
+      colors == null ? undefined : colors,
+      vect == null ? undefined : vect,
+    );
     return this.add(this.horizontalParts);
   }
   divideVertically(
@@ -2173,7 +2177,11 @@ export class SampleSpaceMobject extends Mobject {
     colors?: readonly Color[] | null | undefined,
     vect?: Point | null | undefined,
   ): this {
-    this.verticalParts = this.getVerticalDivision(pList, colors ?? undefined, vect ?? undefined);
+    this.verticalParts = this.getVerticalDivision(
+      pList,
+      colors == null ? undefined : colors,
+      vect == null ? undefined : vect,
+    );
     return this.add(this.verticalParts);
   }
   /** A brace and a label on each part (Manim `get_subdivision_braces_and_labels`). A string

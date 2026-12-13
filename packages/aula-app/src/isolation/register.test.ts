@@ -62,7 +62,7 @@ function fakePage(
     self,
     navigator: container == null ? {} : { serviceWorker: container },
     sessionStorage: {
-      getItem: (key) => storage.get(key) ?? null,
+      getItem: (key) => storage.get(key),
       setItem: (key, value) => {
         storage.set(key, value);
       },

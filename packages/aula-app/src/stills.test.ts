@@ -39,7 +39,7 @@ test("a still is its chapter's picture with its alt text; the same request is th
   expect(asked).toEqual(["intro/0"]);
   expect(painted).toEqual([[10, 20]]);
   // A chapter that the build does not draw has no still.
-  expect(await stills.still("intro", 1, 0, 0)).toBeNull();
+  expect(await stills.still("intro", 1, 0, 0)).toBeUndefined();
 });
 
 test("a change of the files drops the URLs of the kept stills and adds one to the revision: the next request asks the build again", async () => {

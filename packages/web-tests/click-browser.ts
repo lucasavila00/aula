@@ -104,7 +104,7 @@ export function clickBrowser(): void {
   // moves.
   class Watched extends AudioWorkletNode {
     constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
-      super(context, name, options ?? undefined);
+      super(context, name, options == null ? undefined : options);
       if (name !== "aula-player") return;
       this.port.addEventListener(
         "message",
