@@ -7,8 +7,8 @@ import { expect, test } from "vitest";
 import { AulaSeries, AulaVideo, m, resolveVideo, resolveVideos, say, VOICE_NOTICE } from "./index.ts";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 
-const video = (theme: m.ThemePart, id = "v") => AulaVideo({ id, title: say`V`, music: false, chapters: [], theme });
-const notice = (theme: m.ThemePart) => resolvedVideo(video(theme)).theme.picture.notice;
+const video = (theme: m.ThemePart, id: string) => AulaVideo({ id, title: say`V`, music: false, chapters: [], theme });
+const notice = (theme: m.ThemePart) => resolvedVideo(video(theme, "v")).theme.picture.notice;
 
 test("a video with a Phonon 40M voice shows the voice notice", () => {
   expect(notice({ narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
@@ -36,10 +36,10 @@ test("a series gives the notice to each video whose voice is non-commercial", ()
 test("the run's voice gives the notice: a pick of a Phonon 40M voice adds it, and --notice keeps it", () => {
   expect(notice({ narration: { narrator: "phonon/zoey" } })).toBe(false);
   expect(notice({})).toBe(false);
-  const picked = resolveVideo(video({}), { ...EN, language: "pt-BR", voice: () => "phonon/debora" });
+  const picked = resolveVideo(video({}, "v"), { ...EN, language: "pt-BR", voice: () => "phonon/debora" });
   expect(picked.theme.narration.narrator).toBe("phonon/debora");
   expect(picked.recommended).toBe("aula/aula");
   expect(picked.theme.picture.notice).toBe(VOICE_NOTICE);
-  const noticed = resolveVideo(video({}), { ...EN, voice: () => "phonon/davi", notice: "Lesson 1" });
+  const noticed = resolveVideo(video({}, "v"), { ...EN, voice: () => "phonon/davi", notice: "Lesson 1" });
   expect(noticed.theme.picture.notice).toBe(`${VOICE_NOTICE} · Lesson 1`);
 });

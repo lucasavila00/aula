@@ -15,14 +15,14 @@ import { wrongArgument } from "@beff/aula-video";
 
 /** The token ids of each model run of a text, on every machine, with the video lexicon
  * `lexicon` (none for the training data). */
-export function createTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
+export function createTokens(lexicon: Lexicon): (text: string) => Promise<TokenBatch[]> {
   return textTokens(lexicon, "en");
 }
 
 /** Kokoro batches for Brazilian Portuguese: the video lexicon and aula's Portuguese rules, then
  * `EspeakG2P("pt-br")` in the engine, then the same token table as English. `--language pt-BR`
  * takes no folder and so no lexicon; a pt-BR folder gives its lexicon (#1429). */
-export function portugueseTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
+export function portugueseTokens(lexicon: Lexicon): (text: string) => Promise<TokenBatch[]> {
   const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
@@ -30,7 +30,7 @@ export function portugueseTokens(lexicon: Lexicon = {}): (text: string) => Promi
 /** Kokoro batches for Spanish: the video lexicon and aula's Spanish rules, then
  * `EspeakG2P("es-419")` in the engine, then the same token table as English. `--language es-419`
  * takes no folder and so no lexicon; an es-419 folder gives its lexicon (#1418). */
-export function spanishTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
+export function spanishTokens(lexicon: Lexicon): (text: string) => Promise<TokenBatch[]> {
   const phonemize = spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }

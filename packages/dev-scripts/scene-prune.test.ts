@@ -198,8 +198,8 @@ test("the real videos play the same from the pruned scene as from the full one",
   expect(folders.length).toBeGreaterThan(2);
   const rows: string[] = [];
   for (const folder of folders) {
-    const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder);
-    const h = host(capabilities, ROOT);
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder, [], [], undefined);
+    const h = host(capabilities, ROOT, []);
     const script = narrationScript(project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };
     for (const [index, cues] of script.entries()) {

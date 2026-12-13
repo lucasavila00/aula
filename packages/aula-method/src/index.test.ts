@@ -36,10 +36,7 @@ const theme: m.ThemePart = {
 /** The diagnostics of `check` on a one-chapter project: it runs its moves in order, and the
  * paragraph checks run then. Each is `<severity> line <n>: <message>`. `exists` says which paths
  * are files. */
-function diagnostics(
-  chapter: ReturnType<typeof AulaChapter>,
-  exists: (path: string) => boolean = () => true,
-): string[] {
+function diagnostics(chapter: ReturnType<typeof AulaChapter>, exists: (path: string) => boolean): string[] {
   const project = resolvedVideo(
     AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] }),
   );
@@ -71,9 +68,9 @@ test("a paragraph with no mechanism is a warning", () => {
     say`A square with sides of one unit has an area of one.`,
     show`a caption under a dashed square``25%`,
   );
-  expect(diagnostics(broken)).toMatchInlineSnapshot(`
+  expect(diagnostics(broken, () => true)).toMatchInlineSnapshot(`
     [
-      "warning line 70: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 67: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
@@ -84,7 +81,7 @@ test("a paragraph with a mechanism passes", () => {
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold``25%`,
   );
-  expect(diagnostics(clean)).toMatchInlineSnapshot(`[]`);
+  expect(diagnostics(clean, () => true)).toMatchInlineSnapshot(`[]`);
 });
 
 test("a kit adds its own rule beside the rules of the method", () => {
@@ -115,7 +112,7 @@ test("a kit adds its own rule beside the rules of the method", () => {
   expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
     .toMatchInlineSnapshot(`
       [
-        "warning kit-name-unit line 109: name the unit",
+        "warning kit-name-unit line 106: name the unit",
       ]
     `);
 });
@@ -143,7 +140,7 @@ test("a text on screen may have more than three words", () => {
       m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
     );
   });
-  expect(diagnostics(texts)).toMatchInlineSnapshot(`[]`);
+  expect(diagnostics(texts, () => true)).toMatchInlineSnapshot(`[]`);
 });
 
 test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", () => {
@@ -157,7 +154,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 152: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 149: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
@@ -202,7 +199,7 @@ function moveStarts(first: TimelineItem): number[] {
 }
 
 test("the method starts each move 0.1 s before its words", () => {
-  const core = moveStarts(coreParagraph());
+  const core = moveStarts(coreParagraph({}, {}));
   const method = moveStarts(paragraph`a square doubles its area`({ sources: [] }));
   // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
   // 1.5 s after the heading, and the card docks after 1.0 s, so the first move has its lead too.
@@ -236,8 +233,8 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   ]);
   expect(escape?.message).toBe("paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
-  expect(escape?.location?.line).toBe(234);
+  expect(escape?.location?.line).toBe(231);
   const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(240);
+  expect(broken?.location?.line).toBe(237);
 });

@@ -16,13 +16,14 @@ import { expect, test } from "vitest";
 import { ASSETS, noDownload } from "../../dev-scripts/assets.ts";
 import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
+import { AULA_VOICE_RELEASE } from "../../aula-narration/src/aula-voice.ts";
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 /** The pinned release's config.json, kept in the asset cache. Its SHA-256 is the pinned one. */
 async function pinnedConfig(): Promise<Uint8Array> {
   const kept = cachedAsset(ASSETS, AULA_VOICE_FILES.config);
-  if (!existsSync(kept)) await noDownload(aulaVoiceUrl(AULA_VOICE_FILES.config));
+  if (!existsSync(kept)) await noDownload(aulaVoiceUrl(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE));
   const bytes = new Uint8Array(readFileSync(kept));
   expect(hex(bytes)).toBe(AULA_VOICE_FILES.config.sha256);
   return bytes;

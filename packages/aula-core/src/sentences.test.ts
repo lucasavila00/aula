@@ -4,7 +4,17 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { checkTitle, AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "./index.ts";
+import {
+  checkTitle,
+  AulaChapter,
+  AulaVideo,
+  paragraph,
+  pronounce,
+  readChapter,
+  say,
+  type SayTimelineItem,
+  show,
+} from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript } from "./text.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -16,7 +26,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 const CHUNK_WORDS = 22;
 
 /** The project of one chapter. */
-const project = (chapter: AulaChapter, title = say`Pipes`) =>
+const project = (chapter: AulaChapter, title: SayTimelineItem) =>
   resolvedVideo(AulaVideo({ id: "video", music: false, title, chapters: [chapter] }));
 
 test("each cue has the text of each word for a text voice, and the first word of each sentence", () => {
@@ -26,12 +36,12 @@ test("each cue has the text of each word for a text voice, and the first word of
     metaphor: "a pipe",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`It takes 50 ms. Then the ${pronounce("GB", { say: "Gee Bee" })} drive and the ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} pipe end.`,
       show`a hold``25%`,
     ],
   });
-  const p = project(chapter);
+  const p = project(chapter, say`Pipes`);
   const read = readChapter(p, 1, { host });
   expect(read.diagnostics).toEqual([]);
   if (read.value == null) throw new Error("the chapter did not read");
@@ -58,20 +68,20 @@ test("each cue has the text of each word for a text voice, and the first word of
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", () => {
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
-  const sayLine = 70;
+  const sayLine = 80;
   const chapter = AulaChapter({
     id: "long",
     heading: say`Long`,
     metaphor: "a pipe",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`,
       say`Short. Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`,
       show`a hold``25%`,
     ],
   });
-  const read = readChapter(project(chapter), 1, { host });
+  const read = readChapter(project(chapter, say`Pipes`), 1, { host });
   expect(read.diagnostics.map((d) => [d.code, d.location?.file, d.location?.line])).toEqual([
     ["sentence-too-long", "sentences.test.ts", sayLine],
   ]);
@@ -88,19 +98,19 @@ test("a number counts as its words", () => {
     metaphor: "a pipe",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word 250,000.`,
       show`a hold``25%`,
     ],
   });
-  const read = readChapter(project(chapter), 1, { host });
+  const read = readChapter(project(chapter, say`Pipes`), 1, { host });
   expect(read.diagnostics.map((d) => d.code)).toEqual(["sentence-too-long"]);
 });
 
 test("a title with a sentence over the limit is an error at the line of its say", () => {
   // CHUNK_WORDS + 1 words.
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
-  const titleLine = 102;
+  const titleLine = 112;
   const long = resolvedVideo(AulaVideo({ id: "video", music: false, title, chapters: [] }));
   expect(checkTitle(long, { host }).map((d) => [d.code, d.location?.line])).toEqual([["sentence-too-long", titleLine]]);
 });

@@ -31,7 +31,7 @@ const chapterList = (): HTMLElement => query("ol.chapters");
 const transcriptText = (): HTMLElement => query("#panel-transcript");
 
 /** A moment of a video of 40 s at 3 s that plays, with no wait; `with` changes its fields. */
-const moment = (changes: Partial<Moment> = {}): Moment => ({
+const moment = (changes: Partial<Moment>): Moment => ({
   now: 3,
   duration: 40,
   playback: "playing",
@@ -48,7 +48,7 @@ const moment = (changes: Partial<Moment> = {}): Moment => ({
 });
 
 /** A moment that shows the indicator for `wait`, at chapter `chapter`. */
-const waiting = (wait: Wait, chapter = 0): Moment => moment({ waiting: true, loading: true, wait, chapter });
+const waiting = (wait: Wait, chapter: number): Moment => moment({ waiting: true, loading: true, wait, chapter });
 
 /** The four chapters of the video: the title card and chapters 1 to 3, 10 s each. */
 const CHAPTERS = [
@@ -161,7 +161,7 @@ test("the play button, the time, the seek bar and the playback state follow the 
   expect(page.main.getAttribute("data-playback")).toBe("starting");
   expect(page.playButton.getAttribute("aria-label")).toBe("Pause");
   shown(() => {
-    page.render(moment());
+    page.render(moment({}));
   });
   expect(page.playButton.getAttribute("aria-label")).toBe("Pause");
   expect(page.time.textContent).toBe("0:03 / 0:40");
@@ -609,7 +609,7 @@ test("clear empties the stage, the chapters and the indicator of the video befor
     speed: 1,
   });
   shown(() => {
-    page.fail("The video could not be built.");
+    page.fail("The video could not be built.", []);
   });
   expect(page.stage.querySelector(".embed")).not.toBeNull();
   shown(() => {
@@ -632,7 +632,7 @@ const flushClip = async (): Promise<void> => {
 };
 
 /** A video clip of `clips/a.mp4` at offset 0, paused, unless `changes` say otherwise. */
-const aClip = (changes: Partial<Clip> = {}): Clip => ({
+const aClip = (changes: Partial<Clip>): Clip => ({
   key: "a",
   kind: "video",
   path: "clips/a.mp4",
@@ -814,7 +814,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
 test("a media error event surfaces once, naming the clip, and embed asks play() no more for it", async () => {
   page.reads(() => Promise.resolve(new Uint8Array([1, 2, 3])));
   shown(() => {
-    page.embed(aClip());
+    page.embed(aClip({}));
   });
   const media = clipMedia();
   let plays = 0;
@@ -1119,13 +1119,13 @@ test("the controls hide while the video plays, and show when it does not; the ce
   });
   expect(page.ui.state.chosen).toBe(true);
   shown(() => {
-    page.render(moment());
+    page.render(moment({}));
   });
   expect(page.ui.state.controls.playing).toBe(true);
   expect(page.box.getAttribute("data-controls")).toBe("hidden");
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Pause");
   shown(() => {
-    page.render(waiting({ kind: "draw", chapter: 0 }));
+    page.render(waiting({ kind: "draw", chapter: 0 }, 0));
   });
   expect(page.box.getAttribute("data-controls")).toBe("shown");
   expect(page.box.getAttribute("data-loading")).toBe("true");

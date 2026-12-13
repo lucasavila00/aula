@@ -38,6 +38,7 @@ import {
   VOICES,
 } from "../aula-narration/src/index.ts";
 import { assetCache, cachedAsset } from "../aula-narration/src/node.ts";
+import { AULA_VOICE_RELEASE } from "../aula-narration/src/aula-voice.ts";
 
 /** aula's asset cache: the CLI and the tests keep the pinned files here. */
 export const ASSETS = assetCache(process.env, os.homedir());
@@ -85,7 +86,7 @@ export function testAssets(cache: string): Asset[] {
   });
   return [
     ...[AULA_VOICE_FILES.model, AULA_VOICE_FILES.config, AULA_VOICE_ONNX].map((file) =>
-      asset(aulaVoiceUrl(file), file),
+      asset(aulaVoiceUrl(file, AULA_VOICE_RELEASE), file),
     ),
     asset(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS), AULA_VOICE_WEIGHTS),
     // The pt-BR release (#1429): its raw files, its ONNX export and its hosted weight file.

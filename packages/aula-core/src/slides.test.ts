@@ -19,12 +19,12 @@ function project(theme?: ThemePart | null | undefined) {
     timeline: () => {
       const dot = m.Dot(m.ORIGIN, { radius: 0.4 });
       return [
-        paragraph(),
+        paragraph({}, {}),
         say`A dot appears.`,
         show`a dot fades in``25%`((s) => {
           s.play(m.FadeIn(dot));
         }),
-        paragraph(),
+        paragraph({}, {}),
         say`The dot leaves.`,
         show`the dot fades out``25%`((s) => {
           s.play(m.FadeOut(dot));
@@ -44,7 +44,7 @@ function project(theme?: ThemePart | null | undefined) {
 }
 
 test("a paragraph that clears its picture in its last move is slide-empty, at that move", () => {
-  const run = checkChapter(project(), 1);
+  const run = checkChapter(project(), 1, {});
   const found = run.diagnostics.filter((d) => d.code === "slide-empty");
   expect(found).toHaveLength(1);
   expect(found[0]?.severity).toBe("error");
@@ -53,6 +53,6 @@ test("a paragraph that clears its picture in its last move is slide-empty, at th
 });
 
 test("with page.slides: false there is no slide-empty", () => {
-  const run = checkChapter(project({ page: { slides: false } }), 1);
+  const run = checkChapter(project({ page: { slides: false } }), 1, {});
   expect(run.diagnostics.filter((d) => d.code === "slide-empty")).toEqual([]);
 });

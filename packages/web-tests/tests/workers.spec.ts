@@ -65,7 +65,7 @@ test("the page keeps aula-voice's weight file in Cache Storage, and a new load d
   if (baseURL == null) throw new Error("the project has no baseURL");
   await using profile = await profileContext(playwright, browserName, { baseURL, viewport, serviceWorkers: "block" });
   const page = await profile.context.newPage();
-  await fakeNarrator(page, idleNarrators);
+  await fakeNarrator(page, idleNarrators, 0);
   const asked: string[] = [];
   page.on("request", (request) => {
     if (request.url() === HOSTED_WEIGHTS) asked.push(request.url());

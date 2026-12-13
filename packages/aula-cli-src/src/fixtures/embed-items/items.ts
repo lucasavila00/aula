@@ -12,7 +12,7 @@ export default AulaChapter({
   metaphor: "clips between says",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`An MP4 video.`,
     embed`a test pattern with a tone, in MP4`(demoMp4),
     say`A WebM video.`,

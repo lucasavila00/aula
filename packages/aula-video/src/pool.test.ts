@@ -245,7 +245,7 @@ describe("the pool with fake workers", () => {
     const pool = createPool(fake.transport, options);
     await settle();
     expect(fake.started()).toBe(0);
-    const result = pool.run(TASK, 3);
+    const result = pool.run(TASK, 3, {});
     await settle();
     const [request] = fake.waiting();
     if (request == null) throw new Error("no task on the worker");
@@ -264,7 +264,7 @@ describe("the pool with fake workers", () => {
     async (tasks, workers) => {
       const fake = fakeTransport();
       const pool = createPool(fake.transport, { ...options, size: 8 });
-      const results = Array.from({ length: tasks }, (_, n) => pool.run(TASK, n));
+      const results = Array.from({ length: tasks }, (_, n) => pool.run(TASK, n, {}));
       await settle();
       expect(fake.started()).toBe(workers);
       // All of them load at the same time: none waits for another to be ready.
@@ -290,7 +290,7 @@ describe("the pool with fake workers", () => {
     await settle();
     expect(fake.waiting().map((r) => r.name)).toEqual(["prepare", "prepare"]);
     for (const request of fake.waiting()) fake.fail(request, "no model");
-    const result = pool.run(TASK, 1);
+    const result = pool.run(TASK, 1, {});
     await settle();
     for (const request of fake.waiting()) fake.finish(request, 2);
     expect(await result).toBe(2);
@@ -307,8 +307,8 @@ describe("the pool with fake workers", () => {
     );
     pool.warm(2);
     await settle();
-    const first = pool.run(OTHER, 1);
-    const second = pool.run(TASK, 2);
+    const first = pool.run(OTHER, 1, {});
+    const second = pool.run(TASK, 2, {});
     await settle();
     const [other, task] = fake.waiting();
     if (other == null || task == null) throw new Error("the tasks did not run");
@@ -318,7 +318,7 @@ describe("the pool with fake workers", () => {
     fake.finish(task, 2);
     await Promise.all([first, second]);
     // The worker of OTHER is the first idle worker in the list: TASK must still go back to its own.
-    const again = pool.run(TASK, 3);
+    const again = pool.run(TASK, 3, {});
     await settle();
     const [third] = fake.waiting();
     if (third == null) throw new Error("the task did not run");
@@ -332,7 +332,7 @@ describe("the pool with fake workers", () => {
   test("the tasks wait in one queue, first in, first out", async () => {
     const fake = fakeTransport();
     const pool = createPool(fake.transport, { ...options, size: 1 });
-    const results = [1, 2, 3].map((n) => pool.run(TASK, n));
+    const results = [1, 2, 3].map((n) => pool.run(TASK, n, {}));
     const order: unknown[] = [];
     for (let i = 0; i < 3; i++) {
       await settle();
@@ -353,7 +353,7 @@ describe("the pool with fake workers", () => {
     const stop = new AbortController();
     const first = pool.run(TASK, 1, { signal: stop.signal });
     const second = pool.run(TASK, 2, { signal: stop.signal });
-    const third = pool.run(TASK, 3);
+    const third = pool.run(TASK, 3, {});
     await settle();
     stop.abort(new Error("the cue 7 failed"));
     await expect(first).rejects.toThrow("the cue 7 failed");
@@ -369,7 +369,7 @@ describe("the pool with fake workers", () => {
 
   test("run in a worker throws task-in-task: a task never waits for another task", () => {
     const pool = createPool(fakeTransport().transport, { ...options, inWorker: true });
-    expect(() => pool.run(TASK, 1)).toThrow(
+    expect(() => pool.run(TASK, 1, {})).toThrow(
       expect.objectContaining({ diagnostic: expect.objectContaining({ code: "task-in-task" }) }),
     );
   });
@@ -378,7 +378,7 @@ describe("the pool with fake workers", () => {
     const fake = fakeTransport();
     const pool = createPool(fake.transport, { ...options, size: 1 });
     const pinned = [1, 2].map((n) => pool.run(TASK, n, { affinity: "render" }));
-    const free = [3, 4].map((n) => pool.run(TASK, n));
+    const free = [3, 4].map((n) => pool.run(TASK, n, {}));
     await settle();
     // One worker for the affinity, and one for the other tasks (the size): one task each.
     expect(fake.started()).toBe(2);
@@ -429,12 +429,12 @@ describe("the pool with fake workers", () => {
   test("a closed pool fails a new task", async () => {
     const pool = createPool(fakeTransport().transport, options);
     await pool.close();
-    await expect(pool.run(TASK, 1)).rejects.toThrow(PoolFailure);
+    await expect(pool.run(TASK, 1, {})).rejects.toThrow(PoolFailure);
   });
 });
 
 /** `workersToStart` with `live` workers, `starting` of them loading, and `waiting` tasks. */
-const at = (waiting: number, live: number, starting = 0, size = 8, room = Number.POSITIVE_INFINITY): number =>
+const at = (waiting: number, live: number, starting: number, size: number, room: number): number =>
   workersToStart({ waiting, starting, live, size, room });
 
 const GB = 2 ** 30;
@@ -477,7 +477,7 @@ describe("the size and the growth of a pool", () => {
     const pool = createPool(fake.transport, { ...options, size, cores, log: (line) => lines.push(line) });
     // No worker started: no line (a command that runs no task prints nothing).
     expect(lines).toEqual([]);
-    const results = [1, 2, 3].map((n) => pool.run(TASK, n));
+    const results = [1, 2, 3].map((n) => pool.run(TASK, n, {}));
     await settle();
     while (fake.waiting().length > 0) {
       for (const request of fake.waiting()) fake.finish(request, Number(request.arg) * 2);
@@ -489,17 +489,17 @@ describe("the size and the growth of a pool", () => {
   });
 
   test("a worker for each task that waits, up to the size (#1171)", () => {
-    expect(at(0, 0)).toBe(0);
-    expect(at(13, 0)).toBe(8);
-    expect(at(3, 0)).toBe(3);
-    expect(at(1, 0)).toBe(1);
+    expect(at(0, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(at(13, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(8);
+    expect(at(3, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(3);
+    expect(at(1, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(1);
     // A task waits while a worker loads: that worker takes it, so no second worker starts.
-    expect(at(1, 1, 1)).toBe(0);
-    expect(at(3, 1, 1)).toBe(2);
+    expect(at(1, 1, 1, 8, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(at(3, 1, 1, 8, Number.POSITIVE_INFINITY)).toBe(2);
     // Busy workers count in the size.
-    expect(at(13, 6)).toBe(2);
-    expect(at(13, 8)).toBe(0);
-    expect(at(1000, 1, 0, 1)).toBe(0);
+    expect(at(13, 6, 0, 8, Number.POSITIVE_INFINITY)).toBe(2);
+    expect(at(13, 8, 0, 8, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(at(1000, 1, 0, 1, Number.POSITIVE_INFINITY)).toBe(0);
   });
 
   test("a worker of 512 MB only when the free memory keeps 1 GB after it (#1221)", () => {
@@ -535,18 +535,18 @@ describe("the pool with a free memory", () => {
       memory: { free, worker: 512 * MB, after: fakeTimer().after },
     });
     expect(reads).toBe(0);
-    const first = Array.from({ length: 6 }, (_, n) => pool.run(TASK, n));
+    const first = Array.from({ length: 6 }, (_, n) => pool.run(TASK, n, {}));
     await settle();
     // The memory holds 2 workers.
     expect(fake.started()).toBe(2);
     // Another program frees memory: the next start reads it, and the pool grows.
     others = GB + 7 * 512 * MB;
-    const more = pool.run(TASK, 6);
+    const more = pool.run(TASK, 6, {});
     await settle();
     expect(fake.started()).toBe(7);
     // Another program takes the memory: no worker starts; the tasks wait for the 7 workers.
     others = GB;
-    const last = Array.from({ length: 3 }, (_, n) => pool.run(TASK, 7 + n));
+    const last = Array.from({ length: 3 }, (_, n) => pool.run(TASK, 7 + n, {}));
     await settle();
     expect(fake.started()).toBe(7);
     while (fake.waiting().length > 0) {
@@ -568,7 +568,7 @@ describe("the pool with a free memory", () => {
       size: 8,
       memory: { free, worker: 512 * MB, after: fakeTimer().after },
     });
-    const results = [0, 1, 2, 3].map((n) => pool.run(TASK, n));
+    const results = [0, 1, 2, 3].map((n) => pool.run(TASK, n, {}));
     await settle();
     expect(fake.started()).toBe(1);
     // The other programs end: no worker starts before an event of the pool.
@@ -599,10 +599,10 @@ describe("the pool with a free memory", () => {
     // Warm with no room starts no worker, and does not wait: no task waits.
     pool.warm(4);
     expect(timer.due()).toBe(0);
-    const results = [pool.run(TASK, 1), pool.run(TASK, 2)];
+    const results = [pool.run(TASK, 1, {}), pool.run(TASK, 2, {})];
     await settle();
     // Another task while it waits: still one tick.
-    results.push(pool.run(TASK, 3));
+    results.push(pool.run(TASK, 3, {}));
     expect(timer.due()).toBe(1);
     timer.tick();
     timer.tick();
@@ -630,7 +630,7 @@ describe("the pool with a free memory", () => {
     const lines: string[] = [];
     const memory = { free: () => 0.9 * GB, worker: 512 * MB, after: timer.after };
     const pool = createPool(fake.transport, { ...options, size: 8, memory, log: (line) => lines.push(line) });
-    const results = [pool.run(TASK, 1), pool.run(TASK, 2)];
+    const results = [pool.run(TASK, 1, {}), pool.run(TASK, 2, {})];
     for (let i = 0; i < 12; i++) timer.tick();
     const error =
       "no memory for a worker after 60 s: 0.9 GB free, a worker needs 0.5 GB and the system keeps 1 GB. " +
@@ -652,11 +652,11 @@ describe("the pool with a free memory", () => {
       size: 8,
       memory: { free: () => free, worker: 512 * MB, after: fakeTimer().after },
     });
-    const first = pool.run(TASK, 0);
+    const first = pool.run(TASK, 0, {});
     await settle();
     expect(fake.started()).toBe(1);
     free = GB;
-    const results = [first, ...[1, 2, 3].map((n) => pool.run(TASK, n))];
+    const results = [first, ...[1, 2, 3].map((n) => pool.run(TASK, n, {}))];
     await settle();
     while (fake.waiting().length > 0) {
       for (const request of fake.waiting()) fake.finish(request, Number(request.arg) * 2);
@@ -703,7 +703,7 @@ test("an error in the scope of a pool closes it: its workers stop, and it runs n
   await expect(work()).rejects.toThrow("the command stopped");
   expect(fake.started()).toBe(2);
   expect(fake.ended()).toBe(2);
-  await expect(kept?.run(TASK, 1)).rejects.toThrow("the worker pool is closed");
+  await expect(kept?.run(TASK, 1, {})).rejects.toThrow("the worker pool is closed");
 });
 
 describe("transferables", () => {

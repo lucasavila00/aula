@@ -52,7 +52,6 @@ export const isTabKey = (key: string): key is TabKey => TAB_KEYS.some((known) =>
 export const AWAKE_MS = 3000;
 
 /** How long a toast shows. */
-const TOAST_MS = 8000;
 
 /** The seconds of a jump of the center buttons and of the Left and Right keys. */
 export const JUMP = 10;
@@ -816,7 +815,7 @@ const answer = (state: UiState): UiState =>
     : { ...state, answered: [...state.answered, state.video.name] };
 
 /** Shows `text` in a new toast for `ms`. */
-const toast = (state: UiState, text: string, ms = TOAST_MS): Step => {
+const toast = (state: UiState, text: string, ms: number): Step => {
   const id = state.ids + 1;
   return { state: { ...state, ids: id, toast: { id, text } }, effects: [{ kind: "toast timer", id, ms }] };
 };

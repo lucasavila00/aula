@@ -28,7 +28,7 @@ type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
 
 /** Creates a lazy Node `Bundler` backed by `esbuild-wasm` (`load` imports it; a test passes a
  * fake). */
-export function createNodeBundler(load: () => Promise<Esbuild> = () => import("esbuild-wasm")): NodeBundler {
+export function createNodeBundler(load: () => Promise<Esbuild>): NodeBundler {
   let loaded: Promise<Esbuild> | null | undefined = null;
   const stop = async (): Promise<void> => {
     if (loaded == null) return;

@@ -51,7 +51,7 @@ test("a preview that a render error stops removes its work folder", async () => 
     heading: say`Square`,
     metaphor: "a square",
     camera: "off",
-    timeline: () => [paragraph(), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+    timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
   const project = resolvedVideo(AulaVideo({ id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] }));
   const capabilities = Capabilities.create<
@@ -75,7 +75,7 @@ test("a preview that a render error stops removes its work folder", async () => 
       clip: () => Promise.resolve(),
     },
   });
-  await expect(preview(capabilities, ROOT, project, out.path, [])).rejects.toThrow("the renderer stopped");
+  await expect(preview(capabilities, ROOT, project, out.path, [], false)).rejects.toThrow("the renderer stopped");
   expect(await fs.readdir(temp.path)).toEqual([]);
 });
 

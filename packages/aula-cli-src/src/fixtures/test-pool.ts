@@ -15,24 +15,24 @@ import type {
   TimerCapability,
 } from "../capabilities.ts";
 import { silentLog } from "./capabilities.ts";
-import { nodePool } from "../pool-node.ts";
+import { nodePool, POOL_WORKER } from "../pool-node.ts";
 import { createRender } from "../render.ts";
 
 /** A pool of `size` workers that closes at the end of the test. The lines of the workers' output
  * go to `err`. */
-export function testPool(size = 2, err: (line: string) => void = () => undefined): Pool {
+export function testPool(size: number, err: (line: string) => void): Pool {
   const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
     log: { ...silentLog, err },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
     timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
-  const pool = nodePool(capabilities, size);
+  const pool = nodePool(capabilities, size, POOL_WORKER, undefined);
   onTestFinished(() => pool.close());
   return pool;
 }
 
 /** The renderer on a test pool. */
-export function testRender(size = 2): RenderLike {
-  return createRender(Capabilities.create<PoolCapability>({ pool: testPool(size) }));
+export function testRender(size: number): RenderLike {
+  return createRender(Capabilities.create<PoolCapability>({ pool: testPool(size, () => undefined) }));
 }

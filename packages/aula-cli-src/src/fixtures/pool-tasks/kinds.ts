@@ -9,7 +9,7 @@ import { AulaError } from "@beff/aula-core/errors";
 import { taskRef } from "@beff/aula-video/pool";
 
 import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "../../capabilities.ts";
-import { nodePool } from "../../pool-node.ts";
+import { nodePool, POOL_WORKER } from "../../pool-node.ts";
 
 /** A signal of `n` samples, and its sum: the same on any worker. */
 export function signal(
@@ -40,9 +40,9 @@ export async function nested(): Promise<string> {
     freeMemory: () => Number.POSITIVE_INFINITY,
     timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
-  await using pool = nodePool(capabilities, 1);
+  await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   try {
-    await pool.run(taskRef<typeof signal>(new URL(import.meta.url), "signal"), 1);
+    await pool.run(taskRef<typeof signal>(new URL(import.meta.url), "signal"), 1, {});
     return "no error";
   } catch (error: unknown) {
     return error instanceof AulaError ? (error.diagnostic.code ?? "no code") : String(error);

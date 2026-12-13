@@ -12,7 +12,7 @@ export default AulaChapter({
     const road = m.Text("o caminho", { fontSize: 48 }).moveTo([1.8, -0.8]);
 
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`A narração lê cada palavra com a voz da sua língua.`,
       show`as palavras a voz aparecem``25%`((s) => {
         s.play(m.FadeIn(voice));
@@ -22,7 +22,7 @@ export default AulaChapter({
         s.play(m.FadeIn(tempo));
       }),
 
-      paragraph(),
+      paragraph({}, {}),
       say`Em 2024, o coração da manhã guarda cada arquivo com carinho.`,
       show`o rótulo 2024 aparece embaixo``25%`((s) => {
         s.play(m.FadeIn(year));

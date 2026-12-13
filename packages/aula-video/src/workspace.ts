@@ -315,7 +315,7 @@ export async function loadVideos(
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const root = await files.name();
   const [bundled] = await Promise.all([
-    bundleWorkspace(bundler, files, root),
+    bundleWorkspace(bundler, files, root, INDEX),
     loadEngine().then(async () => {
       await initG2p();
       engineLoaded?.();
@@ -354,7 +354,7 @@ export const playerTheme = (
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
 export function listedProjects(
   projects: readonly LocalVideo[],
-  options: { includeDrafts?: boolean | null | undefined } = {},
+  options: { includeDrafts?: boolean | null | undefined },
 ): LocalVideo[] {
   if (options.includeDrafts) return [...projects];
   return projects.filter((project) => !project.draft);

@@ -371,7 +371,7 @@ const chapterOf = (timeline: ChapterTimeline, index: number, count: number): Mus
 
 /** The bed of the stems `stems` (one take of each instrument, in the order of the library), in
  * the engine, with the mix `mix` (aula's mix by default). Load the engine first. */
-export function loadMusicBed(stems: readonly Int16Array[], mix: MusicMix = MUSIC_MIX): LoadedBed {
+export function loadMusicBed(stems: readonly Int16Array[], mix: MusicMix): LoadedBed {
   const { instruments, sampleRate } = MUSIC_LIBRARY;
   if (stems.length !== instruments.length) throw new Error("a music bed has one stem for each instrument");
   const { ducksDb, ...rest } = mix;

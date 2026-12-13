@@ -92,7 +92,7 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 
-import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat, VIDEO } from "./media.ts";
+import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
@@ -100,6 +100,7 @@ import { printDiagnostics } from "./problems.ts";
 import { attempt } from "@beff/aula-video/pool";
 import { tempFolder } from "./temp.ts";
 import { host, loadIndex } from "./video.ts";
+import { MUSIC_MIX } from "../../aula-narration/src/music.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -203,7 +204,7 @@ async function printChecked(
   project: ResolvedVideo,
   checked: Checked,
 ): Promise<void> {
-  await printDiagnostics(capabilities, root, checked.findings);
+  await printDiagnostics(capabilities, root, checked.findings, (text) => capabilities.log.out(text));
   printCounts(capabilities, { name: project.id, ...checked, openMoves: checked.open });
 }
 
@@ -244,7 +245,7 @@ export async function check(
   root: string,
   project: ResolvedVideo,
   only: readonly string[],
-  json = false,
+  json: boolean,
 ): Promise<boolean> {
   const built = await modelOf(capabilities, root, project, only);
   const model = project.warningsAreErrors ? warningsAsErrors(built) : built;
@@ -255,7 +256,7 @@ export async function check(
     capabilities.log.out(JSON.stringify({ name, errors, warnings, openMoves, others, findings, notes }, null, 2));
     return errors === 0;
   }
-  await printDiagnostics(capabilities, root, findings);
+  await printDiagnostics(capabilities, root, findings, (text) => capabilities.log.out(text));
   for (const note of notes) capabilities.log.out(noteLine(note));
   if (notes.length > 0) capabilities.log.out(notesLine(notes));
   printCounts(capabilities, model);
@@ -316,11 +317,7 @@ async function checkCaptured(
 
 /** A video of a series whose check stopped with `error` (a cue that failed): a failed check, with
  * the diagnostics of the error as its lines. */
-async function failedCheck(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  cwd: string,
-  error: Error,
-): Promise<CheckSlot> {
+async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string, error: Error): Promise<CheckSlot> {
   const text: string[] = [];
   await printDiagnostics(capabilities, cwd, diagnosticsOf(error, host(capabilities, cwd)), (part) =>
     text.push(part.trimEnd()),
@@ -347,8 +344,8 @@ export async function checkRoot(
   cwd: string,
   folder: string,
   only: readonly string[],
-  json = false,
-  includeDrafts = false,
+  json: boolean,
+  includeDrafts: boolean,
   videoId?: string | null | undefined,
 ): Promise<boolean> {
   const root = await loadIndex(capabilities, cwd, folder, only);
@@ -444,7 +441,7 @@ export async function checkRoot(
     host(capabilities, cwd),
   );
   const series = projects.some((each) => each.video.warningsAreErrors) ? asErrors(built) : built;
-  if (series.length > 0) await printDiagnostics(capabilities, cwd, series);
+  if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
   if (series.some((d) => d.severity === "error")) ok = false;
   if (progress) {
     capabilities.log.err(checkSummaryLine(passed, failed, skipped, capabilities.clock.now() - started));
@@ -464,7 +461,7 @@ export async function timeline(
   root: string,
   project: ResolvedVideo,
   given: readonly string[],
-  json = false,
+  json: boolean,
 ): Promise<boolean> {
   const model = await modelOf(capabilities, root, project, given);
   capabilities.log.write(json ? timelineJson(model) : formatTimeline(model));
@@ -485,7 +482,7 @@ export async function preview(
   project: ResolvedVideo,
   folder: string,
   given: readonly string[],
-  noGuides = false,
+  noGuides: boolean,
 ): Promise<boolean> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
@@ -507,7 +504,7 @@ export async function preview(
   const counts = { name: project.id, ...checked, openMoves: checked.open };
   // Only an error of the chapters that it draws stops the preview (and then there is no clock).
   if (checked.errors > 0 || n == null) {
-    await printDiagnostics(capabilities, root, checked.findings.filter(isError));
+    await printDiagnostics(capabilities, root, checked.findings.filter(isError), (text) => capabilities.log.out(text));
     printCounts(capabilities, counts);
     return false;
   }
@@ -549,7 +546,7 @@ export async function preview(
     });
     if (stopped.length) {
       const errors = stopped.filter(isError);
-      await printDiagnostics(capabilities, root, errors);
+      await printDiagnostics(capabilities, root, errors, (text) => capabilities.log.out(text));
       printCounts(capabilities, { ...counts, errors: errors.length });
       return false;
     }
@@ -573,8 +570,8 @@ export async function exportVideo(
   root: string,
   project: ResolvedVideo,
   file: string,
-  srt?: string | null | undefined,
-  format: VideoFormat = VIDEO,
+  srt: string | null | undefined,
+  format: VideoFormat,
 ): Promise<boolean> {
   const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
@@ -614,7 +611,7 @@ export async function exportVideo(
       },
     );
     if (problems.length) {
-      await printDiagnostics(capabilities, root, problems);
+      await printDiagnostics(capabilities, root, problems, (text) => capabilities.log.out(text));
       return false;
     }
     // The audio: each chapter mixed by the engine, with the waits of its narration and its music.
@@ -691,7 +688,7 @@ async function videoAudio(
   });
   if (project.music === false) return exportAudio(null, chapters);
   const files = pickBed(project.music.seed);
-  const bed = loadMusicBed(await capabilities.music(files));
+  const bed = loadMusicBed(await capabilities.music(files), MUSIC_MIX);
   capabilities.log.out(`Music: ${bedName(files)} (seed ${JSON.stringify(project.music.seed)})`);
   return exportAudio(bed, chapters);
 }

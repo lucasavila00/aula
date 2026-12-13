@@ -31,7 +31,7 @@ test("an old bundle with no views: the loader is stale, and the screen is the re
   await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
 
   // The app's path for it (app.ts): the stale event, its effect, and the screen it shows.
-  const step = next(start(), { type: "stale" }, (view) => uiStrings("en").views[view]);
+  const step = next(start(null, "video"), { type: "stale" }, (view) => uiStrings("en").views[view]);
   expect(step).toEqual({ state: { kind: "stale" }, effects: [{ kind: "stale" }] });
 
   let reloads = 0;

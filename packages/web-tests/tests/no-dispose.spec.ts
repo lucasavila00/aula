@@ -47,7 +47,7 @@ const open = async (page: Page): Promise<void> => {
     const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
-  await fakeNarrator(page, controlledNarrator);
+  await fakeNarrator(page, controlledNarrator, 0);
   await page.addInitScript(withoutDisposeSymbols);
   await page.route("**/pool-worker.js", workerWithoutSymbols);
   await page.goto("/");

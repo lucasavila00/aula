@@ -49,7 +49,7 @@ function slowProject() {
         metaphor: "a clock",
         camera: "off",
         timeline: () => [
-          paragraph(),
+          paragraph({}, {}),
           say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
           show`a square``25%`((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
           say`It stays.`,
@@ -93,10 +93,10 @@ describe("aula check timing warnings", () => {
     const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
       clock: stillClock,
       fs: testFs,
-      log: collectingLog(checkOut),
+      log: collectingLog(checkOut, checkOut),
       narrator: oneNarrator(fakeClock()),
     });
-    expect(await check(capabilities, work, resolvedVideo(project), [])).toBe(true);
+    expect(await check(capabilities, work, resolvedVideo(project), [], false)).toBe(true);
     const checkText = checkOut.join("\n");
     // The move runs 1.5 s, a quarter of its say, for 0.3 s in Manim.
     expect(checkText).toMatch(/warning\[test-clock\]: the move runs 1\.5 s, 0\.3 s in Manim/);

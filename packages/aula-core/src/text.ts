@@ -126,7 +126,7 @@ export const check = (...args: Parameters<typeof engine.check>): ReturnType<type
 export function timeline(
   narration: Narration | undefined | null,
   text: ChapterText,
-  moves: readonly number[] = [],
+  moves: readonly number[],
 ): TimelineEntry[] {
   return engine.timeline(narration == null ? undefined : narration, text, new Uint32Array(moves));
 }
@@ -167,34 +167,34 @@ export const paragraphAt = (...args: Parameters<typeof engine.paragraphAt>): Ret
  * have. The same on every run, in Node and in the browser. Test a reading of the project
  * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.
  * Throws where misaki raises an error. */
-export function phonemize(text: string, lexicon: Lexicon = {}): string {
+export function phonemize(text: string, lexicon: Lexicon): string {
   return engine.phonemize(text, lexiconEntries(lexicon));
 }
 
 /** The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: the video lexicon
  * `lexicon`, aula's Portuguese lexicon rules, then misaki 0.9.4 `EspeakG2P("pt-br")` on eSpeak
  * NG, version left unset. No English tagger. The engine must be loaded (`loadEngine`). */
-export function phonemizePtBr(text: string, lexicon: Lexicon = {}): string {
+export function phonemizePtBr(text: string, lexicon: Lexicon): string {
   return engine.phonemizePtBr(text, lexiconEntries(lexicon));
 }
 
 /** The phonemes of Spanish as Kokoro's `es-419` voice reads it: the video lexicon `lexicon`,
  * aula's Spanish lexicon rules, then misaki 0.9.4 `EspeakG2P("es-419")` on eSpeak NG, version
  * left unset. No English tagger. The engine must be loaded (`loadEngine`). */
-export function phonemizeEs(text: string, lexicon: Lexicon = {}): string {
+export function phonemizeEs(text: string, lexicon: Lexicon): string {
   return engine.phonemizeEs(text, lexiconEntries(lexicon));
 }
 
 /** The phonemes of many independent texts, in input order. Each string equals `phonemize` of
  * that text alone. The tagger batches its matrix products across the documents. */
-export function phonemizeMany(texts: readonly string[], lexicon: Lexicon = {}): string[] {
+export function phonemizeMany(texts: readonly string[], lexicon: Lexicon): string[] {
   return engine.phonemizeMany([...texts], lexiconEntries(lexicon));
 }
 
 /** One G2P pass of English text: its phonemes and the words that went to eSpeak NG. The caller
  * keeps this value and passes it (no process-wide store). The project lexicon `lexicon` is
  * applied as for `phonemize`. */
-export function phonemizeWithUnknowns(text: string, lexicon: Lexicon = {}): { phonemes: string; unknowns: string[] } {
+export function phonemizeWithUnknowns(text: string, lexicon: Lexicon): { phonemes: string; unknowns: string[] } {
   return engine.phonemizeWithUnknowns(text, lexiconEntries(lexicon));
 }
 

@@ -290,7 +290,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       const url = assetUrl(chosen.host, weights);
       const response = await request;
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-      const bytes = await readWithProgress(response, weights.bytes, progress, () => platform.performance.now());
+      const bytes = await readWithProgress(response, weights.bytes, progress, () => platform.performance.now(), 100);
       const checked = await keepAsset(store, url, bytes, weights.sha256);
       if (checked._tag === "Left") throw new Error(checked.left);
       return bytes;

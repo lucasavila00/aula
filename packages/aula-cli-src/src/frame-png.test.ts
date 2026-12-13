@@ -6,7 +6,7 @@ import { framePng } from "./frame-png.ts";
 test("a circle fades in, with no narration", () => {
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1 })), { runTime: 1 });
-  });
+  }, {});
   expect(run.frames).toBe(60);
   expect(run.trace).toHaveLength(60);
   const first = run.trace[0]?.[0];

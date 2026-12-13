@@ -11,5 +11,6 @@ export { startApp, type Platform } from "./services.ts";
 export type { BundleResult, FilesLike, FilesModule } from "./capabilities.ts";
 export { type Router, siteRoot } from "./route.ts";
 export { appRouter, siteRouter } from "./pages/router.ts";
+export { createBrowserHistory } from "@tanstack/react-router";
 export { mountPages } from "./pages/mount.tsx";
 export { siteFiles } from "./site-bundle.ts";

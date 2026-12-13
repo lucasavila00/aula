@@ -716,7 +716,7 @@ test("Vector.coordinateLabel and TipableVMobject", () => {
 /** `x` rounded to 6 decimals. */
 const six = (x: number): string => String(Math.round(x * 1e6) / 1e6 + 0);
 /** The point count and the first `n` points, rounded to 6 decimals. */
-function points(mob: m.Mobject, n = 1): string {
+function points(mob: m.Mobject, n: number): string {
   const ps = mob.getPoints();
   const shown = ps.slice(0, n).map((p) => `[${p.map(six).join(", ")}]`);
   return `${String(ps.length)}: ${shown.join(" ")}`;
@@ -728,9 +728,9 @@ test("the arcs have Manim CE 0.22.1's points (#264)", () => {
     Ellipse: points(m.Ellipse({ width: 2, height: 1 }), 4),
     Dot: points(m.Dot(m.ORIGIN, { radius: 0.08 }), 4),
     AnnotationDot: points(m.AnnotationDot(), 2),
-    AnnularSector: points(m.AnnularSector()),
-    Sector: points(m.Sector()),
-    VectorizedPoint: points(m.VectorizedPoint()),
+    AnnularSector: points(m.AnnularSector(), 1),
+    Sector: points(m.Sector(), 1),
+    VectorizedPoint: points(m.VectorizedPoint(), 1),
     ArrowCircleTip: points(m.ArrowCircleTip(), 4),
     ArrowCircleFilledTip: points(m.ArrowCircleFilledTip(), 4),
   }).toMatchInlineSnapshot(`
@@ -776,7 +776,7 @@ test("a polygon always closes, as Manim CE 0.22.1's Polygram (#462)", () => {
 test("DoubleArrow sets its stroke width from the shaft between its tips, as Manim CE", () => {
   const plain = m.DoubleArrow();
   const bent = m.DoubleArrow(m.LEFT, m.RIGHT, { tipShapeStart: m.StealthTip });
-  expect([points(plain), plain.getStrokeWidth(), bent.getStrokeWidth() < 6]).toMatchInlineSnapshot(`
+  expect([points(plain, 1), plain.getStrokeWidth(), bent.getStrokeWidth() < 6]).toMatchInlineSnapshot(`
     [
       "4: [-0.4, 0]",
       4,
@@ -868,7 +868,7 @@ test("DashedLine.addTip puts a tip on the end and keeps the dashes, as Manim CE"
   expect(r([arrow.popTips().submobjects.length, arrow.getStart(), arrow.getEnd()])).toEqual([1, [-2, 0], [2, 0]]);
   // A dashed arrow draws with Create: its last frame has the dashes and the tip.
   const drawn = m.DashedLine([-2, 0], [2, 0]).addTip();
-  const trace = renderScene((s) => s.play(m.Create(drawn), { runTime: 1 })).trace;
+  const trace = renderScene((s) => s.play(m.Create(drawn), { runTime: 1 }), {}).trace;
   expect(trace.at(-1)?.length).toBe(41);
 });
 

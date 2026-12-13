@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "a sheet",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`Words.`,
     show`a hold``25%`(() => {
       // oxlint-disable-next-line no-unused-expressions -- the error of this fixture: an item in a move

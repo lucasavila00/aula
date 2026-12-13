@@ -88,7 +88,11 @@ async function timeCues(
   const cues = [...chapters.entries()]
     .filter(([index]) => only == null || only.includes(index))
     .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
-  const timed = await inScriptOrder(cues, ({ cue }) => timeCue(storage, cue));
+  const timed = await inScriptOrder(
+    cues,
+    ({ cue }) => timeCue(storage, cue),
+    () => undefined,
+  );
   const timings = new Map<number, Timing[]>();
   const unspoken = new Map<number, Diagnostic[]>();
   for (const [i, { index, cue }] of cues.entries()) {
@@ -116,8 +120,8 @@ const predictOf =
 export async function clock(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
-  only: readonly number[] | null | undefined = null,
-  names: readonly string[] = [],
+  only: readonly number[] | null | undefined,
+  names: readonly string[],
 ): Promise<ReadonlyMap<number, Narration>> {
   const { timings, unspoken } = await timeCues(predictOf(source), chapters, only, names);
   const first = [...unspoken.values()].flat()[0];
@@ -180,8 +184,8 @@ async function clockedWith(
 export async function clockPredicted(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
-  only: readonly number[] | null | undefined = null,
-  names: readonly string[] = [],
+  only: readonly number[] | null | undefined,
+  names: readonly string[],
 ): Promise<Clocked> {
   return clockedWith(predictOf(source), chapters, only, names);
 }

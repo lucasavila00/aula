@@ -37,7 +37,7 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
     metaphor: "a sheet",
     camera: "push-in",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A note fades in near the bottom edge.`,
       show`a note fades in``25%`((s) => {
         s.play(m.FadeIn(drawn()));
@@ -50,15 +50,15 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
 }
 
 /** The codes of the findings of chapter `index` of `project`. */
-const codes = (project: ResolvedVideo, index = 1): (string | null | undefined)[] =>
-  checkChapter(project, index).diagnostics.map((d) => d.code);
+const codes = (project: ResolvedVideo, index: number): (string | null | undefined)[] =>
+  checkChapter(project, index, {}).diagnostics.map((d) => d.code);
 
 /** What `read` gives of the stage after each play of chapter `index` of `project`, as a rule of
  * its theme sees it. */
 function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) => T): T[] {
   const seen: T[] = [];
   const probe: Rule = { id: "probe", options: {}, create: () => ({ play: (stage) => seen.push(read(stage)) }) };
-  checkChapter({ ...project, theme: { ...project.theme, ruleSet: [probe] } }, index);
+  checkChapter({ ...project, theme: { ...project.theme, ruleSet: [probe] } }, index, {});
   return seen;
 }
 
@@ -110,7 +110,7 @@ function edges(picture: NonNullable<m.ThemePart["picture"]>): number[] {
     bottoms.push(down.getBottom()[1], corner.getBottom()[1]);
     return m.VGroup(down, corner);
   }, picture);
-  expect(codes(project)).toEqual([]);
+  expect(codes(project, 1)).toEqual([]);
   return bottoms;
 }
 
@@ -138,7 +138,7 @@ const over: Card = (s) => {
 
 /** The cues of chapter `index` of `project`, read from that chapter. */
 function chapterCues(project: ResolvedVideo, index: number) {
-  const read = readChapter(project, index);
+  const read = readChapter(project, index, {});
   if (read.value == null) throw new Error(`chapter ${index} did not read`);
   return narrationScript(project, [read.value])[index] ?? [];
 }
@@ -178,7 +178,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
   const text = renderScene((s) => {
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);
-  });
+  }, {});
   using words = module.load(text.scene);
   const noticed = video(() => m.Dot(), { notice: NOTICE });
   const plain = video(() => m.Dot(), {});

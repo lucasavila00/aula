@@ -28,7 +28,7 @@ export function readyParts(
   chapters: readonly TimelineChapter[],
   loaded: readonly (ReadyChapter | undefined | null)[],
   duration: number,
-  none = false,
+  none: boolean,
 ): Span[] {
   const parts: Span[] = [];
   if (none) return parts;

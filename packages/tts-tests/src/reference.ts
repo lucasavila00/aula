@@ -337,7 +337,7 @@ export function encoderAndLogits(
   trig: Trig,
   ids: number[],
   voice: number,
-  trace: (stage: string, value: Float32Array) => void = () => {},
+  trace: (stage: string, value: Float32Array) => void,
 ) {
   const t = ids.length;
   let x = new Float32Array(t * C);

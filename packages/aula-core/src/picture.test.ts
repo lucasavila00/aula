@@ -82,7 +82,7 @@ const exif = (orientation: number): Uint8Array => {
 };
 
 /** An SVG file with `inside` in its root, which has the attributes `root`. */
-const svg = (inside: string, root = 'width="10" height="10"'): Uint8Array =>
+const svg = (inside: string, root: string): Uint8Array =>
   text(`<svg xmlns="http://www.w3.org/2000/svg" ${root}>${inside}</svg>`);
 
 describe("the formats", () => {
@@ -175,16 +175,25 @@ describe("the files that aula refuses", () => {
   });
 
   test("an SVG file whose picture depends on the viewer", () => {
-    expect(probe(svg("<script>alert(1)</script>"))).toContain("<script>");
-    expect(probe(svg('<foreignObject width="1" height="1"/>'))).toContain("<foreignObject>");
-    expect(probe(svg('<rect width="1" height="1"><animate attributeName="x" to="2"/></rect>'))).toContain("animation");
-    expect(probe(svg("<style>@keyframes a{}</style>"))).toContain("@keyframes");
-    expect(probe(svg('<image href="data:image/png;base64,AAAA"/>'))).toContain("<image>");
-    expect(probe(svg('<text x="1" y="1">hi</text>'))).toContain("text");
-    expect(probe(svg('<use href="other.svg#a"/>'))).toContain("refers to another file");
-    expect(probe(svg('<rect fill="url(http://a/b)" width="1" height="1"/>'))).toContain("refers to another file");
+    expect(probe(svg("<script>alert(1)</script>", 'width="10" height="10"'))).toContain("<script>");
+    expect(probe(svg('<foreignObject width="1" height="1"/>', 'width="10" height="10"'))).toContain("<foreignObject>");
     expect(
-      probe(svg('<defs><linearGradient id="g"/></defs><rect fill="url(#g)" width="1" height="1"/>')),
+      probe(svg('<rect width="1" height="1"><animate attributeName="x" to="2"/></rect>', 'width="10" height="10"')),
+    ).toContain("animation");
+    expect(probe(svg("<style>@keyframes a{}</style>", 'width="10" height="10"'))).toContain("@keyframes");
+    expect(probe(svg('<image href="data:image/png;base64,AAAA"/>', 'width="10" height="10"'))).toContain("<image>");
+    expect(probe(svg('<text x="1" y="1">hi</text>', 'width="10" height="10"'))).toContain("text");
+    expect(probe(svg('<use href="other.svg#a"/>', 'width="10" height="10"'))).toContain("refers to another file");
+    expect(probe(svg('<rect fill="url(http://a/b)" width="1" height="1"/>', 'width="10" height="10"'))).toContain(
+      "refers to another file",
+    );
+    expect(
+      probe(
+        svg(
+          '<defs><linearGradient id="g"/></defs><rect fill="url(#g)" width="1" height="1"/>',
+          'width="10" height="10"',
+        ),
+      ),
     ).toMatchObject({
       width: 10,
     });
@@ -232,7 +241,7 @@ const host: Host = {
  * `severity line: message`. */
 function check(given: string): string[] {
   const timeline = (): TimelineItem[] => [
-    paragraph(),
+    paragraph({}, {}),
     say`A picture shows.`,
     show`the picture fades in``25%`((s) => {
       s.play(m.FadeIn(m.Image(fileAsset(given))));
@@ -262,7 +271,7 @@ function sized(scale: number): string[] {
     }),
   };
   const timeline = (): TimelineItem[] => [
-    paragraph(),
+    paragraph({}, {}),
     say`A picture grows.`,
     show`the picture grows``25%`((s) => {
       const logo = m.Image(fileAsset("pictures/logo.svg"));
@@ -302,25 +311,25 @@ describe("aula check", () => {
 
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", () => {
     const [broken] = check("broken.svg");
-    expect(broken).toMatch(/^error 238: Image: "broken\.svg" does not parse as SVG: /);
+    expect(broken).toMatch(/^error 247: Image: "broken\.svg" does not parse as SVG: /);
     const [empty] = check("empty.svg");
-    expect(empty).toMatch(/^error 238: Image: "empty\.svg" draws nothing: /);
+    expect(empty).toMatch(/^error 247: Image: "empty\.svg" draws nothing: /);
   });
 
   test("a missing file, a file that is not a picture and a file that is too large are errors at the call", () => {
     expect(check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
-        "error 238: m.Image: no file "pictures/missing.png"",
+        "error 247: m.Image: no file "pictures/missing.png"",
       ]
     `);
     expect(check("notes.txt")).toMatchInlineSnapshot(`
       [
-        "error 238: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
+        "error 247: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
       ]
     `);
     expect(check("huge.png")).toMatchInlineSnapshot(`
       [
-        "error 238: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
+        "error 247: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
       ]
     `);
   });

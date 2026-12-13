@@ -10,7 +10,7 @@ import { fill, mergeCatalog, plural, UI_CATALOGS, uiStrings, type UiCatalog } fr
 import { VIEWS } from "../views.ts";
 
 /** Every leaf of `value`, by its path. */
-function leaves(value: unknown, path = ""): Map<string, unknown> {
+function leaves(value: unknown, path: string): Map<string, unknown> {
   const found = new Map<string, unknown>();
   if (typeof value === "object" && value != null) {
     for (const [key, entry] of Object.entries(value)) {
@@ -31,9 +31,9 @@ const placeholders = (template: string): string[] =>
   [...template.matchAll(/\{(\w+)\}/g)].map((found) => found[1] ?? "").toSorted();
 
 test("every registered catalog covers the English keys, with the same placeholders, and none is empty", () => {
-  const english = leaves(ENGLISH_CATALOG);
+  const english = leaves(ENGLISH_CATALOG, "");
   for (const catalog of Object.values(UI_CATALOGS)) {
-    const own = leaves(catalog);
+    const own = leaves(catalog, "");
     expect([...own.keys()].toSorted()).toEqual([...english.keys()].toSorted());
     for (const [path, value] of english) expect(typeof own.get(path)).toBe(typeof value);
     for (const text of stringsOf(english).values()) expect(text.length).toBeGreaterThan(0);

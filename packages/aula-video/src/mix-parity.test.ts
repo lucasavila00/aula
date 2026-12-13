@@ -28,6 +28,7 @@ import { type FsCapability, host, loadVideo } from "./node.ts";
 import type { BuildState, MusicCapability, VoiceCapability } from "./video-types.ts";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "./videos.ts";
 import { localProject } from "./workspace.ts";
+import { MUSIC_MIX } from "../../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
@@ -60,7 +61,7 @@ const stems = MUSIC_LIBRARY.instruments.map((_, i) =>
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
  * until every cue of the chapter is spoken. */
 async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Float32Array[]> {
-  const local = localProject(project, host(capabilities, ROOT));
+  const local = localProject(project, host(capabilities, ROOT, []));
   const built = localVideos(
     Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
@@ -100,7 +101,7 @@ async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Fl
 
 /** The audio of each chapter of `aula export`. */
 function exportedAudio(project: Parameters<typeof localProject>[0]): Float32Array[] {
-  const hosted = host(capabilities, ROOT);
+  const hosted = host(capabilities, ROOT, []);
   const script = narrationScript(project, texts(project, hosted));
   const chapters = script.map((cues, index) => {
     const narrated = joinChapter(
@@ -111,7 +112,7 @@ function exportedAudio(project: Parameters<typeof localProject>[0]): Float32Arra
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     return { narrated, waits: drawn.value.waits, embeds: drawn.value.embeds };
   });
-  return exportAudio(loadMusicBed(stems), chapters).chapters;
+  return exportAudio(loadMusicBed(stems, MUSIC_MIX), chapters).chapters;
 }
 
 /** The instruments that play in chapter `index` of `count`, in the order of the library: the arc
@@ -142,7 +143,15 @@ test.each(EXAMPLES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
   async (folder, want) => {
-    const loaded = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
+    const loaded = await loadVideo(
+      capabilities,
+      (url) => import(url),
+      ROOT,
+      path.join(ROOT, folder),
+      [],
+      [],
+      undefined,
+    );
     const project = { ...loaded, music: { seed: "parity" } };
     const web = await webAudio(project);
     const exported = exportedAudio(project);

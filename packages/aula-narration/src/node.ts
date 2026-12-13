@@ -235,10 +235,7 @@ function hostedFile(
  * Kokoro v1.0's token table and misaki (in the engine). With the video lexicon `lexicon`
  * (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads in that video:
  * `aula tokens <folder>` tests a reading with it (#1131). */
-export function textTokens(
-  lexicon: Lexicon = {},
-  language: NarrationLanguage,
-): (text: string) => Promise<TokenBatch[]> {
+export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text: string) => Promise<TokenBatch[]> {
   const phonemize =
     language === "pt-BR"
       ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon)

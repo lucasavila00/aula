@@ -153,8 +153,8 @@ export function withVideos(state: SplashState, count: number): SplashState {
 export function withVoice(
   state: SplashState,
   phase: VoicePhase,
-  received = 0,
-  total: number | null | undefined = null,
+  received: number,
+  total: number | null | undefined,
 ): SplashState {
   const voice = later(VOICE_PHASES, state.voice, phase);
   if (voice !== phase) return state;

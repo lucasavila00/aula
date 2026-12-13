@@ -21,7 +21,6 @@
 // browser. The app reads the place of the URL through `appRouter` (route.ts).
 
 import {
-  createBrowserHistory,
   createRootRoute,
   createRoute,
   createRouter,
@@ -298,11 +297,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
 /** The router of the site at `root` (`siteRoot`). `history` is the browser's by default; the
  * tests give one in memory. `platform` is the entry's window, for keeping a restored scroll
  * in full (`keepRestoredScroll`); a router of a test gets none. */
-export function siteRouter(
-  root: URL,
-  history: RouterHistory = createBrowserHistory(),
-  platform?: ScrollPlatform | null | undefined,
-) {
+export function siteRouter(root: URL, history: RouterHistory, platform?: ScrollPlatform | null | undefined) {
   const router = createRouter({
     routeTree,
     history,

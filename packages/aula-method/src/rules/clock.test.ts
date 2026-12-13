@@ -49,7 +49,7 @@ function drawn(timeline: () => TimelineItem[]): string[] {
       chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline })],
     }),
   );
-  const read = readChapter(project, 1);
+  const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
   return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => `${String(d.code)}: ${d.message}`);
@@ -58,7 +58,7 @@ function drawn(timeline: () => TimelineItem[]): string[] {
 test("a move longer than its say makes the narration wait, with a warning at the move", () => {
   expect(
     drawn(() => [
-      paragraph(),
+      paragraph({}, {}),
       say`A slow build.`,
       show`the square builds slowly``6s`((s) => {
         s.play(m.Create(m.Square()));
@@ -73,7 +73,7 @@ test("a move longer than its say makes the narration wait, with a warning at the
 /** The findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
 const fade = (item: (move: (s: m.Scene) => void) => TimelineItem) =>
   drawn(() => [
-    paragraph(),
+    paragraph({}, {}),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
     item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
     say`It stays.`,

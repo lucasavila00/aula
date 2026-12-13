@@ -25,7 +25,7 @@ const LOGO = "kit-logo/logo-kit/brand/logo.svg";
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
 test("the list page lists the videos in the order and the sections of the layout", async ({ page }) => {
-  await fakeNarrator(page, idleNarrators);
+  await fakeNarrator(page, idleNarrators, 0);
   await page.goto("/");
   await expect(page).toHaveTitle(SITE_TITLE);
   await videosTab(page);
@@ -57,7 +57,7 @@ test("the list page lists the videos in the order and the sections of the layout
 test("a video plays the clips of its embed rows and the file of its kit, and the page fetches no esbuild and no .ts source", async ({
   page,
 }) => {
-  await fakeNarrator(page, clickBrowser);
+  await fakeNarrator(page, clickBrowser, 0);
   const read: { path: string; status: number }[] = [];
   page.on("response", (response) => {
     read.push({ path: new URL(response.url()).pathname, status: response.status() });
@@ -97,7 +97,7 @@ test.describe("cross-origin isolation (#933)", () => {
     // On the static site, isolation.spec.ts makes each check of this test: the list shows, and the
     // service worker isolates the page after one load again (#1035).
     test.skip(test.info().project.name.startsWith("site-"), "isolation.spec.ts checks the static site");
-    await fakeNarrator(page, idleNarrators);
+    await fakeNarrator(page, idleNarrators, 0);
     let documents = 0;
     page.on("request", (request) => {
       if (request.resourceType() === "document") documents += 1;

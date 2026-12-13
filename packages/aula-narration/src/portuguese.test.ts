@@ -14,7 +14,7 @@ interface Fixture {
 }
 
 const fixture: Fixture = JSON.parse(readFileSync(new URL("./portuguese-probes.json", import.meta.url), "utf8"));
-const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()));
+const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {});
 
 test("the nine probes give the tokens of Kokoro's pt-br front end", async () => {
   expect(fixture.probes).toHaveLength(9);
@@ -76,5 +76,5 @@ test("a pt-BR read leaves the British eSpeak voice as it was", async () => {
   const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
   await tokenBatches(KOKORO_VOCAB, phonemize, "coração");
   // A fresh British read, after the pt-BR calls above: the literal is a British-only read.
-  expect(await britishPhonemizer(vocab)(word)).toBe("kˈɒlməɡˌɔːɹɒv");
+  expect(await britishPhonemizer(vocab, {})(word)).toBe("kˈɒlməɡˌɔːɹɒv");
 });

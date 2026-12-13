@@ -114,7 +114,7 @@ async function bundleJson(out: string): Promise<SiteBundle> {
 const project = (id: string, lib: string, title: string): string =>
   `import { AulaVideo, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
 
-const emptyProject = (id: string, title: string, draft = false): string =>
+const emptyProject = (id: string, title: string, draft: boolean): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 /** A project with the music bed of `seed`. */
@@ -132,7 +132,7 @@ const chapterProject = (
     'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
     "const chapter = AulaChapter({",
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
-    "  timeline: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
+    "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
     `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${
       article == null && slides == null
@@ -143,7 +143,7 @@ const chapterProject = (
   ].join("\n");
 
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
-const series = (id: string, title: string, folders: readonly string[], more = ""): string =>
+const series = (id: string, title: string, folders: readonly string[], more: string): string =>
   [
     'import { AulaSeries } from "@beff/aula";',
     ...folders.map((folder, i) => `import v${String(i)} from "./${folder}/index.ts";`),
@@ -436,23 +436,23 @@ test("nested sections, the order of the code, nested package overrides, and the 
   const out = outFolder.path;
   await write(root, {
     // The order of the code: 10-last first. 99-unlisted has index.ts, but no series imports it.
-    "videos/index.ts": series("videos", "My videos", ["10-last", "02-basics", "01-intro"]),
+    "videos/index.ts": series("videos", "My videos", ["10-last", "02-basics", "01-intro"], ""),
     "videos/node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "videos/node_modules/lib/main.js": "export const twice = (x) => 2 * x;\n",
     "videos/node_modules/lib/unused.js": "export const unused = 1;\n",
     "videos/10-last/index.ts": project("last", "lib", "Last"),
-    "videos/02-basics/index.ts": series("basics", "Basics", ["01-first", "deeper"]),
+    "videos/02-basics/index.ts": series("basics", "Basics", ["01-first", "deeper"], ""),
     "videos/02-basics/01-first/index.ts": `import fig from "./pictures/fig.png";\nexport const picture = fig;\n${project("first", "lib", "First")}`,
     "videos/02-basics/01-first/notes.md": "# Notes\n",
     "videos/02-basics/01-first/.hidden": "x",
     "videos/02-basics/01-first/pictures/fig.png": "png-data",
     "videos/02-basics/01-first/pictures/unused.png": "png-data",
-    "videos/02-basics/deeper/index.ts": series("deeper", "Deeper", ["02-second"]),
+    "videos/02-basics/deeper/index.ts": series("deeper", "Deeper", ["02-second"], ""),
     "videos/02-basics/deeper/02-second/index.ts": project("second", "lib", "Second"),
     "videos/02-basics/node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "videos/02-basics/node_modules/lib/main.js": "export const twice = (x) => 3 * x;\n",
     "videos/01-intro/index.ts": project("intro", "lib", "Intro"),
-    "videos/99-unlisted/index.ts": emptyProject("unlisted", "Unlisted"),
+    "videos/99-unlisted/index.ts": emptyProject("unlisted", "Unlisted", false),
   });
   await site(capabilities([]), { folder: path.join(root, "videos"), out, base: "/aula/" });
   const { title, videos, media } = await bundleJson(out);
@@ -486,9 +486,9 @@ test("two videos with one id are an error that names both titles", async () => {
   const root = rootFolder.path;
   await using outFolder = await temp();
   await write(root, {
-    "index.ts": series("s", "S", ["a", "b"]),
-    "a/index.ts": emptyProject("same", "Alpha"),
-    "b/index.ts": emptyProject("same", "Beta"),
+    "index.ts": series("s", "S", ["a", "b"], ""),
+    "a/index.ts": emptyProject("same", "Alpha", false),
+    "b/index.ts": emptyProject("same", "Beta", false),
   });
   await expect(site(capabilities([]), { folder: root, out: outFolder.path, base: null })).rejects.toThrow(
     'two videos have the id "same": "Alpha" and "Beta"',
@@ -502,8 +502,8 @@ test("draft: true videos stay out of the site list", async () => {
   const out = outFolder.path;
   const lines: string[] = [];
   await write(root, {
-    "index.ts": series("s", "T", ["01-done", "02-wip"]),
-    "01-done/index.ts": emptyProject("done", "Done"),
+    "index.ts": series("s", "T", ["01-done", "02-wip"], ""),
+    "01-done/index.ts": emptyProject("done", "Done", false),
     "02-wip/index.ts": emptyProject("wip", "WIP", true),
   });
   await site(capabilities(lines), { folder: root, out, base: null });
@@ -538,15 +538,15 @@ test("a second run replaces the files of the first", async () => {
   await using outFolder = await temp();
   const out = outFolder.path;
   await write(root, {
-    "index.ts": series("s", "T", ["a", "b"]),
-    "a/index.ts": emptyProject("a", "A"),
-    "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B")}`,
+    "index.ts": series("s", "T", ["a", "b"], ""),
+    "a/index.ts": emptyProject("a", "A", false),
+    "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
     "b/pictures/old.png": "old",
   });
   await site(capabilities([]), { folder: root, out, base: null });
   expect((await bundleJson(out)).media).toEqual(["b/pictures/old.png"]);
   await fs.rm(path.join(root, "b"), { recursive: true });
-  await write(root, { "index.ts": series("s", "T", ["a"]) });
+  await write(root, { "index.ts": series("s", "T", ["a"], "") });
   await site(capabilities([]), { folder: root, out, base: null });
   const parsed = await bundleJson(out);
   expect(parsed.videos).toEqual([{ id: "a", title: "A", sections: [], views: ["video", "article", "slides"] }]);
@@ -564,7 +564,7 @@ test("the site bundle is named from the entry chunk, the same on each run, and o
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, { "index.ts": emptyProject("a", "A") });
+  await write(root, { "index.ts": emptyProject("a", "A", false) });
   await write(out, {
     "bundle.json": JSON.stringify({ videos: [{ id: "old-one" }] }),
     "bundle-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-two" }] } }),
@@ -586,7 +586,7 @@ test("an older site bundle that gives no videos is an error naming it, before th
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, { "index.ts": emptyProject("a", "A") });
+  await write(root, { "index.ts": emptyProject("a", "A", false) });
   await write(out, {
     "bundle.json": JSON.stringify({ _tag: "Left", left: [] }),
     "old-one/index.html": "old page",
@@ -602,7 +602,7 @@ test("a run removes the weight files and the stems of an older version, and writ
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, { "index.ts": emptyProject("a", "A") });
+  await write(root, { "index.ts": emptyProject("a", "A", false) });
   await fs.writeFile(path.join(out, "aula-voice.avw"), "stale");
   await fs.writeFile(path.join(out, "aula-voice-deadbeefcafe.avw"), "stale-hash");
   await write(out, { "music/v0.1.0/pulse-0.wav": "stale stem" });
@@ -620,10 +620,10 @@ test(
     await using outFolder = await temp();
     const out = outFolder.path;
     await write(root, {
-      "index.ts": series("s", "T", ["a", "b", "c", "d"]),
+      "index.ts": series("s", "T", ["a", "b", "c", "d"], ""),
       "a/index.ts": music("a", "a"),
       "b/index.ts": music("b", "b"),
-      "c/index.ts": emptyProject("c", "C"),
+      "c/index.ts": emptyProject("c", "C", false),
       "d/index.ts": music("d", "d").replace("title:", "draft: true, title:"),
     });
     const lines: string[] = [];
@@ -669,11 +669,11 @@ test("--copy-assets copies the Phonon files of the narrator that a series gives 
   const out = outFolder.path;
   await write(root, {
     "index.ts": series("s", "T", ["a", "b"], ' theme: { narration: { narrator: "phonon/hugh" } },'),
-    "a/index.ts": emptyProject("a", "A").replace(
+    "a/index.ts": emptyProject("a", "A", false).replace(
       "title:",
       'theme: { narration: { narrator: "phonon/maeve" } }, title:',
     ),
-    "b/index.ts": emptyProject("b", "B"),
+    "b/index.ts": emptyProject("b", "B", false),
   });
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
   const files = [
@@ -686,7 +686,7 @@ test("--copy-assets copies the Phonon files of the narrator that a series gives 
 test("a folder with no index.ts, a missing folder and an output inside the folder stop the command", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
-  await write(root, { "notes.md": "# Notes\n", "a/index.ts": emptyProject("a", "A") });
+  await write(root, { "notes.md": "# Notes\n", "a/index.ts": emptyProject("a", "A", false) });
   await using outFolder = await temp();
   const out = outFolder.path;
   const options = { base: null };
@@ -725,7 +725,7 @@ test("a site with music beds has no stems: the page loads them from their host",
   await using outFolder = await temp();
   const out = outFolder.path;
   await write(root, {
-    "index.ts": series("s", "Music", ["01-a", "02-b"]),
+    "index.ts": series("s", "Music", ["01-a", "02-b"], ""),
     "01-a/index.ts": music("a", "video-22"),
     "02-b/index.ts": music("b", "video-23"),
   });
@@ -798,7 +798,7 @@ test(
         return disk.media?.(file);
       },
     };
-    const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder);
+    const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder, [], [], undefined);
     for (const video of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });

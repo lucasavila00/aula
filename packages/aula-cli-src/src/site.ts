@@ -232,7 +232,7 @@ export function videoHtml(
   siteTitle: string,
   video: { title: string; description: string | null | undefined; markdown?: string | null | undefined },
   base: string | null | undefined,
-  view: ViewName = "video",
+  view: ViewName,
   labelFor: (view: ViewName) => string,
 ): string {
   const title = viewTitle(siteTitle, video, view, labelFor(view));
@@ -261,7 +261,7 @@ function firstParagraph(project: LocalVideo): string | null | undefined {
 }
 
 /** The files under `folder`, as paths from it with `/`: not hidden files, not `node_modules`. */
-async function walk(capabilities: Capabilities<FsCapability>, folder: string, from = ""): Promise<string[]> {
+async function walk(capabilities: Capabilities<FsCapability>, folder: string, from: string): Promise<string[]> {
   const found: string[] = [];
   const entries = await capabilities.fs.readdir(path.join(folder, from), { withFileTypes: true });
   for (const entry of entries.toSorted((a, b) => (a.name < b.name ? -1 : 1))) {
@@ -291,14 +291,14 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<{ fi
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
     fault("the site page is not built", "run `pnpm --filter aula-web-pages build`");
   }
-  const shared = await sharedFiles(capabilities);
+  const shared = await sharedFiles(capabilities, PACKAGE);
   const own = "web/site/";
   const elsewhere = Object.keys(shared)
     .filter((file) => file.startsWith(own))
     .map((file) => file.slice(own.length));
-  return [...(await walk(capabilities, PAGE_FOLDER)), ...elsewhere]
+  return [...(await walk(capabilities, PAGE_FOLDER, "")), ...elsewhere]
     .toSorted()
-    .map((file) => ({ file, from: packageFile(shared, own + file) }));
+    .map((file) => ({ file, from: packageFile(shared, own + file, PACKAGE) }));
 }
 
 /** A file of a site made of `content`. */
@@ -359,7 +359,7 @@ export async function siteFiles(
           ? null
           : options.base == null
             ? markdownHref(project.id, { video: project.id, view: view.name })
-            : `${options.base}${markdownHref(project.id)}`,
+            : `${options.base}${markdownHref(project.id, null)}`,
       };
       files.set(
         pageOf(project.id, view.name),

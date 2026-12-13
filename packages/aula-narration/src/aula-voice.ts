@@ -117,7 +117,7 @@ export const AULA_VOICE_WEIGHTS: ModelFile = {
 export const AULA_VOICE_HOST = "https://lucasavila00.github.io/aula-voice/models/aula-voice/";
 
 /** The URL of a raw file of the release. */
-export const aulaVoiceUrl = (file: ModelFile, release: string = AULA_VOICE_RELEASE): string =>
+export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
   `https://github.com/lucasavila00/aula-voice/releases/download/${release}/${file.path}`;
 
 /** The release of aula-voice for Brazilian Portuguese (#1429): the v0.2.13 student with no change,
@@ -197,21 +197,21 @@ function cuePhonemesOf(words: readonly string[], language: NarrationLanguage): C
   if (language === "pt-BR") {
     return {
       spoken,
-      phonemes: phonemizePtBr(spoken),
+      phonemes: phonemizePtBr(spoken, {}),
       unknowns: [],
-      alonePhonemes: words.map((word) => phonemizePtBr(word)),
+      alonePhonemes: words.map((word) => phonemizePtBr(word, {})),
     };
   }
   if (language === "es-419") {
     return {
       spoken,
-      phonemes: phonemizeEs(spoken),
+      phonemes: phonemizeEs(spoken, {}),
       unknowns: [],
-      alonePhonemes: words.map((word) => phonemizeEs(word)),
+      alonePhonemes: words.map((word) => phonemizeEs(word, {})),
     };
   }
-  const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
-  return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words) };
+  const { phonemes, unknowns } = phonemizeWithUnknowns(spoken, {});
+  return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words, {}) };
 }
 
 /** Cue G2P for `words` in `language` through diy `runStorage`. Key is the language and the cue

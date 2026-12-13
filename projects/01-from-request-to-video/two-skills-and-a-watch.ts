@@ -8,7 +8,7 @@ const { arrow } = kit.aula;
 const { CASH: AUDIO, EQUITY: CODE, LOSS: ERROR, FAINT, DIM: GREY, LIAB: HOST, INK, ASSET: TEXT } = kit;
 
 /** A grey folder with a tab, centred at `center`. */
-function folder(center: m.Point, w = 1.7, h = 1.15): m.Mobject {
+function folder(center: m.Point, w: number, h: number): m.Mobject {
   const [x, y] = center;
   return m
     .Polygon(
@@ -30,7 +30,7 @@ const page = (center: m.Point): m.Mobject => kit.document(GREY, 0.5, 0.64).moveT
 const stack = (center: m.Point): m.Mobject => m.VGroup(page(center), page([center[0] + 0.14, center[1] + 0.12]));
 
 /** One open tray. */
-function tray(center: m.Point, w = 2.4, h = 2.0): m.Mobject {
+function tray(center: m.Point, w: number, h: number): m.Mobject {
   return m
     .RoundedRectangle({ width: w, height: h, cornerRadius: 0.1 })
     .setStroke(GREY, { width: 2.5 })
@@ -81,7 +81,7 @@ function noteTile(center: m.Point, plugged: boolean): m.Mobject {
 }
 
 /** A blue browser window; `greens` are the play-bar blocks, filled green separately. */
-function browserWindow(center: m.Point, w = 5.0, h = 2.4): { group: m.Mobject; greens: m.Mobject[] } {
+function browserWindow(center: m.Point, w: number, h: number): { group: m.Mobject; greens: m.Mobject[] } {
   const [x, y] = center;
   const frame = m
     .RoundedRectangle({ width: w, height: h, cornerRadius: 0.12 })
@@ -135,7 +135,7 @@ export default AulaChapter({
     "two skill folders feeding the left end of the chain, and a browser window at the right end where the person watches the finished video.",
   camera: "push-in",
   timeline: () => {
-    const researchFolder = folder([-4.6, 0.7]);
+    const researchFolder = folder([-4.6, 0.7], 1.7, 1.15);
     const notesFolder = folder([-0.7, -0.5], 2.7, 1.7);
     const flyPages = [0, 1, 2].map(() => page([-4.6, 0.7]));
     const slotX = [-1.45, -0.9, -0.35, 0.2];
@@ -143,7 +143,7 @@ export default AulaChapter({
       .Rectangle({ width: 0.55, height: 0.7 })
       .setStroke(GREY, { width: 2 })
       .moveTo([slotX[3] ?? 0, -0.45]);
-    const scriptTray = tray([3.9, 0.7]);
+    const scriptTray = tray([3.9, 0.7], 2.4, 2.0);
 
     const TX = [-4.9, -1.65, 1.65, 4.9];
     const chainTrays = TX.map((x) => tray([x, 0.95], 2.4, 1.9));
@@ -155,7 +155,7 @@ export default AulaChapter({
     const pluggedTiles = m.VGroup(noteTile([TX[3] ?? 0, 1.25], true), noteTile([TX[3] ?? 0, 0.75], true));
 
     const subjectPage = page([-5.2, 0.8]);
-    const folder3 = folder([-2.6, 0.8]);
+    const folder3 = folder([-2.6, 0.8], 1.7, 1.15);
     const notesFolder3 = folder([1.6, -0.7], 2.9, 1.8);
     const stacks3 = [0.65, 1.4, 2.15].map((x) => stack([x, -0.62]));
     const slot4 = m.Rectangle({ width: 0.55, height: 0.7 }).setStroke(GREY, { width: 2 }).moveTo([2.72, -0.62]);

@@ -32,7 +32,7 @@ test(
     const parity = load(new Uint8Array(weights()));
     parity.setParity(true);
     for (const input of inputs()) {
-      const o = options();
+      const o = options({});
       const a = optimized.speak(Uint32Array.from(input.ids), o);
       const b = parity.speak(Uint32Array.from(input.ids), o);
       expect(a.durations).toEqual(b.durations);
@@ -50,7 +50,7 @@ test("the parity build's encoder, logits and durations are ONNX Runtime's bytes 
   const narrator = load(new Uint8Array(file));
   narrator.setParity(true);
   for (const input of inputs()) {
-    const expected = encoderAndLogits(reference, musl, input.ids, 0);
+    const expected = encoderAndLogits(reference, musl, input.ids, 0, () => {});
     const ids = Uint32Array.from(input.ids);
     const out = narrator.durations(ids, options({ voice: 0 }));
     expect(Array.from(out)).toEqual(durations(expected.logits, 1));
@@ -67,10 +67,10 @@ test("the model always gets speed 1: the durations are the graph's durations at 
   const narrator = load(new Uint8Array(file));
   narrator.setParity(true);
   const ids = Array.from({ length: 40 }, (_, i) => 1 + i);
-  const { logits } = encoderAndLogits(reference, musl, ids, 0);
-  const ours = Array.from(narrator.durations(Uint32Array.from(ids), options()));
+  const { logits } = encoderAndLogits(reference, musl, ids, 0, () => {});
+  const ours = Array.from(narrator.durations(Uint32Array.from(ids), options({})));
   expect(ours).toEqual(durations(logits, 1));
-  expect(Array.from(narrator.speak(Uint32Array.from(ids), options()).durations)).toEqual(ours);
+  expect(Array.from(narrator.speak(Uint32Array.from(ids), options({})).durations)).toEqual(ours);
   // A speed of 0.9, as the headings had before (issue #527), gives other durations.
   expect(ours).not.toEqual(durations(logits, 0.9));
 });

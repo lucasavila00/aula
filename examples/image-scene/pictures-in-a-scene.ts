@@ -18,25 +18,25 @@ export default AulaChapter({
     const diagram = m.Image(diagramSvg, { height: 2.2 }).shift(m.add(m.mul(m.RIGHT, 3.2), m.DOWN));
 
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`A picture is an object of the scene, like a shape.`,
       show`a PNG photo fades in on the left``25%`((s) => {
         s.play(m.FadeIn(photo));
       }),
 
-      paragraph(),
+      paragraph({}, {}),
       say`Like any shape, the picture moves, turns and scales.`,
       show`the photo moves up and turns a little``50%`((s) => {
         s.play(photo.animate.shift(m.mul(m.UP, 1.2)).rotate(m.PI / 12));
       }),
 
-      paragraph(),
+      paragraph({}, {}),
       say`A JPEG and a WebP file appear unchanged.`,
       show`a JPEG and a WebP picture fade in``50%`((s) => {
         s.play(m.FadeIn(jpeg), m.FadeIn(webp));
       }),
 
-      paragraph(),
+      paragraph({}, {}),
       say`A GIF shows its first frame. A picture can also come from an SVG.`,
       show`a GIF badge and an SVG diagram fade in on the right``50%`((s) => {
         s.play(m.FadeIn(badge), m.FadeIn(diagram));

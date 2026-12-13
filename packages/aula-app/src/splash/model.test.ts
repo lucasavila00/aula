@@ -33,7 +33,7 @@ test("the engine row goes through the engine and the project", () => {
 test("a stage never goes back", () => {
   const far = withEngine(started, "project");
   expect(withEngine(far, "engine").engine).toBe("project");
-  const voice = withVoice(started, "start");
+  const voice = withVoice(started, "start", 0, null);
   expect(withVoice(voice, "download", 5, 10)).toBe(voice);
   expect(withVoice(withVoice(started, "download", 8, 10), "download", 3, 10).received).toBe(8);
 });
@@ -45,17 +45,20 @@ test("the videos row counts the videos", () => {
 });
 
 test("the voice row shows the download in megabytes", () => {
-  expect(rows(withVoice(started, "download"), ENGLISH)[3]).toMatchObject({ mode: "loading", detail: "Downloading…" });
+  expect(rows(withVoice(started, "download", 0, null), ENGLISH)[3]).toMatchObject({
+    mode: "loading",
+    detail: "Downloading…",
+  });
   expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), ENGLISH)[3]?.detail).toBe(
     "Downloading… 5.1 of 31.7 MB",
   );
-  expect(rows(withVoice(started, "download", 12_000_000), ENGLISH)[3]?.detail).toBe("Downloading… 11.4 MB");
+  expect(rows(withVoice(started, "download", 12_000_000, null), ENGLISH)[3]?.detail).toBe("Downloading… 11.4 MB");
   expect(rows(withVoice(started, "downloaded", 33_228_000, 33_228_000), ENGLISH)[3]).toMatchObject({
     mode: "loading",
     detail: "Downloaded",
   });
-  expect(rows(withVoice(started, "start"), ENGLISH)[3]?.detail).toBe("Starting…");
-  expect(rows(withVoice(started, "done"), ENGLISH)[3]).toMatchObject({ mode: "done", detail: "Ready" });
+  expect(rows(withVoice(started, "start", 0, null), ENGLISH)[3]?.detail).toBe("Starting…");
+  expect(rows(withVoice(started, "done", 0, null), ENGLISH)[3]).toMatchObject({ mode: "done", detail: "Ready" });
   // 1024² bytes is 1 MB (#1270): 1_049_000 bytes is 1.0 MB, as the CLI counts it.
   expect(megabytes(1024 * 1024)).toBe("1.0");
   expect(megabytes(1_049_000)).toBe("1.0");
@@ -85,7 +88,7 @@ test("the status line follows the load, and the bar fills as it goes", () => {
     withEngine(started, "done"),
     withVideos(withEngine(started, "done"), 3),
     withVoice(withVideos(withEngine(started, "done"), 3), "download", 10, 20),
-    withVoice(withVideos(withEngine(started, "done"), 3), "done"),
+    withVoice(withVideos(withEngine(started, "done"), 3), "done", 0, null),
   ];
   expect(states.map((state) => status(state, ENGLISH))).toEqual([
     "Loading aula…",

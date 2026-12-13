@@ -74,7 +74,7 @@ const timings: Timing[] = CUES.map(() => ({
 const narration = timeChapter(CUES, timings);
 
 /** A WAV file of `samples` (mono, 16-bit) at `rate`. */
-function wavFile(samples: Int16Array, rate = RATE, channels = 1): Uint8Array {
+function wavFile(samples: Int16Array, rate: number, channels: number): Uint8Array {
   const bytes = new Uint8Array(44 + samples.length * 2);
   const view = new DataView(bytes.buffer);
   const text = (at: number, value: string): void => {
@@ -103,9 +103,9 @@ const stem = (offset: number): Int16Array =>
 
 test("the stems of a bed load from their WAV files", () => {
   const samples = stem(0);
-  expect(stemSamples(wavFile(samples), "x.wav")).toEqual(samples);
-  expect(() => stemSamples(wavFile(samples, 48_000), "x.wav")).toThrow("not 24000 samples a second");
-  expect(() => stemSamples(wavFile(samples.subarray(1)), "x.wav")).toThrow("860159 samples");
+  expect(stemSamples(wavFile(samples, RATE, 1), "x.wav")).toEqual(samples);
+  expect(() => stemSamples(wavFile(samples, 48_000, 1), "x.wav")).toThrow("not 24000 samples a second");
+  expect(() => stemSamples(wavFile(samples.subarray(1), RATE, 1), "x.wav")).toThrow("860159 samples");
   expect(() => stemSamples(new Uint8Array(10), "x.wav")).toThrow("not a WAV file");
 });
 
@@ -140,22 +140,22 @@ test("the speech of each cue is a span, the first cue is a card, and a wait cuts
 test("the music of a chapter is the same bytes on each run, and the last chapter has no tail", () => {
   const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
   const timeline = { narration, waits: [], clips: [] };
-  const a = loadMusicBed(stems).chapter(timeline, 1, 3);
-  const b = loadMusicBed(stems).chapter(timeline, 1, 3);
+  const a = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3);
+  const b = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3);
   expect(hash(a)).toBe(hash(b));
   expect(a.length).toBe(narration.endFrame + 2 * RATE);
-  expect(loadMusicBed(stems).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
+  expect(loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
 });
 
 test("the mix of the bed is aula's mix by default, and another mix gives other music", () => {
   const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
   const timeline = { narration, waits: [], clips: [] };
   const of = (bed: ReturnType<typeof loadMusicBed>): string => hash(bed.chapter(timeline, 1, 3));
-  const aula = of(loadMusicBed(stems));
+  const aula = of(loadMusicBed(stems, MUSIC_MIX));
   expect(of(loadMusicBed(stems, MUSIC_MIX))).toBe(aula);
   // The level of the bed: every sample 6 dB up.
   const level = loadMusicBed(stems, { ...MUSIC_MIX, levelDb: MUSIC_MIX.levelDb + 6 }).chapter(timeline, 1, 3);
-  const base = loadMusicBed(stems).chapter(timeline, 1, 3);
+  const base = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3);
   const at = 3 * RATE;
   expect((level[at] ?? 0) / (base[at] ?? 1)).toBeCloseTo(10 ** (6 / 20), 5);
   // The duck of one instrument, and each time of the duck.
@@ -183,7 +183,7 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
     CUES.map((cue, i) => (i === 1 ? { ...cue, pause: 8 } : cue)),
     timings,
   );
-  const a = loadMusicBed(stems).chapter({ narration: long, waits: [], clips: [] }, 1, 3);
+  const a = loadMusicBed(stems, MUSIC_MIX).chapter({ narration: long, waits: [], clips: [] }, 1, 3);
   const level = (from: number, to: number): number =>
     Math.sqrt(a.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from));
   const heading = long.cues[0];
@@ -200,7 +200,7 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
 test("the mix of a chapter is its music with each sound at its place", () => {
   const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
   const timeline = { narration, waits: [], clips: [] };
-  const bed = loadMusicBed(stems);
+  const bed = loadMusicBed(stems, MUSIC_MIX);
   const music = bed.chapter(timeline, 1, 3);
   using mixer = chapterMixer(bed, timeline, 1, 3, 24_000);
   const sound = new Float32Array(RATE).fill(0.25);
@@ -233,7 +233,7 @@ test("an error in the scope of a mixer frees its music in the engine", () => {
   const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
   const timeline = { narration, waits: [], clips: [] };
   const sound = [{ at: 0, samples: new Float32Array([0.5]) }];
-  for (const bed of [loadMusicBed(stems), null]) {
+  for (const bed of [loadMusicBed(stems, MUSIC_MIX), null]) {
     let kept: ChapterMixer | undefined | null;
     expect(() => {
       using mixer = chapterMixer(bed, timeline, 1, 3, 24_000);

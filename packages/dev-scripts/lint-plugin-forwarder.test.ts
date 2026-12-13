@@ -48,7 +48,7 @@ function declaratorMessages(node: Node): string[] {
 
 const ident = (name: string): Node => ({ type: "Identifier", value: undefined, name });
 
-const member = (object: Node, property: string, computed = false): Node => ({
+const member = (object: Node, property: string, computed: boolean): Node => ({
   type: "MemberExpression",
   value: undefined,
   object,
@@ -122,7 +122,9 @@ test("a returned await of a forwarding call is reported", () => {
 });
 
 test("a forwarder to a member chain whose root is no parameter is reported", () => {
-  expect(functionMessages(arrow([ident("a")], call(member(ident("ctx"), "run"), ident("a")), "f"))).toEqual([MESSAGE]);
+  expect(functionMessages(arrow([ident("a")], call(member(ident("ctx"), "run", false), ident("a")), "f"))).toEqual([
+    MESSAGE,
+  ]);
 });
 
 test("a single-props JSX spread forwarder is reported", () => {
@@ -152,7 +154,7 @@ test("a call to itself, or through one of its own parameters, is not reported", 
   expect(functionMessages(arrow([ident("a")], call(ident("f"), ident("a")), "f"))).toEqual([]);
   expect(
     functionMessages(
-      arrow([ident("obj"), ident("a")], call(member(ident("obj"), "run"), ident("obj"), ident("a")), "f"),
+      arrow([ident("obj"), ident("a")], call(member(ident("obj"), "run", false), ident("obj"), ident("a")), "f"),
     ),
   ).toEqual([]);
 });
@@ -177,7 +179,7 @@ test("an anonymous arrow and a computed member call are not reported", () => {
 });
 
 test("a top-level bind alias is reported, an exported one too", () => {
-  const bind = call(member(ident("g"), "bind"), { type: "ThisExpression", value: undefined });
+  const bind = call(member(ident("g"), "bind", false), { type: "ThisExpression", value: undefined });
   const atTop = (parent: Node): Node => ({
     type: "VariableDeclarator",
     value: undefined,
@@ -195,7 +197,7 @@ test("a top-level bind alias is reported, an exported one too", () => {
 });
 
 test("a nested bind alias is not reported", () => {
-  const bind = call(member(ident("g"), "bind"), { type: "ThisExpression", value: undefined });
+  const bind = call(member(ident("g"), "bind", false), { type: "ThisExpression", value: undefined });
   const nested: Node = {
     type: "VariableDeclarator",
     value: undefined,

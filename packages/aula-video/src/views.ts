@@ -89,10 +89,7 @@ export const escapeHtml = (text: string): string =>
  * basepath) prefixes the form from the root, as the view links do. The file is written when its
  * theme leaves the article on. The view switch has a link to it, the `MD` segment (#1263), when
  * the video has its article: it is not a view. */
-export const markdownHref = (
-  video: string,
-  from: Pick<AppPage, "video" | "view"> | null | undefined = null,
-): string => {
+export const markdownHref = (video: string, from: Pick<AppPage, "video" | "view"> | null | undefined): string => {
   const target = [encodeURIComponent(video), "index.md"];
   if (from == null || from.video == null) return target.join("/");
   const here = [

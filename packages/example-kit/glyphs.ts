@@ -23,7 +23,7 @@ const FIGURE: FigureOptions = {
 };
 
 /** A person: head and shoulders, with an optional label underneath. Child 0 is the glyph. */
-export function figure(given: Partial<FigureOptions> = {}): m.Mobject {
+export function figure(given: Partial<FigureOptions>): m.Mobject {
   const o = { ...FIGURE, ...given };
   const head = m
     .Circle({ radius: 0.13 })

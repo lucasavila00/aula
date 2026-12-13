@@ -16,7 +16,7 @@ export function integers(seed: number): (n: number) => number {
 }
 
 /** The shape of a tensor of a weight file, from its name (as in engine.test.ts). */
-function shapeOf(name: string, vocab: number, voices = 2): number[] {
+function shapeOf(name: string, vocab: number, voices: number): number[] {
   const C = 192;
   const rules: [RegExp, number[]][] = [
     [/^model\.tokens\.weight$/, [vocab, C]],
@@ -112,11 +112,11 @@ export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
 };
 
 /** A weight file with random weights (fp32), in the format of avw.ts. */
-export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
+export function randomWeights(options: WeightOptions): ArrayBuffer {
   const vocab = options.vocab ?? 178;
   const voices = options.voices ?? 2;
   const next = random(options.seed ?? 2);
-  const tensors = tensorNames().map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
+  const tensors = tensorNames(8).map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
   const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
   const declared = tensors.map(([name, shape]): [string, number[], "f32"] => [
     name,

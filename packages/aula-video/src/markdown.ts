@@ -34,7 +34,7 @@ const yamlDoubleQuoted = (text: string): string => `"${text.replaceAll("\\", "\\
 export function videoMarkdown(
   title: string,
   chapters: readonly ChapterText[],
-  notice: string | null | undefined = null,
+  notice: string | null | undefined,
 ): string {
   const frontMatter =
     notice == null ? [] : [`---\ntitle: ${yamlDoubleQuoted(title)}\nnotice: ${yamlDoubleQuoted(notice)}\n---`];

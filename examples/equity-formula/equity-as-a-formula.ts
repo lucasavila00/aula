@@ -22,13 +22,13 @@ export default AulaChapter({
     });
 
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`What a bank owns equals what it owes plus its equity.`,
       show`the formula writes itself, each word in the colour of its block``25%`((s) => {
         s.play(m.Write(owns));
       }),
 
-      paragraph(),
+      paragraph({}, {}),
       say`Move the debts across, and equity is the difference.`,
       show`the words slide to their new places; the plus turns into a minus``25%`((s) => {
         s.play(m.TransformMatchingTex(owns, gap, { pathArc: m.PI / 2 }));

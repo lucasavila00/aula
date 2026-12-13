@@ -452,7 +452,7 @@ const ruleSet: FieldCheck = (at, value) => {
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
  * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
  * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`). */
-export function checkThemePart(name: string, part: unknown, call: Error, field = "theme"): void {
+export function checkThemePart(name: string, part: unknown, call: Error, field: string): void {
   if (part == null) return;
   const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/aula" } }`;
   if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);
@@ -533,7 +533,7 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   let words: Lexicon | undefined | null;
   let accent: Partial<ColorPair> | undefined | null;
   for (const part of parts) {
-    checkThemePart("m.mergeTheme", part, call);
+    checkThemePart("m.mergeTheme", part, call, "theme");
     const { mode: forced, ruleSet: rules, ...groups } = part;
     if (forced != null) mode = forced;
     if (rules != null) {

@@ -20,14 +20,14 @@ function findings(
     picture?: m.ThemePart["picture"] | null | undefined;
     ruleSet?: readonly Rule[] | null | undefined;
     camera?: "off" | "push-in" | "drift" | "breathe" | null | undefined;
-  } = {},
+  },
 ): string[] {
   const chapter = AulaChapter({
     id: "layout",
     heading: say`Layout`,
     metaphor: "a sheet",
     camera: options.camera ?? "off",
-    timeline: () => [paragraph(), say`A line ends there.`, show`the objects fade in``25%`(move)],
+    timeline: () => [paragraph({}, {}), say`A line ends there.`, show`the objects fade in``25%`(move)],
   });
   const project = resolvedVideo(
     AulaVideo({
@@ -38,24 +38,21 @@ function findings(
       chapters: [chapter],
     }),
   );
-  return checkChapter(project, 1)
+  return checkChapter(project, 1, {})
     .diagnostics.filter((d) => d.code !== "slide-empty")
     .map((d) => `${d.severity} ${String(d.code)}: ${d.message}`);
 }
 
 /** The findings of one play that fades `objects` in. */
 const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>[1] | null | undefined): string[] =>
-  findings(
-    (s) => {
-      s.play(...objects().map((o) => m.FadeIn(o)));
-    },
-    options == null ? undefined : options,
-  );
+  findings((s) => {
+    s.play(...objects().map((o) => m.FadeIn(o)));
+  }, options ?? {});
 
-const label = (text: string, fontSize = 21): m.Mobject => m.Text(text, { fontSize });
+const label = (text: string, fontSize: number): m.Mobject => m.Text(text, { fontSize });
 
 test("a clean frame has no finding", () => {
-  expect(shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label")])).toEqual([]);
+  expect(shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label", 21)])).toEqual([]);
 });
 
 test("a tiny text and a text out of the safe area", () => {
@@ -63,13 +60,13 @@ test("a tiny text and a text out of the safe area", () => {
     shown(() => [
       m.Rectangle({ width: 9, height: 4 }),
       label("tiny", 10).moveTo([0, -1]),
-      label("edge").moveTo([7, -1.5]),
+      label("edge", 21).moveTo([7, -1.5]),
     ]),
   ).toEqual(['warning layout-tiny: tiny text (10): "tiny"', 'warning layout-frame: out of the safe area: "edge"']);
 });
 
 test("a missing glyph is an error; the phonetic letters of the house font are not", () => {
-  expect(shown(() => [label("ʃˈɛlf ə→").moveTo([0, 1]), label("ok 日本").moveTo([0, -1])])).toEqual([
+  expect(shown(() => [label("ʃˈɛlf ə→", 21).moveTo([0, 1]), label("ok 日本", 21).moveTo([0, -1])])).toEqual([
     'error layout-glyph: no glyph for "日本" (a box is drawn): "ok 日本"',
   ]);
 });
@@ -78,10 +75,10 @@ test("two texts that overlap, and an arrow that crosses a text", () => {
   expect(
     shown(() => [
       m.Rectangle({ width: 9, height: 4 }),
-      label("cash").moveTo([0, 1]),
-      label("debt").moveTo([0.1, 1.05]),
+      label("cash", 21).moveTo([0, 1]),
+      label("debt", 21).moveTo([0.1, 1.05]),
       m.Arrow([-3, -1], [3, -1]),
-      label("bonds").moveTo([0, -1]),
+      label("bonds", 21).moveTo([0, -1]),
     ]),
   ).toEqual([
     'warning layout-arrow: arrow crosses text: "bonds"',
@@ -126,7 +123,7 @@ const dark = () => m.Text("dark", { fontSize: 21, color: m.BLACK });
 
 test("the contrast of a text on its backdrop", () => {
   expect(shown(() => [dark()])).toEqual(['warning layout-contrast: low contrast: "dark" has 1.0:1 on its background']);
-  expect(shown(() => [label("pale").setOpacity(0.3)])).toEqual([
+  expect(shown(() => [label("pale", 21).setOpacity(0.3)])).toEqual([
     'warning layout-contrast: low contrast: "pale" has 2.5:1 on its background',
   ]);
   // Dark on a covering white box is 21:1; the same box at fill opacity 0.2 is not enough.
@@ -146,31 +143,31 @@ test("a text whose box leaves is checked again", () => {
       const white = m.Rectangle({ width: 4, height: 2 }).setFill(m.WHITE, { opacity: 1 });
       s.play(m.FadeIn(white), m.FadeIn(m.Text("dark", { fontSize: 21, color: m.BLACK })));
       s.play(m.FadeOut(white));
-    }),
+    }, {}),
   ).toEqual(['warning layout-contrast: low contrast: "dark" has 1.0:1 on its background']);
 });
 
 test("a text that leaves in the move that shows it", () => {
   expect(
     findings((s) => {
-      const note = label("cash");
+      const note = label("cash", 21);
       s.play(m.FadeIn(note));
       s.play(m.FadeOut(note));
-    }),
+    }, {}),
   ).toEqual(['warning layout-brief: brief: "cash" leaves in the move that shows it']);
   // The text is quoted as written, with its spaces (#1400).
   expect(
     findings((s) => {
-      const note = label("cash note");
+      const note = label("cash note", 21);
       s.play(m.FadeIn(note));
       s.play(m.FadeOut(note));
-    }),
+    }, {}),
   ).toEqual(['warning layout-brief: brief: "cash note" leaves in the move that shows it']);
 });
 
 test("a finding quotes a text as written, with its spaces (#1400)", () => {
   const written = "rows never change; old rows stay";
-  expect(shown(() => [label(written).moveTo([0, -2.5])])).toContain(
+  expect(shown(() => [label(written, 21).moveTo([0, -2.5])])).toContain(
     `warning caption-overlap: in the caption band: "${written}"`,
   );
   expect(shown(() => [m.Text(written, { fontSize: 21, color: m.BLACK })])).toContain(
@@ -184,14 +181,14 @@ test("a finding quotes a text as written, with its spaces (#1400)", () => {
 test("two animations of one play that change one object; two members of one group are not one object", () => {
   expect(
     findings((s) => {
-      const text = label("label");
+      const text = label("label", 21);
       const group = m.VGroup(m.Rectangle({ width: 2, height: 1 }), text);
       s.add(group);
       s.play(group.animate.scale(0.5), text.animate.setColor(m.WHITE));
       const [a, b] = [m.Square({ sideLength: 1 }), m.Square({ sideLength: 1 })];
       s.add(m.VGroup(a, b));
       s.play(a.animate.shift([0.5, 0]), m.FadeOut(b));
-    }).filter((f) => f.includes("shared-object-play")),
+    }, {}).filter((f) => f.includes("shared-object-play")),
   ).toEqual([
     "warning shared-object-play: animations 1 and 2 of this play change the same object: animation 2 wins for it, and the change of animation 1 is lost there",
   ]);
@@ -202,15 +199,15 @@ test("two animations of one play that change one object; two members of one grou
 const safeRight = m.FRAME_WIDTH / 2 - 0.27;
 
 /** A label whose right edge is `past` units past the right edge of the safe area, at height `y`. */
-function atEdge(past: number, y = 0): m.Mobject {
+function atEdge(past: number, y: number): m.Mobject {
   const t = label("edge", 24);
   return t.moveTo([safeRight + past - t.width / 2, y]);
 }
 
 test("content out of the safe area is a finding in every camera mode, and the mode does not change the findings (#775)", () => {
   for (const camera of ["push-in", "drift", "breathe", "off"] as const) {
-    expect(shown(() => [atEdge(0.02)], { camera })).toEqual(['warning layout-frame: out of the safe area: "edge"']);
-    expect(shown(() => [atEdge(-0.02)], { camera })).toEqual([]);
+    expect(shown(() => [atEdge(0.02, 0)], { camera })).toEqual(['warning layout-frame: out of the safe area: "edge"']);
+    expect(shown(() => [atEdge(-0.02, 0)], { camera })).toEqual([]);
     // A box past the edge, in the frame; a box out of the frame is not seen.
     expect(shown(() => [m.Square({ sideLength: 1 }).moveTo([safeRight - 0.4, 0])], { camera })).toEqual([
       "warning layout-frame: out of the safe area: a Square",
@@ -266,5 +263,5 @@ test("a text over the notice of a card is an overlap that names it", () => {
 });
 
 test("a video whose theme has no rule has no finding of the layout", () => {
-  expect(shown(() => [label("tiny", 10), label("ok 日本").moveTo([7, 0])], { ruleSet: [] })).toEqual([]);
+  expect(shown(() => [label("tiny", 10), label("ok 日本", 21).moveTo([7, 0])], { ruleSet: [] })).toEqual([]);
 });

@@ -82,7 +82,7 @@ const chapter = AulaChapter({
   metaphor: "a tile",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`A square comes in from the left, and it stays in the middle of the frame.`,
     show`the square comes in``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 2 })));
@@ -105,7 +105,7 @@ test("a missing ffmpeg is one clear error", async () => {
 
 test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (width × 16 / 9)", () => {
   expect(VIDEO).toEqual({ width: 1280, height: 720, fps: 60 });
-  expect(videoFormat()).toEqual(VIDEO);
+  expect(videoFormat(720, 60)).toEqual(VIDEO);
   expect(exportFormat(new Map())).toEqual(VIDEO);
   expect(exportFormat(new Map([["--resolution", 720]]))).toEqual({ width: 1280, height: 720, fps: 60 });
   expect(exportFormat(new Map([["--resolution", 1080]]))).toEqual({ width: 1920, height: 1080, fps: 60 });
@@ -158,21 +158,18 @@ function cues(srt: string): { start: number; end: number; text: string }[] {
 /** The streams of `file`, as ffprobe reports them. */
 async function streams(capabilities: Capabilities<SpawnCapability>, file: string): Promise<unknown> {
   const entries = "stream=codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels";
-  const probe = await run(capabilities, "ffprobe", [
-    "-v",
-    "error",
-    "-of",
-    "json",
-    "-show_entries",
-    `${entries}:stream_tags=language:stream_disposition=default`,
-    file,
-  ]);
+  const probe = await run(
+    capabilities,
+    "ffprobe",
+    ["-v", "error", "-of", "json", "-show_entries", `${entries}:stream_tags=language:stream_disposition=default`, file],
+    {},
+  );
   return JSON.parse(probe.stdout);
 }
 
 /** The subtitle track of `file`, read back as SRT text. */
 async function track(capabilities: Capabilities<SpawnCapability>, file: string): Promise<string> {
-  const read = await run(capabilities, "ffmpeg", ["-v", "error", "-i", file, "-map", "0:s:0", "-f", "srt", "-"]);
+  const read = await run(capabilities, "ffmpeg", ["-v", "error", "-i", file, "-map", "0:s:0", "-f", "srt", "-"], {});
   return read.stdout;
 }
 
@@ -389,7 +386,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...testFs, writeFile },
-      log: collectingLog(out),
+      log: collectingLog(out, out),
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -397,7 +394,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator: oneNarrator(narratorOf(tones).narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: testRender(),
+        render: testRender(2),
       }),
     );
     // The command line: `aula export . out/export.mp4 --srt other/captions.srt`.
@@ -483,11 +480,11 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
-      log: collectingLog(out),
+      log: collectingLog(out, out),
       spawn,
       narrator: oneNarrator(narrator),
       music: () => Promise.reject(new Error("these projects have no music")),
-      render: testRender(),
+      render: testRender(2),
     });
     // The options as `parseArgs` gives them (numbers), and the video stream ffprobe must report:
     // no option (the default, unchanged), a resolution, the other resolutions at 30 fps.
@@ -560,7 +557,7 @@ const EMBED_ITEMS = fileURLToPath(new URL("./fixtures/embed-items", import.meta.
 async function greenSeconds(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
   file: string,
-  y = 360,
+  y: number,
 ): Promise<number[]> {
   const pixels = `${file}.rgb`;
   const args = [
@@ -595,7 +592,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
-      log: collectingLog(out),
+      log: collectingLog(out, out),
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -603,13 +600,13 @@ test.skipIf(!media && process.env["CI"] == null)(
       Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: testRender(),
+        render: testRender(2),
       }),
     );
     // The embed rows of examples/embed-clip, with short says and no animation.
-    const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS);
+    const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS, []);
     const file = path.join(temp, "out", "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
     // Without --srt, export writes the MP4 and nothing else.
     expect(await fs.readdir(path.join(temp, "out"))).toEqual(["embed.mp4"]);
     const line = out.find((l) => l.startsWith("video "));
@@ -624,7 +621,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       ],
     });
     // Two sounds with a picture of their own: each covers 1.2 s and more, so at least 4 quarters.
-    expect((await greenSeconds(capabilities, file)).length).toBeGreaterThanOrEqual(8);
+    expect((await greenSeconds(capabilities, file, 360)).length).toBeGreaterThanOrEqual(8);
   },
 );
 
@@ -638,7 +635,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
-      log: collectingLog([]),
+      log: collectingLog([], []),
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -646,30 +643,27 @@ test.skipIf(!media && process.env["CI"] == null)(
       Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: testRender(),
+        render: testRender(2),
       }),
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
     // resolve (#1461), the notice of this file.
-    const loaded = await loadIndex(capabilities, ROOT, EMBED_ITEMS);
+    const loaded = await loadIndex(capabilities, ROOT, EMBED_ITEMS, []);
     const notice = "Internal — do not distribute";
     if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
     const example = resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
     const file = path.join(temp, "notice.mp4");
-    expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
-    const probe = await run(capabilities, "ffprobe", [
-      "-v",
-      "error",
-      "-of",
-      "json",
-      "-show_entries",
-      "format_tags=comment,copyright",
-      file,
-    ]);
+    expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
+    const probe = await run(
+      capabilities,
+      "ffprobe",
+      ["-v", "error", "-of", "json", "-show_entries", "format_tags=comment,copyright", file],
+      {},
+    );
     expect(JSON.parse(probe.stdout)).toMatchObject({ format: { tags: { comment: notice, copyright: notice } } });
     // The pictures of the clips show, as with no notice, but not in the band: the bottom 36 rows
     // of the 720 (0.4 of the 8 units of the frame) stay the picture of the chapter.
-    expect((await greenSeconds(capabilities, file)).length).toBeGreaterThanOrEqual(8);
+    expect((await greenSeconds(capabilities, file, 360)).length).toBeGreaterThanOrEqual(8);
     expect((await greenSeconds(capabilities, file, 660)).length).toBeGreaterThanOrEqual(8);
     expect(await greenSeconds(capabilities, file, 700)).toEqual([]);
   },
@@ -686,7 +680,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
-      log: collectingLog(out),
+      log: collectingLog(out, out),
       spawn,
     });
     const capabilities = Capabilities.extend(
@@ -694,13 +688,13 @@ test.skipIf(!media && process.env["CI"] == null)(
       Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: testRender(),
+        render: testRender(2),
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "examples/embed-top-band"));
+    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "examples/embed-top-band"), []);
     const file = path.join(temp, "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
     const rate = 48_000;
     const audio = await decoded(capabilities, file, rate, path.join(temp, "decoded.f32"));
     // The loudest 50 ms of the tone in the track: within 1 dB of the clip.
@@ -720,7 +714,7 @@ test("export stops at check on an open move", async () => {
     metaphor: "a gap",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`Nothing moves here yet, and the frame waits for its move.`,
       show`a move to come``25%`,
     ],
@@ -739,17 +733,19 @@ test("export stops at check on an open move", async () => {
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
-    render: testRender(),
+    render: testRender(2),
   });
   const ok = await exportVideo(
     capabilities,
     ROOT,
     resolvedVideo(AulaVideo({ id: "open", music: false, title: say`Open`, theme, chapters: [open] })),
     "x.mp4",
+    undefined,
+    VIDEO,
   );
   expect(ok).toBe(false);
   expect(out.join("\n")).toContain('show: the move "a move to come" has no animation yet');
@@ -762,7 +758,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     metaphor: "a box",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A word shows on the page.`,
       show`the word fades in``25%`((s) => {
         s.play(m.FadeIn(m.Text("ok 日本")));
@@ -783,11 +779,11 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
-    render: testRender(),
+    render: testRender(2),
   });
   const ok = await exportVideo(
     capabilities,
@@ -802,6 +798,8 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
       }),
     ),
     "x.mp4",
+    undefined,
+    VIDEO,
   );
   expect(ok).toBe(false);
   expect(out.join("\n")).toContain("error[test-missing-glyph]: no glyph for 日本: ok 日本");
@@ -831,11 +829,11 @@ test("an --srt path that does not end in .srt is an error before the narration",
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(silent),
     music: () => Promise.reject(new Error("this project has no music")),
-    render: testRender(),
+    render: testRender(2),
   });
   await using cwdFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-srt-test-"));
   const cwd = cwdFolder.path;

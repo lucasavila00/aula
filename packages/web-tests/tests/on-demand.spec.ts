@@ -25,7 +25,7 @@ test("the build makes about 180 s after the position, stops while the position d
     const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words: times, samples: Math.round(24_000 * seconds) };
   });
-  await fakeNarrator(page, controlledNarrator);
+  await fakeNarrator(page, controlledNarrator, 0);
   await page.goto("/");
   const main = page.locator("main");
   const seek = page.getByRole("slider", { name: "Seek" });

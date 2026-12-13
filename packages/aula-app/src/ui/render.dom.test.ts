@@ -28,15 +28,15 @@ beforeEach(() => {
 const state = (change: Partial<UiState>): UiState => ({ ...start("en"), ...change });
 
 /** The start state with the choices `choices`. */
-const choosing = (choices: Partial<Choices>, change: Partial<UiState> = {}): UiState =>
+const choosing = (choices: Partial<Choices>, change: Partial<UiState>): UiState =>
   state({ settings: { ...start("en").settings, ...choices }, ...change });
 
 /** The start state with the viewer's captions `captions`. */
-const captioned = (captions: KeptCaptions): UiState => choosing({ captions: viewer(captions) });
+const captioned = (captions: KeptCaptions): UiState => choosing({ captions: viewer(captions) }, {});
 
 /** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
  * recommended"). */
-const onMaeve = (picked: Voice | null | undefined, change: Partial<UiState> = {}): UiState => {
+const onMaeve = (picked: Voice | null | undefined, change: Partial<UiState>): UiState => {
   const theme = {
     narrator: "phonon/maeve",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
@@ -134,7 +134,7 @@ test("Down and Up on the settings button are events, with no scroll of the page;
 
 test("the banner names the recommended voice and the picked voice, with its two buttons", () => {
   const writes = new Writes();
-  render(dom, onMaeve("aula/aula"), writes, ENGLISH);
+  render(dom, onMaeve("aula/aula", {}), writes, ENGLISH);
   expect(dom.banner.box.hidden).toBe(false);
   expect(dom.banner.box.getAttribute("role")).toBe("status");
   expect(dom.banner.text.textContent).toBe("This video recommends Maeve. You hear aula-voice.");
@@ -160,7 +160,7 @@ test("the toast shows its text, and is empty with none", () => {
 });
 
 test("a click on the banner or on 'Cancel' is an event", () => {
-  render(dom, onMaeve("aula/aula"), new Writes(), ENGLISH);
+  render(dom, onMaeve("aula/aula", {}), new Writes(), ENGLISH);
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -178,7 +178,7 @@ test("a click on the banner or on 'Cancel' is an event", () => {
 });
 
 /** The state of a video that plays, with `changes` to its controls. */
-const playingWith = (changes: Partial<UiState["controls"]> = {}): UiState => {
+const playingWith = (changes: Partial<UiState["controls"]>): UiState => {
   const base = start("en");
   return { ...base, chosen: true, controls: { ...base.controls, playing: true, ...changes } };
 };
@@ -217,7 +217,7 @@ test("the center buttons work once a video is chosen; the full screen button sho
 });
 
 /** A pointer event `type` of the kind `pointerType`. */
-const pointer = (type: string, pointerType: string, bubbles = true): PointerEvent =>
+const pointer = (type: string, pointerType: string, bubbles: boolean): PointerEvent =>
   new PointerEvent(type, { pointerType, bubbles });
 
 test("the pointers on the player are events: a mouse moves, hovers the bar and leaves; a pointer down says its kind and if it is on a control; a finger sends no move", () => {
@@ -227,16 +227,16 @@ test("the pointers on the player are events: a mouse moves, hovers the bar and l
     (event) => events.push(event),
     () => 7,
   );
-  dom.stage.dispatchEvent(pointer("pointermove", "mouse"));
-  dom.stage.dispatchEvent(pointer("pointermove", "touch"));
+  dom.stage.dispatchEvent(pointer("pointermove", "mouse", true));
+  dom.stage.dispatchEvent(pointer("pointermove", "touch", true));
   dom.bar.dispatchEvent(pointer("pointerenter", "mouse", false));
   dom.bar.dispatchEvent(pointer("pointerleave", "mouse", false));
   dom.player.dispatchEvent(pointer("pointerleave", "mouse", false));
   dom.player.dispatchEvent(pointer("pointerleave", "touch", false));
-  dom.centerPlay.dispatchEvent(pointer("pointerdown", "touch"));
-  dom.stage.dispatchEvent(pointer("pointerdown", "pen"));
-  dom.seek.dispatchEvent(pointer("pointerdown", "mouse"));
-  document.dispatchEvent(pointer("pointerup", "mouse"));
+  dom.centerPlay.dispatchEvent(pointer("pointerdown", "touch", true));
+  dom.stage.dispatchEvent(pointer("pointerdown", "pen", true));
+  dom.seek.dispatchEvent(pointer("pointerdown", "mouse", true));
+  document.dispatchEvent(pointer("pointerup", "mouse", true));
   expect(events).toEqual([
     { type: "mouse move", at: 7 },
     { type: "bar hover", over: true },
@@ -301,7 +301,7 @@ test("a click, a key and a right-click on the aula link are the link's own", () 
   dom.stage.dispatchEvent(onStage);
   expect(onStage.defaultPrevented).toBe(true);
   events.length = 0;
-  link.dispatchEvent(pointer("pointerdown", "touch"));
+  link.dispatchEvent(pointer("pointerdown", "touch", true));
   expect(events).toEqual([{ type: "pointer down", input: "touch", control: true, at: 7 }]);
 });
 
@@ -417,7 +417,7 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   const accent = () => root.style.getPropertyValue("--aula-accent");
   const stage = () => dom.player.style.getPropertyValue("--aula-stage");
   // Before the build loads a video, app.css has the colours.
-  render(dom, choosing({}), writes, ENGLISH);
+  render(dom, choosing({}, {}), writes, ENGLISH);
   expect([accent(), stage()]).toEqual(["", ""]);
   const look = {
     narrator: "aula/aula",
@@ -433,6 +433,6 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   // The picture keeps its colour in the dark mode; the accent follows the mode.
   render(dom, choosing({ mode: viewer("dark") }, loaded), writes, ENGLISH);
   expect([root.getAttribute("data-mode"), accent(), stage()]).toEqual(["dark", "#F0A080", "#F6F1E7"]);
-  render(dom, choosing({}), writes, ENGLISH);
+  render(dom, choosing({}, {}), writes, ENGLISH);
   expect([accent(), stage()]).toEqual(["", ""]);
 });

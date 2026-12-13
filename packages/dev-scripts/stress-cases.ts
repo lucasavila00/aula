@@ -147,7 +147,7 @@ const workParagraph = (i: number): TimelineItem[] => {
   const circle = m.Circle({ radius: 0.6 }).setFill(m.BLUE, { opacity: 0.5 }).shift([-3, -2]);
   const square = m.Square({ sideLength: 1 }).setFill(m.RED, { opacity: 0.5 }).shift([3, -2]);
   return [
-    paragraph(),
+    paragraph({}, {}),
     say`A title and a box come in, with a short text in the box.`,
     show`the title, the box and the text fade in``25%`((s) => {
       s.play(m.FadeIn(title), m.Create(box), m.Write(before));
@@ -188,7 +188,7 @@ const dots = (count: number): m.Mobject[] => {
 /** A curve of `count` points that `alwaysRedraw` makes again on each frame while a phase moves
  * from 0 to 5 in `t` seconds (the chapter of #885). The recording keeps one outline for each
  * frame: the point above the recording limit of `redraw`. `made` sees the phase of each redraw. */
-export const redrawnWave = (count: number, made: (phase: number) => void = () => undefined): Built =>
+export const redrawnWave = (count: number, made: (phase: number) => void): Built =>
   one(say`A wave that is drawn again on each frame`, [1], () => {
     const phase = m.ValueTracker(0);
     const curve = m.alwaysRedraw(() => {
@@ -196,7 +196,7 @@ export const redrawnWave = (count: number, made: (phase: number) => void = () =>
       return wave(count, phase.getValue());
     });
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`The wave moves while we talk about it for a long time.`,
       show`the wave moves``100%`((s) => {
         s.add(curve);
@@ -220,13 +220,13 @@ export const CASES: readonly StressCase[] = [
         const target = wave(600, 0);
         const ticks = m.VGroup(...column(n, 4, 0.2));
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`A column of lines comes in.`,
           show`the lines fade in``25%`((s) => s.play(m.FadeIn(lines))),
-          paragraph(),
+          paragraph({}, {}),
           say`The lines become one path.`,
           show`the lines morph into one path``100%`((s) => s.play(m.ReplacementTransform(lines, target))),
-          paragraph(),
+          paragraph({}, {}),
           say`The same lines become a column of ticks.`,
           show`the lines morph into ticks``100%`((s) => {
             s.remove(target);
@@ -247,10 +247,10 @@ export const CASES: readonly StressCase[] = [
         const lines = m.VGroup(...column(300, -5, 1));
         const target = wave(n, 0);
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`A column of lines comes in.`,
           show`the lines fade in``25%`((s) => s.play(m.FadeIn(lines))),
-          paragraph(),
+          paragraph({}, {}),
           say`The lines become one long path.`,
           show`the lines morph into one path``100%`((s) => s.play(m.ReplacementTransform(lines, target))),
         ];
@@ -269,10 +269,10 @@ export const CASES: readonly StressCase[] = [
         const few = m.VGroup(...column(n, 3, 1));
         const label = m.Text("half as many", { fontSize: 24 }).toEdge(m.DOWN);
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`Many short lines come in.`,
           show`the lines fade in``25%`((s) => s.play(m.FadeIn(many))),
-          paragraph(),
+          paragraph({}, {}),
           say`They become half as many lines.`,
           show`the lines morph into fewer lines``100%`((s) =>
             s.play(m.LaggedStart(m.ReplacementTransform(many, few), m.FadeIn(label), { lagRatio: 0.2 })),
@@ -295,10 +295,10 @@ export const CASES: readonly StressCase[] = [
           return m.Line([x, -2], [x, -2 + 1 + Math.sin(i * 0.1)]).setStroke(m.GREEN, { width: 1 });
         });
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`The bins of one frame come in.`,
           show`the bins fade in``25%`((s) => s.play(...bins.map((b) => m.FadeIn(b)))),
-          paragraph(),
+          paragraph({}, {}),
           say`The bins change their length four times.`,
           show`each bin changes its length four times``100%`((s) => {
             for (let k = 1; k <= 4; k++) {
@@ -327,15 +327,15 @@ export const CASES: readonly StressCase[] = [
         const grid = dots(n);
         const group = m.VGroup(...grid);
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`A grid of dots comes in.`,
           show`the dots fade in one after the other``25%`((s) =>
             s.play(m.LaggedStart(...grid.map((d) => m.FadeIn(d)), { lagRatio: 1 / n })),
           ),
-          paragraph(),
+          paragraph({}, {}),
           say`The grid moves and gets smaller.`,
           show`the grid shifts and scales``100%`((s) => s.play(group.animate.shift([0.5, -0.3]).scale(0.8))),
-          paragraph(),
+          paragraph({}, {}),
           say`Then the grid goes.`,
           show`the grid fades out``25%`((s) => s.play(m.FadeOut(group))),
         ];
@@ -365,10 +365,10 @@ export const CASES: readonly StressCase[] = [
           m.BarChart(values(k), { yRange: [0, 10, 2], xLength: 12, yLength: 2.5 }).toEdge(m.DOWN);
         const chart = bars(0);
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`The axes and the bars come in.`,
           show`the axes and the chart fade in``25%`((s) => s.play(m.FadeIn(axes), m.FadeIn(chart))),
-          paragraph(),
+          paragraph({}, {}),
           say`The bars grow to new values three times.`,
           show`the bars change three times``100%`((s) => {
             for (let k = 1; k <= 3; k++) s.play(m.Transform(chart, bars(k)));
@@ -396,13 +396,13 @@ export const CASES: readonly StressCase[] = [
         const second = wave(n, 1.5);
         const dot = m.Dot([-6, 0], { color: m.YELLOW });
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`The waveform is drawn from left to right.`,
           show`the waveform is drawn``100%`((s) => s.play(m.Create(first))),
-          paragraph(),
+          paragraph({}, {}),
           say`It changes into a second waveform.`,
           show`the waveform morphs``25%`((s) => s.play(m.Transform(first, second))),
-          paragraph(),
+          paragraph({}, {}),
           say`A dot runs along it.`,
           show`a dot moves along the waveform``25%`((s) => s.play(m.MoveAlongPath(dot, first))),
         ];
@@ -422,13 +422,13 @@ export const CASES: readonly StressCase[] = [
         const second = glyphs(n, "packmyboxwithfivedozenliquorjugs");
         const back = glyphs(n, "thequickbrownfoxjumpsoverthelazydog");
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`The text is written.`,
           show`the text is written``100%`((s) => s.play(m.Write(first))),
-          paragraph(),
+          paragraph({}, {}),
           say`It becomes another text.`,
           show`the text morphs into another text``100%`((s) => s.play(m.Transform(first, second))),
-          paragraph(),
+          paragraph({}, {}),
           say`The letters move back.`,
           show`the letters move back into the first text``100%`((s) => s.play(m.TransformMatchingShapes(first, back))),
         ];
@@ -451,12 +451,12 @@ export const CASES: readonly StressCase[] = [
           .arrangeInGrid({ cols: 20, buff: [0.15, 0.1] })
           .scaleToFitHeight(Math.min(6, 0.15 * Math.ceil(n / 20)));
         const items: TimelineItem[] = [
-          paragraph(),
+          paragraph({}, {}),
           say`A long text is written.`,
           show`the text is written``25%`((s) => s.play(m.Write(text))),
         ];
         words.forEach((word, i) => {
-          if (i % 20 === 0) items.push(paragraph());
+          if (i % 20 === 0) items.push(paragraph({}, {}));
           items.push(
             say`Next.`,
             show`the next word turns yellow``25%`((s) => s.play(word.animate.setColor(m.YELLOW))),
@@ -483,7 +483,7 @@ export const CASES: readonly StressCase[] = [
         const rows = table.getRows();
         const frame = m.SurroundingRectangle(rows[0] ?? table, { color: m.YELLOW });
         const out: TimelineItem[] = [
-          paragraph(),
+          paragraph({}, {}),
           say`The rows of the table come in.`,
           show`the rows fade in one after the other``25%`((s) => {
             s.play(m.LaggedStart(...[...rows].map((row) => m.FadeIn(row)), { lagRatio: 0.1 }));
@@ -491,7 +491,7 @@ export const CASES: readonly StressCase[] = [
           }),
         ];
         for (let r = 1; r < n; r++) {
-          if (r % 10 === 1) out.push(paragraph());
+          if (r % 10 === 1) out.push(paragraph({}, {}));
           const row = rows[r] ?? table;
           out.push(
             say`Next row.`,
@@ -514,7 +514,7 @@ export const CASES: readonly StressCase[] = [
       n: 25000,
       t: 20,
       message: "the recording of this chapter is over 1 GiB",
-      build: (n) => redrawnWave(n),
+      build: (n) => redrawnWave(n, () => undefined),
     },
     build: (n) =>
       one(say`Lines that follow dots`, [2], () => {
@@ -533,12 +533,12 @@ export const CASES: readonly StressCase[] = [
           return m.alwaysRedraw(() => m.Line(before.getCenter(), dot.getCenter()).setStroke(m.WHITE, { width: 1 }));
         });
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`A chain of dots and lines comes in.`,
           show`the dots and the lines fade in``25%`((s) =>
             s.play(...chainOfDots.map((d) => m.FadeIn(d)), ...lines.map((l) => m.FadeIn(l))),
           ),
-          paragraph(),
+          paragraph({}, {}),
           say`The first dot moves, and the others follow it.`,
           show`the chain moves to the right``100%`((s) => s.play(x.animate.setValue(-4))),
         ];
@@ -562,16 +562,16 @@ export const CASES: readonly StressCase[] = [
         const first = chain(n, -4);
         const second = chain(n, 3);
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`A chain of groups comes in.`,
           show`the chain fades in``25%`((s) => s.play(m.FadeIn(first))),
-          paragraph(),
+          paragraph({}, {}),
           say`It moves, and a copy of it stays.`,
           show`the chain shifts and leaves a copy``25%`((s) => {
             s.play(first.animate.shift([1, 0]));
             s.add(first.copy().shift([0, 0.5]));
           }),
-          paragraph(),
+          paragraph({}, {}),
           say`It becomes a second chain, and then it goes.`,
           show`the chain morphs into a second chain and fades out``25%`((s) => {
             s.play(m.Transform(first, second));
@@ -596,7 +596,7 @@ export const CASES: readonly StressCase[] = [
       one(say`Nested animations`, [], () => {
         const all = dots(n);
         return [
-          paragraph(),
+          paragraph({}, {}),
           say`The dots come in, one level at a time.`,
           show`the dots fade in``25%`((s) => {
             let animation: m.Animation = m.FadeIn(all[0] ?? m.Dot());
@@ -628,7 +628,7 @@ export const CASES: readonly StressCase[] = [
       one(say`Many cues`, [], () => {
         const square = m.Square({ sideLength: 1 });
         return Array.from({ length: n }, (_, i): TimelineItem[] => [
-          paragraph(),
+          paragraph({}, {}),
           say`A short line.`,
           show`the square moves a little``25%`((s) =>
             i === 0 ? s.play(m.FadeIn(square)) : s.play(square.animate.shift([i % 2 === 0 ? 0.1 : -0.1, 0])),
@@ -664,14 +664,14 @@ export const CASES: readonly StressCase[] = [
           m.Square({ sideLength: 0.5 }).shift([-5 + (i % 10), i < 10 ? 1 : -1]),
         );
         const items: TimelineItem[] = [
-          paragraph(),
+          paragraph({}, {}),
           say`Twenty squares come in.`,
           show`the squares fade in``25%`((s) => s.play(...shapes.map((q) => m.FadeIn(q)))),
         ];
         for (let i = 0; i < n; i++) {
           const shape = shapes[i % shapes.length] ?? m.Square();
           items.push(
-            paragraph(),
+            paragraph({}, {}),
             say`Here is a clip.`,
             i % 2 === 0
               ? embed`a test pattern with a tone`(clip("clips/demo.mp4"))
@@ -688,7 +688,7 @@ export const CASES: readonly StressCase[] = [
 /** The point `baseline`: one chapter with one `say` and no object. Its engine memory is
  * subtracted from the engine memory of each point. */
 export const baseline = (): Built =>
-  one(say`Baseline`, [], () => [paragraph(), say`Nothing moves.`, show`nothing changes``25%`(() => undefined)]);
+  one(say`Baseline`, [], () => [paragraph({}, {}), say`Nothing moves.`, show`nothing changes``25%`(() => undefined)]);
 
 /** The case named `name`. */
 export const caseNamed = (name: string): StressCase | undefined | null => CASES.find((c) => c.name === name);
@@ -723,12 +723,7 @@ export interface Drawn {
 /** Reads and draws each chapter of `built` at length `t`, as `aula preview` does: `readChapter`,
  * then `renderChapter` on the narration. `scene` gets the scene of each chapter (the stills of
  * the bench). It stops at the first error. `now` is the clock in milliseconds. */
-export function draw(
-  built: Built,
-  t: number,
-  now: () => number,
-  scene: (bytes: Uint8Array) => void = () => undefined,
-): Drawn {
+export function draw(built: Built, t: number, now: () => number, scene: (bytes: Uint8Array) => void): Drawn {
   const scenes: number[] = [];
   let seconds = 0;
   for (let index = 1; index <= built.project.chapters.length; index++) {

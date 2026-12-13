@@ -36,7 +36,7 @@ export function loadVideo(
   capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
-  only: readonly string[] = [],
+  only: readonly string[],
 ): Promise<ResolvedVideo> {
   return load(capabilities, loadUserModule(), root, folder, only, [SELF]);
 }
@@ -48,7 +48,7 @@ export function loadIndex(
   capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
-  only: readonly string[] = [],
+  only: readonly string[],
 ): Promise<LoadedEntry> {
   return index(capabilities, loadUserModule(), root, folder, only, [SELF]);
 }

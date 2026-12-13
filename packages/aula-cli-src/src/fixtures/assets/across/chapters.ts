@@ -8,7 +8,7 @@ export const framedPicture = AulaChapter({
   metaphor: "a frame on a wall.",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`A framed picture shows.`,
     show`the picture fades in``25%`((s) => {
       s.play(m.FadeIn(framed(picture)));

@@ -35,7 +35,7 @@ const SLOT: SlotOptions = {
  * uncovered red above it), "cash" (insured only up to the sub-cap of cash in total,
  * and below the main cap; without a sub-cap it is like "new").
  */
-export function Slot(x: number, floor: number, cap: number, unit: number, given: Partial<SlotOptions> = {}) {
+export function Slot(x: number, floor: number, cap: number, unit: number, given: Partial<SlotOptions>) {
   const o = { ...SLOT, ...given };
   const depth = o.depth == null ? cap * unit * 1.9 : o.depth;
   const left = x - o.width / 2.0;

@@ -157,7 +157,7 @@ const NODE: Host = { frames: v8Frames, name: (file) => file, exists: () => true 
 
 /** The place of a define call (`AulaChapter`, `AulaVideo`): the frame of its caller, as
  * `host` reads it. */
-export function definedAt(definition: { readonly call: Error }, host: Host = NODE): StackFrame {
+export function definedAt(definition: { readonly call: Error }, host: Host): StackFrame {
   return host.frames(definition.call)[1] ?? { function: "", file: "", line: 0, col: 0 };
 }
 
@@ -462,7 +462,7 @@ export const withProjectFonts = withFonts;
  * or not a font, two files for one face, and a theme family that is not given. `aula check`
  * gives them once for the project. A text in a family or a weight that has no file is an error
  * at the text. */
-export function checkFonts(project: FontProject, options: ReadOptions = {}): Diagnostic[] {
+export function checkFonts(project: FontProject, options: ReadOptions): Diagnostic[] {
   const host = options.host ?? NODE;
   const location = placeOf(project, host);
   const problems = fontProblems(project, host);
@@ -504,7 +504,7 @@ export function projectSlot(
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
  * second, on a black background. There is no project, no narration and no heading. The host
  * reads the files of `m.Image` (by default, the file system of Node). */
-export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {}): SceneRun {
+export function renderScene(draw: (s: Scene) => void, options: ReadOptions): SceneRun {
   const host = options.host ?? NODE;
   const place: AssetPlace = { host, related: [], fallback: undefined };
   return drawScene(draw, {
@@ -524,7 +524,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {})
 export function readChapter(
   project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
-  options: ReadOptions = {},
+  options: ReadOptions,
 ): ChapterResult<ChapterText> {
   setLanguage(project);
   const host = options.host ?? NODE;
@@ -542,7 +542,7 @@ export function readChapter(
 export function checkChapter(
   project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
-  options: ReadOptions = {},
+  options: ReadOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
   setLanguage(project);
   const host = options.host ?? NODE;
@@ -569,7 +569,7 @@ export function checkChapter(
  * once for the project. A chapter leaves out an entry with a problem. */
 export function checkLexicon(
   project: Pick<ResolvedVideo, "theme" | "call" | "language">,
-  options: ReadOptions = {},
+  options: ReadOptions,
 ): Diagnostic[] {
   setLanguage(project);
   const host = options.host ?? NODE;
@@ -588,7 +588,7 @@ export function checkLexicon(
  * phonemes). `aula check` gives them once for the project. A plain string has none. */
 export function checkTitle(
   project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language">,
-  options: ReadOptions = {},
+  options: ReadOptions,
 ): Diagnostic[] {
   setLanguage(project);
   const host = options.host ?? NODE;

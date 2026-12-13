@@ -22,6 +22,7 @@ import { expect, test } from "vitest";
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "./paint.ts";
 import { paintStills, type StillSurface } from "./still.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { slideWrapChars } from "../../../aula-video/src/slides.ts";
 
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {
@@ -98,7 +99,7 @@ function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A photo appears.`,
       show`a photo fades in``25%`((s) => {
         s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));
@@ -130,7 +131,7 @@ test("paintStills paints each frame of a scene on its canvas, a frame two times 
   await loadEngine();
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
-  });
+  }, {});
   const { made, painted, closed } = surface();
   const blobs = await paintStills(await loadSampler(), run.scene, [0, 0, 9999], made);
   expect(blobs).toHaveLength(3);
@@ -154,7 +155,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
         s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
@@ -162,7 +163,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
     ],
   });
   const project = resolvedVideo(AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] }));
-  const read = readChapter(project, 1);
+  const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
@@ -189,7 +190,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
         s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
@@ -205,7 +206,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
       chapters: [chapter],
     }),
   );
-  const read = readChapter(project, 1);
+  const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
@@ -230,7 +231,9 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   const scene = await dotScene(true);
   const module = await loadSampler();
   using pic = module.load(scene);
-  using words = module.load(slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE));
+  using words = module.load(
+    slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)),
+  );
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);
@@ -270,7 +273,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
         s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
@@ -278,7 +281,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
     ],
   });
   const project = resolvedVideo(AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] }));
-  const read = readChapter(project, 1);
+  const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
@@ -287,7 +290,9 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   if (scene == null) throw new Error("chapter 1 did not draw");
   const module = await loadSampler();
   using pic = module.load(scene);
-  using words = module.load(slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE));
+  using words = module.load(
+    slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)),
+  );
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);

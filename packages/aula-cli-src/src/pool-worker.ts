@@ -17,7 +17,7 @@ import { Capabilities } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
 import { assetCache } from "@beff/aula-narration/node";
 import { useEngineModules } from "@beff/aula-core/run";
-import { type ParentMessage, serveTasks, transferables, type WorkerMessage } from "@beff/aula-video/pool";
+import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "@beff/aula-video/pool";
 
 import type { FfmpegCapability, LogCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
 import type { FsCapability } from "@beff/aula-video/node";
@@ -68,7 +68,7 @@ const memory = (): number => {
   return usage.heapTotal + usage.external;
 };
 
-const serve = serveTasks(capabilities, post, memory);
+const serve = serveTasks(capabilities, post, memory, importModule);
 
 // One task at a time, in the order they came.
 let chain = Promise.resolve(true);

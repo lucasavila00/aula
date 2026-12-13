@@ -10,10 +10,10 @@ export default AulaChapter({
   metaphor: "a page",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`A short paragraph.`,
     show`a hold``25%`(() => {}),
-    paragraph(),
+    paragraph({}, {}),
     say`It starts here,`,
     say(long),
     show`a hold``25%`(() => {}),

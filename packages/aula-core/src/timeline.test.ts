@@ -77,10 +77,10 @@ test("the tags take only a template", () => {
 });
 
 test("a line break in the text is an error at the item", () => {
-  expect(failure(() => [paragraph(), say`one\ntwo`])).toMatchInlineSnapshot(
+  expect(failure(() => [paragraph({}, {}), say`one\ntwo`])).toMatchInlineSnapshot(
     `"timeline.test.ts:80: say: write the text on one line"`,
   );
-  expect(failure(() => [paragraph(), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
+  expect(failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
     `"timeline.test.ts:83: show: write the text on one line"`,
   );
 });
@@ -88,7 +88,7 @@ test("a line break in the text is an error at the item", () => {
 test("reading the text runs no move, and each item has the line of its call", () => {
   let moves = 0;
   const text = read(() => [
-    paragraph(),
+    paragraph({}, {}),
     say`A square, "one" and 'two'.`,
     show`it fades in``25%`(() => {
       moves += 1;
@@ -114,17 +114,17 @@ test("reading the text runs no move, and each item has the line of its call", ()
 });
 
 test("a say has one move at most", () => {
-  expect(failure(() => [paragraph(), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`])).toContain(
-    "show: the say above already has a move",
-  );
+  expect(
+    failure(() => [paragraph({}, {}), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`]),
+  ).toContain("show: the say above already has a move");
 });
 
 test("timeline gives each item with its line, its second and the notes of each paragraph", () => {
   const text = read(() => [
-    paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }),
+    paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }, {}),
     say`A square with sides of one unit has an area of one.`,
     show`a unit square fades in``25%`(() => {}),
-    paragraph(),
+    paragraph({}, {}),
     say`So.`,
     show`it holds``25%`,
   ]).value;
@@ -135,6 +135,7 @@ test("timeline gives each item with its line, its second and the notes of each p
       "en",
     ),
     text,
+    [],
   );
   expect(
     items.map((r) =>
@@ -158,7 +159,7 @@ test("timeline gives each item with its line, its second and the notes of each p
     ]
   `);
   // With no narration, every item is there with no second.
-  expect(engineTimeline(undefined, text).map((r) => r.seconds)).toEqual(items.map(() => undefined));
+  expect(engineTimeline(undefined, text, []).map((r) => r.seconds)).toEqual(items.map(() => undefined));
 });
 
 /** An item tag of a kit: the written text of its template. */
@@ -210,7 +211,7 @@ test("pronounce takes one written word and its reading: a say, phonemes or both"
 
 test("a say keeps the written text and the spoken text", () => {
   const text = read(() => [
-    paragraph(),
+    paragraph({}, {}),
     say`The file is 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbˌIts" } })}.`,
     say`The base class is ${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })}.`,
     say`No change.`,
@@ -236,22 +237,22 @@ test("a say keeps the written text and the spoken text", () => {
 });
 
 test("a reading in words becomes phonemes with the front end of the narrator", () => {
-  const text = read(() => [paragraph(), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]).value;
+  const text = read(() => [paragraph({}, {}), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]).value;
   const spoken = text?.paragraphs[0]?.says[0]?.spoken;
-  expect(spoken).toBe(`Here [sin](/${phonemize("sine")}/) is a function.`);
+  expect(spoken).toBe(`Here [sin](/${phonemize("sine", {})}/) is a function.`);
   expect(text?.paragraphs[0]?.says[0]?.text).toBe("Here sin is a function.");
 });
 
 test("aula check: a written part that is not one word, or a phoneme not in the token table, is an error", () => {
-  expect(errors(() => [paragraph(), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
+  expect(errors(() => [paragraph({}, {}), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "two words"'],
   ]);
-  expect(errors(() => [paragraph(), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
+  expect(errors(() => [paragraph({}, {}), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "GB"'],
   ]);
-  expect(errors(() => [paragraph(), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`])).toEqual([
-    ["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`],
-  ]);
+  expect(
+    errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`]),
+  ).toEqual([["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`]]);
 });
 
 test("a lead below 0 or not a number is an error at its paragraph", () => {
@@ -262,7 +263,7 @@ test("a lead below 0 or not a number is an error at its paragraph", () => {
 });
 
 /** One paragraph with one open move. */
-const oneMove = (): TimelineItem[] => [paragraph(), say`A square.`, show`a square``25%`];
+const oneMove = (): TimelineItem[] => [paragraph({}, {}), say`A square.`, show`a square``25%`];
 
 /** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
 const cameraCodes = (fields: Record<string, unknown>) => {

@@ -14,13 +14,13 @@ export default AulaChapter({
     const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);
 
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`A square with sides of one unit has an area of one.`,
       show`a yellow unit square fades in, with its area under it``25%`((s) => {
         s.play(m.FadeIn(first), m.FadeIn(area));
       }),
 
-      paragraph(),
+      paragraph({}, {}),
       say`Now double the length of each side.`,
       show`three more unit squares grow beside it, into a square of side two``25%`((s) => {
         s.play(...more.map((t) => m.GrowFromCenter(t)));

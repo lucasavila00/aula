@@ -22,7 +22,10 @@ import type {
 } from "./capabilities.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
-const POOL_WORKER = new URL(import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js", import.meta.url);
+export const POOL_WORKER = new URL(
+  import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js",
+  import.meta.url,
+);
 
 /** The key of `workerData` that marks a worker of the pool: `run` in it throws `task-in-task`. */
 const POOL_WORKER_MARK = "aulaPoolWorker";
@@ -82,7 +85,7 @@ interface PoolWorkerData {
 export function nodePool(
   capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>,
   size: number,
-  entry: URL = POOL_WORKER,
+  entry: URL,
   cores?: number | null | undefined,
 ): Pool {
   const data: PoolWorkerData | undefined | null = workerData;

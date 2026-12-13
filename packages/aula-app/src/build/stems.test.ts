@@ -36,7 +36,7 @@ function stem(name: string, value: number): { file: StemFile; bytes: Uint8Array<
 const STEMS = [stem("pulse-0", 1), stem("piano-0", 2), stem("pad-0", 3), stem("bass-0", 4)];
 
 /** A host that answers each request only when the test calls `answer`, with `status`. */
-function heldHost(status = (_url: string) => 200) {
+function heldHost(status: (url: string) => number) {
   const asked: string[] = [];
   const held: (() => void)[] = [];
   const fetcher = (url: string): Promise<Response> => {
@@ -55,7 +55,7 @@ function heldHost(status = (_url: string) => 200) {
 const store = { caches: undefined, subtle: webcrypto.subtle };
 
 test("the build asks for all the stems of a bed at the same time, and gives them in the order of the bed", async () => {
-  const host = heldHost();
+  const host = heldHost((_url: string) => 200);
   const counts: number[] = [];
   const loading = hostedStems(store, HOST, host.fetcher).stems(
     STEMS.map((s) => s.file),

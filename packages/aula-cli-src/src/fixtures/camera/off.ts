@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "a square for off",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`A square comes in.`,
     show`a square fades in``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 1 })));

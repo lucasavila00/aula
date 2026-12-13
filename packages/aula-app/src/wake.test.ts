@@ -24,7 +24,7 @@ class Sentinel extends EventTarget implements WakeLockSentinel {
 
 /** A page with the Screen Wake Lock API, as a browser has it: a hidden page gets no lock, and
  * hiding the page releases its lock. `refuse` makes the browser refuse each request. */
-function page(api = true) {
+function page(api: boolean) {
   const log: string[] = [];
   const locks: Sentinel[] = [];
   let state: DocumentVisibilityState = "visible";
@@ -66,7 +66,7 @@ const settle = async (): Promise<void> => {
 
 describe("the screen wake lock", () => {
   test("hold takes one lock, and a second hold takes no other; release releases it", async () => {
-    const { host, log } = page();
+    const { host, log } = page(true);
     const wake = screenWake(host);
     wake.hold(true);
     wake.hold(true);
@@ -79,7 +79,7 @@ describe("the screen wake lock", () => {
   });
 
   test("a lock that comes after the release is released at once", async () => {
-    const { host, log } = page();
+    const { host, log } = page(true);
     const wake = screenWake(host);
     wake.hold(true);
     wake.hold(false);
@@ -88,7 +88,7 @@ describe("the screen wake lock", () => {
   });
 
   test("a page that is visible again takes a new lock while it holds, and none after a release", async () => {
-    const { host, log, visibility } = page();
+    const { host, log, visibility } = page(true);
     const wake = screenWake(host);
     wake.hold(true);
     await settle();
@@ -103,7 +103,7 @@ describe("the screen wake lock", () => {
   });
 
   test("a refusal is not an error, and the module does not ask again until the next hold", async () => {
-    const { host, log, browser } = page();
+    const { host, log, browser } = page(true);
     browser.refuse = true;
     const wake = screenWake(host);
     wake.hold(true);

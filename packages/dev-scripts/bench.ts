@@ -69,7 +69,7 @@ const since = (start: number): number => (performance.now() - start) / 1000;
  * CLI's pid. */
 async function aula(
   args: string[],
-  profile: string | null | undefined = null,
+  profile: string | null | undefined,
 ): Promise<{ seconds: number; lines: [string, number][]; pid: number }> {
   log.out(`\n== aula ${args.join(" ")}`);
   const env = { ...process.env };
@@ -266,9 +266,9 @@ const declared = await declaredRoot(benchCaps, root, projectFolder);
 const at =
   declared == null || declared.folder === projectFolder
     ? [project]
-    : [declared.folder, "--video", (await loadVideo(benchCaps, root, projectFolder)).id];
+    : [declared.folder, "--video", (await loadVideo(benchCaps, root, projectFolder, [])).id];
 
-const check = await aula(["check", ...at]);
+const check = await aula(["check", ...at], null);
 const built = await sceneBuild(project);
 const chapter = firstChapter(built.script, built.names);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];

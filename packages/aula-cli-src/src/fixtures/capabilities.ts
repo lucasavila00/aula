@@ -20,7 +20,7 @@ export const testFs = { ...fs, existsSync, statSync, readFileSync };
 
 /** A log that collects `out` and `write` in `lines`, and `err` in `errLines`: in `lines` by
  * default, or dropped when `errLines` is `null`. */
-export function collectingLog(lines: string[], errLines: string[] | null | undefined = lines) {
+export function collectingLog(lines: string[], errLines: string[] | null | undefined) {
   return {
     out: (line: string) => void lines.push(line),
     write: (text: string) => void lines.push(text),
@@ -31,7 +31,7 @@ export function collectingLog(lines: string[], errLines: string[] | null | undef
 /** A log that collects only `out` in `lines` (`write` is dropped): a test of `aula web` or
  * `aula site` reads the printed lines. `err` goes to `errLines`, in `lines` by default, or
  * dropped when it is `null`. */
-export function lineLog(lines: string[], errLines: string[] | null | undefined = lines) {
+export function lineLog(lines: string[], errLines: string[] | null | undefined) {
   return {
     out: (line: string) => void lines.push(line),
     write: () => undefined,
@@ -48,7 +48,7 @@ export const silentLog = {
 
 /** A fake aula-voice model: each token lasts `frames` frames (300 samples each), with a flat
  * audio of 0.25. The words and their times come from the real G2P in `fakeParts`. */
-function fakeModel(frames = 1): AulaVoiceModel {
+function fakeModel(frames: number): AulaVoiceModel {
   return {
     speak: (ids) => ({
       audio: new Float32Array(ids.length * 300 * frames).fill(0.25),
@@ -59,10 +59,10 @@ function fakeModel(frames = 1): AulaVoiceModel {
 }
 
 /** The phonemizer of the fake narrator: the real British G2P, keeping Kokoro's tokens. */
-export const testPhonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+export const testPhonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
 
 /** The parts of the fake narrator `speakAulaVoice` takes: `fakeModel(frames)` and the real G2P. */
-export function fakeParts(frames = 1): AulaVoiceParts {
+export function fakeParts(frames: number): AulaVoiceParts {
   return { model: fakeModel(frames), phonemize: testPhonemize, language: "en" };
 }
 
