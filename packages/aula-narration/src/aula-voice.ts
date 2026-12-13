@@ -36,12 +36,13 @@
 // narrator worker of the web app in the browser).
 
 import type { Capabilities } from "@beff/diy";
-import type { NarrationLanguage } from "@beff/aula-core";
+import { DEFAULT_NARRATION_LANGUAGE, type NarrationLanguage } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
-import { phonemizeEs, phonemizeMany, phonemizePtBr, phonemizeWithUnknowns } from "@beff/aula-core/text";
+import { type Lexicon, phonemizeEs, phonemizeMany, phonemizePtBr, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
 import type { AssetFile } from "./assets.ts";
+import { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
 import { type SentencePace, pacedSpeech, paceSpans, sentenceRanges, type Span } from "./pace.ts";
 import { type CuePhonemes, getOrCompute, type RunStorageCapability } from "./run-storage.ts";
 import {
@@ -152,6 +153,75 @@ export const AULA_VOICE_WEIGHTS_PT: ModelFile = {
 /** The host of the pt-BR weight file: the GitHub Pages site of aula-voice. */
 export const AULA_VOICE_HOST_PT = "https://lucasavila00.github.io/aula-voice/models/aula-voice-pt-br/";
 
+/** One narration language's pipeline data (#1429, #1418): its aula-voice weight file and host
+ * (null when the language has no pin of its own yet, as `"es-419"` today, #1418 section 4: the
+ * lookup then falls back to the default language's row), its phonemizer factory, and its cue G2P
+ * for the notes of `aula check` (#1462). Dispatch on a language is a lookup in `LANGUAGE_PIPES`,
+ * never a branch on its tag: a new language is a new row here (and in `NARRATION_LANGUAGES` of
+ * `@beff/aula-core`), with no new branch anywhere. */
+export interface LanguagePipe {
+  aulaVoice: { file: ModelFile; host: string } | null | undefined;
+  phonemizer: (vocab: ReadonlySet<string>, lexicon: Lexicon) => Phonemize;
+  /** The cue phonemes of `words` with this language's pipe, beside the `spoken` text. */
+  cue(words: readonly string[]): Omit<CuePhonemes, "spoken">;
+}
+
+/** The pipeline data of each narration language, by tag. A language with no `aulaVoice` pin of
+ * its own (`"es-419"` today) uses the default language's weight file: that fallback is the table's
+ * terminal case, named in `aulaVoiceOf`. */
+export const LANGUAGE_PIPES: Readonly<Record<NarrationLanguage, LanguagePipe>> = {
+  en: {
+    aulaVoice: { file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST },
+    phonemizer: britishPhonemizer,
+    cue: (words) => {
+      const { phonemes, unknowns } = phonemizeWithUnknowns(words.join(" "), {});
+      return { phonemes, unknowns, alonePhonemes: phonemizeMany(words, {}) };
+    },
+  },
+  "pt-BR": {
+    aulaVoice: { file: AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT },
+    phonemizer: portuguesePhonemizer,
+    cue: (words) => ({
+      phonemes: phonemizePtBr(words.join(" "), {}),
+      unknowns: [],
+      alonePhonemes: words.map((word) => phonemizePtBr(word, {})),
+    }),
+  },
+  "es-419": {
+    aulaVoice: null,
+    phonemizer: spanishPhonemizer,
+    cue: (words) => ({
+      phonemes: phonemizeEs(words.join(" "), {}),
+      unknowns: [],
+      alonePhonemes: words.map((word) => phonemizeEs(word, {})),
+    }),
+  },
+};
+
+/** The pipeline data of `language`: its row of `LANGUAGE_PIPES`, or the default language's row
+ * for a tag the table does not declare (the terminal fallback of every registry). */
+export function languagePipe(language: NarrationLanguage): LanguagePipe {
+  return LANGUAGE_PIPES[language] ?? LANGUAGE_PIPES[DEFAULT_NARRATION_LANGUAGE];
+}
+
+/** The aula-voice weight file and host of `language`: its row's pin, or the default language's
+ * when it has none (`"es-419"` until its pin lands, #1418 section 4). */
+export function aulaVoiceOf(language: NarrationLanguage): { file: ModelFile; host: string } {
+  const row = languagePipe(language).aulaVoice ?? LANGUAGE_PIPES[DEFAULT_NARRATION_LANGUAGE].aulaVoice;
+  if (row == null) throw new Error("the default narration language has no aula-voice weight file: report it");
+  return row;
+}
+
+/** The pinned weight files of the languages that have a pin of their own (the default language's
+ * included), each once: every file a warm-up or a server may have to serve. */
+export const AULA_VOICE_WEIGHT_FILES: readonly ModelFile[] = [
+  ...new Map(
+    Object.values(LANGUAGE_PIPES)
+      .flatMap((pipe) => (pipe.aulaVoice == null ? [] : [pipe.aulaVoice.file]))
+      .map((file) => [file.sha256, file] as const),
+  ).values(),
+];
+
 /** The voice of the narrator in the model's `voice` input: bf_emma, Kokoro's British female
  * voice. */
 const VOICE = 0;
@@ -193,25 +263,7 @@ export interface AulaVoiceParts {
  * notes name that missing data instead of guessing it. The alone phonemes are there for every
  * language, from its own pipe. */
 function cuePhonemesOf(words: readonly string[], language: NarrationLanguage): CuePhonemes {
-  const spoken = words.join(" ");
-  if (language === "pt-BR") {
-    return {
-      spoken,
-      phonemes: phonemizePtBr(spoken, {}),
-      unknowns: [],
-      alonePhonemes: words.map((word) => phonemizePtBr(word, {})),
-    };
-  }
-  if (language === "es-419") {
-    return {
-      spoken,
-      phonemes: phonemizeEs(spoken, {}),
-      unknowns: [],
-      alonePhonemes: words.map((word) => phonemizeEs(word, {})),
-    };
-  }
-  const { phonemes, unknowns } = phonemizeWithUnknowns(spoken, {});
-  return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words, {}) };
+  return { spoken: words.join(" "), ...languagePipe(language).cue(words) };
 }
 
 /** Cue G2P for `words` in `language` through diy `runStorage`. Key is the language and the cue

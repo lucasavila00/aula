@@ -6,7 +6,7 @@
 // size. It uses no Node API: the player runs it in a Web Worker of its pool too (#939).
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
+import { DEFAULT_NARRATION_LANGUAGE, DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -62,9 +62,11 @@ export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<Ei
  * predictor alone, so no sound is made for it. The command warms before it reads the root, so
  * it loads the English model: a pt-BR root loads its own model at its first cue. */
 export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
-  await capabilities.narrator.of(DEFAULT_VOICE, "en").predict(runStorageCapabilities(processRunStorage), ["Ready."], {
-    plain: ["Ready."],
-    sentences: [0],
-    sentencePause: 0,
-  });
+  await capabilities.narrator
+    .of(DEFAULT_VOICE, DEFAULT_NARRATION_LANGUAGE)
+    .predict(runStorageCapabilities(processRunStorage), ["Ready."], {
+      plain: ["Ready."],
+      sentences: [0],
+      sentencePause: 0,
+    });
 }

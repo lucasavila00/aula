@@ -38,14 +38,91 @@ pub(crate) fn front_end() -> crate::lexicon::FrontEnd {
     })
 }
 
-/// True when the language of the narration now is Brazilian Portuguese.
-pub(crate) fn portuguese() -> bool {
-    front_end() == crate::lexicon::FrontEnd::Portuguese
-}
+impl crate::lexicon::FrontEnd {
+    /// The phonemes of `text` as this front end reads it: its lexicon rules, then its G2P
+    /// (the British tagger, or eSpeak NG with no tagger and no error). The one place the front
+    /// ends' reading differs; callers ask the front end instead of branching on the language.
+    pub(crate) fn phonemize_words(self, text: &str) -> Result<String, Diagnostic> {
+        use crate::lexicon::FrontEnd;
+        Ok(match self {
+            FrontEnd::Portuguese => phonemize_pt_text(text),
+            FrontEnd::Spanish => phonemize_es_text(text),
+            FrontEnd::British => phonemize(&crate::lexicon::apply(text))?,
+        })
+    }
 
-/// True when the language of the narration now is Spanish.
-pub(crate) fn spanish() -> bool {
-    front_end() == crate::lexicon::FrontEnd::Spanish
+    /// The phonemes of the word `word` alone, as [`FrontEnd::phonemize_words`] reads it after
+    /// its lexicon rules are applied to the word (the reading an unknown word gets).
+    pub(crate) fn alone(self, word: &str) -> Result<String, Diagnostic> {
+        use crate::lexicon::FrontEnd;
+        Ok(match self {
+            FrontEnd::Portuguese => phonemize_pt_text(&crate::lexicon::apply_pt(word)),
+            FrontEnd::Spanish => phonemize_es_text(&crate::lexicon::apply_es(word)),
+            FrontEnd::British => phonemize(&crate::lexicon::apply(word))?,
+        })
+    }
+
+    /// The text that a voice that reads text speaks for each word, with the lexicon rules of
+    /// this front end said as words.
+    pub(crate) fn plain(self, words: &[String]) -> Vec<String> {
+        use crate::lexicon::FrontEnd;
+        match self {
+            FrontEnd::Portuguese => crate::lexicon::plain_pt(words),
+            FrontEnd::Spanish => crate::lexicon::plain_es(words),
+            FrontEnd::British => crate::lexicon::plain(words),
+        }
+    }
+
+    /// Each sentence of `words` longer than the limit, counted in each word's `plain` text with
+    /// the lexicon rules of this front end already said as words in it (the conversion is this
+    /// front end's, as [`FrontEnd::plain`] gives it for a cue).
+    pub(crate) fn too_long(self, words: &[&str], plain: &[String]) -> Vec<(usize, usize)> {
+        use crate::lexicon::FrontEnd;
+        match self {
+            FrontEnd::Portuguese => {
+                let plain = crate::lexicon::plain_pt(plain);
+                crate::sentences::too_long_pt(words, &plain, &mut Espeak)
+            }
+            FrontEnd::Spanish => {
+                let plain = crate::lexicon::plain_es(plain);
+                crate::sentences::too_long_es(words, &plain, &mut Espeak)
+            }
+            FrontEnd::British => crate::sentences::too_long(words, plain),
+        }
+    }
+
+    /// The characters a second of this front end's aula-voice estimate, when it has a measure of
+    /// its own: Portuguese (`PT_CHARS_PER_SECOND`, measured on its paragraphs). None keeps the
+    /// estimate's own rate (`narration::estimate`): British today, and Spanish, which has no
+    /// measure yet.
+    pub(crate) fn chars_per_second(self) -> Option<f64> {
+        use crate::lexicon::FrontEnd;
+        match self {
+            FrontEnd::Portuguese => Some(PT_CHARS_PER_SECOND),
+            _ => None,
+        }
+    }
+
+    /// True when this front end reads with the English tagger, whose workspace bounds a text
+    /// (`aula_g2p::MAX_TOKENS`): eSpeak NG has no such limit.
+    pub(crate) fn has_tagger_limit(self) -> bool {
+        matches!(self, crate::lexicon::FrontEnd::British)
+    }
+
+    /// The ambiguous-word reading of `word` in this front end's list, when it has one: the
+    /// English list is English data, and no other front end has a list (#1462).
+    pub(crate) fn ambiguous(self, word: &str, before: Option<&str>) -> Option<String> {
+        match self {
+            crate::lexicon::FrontEnd::British => crate::lexicon::ambiguous(word, before),
+            _ => None,
+        }
+    }
+
+    /// True when this front end's G2P pass names the texts that went to eSpeak NG (a dictionary
+    /// miss): the British pass does; a localized pipe (pt-BR, es-419) has no dictionary in it.
+    pub(crate) fn has_dictionary_misses(self) -> bool {
+        matches!(self, crate::lexicon::FrontEnd::British)
+    }
 }
 
 /// `# title`, then each chapter's script with its chapter lines.
@@ -94,15 +171,8 @@ fn has_spoken_sound(spoken: &str) -> bool {
     if tokens_over_limit(spoken).is_some() {
         return true;
     }
-    let phonemes = if portuguese() {
-        phonemize_pt_text(spoken)
-    } else if spanish() {
-        phonemize_es_text(spoken)
-    } else {
-        let Ok(phonemes) = phonemize(&crate::lexicon::apply(spoken)) else {
-            return false;
-        };
-        phonemes
+    let Ok(phonemes) = front_end().phonemize_words(spoken) else {
+        return false;
     };
     phonemes.chars().any(|c| {
         c != 'ˈ' && c != 'ˌ' && (c.is_alphabetic() || c == 'ː') && aula_engine::PHONEMES.contains(c)
@@ -147,7 +217,7 @@ pub(crate) fn narration_limit(
 fn tokens_over_limit(spoken: &str) -> Option<usize> {
     // The limit is the English tagger's workspace (`aula_g2p::MAX_TOKENS`): eSpeak NG has no
     // such limit, so a pt-BR or an es-419 text has no tagger limit.
-    if portuguese() || spanish() {
+    if !front_end().has_tagger_limit() {
         return None;
     }
     let spoken = crate::lexicon::apply(spoken);
@@ -166,17 +236,7 @@ fn sentence_limits<'a>(
 ) -> Vec<aula_diagnostic::Diagnostic> {
     let words = aula_engine::words(written);
     let limit = crate::sentences::CHUNK_WORDS;
-    let plain_pt;
-    let plain_es;
-    let long = if portuguese() {
-        plain_pt = crate::lexicon::plain_pt(plain);
-        crate::sentences::too_long_pt(&words, &plain_pt, &mut Espeak)
-    } else if spanish() {
-        plain_es = crate::lexicon::plain_es(plain);
-        crate::sentences::too_long_es(&words, &plain_es, &mut Espeak)
-    } else {
-        crate::sentences::too_long(&words, plain)
-    };
+    let long = front_end().too_long(&words, plain);
     long.into_iter()
         .map(|(start, count)| {
             let quote: Vec<&str> = words[start..].iter().take(8).copied().collect();
@@ -321,13 +381,7 @@ pub(crate) fn narration_script(
                 .into_iter()
                 .zip(plain)
                 .map(|(line, (plain, readers))| {
-                    let mut plain = if portuguese() {
-                        crate::lexicon::plain_pt(&plain)
-                    } else if spanish() {
-                        crate::lexicon::plain_es(&plain)
-                    } else {
-                        crate::lexicon::plain(&plain)
-                    };
+                    let mut plain = front_end().plain(&plain);
                     // A title or a heading gets a period when it has no final mark.
                     let stop = plain.last().is_some_and(|w| !w.ends_with(['.', '!', '?']));
                     if let (true, Some(last)) = (line.text.ends_with('.') && stop, plain.last_mut())
@@ -461,11 +515,11 @@ const PT_CHARS_PER_SECOND: f64 = 15.7;
 
 pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
-    if portuguese() {
-        narration_record(narration::estimate_with(&lines, PT_CHARS_PER_SECOND))
-    } else {
-        narration_record(narration::estimate(&lines))
-    }
+    let estimated = match front_end().chars_per_second() {
+        Some(chars_per_second) => narration::estimate_with(&lines, chars_per_second),
+        None => narration::estimate(&lines),
+    };
+    narration_record(estimated)
 }
 
 /// The words of a narration text (`aula_engine::words`).
@@ -648,12 +702,7 @@ pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic
 /// The phonemes of the word `word` alone, with the phonemizer of the language now: the reading
 /// an unknown word gets when the caller gave no alone-phonemes.
 fn alone_reading(word: &str) -> Result<String, Diagnostic> {
-    use crate::lexicon::FrontEnd;
-    Ok(match front_end() {
-        FrontEnd::Portuguese => phonemize_pt_text(&crate::lexicon::apply_pt(word)),
-        FrontEnd::Spanish => phonemize_es_text(&crate::lexicon::apply_es(word)),
-        FrontEnd::British => phonemize(&crate::lexicon::apply(word))?,
-    })
+    front_end().alone(word)
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
@@ -680,10 +729,10 @@ pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagno
     if tokens_over_limit(&spoken).is_some() {
         return Ok(Vec::new());
     }
-    let parts = if portuguese() || spanish() {
-        Vec::new()
-    } else {
+    let parts = if front_end().has_dictionary_misses() {
         phonemize_with_unknowns(&crate::lexicon::apply(spoken.as_str()))?.1
+    } else {
+        Vec::new()
     };
     unclear_words_from(given, &parts, None)
 }
@@ -719,11 +768,7 @@ pub(crate) fn unclear_words_from(
         let word = crate::lexicon::middle(words[i]).to_string();
         let before = i.checked_sub(1).map(|j| words[j]);
         // The ambiguous list is English data: only the British front end has one (#1462).
-        let ambiguous = if front_end() == crate::lexicon::FrontEnd::British {
-            crate::lexicon::ambiguous(words[i], before)
-        } else {
-            None
-        };
+        let ambiguous = front_end().ambiguous(words[i], before);
         if let Some(reading) = ambiguous {
             out.push(UnclearWord { word, kind: UnclearKind::Ambiguous, reading });
         } else if unknown[i] {
@@ -827,6 +872,39 @@ mod tests {
         assert!(matches!(word.kind, UnclearKind::Unknown), "{word:?}");
         assert_eq!(word.reading, "dˈɔkeʁ");
         set_language("");
+    }
+
+    #[test]
+    fn each_front_end_answers_its_own_rows() {
+        use super::{PT_CHARS_PER_SECOND, front_end, set_language};
+        use crate::lexicon::FrontEnd;
+        // The tag registry: exact tags, and the empty reset is British.
+        set_language("pt-BR");
+        assert!(matches!(front_end(), FrontEnd::Portuguese));
+        set_language("es-419");
+        assert!(matches!(front_end(), FrontEnd::Spanish));
+        set_language("");
+        assert!(matches!(front_end(), FrontEnd::British));
+        // The tagger limit and the dictionary misses are the British pass's alone.
+        assert!(FrontEnd::British.has_tagger_limit());
+        assert!(FrontEnd::British.has_dictionary_misses());
+        assert!(!FrontEnd::Portuguese.has_tagger_limit());
+        assert!(!FrontEnd::Spanish.has_tagger_limit());
+        assert!(!FrontEnd::Portuguese.has_dictionary_misses());
+        assert!(!FrontEnd::Spanish.has_dictionary_misses());
+        // The estimate rate is measured for Portuguese only; the others keep the default rate.
+        assert_eq!(FrontEnd::Portuguese.chars_per_second(), Some(PT_CHARS_PER_SECOND));
+        assert_eq!(FrontEnd::Spanish.chars_per_second(), None);
+        assert_eq!(FrontEnd::British.chars_per_second(), None);
+        // The ambiguous list is English data, read by the British front end only.
+        assert!(FrontEnd::British.ambiguous("GB", None).is_some());
+        assert_eq!(FrontEnd::Portuguese.ambiguous("GB", None), None);
+        assert_eq!(FrontEnd::Spanish.ambiguous("sin", None), None);
+        // The plain text of a voice that reads text follows the front end's lexicon rules.
+        assert_eq!(
+            FrontEnd::Spanish.plain(&["en".to_string(), "ms".to_string()]),
+            ["en".to_string(), "milisegundos".to_string()]
+        );
     }
 
     #[test]

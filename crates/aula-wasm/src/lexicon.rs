@@ -1923,11 +1923,7 @@ fn reading_phonemes(reading: Pronunciation, front_end: FrontEnd) -> Result<Strin
     Ok(match reading {
         Pronunciation::Phonemes(p) => p,
         Pronunciation::Words(words) => {
-            let said = match front_end {
-                FrontEnd::Portuguese => crate::text::phonemize_pt_text(&words),
-                FrontEnd::Spanish => crate::text::phonemize_es_text(&words),
-                FrontEnd::British => crate::text::phonemize(&apply(&words))?,
-            };
+            let said = front_end.phonemize_words(&words)?;
             said.chars()
                 .filter(|c| aula_engine::PHONEMES.contains(*c))
                 .collect::<String>()

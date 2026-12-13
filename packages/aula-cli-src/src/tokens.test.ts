@@ -1,34 +1,35 @@
-// `--language pt-BR` and `--language es-419` read no video lexicon.
+// `--language <tag>` reads no video lexicon, for every tag the flag takes.
 import { expect, test } from "vitest";
 
-import { refusePortugueseFolder, refuseSpanishFolder } from "./tokens.ts";
+import { refuseLanguageFolder } from "./tokens.ts";
 
-test("pt-BR with a folder is an argument error", () => {
-  expect(() => refusePortugueseFolder("video", "pt-BR")).toThrow(
-    expect.objectContaining({
-      diagnostics: [
-        expect.objectContaining({
-          code: "wrong-argument",
-          message: "aula tokens --language pt-BR takes no folder",
-        }),
-      ],
-    }),
-  );
-  refusePortugueseFolder(undefined, "pt-BR");
-  refusePortugueseFolder("video", undefined);
+test("a --language with a folder is an argument error naming the tag", () => {
+  for (const language of ["pt-BR", "es-419"]) {
+    expect(() => refuseLanguageFolder("video", language)).toThrow(
+      expect.objectContaining({
+        diagnostics: [
+          expect.objectContaining({
+            code: "wrong-argument",
+            message: `aula tokens --language ${language} takes no folder`,
+          }),
+        ],
+      }),
+    );
+    refuseLanguageFolder(undefined, language);
+    refuseLanguageFolder("video", undefined);
+  }
 });
 
-test("es-419 with a folder is an argument error", () => {
-  expect(() => refuseSpanishFolder("video", "es-419")).toThrow(
+// The refusal is the one generic guard: a tag with no branch of its own is refused the same way.
+test("an undeclared tag is refused the same way, with no branch of its own", () => {
+  expect(() => refuseLanguageFolder("video", "fr")).toThrow(
     expect.objectContaining({
       diagnostics: [
         expect.objectContaining({
           code: "wrong-argument",
-          message: "aula tokens --language es-419 takes no folder",
+          message: "aula tokens --language fr takes no folder",
         }),
       ],
     }),
   );
-  refuseSpanishFolder(undefined, "es-419");
-  refuseSpanishFolder("video", undefined);
 });

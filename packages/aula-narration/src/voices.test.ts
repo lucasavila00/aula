@@ -1,7 +1,26 @@
 // The table of the voices (#934): each entry meets the rules that each voice must meet.
-import { NARRATORS, nonCommercial, speaks, voices } from "@beff/aula-core";
+import {
+  isNarrationLanguage,
+  NARRATION_LANGUAGES,
+  NARRATORS,
+  nonCommercial,
+  speaks,
+  voices,
+  type NarrationLanguage,
+} from "@beff/aula-core";
 import { expect, test } from "vitest";
 
+import {
+  AULA_VOICE_HOST,
+  AULA_VOICE_HOST_PT,
+  AULA_VOICE_WEIGHT_FILES,
+  AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_PT,
+  aulaVoiceOf,
+  LANGUAGE_PIPES,
+  languagePipe,
+} from "./aula-voice.ts";
+import { KOKORO_VOCAB } from "./vocab.ts";
 import { VOICES, voiceFiles, voiceKey } from "./voices.ts";
 
 test("the table has one entry for each voice, with its own id and the provider of its id", () => {
@@ -73,4 +92,32 @@ test("the pt-BR Phonon voices run Phonon 40M pt, CC BY-NC 4.0, and speak only pt
     expect(speaks(voice, "en")).toBe(true);
     expect(speaks(voice, "pt-BR")).toBe(voice === "aula/aula");
   }
+});
+
+test("each language's pipe row is the one its weights, host and phonemizer come from", () => {
+  // The pipe table and the core registry declare the same languages.
+  expect(Object.keys(LANGUAGE_PIPES).toSorted()).toEqual(Object.keys(NARRATION_LANGUAGES).toSorted());
+  expect(aulaVoiceOf("en")).toEqual({ file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST });
+  expect(aulaVoiceOf("pt-BR")).toEqual({ file: AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT });
+  // es-419 has no pin of its own yet (#1418 section 4): the terminal fallback is the default
+  // language's row, file and host alike — the behavior before the table, unchanged.
+  expect(aulaVoiceOf("es-419")).toEqual({ file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST });
+  expect(voiceFiles("aula/aula", "es-419")).toEqual(voiceFiles("aula/aula", "en"));
+  for (const language of Object.keys(LANGUAGE_PIPES).filter(isNarrationLanguage)) {
+    expect(typeof LANGUAGE_PIPES[language].phonemizer(new Set(KOKORO_VOCAB.keys()), {})).toBe("function");
+    expect(typeof LANGUAGE_PIPES[language].cue).toBe("function");
+  }
+  // The pinned files a warm-up may find: the two pins, each once.
+  expect(AULA_VOICE_WEIGHT_FILES.map((file) => file.sha256).toSorted()).toEqual(
+    [AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS_PT.sha256].toSorted(),
+  );
+});
+
+// An undeclared tag (only reachable past the type) takes the default language's row whole: the
+// one generic fallback, with no branch of its own.
+test("an undeclared language takes the default language's pipe row", () => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a tag with no pipe row, past the type on purpose: the lookup's fallback is what is pinned
+  const fake = "fr" as unknown as NarrationLanguage;
+  expect(languagePipe(fake)).toBe(LANGUAGE_PIPES.en);
+  expect(aulaVoiceOf(fake)).toEqual(aulaVoiceOf("en"));
 });

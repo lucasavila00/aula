@@ -42,8 +42,19 @@ export type {
 export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
 export type { Asset } from "./asset.ts";
-export { DEFAULT_VOICE, isVoice, nonCommercial, speaks, VOICE_NOTICE, voices } from "./voices.ts";
-export type { NarrationLanguage, NarratorInfo, Provider, Voice } from "./voices.ts";
+export {
+  DEFAULT_NARRATION_LANGUAGE,
+  DEFAULT_VOICE,
+  isNarrationLanguage,
+  isVoice,
+  NARRATION_LANGUAGES,
+  narrationLanguageInfo,
+  nonCommercial,
+  speaks,
+  VOICE_NOTICE,
+  voices,
+} from "./voices.ts";
+export type { NarrationLanguage, NarrationLanguageInfo, NarratorInfo, Provider, Voice } from "./voices.ts";
 export { NARRATORS, type Narrator } from "./narrators.ts";
 export type {
   Card,

@@ -3,6 +3,7 @@
 // so no command parses its own arguments. Each argument error has one form and one hint
 // (`run \`aula <command> --help\``). This module does no I/O: cli.ts prints what it returns.
 
+import { DEFAULT_NARRATION_LANGUAGE, NARRATION_LANGUAGES } from "@beff/aula-core";
 import { wrongArgument } from "@beff/aula-video";
 
 /** An argument of a command, in its place on the command line. */
@@ -72,7 +73,9 @@ export const OPTIONS = {
   },
   "--language": {
     value: "<language>",
-    choices: ["pt-BR", "es-419"],
+    // The declared narration languages other than the default one, from the one registry
+    // (`NARRATION_LANGUAGES` of `@beff/aula-core`): a new language joins the flag by its row.
+    choices: Object.keys(NARRATION_LANGUAGES).filter((language) => language !== DEFAULT_NARRATION_LANGUAGE),
     about:
       "the language of the phonemes: pt-BR is eSpeak NG pt-br and es-419 is eSpeak NG es-419, each through misaki 0.9.4 EspeakG2P, and it takes no folder (default: British English)",
   },
