@@ -262,13 +262,13 @@ test("a malformed aula.json is bad-aula-json, with the error of its format, befo
   );
   // The language is required (#1449).
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts"}`)).toBe(
-    'aula.json: (language) expected one of "en", "pt-BR", received: undefined',
+    'aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: undefined',
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "es"}`)).toBe(
-    'aula.json: (language) expected one of "en", "pt-BR", received: "es"',
+    'aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: "es"',
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": null}`)).toBe(
-    'aula.json: (language) expected one of "en", "pt-BR", received: null',
+    'aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: null',
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`)).toBe(
     'aula.json: (extra) extra property. Allowed: "entry", "language", "theme", received: 1',

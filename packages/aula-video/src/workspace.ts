@@ -177,7 +177,7 @@ export interface DeclaredModules {
   themeWritten: string;
   entryPath: string;
   themePath: string;
-  /** The `language` field of `aula.json` (#1429, #1449). */
+  /** The `language` field of `aula.json` (#1429, #1449, #1418). */
   language: Engine.NarrationLanguage;
 }
 
