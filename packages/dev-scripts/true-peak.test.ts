@@ -29,7 +29,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
+const options = { fetch: noDownload, sleep: () => Promise.resolve(), cache: ASSETS, downloading: () => undefined };
 
 test("the whole mixed audio of project 01 has a true peak of -1 dBTP or lower", { timeout: 1_800_000 }, async () => {
   await loadEngine();

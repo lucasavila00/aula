@@ -41,6 +41,7 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
         asked.push(url);
         return Promise.resolve(new Response("not here", { status: 404 }));
       },
+      sleep: () => Promise.resolve(),
       cache,
       downloading: () => undefined,
     }),

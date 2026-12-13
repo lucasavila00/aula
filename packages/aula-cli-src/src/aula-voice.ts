@@ -27,6 +27,9 @@ import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-video/p
 import type { CueTimesCapability, FsCapability, LogCapability } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";
 
+/** Waits `ms` milliseconds: the backoff between tries of a download. */
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** The options of the CLI: the files in the asset cache `cache`, and a line for each download of
  * `what`. */
 function options(
@@ -37,6 +40,7 @@ function options(
 ): AulaVoiceOptions {
   return {
     fetch,
+    sleep,
     cache,
     downloading: (file) => {
       capabilities.log.err(`Downloading ${file} of ${what}`);

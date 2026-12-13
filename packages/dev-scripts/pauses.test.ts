@@ -24,7 +24,7 @@ import { type FsCapability, narrators } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
+const options = { fetch: noDownload, sleep: () => Promise.resolve(), cache: ASSETS, downloading: () => undefined };
 
 beforeAll(async () => {
   const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");

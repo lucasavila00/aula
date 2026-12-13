@@ -121,6 +121,7 @@ test(
   async () => {
     const avw = await aulaVoiceWeightFile(capabilities, {
       fetch: noDownload,
+      sleep: () => Promise.resolve(),
       cache: ASSETS,
       downloading: () => undefined,
     });
@@ -140,7 +141,12 @@ test(
       );
     const concurrent = await Promise.all(
       Array.from({ length: 6 }, () =>
-        aulaVoiceWeightFile(capabilities, { fetch: localFetch, cache: cold, downloading: () => undefined }),
+        aulaVoiceWeightFile(capabilities, {
+          fetch: localFetch,
+          sleep: () => Promise.resolve(),
+          cache: cold,
+          downloading: () => undefined,
+        }),
       ),
     );
     for (const built of concurrent) expect(hex(built)).toBe(AULA_VOICE_WEIGHTS.sha256);

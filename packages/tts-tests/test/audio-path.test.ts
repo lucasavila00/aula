@@ -46,6 +46,7 @@ test(
   async () => {
     const avw = await aulaVoiceWeightFile(capabilities, {
       fetch: noDownload,
+      sleep: () => Promise.resolve(),
       cache: ASSETS,
       downloading: () => undefined,
     });
