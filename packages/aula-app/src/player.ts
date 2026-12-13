@@ -112,7 +112,8 @@
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
 import { FPS } from "@beff/aula-core/run";
-import type { Diagnostic } from "@beff/aula-core/text";
+
+import type { ShownDiagnostic } from "./build/protocol.ts";
 
 import type {
   BuildCapability,
@@ -167,7 +168,7 @@ export interface View {
   /** Removes every picture, chapter and error. */
   clear(): void;
   chapters(chapters: readonly TimelineChapter[], duration: number): void;
-  fail(message: string, diagnostics?: readonly Diagnostic[]): void;
+  fail(message: string, diagnostics?: readonly ShownDiagnostic[]): void;
   /** Hides the error. */
   recover(): void;
   build(state: "running" | "failed" | "done"): void;
@@ -678,7 +679,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
       current.error = missing ? "This video is not in the list." : "The video could not be built.";
-      view.fail(current.error, build.errors);
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in the page, `build.errors` are the build worker's `shown` diagnostics (client.ts spreads the state's `errors`, which the worker posts with their texts), read as their type
+      view.fail(current.error, build.errors as ShownDiagnostic[]);
     } else if (current.error !== null) {
       current.error = null;
       view.recover();
