@@ -37,6 +37,7 @@ import {
   wrongArgument,
 } from "@beff/aula-video";
 
+import { recommendedVoice } from "@beff/aula-core";
 import { type Host, loadTex, type MediaSource } from "@beff/aula-core/run";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
@@ -128,7 +129,15 @@ async function loadWorkspaceProjects(
   // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): MathJax
   // loads before it, as in the app's build.
   await loadTex();
-  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(bundleFrames(original), media), modules, player);
+  // `web` and `site` list and render each video for the voice that it recommends: the viewer's
+  // pick resolves again in the browser (#1461).
+  const loaded = await loadBuiltVideos(
+    workspaceBundle,
+    workspaceHost(bundleFrames(original), media),
+    modules,
+    player,
+    recommendedVoice,
+  );
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return loaded.right;
 }

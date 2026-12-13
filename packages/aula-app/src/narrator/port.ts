@@ -8,7 +8,7 @@
 
 import type { NarrationLanguage, Voice } from "@beff/aula-core";
 import { type TextCue, VOICES } from "@beff/aula-narration";
-import { DroppedCue, effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-video";
+import { DroppedCue, type VoiceLike } from "@beff/aula-video";
 
 import type { Speech } from "../capabilities.ts";
 import { ForeignError } from "../crash.ts";
@@ -22,9 +22,9 @@ export interface NarratorWorkers {
   phonon: number;
 }
 
-/** The narrator at the other end of `port`, with the player's setting of the voice that `voices`
- * gives now (it changes with no reload), and the workers of the page. */
-export function portNarrator(port: MessagePort, voices: () => VoiceChoice, workers: NarratorWorkers): VoiceLike {
+/** The narrator at the other end of `port`, with the workers of the page. The voice of each cue
+ * is the voice that its video was resolved for (#1461). */
+export function portNarrator(port: MessagePort, workers: NarratorWorkers): VoiceLike {
   let next = 0;
   /** The requests that wait for their answer: each one resolves its promise. */
   const waiting = new Map<number, (answer: NarratorAnswer) => void>();
@@ -61,7 +61,6 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice, worke
       port.postMessage({ id, words, voice, language, text } satisfies SpeakRequest);
     });
   return {
-    effective: (recommended, language) => effectiveVoice(recommended, voices(), language),
     workers: (voice) => (VOICES[voice].provider === "aula" ? workers.aulaVoice : workers.phonon),
     speak: async (cue, voice): Promise<Speech> => {
       const answer = await ask(cue, voice);

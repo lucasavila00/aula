@@ -57,18 +57,18 @@ export interface DeclaredRoot {
    * `../`; undefined for a relative path. The bundle imports this specifier as written. */
   themeSpecifier: string | undefined | null;
   /** The language of the narration: the required `language` field of `aula.json` (#1429,
-   * #1449). Every video of the root has this language. */
+   * #1449, #1418). Every video of the root has this language. */
   language: NarrationLanguage;
 }
 
 /** The `bad-aula-json` error of an `aula.json` that is not
- * `{"entry": "<module>", "theme": "<module>", "language": "en" | "pt-BR"}`. */
+ * `{"entry": "<module>", "theme": "<module>", "language": "en" | "pt-BR" | "es-419"}`. */
 function badAULAJson(shown: string, reason: string): Problems {
   return new Problems([
     error(`${shown}: ${reason}`, {
       code: "bad-aula-json",
       location: { file: shown, line: 1, col: 0 },
-      hint: `aula.json has the fields {"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en" or "pt-BR"`,
+      hint: `aula.json has the fields {"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es-419"`,
     }),
   ]);
 }
@@ -87,7 +87,7 @@ function unresolvedTheme(shown: string, folderShown: string, specifier: string):
 
 /** The declared root of the `aula.json` at `file` in `folder`, named from `root` (the working
  * directory). Throws `bad-aula-json` when the file is not exactly the fields `entry` and
- * `theme` (both strings) and `language` (`"en"` or `"pt-BR"`), and `bad-entry` when a
+ * `theme` (both strings) and `language` (`"en"`, `"pt-BR"` or `"es-419"`), and `bad-entry` when a
  * `theme` specifier does not resolve. */
 async function declared(
   capabilities: Capabilities<FsCapability>,

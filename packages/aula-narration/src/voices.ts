@@ -63,10 +63,11 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
   },
 };
 
-/** The pinned files of `voice` speaking `language` (#1429): `aula/aula` is a voice of every
+/** The pinned files of `voice` speaking `language` (#1429, #1418): `aula/aula` is a voice of every
  * language with the same id, and the language of the video gives its files — the English
  * aula-voice weights for `"en"`, the pt-BR ones for `"pt-BR"`. Each Phonon voice speaks one
- * language (`speaks`), so its files do not depend on the language. */
+ * language (`speaks`), so its files do not depend on the language. `"es-419"` has no pin yet
+ * (#1418, section 4 gives it one), so it falls back to the voice's default files until then. */
 export function voiceFiles(voice: Voice, language: NarrationLanguage): readonly PinnedFile[] {
   if (voice === "aula/aula" && language === "pt-BR") {
     return [

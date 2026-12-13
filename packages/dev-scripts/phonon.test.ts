@@ -28,6 +28,7 @@ import { beforeAll, expect, test } from "vitest";
 import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "../aula-narration/src/index.ts";
 import { type FsCapability, narratorParts, narrators } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "./assets.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the models, as the CLI gives them. */
@@ -136,7 +137,7 @@ test(
       camera: "off",
       timeline: () => [paragraph(), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
-    const project = AulaVideo({ id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] });
+    const project = resolvedVideo(AulaVideo({ id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] }));
     const read = readChapter(project, 1, { host });
     if (read.value == null) throw new Error("the chapter did not read");
     const cue = narrationScript(project, [read.value])[1]?.[1];
@@ -151,13 +152,15 @@ const cueOf = (item: TimelineItem, lexicon: Lexicon = {}) => {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
   const timeline = () => [paragraph(), item, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
-  const project = AulaVideo({
-    id: "names",
-    music: false,
-    title: say`Names`,
-    theme: { narration: { lexicon } },
-    chapters: [chapter],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "names",
+      music: false,
+      title: say`Names`,
+      theme: { narration: { lexicon } },
+      chapters: [chapter],
+    }),
+  );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
   const cue = narrationScript(project, [read.value])[1]?.[1];

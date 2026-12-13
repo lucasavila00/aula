@@ -4,7 +4,7 @@
 // as Kokoro's tokenizer keeps only those.
 
 import { loadEngine, initG2p } from "@beff/aula-core/run";
-import { type Lexicon, phonemize, phonemizeMany, phonemizePtBr } from "@beff/aula-core/text";
+import { type Lexicon, phonemize, phonemizeEs, phonemizeMany, phonemizePtBr } from "@beff/aula-core/text";
 
 import type { Phonemize } from "./tokens.ts";
 
@@ -91,6 +91,26 @@ export function portuguesePhonemizer(vocab: ReadonlySet<string>, lexicon: Lexico
     const pending = (async () => {
       await loadEngine();
       return keepVocab(phonemizePtBr(text, lexicon), vocab);
+    })();
+    cache.set(key, pending);
+    return pending;
+  };
+  return read;
+}
+
+/** Kokoro's Spanish phonemes, keeping only `vocab`: the project lexicon, aula's Spanish lexicon
+ * rules (in the engine, `lexicon::apply_es`), then eSpeak NG `es-419` through misaki 0.9.4
+ * `EspeakG2P`. No English tagger. */
+export function spanishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
+  const cache = new Map<string, Promise<string>>();
+  const lex = lexiconKey(lexicon);
+  const read = async (text: string): Promise<string> => {
+    const key = `${lex}\0${text}`;
+    const hit = cache.get(key);
+    if (hit) return hit;
+    const pending = (async () => {
+      await loadEngine();
+      return keepVocab(phonemizeEs(text, lexicon), vocab);
     })();
     cache.set(key, pending);
     return pending;

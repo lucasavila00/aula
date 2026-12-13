@@ -20,6 +20,7 @@ import { estimateNarration, narrationScript } from "./text.ts";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
 import { theme } from "./theme.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 /** The heading of #333: 28 characters. */
 const LONG = say`A buffer for each column set`;
@@ -71,14 +72,16 @@ function frames(played: Card): Seen[] {
     }),
   );
   // The default theme: the project gives none.
-  const project = AulaVideo({
-    id: "gaps",
-    music: false,
-    title: say`Gaps`,
-    // No slides: the paragraph's move holds (the card is what is drawn here).
-    theme: { picture: { card: watched }, page: { slides: false } },
-    chapters,
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "gaps",
+      music: false,
+      title: say`Gaps`,
+      // No slides: the paragraph's move holds (the card is what is drawn here).
+      theme: { picture: { card: watched }, page: { slides: false } },
+      chapters,
+    }),
+  );
   const texts = [1, 2, 3, 4].map((i) => {
     const read = readChapter(project, i);
     if (read.value == null) throw new Error(`chapter ${i} did not read`);

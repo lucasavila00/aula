@@ -9,6 +9,7 @@
 import { NARRATORS } from "@beff/aula-core";
 
 import type { Writes } from "../writes.ts";
+import { fill, uiStrings, type UiStrings } from "@beff/aula-video";
 import {
   banner,
   controlsShown,
@@ -103,7 +104,7 @@ export function uiDom(root: ParentNode): UiDom {
 const bannered = new WeakMap<HTMLElement, string>();
 
 /** The banner with the names of both voices; null hides it. */
-function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typeof banner>): void {
+function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typeof banner>, strings: UiStrings): void {
   writes.hidden(dom.box, shown == null);
   if (shown == null) return;
   const key = `${shown.recommended} ${shown.picked}`;
@@ -111,21 +112,27 @@ function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typ
   bannered.set(dom.box, key);
   const recommended = NARRATORS[shown.recommended].name;
   const picked = NARRATORS[shown.picked].name;
-  const name = (text: string): HTMLElement => {
+  const name = (word: string): HTMLElement => {
     const strong = dom.box.ownerDocument.createElement("strong");
-    strong.textContent = text;
+    strong.textContent = word;
     return strong;
   };
-  dom.text.replaceChildren("This video recommends ", name(recommended), ". You hear ", name(picked), ".");
-  writes.text(dom.use, `Use ${recommended}`);
-  writes.text(dom.keep, `Keep ${picked}`);
+  dom.text.replaceChildren(
+    strings.banner.before,
+    name(recommended),
+    strings.banner.middle,
+    name(picked),
+    strings.banner.end,
+  );
+  writes.text(dom.use, fill(strings.banner.use, { name: recommended }));
+  writes.text(dom.keep, fill(strings.banner.keep, { name: picked }));
 }
 
 /** Writes the DOM of `dom` from `state`: the settings button (expanded while the menu is open,
  * which React shows), the mode and colours of the page, the captions button, the size and
  * the colours of the caption line, the mute button and the volume slider, the context
  * menu at its point, the banner and the toast, and the controls over the picture. */
-export function render(dom: UiDom, state: UiState, writes: Writes): void {
+export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiStrings = uiStrings("en")): void {
   writes.attribute(dom.settings, "aria-expanded", String(state.menu.open));
   const root = dom.player.ownerDocument.documentElement;
   writes.attribute(root, "data-mode", pageMode(state));
@@ -147,7 +154,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
     writes.style(dom.context, "--aula-context-x", `${String(state.context.x)}px`);
     writes.style(dom.context, "--aula-context-y", `${String(state.context.y)}px`);
   }
-  paintBanner(writes, dom.banner, banner(state));
+  paintBanner(writes, dom.banner, banner(state), strings);
   writes.text(dom.toast, state.toast?.text ?? "");
   paintControls(dom, state, writes);
 }

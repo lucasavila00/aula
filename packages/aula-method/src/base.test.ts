@@ -6,6 +6,8 @@ import { AulaVideo, m, say, type Rule } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { method, rules, type MethodConfig } from "./index.ts";
+import { resolveVideo } from "@beff/aula-core";
+import { EN } from "@beff/aula-core/test-inputs";
 
 /** The rule `id` of `ruleSet`, or throws. */
 const ruleOf = (ruleSet: readonly Rule[], id: string): Rule => {
@@ -56,13 +58,10 @@ test("method() gives every field of m.theme but picture.fonts, picture.notice an
 
 test("method() as the theme of a root applies under a video's theme part (#1433)", () => {
   const part = method();
-  const video = AulaVideo({
-    id: "v",
-    title: say`V`,
-    music: false,
-    theme: m.mergeTheme(part, { picture: { ink: "#000000" } }),
-    chapters: [],
-  });
+  const video = resolveVideo(
+    AulaVideo({ id: "v", title: say`V`, music: false, theme: { picture: { ink: "#000000" } }, chapters: [] }),
+    { ...EN, rootTheme: part },
+  );
   expect(video.theme.ruleSet).toEqual(rules);
   expect(video.theme.picture.ink).toBe("#000000");
   expect(video.theme.picture.background).toBe(m.theme.picture.background);

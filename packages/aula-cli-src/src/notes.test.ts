@@ -11,6 +11,7 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli-src/src/fixtures/notes";
@@ -38,7 +39,7 @@ async function checkNotes(
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, project, only, json);
+  const ok = await check(capabilities, ROOT, resolvedVideo(project), only, json);
   return { ok, out };
 }
 

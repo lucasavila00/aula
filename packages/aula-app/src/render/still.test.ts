@@ -21,6 +21,7 @@ import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "./paint.ts";
 import { paintStills, type StillSurface } from "./still.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {
@@ -104,7 +105,7 @@ function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
       }),
     ],
   });
-  const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
+  const project = resolvedVideo(AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] }));
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
@@ -160,7 +161,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
       }),
     ],
   });
-  const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
+  const project = resolvedVideo(AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] }));
   const read = readChapter(project, 1);
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
@@ -195,13 +196,15 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
       }),
     ],
   });
-  const project = AulaVideo({
-    id: "still",
-    music: false,
-    title: say`Still`,
-    ...(notice ? { theme: { picture: { notice: "Confidential — do not share" } } } : {}),
-    chapters: [chapter],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "still",
+      music: false,
+      title: say`Still`,
+      ...(notice ? { theme: { picture: { notice: "Confidential — do not share" } } } : {}),
+      chapters: [chapter],
+    }),
+  );
   const read = readChapter(project, 1);
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
@@ -271,7 +274,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
       }),
     ],
   });
-  const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
+  const project = resolvedVideo(AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] }));
   const read = readChapter(project, 1);
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {

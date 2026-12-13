@@ -1,9 +1,12 @@
 // The video and the series (#1003): `AulaVideo`, one project in the `index.ts` of its folder, and
-// `AulaSeries`, a group of videos and series. The theme of each video (#1157, #1433) is `m.theme`,
-// then the theme of the root's `aula.json` when a loader applies one (`withRootTheme`), then the
-// part of each series above it from the root down, then its own part (`seriesVideos`). The
-// warnings-are-errors mode (#1409) resolves the same way: the video's value, else the nearest
-// series above it.
+// `AulaSeries`, a group of videos and series. Both keep only what their author wrote (#1461).
+// Everything else is derived in one place, `resolveVideos`, from them and the inputs of the run
+// (`VideoInputs`: the root's theme and language, the voice that speaks, `--notice`). The theme of
+// each video (#1157, #1433) is `m.theme`, then the root's theme, then the part of each series
+// above it from the root down, then its own part; its narrator is the voice that speaks, and a
+// non-commercial voice puts its notice first (#1438, #1460). The warnings-are-errors mode (#1409)
+// resolves the same way: the video's value, else the nearest series above it. A change of any
+// input resolves again: no derived value is kept and patched.
 // Apart from `engine.ts`: the default theme holds the default card, which is made of the classes
 // of the engine.
 import { type Asset, ownModule } from "./asset.ts";
@@ -27,7 +30,7 @@ import {
   type ThemePart,
   withVoiceNotice,
 } from "./theme.ts";
-import { DEFAULT_LANGUAGE, type NarrationLanguage } from "./voices.ts";
+import type { NarrationLanguage, Voice } from "./voices.ts";
 
 // A frame of this module is never the line of a use: an error of a font file is at the line of
 // the `AulaVideo` call.
@@ -46,8 +49,8 @@ export interface AulaVideoFields {
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string | null | undefined;
   /** The house style of the video: its part of a theme. For each field, the video's value wins,
-   * then the nearest series above it that gives one, then the theme of the root's `aula.json`
-   * when a loader applies one (`withRootTheme`), then `m.theme`. The font files, the words of
+   * then the nearest series above it that gives one, then the theme of the root's `aula.json`,
+   * then `m.theme` (`resolveVideos`). The font files, the words of
    * the lexicon and the rules (`ruleSet`) add up. */
   theme?: ThemePart | null | undefined;
   /** The chapters, in order: the default exports of their chapter modules. */
@@ -97,27 +100,16 @@ export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music">
 
 /** What `AulaVideo` returns: a plain object with the tag `"AulaVideo"`. */
 export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "title" | "warningsAreErrors">> {
+  /** The part of a theme that the video gives itself (`AulaVideo({ theme })`), `{}` for none. */
+  readonly theme: ThemePart;
   /** The title as written: the title card, the list of videos and `aula timeline` show it. */
   readonly title: string;
   /** The parts of the title's `say`. */
   readonly titleParts: readonly SayPart[];
   /** The call of the title's `say` (its line). */
   readonly titleCall: Error;
-  /** The complete theme of the video: `m.theme`, then the theme of the root's `aula.json` when
-   * a loader applies one (`withRootTheme`), then the part of each series above it from the root
-   * down (`seriesVideos`), then its own part. */
-  readonly theme: Theme;
-  /** The part of a theme that the video gives itself (`AulaVideo({ theme })`). */
-  readonly ownTheme: ThemePart;
-  /** The warnings-are-errors mode that applies to the video (#1409): the video's own value, or,
-   * in a series, the nearest series above it that gives one (`seriesVideos` resolves it to a
-   * boolean there, as it does for a video alone). `undefined` on a video that no `seriesVideos`
-   * has resolved and that gives none: `aula check` reads that as the default, false. */
-  readonly warningsAreErrors: boolean | undefined | null;
-  /** The language of the narration of the video (#1429): the `language` field of the root's
-   * `aula.json` (required, #1449), resolved by the loader (`withRootLanguage`). Not a field of
-   * `AulaVideo({…})`: the root has one language for all its videos. */
-  readonly language: NarrationLanguage;
+  /** The warnings-are-errors mode that the video gives itself (#1409), `undefined` for none. */
+  readonly warningsAreErrors: boolean | null | undefined;
   /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
   readonly _tag: "AulaVideo";
   /** The AulaVideo call: its second frame is the project module (`definedAt` in
@@ -176,15 +168,12 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     fields.chapters.map((c) => ({ id: c.id, title: c.heading })),
     call,
   );
-  const ownTheme = fields.theme ?? {};
   return {
     storyboard: "",
     draft: false,
     ...fields,
-    language: DEFAULT_LANGUAGE,
     _tag: "AulaVideo",
-    theme: withVoiceNotice(mergeTheme(defaultTheme, ownTheme)),
-    ownTheme,
+    theme: fields.theme ?? {},
     warningsAreErrors: fields.warningsAreErrors,
     title: title.text,
     titleParts: title.parts,
@@ -229,7 +218,7 @@ export interface AulaSeriesFields {
   videos: readonly (AulaVideo | AulaSeries)[];
   /** The house style of its videos: its part of a theme. A video takes each field from its own
    * part, else from the nearest series above it that gives it, else from the theme of the root's
-   * `aula.json` when a loader applies one (`withRootTheme`), else from `m.theme`; the font
+   * `aula.json`, else from `m.theme` (`resolveVideos`); the font
    * files, the words of the lexicon and the rules (`ruleSet`) add up. */
   theme?: ThemePart | null | undefined;
   /** Whether `aula check` reports each warning of its videos as an error (#1409). The nearest
@@ -240,9 +229,6 @@ export interface AulaSeriesFields {
 
 /** What `AulaSeries` returns: a plain object with the tag `"AulaSeries"`. */
 export interface AulaSeries extends Readonly<AulaSeriesFields> {
-  /** The language of the narration of the series' videos (#1429): resolved from the root's
-   * `aula.json` by the loader, as a video's. `seriesVideos` gives it to each video. */
-  readonly language: NarrationLanguage;
   /** The kind of the value: aula recognizes a series only by this tag (`isAulaSeries`). */
   readonly _tag: "AulaSeries";
   /** The AulaSeries call. */
@@ -254,7 +240,7 @@ const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = ["id", "title", "videos
 
 /** `export default AulaSeries({ id, title, videos, theme, warningsAreErrors })`: a group of videos, in the
  * `index.ts` of its folder. Each entry of `videos` is a video or a nested series. The series
- * gives its videos its part of a theme (`seriesVideos`). Makes no engine call. */
+ * gives its videos its part of a theme (`resolveVideos`). Makes no engine call. */
 export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   const call = new Error("AulaSeries");
   checkId("AulaSeries", fields.id, call);
@@ -273,7 +259,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   if (!Array.isArray(videosOrSeries) || videosOrSeries.length === 0) {
     fault("AulaSeries: videos must be a list of videos and series", "videos: [firstVideo, otherSeries]");
   }
-  // seriesVideos checks the ids of the videos across the whole tree; here, the nested series.
+  // resolveVideos checks the ids of the videos across the whole tree; here, the nested series.
   const series = (videosOrSeries as readonly unknown[]).map((entry, i) => {
     if (isAulaVideo(entry)) return undefined;
     if (isAulaSeries(entry)) return { id: entry.id, title: entry.title };
@@ -285,7 +271,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   checkUnique("AulaSeries", "series", series, call);
   checkThemePart("AulaSeries", fields.theme, call);
   checkWarningsAreErrors("AulaSeries", fields.warningsAreErrors);
-  return { ...fields, language: DEFAULT_LANGUAGE, _tag: "AulaSeries", call };
+  return { ...fields, _tag: "AulaSeries", call };
 }
 
 /** True for an `AulaSeries`: an object with the tag `"AulaSeries"`. */
@@ -299,32 +285,76 @@ export interface SeriesSection {
   title: string;
 }
 
-/** One video of a series: its project with the theme of its series, and the nested series that
- * hold it, from the root down (the root is not one). */
-export interface SeriesVideo {
-  video: AulaVideo;
-  sections: readonly SeriesSection[];
+/** The inputs of a run beside what the authors wrote (#1461): `resolveVideos` derives every
+ * video from them and the entry module's video or series. */
+export interface VideoInputs {
+  /** The theme part of the root's `aula.json` (#1433), `{}` with no `aula.json`. */
+  readonly rootTheme: ThemePart;
+  /** The language of the root (#1429, #1449). */
+  readonly language: NarrationLanguage;
+  /** The voice that speaks a video that recommends `recommended` (its theme's narrator) in
+   * `language`: the viewer's pick in the player, `--voice` in the CLI, else `recommended`. */
+  readonly voice: (recommended: Voice, language: NarrationLanguage) => Voice;
+  /** The notice of the run in place of the theme's (`--notice` of `aula export`), or undefined. */
+  readonly notice: string | undefined | null;
 }
 
-/** The videos of `root` (the default export of an `index.ts`), in the order of `videos`, and
- * its title. Each video has its complete theme: `m.theme`, then the theme a loader applied to
- * the root (`withRootTheme`, from the root's `aula.json`, #1433), then the part of each series
- * from the root down, then its own part; and its resolved `warningsAreErrors` (#1409): its own
- * value, else the nearest series above it that gives one, else false, so the value the check
- * layer reads is always a boolean here. A video alone is a list of one, with only its own part
- * (and a root theme a loader applied). Two videos with one id, or the same video two times,
- * throw `id-duplicate` at the AulaVideo call of the second. */
-export function seriesVideos(root: AulaVideo | AulaSeries): {
-  title: string;
-  videos: SeriesVideo[];
-} {
-  if (isAulaVideo(root)) {
-    return {
-      title: root.title,
-      videos: [{ video: { ...root, warningsAreErrors: root.warningsAreErrors ?? false }, sections: [] }],
-    };
-  }
-  const videos: SeriesVideo[] = [];
+/** The voice of a run that gives none: the voice that the video recommends. */
+export const recommendedVoice = (recommended: Voice): Voice => recommended;
+
+/** One video of a run, derived from what its author wrote and the inputs (`resolveVideos`). */
+export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "warningsAreErrors"> {
+  /** The kind of the value: a video that `resolveVideos` derived. */
+  readonly _tag: "ResolvedVideo";
+  /** The complete theme: `m.theme`, then the root's theme, then the part of each series above the
+   * video from the root down, then its own part, then the notice of the run. Its narrator is the
+   * voice that speaks, and a non-commercial voice puts its notice first (#1438). */
+  readonly theme: Theme;
+  /** The voice that the video's theme recommends: the narrator before the run's voice. */
+  readonly recommended: Voice;
+  /** The language of the narration (#1429): the root's. */
+  readonly language: NarrationLanguage;
+  /** The warnings-are-errors mode (#1409): the video's own value, else the nearest series above
+   * it that gives one, else false. */
+  readonly warningsAreErrors: boolean;
+  /** The nested series that hold the video, from the root down (the root is not one). */
+  readonly sections: readonly SeriesSection[];
+}
+
+/** `video`, under the theme parts `parts` of its series from the root down, for `inputs`. */
+function resolved(
+  video: AulaVideo,
+  parts: readonly ThemePart[],
+  warningsAreErrors: boolean,
+  sections: readonly SeriesSection[],
+  inputs: VideoInputs,
+): ResolvedVideo {
+  const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
+  const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
+  const recommended = written.narration.narrator;
+  const voice = inputs.voice(recommended, inputs.language);
+  const theme = withVoiceNotice({ ...written, narration: { ...written.narration, narrator: voice } });
+  return {
+    ...video,
+    _tag: "ResolvedVideo",
+    theme,
+    recommended,
+    language: inputs.language,
+    warningsAreErrors,
+    sections,
+  };
+}
+
+/** The videos of `root` (the default export of the entry module), in the order of `videos`, and
+ * its title, each derived from what its authors wrote and `inputs` (`ResolvedVideo`). A video
+ * alone is a list of one. Two videos with one id, or the same video two times, throw
+ * `id-duplicate` at the AulaVideo call of the second. */
+export function resolveVideos(
+  root: AulaVideo | AulaSeries,
+  inputs: VideoInputs,
+): { title: string; videos: ResolvedVideo[] } {
+  if (isAulaVideo(root)) return { title: root.title, videos: [resolveVideo(root, inputs)] };
+  const videos: ResolvedVideo[] = [];
   const seen = new Map<string, AulaVideo>();
   const visit = (
     series: AulaSeries,
@@ -357,35 +387,14 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
         );
       }
       seen.set(entry.id, entry);
-      const warningsAreErrors = entry.warningsAreErrors ?? hereWarnings ?? false;
-      videos.push({
-        video: {
-          ...entry,
-          warningsAreErrors,
-          language: root.language,
-          theme: withVoiceNotice(mergeTheme(defaultTheme, ...here, entry.ownTheme)),
-        },
-        sections: headings,
-      });
+      videos.push(resolved(entry, here, entry.warningsAreErrors ?? hereWarnings ?? false, headings, inputs));
     }
   };
   visit(root, [], [], undefined);
   return { title: root.title, videos };
 }
 
-/** `entry` with the theme of its root's `aula.json` (#1433) laid under its own `theme` part:
- * for a series, the part joins the series parts from the root down in `seriesVideos`; for a
- * video, the complete theme is recomputed over `m.theme` with the root theme under its own
- * part. A loader applies it once, when it loads the entry module of a declared root; a video
- * or series loaded without one keeps the composition without a root theme. */
-export function withRootTheme<T extends AulaVideo | AulaSeries>(entry: T, theme: ThemePart): T {
-  if (isAulaVideo(entry)) return { ...entry, theme: withVoiceNotice(mergeTheme(defaultTheme, theme, entry.ownTheme)) };
-  return { ...entry, theme: mergeTheme(theme, entry.theme ?? {}) };
-}
-
-/** `entry` with the language of its root's `aula.json` (#1429): a video carries it; a series
- * carries it to each of its videos in `seriesVideos`. A loader applies it once, with
- * `withRootTheme`, when it loads the entry module of a declared root. */
-export function withRootLanguage<T extends AulaVideo | AulaSeries>(entry: T, language: NarrationLanguage): T {
-  return { ...entry, language };
+/** `video` alone (not in a series), derived for `inputs`. */
+export function resolveVideo(video: AulaVideo, inputs: VideoInputs): ResolvedVideo {
+  return resolved(video, [], video.warningsAreErrors ?? false, [], inputs);
 }

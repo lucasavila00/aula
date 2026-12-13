@@ -2,7 +2,7 @@
 // views made from it. A command names a chapter by its chapter id. The title card is the first
 // scene of the video. It is not a chapter and it has no chapter id.
 
-import { readChapter, type AulaVideo } from "@beff/aula-core";
+import { readChapter, type ResolvedVideo } from "@beff/aula-core";
 import { TITLE, type Host } from "@beff/aula-core/run";
 import { paragraphAt, type ChapterText } from "@beff/aula-core/text";
 import { Problems, wrongArgument } from "./diagnostics.ts";
@@ -30,7 +30,7 @@ export function chapterIndex(names: readonly string[], name: string): number {
 }
 
 /** The storyboard header: `# <title>`, then the project's storyboard. */
-export function header(project: AulaVideo): string {
+export function header(project: ResolvedVideo): string {
   const body = (project.storyboard ?? "").trim();
   return body === "" ? `# ${project.title}\n` : `# ${project.title}\n\n${body}\n`;
 }
@@ -41,7 +41,7 @@ export function placeText(place: { file: string; line: number }): string {
 }
 
 /** The text of chapter `index` (from 1). Throws Problems. */
-export function chapterText(project: AulaVideo, host: Host, index: number): ChapterText {
+export function chapterText(project: ResolvedVideo, host: Host, index: number): ChapterText {
   const result = readChapter(project, index, { host });
   if (!result.ok || !result.value) throw new Problems(result.diagnostics);
   return result.value;
@@ -58,7 +58,7 @@ export function paragraphCue(text: ChapterText, name: string, line: number): num
 }
 
 /** The text of every chapter (chapter 1 first); throws the problems of all chapters. */
-export function texts(project: AulaVideo, host: Host): ChapterText[] {
+export function texts(project: ResolvedVideo, host: Host): ChapterText[] {
   const reads = project.chapters.map((_, i) => readChapter(project, i + 1, { host }));
   const problems = reads.flatMap((r) => (r.ok && r.value ? [] : r.diagnostics));
   if (problems.length) throw new Problems(problems);

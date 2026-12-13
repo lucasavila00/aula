@@ -16,7 +16,7 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
 }
 
 thread_local! {
-    /// The language of the narration now (`"en-GB"` or `"pt-BR"`, #1429), set by the host with
+    /// The language of the narration now (`"en-GB"`, `"pt-BR"` or `"es-419"`), set by the host with
     /// `set-narration-language` before the text rules of a project, as `set-ink` does. The rules
     /// that read a `say` follow it: the lexicon of the language, the plain text of a text voice,
     /// the word count of a sentence and the estimate's rate. Empty is English.
@@ -28,9 +28,24 @@ pub(crate) fn set_language(language: &str) {
     LANGUAGE.with(|l| *l.borrow_mut() = language.to_string());
 }
 
+/// The front end of the language of the narration now.
+pub(crate) fn front_end() -> crate::lexicon::FrontEnd {
+    use crate::lexicon::FrontEnd;
+    LANGUAGE.with(|l| match l.borrow().as_str() {
+        "pt-BR" => FrontEnd::Portuguese,
+        "es-419" => FrontEnd::Spanish,
+        _ => FrontEnd::British,
+    })
+}
+
 /// True when the language of the narration now is Brazilian Portuguese.
 pub(crate) fn portuguese() -> bool {
-    LANGUAGE.with(|l| l.borrow().as_str() == "pt-BR")
+    front_end() == crate::lexicon::FrontEnd::Portuguese
+}
+
+/// True when the language of the narration now is Spanish.
+pub(crate) fn spanish() -> bool {
+    front_end() == crate::lexicon::FrontEnd::Spanish
 }
 
 /// `# title`, then each chapter's script with its chapter lines.
@@ -81,6 +96,8 @@ fn has_spoken_sound(spoken: &str) -> bool {
     }
     let phonemes = if portuguese() {
         phonemize_pt_text(spoken)
+    } else if spanish() {
+        phonemize_es_text(spoken)
     } else {
         let Ok(phonemes) = phonemize(&crate::lexicon::apply(spoken)) else {
             return false;
@@ -129,8 +146,8 @@ pub(crate) fn narration_limit(
 /// [`aula_g2p::MAX_TOKENS`]. None when it fits, or when the G2P data is not loaded.
 fn tokens_over_limit(spoken: &str) -> Option<usize> {
     // The limit is the English tagger's workspace (`aula_g2p::MAX_TOKENS`): eSpeak NG has no
-    // such limit, so a pt-BR text has no tagger limit.
-    if portuguese() {
+    // such limit, so a pt-BR or an es-419 text has no tagger limit.
+    if portuguese() || spanish() {
         return None;
     }
     let spoken = crate::lexicon::apply(spoken);
@@ -150,9 +167,13 @@ fn sentence_limits<'a>(
     let words = aula_engine::words(written);
     let limit = crate::sentences::CHUNK_WORDS;
     let plain_pt;
+    let plain_es;
     let long = if portuguese() {
         plain_pt = crate::lexicon::plain_pt(plain);
         crate::sentences::too_long_pt(&words, &plain_pt, &mut Espeak)
+    } else if spanish() {
+        plain_es = crate::lexicon::plain_es(plain);
+        crate::sentences::too_long_es(&words, &plain_es, &mut Espeak)
     } else {
         crate::sentences::too_long(&words, plain)
     };
@@ -302,6 +323,8 @@ pub(crate) fn narration_script(
                 .map(|(line, (plain, readers))| {
                     let mut plain = if portuguese() {
                         crate::lexicon::plain_pt(&plain)
+                    } else if spanish() {
+                        crate::lexicon::plain_es(&plain)
                     } else {
                         crate::lexicon::plain(&plain)
                     };
@@ -467,6 +490,13 @@ impl aula_g2p::Espeak for Espeak {
             aula_g2p::espeak::PHONEME_MODE,
         )
     }
+
+    fn text_to_phonemes_es_419(&mut self, text: &str) -> String {
+        crate::bindings::aula::espeak::espeak::text_to_phonemes_es419(
+            text,
+            aula_g2p::espeak::PHONEME_MODE,
+        )
+    }
 }
 
 thread_local! {
@@ -535,12 +565,16 @@ fn inline_parts(t: &str) -> Option<(&str, &str, &str)> {
     Some((&t[..open], &t[start..end], &t[end + 2..]))
 }
 
-/// Kokoro's Portuguese phonemes of `text`: aula's Portuguese lexicon rules first
-/// (`lexicon::apply_pt`), then eSpeak NG `pt-br` through misaki's `EspeakG2P`. A word with an
-/// inline form (a `pronounce` word, or a word of the project lexicon) keeps its phonemes: the
-/// marks around it go to eSpeak NG, its phonemes go as they are. No English tagger.
-pub(crate) fn phonemize_pt_text(text: &str) -> String {
-    let text = crate::lexicon::apply_pt(text);
+/// Kokoro's phonemes of `text` with no tagger: the lexicon rules `apply` first, then eSpeak NG
+/// through misaki's `EspeakG2P` (`g2p`). A word with an inline form (a `pronounce` word, or a
+/// word of the project lexicon) keeps its phonemes: the marks around it go to eSpeak NG, its
+/// phonemes go as they are.
+fn phonemize_localized_text(
+    text: &str,
+    apply: fn(&str) -> String,
+    g2p: fn(&str, &mut dyn aula_g2p::Espeak) -> String,
+) -> String {
+    let text = apply(text);
     let mut out: Vec<String> = Vec::new();
     let mut run: Vec<&str> = Vec::new();
     for t in aula_engine::words(&text) {
@@ -548,22 +582,14 @@ pub(crate) fn phonemize_pt_text(text: &str) -> String {
         match inline {
             Some((lead, phonemes, trail)) => {
                 if !run.is_empty() {
-                    out.push(aula_g2p::espeak::espeak_g2p(&run.join(" "), &mut Espeak));
+                    out.push(g2p(&run.join(" "), &mut Espeak));
                     run.clear();
                 }
                 let mut said = String::new();
                 for part in [
-                    if lead.is_empty() {
-                        None
-                    } else {
-                        Some(aula_g2p::espeak::espeak_g2p(lead, &mut Espeak))
-                    },
+                    if lead.is_empty() { None } else { Some(g2p(lead, &mut Espeak)) },
                     if phonemes.is_empty() { None } else { Some(phonemes.to_string()) },
-                    if trail.is_empty() {
-                        None
-                    } else {
-                        Some(aula_g2p::espeak::espeak_g2p(trail, &mut Espeak))
-                    },
+                    if trail.is_empty() { None } else { Some(g2p(trail, &mut Espeak)) },
                 ]
                 .into_iter()
                 .flatten()
@@ -584,9 +610,21 @@ pub(crate) fn phonemize_pt_text(text: &str) -> String {
         }
     }
     if !run.is_empty() {
-        out.push(aula_g2p::espeak::espeak_g2p(&run.join(" "), &mut Espeak));
+        out.push(g2p(&run.join(" "), &mut Espeak));
     }
     out.join(" ")
+}
+
+/// Kokoro's Portuguese phonemes of `text`: aula's Portuguese lexicon rules first
+/// (`lexicon::apply_pt`), then eSpeak NG `pt-br` through misaki's `EspeakG2P`. No English tagger.
+pub(crate) fn phonemize_pt_text(text: &str) -> String {
+    phonemize_localized_text(text, crate::lexicon::apply_pt, aula_g2p::espeak::espeak_g2p)
+}
+
+/// Kokoro's Spanish phonemes of `text`: aula's Spanish lexicon rules first
+/// (`lexicon::apply_es`), then eSpeak NG `es-419` through misaki's `EspeakG2P`. No English tagger.
+pub(crate) fn phonemize_es_text(text: &str) -> String {
+    phonemize_localized_text(text, crate::lexicon::apply_es, aula_g2p::espeak::espeak_g2p_es)
 }
 
 /// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
@@ -620,9 +658,9 @@ pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic
 ///   does, so these are the words that eSpeak NG reads in the narration. A symbol that eSpeak
 ///   NG reads (`=`, `≤`) is not a word.
 pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagnostic> {
-    // eSpeak NG reads every Portuguese word by its rules: there is no dictionary to miss, and
-    // the ambiguous list of the lexicon is English (#1416, decision 5).
-    if portuguese() {
+    // eSpeak NG reads every Portuguese or Spanish word by its rules: there is no dictionary to
+    // miss, and the ambiguous list of the lexicon is English (#1416, decision 5).
+    if portuguese() || spanish() {
         return Ok(Vec::new());
     }
     let spoken = given.join(" ");
@@ -642,7 +680,7 @@ pub(crate) fn unclear_words_from(
     parts: &[String],
     alone: Option<&[String]>,
 ) -> Result<Vec<UnclearWord>, Diagnostic> {
-    if portuguese() {
+    if portuguese() || spanish() {
         return Ok(Vec::new());
     }
     let words: Vec<&str> = given.iter().map(String::as_str).collect();

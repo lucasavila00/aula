@@ -23,7 +23,9 @@ import {
   renderChapter,
   type TimelineItem,
   say,
-  seriesVideos,
+  recommendedVoice,
+  resolveVideos,
+  type ResolvedVideo,
   show,
 } from "@beff/aula-core";
 import { fileAsset } from "@beff/aula-core/asset";
@@ -31,19 +33,25 @@ import { type Host, loadTex, v8Frames, withProjectFonts } from "@beff/aula-core/
 import { sceneInfo } from "@beff/aula-core/sampler";
 import { type Diagnostic, estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { texts } from "@beff/aula-video";
-import { loadIndex, loadVideo as loadNodeProject } from "@beff/aula-video/node";
+import { inputsOf, loadIndex, loadVideo as loadNodeProject } from "@beff/aula-video/node";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import type { FsCapability } from "./capabilities.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
-import across from "./fixtures/assets/across/index.ts";
+import acrossWritten from "./fixtures/assets/across/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import broken from "./fixtures/assets/files/broken.png";
 import clip from "./fixtures/assets/files/clip.mp4";
 import shot from "./fixtures/assets/files/shot.png";
-import subfolder from "./fixtures/assets/subfolder/index.ts";
-import titleLogo from "./fixtures/assets/title-logo/index.ts";
+import subfolderWritten from "./fixtures/assets/subfolder/index.ts";
+import titleLogoWritten from "./fixtures/assets/title-logo/index.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
+
+/** The fixture videos, each resolved as its root gives it (#1461). */
+const across = resolvedVideo(acrossWritten);
+const subfolder = resolvedVideo(subfolderWritten);
+const titleLogo = resolvedVideo(titleLogoWritten);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = "packages/aula-cli-src/src/fixtures/assets";
@@ -63,21 +71,23 @@ const THIS = "packages/aula-cli-src/src/assets.test.ts";
 const CLI = fileURLToPath(new URL("cli.ts", import.meta.url));
 
 /** The project of an example folder, as `aula check` loads it. */
-const example = (folder: string): Promise<AulaVideo> =>
+const example = (folder: string): Promise<ResolvedVideo> =>
   loadNodeProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
 
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
  * `aula check <folder> --video <id>` loads it. */
-async function exampleVideo(folder: string, id: string): Promise<AulaVideo> {
+async function exampleVideo(folder: string, id: string): Promise<ResolvedVideo> {
   const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
-  const found = seriesVideos(root).videos.find((each) => each.video.id === id);
+  const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.find(
+    (each) => each.id === id,
+  );
   if (found == null) throw new Error(`${folder} has no video ${id}`);
-  return found.video;
+  return found;
 }
 
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
  * narration. */
-function pictures(project: AulaVideo, index: number): string[] {
+function pictures(project: ResolvedVideo, index: number): string[] {
   const narration = estimateNarration(narrationScript(project, texts(project, disk))[index] ?? [], "en");
   const drawn = renderChapter(project, index, { host: disk, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
@@ -85,7 +95,7 @@ function pictures(project: AulaVideo, index: number): string[] {
 }
 
 /** The errors of `aula check` of chapter `index`. */
-const errors = (project: AulaVideo, index: number): Diagnostic[] =>
+const errors = (project: ResolvedVideo, index: number): Diagnostic[] =>
   checkChapter(project, index, { host: disk }).diagnostics.filter((d) => d.severity === "error");
 
 beforeAll(async () => {
@@ -140,19 +150,21 @@ describe("an import starts at the file that has it", () => {
 });
 
 /** A project whose one chapter has the timeline `timeline`. Its project file is this file. */
-const projectOf = (timeline: () => TimelineItem[]): AulaVideo =>
-  AulaVideo({
-    id: "errors",
-    music: false,
-    title: say`Errors`,
-    theme,
-    chapters: [
-      AulaChapter({ id: "errors", heading: say`Errors`, metaphor: "a list of faults.", camera: "off", timeline }),
-    ],
-  });
+const projectOf = (timeline: () => TimelineItem[]): ResolvedVideo =>
+  resolvedVideo(
+    AulaVideo({
+      id: "errors",
+      music: false,
+      title: say`Errors`,
+      theme,
+      chapters: [
+        AulaChapter({ id: "errors", heading: say`Errors`, metaphor: "a list of faults.", camera: "off", timeline }),
+      ],
+    }),
+  );
 
 /** A project whose one move runs `move`. */
-const moveProject = (move: () => void): AulaVideo =>
+const moveProject = (move: () => void): ResolvedVideo =>
   projectOf(() => [
     paragraph(),
     say`A file loads.`,
@@ -162,7 +174,7 @@ const moveProject = (move: () => void): AulaVideo =>
   ]);
 
 /** The one error of chapter 1 of `project`. */
-function onlyError(project: AulaVideo): Diagnostic {
+function onlyError(project: ResolvedVideo): Diagnostic {
   const found = errors(project, 1);
   const [first] = found;
   if (first == null || found.length > 1) throw new Error(`not one error: ${JSON.stringify(found)}`);
@@ -224,14 +236,16 @@ describe("the errors of a file have the place of the line that uses it", () => {
   });
 
   test("a missing font file is an error at the line of the video", () => {
-    const line = here() + 1;
-    const project = AulaVideo({
-      id: "fonts",
-      music: false,
-      title: say`Fonts`,
-      theme: { picture: { fonts: [{ family: "Gone", file: fileAsset(path.join(ROOT, FILES, "gone.ttf")) }] } },
-      chapters: [],
-    });
+    const line = here() + 2;
+    const project = resolvedVideo(
+      AulaVideo({
+        id: "fonts",
+        music: false,
+        title: say`Fonts`,
+        theme: { picture: { fonts: [{ family: "Gone", file: fileAsset(path.join(ROOT, FILES, "gone.ttf")) }] } },
+        chapters: [],
+      }),
+    );
     const [found] = checkFonts(project, { host: disk });
     expect(found).toMatchObject({ code: "font-file", location: { file: THIS, line } });
   });
@@ -353,7 +367,7 @@ describe("the import of a file in Node", () => {
 });
 
 /** The points of each leaf of a text of `family`, made with the fonts of `project`. */
-const glyphs = (project: AulaVideo, family: string): number[][] =>
+const glyphs = (project: ResolvedVideo, family: string): number[][] =>
   withProjectFonts(project, disk, () =>
     m
       .Text("Kit files", { font: family })

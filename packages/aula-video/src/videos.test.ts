@@ -112,6 +112,7 @@ function setup(
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
     narrator: "aula/aula",
+    voice: "aula/aula",
     language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -184,16 +185,16 @@ function setup(
       },
     },
     workspace: {
+      // Each load resolves the videos for the player's setting, as the page's load does (#1461).
       projects: () => {
         loads.count++;
-        return Promise.resolve({ _tag: "Right", right: projects });
+        return Promise.resolve({
+          _tag: "Right",
+          right: projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator })),
+        });
       },
     },
     voice: {
-      effective: (recommended) => {
-        voices.push(`effective ${recommended}`);
-        return setting.picked ?? recommended;
-      },
       workers: () => options.workers ?? 1,
       speak: async ({ words }, voice) => {
         voices.push(`speak ${voice}`);
@@ -322,7 +323,6 @@ describe("the app's build", () => {
     const { watch, voices, state } = setup();
     watch("demo");
     await settle();
-    expect(voices[0]).toBe("effective aula/aula");
     // The state gives the player the fields of the theme for the video's value of its settings, and
     // the mode that the video forces, and the colours of the page.
     expect(state("demo").theme).toEqual({
@@ -336,7 +336,7 @@ describe("the app's build", () => {
       notice: null,
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
-    expect(new Set(voices.slice(1))).toEqual(new Set(["speak aula/aula"]));
+    expect(new Set(voices)).toEqual(new Set(["speak aula/aula"]));
   });
 
   test("after a change of the voice, each cue of the window is spoken again with the new voice", async () => {
@@ -349,7 +349,7 @@ describe("the app's build", () => {
     await settle();
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
     expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
-    expect(voices.filter((call) => call.endsWith(" aula/aula") && !call.startsWith("effective"))).toEqual([]);
+    expect(voices.filter((call) => call.endsWith(" aula/aula"))).toEqual([]);
   });
 
   test.each(["aula/aula", "phonon/maeve"] as const)(
@@ -870,7 +870,6 @@ describe("the app's build", () => {
           projects: () => Promise.resolve({ _tag: "Right", right: [] }),
         },
         voice: {
-          effective: (recommended) => recommended,
           speak: () => Promise.reject(new Error("no voice")),
           workers: () => 1,
         },

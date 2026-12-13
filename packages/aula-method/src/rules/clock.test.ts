@@ -20,6 +20,7 @@ import {
 import { chapterNarration, narrationScript, type ScriptCue } from "@beff/aula-core/text";
 
 import { fastChapter, heldPictureSpeech, longParagraph, rules } from "./index.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -38,13 +39,15 @@ function narrate(cues: readonly ScriptCue[]) {
 
 /** The messages of a draw of a one-chapter video with this timeline on the fake narration. */
 function drawn(timeline: () => TimelineItem[]): string[] {
-  const project = AulaVideo({
-    id: "clock",
-    music: false,
-    title: say`Clock`,
-    theme,
-    chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline })],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "clock",
+      music: false,
+      title: say`Clock`,
+      theme,
+      chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline })],
+    }),
+  );
   const read = readChapter(project, 1);
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(project, [read.value])[1] ?? []);

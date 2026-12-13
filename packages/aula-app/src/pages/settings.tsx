@@ -43,6 +43,7 @@ import {
   type UiState,
 } from "../ui/state.ts";
 import { useShell } from "./context.ts";
+import { fill, type UiStrings } from "@beff/aula-video";
 
 /** A row of the settings menu. */
 type RowId = MenuRowId;
@@ -63,8 +64,26 @@ const OPTION_ROWS: readonly OptionsRow[] = Object.keys(MENU_OPTIONS).filter(
   (id): id is OptionsRow => id in MENU_OPTIONS,
 );
 
-/** The name of the menu with each panel: the label of its row, or "Settings" for the main panel. */
-const panelName = (panel: Panel): string => (panel === "main" ? "Settings" : MENU_ROWS[panel].label);
+/** The name of the menu with each panel: the label of its row, or "Settings" for the main panel
+ * (#1459: in the language of the page, from its text). */
+const panelName = (panel: Panel, strings: UiStrings): string =>
+  panel === "main" ? strings.controls.settings : strings.menu.rows[panel];
+
+/** The label of the row `id` in the language of `text` (#1459). */
+const rowLabel = (strings: UiStrings, id: RowId): string => strings.menu.rows[id];
+
+/** The label of `option` in the language of `text` (#1459): the table's, else the option's own
+ * (the speeds, the same in both languages). */
+const optionLabel = (strings: UiStrings, option: MenuOption<unknown>): string => {
+  const options: Readonly<Record<string, string>> = strings.menu.options;
+  return options[option.id] ?? option.label;
+};
+
+/** The label of the option of `options` whose value is `value`, in the language of `text`. */
+function valueLabel<T>(strings: UiStrings, options: readonly MenuOption<T>[], value: T): string {
+  const found = options.find((option) => option.value === value);
+  return found == null ? String(value) : optionLabel(strings, found);
+}
 
 /** True when `key` is a key of the open menu that the state handles. */
 const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
@@ -99,39 +118,40 @@ function labelOf<T>(options: readonly MenuOption<T>[], value: T): string {
   return options.find((option) => option.value === value)?.label ?? String(value);
 }
 
-/** The text of the captions: "On · Medium" or "Off". */
-const captionsText = ({ on, size }: KeptCaptions): string =>
+/** The text of the captions: "On · Medium" or "Off", in the language of `text` (#1459). */
+const captionsText = (strings: UiStrings, { on, size }: KeptCaptions): string =>
   on
-    ? `${labelOf(MENU_OPTIONS.captions[0].options, on)} · ${labelOf(MENU_OPTIONS.captions[1].options, size)}`
-    : labelOf(MENU_OPTIONS.captions[0].options, on);
+    ? `${valueLabel(strings, MENU_OPTIONS.captions[0].options, on)} · ${valueLabel(strings, MENU_OPTIONS.captions[1].options, size)}`
+    : valueLabel(strings, MENU_OPTIONS.captions[0].options, on);
 
 /** The text of the pauses: "2 s · 1 s" (between paragraphs, then between sentences). */
 const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): string =>
   `${String(paragraphPauseSeconds)} s · ${String(sentencePauseSeconds)} s`;
 
-/** The text of the mix: its level, "Level -12.6 dB". */
-const mixText = ({ levelDb }: MusicMix): string => `Level ${String(levelDb)} dB`;
+/** The text of the mix: its level, "Level -12.6 dB", in the language of `text` (#1459). */
+const mixText = (strings: UiStrings, { levelDb }: MusicMix): string => fill(strings.menu.level, { value: levelDb });
 
 /** The text of the value of each setting in the menu: the label of its option in the table of the
  * settings, or its own text (the captions, the pauses, the mix and the narrator). */
-const TEXTS: { [K in SettingName]: (value: SettingValues[K]) => string } = {
+const texts = (strings: UiStrings): { [K in SettingName]: (value: SettingValues[K]) => string } => ({
   narrator: (voice) => NARRATORS[voice].name,
-  captions: captionsText,
-  captionColors: (colors) => labelOf(MENU_OPTIONS.colors[0].options, colors),
-  captionWords: (on) => labelOf(MENU_OPTIONS.words[0].options, on),
+  captions: (value) => captionsText(strings, value),
+  captionColors: (colors) => valueLabel(strings, MENU_OPTIONS.colors[0].options, colors),
+  captionWords: (on) => valueLabel(strings, MENU_OPTIONS.words[0].options, on),
   speed: (speed) => labelOf(MENU_OPTIONS.speed[0].options, speed),
   pauses: pausesText,
-  mix: mixText,
-  mode: (mode) => labelOf(MENU_OPTIONS.mode[0].options, mode),
-};
+  mix: (value) => mixText(strings, value),
+  mode: (mode) => valueLabel(strings, MENU_OPTIONS.mode[0].options, mode),
+});
 
-/** The text of the value `value` of the setting `name`. */
-function valueText<K extends SettingName>(name: K, value: SettingValues[K]): string {
-  return TEXTS[name](value);
+/** The text of the value `value` of the setting `name`, in the language of `text`. */
+function valueText<K extends SettingName>(strings: UiStrings, name: K, value: SettingValues[K]): string {
+  return texts(strings)[name](value);
 }
 
 /** The text of the video's value of the setting `name`. */
-const videoText = (state: UiState, name: SettingName): string => valueText(name, state.videoValues[name]);
+const videoText = (state: UiState, name: SettingName, strings: UiStrings): string =>
+  valueText(strings, name, state.videoValues[name]);
 
 /** The chevron of a row that opens a panel. */
 const Chevron = () => (
@@ -158,23 +178,27 @@ const Close = () => (
  * value, else the viewer's value alone, with a mark (`data-choice="viewer"`, app.css). The row
  * is one line: a value that is too long ends with "…" (app.css), so the full text is the name of
  * the row and its tooltip: "Narrator: Auto · aula-voice". */
-function rowValue(state: UiState, id: RowId): { value: string; label: string; choice: string } | null | undefined {
+function rowValue(
+  state: UiState,
+  id: RowId,
+  strings: UiStrings,
+): { value: string; label: string; choice: string } | null | undefined {
   const entry = MENU_ROWS[id];
   if (!("setting" in entry)) return null;
   const name = entry.setting;
-  const shown = valueText(name, setting(state, name));
+  const shown = valueText(strings, name, setting(state, name));
   const choice = state.settings[name]._tag;
-  const value = choice === "video" ? `Auto · ${shown}` : shown;
-  return { value, label: `${entry.label}: ${value}`, choice };
+  const value = choice === "video" ? fill(strings.menu.autoValue, { value: shown }) : shown;
+  return { value, label: fill(strings.menu.rowValue, { label: rowLabel(strings, id), value }), choice };
 }
 
 /** A row of a panel of the settings menu: its label, its value (a row with a setting), and the
  * submenu (or, for the narrator, the dialog) that it opens. A row with a submenu describes itself
  * with the note of that submenu (#1266). */
-function MenuRow({ state, id }: { state: UiState; id: RowId }) {
+function MenuRow({ state, id, strings }: { state: UiState; id: RowId; strings: UiStrings }) {
   const entry = MENU_ROWS[id];
   const dialog = id === "narrator";
-  const shown = rowValue(state, id);
+  const shown = rowValue(state, id, strings);
   return (
     <button
       type="button"
@@ -189,7 +213,7 @@ function MenuRow({ state, id }: { state: UiState; id: RowId }) {
       data-choice={shown?.choice}
       hidden={!rowShown(state, id)}
     >
-      <span className="name">{entry.label}</span>
+      <span className="name">{rowLabel(strings, id)}</span>
       <span className="value">{shown?.value}</span>
       <Chevron />
     </button>
@@ -197,7 +221,7 @@ function MenuRow({ state, id }: { state: UiState; id: RowId }) {
 }
 
 /** The Back row of the submenu `id`. */
-function Back({ id }: { id: RowId }) {
+function Back({ id, strings }: { id: RowId; strings: UiStrings }) {
   return (
     <button
       type="button"
@@ -205,10 +229,10 @@ function Back({ id }: { id: RowId }) {
       tabIndex={-1}
       className="back"
       data-item={`back:${id}`}
-      aria-label={`Back: ${MENU_ROWS[id].label}`}
+      aria-label={fill(strings.menu.backTo, { label: rowLabel(strings, id) })}
     >
       <ChevronBack />
-      {MENU_ROWS[id].label}
+      {rowLabel(strings, id)}
     </button>
   );
 }
@@ -216,24 +240,27 @@ function Back({ id }: { id: RowId }) {
 /** The note at the top of the submenu `id` (#1266): what the setting does. It is not a menu item,
  * so Up and Down skip it; `aria-hidden` keeps it out of the menu's children, and the row that
  * opens the submenu and the menu itself read it through `aria-describedby`. */
-function Note({ id }: { id: RowId }) {
+function Note({ id, strings }: { id: RowId; strings: UiStrings }) {
   const entry = MENU_ROWS[id];
+  const notes: Readonly<Record<string, string>> = strings.menu.notes;
   return "note" in entry ? (
     <p className="settings-note" id={`settings-note-${id}`} aria-hidden="true">
-      {entry.note}
+      {notes[id] ?? entry.note}
     </p>
   ) : null;
 }
 
 /** The reset ("Auto: …") row of the submenu `id`: the mode's Auto is the browser's mode (#1214);
  * each other setting's Auto is the video's value. */
-function Reset({ state, id }: { state: UiState; id: RowId }) {
+function Reset({ state, id, strings }: { state: UiState; id: RowId; strings: UiStrings }) {
   const entry = MENU_ROWS[id];
   if (!("setting" in entry)) return null;
-  const words = id === "mode" ? "the browser's mode" : "the video's value";
+  const shown = videoText(state, entry.setting, strings);
   return (
     <button type="button" role="menuitem" tabIndex={-1} data-item={`reset:${id}`}>
-      {`Auto: ${words} (${videoText(state, entry.setting)})`}
+      {id === "mode"
+        ? fill(strings.menu.resetBrowser, { value: shown })
+        : fill(strings.menu.resetVideo, { value: shown })}
     </button>
   );
 }
@@ -281,18 +308,30 @@ function NumberField({
 }
 
 /** The submenu of the row `id`: Back, its note, the reset, and its groups of options. */
-function OptionsPanel({ state, id, hidden }: { state: UiState; id: OptionsRow; hidden: boolean }) {
+function OptionsPanel({
+  state,
+  id,
+  hidden,
+  strings,
+}: {
+  state: UiState;
+  id: OptionsRow;
+  hidden: boolean;
+  strings: UiStrings;
+}) {
   const groups = MENU_OPTIONS[id];
+  const groupLabel = (index: number): string =>
+    id === "captions" ? (index === 0 ? strings.menu.groups.show : strings.menu.groups.size) : rowLabel(strings, id);
   return (
     <div className="panel" data-panel={id} hidden={hidden}>
-      <Back id={id} />
-      <Note id={id} />
-      <Reset state={state} id={id} />
-      {groups.map((group) => (
-        <div key={group.label} role="group" aria-label={group.label}>
+      <Back id={id} strings={strings} />
+      <Note id={id} strings={strings} />
+      <Reset state={state} id={id} strings={strings} />
+      {groups.map((group, index) => (
+        <div key={group.label} role="group" aria-label={groupLabel(index)}>
           {groups.length > 1 ? (
             <span className="settings-group" aria-hidden="true">
-              {group.label}
+              {groupLabel(index)}
             </span>
           ) : null}
           {group.options.map((option) => (
@@ -304,7 +343,7 @@ function OptionsPanel({ state, id, hidden }: { state: UiState; id: OptionsRow; h
               aria-checked={checked(state, option.id) ?? false}
               data-item={option.id}
             >
-              {option.label}
+              {optionLabel(strings, option)}
             </button>
           ))}
         </div>
@@ -314,48 +353,48 @@ function OptionsPanel({ state, id, hidden }: { state: UiState; id: OptionsRow; h
 }
 
 /** The submenu of the pauses: a field for each pause, in seconds. */
-function PausesPanel({ state, hidden }: { state: UiState; hidden: boolean }) {
+function PausesPanel({ state, hidden, strings }: { state: UiState; hidden: boolean; strings: UiStrings }) {
   return (
     <div className="panel" data-panel="pauses" hidden={hidden}>
-      <Back id="pauses" />
-      <Note id="pauses" />
-      <Reset state={state} id="pauses" />
-      <div role="group" aria-label={MENU_ROWS.pauses.label}>
-        <NumberField state={state} id="pause:paragraph" label="Between paragraphs (s)" min={0} />
-        <NumberField state={state} id="pause:sentence" label="Between sentences (s)" min={0} />
+      <Back id="pauses" strings={strings} />
+      <Note id="pauses" strings={strings} />
+      <Reset state={state} id="pauses" strings={strings} />
+      <div role="group" aria-label={rowLabel(strings, "pauses")}>
+        <NumberField state={state} id="pause:paragraph" label={strings.menu.betweenParagraphs} min={0} />
+        <NumberField state={state} id="pause:sentence" label={strings.menu.betweenSentences} min={0} />
       </div>
     </div>
   );
 }
 
 /** The submenu of the music: the level, the duck of each instrument and the times of the duck. */
-function MixPanel({ state, hidden }: { state: UiState; hidden: boolean }) {
+function MixPanel({ state, hidden, strings }: { state: UiState; hidden: boolean; strings: UiStrings }) {
   return (
     <div className="panel" data-panel="mix" hidden={hidden}>
-      <Back id="mix" />
-      <Note id="mix" />
-      <Reset state={state} id="mix" />
-      <div role="group" aria-label="Level">
-        <NumberField state={state} id="mix:level" label="Level (dB)" />
+      <Back id="mix" strings={strings} />
+      <Note id="mix" strings={strings} />
+      <Reset state={state} id="mix" strings={strings} />
+      <div role="group" aria-label={strings.menu.levelGroup}>
+        <NumberField state={state} id="mix:level" label={strings.menu.levelField} />
       </div>
-      <div role="group" aria-label="Duck under speech">
+      <div role="group" aria-label={strings.menu.duckGroup}>
         <span className="settings-group" aria-hidden="true">
-          Duck under speech
+          {strings.menu.duckGroup}
         </span>
-        <NumberField state={state} id="mix:pulse" label="Pulse (dB)" />
-        <NumberField state={state} id="mix:piano" label="Piano (dB)" />
-        <NumberField state={state} id="mix:pad" label="Pad (dB)" />
-        <NumberField state={state} id="mix:bass" label="Bass (dB)" />
-        <NumberField state={state} id="mix:card" label="Title card (dB)" />
+        <NumberField state={state} id="mix:pulse" label={strings.menu.pulse} />
+        <NumberField state={state} id="mix:piano" label={strings.menu.piano} />
+        <NumberField state={state} id="mix:pad" label={strings.menu.pad} />
+        <NumberField state={state} id="mix:bass" label={strings.menu.bass} />
+        <NumberField state={state} id="mix:card" label={strings.menu.titleCard} />
       </div>
-      <div role="group" aria-label="Duck times">
+      <div role="group" aria-label={strings.menu.duckTimes}>
         <span className="settings-group" aria-hidden="true">
-          Duck times
+          {strings.menu.duckTimes}
         </span>
-        <NumberField state={state} id="mix:hold" label="Hold (s)" min={0} />
-        <NumberField state={state} id="mix:lead" label="Lead (s)" min={0} />
-        <NumberField state={state} id="mix:delay" label="Release delay (s)" min={0} />
-        <NumberField state={state} id="mix:release" label="Release (s)" min={0} />
+        <NumberField state={state} id="mix:hold" label={strings.menu.hold} min={0} />
+        <NumberField state={state} id="mix:lead" label={strings.menu.lead} min={0} />
+        <NumberField state={state} id="mix:delay" label={strings.menu.releaseDelay} min={0} />
+        <NumberField state={state} id="mix:release" label={strings.menu.release} min={0} />
       </div>
     </div>
   );
@@ -367,7 +406,15 @@ function MixPanel({ state, hidden }: { state: UiState; hidden: boolean }) {
  * panel that shows while it is closed is the main one, so the next open shows it. A click is a
  * `menu click` of its item; a key of the menu is a `menu key` with the item that has the focus
  * (Tab keeps its default action); a number field's change is a `field change` with its number. */
-function SettingsMenu({ state, send }: { state: UiState; send: (event: UiEvent) => void }) {
+function SettingsMenu({
+  state,
+  send,
+  strings,
+}: {
+  state: UiState;
+  send: (event: UiEvent) => void;
+  strings: UiStrings;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const shown: Panel = state.menu.open ? state.menu.panel : "main";
   useEffect(() => {
@@ -417,39 +464,67 @@ function SettingsMenu({ state, send }: { state: UiState; send: (event: UiEvent) 
       className="settings-menu"
       id="settings-menu"
       role="menu"
-      aria-label={panelName(shown)}
+      aria-label={panelName(shown, strings)}
       aria-describedby={shown === "main" ? undefined : `settings-note-${shown}`}
       data-open={state.menu.open ? "true" : undefined}
     >
       <div className="panel" data-panel="main" hidden={shown !== "main"}>
         {rowsIn("main").map((id) => (
-          <MenuRow key={id} state={state} id={id} />
+          <MenuRow key={id} state={state} id={id} strings={strings} />
         ))}
         <button type="button" role="menuitem" aria-haspopup="dialog" tabIndex={-1} data-item="info">
-          <span className="name">Info</span>
+          <span className="name">{strings.menu.info}</span>
         </button>
       </div>
       <div className="panel" data-panel="advanced" hidden={shown !== "advanced"}>
-        <Back id="advanced" />
-        <Note id="advanced" />
+        <Back id="advanced" strings={strings} />
+        <Note id="advanced" strings={strings} />
         {rowsIn("advanced").map((id) => (
-          <MenuRow key={id} state={state} id={id} />
+          <MenuRow key={id} state={state} id={id} strings={strings} />
         ))}
       </div>
       {OPTION_ROWS.map((id) => (
-        <OptionsPanel key={id} state={state} id={id} hidden={shown !== id} />
+        <OptionsPanel key={id} state={state} id={id} hidden={shown !== id} strings={strings} />
       ))}
-      <PausesPanel state={state} hidden={shown !== "pauses"} />
-      <MixPanel state={state} hidden={shown !== "mix"} />
+      <PausesPanel state={state} hidden={shown !== "pauses"} strings={strings} />
+      <MixPanel state={state} hidden={shown !== "mix"} strings={strings} />
     </div>
   );
 }
 
-/** The groups of the voices in the dialog of the voices, in order: a language and its heading. */
-const GROUPS = [
-  { language: "en-gb", heading: "British English" },
-  { language: "en-us", heading: "American English" },
-] as const;
+/** The groups of the voices in the dialog of the voices, in order: a language and its heading
+ * in the language of the page (#1459): the headings, in English and in Portuguese. */
+const GROUPS = (strings: UiStrings) =>
+  [
+    {
+      language: "en-gb",
+      heading: strings.menu.british,
+      include: (voice: Voice) => NARRATORS[voice].language === "en-gb",
+    },
+    {
+      language: "en-us",
+      heading: strings.menu.american,
+      include: (voice: Voice) => NARRATORS[voice].language === "en-us",
+    },
+  ] as const;
+
+/** The groups of the voices of a narration language other than English (#1459): the dialog lists
+ * the voices that speak the language of the video, by data, not by a branch on its tag. */
+const GROUPS_BY_LANGUAGE: Readonly<
+  Record<
+    string,
+    (strings: UiStrings) => readonly { language: string; heading: string; include: (voice: Voice) => boolean }[]
+  >
+> = {
+  "pt-BR": (strings) => [
+    {
+      language: "pt-BR",
+      heading: strings.menu.brazilian,
+      // The pt-BR group also holds aula-voice, which speaks every language (#1429).
+      include: (voice: Voice) => voice === "aula/aula" || NARRATORS[voice].language === "pt-br",
+    },
+  ],
+};
 
 /** One row of the dialog of the voices: "" is "Use recommended". */
 function VoiceRow({
@@ -522,7 +597,15 @@ function useDialog(ref: { current: HTMLDialogElement | null | undefined }, open:
  * #1438) and its description. The row of the
  * setting is the current one. A pick closes the dialog (the state); "Close", a click on the
  * backdrop or Escape closes it. */
-function VoicesDialog({ state, send }: { state: UiState; send: (event: UiEvent) => void }) {
+function VoicesDialog({
+  state,
+  send,
+  strings,
+}: {
+  state: UiState;
+  send: (event: UiEvent) => void;
+  strings: UiStrings;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useDialog(ref, state.dialog, () => {
     send({ type: "dialog closed" });
@@ -532,14 +615,9 @@ function VoicesDialog({ state, send }: { state: UiState; send: (event: UiEvent) 
   const sections: ReactNode[] = [];
   // A pt-BR video shows the voices of pt-BR (#1429, #1438): `aula/aula`, the aula-voice of the
   // language, and the Phonon 40M pt voices.
-  const groups =
-    state.language === "pt-BR" ? [{ language: "pt-BR", heading: "Brazilian Portuguese" } as const] : GROUPS;
+  const groups = GROUPS_BY_LANGUAGE[state.language]?.(strings) ?? GROUPS(strings);
   for (const [index, group] of groups.entries()) {
-    const shown = allVoices.filter((voice) =>
-      group.language === "pt-BR"
-        ? voice === "aula/aula" || NARRATORS[voice].language === "pt-br"
-        : NARRATORS[voice].language === group.language,
-    );
+    const shown = allVoices.filter(group.include);
     if (shown.length === 0) continue;
     // Female voices first, as the demo of Phonon lists them.
     const sorted = [
@@ -555,7 +633,10 @@ function VoicesDialog({ state, send }: { state: UiState; send: (event: UiEvent) 
             <VoiceRow
               key={voice}
               picked={voice}
-              label={nonCommercial(voice) ? `${name} (${gender}, non-commercial)` : `${name} (${gender})`}
+              label={fill(nonCommercial(voice) ? strings.menu.voiceLabelNonCommercial : strings.menu.voiceLabel, {
+                name,
+                gender: gender === "female" ? strings.menu.female : strings.menu.male,
+              })}
               description={description}
               current={voice === current}
               onPick={(picked) => {
@@ -570,11 +651,11 @@ function VoicesDialog({ state, send }: { state: UiState; send: (event: UiEvent) 
   return (
     <dialog ref={ref} className="voices" aria-labelledby="voices-title">
       <div className="voices-head">
-        <h2 id="voices-title">Narrator</h2>
+        <h2 id="voices-title">{strings.menu.narrator}</h2>
         <button
           type="button"
           className="voices-close"
-          aria-label="Close"
+          aria-label={strings.menu.close}
           onClick={() => {
             send({ type: "dialog closed" });
           }}
@@ -585,7 +666,7 @@ function VoicesDialog({ state, send }: { state: UiState; send: (event: UiEvent) 
       <div className="voices-list">
         <VoiceRow
           picked={null}
-          label={`Use recommended (${NARRATORS[recommended].name})`}
+          label={fill(strings.menu.useRecommended, { name: NARRATORS[recommended].name })}
           description=""
           current={current === ""}
           onPick={(picked) => {
@@ -607,12 +688,14 @@ function InfoDialog({
   commit,
   voice,
   send,
+  strings,
 }: {
   open: boolean;
   tag: string;
   commit: string;
   voice: Voice | null | undefined;
   send: (event: UiEvent) => void;
+  strings: UiStrings;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useDialog(ref, open, () => {
@@ -621,11 +704,11 @@ function InfoDialog({
   return (
     <dialog ref={ref} className="info" aria-labelledby="info-title">
       <div className="info-head">
-        <h2 id="info-title">Info</h2>
+        <h2 id="info-title">{strings.menu.info}</h2>
         <button
           type="button"
           className="info-close"
-          aria-label="Close"
+          aria-label={strings.menu.close}
           onClick={() => {
             send({ type: "info closed" });
           }}
@@ -634,9 +717,9 @@ function InfoDialog({
         </button>
       </div>
       <p className="made-with">
-        Made with aula.{" "}
+        {strings.menu.madeWith}{" "}
         <a href={AULA_URL} target="_blank" rel="noopener noreferrer">
-          How to make a video like this
+          {strings.menu.howToMake}
         </a>
       </p>
       <p className="build-tag">
@@ -652,7 +735,7 @@ function InfoDialog({
         {voice == null ? null : (
           <>
             {" · "}
-            <span className="playing-voice">{`voice ${voice}`}</span>
+            <span className="playing-voice">{fill(strings.menu.voiceTag, { voice })}</span>
           </>
         )}
       </p>
@@ -697,9 +780,16 @@ export function PlayerDialogs() {
   }, [focus, shell.player]);
   return createPortal(
     <>
-      <SettingsMenu state={state} send={send} />
-      <VoicesDialog state={state} send={send} />
-      <InfoDialog open={state.info} tag={shell.buildTag.tag} commit={shell.buildTag.commit} voice={voice} send={send} />
+      <SettingsMenu state={state} send={send} strings={shell.strings} />
+      <VoicesDialog state={state} send={send} strings={shell.strings} />
+      <InfoDialog
+        open={state.info}
+        tag={shell.buildTag.tag}
+        commit={shell.buildTag.commit}
+        voice={voice}
+        send={send}
+        strings={shell.strings}
+      />
     </>,
     shell.player,
   );

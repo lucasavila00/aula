@@ -15,6 +15,7 @@ import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../s
 import { videoSlides } from "../slides.ts";
 import { Page } from "../view.ts";
 import type { LockWindow } from "../fill-screen.ts";
+import { uiStrings } from "@beff/aula-video";
 import { SIDE_START, type Shell } from "../shell.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "./edge.ts";
 import { listen, uiDom } from "./render.ts";
@@ -200,6 +201,7 @@ const open = (fake: Fake, full: Element | null | undefined = null): Ui => {
   mountDialogs({
     main,
     player: dom.player,
+    strings: uiStrings("en"),
     buildTag: { tag: "test-tag", commit: "" },
     playingVoice: createStore<Voice | null | undefined>(null),
     playerFocus,

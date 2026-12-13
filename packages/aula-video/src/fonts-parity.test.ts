@@ -19,7 +19,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { checkChapter, checkFonts, m, type AulaVideo, renderChapter } from "@beff/aula-core";
+import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter } from "@beff/aula-core";
 import { type Host, loadTex, withProjectFonts } from "@beff/aula-core/run";
 import { fileAsset } from "@beff/aula-core/asset";
 import { estimateNarration, type Narration, narrationScript } from "@beff/aula-core/text";
@@ -33,7 +33,7 @@ const EXAMPLE = path.join(ROOT, "examples/video-fonts");
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 /** `project` with the fields of `picture` in the picture of its theme. */
-const withPicture = (project: AulaVideo, picture: Partial<AulaVideo["theme"]["picture"]>): AulaVideo => ({
+const withPicture = (project: ResolvedVideo, picture: Partial<ResolvedVideo["theme"]["picture"]>): ResolvedVideo => ({
   ...project,
   theme: { ...project.theme, picture: { ...project.theme.picture, ...picture } },
 });
@@ -47,7 +47,7 @@ const BUILT_IN = {
 };
 
 /** The scene of each chapter of `project` on `aula export`'s path. */
-function exportScenes(project: AulaVideo, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
+function exportScenes(project: ResolvedVideo, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
   return narrations.map((narration, index) => {
     const drawn = renderChapter(project, index, { host: disk, narration });
     if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
@@ -82,7 +82,11 @@ const has = (list: readonly Shape[], shape: Shape): boolean => list.some((other)
 /** The glyph shapes of each kind of text of `everyKind`, made with the fonts of `project`. A
  * text keeps the fonts that were set when it was made, so the objects are made and read in the
  * same run. */
-function kindShapes(project: AulaVideo, disk: Host, everyKind: () => Record<string, m.Mobject>): Map<string, Shape[]> {
+function kindShapes(
+  project: ResolvedVideo,
+  disk: Host,
+  everyKind: () => Record<string, m.Mobject>,
+): Map<string, Shape[]> {
   return withProjectFonts(project, disk, () => {
     const made = Object.entries(everyKind());
     return new Map(made.map(([kind, mobject]) => [kind, shapes(mobject)]));

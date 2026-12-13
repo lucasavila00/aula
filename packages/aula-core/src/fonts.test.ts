@@ -25,6 +25,7 @@ import {
 import type { Mobject } from "./engine.ts";
 import { type Host, v8Frames, withProjectFonts } from "./run.ts";
 import { estimateNarration, narrationScript, type ThemePart } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const FONTS = new URL("../../../examples/video-fonts/fonts/", import.meta.url);
 const fontFile = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FONTS)));
@@ -82,13 +83,15 @@ function project(make: () => Mobject, fonts: readonly FontFile[] = SERIF, projec
     ];
   };
   const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", timeline });
-  return AulaVideo({
-    id: "fonts",
-    music: false,
-    title: say`Fonts`,
-    theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },
-    chapters: [chapter],
-  });
+  return resolvedVideo(
+    AulaVideo({
+      id: "fonts",
+      music: false,
+      title: say`Fonts`,
+      theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },
+      chapters: [chapter],
+    }),
+  );
 }
 
 /** What `aula check` says of chapter 1 of `p`, as `severity code: message`. */

@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, embed, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import type { Asset, Host, SayTimelineItem } from "@beff/aula-core";
+import type { Asset, Host, ResolvedVideo, SayTimelineItem } from "@beff/aula-core";
 import { fileAsset } from "@beff/aula-core/asset";
 import { v8Frames } from "@beff/aula-core/run";
 import {
@@ -19,8 +19,9 @@ import {
   chapterNarration,
   narrationScript,
 } from "@beff/aula-core/text";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
-type Project = ReturnType<typeof AulaVideo>;
+type Project = ResolvedVideo;
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;
 type TimelineItem = TimelineItems[number];
 
@@ -98,7 +99,7 @@ const clip = (name: string): Asset => fileAsset(path.join(CLIPS, name));
 
 /** A project of the cases with `chapters`. */
 const project = (chapters: Project["chapters"]): Project =>
-  AulaVideo({ id: "stress", music: false, title: say`Stress`, theme, chapters });
+  resolvedVideo(AulaVideo({ id: "stress", music: false, title: say`Stress`, theme, chapters }));
 
 /** The chapters made so far: each has its own id. */
 let chapters = 0;

@@ -37,6 +37,13 @@ export const VIEWS = [
 /** The name of a view of a video. */
 export type ViewName = (typeof VIEWS)[number]["name"];
 
+/** The label of the view `view` for display, as the caller resolved it in the language of its
+ * root (#1459: the English label of `VIEWS` by default). Display only: no bundle, page or route
+ * names a view by its label, and the name and path of a view stay the English machine ids. */
+export function viewLabel(view: ViewName, label: string = viewOf(view).label): string {
+  return label;
+}
+
 /** The view `name`. */
 export function viewOf(name: ViewName): (typeof VIEWS)[number] {
   const view = VIEWS.find((one) => one.name === name);
@@ -104,10 +111,16 @@ export const markdownHref = (
 
 /** The title of the page of the view `view` of a video on the site with the title `site`: the
  * player has the title of its video (`pageTitle`; the site's title for the list, `video` null),
- * and another view the title of the video and the label of the view ("Start Here · Article"). */
-export function viewTitle(site: string, video: Pick<Video, "title"> | null | undefined, view: ViewName): string {
+ * and another view the title of the video and its label `label` (resolved by the caller in the
+ * language of its root, #1459; the English label of the view by default). */
+export function viewTitle(
+  site: string,
+  video: Pick<Video, "title"> | null | undefined,
+  view: ViewName,
+  label: string = viewOf(view).label,
+): string {
   if (view === "video" || video == null) return pageTitle(site, video);
-  return `${video.title} · ${viewOf(view).label}`;
+  return `${video.title} · ${viewLabel(view, label)}`;
 }
 
 /** The number of the chapter `index`: the number on its card, and 0 for the title card (`c0`). */
@@ -118,21 +131,37 @@ export const chapterNumber = (index: number): string => `${String(index)}.`;
 export const chapterLabel = (index: number, title: string, at: string | null | undefined): string =>
   [chapterNumber(index), at ?? "", title].filter((part) => part !== "").join(" ");
 
+/** Formats the place of a video in a list ("Video 3 of 5"), as the caller resolved it in the
+ * language of its root (#1459); the English form by default. */
+export type PlaceLabel = (place: string, total: string) => string;
+
+/** Formats the label of the next video's link ("Next: 4. Its title"), as the caller resolved it
+ * in the language of its root (#1459); the English form by default. */
+export type NextLabel = (position: string, title: string) => string;
+
 /** The title block of the video at `index` of `videos`: its title ("3. Its title"; a list of one
- * video has no number), and its sections and its place ("Video 3 of 5"). */
-export function titleOf(videos: readonly Video[], index: number): { title: string; meta: string } {
+ * video has no number), and its sections and its place (`place`, #1459). */
+export function titleOf(
+  videos: readonly Video[],
+  index: number,
+  place: PlaceLabel = (at, total) => `Video ${at} of ${total}`,
+): { title: string; meta: string } {
   const video = videos[index];
   if (video == null) return { title: "", meta: "" };
   const many = videos.length > 1;
-  const place = String(index + 1);
+  const at = String(index + 1);
   const meta = video.sections.map((section) => section.title);
-  if (many) meta.push(`Video ${place} of ${String(videos.length)}`);
-  return { title: many ? `${place}. ${video.title}` : video.title, meta: meta.join(" · ") };
+  if (many) meta.push(place(at, String(videos.length)));
+  return { title: many ? `${at}. ${video.title}` : video.title, meta: meta.join(" · ") };
 }
 
-/** The video after the one at `index` of `videos`, with the label of its link ("Next: 4. Its
- * title"), or null for the last one. */
-export function nextOf(videos: readonly Video[], index: number): { video: Video; label: string } | null | undefined {
+/** The video after the one at `index` of `videos`, with the label of its link (`label`, #1459),
+ * or null for the last one. */
+export function nextOf(
+  videos: readonly Video[],
+  index: number,
+  label: NextLabel = (position, title) => `Next: ${position}. ${title}`,
+): { video: Video; label: string } | null | undefined {
   const video = index < 0 ? undefined : videos[index + 1];
-  return video == null ? null : { video, label: `Next: ${String(index + 2)}. ${video.title}` };
+  return video == null ? null : { video, label: label(String(index + 2), video.title) };
 }

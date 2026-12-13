@@ -177,6 +177,8 @@ export default defineConfig({
         destructuredArrayIgnorePattern: "^_",
       },
     ],
+    "no-shadow": "error",
+    "import/first": "error",
     "aula/no-swallow": "error",
     "aula/no-strict-nullish-comparison": "error",
     "aula/no-incomplete-nullish-types": "error",

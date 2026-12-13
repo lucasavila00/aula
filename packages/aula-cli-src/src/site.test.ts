@@ -21,16 +21,16 @@ import {
   SITE_ASSETS,
   VOICES,
 } from "@beff/aula-narration";
-import { draftSkipMessage, type SiteBundle, type SiteBundleJson, texts } from "@beff/aula-video";
-import { loadIndex } from "@beff/aula-video/node";
+import { draftSkipMessage, type SiteBundle, type SiteBundleJson, texts, uiStrings } from "@beff/aula-video";
+import { inputsOf, loadIndex } from "@beff/aula-video/node";
 import { ASSET_EXTENSIONS } from "@beff/aula-core/asset";
-import { renderChapter, seriesVideos } from "@beff/aula-core";
+import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
-import { contentType, inside, pageHtml, site, videoHtml, within } from "./site.ts";
+import { contentType, inside, pageHtml, pageInLanguage, site, videoHtml, within } from "./site.ts";
 
 const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
 const SERIES = path.join(EXAMPLES, "series");
@@ -777,7 +777,7 @@ test(
       },
     };
     const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder);
-    for (const { video } of seriesVideos(kitLogo).videos) {
+    for (const video of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -892,4 +892,71 @@ test("inside: a file named ..x is inside its folder, and .. is outside", () => {
   expect(within("/root", "/root/sub/file.png")).toBe(path.join("sub", "file.png"));
   expect(within("/root", "/root/../secret")).toBeNull();
   expect(within("/root/sub", "/root")).toBeNull();
+});
+
+test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portuguese; English titles unchanged", () => {
+  const hosts = JSON.stringify({
+    voice: "https://voice.example/",
+    music: "https://music.example/",
+    phonon: "https://phonon.example/",
+  });
+  const html = [
+    '<html lang="en">',
+    `<head><title>Aula videos</title><script id="${HOSTS_ID}" type="application/json">${hosts}</script></head>`,
+    '<body><div id="splash"><p class="splash-status" role="status">Loading aula…</p>',
+    '<ul class="splash-stages">',
+    '<li data-stage="app" data-mode="loading"><span class="splash-label">App</span><span class="splash-detail">Loading…</span></li>',
+    '<li data-stage="engine" data-mode="waiting"><span class="splash-label">Engine</span><span class="splash-detail">Waiting</span></li>',
+    '<li data-stage="videos" data-mode="waiting"><span class="splash-label">Videos</span><span class="splash-detail">Waiting</span></li>',
+    '<li data-stage="voice" data-mode="waiting"><span class="splash-label">Voice</span><span class="splash-detail">Waiting</span></li>',
+    "</ul>",
+    '<noscript><p class="splash-status">aula needs JavaScript to run.</p></noscript></div>',
+    '<script>var t="The app did not load. Reload the page.";var e="This page is not cross-origin isolated, so the voices cannot run.";</script>',
+    "</body></html>",
+  ].join("");
+  const page = pageInLanguage(html, "pt-BR");
+  expect(page).toContain('<html lang="pt-BR"');
+  expect(hostsOf(page)).toEqual({
+    voice: "https://voice.example/",
+    music: "https://music.example/",
+    phonon: "https://phonon.example/",
+    language: "pt-BR",
+  });
+  expect(page).toContain("Carregando o aula…");
+  expect(page).toContain(">Aplicativo<");
+  expect(page).toContain(">Mecanismo<");
+  expect(page).toContain(">Vídeos<");
+  expect(page).toContain(">Voz<");
+  expect(page).toContain(">Carregando…<");
+  expect(page).toContain(">Aguardando<");
+  expect(page).toContain("o aula precisa de JavaScript para funcionar.");
+  expect(page).toContain("O aplicativo não carregou. Recarregue a página.");
+  expect(page).not.toContain("Loading aula…");
+  expect(page).not.toContain("The app did not load.");
+  expect(page).toContain("Esta página não está isolada entre origens, então as vozes não podem funcionar.");
+  expect(page).not.toContain("cross-origin isolated, so the voices");
+  // A language with no catalog yet (#1418's "es-419"): declared as it is, with the English
+  // splash and text by fallback — never a crash or a blank (#1459).
+  const spanish = pageInLanguage(html, "es-419");
+  expect(spanish).toContain('<html lang="es-419"');
+  expect(hostsOf(spanish)).toEqual({
+    voice: "https://voice.example/",
+    music: "https://music.example/",
+    phonon: "https://phonon.example/",
+    language: "es-419",
+  });
+  expect(spanish).toContain("Loading aula…");
+  expect(spanish).toContain(">App<");
+  // The served title of another view, in the language of its root (#1459).
+  const titled = videoHtml(
+    html,
+    "Site",
+    { title: "Start Here", description: null },
+    null,
+    "article",
+    (view) => uiStrings("pt-BR").views[view],
+  );
+  expect(titled).toContain("<title>Start Here · Artigo</title>");
+  const english = videoHtml(html, "Site", { title: "Start Here", description: null }, null, "article");
+  expect(english).toContain("<title>Start Here · Article</title>");
 });

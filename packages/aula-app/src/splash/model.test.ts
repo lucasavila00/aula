@@ -1,6 +1,8 @@
 import { MAX_CLIP_BYTES, megabytes as coreMegabytes, probeMedia } from "@beff/aula-core/run";
 import { expect, test } from "vitest";
 
+import { uiStrings } from "@beff/aula-video";
+
 import {
   megabytes,
   progress,
@@ -12,6 +14,8 @@ import {
   withVoice,
   type SplashState,
 } from "./model.ts";
+
+const PORTUGUESE = uiStrings("pt-BR");
 
 const started: SplashState = { ...START, app: true };
 
@@ -88,7 +92,7 @@ test("the status line follows the load, and the bar fills as it goes", () => {
     withVoice(withVideos(withEngine(started, "done"), 3), "download", 10, 20),
     withVoice(withVideos(withEngine(started, "done"), 3), "done"),
   ];
-  expect(states.map(status)).toEqual([
+  expect(states.map((state) => status(state))).toEqual([
     "Loading aula…",
     "Loading the engine…",
     "Loading the videos…",
@@ -100,4 +104,21 @@ test("the status line follows the load, and the bar fills as it goes", () => {
   expect(fills).toEqual([...fills].toSorted((a, b) => a - b));
   expect(fills.at(-1)).toBeCloseTo(1, 5);
   expect(fills.every((fill) => fill >= 0 && fill <= 1)).toBe(true);
+});
+
+test("in Portuguese (#1459), the rows and the status line say the same loads in Portuguese", () => {
+  expect(rows(START, PORTUGUESE).map((row) => [row.name, row.mode, row.detail])).toEqual([
+    ["app", "loading", "Carregando…"],
+    ["engine", "waiting", "Aguardando"],
+    ["videos", "waiting", "Aguardando"],
+    ["voice", "waiting", "Aguardando"],
+  ]);
+  expect(rows(START, PORTUGUESE).map((row) => row.label)).toEqual(["Aplicativo", "Mecanismo", "Vídeos", "Voz"]);
+  expect(status(START, PORTUGUESE)).toBe("Carregando o aula…");
+  expect(status(started, PORTUGUESE)).toBe("Carregando o mecanismo…");
+  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), PORTUGUESE)[3]?.detail).toBe(
+    "Baixando… 5.1 de 31.7 MB",
+  );
+  expect(rows(withVideos(started, 3), PORTUGUESE)[2]?.detail).toBe("3 vídeos");
+  expect(rows(withVideos(started, 1), PORTUGUESE)[2]?.detail).toBe("1 vídeo");
 });

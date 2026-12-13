@@ -22,12 +22,11 @@ import {
   noticeBand,
   noticeText,
   renderChapter,
-  seriesVideos,
-  type AulaVideo,
+  recommendedVoice,
+  resolveVideos,
+  type ResolvedVideo,
   nonCommercial,
-  type Voice,
   VOICE_NOTICE,
-  withVoiceNotice,
 } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
@@ -78,10 +77,9 @@ import {
   warningsAsErrors,
   seriesChecks,
   projectNarrator,
-  runVoice,
   wrongArgument,
 } from "@beff/aula-video";
-import { diskPath } from "@beff/aula-video/node";
+import { diskPath, inputsOf } from "@beff/aula-video/node";
 import type {
   ClockCapability,
   CueGroupCapability,
@@ -145,7 +143,7 @@ interface Drawn {
 async function drawChapter(
   capabilities: Capabilities<FsCapability>,
   root: string,
-  project: AulaVideo,
+  project: ResolvedVideo,
   index: number,
   narration: Narration,
   scene: string,
@@ -200,7 +198,7 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: 
 async function printChecked(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
-  project: AulaVideo,
+  project: ResolvedVideo,
   checked: Checked,
 ): Promise<void> {
   await printDiagnostics(capabilities, root, checked.findings);
@@ -224,7 +222,7 @@ function printCounts(
 function modelOf(
   capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
   root: string,
-  project: AulaVideo,
+  project: ResolvedVideo,
   given: readonly string[],
 ): Promise<VideoTimeline> {
   return videoTimeline(capabilities.narrator, project, host(capabilities, root), given, capabilities.clock.pause);
@@ -242,12 +240,12 @@ function modelOf(
 export async function check(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
-  project: AulaVideo,
+  project: ResolvedVideo,
   only: readonly string[],
   json = false,
 ): Promise<boolean> {
   const built = await modelOf(capabilities, root, project, only);
-  const model = project.warningsAreErrors === true ? warningsAsErrors(built) : built;
+  const model = project.warningsAreErrors ? warningsAsErrors(built) : built;
   const findings = findingsOf(model);
   const notes = notesOf(model);
   if (json) {
@@ -295,7 +293,7 @@ interface CheckSlot {
 async function checkCaptured(
   capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
   cwd: string,
-  project: AulaVideo,
+  project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
 ): Promise<CheckSlot> {
@@ -332,7 +330,7 @@ async function failedCheck(
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
  * false when any fail. Chapters need one video: the folder gives one, or `videoId` (`--video <id>`)
  * picks one of its series, as `oneVideo` picks it for `timeline`, `preview` and `export`; the
- * picked video is the one `seriesVideos` resolved from the series module, so the `base` and
+ * picked video is the one `resolveVideos` derived from the series module, so the theme parts and
  * `warningsAreErrors` of the series apply to it. With no `videoId`, a series is checked every video
  * with no chapters. A series of more than one video prints progress
  * and a short summary on stderr. All the videos run `check` in this process at the same time, and
@@ -352,7 +350,11 @@ export async function checkRoot(
   videoId?: string | null | undefined,
 ): Promise<boolean> {
   const root = await loadIndex(capabilities, cwd, folder, only);
-  const resolved = seriesVideos(root).videos.map(({ video }) => ({ label: video.id, video }));
+  // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
+  const resolved = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) => ({
+    label: video.id,
+    video,
+  }));
   // With `--video <id>`, only that video is checked, picked as the commands of one video pick
   // theirs (`oneVideo`): an unknown id lists the ids, a draft needs `--include-drafts`.
   const loaded =
@@ -366,7 +368,7 @@ export async function checkRoot(
               {
                 command: "check",
                 folder: path.relative(cwd, folder) || ".",
-                series: isAulaSeries(root),
+                series: isAulaSeries(root.entry),
                 video: videoId,
                 includeDrafts,
               },
@@ -407,7 +409,7 @@ export async function checkRoot(
     }
   };
 
-  const checkOne = async (project: AulaVideo): Promise<CheckSlot> => {
+  const checkOne = async (project: ResolvedVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = checkCaptured(Capabilities.extend(capabilities, narrator), cwd, project, only, json);
     // One video: its error goes up as it is.
@@ -439,7 +441,7 @@ export async function checkRoot(
     projects.map((each) => each.video),
     host(capabilities, cwd),
   );
-  const series = projects.some((each) => each.video.warningsAreErrors === true) ? asErrors(built) : built;
+  const series = projects.some((each) => each.video.warningsAreErrors) ? asErrors(built) : built;
   if (series.length > 0) await printDiagnostics(capabilities, cwd, series);
   if (series.some((d) => d.severity === "error")) ok = false;
   if (progress) {
@@ -458,7 +460,7 @@ export async function checkRoot(
 export async function timeline(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
-  project: AulaVideo,
+  project: ResolvedVideo,
   given: readonly string[],
   json = false,
 ): Promise<boolean> {
@@ -478,7 +480,7 @@ export async function timeline(
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,
-  project: AulaVideo,
+  project: ResolvedVideo,
   folder: string,
   given: readonly string[],
   noGuides = false,
@@ -560,24 +562,19 @@ export async function preview(
  * `format` (by default `VIDEO`: 1280×720 at 60 fps), puts the waits of the narration into its
  * audio, and writes `file`: one H.264 and AAC MP4 file with the captions as a `mov_text`
  * subtitle track in the language of the video (`project.language`). With `srt`, it also writes the same
- * captions to that path as an SRT file. It keeps no narration. `notice` (`--notice`) is the
- * text of the notice of this file, in place of the notice of the theme. The file has the
+ * captions to that path as an SRT file. It keeps no narration. The voice is the narrator of the
+ * resolved theme, the run's `--voice` when given, and the notice is the resolved notice (with
+ * `--notice`, and the voice notice first for a non-commercial voice, #1461). The file has the
  * notice in its `comment` and `copyright` tags. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
   root: string,
-  declared: AulaVideo,
+  project: ResolvedVideo,
   file: string,
   srt?: string | null | undefined,
-  given?: Voice | null | undefined,
-  notice?: string | null | undefined,
   format: VideoFormat = VIDEO,
 ): Promise<boolean> {
-  const noticed =
-    notice == null ? declared : { ...declared, theme: m.mergeTheme(declared.theme, { picture: { notice } }) };
-  const voice = runVoice(noticed, given);
-  // A non-commercial voice (#1438) adds its notice to the export, whatever `--notice` gives.
-  const project = { ...noticed, theme: withVoiceNotice(noticed.theme, voice) };
+  const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
   const language = iso639Code(project.language);
@@ -681,7 +678,7 @@ export async function exportVideo(
  * bed of `project`, mixed by the engine, and the chapters joined. */
 async function videoAudio(
   capabilities: Capabilities<LogCapability | MusicCapability>,
-  project: AulaVideo,
+  project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
   drawn: readonly Drawn[],
 ): Promise<{ samples: Float32Array<ArrayBuffer>; sampleRate: number }> {

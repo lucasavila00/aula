@@ -17,12 +17,14 @@ import {
   type Rule,
 } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
+import type { ResolvedVideo } from "./video.ts";
 
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
 /** A video of one chapter: one paragraph, one say and one move that fades a label in, with the
  * rules `ruleSet`. */
-function video(ruleSet: readonly Rule[]): AulaVideo {
+function video(ruleSet: readonly Rule[]): ResolvedVideo {
   const chapter = AulaChapter({
     id: "rules",
     heading: say`Rules`,
@@ -36,7 +38,9 @@ function video(ruleSet: readonly Rule[]): AulaVideo {
       }),
     ],
   });
-  return AulaVideo({ id: "rules", music: false, title: say`Rules`, theme: { ruleSet }, chapters: [chapter] });
+  return resolvedVideo(
+    AulaVideo({ id: "rules", music: false, title: say`Rules`, theme: { ruleSet }, chapters: [chapter] }),
+  );
 }
 
 /** A rule that reports each hook that aula calls, at the default place. */

@@ -12,9 +12,6 @@ import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS, assetUrl, HOSTS_ID, MUSIC_LIBRARY, SITE_ASSETS, VOICES } from "@beff/aula-narration";
 import { assetCache } from "@beff/aula-narration/node";
 import { appPages, type SiteBundleJson, VIEWS } from "@beff/aula-video";
-
-/** The path of the hosted files on the server. */
-const LOCAL_ASSETS = `/${SITE_ASSETS}`;
 import type {
   ClockCapability,
   FsCapability,
@@ -29,6 +26,9 @@ import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../aula-voice.ts";
 import { site } from "../site.ts";
 import { openHost, serve, sitePath } from "./server.ts";
+
+/** The path of the hosted files on the server. */
+const LOCAL_ASSETS = `/${SITE_ASSETS}`;
 
 /** The name of the site bundle served at `url`: `bundle-<id>.json`, `<id>` the folder of the
  * entry chunk the list page names (#1314). */

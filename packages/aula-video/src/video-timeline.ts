@@ -6,7 +6,7 @@
 // predicted clock (`predictedClock`, #1362, #1384): aula-voice's duration predictor alone, whatever
 // the voice of the run. No sound is made and no other voice runs.
 
-import { DEFAULT_VOICE, renderChapter, type AulaChapter, type AulaVideo, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, renderChapter, type AulaChapter, type ResolvedVideo, type Voice } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import {
   timeline as engineTimeline,
@@ -109,7 +109,7 @@ interface Clock {
 }
 
 /** The chapters of `only` (all when null) that have a clock: not the title card. */
-function timedChapters(project: AulaVideo, only: readonly number[] | null | undefined): number[] {
+function timedChapters(project: ResolvedVideo, only: readonly number[] | null | undefined): number[] {
   return (only ?? chapterNames(project).map((_, i) => i)).filter((i) => i > 0);
 }
 
@@ -119,7 +119,7 @@ function timedChapters(project: AulaVideo, only: readonly number[] | null | unde
  * it, and the narrator of the theme is not read. Null when no chapter has a clock. */
 async function predictedClock(
   narrators: Narrators,
-  project: AulaVideo,
+  project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
@@ -132,7 +132,7 @@ async function predictedClock(
 
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
 function clockRuns(
-  project: AulaVideo,
+  project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
@@ -227,7 +227,7 @@ function paragraphItems(items: readonly ChapterItem[], cue: number): ChapterItem
  * go to the narrator during the order pass, which calls `pause` before each chapter. */
 export async function videoTimeline(
   narrators: Narrators,
-  project: AulaVideo,
+  project: ResolvedVideo,
   host: Host,
   given: readonly string[],
   pause: Pause,
@@ -242,11 +242,11 @@ export async function videoTimeline(
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
-  // A pt-BR cue has no notes (#1429, #1416 decision 5): eSpeak NG reads every word by its
-  // rules (no dictionary to miss), the ambiguous list is English, and only the aula-voice of
-  // the language speaks it (no second provider to miss a reading).
+  // A pt-BR or an es-419 cue has no notes (#1429, #1418, #1416 decision 5): eSpeak NG reads every
+  // word by its rules (no dictionary to miss), the ambiguous list is English, and only the
+  // aula-voice of the language speaks it (no second provider to miss a reading).
   const notes =
-    project.language === "pt-BR"
+    project.language === "pt-BR" || project.language === "es-419"
       ? []
       : [...wordNotes(cues, only, timed?.unclear ?? null), ...providerNotes(cues, only)];
   const video: VideoTimeline = {

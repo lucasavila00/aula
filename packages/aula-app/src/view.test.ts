@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 
-import { placeLabel, placeState, seekText } from "./view.ts";
+import { uiStrings } from "@beff/aula-video";
 
+import { placeLabel, placeState, seekText, waitText } from "./view.ts";
+
+const PORTUGUESE = uiStrings("pt-BR");
 describe("the seek bar in words (#1025)", () => {
   const moment = {
     ready: [
@@ -34,5 +37,35 @@ describe("the seek bar in words (#1025)", () => {
   test("the slider text says how far ready sound goes from the position", () => {
     expect(seekText(80, 365, 130)).toBe("1:20 of 6:05, ready to 2:10");
     expect(seekText(80, 365, 80)).toBe("1:20 of 6:05, not ready");
+  });
+});
+
+describe("the waits and the seek bar in Portuguese (#1459)", () => {
+  const moment = {
+    ready: [
+      { start: 0, end: 6 },
+      { start: 12, end: 16 },
+    ],
+    making: { start: 6, end: 8, wait: { kind: "speak", chapter: 1, done: 1, total: 3 } as const },
+  };
+
+  test("the loading indicator says the step in Portuguese", () => {
+    expect(waitText({ kind: "build" }, PORTUGUESE)).toBe("Montando o vídeo…");
+    expect(waitText({ kind: "voice", voice: "phonon/maeve", received: 1, total: 4 }, PORTUGUESE)).toBe(
+      "Carregando a voz Maeve… 25%",
+    );
+    expect(waitText({ kind: "draw", chapter: 0 }, PORTUGUESE)).toBe("Desenhando a capa do título…");
+    expect(waitText({ kind: "draw", chapter: 2 }, PORTUGUESE)).toBe("Desenhando o capítulo 2…");
+    // English is the default, exactly as before.
+    expect(waitText({ kind: "build" })).toBe("Building the video…");
+  });
+
+  test("the tooltip and the slider text are in Portuguese", () => {
+    expect(placeState(moment, 1, PORTUGUESE)).toBe("Pronto");
+    expect(placeState(moment, 7, PORTUGUESE)).toBe("Preparando a fala do capítulo 1… 1/3 falas");
+    expect(placeState(moment, 9, PORTUGUESE)).toBe("Ainda não pronto");
+    expect(placeLabel(moment, [{ title: "O pacote", start: 10 }], 13, PORTUGUESE)).toBe("0:13 · O pacote · Pronto");
+    expect(seekText(80, 365, 130, PORTUGUESE)).toBe("1:20 de 6:05, pronto até 2:10");
+    expect(seekText(80, 365, 80, PORTUGUESE)).toBe("1:20 de 6:05, não pronto");
   });
 });

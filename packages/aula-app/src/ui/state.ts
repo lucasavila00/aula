@@ -3,11 +3,12 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import { DEFAULT_LANGUAGE, type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
+import { type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
 
 import type { CaptionColors, CaptionSize, KeptCaptions } from "../parsers.ts";
+import { fill, uiStrings } from "@beff/aula-video";
 import {
   type Choice,
   type Choices,
@@ -58,7 +59,7 @@ const TOAST_MS = 8000;
 export const JUMP = 10;
 
 /** The toast of a full screen whose orientation lock did not occur, and how long it shows. */
-export const TURN_TEXT = "Turn the device to fill the screen.";
+export const TURN_TEXT = uiStrings("en").toast.turnDevice;
 export const TURN_MS = 4000;
 
 /** The shortcut keys of the player, as `KeyboardEvent.key` in lower case. */
@@ -489,7 +490,7 @@ export function start(): UiState {
       mode: VIDEO,
     },
     videoValues: videoValues(null, SETTINGS.mode.default),
-    language: DEFAULT_LANGUAGE,
+    language: "en",
     muted: false,
     volume: 1,
     dialog: false,
@@ -963,7 +964,7 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
         playlist: event.many && state.playlist,
       });
     case "lock failed":
-      return toast(state, TURN_TEXT, TURN_MS);
+      return toast(state, uiStrings(state.language).toast.turnDevice, TURN_MS);
     default:
       return event satisfies never;
   }
@@ -1059,7 +1060,13 @@ function failed(state: UiState, id: number, message: string): Step {
     effects: [
       { kind: "cancel load" },
       { kind: "expect", voice: null },
-      { kind: "crash", message: `The voice ${NARRATORS[state.picking.voice].name} did not load: ${message}` },
+      {
+        kind: "crash",
+        message: fill(uiStrings(state.language).toast.voiceDidNotLoad, {
+          name: NARRATORS[state.picking.voice].name,
+          message,
+        }),
+      },
     ],
   };
 }

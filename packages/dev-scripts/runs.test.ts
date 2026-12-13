@@ -8,6 +8,7 @@ import type { SayTimelineItem } from "@beff/aula-core";
 import { engineMemoryBytes } from "@beff/aula-core/run";
 
 import { caseNamed, draw, host } from "./stress-cases.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, () => {
   const c = caseNamed("many-chapters");
@@ -40,12 +41,14 @@ test("an object of a run that ended is an error", () => {
         return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
-  const project = AulaVideo({
-    id: "runs",
-    music: false,
-    title: say`Runs`,
-    chapters: [chapter("first", say`First`), chapter("second", say`Second`)],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "runs",
+      music: false,
+      title: say`Runs`,
+      chapters: [chapter("first", say`First`), chapter("second", say`Second`)],
+    }),
+  );
   expect(readChapter(project, 1, { host }).ok).toBe(true);
   const second = readChapter(project, 2, { host });
   expect(second.ok).toBe(false);
@@ -73,12 +76,14 @@ test("a run that an error stops also frees its objects", () => {
         return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
-  const project = AulaVideo({
-    id: "runs",
-    music: false,
-    title: say`Runs`,
-    chapters: [chapter("first", say`First`, true), chapter("second", say`Second`, false)],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "runs",
+      music: false,
+      title: say`Runs`,
+      chapters: [chapter("first", say`First`, true), chapter("second", say`Second`, false)],
+    }),
+  );
   const first = readChapter(project, 1, { host });
   expect(first.ok).toBe(false);
   expect(first.diagnostics.map((d) => d.message)).toEqual(["the rows stopped"]);

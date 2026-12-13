@@ -17,6 +17,7 @@ import { chapterIndexes } from "./check.ts";
 import { error, type Diagnostic } from "./diagnostics.ts";
 import { countLine, findingsOf, formatDuration, formatTimeline, notesOf, warningsAsErrors } from "./timeline-text.ts";
 import { itemAt, type ChapterTimeline, timelineItem, type VideoTimeline } from "./video-timeline.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -266,12 +267,14 @@ test("formatDuration uses seconds under a minute and min s above", () => {
 });
 
 test("title is not a chapter argument", () => {
-  const video = AulaVideo({
-    id: "t",
-    music: false,
-    title: say`T`,
-    chapters: [AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] })],
-  });
+  const video = resolvedVideo(
+    AulaVideo({
+      id: "t",
+      music: false,
+      title: say`T`,
+      chapters: [AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] })],
+    }),
+  );
   expect(() => chapterIndexes(video, ["title"])).toThrow(
     "title is not a chapter: give a chapter id such as double-the-side",
   );

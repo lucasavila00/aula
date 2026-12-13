@@ -274,10 +274,10 @@ const MIX_STEP = 4;
 /** The music bed of a build: the project has no music, its stems are still loading, or the
  * bed is loaded. (One absent value cannot say all three: no music mixes at once, a loading
  * bed waits, and the state shows the stems only while they load.) */
-type MusicBed = { _tag: "none" } | { _tag: "loading" } | { _tag: "ready"; bed: LoadedBed };
+type BedState = { _tag: "none" } | { _tag: "loading" } | { _tag: "ready"; bed: LoadedBed };
 
 /** True when `a` and `b` are the same music bed state (the same loaded bed, when ready). */
-function sameBed(a: MusicBed, b: MusicBed): boolean {
+function sameBed(a: BedState, b: BedState): boolean {
   return a._tag === b._tag && (a._tag !== "ready" || b._tag !== "ready" || a.bed === b.bed);
 }
 
@@ -375,7 +375,7 @@ class Build {
   }
 
   /** The bed of the project's music: none with no music, loading while its stems load. */
-  musicBed(): MusicBed {
+  musicBed(): BedState {
     const music = this.music();
     if (music === false) return { _tag: "none" };
     const bed = this.bed;
@@ -1013,7 +1013,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const [project, script] = result.right;
     build.project = project;
     build.theme = playerTheme(project);
-    const voice = capabilities.voice.effective(project.narrator, project.language);
+    const { voice } = project;
     const tuned = JSON.stringify(tuning);
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
     // waits for the new one. The old drawings keep their picture until the chapters are drawn

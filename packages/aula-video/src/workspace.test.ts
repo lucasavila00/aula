@@ -14,6 +14,7 @@ import {
   workspaceHost,
   type WorkspaceFiles,
 } from "./workspace.ts";
+import { recommendedVoice } from "@beff/aula-core";
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
@@ -39,6 +40,7 @@ describe("loadVideos", () => {
         { load: unreached },
         { build: unreached },
         {},
+        recommendedVoice,
       ),
     ).rejects.toThrow("no index.ts in course: export default AulaVideo(...) or AulaSeries(...)");
   });
@@ -52,6 +54,7 @@ describe("loadVideos", () => {
       { load: unreached },
       { build: unanswered },
       {},
+      recommendedVoice,
       () => {
         loaded.resolve();
       },
@@ -94,6 +97,7 @@ describe("loadBuiltVideos", () => {
         },
       },
       { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      recommendedVoice,
       () => {
         engineCalled = true;
       },
@@ -127,6 +131,7 @@ describe("loadBuiltVideos", () => {
           }),
       },
       PROVIDED_IMPORTS,
+      recommendedVoice,
     );
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
@@ -144,6 +149,7 @@ describe("loadBuiltVideos", () => {
       workspaceHost(() => []),
       { load: () => Promise.resolve({ url: "blob:test", exports: { default: [] } }) },
       PROVIDED_IMPORTS,
+      recommendedVoice,
     );
     expect(loaded).toMatchObject({
       _tag: "Left",
@@ -198,10 +204,10 @@ describe("declaredModulesOf", () => {
       "(file) expected string, received: undefined",
     );
     expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
-      '(language) expected one of "en", "pt-BR", received: undefined',
+      '(language) expected one of "en", "es-419", "pt-BR"..., received: undefined',
     );
     expect(() => declaredModulesOf({ __aulaJson: { ...record, language: "en-GB" } })).toThrow(
-      '(language) expected one of "en", "pt-BR", received: "en-GB"',
+      '(language) expected one of "en", "es-419", "pt-BR"..., received: "en-GB"',
     );
     expect(() => declaredModulesOf({ __aulaJson: "aula.json" })).toThrow(
       'the bundle\'s __aulaJson does not have its format: expected object, received: "aula.json"',
@@ -229,6 +235,7 @@ describe("declaredModulesOf", () => {
             }),
         },
         PROVIDED_IMPORTS,
+        recommendedVoice,
       ),
     ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
   });
@@ -241,6 +248,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   sections: [],
   music: false,
   narrator: "aula/aula",
+  voice: "aula/aula",
   language: "en",
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },

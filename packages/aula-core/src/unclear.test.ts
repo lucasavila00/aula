@@ -7,6 +7,7 @@ import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show
 import type { Lexicon, TimelineItem } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript, phonemize, unclearWords, words, type ThemePart } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -27,13 +28,15 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
  * heading and the first paragraph. */
 const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title = say`Words`, heading = say`Words`) => {
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", timeline });
-  const project = AulaVideo({
-    id: "video",
-    music: false,
-    title,
-    theme: m.mergeTheme(theme, { narration: { lexicon } }),
-    chapters: [chapter],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "video",
+      music: false,
+      title,
+      theme: m.mergeTheme(theme, { narration: { lexicon } }),
+      chapters: [chapter],
+    }),
+  );
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const script = narrationScript(project, read.value == null ? [] : [read.value]);

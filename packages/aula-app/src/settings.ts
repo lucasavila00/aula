@@ -11,7 +11,7 @@
 
 import { isVoice, type Mode, type NarrationLanguage, type Theme, type Voice } from "@beff/aula-core";
 import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
-import type { Pauses } from "@beff/aula-video";
+import { uiStrings, type Pauses } from "@beff/aula-video";
 
 import { type CaptionColors, type CaptionSize, type KeptCaptions, Parsers } from "./parsers.ts";
 
@@ -236,57 +236,62 @@ interface MenuRow {
   note?: string | null | undefined;
 }
 
+/** The English text of the app (ui-catalog of @beff/aula-video, #1459): the labels and notes of
+ * the menu tables below are its entries, so no UI literal lives here; each panel shows the entry
+ * of its own language (pages/settings.tsx). */
+const EN = uiStrings("en");
+
 /** The rows of the settings menu, in the order of each panel: the main panel has the rows that a
  * viewer uses, and the Advanced panel has the others (#1245). A row with a setting shows the
  * value of the setting, and opens its submenu (or, for the narrator, its dialog). */
 export const MENU_ROWS = {
   captions: {
-    label: "Captions",
+    label: EN.menu.rows.captions,
     panel: "main",
     setting: "captions",
-    note: "Show or hide the captions on the video, and set their size. The C key also shows or hides them.",
+    note: EN.menu.notes.captions,
   },
-  narrator: { label: "Narrator", panel: "main", setting: "narrator" },
+  narrator: { label: EN.menu.rows.narrator, panel: "main", setting: "narrator" },
   speed: {
-    label: "Speed",
+    label: EN.menu.rows.speed,
     panel: "main",
     setting: "speed",
-    note: "How fast the video plays. The voice keeps its pitch.",
+    note: EN.menu.notes.speed,
   },
   advanced: {
-    label: "Advanced",
+    label: EN.menu.rows.advanced,
     panel: "main",
-    note: "Settings that most viewers do not change: the look of the captions, the pauses, the music and the light or dark page.",
+    note: EN.menu.notes.advanced,
   },
   words: {
-    label: "Highlight spoken word",
+    label: EN.menu.rows.words,
     panel: "advanced",
     setting: "captionWords",
-    note: "Marks each word in the captions on the video while the narrator says it. The transcript always marks it.",
+    note: EN.menu.notes.words,
   },
   colors: {
-    label: "Caption colours",
+    label: EN.menu.rows.colors,
     panel: "advanced",
     setting: "captionColors",
-    note: "The colour of the caption text and the box behind it.",
+    note: EN.menu.notes.colors,
   },
   pauses: {
-    label: "Pauses",
+    label: EN.menu.rows.pauses,
     panel: "advanced",
     setting: "pauses",
-    note: "The silence between paragraphs and between sentences of the narration, in seconds. A change makes the video again.",
+    note: EN.menu.notes.pauses,
   },
   mix: {
-    label: "Music",
+    label: EN.menu.rows.mix,
     panel: "advanced",
     setting: "mix",
-    note: 'The level of the background music, and how much it goes down ("ducks") while the narrator speaks or a title card shows. A change makes the video again.',
+    note: EN.menu.notes.mix,
   },
   mode: {
-    label: "Appearance",
+    label: EN.menu.rows.mode,
     panel: "advanced",
     setting: "mode",
-    note: "A light or a dark page.",
+    note: EN.menu.notes.mode,
   },
 } as const satisfies Record<string, MenuRow>;
 
@@ -298,18 +303,18 @@ export type MenuRowId = keyof typeof MENU_ROWS;
 export const MENU_OPTIONS = {
   captions: [
     {
-      label: "Show",
+      label: EN.menu.groups.show,
       options: [
-        { id: "show:off", value: false, label: "Off" },
-        { id: "show:on", value: true, label: "On" },
+        { id: "show:off", value: false, label: EN.menu.options["show:off"] },
+        { id: "show:on", value: true, label: EN.menu.options["show:on"] },
       ],
     },
     {
-      label: "Size",
+      label: EN.menu.groups.size,
       options: [
-        { id: "size:small", value: "small", label: "Small" },
-        { id: "size:medium", value: "medium", label: "Medium" },
-        { id: "size:large", value: "large", label: "Large" },
+        { id: "size:small", value: "small", label: EN.menu.options["size:small"] },
+        { id: "size:medium", value: "medium", label: EN.menu.options["size:medium"] },
+        { id: "size:large", value: "large", label: EN.menu.options["size:large"] },
       ],
     },
   ],
@@ -317,8 +322,8 @@ export const MENU_OPTIONS = {
     {
       label: MENU_ROWS.colors.label,
       options: [
-        { id: "colors:white-on-dark", value: "white-on-dark", label: "White on dark" },
-        { id: "colors:yellow-on-dark", value: "yellow-on-dark", label: "Yellow on dark" },
+        { id: "colors:white-on-dark", value: "white-on-dark", label: EN.menu.options["colors:white-on-dark"] },
+        { id: "colors:yellow-on-dark", value: "yellow-on-dark", label: EN.menu.options["colors:yellow-on-dark"] },
       ],
     },
   ],
@@ -326,8 +331,8 @@ export const MENU_OPTIONS = {
     {
       label: MENU_ROWS.words.label,
       options: [
-        { id: "words:off", value: false, label: "Off" },
-        { id: "words:on", value: true, label: "On" },
+        { id: "words:off", value: false, label: EN.menu.options["words:off"] },
+        { id: "words:on", value: true, label: EN.menu.options["words:on"] },
       ],
     },
   ],
@@ -336,8 +341,8 @@ export const MENU_OPTIONS = {
     {
       label: MENU_ROWS.mode.label,
       options: [
-        { id: "mode:light", value: "light", label: "Light" },
-        { id: "mode:dark", value: "dark", label: "Dark" },
+        { id: "mode:light", value: "light", label: EN.menu.options["mode:light"] },
+        { id: "mode:dark", value: "dark", label: EN.menu.options["mode:dark"] },
       ],
     },
   ],

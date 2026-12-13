@@ -20,14 +20,14 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript } from "@beff/aula-core/text";
-import { seriesVideos } from "@beff/aula-core";
+import { recommendedVoice, resolveVideos } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
 import { joinChapter, type Speech, timeChapter, type Timing } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
 import { texts } from "../aula-video/src/chapters.ts";
-import { host, loadIndex } from "../aula-video/src/node.ts";
+import { host, inputsOf, loadIndex } from "../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -61,7 +61,7 @@ test("the clock of each cue of examples/ is the clock of its speech", { timeout:
   const narrator = aulaVoice(capabilities, options, "en");
   // The videos of examples/index.ts, drafts too.
   const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
-  const found = seriesVideos(root).videos.map((video) => video.video);
+  const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;
   for (const project of found) {
@@ -94,7 +94,7 @@ test("the clock of each cue of examples/ is the clock of its speech", { timeout:
   const ptNarrator = aulaVoice(capabilities, options, "pt-BR");
   const ptFresh = aulaVoice(capabilities, options, "pt-BR");
   const ptRoot = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples/language-pt-br"));
-  const ptProjects = seriesVideos(ptRoot).videos.map((video) => video.video);
+  const ptProjects = resolveVideos(ptRoot.entry, inputsOf(ptRoot, recommendedVoice, undefined)).videos;
   expect(ptProjects).toHaveLength(1);
   for (const project of ptProjects) {
     expect(project.language).toBe("pt-BR");

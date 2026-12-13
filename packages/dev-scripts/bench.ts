@@ -31,6 +31,7 @@ import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
 import { loadVideo } from "../aula-cli-src/src/video.ts";
 import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
 import { assetCache } from "../aula-narration/src/node.ts";
+import { recommendedVoice } from "@beff/aula-core";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -183,7 +184,7 @@ async function sceneBuild(
   };
   log.out("\n== Scene build of the watch path");
   let start = performance.now();
-  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player);
+  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
   await loadTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);

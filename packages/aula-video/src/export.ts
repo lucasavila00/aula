@@ -1,7 +1,7 @@
 // The plan of `export`: its check gate, and the video frames of each chapter on the narration
 // with its waits. The narration, the drawing and the encoding are the caller's.
 
-import type { AulaVideo } from "@beff/aula-core";
+import type { ResolvedVideo } from "@beff/aula-core";
 import { FPS, type Host } from "@beff/aula-core/run";
 import type { EmbedKind, Narration, NarrationWait, PlayedEmbed } from "@beff/aula-core/text";
 import {
@@ -23,7 +23,7 @@ export type { Subtitle };
 
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */
-export async function exportCheck(project: AulaVideo, host: Host, pause: Pause): Promise<Checked> {
+export async function exportCheck(project: ResolvedVideo, host: Host, pause: Pause): Promise<Checked> {
   const checked = await checkProject(project, host, null, pause);
   const open = checked.texts.flatMap((t) =>
     openMoves(t).map((m) =>

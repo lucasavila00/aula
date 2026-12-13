@@ -15,6 +15,7 @@ import { check, timeline } from "./commands.ts";
 import long from "./fixtures/long-paragraph/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { oneNarrator } from "@beff/aula-narration";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FILE = "packages/aula-cli-src/src/fixtures/long-paragraph/long.ts";
@@ -50,23 +51,23 @@ const LIMIT = {
 
 test("check: the long paragraph is an error at its line", async () => {
   const out: string[] = [];
-  expect(await check(capabilities(out), ROOT, long, [], true)).toBe(false);
+  expect(await check(capabilities(out), ROOT, resolvedVideo(long), [], true)).toBe(false);
   // The one error of the paragraph: not also "no spoken words".
   expect(JSON.parse(out.join(""))).toMatchObject({ errors: 1, findings: [LIMIT] });
   const text: string[] = [];
-  expect(await check(capabilities(text), ROOT, long, [])).toBe(false);
+  expect(await check(capabilities(text), ROOT, resolvedVideo(long), [])).toBe(false);
   expect(text.join("\n")).toContain(MESSAGE);
   expect(text.join("\n")).toContain(`${FILE}:16`);
 });
 
 test("timeline: the long paragraph is its one error", async () => {
   const out: string[] = [];
-  expect(await timeline(capabilities(out), ROOT, long, [], true)).toBe(false);
+  expect(await timeline(capabilities(out), ROOT, resolvedVideo(long), [], true)).toBe(false);
   const model: unknown = JSON.parse(out.join(""));
   expect(model).toMatchObject({ errors: 1 });
   expect(out.join("")).toContain('"code": "limit-narration-text"');
   const text: string[] = [];
-  expect(await timeline(capabilities(text), ROOT, long, [])).toBe(false);
+  expect(await timeline(capabilities(text), ROOT, resolvedVideo(long), [])).toBe(false);
   expect(text.join("")).toContain(`error[limit-narration-text]: ${MESSAGE}`);
 });
 
@@ -81,7 +82,7 @@ function codesOfSay(count: number): (string | undefined | null)[] {
     camera: "off",
     timeline: () => [paragraph(), say(text)],
   });
-  const project = AulaVideo({ id: "edge", music: false, title: say`Edge`, theme, chapters: [chapter] });
+  const project = resolvedVideo(AulaVideo({ id: "edge", music: false, title: say`Edge`, theme, chapters: [chapter] }));
   return readChapter(project, 1).diagnostics.map((d) => d.code);
 }
 

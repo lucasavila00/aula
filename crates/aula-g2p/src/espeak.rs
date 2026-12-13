@@ -21,6 +21,13 @@ pub trait Espeak {
         let _ = text;
         String::new()
     }
+
+    /// The raw eSpeak NG output for `text`, Latin American voice `es-419`. The wasm impl calls
+    /// the `text-to-phonemes-es419` export. English tests never call this.
+    fn text_to_phonemes_es_419(&mut self, text: &str) -> String {
+        let _ = text;
+        String::new()
+    }
 }
 
 /// phonemizer's `phonememode`: IPA (0x02), with a tie (0x80), the tie U+0361.
@@ -266,21 +273,34 @@ fn remove_language_flags(text: &str) -> String {
     out
 }
 
-/// Kokoro's Portuguese front end: misaki 0.9.4 `EspeakG2P("pt-br")`, version left unset.
-/// `espeak` must be the `pt-br` voice. The English G2P and `fallback` are not used.
-pub fn espeak_g2p(text: &str, espeak: &mut dyn Espeak) -> String {
+/// misaki 0.9.4 `EspeakG2P` with the version left unset, over the raw phonemes that `raw`
+/// gives for each piece: the preparation, the punctuation, the tie and the `E2M` map that
+/// `EspeakG2P` applies for every language. The English G2P and `fallback` are not used.
+fn espeak_g2p_with(text: &str, raw: impl FnMut(&str) -> String) -> String {
     let prepared = prepare_g2p(text);
     let (pieces, marks) = preserve(&prepared);
-    let phonemized: Vec<String> = pieces
-        .iter()
-        .map(|piece| postprocess_line(&espeak.text_to_phonemes_pt_br(piece)))
-        .collect();
+    let mut raw = raw;
+    let phonemized: Vec<String> =
+        pieces.iter().map(|piece| postprocess_line(&raw(piece))).collect();
     let mut phonemes = remove_language_flags(&restore(phonemized, marks).concat());
     phonemes = phonemes.trim_matches(py::char_is_space).to_string();
     for (old, new) in G2P_E2M {
         phonemes = phonemes.replace(old, new);
     }
     phonemes.replace(['^', '-'], "").replace('«', "(").replace('»', ")")
+}
+
+/// Kokoro's Portuguese front end: misaki 0.9.4 `EspeakG2P("pt-br")`, version left unset.
+/// `espeak` must be the `pt-br` voice.
+pub fn espeak_g2p(text: &str, espeak: &mut dyn Espeak) -> String {
+    espeak_g2p_with(text, |piece| espeak.text_to_phonemes_pt_br(piece))
+}
+
+/// Kokoro's Spanish front end: misaki 0.9.4 `EspeakG2P("es-419")`, version left unset.
+/// `espeak` must be the `es-419` voice: Latin American Spanish, with no `/θ/` (`c` before `e`/`i`
+/// and `z` are `/s/`) and `/ʝ/` for `ll`.
+pub fn espeak_g2p_es(text: &str, espeak: &mut dyn Espeak) -> String {
+    espeak_g2p_with(text, |piece| espeak.text_to_phonemes_es_419(piece))
 }
 
 /// misaki's `EspeakFallback.__call__` (British) for a word whose text is `text`: its phonemes,
@@ -362,5 +382,26 @@ mod tests {
     #[test]
     fn portuguese_coracao_keeps_the_nasal_vowel() {
         assert_eq!(espeak_g2p("coração", &mut RawPt), "kˌoɾasˈɐ̃ʊ̃");
+    }
+
+    struct RawEs;
+    impl Espeak for RawEs {
+        fn text_to_phonemes(&mut self, _: &str) -> String {
+            String::new()
+        }
+        fn text_to_phonemes_es_419(&mut self, text: &str) -> String {
+            match text {
+                "cielo" => "sjˈelo".into(),
+                "veinticuatro" => "βe\u{361}ɪntikwˈatɾo".into(),
+                _ => String::new(),
+            }
+        }
+    }
+
+    #[test]
+    fn spanish_cielo_and_the_tie_map_of_espeak_g2p() {
+        assert_eq!(espeak_g2p_es("cielo", &mut RawEs), "sjˈelo");
+        // The tie becomes `^` in postprocess, then `e^ɪ` is `A` in Kokoro's symbols.
+        assert_eq!(espeak_g2p_es("veinticuatro", &mut RawEs), "βAntikwˈatɾo");
     }
 }

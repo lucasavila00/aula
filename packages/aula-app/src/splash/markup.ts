@@ -15,21 +15,30 @@
 // - `li[data-stage][data-mode]`: a row, and `waiting`, `loading` or `done`.
 
 import { RELOAD_MARK } from "../isolation/register.ts";
+import { uiStrings } from "@beff/aula-video";
 
-const STAGES: [name: string, label: string, detail: string, mode: string][] = [
-  ["app", "App", "Loading…", "loading"],
-  ["engine", "Engine", "Waiting", "waiting"],
-  ["videos", "Videos", "Waiting", "waiting"],
-  ["voice", "Voice", "Waiting", "waiting"],
-];
+/** The inside of `#splash`, in the language `language` of its root (#1459): the build writes the
+ * English one into the page it makes, and `aula site`/`aula web` rewrite it for a `"pt-BR"` root
+ * (the same rewrite that sets `<html lang>` and the hosts language, site.ts of the CLI). */
+export function splashMarkup(language: string | undefined | null = "en"): string {
+  const splash = uiStrings(language).splash;
+  const stages: [name: string, label: string, detail: string, mode: string][] = [
+    ["app", splash.appRow, splash.loadingRow, "loading"],
+    ["engine", splash.engineRow, splash.waiting, "waiting"],
+    ["videos", splash.videosRow, splash.waiting, "waiting"],
+    ["voice", splash.voiceRow, splash.waiting, "waiting"],
+  ];
+  const rows = stages
+    .map(
+      ([name, label, detail, mode]) =>
+        `<li data-stage="${name}" data-mode="${mode}"><span class="splash-mark"></span><span class="splash-label">${label}</span><span class="splash-detail">${detail}</span></li>`,
+    )
+    .join("");
+  return `<div class="splash-card"><p class="splash-name">aula</p><p class="splash-status" role="status">${splash.loadingAula}</p><div class="splash-bar" aria-hidden="true"><span></span></div><ul class="splash-stages">${rows}</ul><noscript><style>#splash .splash-status,#splash .splash-bar,#splash .splash-stages{display:none}</style><p class="splash-status">${splash.needsJavaScript}</p></noscript></div>`;
+}
 
-const ROWS = STAGES.map(
-  ([name, label, detail, mode]) =>
-    `<li data-stage="${name}" data-mode="${mode}"><span class="splash-mark"></span><span class="splash-label">${label}</span><span class="splash-detail">${detail}</span></li>`,
-).join("");
-
-/** The inside of `#splash`. */
-export const SPLASH_MARKUP = `<div class="splash-card"><p class="splash-name">aula</p><p class="splash-status" role="status">Loading aula…</p><div class="splash-bar" aria-hidden="true"><span></span></div><ul class="splash-stages">${ROWS}</ul><noscript><style>#splash .splash-status,#splash .splash-bar,#splash .splash-stages{display:none}</style><p class="splash-status">aula needs JavaScript to run.</p></noscript></div>`;
+/** The inside of `#splash` of the page the build makes: English, as every page was. */
+export const SPLASH_MARKUP = splashMarkup("en");
 
 /** The page tokens and their CSS (`PAGE_TOKENS`, `PAGE_STYLE` of `@beff/aula-core/page-tokens`,
  * #1270): the one copy, re-exported here for the splash's own tests. The build puts `PAGE_STYLE`
@@ -72,4 +81,10 @@ export const SPLASH_STYLE = `
  * script that threw at once) says so on the splash, in place of a splash that waits for ever. A
  * page that aula loads again (`RELOAD_MARK`) says nothing: the reload stops its files. It is
  * inline and classic, because the page's own script is the file that can be missing. */
-export const SPLASH_SCRIPT = `(function(){var m;try{m=JSON.parse(localStorage.getItem("aula.mode")).mode}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-mode",m)})();addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent="The app did not load. Reload the page."},true);`;
+/** The inline script above, in the language `language` of its root (#1459). */
+export function splashScript(language: string | undefined | null = "en"): string {
+  return `(function(){var m;try{m=JSON.parse(localStorage.getItem("aula.mode")).mode}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-mode",m)})();addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent=${JSON.stringify(uiStrings(language).splash.appDidNotLoad)}},true);`;
+}
+
+/** The inline script of the page the build makes: English, as every page was. */
+export const SPLASH_SCRIPT = splashScript("en");
