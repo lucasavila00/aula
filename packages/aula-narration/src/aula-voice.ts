@@ -376,9 +376,9 @@ export async function predictAulaVoice(
     parts,
     given,
     pace,
-    // The notes of `aula check` read English cue phonemes; a pt-BR cue has none (its G2P has
-    // no dictionary and no unknowns).
-    parts.language === "pt-BR" ? undefined : cuePhonemesFor(capabilities, given),
+    // The notes of `aula check` read English cue phonemes; a pt-BR or an es-419 cue has none (its
+    // G2P has no dictionary and no unknowns).
+    parts.language === "pt-BR" || parts.language === "es-419" ? undefined : cuePhonemesFor(capabilities, given),
   );
   if (prepared._tag === "Left") return prepared;
   const { sentences, cue } = prepared.right;

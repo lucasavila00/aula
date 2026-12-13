@@ -117,7 +117,7 @@ test("a folder with no aula.json above it runs as before", async () => {
   ).resolves.toBeUndefined();
 });
 
-test("the pt-BR root passes, and a language other than en and pt-BR is bad-aula-json naming aula.json", async () => {
+test("the pt-BR root passes, and a language other than en, pt-BR and es-419 is bad-aula-json naming aula.json", async () => {
   // The declared pt-BR root itself passes (#1429).
   await expect(
     refuseNotRoot(
@@ -131,6 +131,7 @@ test("the pt-BR root passes, and a language other than en and pt-BR is bad-aula-
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-lang-"));
   const base = temp.path;
   await mkdir(path.join(base, "vid"));
+  // A bare `"es"` is not a language of aula: Spanish is `"es-419"`, with no alias.
   for (const language of [`"es"`, `"en-GB"`, `1`, `null`]) {
     await writeFile(
       path.join(base, "aula.json"),
@@ -140,13 +141,18 @@ test("the pt-BR root passes, and a language other than en and pt-BR is bad-aula-
       expect.objectContaining({
         severity: "error",
         code: "bad-aula-json",
-        message: `aula.json: (language) expected one of "en", "pt-BR", received: ${language}`,
+        message: `aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: ${language}`,
       }),
     ]);
   }
-  // And `"pt-BR"` itself is accepted.
-  await writeFile(path.join(base, "aula.json"), `{"entry": "./index.ts", "theme": "./theme.ts", "language": "pt-BR"}`);
-  await expect(refuseNotRoot(capabilities, base, "check", base, parseArgs("check", ["."]))).resolves.toBeUndefined();
+  // And `"pt-BR"` and `"es-419"` themselves are accepted.
+  for (const language of [`"pt-BR"`, `"es-419"`]) {
+    await writeFile(
+      path.join(base, "aula.json"),
+      `{"entry": "./index.ts", "theme": "./theme.ts", "language": ${language}}`,
+    );
+    await expect(refuseNotRoot(capabilities, base, "check", base, parseArgs("check", ["."]))).resolves.toBeUndefined();
+  }
 });
 
 test("a malformed aula.json stops the command with bad-aula-json", async () => {

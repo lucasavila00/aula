@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "./index.ts";
 import { v8Frames } from "./run.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
 
@@ -81,13 +82,15 @@ test("a language with no grammar is an error at the Code call", () => {
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
-  const project = AulaVideo({
-    id: "code",
-    music: false,
-    title: say`Code`,
-    theme: { picture: { ...theme, ...sizes } },
-    chapters: [chapter],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "code",
+      music: false,
+      title: say`Code`,
+      theme: { picture: { ...theme, ...sizes } },
+      chapters: [chapter],
+    }),
+  );
   const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
   const { ok, diagnostics } = readChapter(project, 1, { host });
   expect(ok).toBe(false);

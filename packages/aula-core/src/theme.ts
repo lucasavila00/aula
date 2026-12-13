@@ -545,13 +545,13 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   return mode === undefined ? withRules : { mode, ...withRules };
 }
 
-/** `complete`, the theme of a video that `voice` speaks (its narrator by default): with a non-commercial voice
- * (#1438), its notice is `VOICE_NOTICE`, after the notice of the video when it has one. Every
- * complete theme of a video passes here, so no theme part, `false` included, removes it. */
-export function withVoiceNotice(complete: Theme, voice: Voice = complete.narration.narrator): Theme {
-  if (!nonCommercial(voice)) return complete;
+/** `complete`, the theme of a video that its narrator speaks: with a non-commercial voice (#1438),
+ * its notice is `VOICE_NOTICE`, then the notice of the video when it has one (#1460). Only
+ * `resolveVideos` calls it, on every complete theme, so no theme part, `false` included, and no
+ * `--notice` removes or moves it. */
+export function withVoiceNotice(complete: Theme): Theme {
+  if (!nonCommercial(complete.narration.narrator)) return complete;
   const own = noticeText(complete.picture.notice);
-  if (own?.includes(VOICE_NOTICE) === true) return complete;
-  const text = own === undefined ? VOICE_NOTICE : `${own} · ${VOICE_NOTICE}`;
+  const text = own === undefined ? VOICE_NOTICE : `${VOICE_NOTICE} · ${own}`;
   return { ...complete, picture: { ...complete.picture, notice: text } };
 }

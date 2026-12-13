@@ -1003,7 +1003,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const [project, script] = result.right;
     build.project = project;
     build.theme = playerTheme(project);
-    const voice = capabilities.voice.effective(project.narrator, project.language);
+    const { voice } = project;
     const tuned = JSON.stringify(tuning);
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
     // waits for the new one. The old drawings keep their picture until the chapters are drawn

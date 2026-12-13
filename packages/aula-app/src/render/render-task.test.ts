@@ -10,6 +10,7 @@ import { v8Frames, type Host } from "@beff/aula-core/run";
 import { sceneInfo } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { beforeAll, expect, test } from "vitest";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 // render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at import, and
 // Node has no `self`. Give it the worker scope's self (this realm) before importing it.
@@ -48,7 +49,7 @@ beforeAll(() => {
       }),
     ],
   });
-  const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
+  const project = resolvedVideo(AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] }));
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value === undefined) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {

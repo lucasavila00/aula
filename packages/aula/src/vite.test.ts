@@ -10,6 +10,7 @@ import { expect, test } from "vitest";
 import photo from "./fixtures/photo.png";
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "./index.ts";
 import { aulaFiles } from "./vite.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 /** The host of a test: the file of an asset is its absolute path on the disk. */
 const disk: Host = {
@@ -37,7 +38,7 @@ test("an imported picture is an Asset that m.Image draws in a chapter", () => {
       }),
     ],
   });
-  const video = AulaVideo({ id: "picture", music: false, title: say`Picture`, chapters: [chapter] });
+  const video = resolvedVideo(AulaVideo({ id: "picture", music: false, title: say`Picture`, chapters: [chapter] }));
   expect(checkChapter(video, 1, { host: disk }).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   expect(widths).toHaveLength(1);
   expect(widths[0]).toBeGreaterThan(0);

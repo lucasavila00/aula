@@ -23,6 +23,7 @@ import type { ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
   type BuildState,
   type BuiltChapter,
+  effectiveVoice,
   listedProjects,
   type LocalVideo,
   loadBuiltVideos,
@@ -92,6 +93,9 @@ export interface BuildHostEnv {
 
 /** The build over the page's workspace: give it each message of the page. */
 export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
+  /** The player's setting of the voice now: a `voices` message changes it, and the build loads
+   * again, so each video is resolved for the voice that speaks it (#1461). */
+  let voices = env.voices;
   let asked = 0;
   let trees = 0;
   const answers = new Map<number, (answer: FilesAnswer) => void>();
@@ -153,7 +157,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       return prebuilt;
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
-    const loaded = await loadBuiltVideos(prebuilt.right, workspaceHost(plainFrames, media), env.modules, env.player);
+    const loaded = await loadBuiltVideos(
+      prebuilt.right,
+      workspaceHost(plainFrames, media),
+      env.modules,
+      env.player,
+      (recommended, language) => effectiveVoice(recommended, voices, language),
+    );
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     const listed = listedProjects(loaded.right.projects, { includeDrafts });
@@ -257,13 +267,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       }),
     };
   };
-  /** The player's setting of the voice now: a `voices` message changes it. */
-  let voices = env.voices;
   const built = localVideos(
     Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
       music: env.music,
       now: env.now,
-      voice: portNarrator(env.narrator, () => voices, env.workers),
+      voice: portNarrator(env.narrator, env.workers),
       workspace: { projects },
     }),
   );

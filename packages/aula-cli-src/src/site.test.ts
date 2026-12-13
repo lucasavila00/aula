@@ -22,9 +22,9 @@ import {
   VOICES,
 } from "@beff/aula-narration";
 import { draftSkipMessage, type SiteBundle, type SiteBundleJson, texts, uiStrings } from "@beff/aula-video";
-import { loadIndex } from "@beff/aula-video/node";
+import { inputsOf, loadIndex } from "@beff/aula-video/node";
 import { ASSET_EXTENSIONS } from "@beff/aula-core/asset";
-import { renderChapter, seriesVideos } from "@beff/aula-core";
+import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
@@ -773,7 +773,7 @@ test(
       },
     };
     const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder);
-    for (const { video } of seriesVideos(kitLogo).videos) {
+    for (const video of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -931,6 +931,18 @@ test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portu
   expect(page).not.toContain("The app did not load.");
   expect(page).toContain("Esta página não está isolada entre origens, então as vozes não podem funcionar.");
   expect(page).not.toContain("cross-origin isolated, so the voices");
+  // A language with no catalog yet (#1418's "es-419"): declared as it is, with the English
+  // splash and text by fallback — never a crash or a blank (#1459).
+  const spanish = pageInLanguage(html, "es-419");
+  expect(spanish).toContain('<html lang="es-419"');
+  expect(hostsOf(spanish)).toEqual({
+    voice: "https://voice.example/",
+    music: "https://music.example/",
+    phonon: "https://phonon.example/",
+    language: "es-419",
+  });
+  expect(spanish).toContain("Loading aula…");
+  expect(spanish).toContain(">App<");
   // The served title of another view, in the language of its root (#1459).
   const titled = videoHtml(
     html,

@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show, type ThemePart } from "./index.ts";
 import { checkChapter } from "./run.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 /** A project of two paragraphs: a dot appears, then (when `clears`) fades out in the last
  * paragraph's move, else holds. */
@@ -31,13 +32,15 @@ function project(theme?: ThemePart) {
       ];
     },
   });
-  return AulaVideo({
-    id: "slides",
-    music: false,
-    title: say`Slides`,
-    ...(theme === undefined ? {} : { theme }),
-    chapters: [chapter],
-  });
+  return resolvedVideo(
+    AulaVideo({
+      id: "slides",
+      music: false,
+      title: say`Slides`,
+      ...(theme === undefined ? {} : { theme }),
+      chapters: [chapter],
+    }),
+  );
 }
 
 test("a paragraph that clears its picture in its last move is slide-empty, at that move", () => {

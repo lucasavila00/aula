@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 
 import { AulaVideo, m, say } from "./index.ts";
 import { type Host, v8Frames, withProjectFonts } from "./run.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const INK = "#1E2630";
 
@@ -14,13 +15,15 @@ const host: Host = {
   media: () => undefined,
 };
 
-const video = AulaVideo({
-  id: "light",
-  title: say`Light`,
-  music: false,
-  chapters: [],
-  theme: { picture: { background: "#F6F1E7", ink: INK } },
-});
+const video = resolvedVideo(
+  AulaVideo({
+    id: "light",
+    title: say`Light`,
+    music: false,
+    chapters: [],
+    theme: { picture: { background: "#F6F1E7", ink: INK } },
+  }),
+);
 
 /** `make` run as a chapter of the light video runs. */
 const inRun = <T>(make: () => T): T => withProjectFonts(video, host, make);
