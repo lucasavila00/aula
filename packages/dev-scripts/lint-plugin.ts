@@ -410,7 +410,9 @@ function analyzeScope(
 }
 
 /** The rebuild tracking of the scope enclosing `node`, when a scope encloses it. */
-function scopeRebuilds(node: Node): { bindings: Map<string, RebuiltBinding>; refs: Map<string, number> } | null | undefined {
+function scopeRebuilds(
+  node: Node,
+): { bindings: Map<string, RebuiltBinding>; refs: Map<string, number> } | null | undefined {
   const scope = enclosingScope(node);
   return scope == null ? undefined : analyzeScope(scope, node);
 }

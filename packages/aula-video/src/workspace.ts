@@ -339,8 +339,7 @@ export const playerTheme = (
     LocalVideo,
     "narrator" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
   >,
-): PlayerTheme =>
-  pick(project, ["narrator", "language", "captions", "pauses", "mode", "page", "background", "notice"]);
+): PlayerTheme => pick(project, ["narrator", "language", "captions", "pauses", "mode", "page", "background", "notice"]);
 
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
 export function listedProjects(
