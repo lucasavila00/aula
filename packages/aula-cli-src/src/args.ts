@@ -28,7 +28,7 @@ export const OPTIONS = {
   "--json": { about: "print the result as one JSON object" },
   "--video": {
     value: "<id>",
-    about: "the video of a series, by the id of AulaVideo({ id }); a series needs it",
+    about: "the video of a series, by the id of AulaVideo({ id })",
   },
   "--srt": { value: "<file.srt>", about: "also write the captions to this SRT file" },
   "--resolution": {
@@ -116,10 +116,10 @@ export const COMMANDS = {
         about: "a chapter id, such as double-the-side: only the findings of these chapters (title is not a chapter)",
       },
     ],
-    options: ["--json", "--include-drafts"],
+    options: ["--video", "--json", "--include-drafts"],
     summary: "The gate: every check that draws no frames, on each video of the folder.",
     description:
-      "The gate: every check that draws no frames, on each video of the folder in order. It prints only the findings, a note for each word whose reading is not clear, and the count line. A series prints its progress and a short summary on stderr, and checks its videos at the same time.",
+      "The gate: every check that draws no frames, on each video of the folder in order. It prints only the findings, a note for each word whose reading is not clear, and the count line. A series prints its progress and a short summary on stderr, and checks its videos at the same time. With --video <id>, it checks only that video, loaded from the series module the folder gives, so the base and warningsAreErrors of the series apply, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters.",
   },
   timeline: {
     arguments: [FOLDER, CHAPTER_LINE],

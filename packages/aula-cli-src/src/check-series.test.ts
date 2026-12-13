@@ -1,7 +1,8 @@
 // `aula check` on a folder: its `index.ts` is one video or a series, in the order of `videos`.
 // Drafts are skipped with the shared message unless `--include-drafts`; only-drafts exits 0 (#660).
 // A series prints progress and a short summary on stderr (#677). Each result prints as its video
-// finishes, with its time on stderr; a draft's skip line prints at once (#1367).
+// finishes, with its time on stderr; a draft's skip line prints at once (#1367). With
+// `--video <id>` (#1426) it checks only that video, loaded from the series module.
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -22,7 +23,7 @@ import type {
 } from "./capabilities.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "./commands.ts";
-import { parseArgs } from "./args.ts";
+import { commandHelp, parseArgs, usageLine } from "./args.ts";
 import { checkOptions } from "./run.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -31,6 +32,12 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "examples/series");
 const DRAFT = path.join(SERIES, "03-wip");
 const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-series");
+// The shape of #1426 (in the method package, so its series can give `base: method()`):
+// the series root gives the base; neither video gives one.
+const CHECK_VIDEO = path.join(ROOT, "packages/aula-method/test/check-video");
+const PLAYLIST = path.join(CHECK_VIDEO, "playlist");
+const STRICT_PLAYLIST = path.join(CHECK_VIDEO, "strict-playlist");
+const INTRO = path.join(CHECK_VIDEO, "intro");
 
 type Caps = Capabilities<
   ClockCapability | CueGroupCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
@@ -206,21 +213,128 @@ async function gatedCheck(
 
 const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
-test("check options: required folder, chapters, --json, --include-drafts; . is the current folder", () => {
+test("check options: required folder, chapters, --video, --json, --include-drafts; . is the current folder", () => {
   expect(() => checkArgs([])).toThrow("missing <folder>");
-  expect(checkArgs(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
+  expect(checkArgs(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false, video: undefined });
   expect(checkArgs(["examples", "--json", "--include-drafts"])).toEqual({
     root: "/work/examples",
     only: [],
     json: true,
     includeDrafts: true,
+    video: undefined,
   });
   expect(checkArgs(["examples/first-video", "double-the-side"])).toEqual({
     root: "/work/examples/first-video",
     only: ["double-the-side"],
     json: false,
     includeDrafts: false,
+    video: undefined,
   });
+  expect(checkArgs(["playlist", "one", "--video", "intro"])).toEqual({
+    root: "/work/playlist",
+    only: ["one"],
+    json: false,
+    includeDrafts: false,
+    video: "intro",
+  });
+  // The help shows --video, in the usage of #1426.
+  expect(usageLine("check")).toBe("aula check <folder> [<chapter> ...] [--video <id>] [--json] [--include-drafts]");
+  expect(commandHelp("check").split("\n")[0]).toBe(usageLine("check"));
+});
+
+test("--video <id> <chapter> on a series checks only that video and chapter, with the base of the series root (#1426)", async () => {
+  const { ok, out, err } = await withCaps((capabilities) =>
+    checkRoot(capabilities, ROOT, PLAYLIST, ["one"], false, false, "intro"),
+  );
+  expect(ok).toBe(true);
+  const text = out.join("\n");
+  // The rule of `method()` runs: the base came from the series root, not from the video (which
+  // gives none, so a check of its folder alone warns `theme-no-base` and has no such rule).
+  expect(text).toContain("warning[paragraph-no-move]: the paragraph has no move");
+  expect(text).not.toContain("theme-no-base");
+  // Only the chapter `one` of `intro`: not `two` of intro, and not `outro` at all.
+  expect(text).toContain("intro/one.ts");
+  expect(text).not.toContain("intro/two.ts");
+  expect(text).not.toContain("outro");
+  expect(out).toContain("intro: 0 errors, 1 warnings, 0 open moves");
+  // One video picked: no progress lines, as a single-video run.
+  expect(err).toEqual([]);
+
+  const json = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true, false, "intro"));
+  expect(jsonResults(json.out)).toEqual([expect.objectContaining({ name: "intro", errors: 0 })]);
+});
+
+test("a series with no --video still checks every video, with no chapters (#1426)", async () => {
+  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true));
+  expect(ok).toBe(true);
+  expect(
+    jsonResults(out)
+      .map((r) => r.name)
+      .toSorted(),
+  ).toEqual(["intro", "outro"]);
+  expect(err.filter((line) => line.startsWith("checking "))).toEqual(["checking 1/2 intro", "checking 2/2 outro"]);
+  expect(err.at(-1)).toBe("2 passed, 0 failed, 0 skipped, 0.0 s");
+});
+
+test("chapters on a series with no --video keep an error, with a hint to give --video and the ids (#1426)", async () => {
+  await expect(
+    withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true)),
+  ).rejects.toMatchObject({
+    diagnostics: [
+      {
+        message: `aula check needs one video for its chapters: ${path.relative(ROOT, PLAYLIST)}/index.ts is a series; give --video <id>`,
+        hint: "the ids of the videos: intro, outro",
+      },
+    ],
+  });
+});
+
+test("an unknown --video id is an error that lists the ids, on a series and on one video (#1426)", async () => {
+  await expect(
+    withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope")),
+  ).rejects.toMatchObject({
+    diagnostics: [
+      {
+        message: `aula check: ${path.relative(ROOT, PLAYLIST)}/index.ts has no video nope`,
+        hint: "the ids of the videos: intro, outro",
+      },
+    ],
+  });
+
+  // On a folder that gives one video, --video must name that video, as in `timeline`.
+  await expect(
+    withCaps((capabilities) => checkRoot(capabilities, ROOT, INTRO, [], true, false, "outro")),
+  ).rejects.toThrow(`aula check: ${path.relative(ROOT, INTRO)}/index.ts has no video outro`);
+});
+
+test("--video naming the one video of a folder works, with only its own base (#1426)", async () => {
+  const { ok, out } = await withCaps((capabilities) =>
+    checkRoot(capabilities, ROOT, INTRO, ["one"], false, false, "intro"),
+  );
+  expect(ok).toBe(true);
+  const text = out.join("\n");
+  // The folder of the video alone: no base of its own, so no rule of the method runs.
+  expect(text).toContain("warning[theme-no-base]:");
+  expect(text).not.toContain("paragraph-no-move");
+  expect(out).toContain("intro: 0 errors, 1 warnings, 0 open moves");
+});
+
+test("warningsAreErrors of the series applies under --video (#1426)", async () => {
+  const { ok, out } = await withCaps((capabilities) =>
+    checkRoot(capabilities, ROOT, STRICT_PLAYLIST, ["one"], false, false, "intro"),
+  );
+  expect(ok).toBe(false);
+  expect(out.join("\n")).toContain("error[paragraph-no-move]: the paragraph has no move");
+  expect(out).toContain("intro: 1 errors, 0 warnings, 0 open moves");
+});
+
+test("--video naming a draft needs --include-drafts, as in the commands of one video (#1426)", async () => {
+  await expect(
+    withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, "wip")),
+  ).rejects.toThrow("aula check: wip is a draft");
+  const { ok, out } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, true, "wip"));
+  expect(ok).toBe(true);
+  expect(jsonResults(out)).toEqual([expect.objectContaining({ name: "wip", errors: 0 })]);
 });
 
 test("multi list: skips drafts with the shared message and checks the rest", async () => {
