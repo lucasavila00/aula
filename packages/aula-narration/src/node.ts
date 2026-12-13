@@ -34,7 +34,7 @@ import {
   type Timing,
 } from "./aula-voice.ts";
 import { MUSIC_HOST, type StemFile, stemSamples } from "./music.ts";
-import { britishPhonemizer, portuguesePhonemizer } from "./phonemize.ts";
+import { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 import { type TokenBatch, tokenBatches } from "./tokens.ts";
@@ -236,7 +236,9 @@ export function textTokens(
   const phonemize =
     language === "pt-BR"
       ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon)
-      : britishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
+      : language === "es-419"
+        ? spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon)
+        : britishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 

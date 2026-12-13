@@ -18,7 +18,7 @@ import {
 } from "./aula-voice.ts";
 import { speechNarrator } from "./speech-narrator.ts";
 import type { SentencePace } from "./pace.ts";
-import { britishPhonemizer, portuguesePhonemizer } from "./phonemize.ts";
+import { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Phonemize, Speech } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -99,8 +99,9 @@ export function narratorOf(
     tryTime: async (storage, words, text) => {
       const timed = await base.tryTime(storage, words, text);
       if (timed._tag === "Left") return timed;
-      // A pt-BR cue has no English cue phonemes for the notes of `aula check` (#1429).
-      if (language === "pt-BR") return timed;
+      // A pt-BR or an es-419 cue has no English cue phonemes for the notes of `aula check`
+      // (#1429, #1418).
+      if (language === "pt-BR" || language === "es-419") return timed;
       return { _tag: "Right", right: { ...timed.right, cue: cuePhonemesFor(storage, words) } };
     },
   };
@@ -110,7 +111,9 @@ export function narratorOf(
  * it: aula-voice is the reference and the fallback), and the bytes of a pinned file of the voice.
  * The CLI gets them from the models folder, and the page from its downloads. */
 export interface NarratorParts {
-  /** The weight file of aula-voice for `language`: the English model, or the pt-BR one. */
+  /** The weight file of aula-voice for `language`: the English model, or the pt-BR one (the
+   * `es-419` model is pinned with #1418 section 4; until then `es-419` has no weight file of its
+   * own). */
   aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
   file(file: PinnedFile): Promise<Uint8Array>;
   /** The runtime of the Phonon voices, loaded: the CLI and the page each load its build. */
@@ -161,7 +164,7 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
   const of = (voice: Voice, language: NarrationLanguage): Narrator => {
     const entry = VOICES[voice];
     const voiceFile = entry.files[3];
-    // A Phonon voice speaks the language of its model only (#1438).
+    // A Phonon voice speaks the language of its model only (#1438, #1418).
     if (!speaks(voice, language)) {
       throw new Error(`the voice ${voice} cannot speak ${language}: give a voice of ${language}`);
     }
@@ -171,7 +174,11 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
       (entry.provider === "aula" || !voiceFile
         ? narratorOf(
             () => parts.aulaVoice(language),
-            language === "pt-BR" ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys())) : phonemize,
+            language === "pt-BR"
+              ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()))
+              : language === "es-419"
+                ? spanishPhonemizer(new Set(KOKORO_VOCAB.keys()))
+                : phonemize,
             language,
           )
         : phononNarrator(voice, voiceFile, modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)), () =>

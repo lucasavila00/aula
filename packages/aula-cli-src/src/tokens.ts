@@ -3,7 +3,13 @@
 // engine). It downloads nothing.
 
 import type { Lexicon } from "@beff/aula";
-import { KOKORO_VOCAB, portuguesePhonemizer, tokenBatches, type TokenBatch } from "@beff/aula-narration";
+import {
+  KOKORO_VOCAB,
+  portuguesePhonemizer,
+  spanishPhonemizer,
+  tokenBatches,
+  type TokenBatch,
+} from "@beff/aula-narration";
 import { textTokens } from "@beff/aula-narration/node";
 import { wrongArgument } from "@beff/aula-video";
 
@@ -21,8 +27,22 @@ export function portugueseTokens(lexicon: Lexicon = {}): (text: string) => Promi
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
+/** Kokoro batches for Spanish: the video lexicon and aula's Spanish rules, then
+ * `EspeakG2P("es-419")` in the engine, then the same token table as English. `--language es-419`
+ * takes no folder and so no lexicon; an es-419 folder gives its lexicon (#1418). */
+export function spanishTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
+  const phonemize = spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
+  return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
+}
+
 /** `--language pt-BR` reads no video. A folder with that flag is an argument error. */
 export function refusePortugueseFolder(folder: string | undefined, language: string | number | undefined): void {
   if (language === "pt-BR" && folder !== undefined)
     throw wrongArgument("aula tokens --language pt-BR takes no folder", "run `aula tokens --help`");
+}
+
+/** `--language es-419` reads no video. A folder with that flag is an argument error. */
+export function refuseSpanishFolder(folder: string | undefined, language: string | number | undefined): void {
+  if (language === "es-419" && folder !== undefined)
+    throw wrongArgument("aula tokens --language es-419 takes no folder", "run `aula tokens --help`");
 }

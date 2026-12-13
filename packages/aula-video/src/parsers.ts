@@ -7,11 +7,11 @@ import parse from "../generated/parser.js";
 /** The `aula.json` beside a root folder (#1435, #1433): its fields, the entry module and the
  * theme module, paths relative to the file; `theme` also takes a package specifier (#1444),
  * resolved like an import from the folder of the file; and the language of the narration
- * (#1429, #1449: required, `"en"` or `"pt-BR"`). */
+ * (#1429, #1449, #1418: required, `"en"`, `"pt-BR"` or `"es-419"`). */
 export interface AulaJson {
   entry: string;
   theme: string;
-  language: "en" | "pt-BR";
+  language: "en" | "pt-BR" | "es-419";
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it
@@ -23,7 +23,7 @@ export interface BundledAulaJson {
   theme: string;
   entryPath: string;
   themePath: string;
-  language: "en" | "pt-BR";
+  language: "en" | "pt-BR" | "es-419";
 }
 
 export const Parsers = parse.buildParsers<{
