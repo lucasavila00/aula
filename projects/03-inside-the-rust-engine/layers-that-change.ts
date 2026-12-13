@@ -51,7 +51,7 @@ function contents(i: number, look: Look): { box: m.Mobject; bar: m.Mobject } {
 const dot = (lane: number, i: number): m.Mobject => m.Dot([col(i), LANES[lane] ?? 0], { radius: 0.09 }).setColor(VALUE);
 
 /** An amber path icon in the box lane at frame `i`: a small outline, bowed by `bend`. */
-function pathIcon(i: number, bend = 0): m.Mobject {
+function pathIcon(i: number, bend: number): m.Mobject {
   const look: Look = { dx: 0, bright: false, bend };
   return miniBox([col(i), LANES[0]], look)
     .scale(0.55)

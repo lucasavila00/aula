@@ -119,7 +119,7 @@ export const AULA_VOICE_WEIGHTS: ModelFile = {
 export const AULA_VOICE_HOST = "https://lucasavila00.github.io/aula-voice/models/aula-voice/";
 
 /** The URL of a raw file of the release. */
-export const aulaVoiceUrl = (file: ModelFile, release: string = AULA_VOICE_RELEASE): string =>
+export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
   `https://github.com/lucasavila00/aula-voice/releases/download/${release}/${file.path}`;
 
 /** The release of aula-voice for Brazilian Portuguese (#1429): the v0.2.13 student with no change,

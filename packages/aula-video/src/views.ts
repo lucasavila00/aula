@@ -40,7 +40,7 @@ export type ViewName = (typeof VIEWS)[number]["name"];
 /** The label of the view `view` for display, as the caller resolved it in the language of its
  * root (#1459: the English label of `VIEWS` by default). Display only: no bundle, page or route
  * names a view by its label, and the name and path of a view stay the English machine ids. */
-export function viewLabel(view: ViewName, label: string = viewOf(view).label): string {
+export function viewLabel(view: ViewName, label: string): string {
   return label;
 }
 
@@ -91,7 +91,7 @@ export const escapeHtml = (text: string): string =>
  * the video has its article: it is not a view. */
 export const markdownHref = (
   video: string,
-  from: Pick<AppPage, "video" | "view"> | null | undefined = null,
+  from: Pick<AppPage, "video" | "view"> | null | undefined,
 ): string => {
   const target = [encodeURIComponent(video), "index.md"];
   if (from == null || from.video == null) return target.join("/");
@@ -117,7 +117,7 @@ export function viewTitle(
   site: string,
   video: Pick<Video, "title"> | null | undefined,
   view: ViewName,
-  label: string = viewOf(view).label,
+  label: string,
 ): string {
   if (view === "video" || video == null) return pageTitle(site, video);
   return `${video.title} · ${viewLabel(view, label)}`;
@@ -144,7 +144,7 @@ export type NextLabel = (position: string, title: string) => string;
 export function titleOf(
   videos: readonly Video[],
   index: number,
-  place: PlaceLabel = (at, total) => `Video ${at} of ${total}`,
+  place: PlaceLabel,
 ): { title: string; meta: string } {
   const video = videos[index];
   if (video == null) return { title: "", meta: "" };
@@ -160,7 +160,7 @@ export function titleOf(
 export function nextOf(
   videos: readonly Video[],
   index: number,
-  label: NextLabel = (position, title) => `Next: ${position}. ${title}`,
+  label: NextLabel,
 ): { video: Video; label: string } | null | undefined {
   const video = index < 0 ? undefined : videos[index + 1];
   return video == null ? null : { video, label: label(String(index + 2), video.title) };

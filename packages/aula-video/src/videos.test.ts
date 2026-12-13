@@ -63,7 +63,7 @@ const broke = (index: number): Diagnostic => ({
 
 /** The clock of `words` at `rate` samples a second: its samples, and word i at i tenths of a
  * second. */
-const clockOf = (words: readonly string[], rate = 10, clocks: Readonly<Record<string, number>> = CLOCK) => ({
+const clockOf = (words: readonly string[], rate: number, clocks: Readonly<Record<string, number>>) => ({
   samples: ((clocks[words.join(" ")] ?? 10) * rate) / 10,
   sampleRate: rate,
   words: words.map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10 })),
@@ -94,7 +94,7 @@ function setup(
     soundRate?: number | null | undefined;
     /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
     video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> } | null | undefined;
-  } = {},
+  },
 ) {
   const rendered: [number, number][] = [];
   /** The order of the reads of the files, the drawings and the requests to the narrator. */
@@ -1057,7 +1057,7 @@ describe("the app's build", () => {
 
 /** A video of `chapters` chapters of `cues` cues ("C<i> cue <j> ..."), each cue on the clock
  * of the estimate of its text: the timeline of the estimate is the timeline of the clocks. */
-function longVideo(chapters: number, cues = 2): { script: ScriptCue[][]; clocks: Record<string, number> } {
+function longVideo(chapters: number, cues: number): { script: ScriptCue[][]; clocks: Record<string, number> } {
   const script = Array.from({ length: chapters }, (_, i) =>
     Array.from({ length: cues }, (__, j) =>
       cue(
@@ -1354,7 +1354,7 @@ describe("the video on demand", () => {
  * for each second of speech. The fake player plays at `speed`: it moves one second of the clock at
  * a time when the second after its position is ready, gives the build its place, and tells the
  * build when it starts and stops to play. It starts when 2 s are ready, as the real player. */
-function clocked(cost: number, speed = 1) {
+function clocked(cost: number, speed: number) {
   const video = longVideo(120);
   const harness = setup({ video, workers: 4 });
   const { watch, built, state, asked, spoken, work, time, started, hold, release } = harness;

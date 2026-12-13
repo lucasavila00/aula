@@ -1,7 +1,7 @@
 import { m, AulaChapter, say, show, paragraph } from "@beff/aula";
 
 /** An open cup, `w` wide and `h` high, with its bottom centre at the origin. */
-const cup = (w: number, h = 1.1): m.Mobject =>
+const cup = (w: number, h: number): m.Mobject =>
   m
     .VMobject()
     .setPointsAsCorners([

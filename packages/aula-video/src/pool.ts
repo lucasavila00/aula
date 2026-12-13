@@ -633,7 +633,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
 
   return {
     [POOL]: true,
-    run<A, R>(task: TaskRef<A, R>, arg: A, runOptions: RunOptions = {}): Promise<R> {
+    run<A, R>(task: TaskRef<A, R>, arg: A, runOptions: RunOptions): Promise<R> {
       if (inWorker) {
         throw new AulaError({
           severity: "error",
@@ -720,7 +720,7 @@ export function serveTasks(
   services: unknown,
   send: (message: WorkerMessage) => void,
   memory: () => number,
-  load: (module: string) => Promise<Record<string, unknown>> = importModule,
+  load: (module: string) => Promise<Record<string, unknown>>,
 ): (message: ParentMessage) => Promise<boolean> {
   const modules = new Map<string, Promise<Record<string, unknown>>>();
   return async (message) => {

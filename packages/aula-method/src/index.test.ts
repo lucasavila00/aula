@@ -38,7 +38,7 @@ const theme: m.ThemePart = {
  * are files. */
 function diagnostics(
   chapter: ReturnType<typeof AulaChapter>,
-  exists: (path: string) => boolean = () => true,
+  exists: (path: string) => boolean,
 ): string[] {
   const project = resolvedVideo(
     AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] }),

@@ -65,7 +65,7 @@ function rotated(v: Point, angle: number): Point {
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   return [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
 }
-function same(a: Point, b: Point, tolerance = 1e-9): boolean {
+function same(a: Point, b: Point, tolerance: number): boolean {
   return norm(sub(a, b)) <= tolerance;
 }
 /** A straight curve from `a` to `b`, with its handles at the thirds (Manim's corners). */

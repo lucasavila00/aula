@@ -5,8 +5,8 @@ import { expect, test } from "vitest";
 
 import { MAX_BYTES, type PackedFile, packProblems } from "./pack-sizes.ts";
 
-/** A file of a tarball whose bytes are `content` (by default, its path: each file is different). */
-const file = (path: string, bytes: number, content = path): PackedFile => ({
+/** A file of a tarball whose bytes are `content`: each file passes its path when its bytes differ only by name. */
+const file = (path: string, bytes: number, content: string): PackedFile => ({
   path,
   bytes,
   sha256: createHash("sha256").update(content).digest("hex"),

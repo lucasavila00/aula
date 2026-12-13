@@ -5,11 +5,11 @@ import { MAX_CLIP_BYTES, type MediaInfo, probeMedia } from "./media.ts";
 
 const CLIPS = new URL("../../../examples/embed-clip/", import.meta.url);
 const file = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, CLIPS)));
-const source = (bytes: Uint8Array, size = bytes.length) => ({ size, read: () => bytes });
+const source = (bytes: Uint8Array, size: number) => ({ size, read: () => bytes });
 const probe = (bytes: Uint8Array): MediaInfo | string => probeMedia(source(bytes));
 
 /** A WAV header: PCM, mono, 8000 Hz, `samples` samples of 16 bits. */
-function wav(samples: number, format = 1): Uint8Array {
+function wav(samples: number, format: number): Uint8Array {
   const bytes = new Uint8Array(44 + samples * 2);
   const data = new DataView(bytes.buffer);
   bytes.set(new TextEncoder().encode("RIFF"), 0);

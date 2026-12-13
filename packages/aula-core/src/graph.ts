@@ -179,7 +179,7 @@ function distances(vs: readonly Vertex[], es: readonly Edge[]): number[][] {
 }
 
 /** Fruchterman-Reingold, as networkx's `spring_layout`, from a circle. */
-function spring(vs: readonly Vertex[], es: readonly Edge[], scale: number, iterations = 50): Map<Vertex, Point> {
+function spring(vs: readonly Vertex[], es: readonly Edge[], scale: number, iterations: number): Map<Vertex, Point> {
   const n = vs.length;
   if (n <= 1) return circular(vs, scale);
   const index = new Map(vs.map((v, i) => [v, i]));

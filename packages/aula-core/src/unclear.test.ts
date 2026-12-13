@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "./index.ts";
-import type { Lexicon, TimelineItem } from "./index.ts";
+import type { Lexicon, SayTimelineItem, TimelineItem } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript, phonemize, unclearWords, words, type ThemePart } from "./text.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -26,7 +26,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 
 /** The unclear words of each cue of a one-chapter project with these timeline: the title, the
  * heading and the first paragraph. */
-const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title = say`Words`, heading = say`Words`) => {
+const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title: SayTimelineItem, heading: SayTimelineItem) => {
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
@@ -44,7 +44,7 @@ const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title = say
 };
 
 /** The unclear words of the first paragraph of a one-chapter project with these timeline. */
-const ofTimeline = (timeline: () => TimelineItem[], lexicon: Lexicon = {}) => ofProject(timeline, lexicon)[2];
+const ofTimeline = (timeline: () => TimelineItem[], lexicon: Lexicon) => ofProject(timeline, lexicon)[2];
 
 /** Each unclear word of a text as `kind word: reading`. */
 const lines = (text: string) => unclearWords(words(text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);

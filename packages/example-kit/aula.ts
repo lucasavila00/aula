@@ -26,7 +26,7 @@ export const INK = palette.INK;
 const LABEL = 22;
 
 /** A label in the house font. */
-export const label = (text: string, color: m.Color = INK, size = LABEL): m.Mobject =>
+export const label = (text: string, color: m.Color, size: number): m.Mobject =>
   m.Text(text, { fontSize: size, color });
 
 /** A rounded box with a faint fill of its colour, and its name above it (none when `name` is ""). */
@@ -38,7 +38,7 @@ export function box(
     height?: number | null | undefined;
     fill?: number | null | undefined;
     size?: number | null | undefined;
-  } = {},
+  },
 ): { group: m.Mobject; frame: m.Mobject; name: m.Mobject } {
   const frame = m
     .RoundedRectangle({ width: opts.width ?? 2.4, height: opts.height ?? 1.4, cornerRadius: 0.14 })
@@ -50,11 +50,11 @@ export function box(
 }
 
 /** The violet engine box. */
-export const engineBox = (width = 2.6, height = 2.2): ReturnType<typeof box> =>
+export const engineBox = (width: number, height: number): ReturnType<typeof box> =>
   box("engine", ENGINE, { width, height, fill: 0.16 });
 
 /** A small grey file-and-line tag, such as `chapter.ts:12`. */
-export function tag(text: string, size = 16): m.Mobject {
+export function tag(text: string, size: number): m.Mobject {
   const words = label(text, INK, size);
   const frame = m
     .RoundedRectangle({ width: words.width + 0.24, height: words.height + 0.16, cornerRadius: 0.06 })
@@ -65,7 +65,7 @@ export function tag(text: string, size = 16): m.Mobject {
 }
 
 /** A code panel: a short excerpt of a real file. */
-export const code = (codeString: string, size = 20): m.CodeMobject =>
+export const code = (codeString: string, size: number): m.CodeMobject =>
   m.Code({
     codeString,
     language: "typescript",
@@ -98,7 +98,7 @@ export function timelineColumn(
     width?: number | null | undefined;
     top?: m.Point | null | undefined;
     moves?: readonly boolean[] | null | undefined;
-  } = {},
+  },
 ): { group: m.Mobject; tiles: Tile[] } {
   const width = opts.width ?? 2.2;
   const [x, y0] = opts.top ?? [0, 2];
@@ -166,7 +166,7 @@ export const timeLine = (x0: number, x1: number, y: number): m.Mobject =>
   m.Line([x0, y], [x1, y]).setStroke(GREY, { width: 2 });
 
 /** A green audio segment on a time line, from `x0` to `x1` at height `y`. */
-export const segment = (x0: number, x1: number, y: number, height = 0.3): m.Mobject =>
+export const segment = (x0: number, x1: number, y: number, height: number): m.Mobject =>
   m
     .Rectangle({ width: x1 - x0, height })
     .setStroke(AUDIO, { width: 2 })
@@ -174,9 +174,9 @@ export const segment = (x0: number, x1: number, y: number, height = 0.3): m.Mobj
     .moveTo([(x0 + x1) / 2, y + height / 2]);
 
 /** A white word tick at `x` on a time line at height `y`. */
-export const tick = (x: number, y: number, height = 0.22): m.Mobject =>
+export const tick = (x: number, y: number, height: number): m.Mobject =>
   m.Line([x, y - 0.06], [x, y + height]).setStroke(INK, { width: 2.5 });
 
 /** An arrow in a colour. */
-export const arrow = (from: m.Point, to: m.Point, color: m.Color = GREY): m.Mobject =>
+export const arrow = (from: m.Point, to: m.Point, color: m.Color): m.Mobject =>
   m.Arrow(from, to, { buff: 0.08 }).setColor(color);

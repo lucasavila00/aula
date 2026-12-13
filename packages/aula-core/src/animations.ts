@@ -297,8 +297,8 @@ function transformOf(
   mobject: Mobject,
   target: Mobject | undefined | null,
   opts: TransformOptions,
-  defaults: EngineDefaults = {},
-  hooks: TransformHooks = {},
+  defaults: EngineDefaults,
+  hooks: TransformHooks,
 ): TransformAnimation {
   const {
     pathArcCenters,
@@ -403,17 +403,11 @@ function lazy(
   mobject: Mobject,
   target: () => Mobject,
   opts: TransformOptions,
-  hooks?: TransformHooks | null | undefined,
-): TransformAnimation;
-function lazy(
-  mobject: Mobject,
-  target: () => Mobject,
-  opts: TransformOptions,
-  hooks: TransformHooks | null | undefined = {},
+  hooks: TransformHooks | null | undefined,
   Cls: new (
     mobject?: Mobject | null | undefined,
     opts?: AnimationOptions | null | undefined,
-  ) => TransformAnimation = TransformAnimation,
+  ) => TransformAnimation,
 ): TransformAnimation {
   const { pathArcCenters, replaceMobjectWithTargetInScene: _replace, pathArc, pathFunc, ...rest } = opts;
   const a = new Cls(mobject, rest);

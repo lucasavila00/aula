@@ -34,7 +34,7 @@ const LEXICON: Lexicon = {
 };
 
 /** The cue of the first paragraph of a one-chapter project with these timeline and this lexicon. */
-const cue = (timeline: () => TimelineItem[], lexicon: Lexicon = LEXICON) => {
+const cue = (timeline: () => TimelineItem[], lexicon: Lexicon) => {
   const chapter = AulaChapter({ id: "words", heading: say`Words`, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({

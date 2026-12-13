@@ -451,7 +451,7 @@ const ruleSet: FieldCheck = (at, value) => {
  * of a theme: a group or a field that a theme does not have, or a value that is not a value of
  * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
  * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`). */
-export function checkThemePart(name: string, part: unknown, call: Error, field = "theme"): void {
+export function checkThemePart(name: string, part: unknown, call: Error, field: string): void {
   if (part == null) return;
   const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/aula" } }`;
   if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);

@@ -25,7 +25,7 @@ export async function run(
   capabilities: Capabilities<SpawnCapability>,
   command: string,
   args: readonly string[],
-  options: { cwd?: string | null | undefined; feed?: ((stdin: Writable) => Promise<void>) | null | undefined } = {},
+  options: { cwd?: string | null | undefined; feed?: ((stdin: Writable) => Promise<void>) | null | undefined },
 ): Promise<Ran> {
   const { feed } = options;
   const child =

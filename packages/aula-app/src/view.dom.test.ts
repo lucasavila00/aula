@@ -31,7 +31,7 @@ const chapterList = (): HTMLElement => query("ol.chapters");
 const transcriptText = (): HTMLElement => query("#panel-transcript");
 
 /** A moment of a video of 40 s at 3 s that plays, with no wait; `with` changes its fields. */
-const moment = (changes: Partial<Moment> = {}): Moment => ({
+const moment = (changes: Partial<Moment>): Moment => ({
   now: 3,
   duration: 40,
   playback: "playing",
@@ -48,7 +48,7 @@ const moment = (changes: Partial<Moment> = {}): Moment => ({
 });
 
 /** A moment that shows the indicator for `wait`, at chapter `chapter`. */
-const waiting = (wait: Wait, chapter = 0): Moment => moment({ waiting: true, loading: true, wait, chapter });
+const waiting = (wait: Wait, chapter: number): Moment => moment({ waiting: true, loading: true, wait, chapter });
 
 /** The four chapters of the video: the title card and chapters 1 to 3, 10 s each. */
 const CHAPTERS = [
@@ -634,7 +634,7 @@ const flushClip = async (): Promise<void> => {
 };
 
 /** A video clip of `clips/a.mp4` at offset 0, paused, unless `changes` say otherwise. */
-const aClip = (changes: Partial<Clip> = {}): Clip => ({
+const aClip = (changes: Partial<Clip>): Clip => ({
   key: "a",
   kind: "video",
   path: "clips/a.mp4",

@@ -716,7 +716,7 @@ test("Vector.coordinateLabel and TipableVMobject", () => {
 /** `x` rounded to 6 decimals. */
 const six = (x: number): string => String(Math.round(x * 1e6) / 1e6 + 0);
 /** The point count and the first `n` points, rounded to 6 decimals. */
-function points(mob: m.Mobject, n = 1): string {
+function points(mob: m.Mobject, n: number): string {
   const ps = mob.getPoints();
   const shown = ps.slice(0, n).map((p) => `[${p.map(six).join(", ")}]`);
   return `${String(ps.length)}: ${shown.join(" ")}`;

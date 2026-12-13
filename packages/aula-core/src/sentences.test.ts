@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { checkTitle, AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "./index.ts";
+import { checkTitle, AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, type SayTimelineItem, show } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript } from "./text.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -16,7 +16,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 const CHUNK_WORDS = 22;
 
 /** The project of one chapter. */
-const project = (chapter: AulaChapter, title = say`Pipes`) =>
+const project = (chapter: AulaChapter, title: SayTimelineItem) =>
   resolvedVideo(AulaVideo({ id: "video", music: false, title, chapters: [chapter] }));
 
 test("each cue has the text of each word for a text voice, and the first word of each sentence", () => {

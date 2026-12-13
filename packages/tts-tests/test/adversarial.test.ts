@@ -11,10 +11,10 @@ import { GOLDEN, load, options, type Call, type Model } from "../src/narrator.ts
 import { refusal } from "./refuses.ts";
 
 const IDS = [1, 20, 31, 44, 52, 60, 3, 18, 2];
-const bytes = (o: WeightOptions = {}): Uint8Array => new Uint8Array(randomWeights(o));
+const bytes = (o: WeightOptions): Uint8Array => new Uint8Array(randomWeights(o));
 /** A model with random weights whose durations are about `frames` frames a token. */
-const narrator = (frames = 4): Model => load(bytes({ durationBias: Math.log1p(frames) }));
-const speak = (n: Model, ids: readonly number[], c: Call = {}) => n.speak(Uint32Array.from(ids), options(c));
+const narrator = (frames: number): Model => load(bytes({ durationBias: Math.log1p(frames) }));
+const speak = (n: Model, ids: readonly number[], c: Call) => n.speak(Uint32Array.from(ids), options(c));
 
 // --- Determinism ------------------------------------------------------------------------------------
 

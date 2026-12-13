@@ -26,7 +26,7 @@ const RIGHT: SiteBundleJson = {
 
 /** A site that serves `bundle` and two media files, by URL: the files, the URLs asked, and a
  * function that sends the event of `changes`. */
-function site(bundle: SiteBundleJson | string = RIGHT) {
+function site(bundle: SiteBundleJson | string) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [BUNDLE_URL]: typeof bundle === "string" ? bundle : JSON.stringify(bundle),

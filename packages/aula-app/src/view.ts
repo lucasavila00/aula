@@ -67,13 +67,13 @@ interface ShownClip {
 }
 
 /** `done/total`, after a space; nothing when the total is not known. */
-const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>
+const count = ({ done, total }: { done: number; total: number }, unit: string): string =>
   total > 0 ? ` ${String(done)}/${String(total)}${unit}` : "";
 
 /** The text of the loading indicator for `wait`: the step that the player waits for, with its
  * progress when the player knows it. The slides page uses it for its own indicator (#1324):
  * the same words, "Drawing chapter <n>…", when it waits for a chapter to draw. */
-export function waitText(wait: Wait, strings: UiStrings = uiStrings("en")): string {
+export function waitText(wait: Wait, strings: UiStrings): string {
   const waits = strings.waits;
   if (wait.kind === "build") return waits.build;
   if (wait.kind === "voice") {
@@ -98,7 +98,7 @@ export function waitText(wait: Wait, strings: UiStrings = uiStrings("en")): stri
 export function placeState(
   moment: Pick<Moment, "ready" | "making">,
   at: number,
-  strings: UiStrings = uiStrings("en"),
+  strings: UiStrings,
 ): string {
   if (readyEnd(moment.ready, at) > at) return strings.place.ready;
   const { making } = moment;
@@ -141,7 +141,7 @@ export function placeLabel(
   moment: Pick<Moment, "ready" | "making">,
   chapters: readonly TimelineChapter[],
   at: number,
-  strings: UiStrings = uiStrings("en"),
+  strings: UiStrings,
 ): string {
   const chapter = chapters[chapterAt(chapters, at)]?.title;
   return [clock(at), chapter, placeState(moment, at, strings)].filter((word) => word != null).join(" · ");
@@ -152,7 +152,7 @@ const span = ({ start, end }: Span): string => `${start.toFixed(3)}-${end.toFixe
 
 /** The text of the seek slider for a screen reader: the position, the length, and how far the
  * ready sound goes from the position. */
-export function seekText(now: number, duration: number, ready: number, strings: UiStrings = uiStrings("en")): string {
+export function seekText(now: number, duration: number, ready: number, strings: UiStrings): string {
   const state = ready > now ? fill(strings.place.readyTo, { clock: clock(ready) }) : strings.place.notReady;
   return fill(strings.place.seek, { now: clock(now), duration: clock(duration), state });
 }
@@ -361,8 +361,8 @@ export class Page implements View {
   constructor(
     document: Document,
     outside: Outside,
-    renderer?: (() => RenderLike) | null | undefined,
-    strings: UiStrings = uiStrings("en"),
+    renderer: (() => RenderLike) | null | undefined,
+    strings: UiStrings,
   ) {
     this.strings = strings;
     this.document = document;
@@ -842,7 +842,7 @@ export class Page implements View {
   }
 
   /** Shows `message`, and the text of each diagnostic under it. */
-  fail(message: string, diagnostics: readonly ShownDiagnostic[] = []): void {
+  fail(message: string, diagnostics: readonly ShownDiagnostic[]): void {
     this.publish({ error: { message, diagnostics } });
     this.onSettled();
   }

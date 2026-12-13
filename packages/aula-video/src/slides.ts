@@ -102,7 +102,7 @@ export function slideWrapChars(fontSize: number): number {
 /** `text` wrapped to lines of about `chars` characters, at spaces. The default is the wrap
  * at the largest size (`slideWrapChars(28)`, 60 characters, #1349): a caller that passes the
  * video's size passes its wrap too (`slideTextFontSize`). */
-export function wrapSlideText(text: string, chars = slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)): string {
+export function wrapSlideText(text: string, chars: number): string {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(" ")) {
@@ -160,7 +160,7 @@ export function slideTextScene(
   text: string,
   theme: Theme,
   fontSize: number,
-  chars: number = slideWrapChars(fontSize),
+  chars: number,
 ): Uint8Array {
   const ink = theme.picture.ink;
   const body = m.Text(wrapSlideText(text, chars), { role: "body", fontSize, color: ink });

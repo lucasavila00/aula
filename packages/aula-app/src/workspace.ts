@@ -110,7 +110,7 @@ interface Step {
 /** The state at the start: the list loads, and the video `name` of the page's URL is chosen,
  * paused (null: no video is chosen), in the view `view`. When the list comes without it, the first
  * video is chosen. */
-export const start = (name: string | null | undefined = null, view: ViewName = "video"): Open => ({
+export const start = (name: string | null | undefined, view: ViewName): Open => ({
   kind: "open",
   list: { kind: "loading" },
   chosen: name == null ? { kind: "none" } : { kind: "chosen", name, play: false },
@@ -126,7 +126,7 @@ export const start = (name: string | null | undefined = null, view: ViewName = "
  * strings; the English label of the view by default. */
 export type ViewLabel = (view: ViewName) => string;
 
-export function title(state: Workspace, labelOf: ViewLabel = (view) => viewOf(view).label): string | null | undefined {
+export function title(state: Workspace, labelOf: ViewLabel): string | null | undefined {
   if (state.kind !== "open" || state.site == null || state.list.kind !== "listed") return null;
   const { url } = state;
   const video = state.list.videos.find((one) => one.id === url) ?? null;
@@ -155,7 +155,7 @@ const watch = (chosen: Chosen): Effect[] =>
 
 /** The state after `event`, and its effects. An event that does not apply to the state gives the
  * same state and no effect. */
-export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel = (view) => viewOf(view).label): Step {
+export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel): Step {
   if (state.kind === "crashed") {
     return { state, effects: event.type === "crashed" ? [{ kind: "later", crash: event.crash }] : [] };
   }

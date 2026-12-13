@@ -176,7 +176,7 @@ export function diskPath(capabilities: Capabilities<FsCapability>, root: string,
  * `node_modules/<name>/…`. aula's own files (the engine, and the files `glue`: the caller's
  * own files) have no name. An imported file is named the same way (`assetModule`: its absolute
  * path). It reads the file system for `exists` and `media`. */
-export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[] = []): Host {
+export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[]): Host {
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined | null => {
     if (!file.startsWith("/") || all.some((g) => file.startsWith(g))) return undefined;
@@ -312,8 +312,8 @@ export async function loadIndex(
   load: LoadModule,
   root: string,
   folder: string,
-  only: readonly string[] = [],
-  glue: readonly string[] = [],
+  only: readonly string[],
+  glue: readonly string[],
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<LoadedEntry> {
   const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
@@ -377,8 +377,8 @@ export async function loadVideo(
   load: LoadModule,
   root: string,
   folder: string,
-  only: readonly string[] = [],
-  glue: readonly string[] = [],
+  only: readonly string[],
+  glue: readonly string[],
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<ResolvedVideo> {
   const loaded = await loadIndex(capabilities, load, root, folder, only, glue, resolveSpecifier);

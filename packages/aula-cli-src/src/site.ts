@@ -235,7 +235,7 @@ export function videoHtml(
   siteTitle: string,
   video: { title: string; description: string | null | undefined; markdown?: string | null | undefined },
   base: string | null | undefined,
-  view: ViewName = "video",
+  view: ViewName,
   labelFor?: ((view: ViewName) => string) | null | undefined,
 ): string {
   const title = viewTitle(siteTitle, video, view, labelFor?.(view));
@@ -264,7 +264,7 @@ function firstParagraph(project: LocalVideo): string | null | undefined {
 }
 
 /** The files under `folder`, as paths from it with `/`: not hidden files, not `node_modules`. */
-async function walk(capabilities: Capabilities<FsCapability>, folder: string, from = ""): Promise<string[]> {
+async function walk(capabilities: Capabilities<FsCapability>, folder: string, from: string): Promise<string[]> {
   const found: string[] = [];
   const entries = await capabilities.fs.readdir(path.join(folder, from), { withFileTypes: true });
   for (const entry of entries.toSorted((a, b) => (a.name < b.name ? -1 : 1))) {

@@ -5,7 +5,7 @@ import { BUFFER, DELAY, type Event, type Facts, IDLE, next, position, type State
 /** Three chapters of 4 s. `ready` is the end of the ready part from any second: by default, all of
  * chapter 0 is ready. `played`, the position of the sound, is at `now` by default: a video that
  * plays from second 0 at audio time 0. */
-const facts = (over: Partial<Facts> = {}): Facts => ({
+const facts = (over: Partial<Facts>): Facts => ({
   now: 0,
   played: over.now ?? 0,
   clock: true,

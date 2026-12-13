@@ -82,7 +82,7 @@ interface PoolWorkerData {
 export function nodePool(
   capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>,
   size: number,
-  entry: URL = POOL_WORKER,
+  entry: URL,
   cores?: number | null | undefined,
 ): Pool {
   const data: PoolWorkerData | undefined | null = workerData;

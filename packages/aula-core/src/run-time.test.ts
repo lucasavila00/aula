@@ -26,7 +26,7 @@ function timings(
 ) {
   const now = new Map<string, number>();
   const rows = new Map<string, string[]>();
-  const probe = (name: string, opts: m.AnimationOptions | null | undefined = {}): m.Animation => {
+  const probe = (name: string, opts: m.AnimationOptions | null | undefined): m.Animation => {
     rows.set(name, []);
     return m.UpdateFromAlphaFunc(m.Dot(), (_, alpha) => now.set(name, alpha), { rateFunc: m.linear, ...opts });
   };

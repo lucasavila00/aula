@@ -236,7 +236,7 @@ function hostedFile(
  * (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads in that video:
  * `aula tokens <folder>` tests a reading with it (#1131). */
 export function textTokens(
-  lexicon: Lexicon = {},
+  lexicon: Lexicon,
   language: NarrationLanguage,
 ): (text: string) => Promise<TokenBatch[]> {
   const phonemize =

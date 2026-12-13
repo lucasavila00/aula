@@ -189,7 +189,7 @@ const dots = (count: number): m.Mobject[] => {
 /** A curve of `count` points that `alwaysRedraw` makes again on each frame while a phase moves
  * from 0 to 5 in `t` seconds (the chapter of #885). The recording keeps one outline for each
  * frame: the point above the recording limit of `redraw`. `made` sees the phase of each redraw. */
-export const redrawnWave = (count: number, made: (phase: number) => void = () => undefined): Built =>
+export const redrawnWave = (count: number, made: (phase: number) => void): Built =>
   one(say`A wave that is drawn again on each frame`, [1], () => {
     const phase = m.ValueTracker(0);
     const curve = m.alwaysRedraw(() => {
@@ -728,7 +728,7 @@ export function draw(
   built: Built,
   t: number,
   now: () => number,
-  scene: (bytes: Uint8Array) => void = () => undefined,
+  scene: (bytes: Uint8Array) => void,
 ): Drawn {
   const scenes: number[] = [];
   let seconds = 0;

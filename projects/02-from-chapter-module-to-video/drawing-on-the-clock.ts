@@ -48,7 +48,7 @@ const fileBlock = (x0: number, x1: number, y: number, height: number): m.Mobject
     .moveTo([(x0 + x1) / 2, y]);
 
 /** An amber play bar from `x0` to `x1` under the time line. */
-const playBar = (x0: number, x1: number, color: m.Color = CODE): m.Mobject =>
+const playBar = (x0: number, x1: number, color: m.Color): m.Mobject =>
   m
     .Rectangle({ width: x1 - x0, height: 0.14 })
     .setStroke(color, { width: 0 })

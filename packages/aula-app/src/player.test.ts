@@ -54,7 +54,7 @@ interface Part {
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
-const done = (seconds: number, version = 0): Part => ({
+const done = (seconds: number, version: number): Part => ({
   length: seconds,
   cues: [{ at: 0, length: seconds, spoken: true, version }],
   picture: version,
@@ -109,7 +109,7 @@ function setup() {
   const scenes = new Map<string, Uint8Array<ArrayBuffer>>();
   /** Chapter `index` drawn as `part`, with its sound at `speed`: the fake stretch of the build
    * takes every `speed`-th sample of the sound at 1× (each cue has one level). */
-  const chapterOf = (index: number, part: Part | null | undefined, speed = 1): BuiltChapter | undefined | null => {
+  const chapterOf = (index: number, part: Part | null | undefined, speed: number): BuiltChapter | undefined | null => {
     if (part == null) return undefined;
     const key = JSON.stringify([index, part, speed]);
     const old = built.get(key);
@@ -172,9 +172,9 @@ function setup() {
   const timeline = (
     lengths: number[],
     parts: (Part | null | undefined)[],
-    building = true,
-    stems: BuildState["stems"] = null,
-    speed = 1,
+    building: boolean,
+    stems: BuildState["stems"],
+    speed: number,
   ): BuildState => {
     let at = 0;
     const chapters = lengths.map((length, index) => {

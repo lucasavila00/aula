@@ -186,7 +186,7 @@ function boxes(bytes: Uint8Array, from: number, to: number): Box[] {
   return out;
 }
 
-const childOf = (bytes: Uint8Array, box: Box | undefined | null, type: string, skip = 0): Box | undefined | null =>
+const childOf = (bytes: Uint8Array, box: Box | undefined | null, type: string, skip: number): Box | undefined | null =>
   box == null ? undefined : boxes(bytes, box.start + skip, box.end).find((b) => b.type === type);
 
 /** The codec of the AAC description of an `mp4a` entry (`esds`): its object type, or undefined. */

@@ -53,7 +53,7 @@ function capabilities(out: string[]) {
 }
 
 /** `aula check --json` on `project`: its parsed JSON. */
-async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<unknown> {
+async function checkJson(project: Parameters<typeof check>[2], only: readonly string[]): Promise<unknown> {
   const out: string[] = [];
   await check(capabilities(out), ROOT, project, only, true);
   expect(out).toHaveLength(1);

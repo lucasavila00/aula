@@ -1234,7 +1234,7 @@ class MobjectClass {
   }
   /** Moves the critical point in `direction` to the frame edge, `buff` inside (Manim
    * `align_on_border`). */
-  alignOnBorder(direction: Point, buff = MED_LARGE_BUFF): this {
+  alignOnBorder(direction: Point, buff: number): this {
     const here = this.getCriticalPoint(direction);
     const v = [0, 1].map((k) => {
       const d = direction[k] ?? 0;
@@ -2801,8 +2801,8 @@ export function engineAnimation<T extends Animation>(
     shift?: Point | null | undefined;
     scale?: number | null | undefined;
     pathFunc?: PathFunc | null | undefined;
-  } = {},
-  defaults: EngineDefaults = {},
+  },
+  defaults: EngineDefaults,
 ): T {
   made = {
     handle,
@@ -3015,7 +3015,7 @@ export interface StyleOptions {
 }
 
 /** `m` with the style options applied, in Manim's order. */
-export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
+export function styled<T extends Mobject>(m: T, style: StyleOptions): T {
   if (style.color != null) raw(m).setColor(style.color, true);
   raw(m).setFill(style.fillColor ?? undefined, style.fillOpacity ?? undefined, true);
   raw(m).setStroke(
@@ -3028,7 +3028,7 @@ export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
 }
 
 /** A new shape with the style options applied, in Manim's order. */
-function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
+function shape(make: () => RawMobject, style: StyleOptions): Mobject {
   return styled(wrap(make()), style);
 }
 
@@ -4104,7 +4104,7 @@ export interface ParagraphOptions {
  * under the paragraph, and that the rules of the theme read (`theme.ruleSet`, the `paragraph`
  * hook). `options.lead` starts each move of the paragraph a little before its words; a framework
  * sets it (`@beff/aula-method` gives 0.1 s). */
-export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): TimelineItem {
+export function paragraph(notes: Notes, options: ParagraphOptions): TimelineItem {
   const lead = options.lead ?? 0;
   return item("paragraph", (call) => ({ kind: "paragraph", call, notes, lead }));
 }
@@ -4886,7 +4886,7 @@ const reportOf = (handle: RawChapter, slides: boolean): Diagnostic[] =>
 function finished(
   handle: RawChapter,
   theme: Pick<Theme, "page" | "ruleSet">,
-  files: readonly Diagnostic[] = [],
+  files: readonly Diagnostic[],
   chapter?: ChapterFacts | null | undefined,
 ): ChapterRun {
   handle.finish();

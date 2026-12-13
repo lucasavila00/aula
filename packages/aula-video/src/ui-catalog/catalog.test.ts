@@ -10,7 +10,7 @@ import { fill, mergeCatalog, plural, UI_CATALOGS, uiStrings, type UiCatalog } fr
 import { VIEWS } from "../views.ts";
 
 /** Every leaf of `value`, by its path. */
-function leaves(value: unknown, path = ""): Map<string, unknown> {
+function leaves(value: unknown, path: string): Map<string, unknown> {
   const found = new Map<string, unknown>();
   if (typeof value === "object" && value != null) {
     for (const [key, entry] of Object.entries(value)) {

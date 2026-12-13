@@ -73,7 +73,7 @@ const timings: Timing[] = CUES.map(() => ({
 const narration = timeChapter(CUES, timings);
 
 /** A WAV file of `samples` (mono, 16-bit) at `rate`. */
-function wavFile(samples: Int16Array, rate = RATE, channels = 1): Uint8Array {
+function wavFile(samples: Int16Array, rate: number, channels: number): Uint8Array {
   const bytes = new Uint8Array(44 + samples.length * 2);
   const view = new DataView(bytes.buffer);
   const text = (at: number, value: string): void => {

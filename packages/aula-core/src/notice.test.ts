@@ -50,7 +50,7 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
 }
 
 /** The codes of the findings of chapter `index` of `project`. */
-const codes = (project: ResolvedVideo, index = 1): (string | null | undefined)[] =>
+const codes = (project: ResolvedVideo, index: number): (string | null | undefined)[] =>
   checkChapter(project, index).diagnostics.map((d) => d.code);
 
 /** What `read` gives of the stage after each play of chapter `index` of `project`, as a rule of

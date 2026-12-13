@@ -91,10 +91,10 @@ const ROOT = new URL("https://host.example/site/");
  * still of a paragraph is a URL `still:<n>`, with the alt text "notes of <chapter>.<paragraph>". */
 export async function openPage(
   path: string,
-  loaded: Record<string, LoadedText> = {},
-  given?: Outside | null | undefined,
-  heldChapters: number[] = [],
-  language: string = "en",
+  loaded: Record<string, LoadedText>,
+  given: Outside | null | undefined,
+  heldChapters: number[],
+  language: string,
 ): Promise<TestPage> {
   document.body.innerHTML = markup(uiStrings(language));
   const page = new Page(document, given ?? outside, undefined, uiStrings(language));

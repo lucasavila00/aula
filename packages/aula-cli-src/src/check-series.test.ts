@@ -45,8 +45,8 @@ type Caps = Capabilities<
 
 async function withCaps<T>(
   run: (capabilities: Caps, out: string[], err: string[]) => Promise<T>,
-  now = () => 0,
-  parallelism = 4,
+  now: () => number,
+  parallelism: number,
 ): Promise<{ ok: T; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
@@ -164,7 +164,7 @@ interface Gate {
 
 const unopened = (): void => undefined;
 
-function gate(fail = false): Gate {
+function gate(fail: boolean): Gate {
   let open = unopened;
   const wait = new Promise<void>((resolve) => {
     open = resolve;

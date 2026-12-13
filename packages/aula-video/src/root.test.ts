@@ -25,7 +25,7 @@ const capabilities = Capabilities.create<FsCapability>({
 
 /** A temporary base folder with `dirs` (relative) made and `files` (relative path, text)
  * written. The caller disposes it (`await using`). */
-async function base(files: ReadonlyMap<string, string>, dirs: readonly string[] = []) {
+async function base(files: ReadonlyMap<string, string>, dirs: readonly string[]) {
   const temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-"));
   for (const dir of dirs) await fs.mkdir(path.join(temp.path, dir), { recursive: true });
   for (const [file, text] of files) {
@@ -292,7 +292,7 @@ const loaderOf =
   };
 
 /** A minimal video module export. */
-const aVideo = (id = "v") => AulaVideo({ id, title: say`V`, music: false, chapters: [] });
+const aVideo = (id: string) => AulaVideo({ id, title: say`V`, music: false, chapters: [] });
 
 /** The fake resolver of the specifier tests (#1444): `my-kit/theme` from its folder. */
 const kitThemeFile = (folder: string): string => path.join(folder, "node_modules/my-kit/theme.ts");

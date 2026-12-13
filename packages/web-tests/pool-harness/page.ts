@@ -40,7 +40,7 @@ const PHONON_FILES = {
 
 /** A pool of `size` workers of `url`, and the workers that it started, the crashes, and the
  * compiles of each build of Phonon by the page. */
-function pool(url: string, size: number, weights?: string | null | undefined, files: Record<string, string> = {}) {
+function pool(url: string, size: number, weights: string | null | undefined, files: Record<string, string>) {
   const started: Worker[] = [];
   const crashes: string[] = [];
   const compiles: Record<string, number> = {};
@@ -128,7 +128,7 @@ const harness = {
   },
   /** A task whose worker dies (`task`), then a task: the error of the first, the result of the
    * second, the workers that started and the crashes. */
-  async dies(url: string, task: keyof typeof DIE = "die") {
+  async dies(url: string, task: keyof typeof DIE) {
     const { pool: workers, started, crashes } = pool(url, 1);
     await using made = workers;
     const died = await made.run(DIE[task], undefined).then(

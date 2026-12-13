@@ -15,7 +15,7 @@ const C = Math.round(CROSS * RATE);
 const BLOCK = 128;
 
 /** A processor on fake globals: `send` gives it a message, `run` renders `count` samples. */
-function processor(rate = RATE) {
+function processor(rate: number) {
   const scope = { sampleRate: rate, currentFrame: 0 };
   const received: FromProcessor[] = [];
   const listeners: ((event: MessageEvent<ToProcessor>) => void)[] = [];
@@ -79,9 +79,9 @@ const audio = (
   generation: number,
   chapters: Patch[],
   limit: number,
-  shift = 0,
-  drop: number[] = [],
-  speed = 1,
+  shift: number,
+  drop: number[],
+  speed: number,
 ): ToProcessor => ({
   kind: "audio",
   generation,

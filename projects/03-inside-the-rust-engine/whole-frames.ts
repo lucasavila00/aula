@@ -86,7 +86,7 @@ export default AulaChapter({
     /** A bar sits inside the outline of its play, `INSET` from each side, so that two plays never read as one bar. */
     const INSET = 0.1;
     /** An amber bar in the outline from `from` to `to`, `fill` of its width full. */
-    const bar = (y: number, from: number, to: number, fill = 1): m.Mobject => {
+    const bar = (y: number, from: number, to: number, fill: number): m.Mobject => {
       const width = (x(to) - x(from) - 2 * INSET) * fill;
       return m
         .Rectangle({ width, height: 0.3 })

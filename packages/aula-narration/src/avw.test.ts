@@ -33,11 +33,11 @@ const SETTINGS = {
   source_phase: "seeded",
   source_aperiodic: true,
 };
-const config = (settings: object = SETTINGS, format = "aula-voice-raw"): Uint8Array =>
+const config = (settings: object, format: string): Uint8Array =>
   encode({ format, format_version: 1, student_config: settings, tokens: { vowel_ids: [1] } });
 
 /** A safetensors file with the tensors `shapes`, all zero. Optional `dtypes` pick F16 or F32. */
-function safetensors(shapes: Record<string, number[]>, dtypes: Record<string, "F16" | "F32"> = {}): Uint8Array {
+function safetensors(shapes: Record<string, number[]>, dtypes: Record<string, "F16" | "F32">): Uint8Array {
   const header: Record<string, unknown> = { __metadata__: { format: "pt" } };
   let at = 0;
   for (const [name, shape] of Object.entries(shapes)) {
@@ -93,7 +93,7 @@ test("a tensor that is not F32 is an error", () => {
 });
 
 /** A safetensors file with the raw header `header` (JSON) and `data` after it. */
-function rawSafetensors(header: unknown, dataLength = 8): Uint8Array {
+function rawSafetensors(header: unknown, dataLength: number): Uint8Array {
   const text = encode(header);
   const file = new Uint8Array(8 + text.length + dataLength);
   new DataView(file.buffer).setBigUint64(0, BigInt(text.length), true);

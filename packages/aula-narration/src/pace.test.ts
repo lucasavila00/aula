@@ -9,7 +9,7 @@ const RATE = 1000;
 const word = (text: string, start: number, end: number) => ({ text, start, end });
 
 /** `length` samples of silence, with `level` from `from` to `to`. */
-const sound = (length: number, from: number, to: number, level = 1): Float32Array =>
+const sound = (length: number, from: number, to: number, level: number): Float32Array =>
   new Float32Array(length).fill(level, from, to);
 
 describe("pace", () => {

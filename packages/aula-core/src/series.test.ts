@@ -12,7 +12,7 @@ import type { Card } from "./index.ts";
 import { diagnosticOf, v8Frames } from "./run.ts";
 import { runUserCode } from "./user-code.ts";
 
-const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]> = {}): AulaVideo =>
+const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
   AulaVideo({ id, title: say`Video`, music: false, chapters: [], ...more });
 
 const card: Card = () => undefined;
@@ -24,7 +24,7 @@ const series = (id: string, title: string): AulaSeries =>
   AulaSeries({ id, title, videos: [video(title.toLowerCase())] });
 
 /** The project of the video `id` of `root`. */
-const of = (root: AulaVideo | AulaSeries, id: string, inputs: VideoInputs = EN): ResolvedVideo => {
+const of = (root: AulaVideo | AulaSeries, id: string, inputs: VideoInputs): ResolvedVideo => {
   const found = resolveVideos(root, inputs).videos.find((each) => each.id === id);
   if (found == null) throw new Error(`no video ${id}`);
   return found;

@@ -50,7 +50,7 @@ export function scriptUnclear(
 export function wordNotes(
   script: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
-  unclear: ScriptUnclear | null | undefined = null,
+  unclear: ScriptUnclear | null | undefined,
 ): WordNote[] {
   const lists = unclear ?? scriptUnclear(script, only);
   const notes = new Map<string, WordNote>();

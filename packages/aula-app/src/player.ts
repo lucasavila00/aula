@@ -432,7 +432,7 @@ interface Segment {
 export function createPlayer(
   capabilities: PlayerCapabilities,
   view: View,
-  strings: UiStrings = uiStrings("en"),
+  strings: UiStrings,
 ): Player {
   let video: Video | null | undefined = null;
   /** The state of the player: only `dispatch` changes it. */

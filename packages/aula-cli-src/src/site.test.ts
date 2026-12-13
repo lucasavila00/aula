@@ -106,7 +106,7 @@ async function bundleJson(out: string): Promise<SiteBundle> {
 const project = (id: string, lib: string, title: string): string =>
   `import { AulaVideo, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
 
-const emptyProject = (id: string, title: string, draft = false): string =>
+const emptyProject = (id: string, title: string, draft: boolean): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 /** A project with the music bed of `seed`. */
@@ -135,7 +135,7 @@ const chapterProject = (
   ].join("\n");
 
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
-const series = (id: string, title: string, folders: readonly string[], more = ""): string =>
+const series = (id: string, title: string, folders: readonly string[], more: string): string =>
   [
     'import { AulaSeries } from "@beff/aula";',
     ...folders.map((folder, i) => `import v${String(i)} from "./${folder}/index.ts";`),

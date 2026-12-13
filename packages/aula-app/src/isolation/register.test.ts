@@ -49,7 +49,7 @@ class FakeContainer implements IsolationContainer {
  * so `isolation.js` registers at the site root. */
 function fakePage(
   container: FakeContainer | undefined | null,
-  options: { isolated?: boolean | null | undefined; frame?: boolean | null | undefined } = {},
+  options: { isolated?: boolean | null | undefined; frame?: boolean | null | undefined },
 ) {
   const storage = new Map<string, string>();
   const done = { reloads: 0, downloads: 0, failed: 0 };

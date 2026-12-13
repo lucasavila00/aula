@@ -29,7 +29,7 @@ interface FakeSource {
   stop(when?: number | null | undefined): void;
 }
 
-function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = true) {
+function fakeContext(now: number, sampleRate: number, worklet: boolean) {
   const gains: FakeGain[] = [];
   /** The modules that the page loads, and the end of each load. */
   const modules: { url: string; loaded: () => void }[] = [];
@@ -110,10 +110,10 @@ function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = tr
         started: null,
         stopped: null,
         connect: (destination) => destination,
-        start: (when: number | null | undefined = 0, offset: number | null | undefined = 0) => {
+        start: (when: number | null | undefined, offset: number | null | undefined) => {
           source.started = { when: when ?? 0, offset: offset ?? 0 };
         },
-        stop: (when = 0) => {
+        stop: (when: number) => {
           source.stopped = when;
         },
       };
@@ -129,7 +129,7 @@ function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = tr
     modules,
     resumes,
     /** The browser changes the state. With `quiet`, it sends no `statechange` (WebKit, #862). */
-    setState: (next: string, quiet = false) => {
+    setState: (next: string, quiet: boolean) => {
       state = next;
       if (quiet) return;
       // A copy: a `once` listener removes itself while this loop runs.

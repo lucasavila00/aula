@@ -36,7 +36,7 @@ export function narratorSwap(): void {
               name?: string | null | undefined;
               arg?: { narrator?: MessagePort | null | undefined } | null | undefined;
             },
-            transfer: Transferable[] = [],
+            transfer: Transferable[],
           ) => {
             const narrator = message.arg?.narrator;
             const fake = window.aulaNarrator;
@@ -64,7 +64,7 @@ export function narratorSwap(): void {
 export async function fakeNarrator(
   target: Page | BrowserContext,
   script: (arg: number) => void,
-  arg = 0,
+  arg: number,
 ): Promise<void> {
   await target.addInitScript(narratorSwap);
   await target.addInitScript(script, arg);

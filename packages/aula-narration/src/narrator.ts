@@ -79,7 +79,7 @@ export interface Narrator {
  * `predictAulaVoice` as it is (#1362). */
 export function narratorOf(
   weights: () => Promise<Uint8Array>,
-  phonemizeOf: Phonemize = phonemize,
+  phonemizeOf: Phonemize,
   language: NarrationLanguage,
 ): Narrator {
   let loading: Promise<AulaVoiceParts> | null | undefined = null;

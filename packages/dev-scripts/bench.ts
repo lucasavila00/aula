@@ -69,7 +69,7 @@ const since = (start: number): number => (performance.now() - start) / 1000;
  * CLI's pid. */
 async function aula(
   args: string[],
-  profile: string | null | undefined = null,
+  profile: string | null | undefined,
 ): Promise<{ seconds: number; lines: [string, number][]; pid: number }> {
   log.out(`\n== aula ${args.join(" ")}`);
   const env = { ...process.env };

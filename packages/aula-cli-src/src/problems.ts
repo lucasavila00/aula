@@ -17,7 +17,7 @@ export async function printDiagnostics(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
   diagnostics: readonly Diagnostic[],
-  print: (text: string) => void = (text) => capabilities.log.out(text),
+  print: (text: string) => void,
 ): Promise<void> {
   await loadEngine();
   for (const d of diagnostics) print(renderDiagnostic(await withSource(capabilities, root, d)));

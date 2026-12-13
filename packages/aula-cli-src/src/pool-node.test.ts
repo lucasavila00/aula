@@ -146,8 +146,8 @@ const soon = (_seconds: number, then: () => void): Disposable => {
  * started thread ended, and a promise of a line of the workers' output. */
 function threadsOf(
   start: (entry: URL, options: WorkerOptions) => Worker,
-  free = Number.POSITIVE_INFINITY,
-  timer: (seconds: number, then: () => void) => Disposable = () => ({ [Symbol.dispose]: () => undefined }),
+  free: number,
+  timer: (seconds: number, then: () => void) => Disposable,
 ): {
   capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>;
   ended: () => boolean[];

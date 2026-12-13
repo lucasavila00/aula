@@ -72,7 +72,7 @@ const twoVoices = (): UiState =>
 
 /** The kept settings: the captions at the video's value, the narrator `narrator` and the speed
  * `speed`. */
-const kept = (narrator: Choice<Voice> = VIDEO, speed: Choice<Speed> = VIDEO): UiEvent => ({
+const kept = (narrator: Choice<Voice>, speed: Choice<Speed>): UiEvent => ({
   type: "kept",
   settings: {
     narrator,
@@ -833,7 +833,7 @@ class Clock {
 }
 
 /** A page with a mouse and full screen, where a video is chosen and plays. */
-const playing = (touch = false): Clock =>
+const playing = (touch: boolean): Clock =>
   new Clock(start())
     .send({ type: "browser", touch, fullscreen: true })
     .send({ type: "chosen" })
@@ -982,7 +982,7 @@ test("the tabs: Chapters is selected at the start; a click selects a tab; the ta
 });
 
 /** The step of the key `pressed` on the tab `at`. */
-const tabKey = (at: ListPanel, pressed: TabKey, state = start()): Step =>
+const tabKey = (at: ListPanel, pressed: TabKey, state: UiState): Step =>
   reduce(state, { type: "tab key", key: pressed, at });
 
 /** The tab that the key `pressed` on the tab `at` selects, and the effects. */

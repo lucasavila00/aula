@@ -72,7 +72,7 @@ type Fake = ReturnType<typeof fakeOutside>;
 
 /** The page at intro, with the kept settings of `store`, and its fake outside. */
 async function settingsPage(
-  store: SettingStore & { entries: Map<string, string> } = memory(),
+  store: SettingStore & { entries: Map<string, string> },
 ): Promise<{ page: TestPage["page"]; fake: Fake; store: SettingStore & { entries: Map<string, string> } }> {
   const fake = fakeOutside(store);
   current = await openPage("intro/", {}, fake.outside);

@@ -84,13 +84,13 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
  * A component reads its new scale and place from its drawing (`follower`). Play them on the first phrase of
  * the recap. `items` are Mobjects or components. At most three objects and two per column.
  */
-export function recap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): m.Animation[] {
+export function recap(items: readonly m.Mobject[], given: Partial<RecapOptions>): m.Animation[] {
   return targets("recap", items, given).map((t, i) => m.Transform(items[i]!, t));
 }
 
 /** `recap` applied at once, for objects that appear already in their recap panels.
  * Same options as `recap`. */
-export function placeRecap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): void {
+export function placeRecap(items: readonly m.Mobject[], given: Partial<RecapOptions>): void {
   targets("placeRecap", items, given).forEach((t, i) => {
     items[i]!.become(t);
   });

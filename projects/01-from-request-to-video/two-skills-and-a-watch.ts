@@ -7,7 +7,7 @@ import { kit } from "example-kit";
 const { AUDIO, CODE, ERROR, FAINT, GREY, HOST, INK, TEXT, arrow } = kit.aula;
 
 /** A grey folder with a tab, centred at `center`. */
-function folder(center: m.Point, w = 1.7, h = 1.15): m.Mobject {
+function folder(center: m.Point, w: number, h: number): m.Mobject {
   const [x, y] = center;
   return m
     .Polygon(
@@ -29,7 +29,7 @@ const page = (center: m.Point): m.Mobject => kit.document(GREY, 0.5, 0.64).moveT
 const stack = (center: m.Point): m.Mobject => m.VGroup(page(center), page([center[0] + 0.14, center[1] + 0.12]));
 
 /** One open tray. */
-function tray(center: m.Point, w = 2.4, h = 2.0): m.Mobject {
+function tray(center: m.Point, w: number, h: number): m.Mobject {
   return m
     .RoundedRectangle({ width: w, height: h, cornerRadius: 0.1 })
     .setStroke(GREY, { width: 2.5 })
@@ -80,7 +80,7 @@ function noteTile(center: m.Point, plugged: boolean): m.Mobject {
 }
 
 /** A blue browser window; `greens` are the play-bar blocks, filled green separately. */
-function browserWindow(center: m.Point, w = 5.0, h = 2.4): { group: m.Mobject; greens: m.Mobject[] } {
+function browserWindow(center: m.Point, w: number, h: number): { group: m.Mobject; greens: m.Mobject[] } {
   const [x, y] = center;
   const frame = m
     .RoundedRectangle({ width: w, height: h, cornerRadius: 0.12 })

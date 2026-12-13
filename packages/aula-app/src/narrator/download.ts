@@ -16,7 +16,7 @@ export async function readWithProgress(
   total: number,
   progress: (received: number, total: number) => void,
   now: () => number,
-  every = 100,
+  every: number,
 ): Promise<Uint8Array<ArrayBuffer>> {
   progress(0, total);
   if (!response.body) {

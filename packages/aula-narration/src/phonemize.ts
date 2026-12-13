@@ -26,7 +26,7 @@ export function keepVocab(phonemes: string, vocab: ReadonlySet<string>): string 
  * calls with the same key share one in-flight read. The map grows with each new string for the
  * life of the process; nothing evicts entries. `many` batches independent texts so the tagger
  * can run one matrix product across them; cache hits still skip work. */
-export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
+export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon): Phonemize {
   const cache = new Map<string, Promise<string>>();
   const lex = lexiconKey(lexicon);
   const readOne = async (text: string): Promise<string> => {
@@ -81,7 +81,7 @@ export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon =
 /** Kokoro's Brazilian Portuguese phonemes, keeping only `vocab`: the project lexicon, aula's
  * Portuguese lexicon rules (in the engine, `lexicon::apply_pt`), then eSpeak NG `pt-br` through
  * misaki 0.9.4 `EspeakG2P`. No English tagger. */
-export function portuguesePhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
+export function portuguesePhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon): Phonemize {
   const cache = new Map<string, Promise<string>>();
   const lex = lexiconKey(lexicon);
   const read = async (text: string): Promise<string> => {
@@ -101,7 +101,7 @@ export function portuguesePhonemizer(vocab: ReadonlySet<string>, lexicon: Lexico
 /** Kokoro's Spanish phonemes, keeping only `vocab`: the project lexicon, aula's Spanish lexicon
  * rules (in the engine, `lexicon::apply_es`), then eSpeak NG `es-419` through misaki 0.9.4
  * `EspeakG2P`. No English tagger. */
-export function spanishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
+export function spanishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon): Phonemize {
   const cache = new Map<string, Promise<string>>();
   const lex = lexiconKey(lexicon);
   const read = async (text: string): Promise<string> => {

@@ -94,7 +94,7 @@ async function viewSwitch(page: Page, height: number): Promise<void> {
 
 /** Opens the article of the chosen video with the switch (#1261), checks that it has no sideways
  * scroll, and goes back to the player. */
-async function article(page: Page, check: () => Promise<void> = () => Promise.resolve()): Promise<void> {
+async function article(page: Page, check: () => Promise<void>): Promise<void> {
   await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
   await expect(page).toHaveURL(/\/article\/(#.*)?$/);
   await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
@@ -153,7 +153,7 @@ async function tabsAndPanel(page: Page, control: number): Promise<void> {
  * directly under it, the title block, the tab bar and the panel, from the top, with no horizontal
  * scroll. No header: the player is at the top of the page. The picture has the shape of the scene,
  * but in the short layout (`shaped` false). */
-async function oneColumn(page: Page, shaped = true): Promise<Awaited<ReturnType<typeof parts>>> {
+async function oneColumn(page: Page, shaped: boolean): Promise<Awaited<ReturnType<typeof parts>>> {
   const found = await parts(page);
   await expect(page.locator(".site-header")).toHaveCount(0);
   expect(found.player.y + found.player.height).toBeLessThanOrEqual(found.playlist.y);

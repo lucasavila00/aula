@@ -20,7 +20,7 @@ function findings(
     picture?: m.ThemePart["picture"] | null | undefined;
     ruleSet?: readonly Rule[] | null | undefined;
     camera?: "off" | "push-in" | "drift" | "breathe" | null | undefined;
-  } = {},
+  },
 ): string[] {
   const chapter = AulaChapter({
     id: "layout",
@@ -49,7 +49,7 @@ const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>
     s.play(...objects().map((o) => m.FadeIn(o)));
   }, options ?? undefined);
 
-const label = (text: string, fontSize = 21): m.Mobject => m.Text(text, { fontSize });
+const label = (text: string, fontSize: number): m.Mobject => m.Text(text, { fontSize });
 
 test("a clean frame has no finding", () => {
   expect(shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label")])).toEqual([]);
@@ -199,7 +199,7 @@ test("two animations of one play that change one object; two members of one grou
 const safeRight = m.FRAME_WIDTH / 2 - 0.27;
 
 /** A label whose right edge is `past` units past the right edge of the safe area, at height `y`. */
-function atEdge(past: number, y = 0): m.Mobject {
+function atEdge(past: number, y: number): m.Mobject {
   const t = label("edge", 24);
   return t.moveTo([safeRight + past - t.width / 2, y]);
 }

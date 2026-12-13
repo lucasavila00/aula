@@ -41,8 +41,8 @@ export async function oneThreadRuntime(module: CompiledBuild): Promise<PhononRun
 export async function threadRuntime(
   module: CompiledBuild,
   cores: number,
-  threads = THREADS,
-  build: () => Promise<ThreadBuild> = () => import("phonon-tts/raw-threads"),
+  threads: number,
+  build: () => Promise<ThreadBuild>,
 ): Promise<PhononRuntime> {
   const raw = await inStep("wasm load", async () => {
     const [loaded, compiled] = await Promise.all([build(), module()]);

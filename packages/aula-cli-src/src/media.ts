@@ -22,7 +22,7 @@ export const VIDEO: VideoFormat = { width: 1280, height: 720, fps: 60 };
 
 /** The format of `aula export` at the height `height` (its width is the height × 16 / 9) and the
  * rate `fps`: by default the default format (`VIDEO`). */
-export function videoFormat(height: number = VIDEO.height, fps: number = VIDEO.fps): VideoFormat {
+export function videoFormat(height: number, fps: number): VideoFormat {
   return { width: (height * 16) / 9, height, fps };
 }
 

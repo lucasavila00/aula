@@ -47,7 +47,7 @@ function sayTile(center: m.Point): m.Mobject {
 }
 
 /** An amber note tile at `center`: its body and the empty socket at its right. */
-function noteTile(center: m.Point, height = 0.5): { group: m.Mobject; socket: m.Point } {
+function noteTile(center: m.Point, height: number): { group: m.Mobject; socket: m.Point } {
   const [x, y] = center;
   const body = m
     .RoundedRectangle({ width: 1.7, height, cornerRadius: 0.06 })

@@ -38,7 +38,7 @@ function setup() {
     folders,
     closed,
     timers: () => timers,
-    touch: (path = "/w/videos/a.ts") => listener?.(path),
+    touch: (path: string) => listener?.(path),
     /** The quiet time passes. */
     pass: () => {
       const due = timers;

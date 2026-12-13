@@ -18,7 +18,7 @@ export function load(weights: Uint8Array): Model {
 }
 
 /** The options of the component for `c`: the default voice. The engine has no speed option. */
-export function options(c: Call = {}): Parameters<Model["speak"]>[1] {
+export function options(c: Call): Parameters<Model["speak"]>[1] {
   return {
     ...(c.voice == null ? {} : { voice: c.voice }),
     ...(c.durations == null ? {} : { durations: Uint32Array.from(c.durations) }),

@@ -109,7 +109,7 @@ export interface ParityReport {
 
 const white = { color: m.WHITE };
 
-function sq(dx = 0): m.Mobject {
+function sq(dx: number): m.Mobject {
   const mob = m.Square({ sideLength: 2, ...white });
   return dx === 0 ? mob : mob.shift([dx, 0]);
 }

@@ -49,7 +49,7 @@ await esbuild.build({
 });
 await esbuild.stop();
 
-const copy = (from: string, to = from): void => {
+const copy = (from: string, to: string): void => {
   cpSync(join(PACKAGE, from), join(DIST, to), { recursive: true });
 };
 // The renderer component (jco output) reads its core wasm files next to the module.

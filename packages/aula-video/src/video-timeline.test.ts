@@ -101,7 +101,7 @@ function narrate(projectTitle: string, text: ChapterText): Narration {
 }
 
 /** The chapter `name` of `text` on `narration` (none: not timed), with no findings. */
-function chapterOf(text: ChapterText, narration: Narration | undefined | null, name = "01-a"): ChapterTimeline {
+function chapterOf(text: ChapterText, narration: Narration | undefined | null, name: string): ChapterTimeline {
   return {
     name,
     heading: text.heading,
@@ -117,7 +117,7 @@ function chapterOf(text: ChapterText, narration: Narration | undefined | null, n
 }
 
 /** The model of `chapters`, with the paces `paces`. */
-function model(chapters: readonly ChapterTimeline[], paces: readonly (Pace | null | undefined)[] = []): VideoTimeline {
+function model(chapters: readonly ChapterTimeline[], paces: readonly (Pace | null | undefined)[]): VideoTimeline {
   return {
     name: "v",
     title: "How speech is made",

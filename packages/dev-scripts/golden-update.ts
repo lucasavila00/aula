@@ -20,7 +20,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const SNAPSHOTS = "packages/web-tests/tests/golden.spec.ts-snapshots";
 
 /** Runs `command` in the root, with its output on this terminal; throws when it fails. */
-function run(command: string, args: string[], env: Record<string, string> = {}): void {
+function run(command: string, args: string[], env: Record<string, string>): void {
   const done = spawnSync(command, args, { cwd: root, stdio: "inherit", env: { ...process.env, ...env } });
   if (done.status !== 0) throw new Error(`${command} ${args.join(" ")} failed`);
 }

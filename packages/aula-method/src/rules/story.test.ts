@@ -32,7 +32,7 @@ const theme: ThemePart = {
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** The codes of `aula check` on a chapter with this timeline. */
-const codesOf = (timeline: () => TimelineItem[], metaphor = "a sheet"): string[] => {
+const codesOf = (timeline: () => TimelineItem[], metaphor: string): string[] => {
   const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({ id: "sparse", music: false, title: say`Sparse`, theme, chapters: [chapter] }),

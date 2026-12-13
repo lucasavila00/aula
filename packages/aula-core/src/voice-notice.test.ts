@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 import { AulaSeries, AulaVideo, m, resolveVideo, resolveVideos, say, VOICE_NOTICE } from "./index.ts";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 
-const video = (theme: m.ThemePart, id = "v") => AulaVideo({ id, title: say`V`, music: false, chapters: [], theme });
+const video = (theme: m.ThemePart, id: string) => AulaVideo({ id, title: say`V`, music: false, chapters: [], theme });
 const notice = (theme: m.ThemePart) => resolvedVideo(video(theme)).theme.picture.notice;
 
 test("a video with a Phonon 40M voice shows the voice notice", () => {

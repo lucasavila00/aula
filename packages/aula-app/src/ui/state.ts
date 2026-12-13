@@ -818,7 +818,7 @@ const answer = (state: UiState): UiState =>
     : { ...state, answered: [...state.answered, state.video.name] };
 
 /** Shows `text` in a new toast for `ms`. */
-const toast = (state: UiState, text: string, ms = TOAST_MS): Step => {
+const toast = (state: UiState, text: string, ms: number): Step => {
   const id = state.ids + 1;
   return { state: { ...state, ids: id, toast: { id, text } }, effects: [{ kind: "toast timer", id, ms }] };
 };

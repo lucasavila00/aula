@@ -168,7 +168,7 @@ function aulaOnly(): Set<string> {
 const byName = new Map(list.names.map((e) => [e.name, e]));
 
 /** The CE member and attribute names of class `name` and of its CE base classes. */
-function ceMembers(name: string, seen = new Set<string>()): Set<string> {
+function ceMembers(name: string, seen: Set<string>): Set<string> {
   const out = new Set<string>();
   const e = byName.get(name);
   if (e == null || seen.has(name)) return out;

@@ -18,7 +18,7 @@ import { EN } from "./test-inputs.ts";
 const chapter = (id: string): AulaChapter =>
   AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", timeline: () => [] });
 
-const video = (id: string, chapters: readonly AulaChapter[] = [chapter("one")]): AulaVideo =>
+const video = (id: string, chapters: readonly AulaChapter[]): AulaVideo =>
   AulaVideo({ id, title: say`Video`, music: false, chapters });
 
 test("each value is a plain object with its tag and no symbol key", () => {

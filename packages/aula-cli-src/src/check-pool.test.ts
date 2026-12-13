@@ -60,7 +60,7 @@ const files = Capabilities.create<FsCapability>({ fs: testFs });
 async function checkOn(
   pool: Pool,
   folder: string,
-  includeDrafts = false,
+  includeDrafts: boolean,
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];

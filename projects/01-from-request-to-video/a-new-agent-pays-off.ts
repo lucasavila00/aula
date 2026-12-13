@@ -7,7 +7,7 @@ import { kit } from "example-kit";
 const { AUDIO, CODE, FAINT, GREY, INK } = kit.aula;
 
 /** A dashed context box centred at `center`. */
-function contextBox(center: m.Point, w = 2.7, h = 2.6): m.Mobject {
+function contextBox(center: m.Point, w: number, h: number): m.Mobject {
   return m.DashedVMobject(m.Rectangle({ width: w, height: h }).setStroke(GREY, { width: 2.5 }).moveTo(center), {
     numDashes: 36,
   });
@@ -21,7 +21,7 @@ const figure = (label?: string | null | undefined): m.Mobject =>
 const page = (center: m.Point): m.Mobject => kit.document(GREY, 0.45, 0.58).moveTo(center);
 
 /** A small open tray. */
-function miniTray(center: m.Point, w = 1.5, h = 1.3): m.Mobject {
+function miniTray(center: m.Point, w: number, h: number): m.Mobject {
   return m
     .RoundedRectangle({ width: w, height: h, cornerRadius: 0.08 })
     .setStroke(GREY, { width: 2.5 })
@@ -78,7 +78,7 @@ function sheet(center: m.Point): m.Mobject {
 }
 
 /** A small gate: two posts, a bar and a grey lamp. */
-function gateAt(x: number, y: number, h = 2.4): { group: m.Mobject; lamp: m.Mobject } {
+function gateAt(x: number, y: number, h: number): { group: m.Mobject; lamp: m.Mobject } {
   const postL = m.Line([x - 0.24, y - h / 2], [x - 0.24, y + h / 2]).setStroke(GREY, { width: 2.5 });
   const postR = m.Line([x + 0.24, y - h / 2], [x + 0.24, y + h / 2]).setStroke(GREY, { width: 2.5 });
   const bar = m.Line([x - 0.24, y + h / 2], [x + 0.24, y + h / 2]).setStroke(GREY, { width: 2.5 });

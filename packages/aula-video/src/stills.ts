@@ -41,7 +41,7 @@ export function stillsOf(
   text: ChapterText | null | undefined,
   frames: number,
   starts: readonly number[],
-  embeds: readonly PlayedEmbed[] = [],
+  embeds: readonly PlayedEmbed[],
 ): Still[] {
   if (text == null) {
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];

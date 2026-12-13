@@ -57,7 +57,7 @@ function options(
   capabilities: Capabilities<LogCapability>,
   fetch: Fetch,
   cache: string,
-  what = "aula-voice",
+  what: string,
 ): AulaVoiceOptions {
   return {
     fetch,

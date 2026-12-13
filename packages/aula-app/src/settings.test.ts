@@ -18,7 +18,7 @@ import {
 } from "./settings.ts";
 
 /** A store in memory, as `localStorage`. */
-const memory = (entries: Record<string, string> = {}): SettingStore & { entries: Map<string, string> } => {
+const memory = (entries: Record<string, string>): SettingStore & { entries: Map<string, string> } => {
   const map = new Map(Object.entries(entries));
   return {
     entries: map,

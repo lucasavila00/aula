@@ -29,7 +29,7 @@ function here(): number {
 /** The first error of a one-chapter project with `timeline`, read and drawn as `aula preview` does,
  * on a narration where each cue lasts `seconds`: its message, its fix and its line in this
  * file. Undefined when the chapter draws. */
-function firstError(timeline: () => TimelineItem[], seconds = 1) {
+function firstError(timeline: () => TimelineItem[], seconds: number) {
   const project = resolvedVideo(
     AulaVideo({
       id: "limits",

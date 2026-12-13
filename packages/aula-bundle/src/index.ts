@@ -400,7 +400,7 @@ export async function bundleWorkspace(
   bundler: Bundler,
   tree: Tree,
   root: string,
-  entry: string = INDEX,
+  entry: string,
 ): Promise<Either<Diagnostic[], BundledWorkspace>> {
   if ((await tree.read(entry)) == null) throw new Error(noIndexMessage(root));
   const bundled = await bundle(bundler, tree, entry, PROVIDED_IMPORTS);

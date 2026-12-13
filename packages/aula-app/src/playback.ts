@@ -217,7 +217,7 @@ type Chosen = Exclude<State, { kind: "idle" }>;
 const sounded = (state: Chosen): boolean => state.kind === "playing" || state.kind === "ended" || state.sounded;
 
 /** The stop of a state that has a video, at `at`. A wait keeps its start. */
-const stopAt = (state: Chosen, at: number, asked = state.asked): Stopped => ({
+const stopAt = (state: Chosen, at: number, asked: Asked): Stopped => ({
   at,
   asked,
   sounded: sounded(state),

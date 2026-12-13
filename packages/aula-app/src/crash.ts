@@ -85,7 +85,7 @@ export function workerCrash(
  * decode as the shape this build reads (a copy of another build, from the browser's cache), so
  * the page's files do not match. Reloading fetches a fresh `index.html`, which names this build's
  * files. It is not the error screen: there is no error to report. */
-export function showStale(document: Document, actions: { reload(): void }, strings: UiStrings = uiStrings("en")): void {
+export function showStale(document: Document, actions: { reload(): void }, strings: UiStrings): void {
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string) => {
     const made = document.createElement(tag);
     made.className = className;
@@ -120,7 +120,7 @@ export function showCrash(
   document: Document,
   crash: Crash,
   actions: CrashActions,
-  strings: UiStrings = uiStrings("en"),
+  strings: UiStrings,
 ): () => void {
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string) => {
     const made = document.createElement(tag);

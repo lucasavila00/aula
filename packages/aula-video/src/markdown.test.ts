@@ -10,7 +10,7 @@ import { escapeMarkdown, llmsTxt, paragraphText, videoMarkdown } from "./markdow
 const at = { file: "a.ts", line: 1, col: 1 };
 
 /** A paragraph with the `say` rows `says` and the notes `notes`. */
-const paragraph = (says: string[], notes: Record<string, string[]> = {}): ChapterText["paragraphs"][number] => ({
+const paragraph = (says: string[], notes: Record<string, string[]>): ChapterText["paragraphs"][number] => ({
   notes: Object.entries(notes).map(([key, values]) => ({ key, values })),
   says: says.map((text) => ({ place: at, text, spoken: text.toUpperCase(), plain: [], readers: [] })),
   moves: [],

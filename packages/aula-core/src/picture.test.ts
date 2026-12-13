@@ -82,7 +82,7 @@ const exif = (orientation: number): Uint8Array => {
 };
 
 /** An SVG file with `inside` in its root, which has the attributes `root`. */
-const svg = (inside: string, root = 'width="10" height="10"'): Uint8Array =>
+const svg = (inside: string, root: string): Uint8Array =>
   text(`<svg xmlns="http://www.w3.org/2000/svg" ${root}>${inside}</svg>`);
 
 describe("the formats", () => {

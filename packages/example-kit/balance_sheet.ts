@@ -287,7 +287,7 @@ interface Counterparty {
 export function BalanceSheet(
   assets: readonly Row[],
   liabilities: readonly Row[],
-  given: Partial<BalanceSheetOptions> = {},
+  given: Partial<BalanceSheetOptions>,
 ) {
   const o = { ...BALANCE_SHEET, ...given };
   const [cx, cy] = o.center;

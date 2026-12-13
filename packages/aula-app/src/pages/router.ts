@@ -246,7 +246,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
  * in full (`keepRestoredScroll`); a router of a test gets none. */
 export function siteRouter(
   root: URL,
-  history: RouterHistory = createBrowserHistory(),
+  history: RouterHistory,
   platform?: ScrollPlatform | null | undefined,
 ) {
   const router = createRouter({

@@ -561,7 +561,7 @@ const EMBED_ITEMS = fileURLToPath(new URL("./fixtures/embed-items", import.meta.
 async function greenSeconds(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
   file: string,
-  y = 360,
+  y: number,
 ): Promise<number[]> {
   const pixels = `${file}.rgb`;
   const args = [

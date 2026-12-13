@@ -40,7 +40,7 @@ beforeAll(async () => {
 
 /** The narrators with the real G2P and the fake model, with the cue times kept in `folder`: each
  * cue that is timed goes to `timed` (its words), and each predicted clock goes to `predicted`. */
-function narrators(folder: string, timed: string[], predicted: string[] = []): Narrators {
+function narrators(folder: string, timed: string[], predicted: string[]): Narrators {
   const fakeNarrator = speechNarrator(
     (words, text) => speakAulaVoice(parts, words, text),
     (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),

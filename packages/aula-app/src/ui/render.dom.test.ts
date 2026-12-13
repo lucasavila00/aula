@@ -23,7 +23,7 @@ beforeEach(() => {
 const state = (change: Partial<UiState>): UiState => ({ ...start(), ...change });
 
 /** The start state with the choices `choices`. */
-const choosing = (choices: Partial<Choices>, change: Partial<UiState> = {}): UiState =>
+const choosing = (choices: Partial<Choices>, change: Partial<UiState>): UiState =>
   state({ settings: { ...start().settings, ...choices }, ...change });
 
 /** The start state with the viewer's captions `captions`. */
@@ -31,7 +31,7 @@ const captioned = (captions: KeptCaptions): UiState => choosing({ captions: view
 
 /** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
  * recommended"). */
-const onMaeve = (picked: Voice | null | undefined, change: Partial<UiState> = {}): UiState => {
+const onMaeve = (picked: Voice | null | undefined, change: Partial<UiState>): UiState => {
   const theme = {
     narrator: "phonon/maeve",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
@@ -173,7 +173,7 @@ test("a click on the banner or on 'Cancel' is an event", () => {
 });
 
 /** The state of a video that plays, with `changes` to its controls. */
-const playingWith = (changes: Partial<UiState["controls"]> = {}): UiState => {
+const playingWith = (changes: Partial<UiState["controls"]>): UiState => {
   const base = start();
   return { ...base, chosen: true, controls: { ...base.controls, playing: true, ...changes } };
 };
@@ -212,7 +212,7 @@ test("the center buttons work once a video is chosen; the full screen button sho
 });
 
 /** A pointer event `type` of the kind `pointerType`. */
-const pointer = (type: string, pointerType: string, bubbles = true): PointerEvent =>
+const pointer = (type: string, pointerType: string, bubbles: boolean): PointerEvent =>
   new PointerEvent(type, { pointerType, bubbles });
 
 test("the pointers on the player are events: a mouse moves, hovers the bar and leaves; a pointer down says its kind and if it is on a control; a finger sends no move", () => {

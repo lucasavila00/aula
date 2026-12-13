@@ -26,8 +26,8 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * and its output lines. The clock has no word times: enough for the findings under test. */
 async function runCheck(
   project: ResolvedVideo,
-  only: readonly string[] = [],
-  json = false,
+  only: readonly string[],
+  json: boolean,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({

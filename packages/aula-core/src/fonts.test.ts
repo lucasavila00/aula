@@ -71,7 +71,7 @@ const SERIF: FontFile[] = [
 
 /** A one-chapter project whose timeline run `make` (with the project fonts set) and show what it
  * returns. */
-function project(make: () => Mobject, fonts: readonly FontFile[] = SERIF, projectTheme: ThemePart = theme) {
+function project(make: () => Mobject, fonts: readonly FontFile[], projectTheme: ThemePart) {
   const timeline = (): TimelineItem[] => {
     const shown = make();
     return [
@@ -113,7 +113,7 @@ interface Measured {
 const measure = (t: Mobject): Measured => ({ width: t.width, glyphs: t.submobjects.length, widths: widths(t) });
 
 /** The measures of the text that `make` gives while the chapter runs, read in the run. */
-function made(make: () => Mobject, fonts: readonly FontFile[] = SERIF): Measured {
+function made(make: () => Mobject, fonts: readonly FontFile[]): Measured {
   let measured: Measured | undefined | null;
   const found = check(
     project(() => {
@@ -147,7 +147,7 @@ function scene(t: ThemePart): Uint8Array {
 }
 
 /** The messages of `checkFonts` for a project with `fonts` and the theme `t`. */
-const problems = (fonts: readonly FontFile[], t: ThemePart = theme): string[] =>
+const problems = (fonts: readonly FontFile[], t: ThemePart): string[] =>
   checkFonts(
     project(() => m.Text("x"), fonts, t),
     { host },

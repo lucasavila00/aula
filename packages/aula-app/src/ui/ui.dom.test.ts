@@ -151,7 +151,7 @@ const mountDialogs = (shell: Shell): void => {
 
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
  * edge is the browser's on happy-dom, with the fakes. `full` is the element in full screen. */
-const open = (fake: Fake, full: Element | null | undefined = null): Ui => {
+const open = (fake: Fake, full: Element | null | undefined): Ui => {
   unmountDialogs();
   document.body.innerHTML = MARKUP;
   const dom = uiDom(document.body);

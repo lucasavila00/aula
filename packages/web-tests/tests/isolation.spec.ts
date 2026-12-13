@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** The loads of the documents of `page`: each navigation request of a frame that `count` accepts. */
-function loads(page: Page, count: (request: Request) => boolean = () => true): { count: number } {
+function loads(page: Page, count: (request: Request) => boolean): { count: number } {
   const seen = { count: 0 };
   page.on("request", (request) => {
     if (request.resourceType() === "document" && count(request)) seen.count += 1;

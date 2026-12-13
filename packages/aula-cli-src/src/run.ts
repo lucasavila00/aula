@@ -182,8 +182,8 @@ export async function run(
   command: string,
   project: ResolvedVideo,
   rest: readonly string[],
-  flags: ReadonlySet<string> = new Set(),
-  values: ReadonlyMap<string, number | string> = new Map(),
+  flags: ReadonlySet<string>,
+  values: ReadonlyMap<string, number | string>,
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {

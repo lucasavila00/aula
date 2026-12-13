@@ -148,7 +148,7 @@ test(
 );
 
 /** The paragraph cue of a project with the say `item` and the lexicon `lexicon`. */
-const cueOf = (item: TimelineItem, lexicon: Lexicon = {}) => {
+const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
   const timeline = () => [paragraph(), item, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });

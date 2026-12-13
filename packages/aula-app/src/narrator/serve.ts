@@ -32,7 +32,7 @@ const failure = (error: Error): NarratorAnswer => ({ kind: "error", message: err
  * request and `ready` with its answer (the splash shows them). */
 export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (report: NarratorProgress) => void): void {
   let first = true;
-  const post = (answer: NarratorAnswer, transfer: Transferable[] = []): void => {
+  const post = (answer: NarratorAnswer, transfer: Transferable[]): void => {
     port.postMessage(answer, transfer);
   };
   /** The requests in progress, with their voice. */

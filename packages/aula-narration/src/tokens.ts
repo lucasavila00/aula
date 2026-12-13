@@ -46,7 +46,7 @@ const BOUNDARIES = [
   /\s+/,
 ];
 
-function* atoms(phonemes: string, maxLength: number, level = 0): Generator<string> {
+function* atoms(phonemes: string, maxLength: number, level: number): Generator<string> {
   if (phonemes.length <= maxLength) {
     if (phonemes) yield phonemes;
     return;
@@ -80,7 +80,7 @@ function pack(lengths: readonly number[], limit: number): [number, number][] {
 
 /** Splits phonemes into evenly sized batches of at most `maxLength`, at the least disruptive
  * boundary: sentence, clause, word, and only as a last resort mid-word. */
-export function splitPhonemes(phonemes: string, maxLength = MAX_PHONEME_LENGTH): string[] {
+export function splitPhonemes(phonemes: string, maxLength: number): string[] {
   const all = [...atoms(phonemes.trim(), maxLength)];
   if (!all.length) return [];
   const lengths = all.map((atom) => atom.length);
@@ -150,7 +150,7 @@ export function tokenize(vocab: ReadonlyMap<string, number>, phonemes: string): 
 
 /** The phoneme batches of a phoneme string, of at most `maxLength` each. Newlines are not in the
  * vocabulary: without the space join, the lines run together. */
-export function batchesFromPhonemes(phonemes: string, maxLength = MAX_PHONEME_LENGTH): string[] {
+export function batchesFromPhonemes(phonemes: string, maxLength: number): string[] {
   return splitPhonemes(phonemes.split(/\s+/).filter(Boolean).join(" "), maxLength);
 }
 
@@ -164,7 +164,7 @@ export function spokenWords(phonemes: string): number {
 
 /** The phoneme batches of `text`, of at most `maxLength` each, one model run each: none when it
  * has no phonemes. */
-export async function batchesOf(phonemize: Phonemize, text: string, maxLength = MAX_PHONEME_LENGTH): Promise<string[]> {
+export async function batchesOf(phonemize: Phonemize, text: string, maxLength: number): Promise<string[]> {
   return batchesFromPhonemes(await phonemize(text), maxLength);
 }
 

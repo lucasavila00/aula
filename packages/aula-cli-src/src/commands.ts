@@ -242,7 +242,7 @@ export async function check(
   root: string,
   project: ResolvedVideo,
   only: readonly string[],
-  json = false,
+  json: boolean,
 ): Promise<boolean> {
   const built = await modelOf(capabilities, root, project, only);
   const model = project.warningsAreErrors ? warningsAsErrors(built) : built;
@@ -345,8 +345,8 @@ export async function checkRoot(
   cwd: string,
   folder: string,
   only: readonly string[],
-  json = false,
-  includeDrafts = false,
+  json: boolean,
+  includeDrafts: boolean,
   videoId?: string | null | undefined,
 ): Promise<boolean> {
   const root = await loadIndex(capabilities, cwd, folder, only);
@@ -462,7 +462,7 @@ export async function timeline(
   root: string,
   project: ResolvedVideo,
   given: readonly string[],
-  json = false,
+  json: boolean,
 ): Promise<boolean> {
   const model = await modelOf(capabilities, root, project, given);
   capabilities.log.write(json ? timelineJson(model) : formatTimeline(model));
@@ -483,7 +483,7 @@ export async function preview(
   project: ResolvedVideo,
   folder: string,
   given: readonly string[],
-  noGuides = false,
+  noGuides: boolean,
 ): Promise<boolean> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
@@ -571,8 +571,8 @@ export async function exportVideo(
   root: string,
   project: ResolvedVideo,
   file: string,
-  srt?: string | null | undefined,
-  format: VideoFormat = VIDEO,
+  srt: string | null | undefined,
+  format: VideoFormat,
 ): Promise<boolean> {
   const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);

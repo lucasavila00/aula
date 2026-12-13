@@ -17,7 +17,7 @@ const at = (
   memory: number,
   scene: number,
   seconds: number,
-  outcome: Outcome = { kind: "ok" },
+  outcome: Outcome,
 ): Point => ({
   n,
   t,
@@ -29,7 +29,7 @@ const at = (
 });
 
 /** The points of `linear` where the memory and the scene grow as `fn(n)` and `ft(t)`. */
-function grid(fn: (n: number) => number, ft: (t: number) => number, seconds = 1): Point[] {
+function grid(fn: (n: number) => number, ft: (t: number) => number, seconds: number): Point[] {
   return pointsOf(linear).map((p) => at(p.n, p.t, fn(p.n) * ft(p.t) * MIB, (fn(p.n) * ft(p.t) * MIB) / 16, seconds));
 }
 

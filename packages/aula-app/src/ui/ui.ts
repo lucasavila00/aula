@@ -23,7 +23,7 @@ export interface Ui {
 }
 
 /** The UI on `dom`, from `state`: it shows `state` now. */
-export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiStrings = uiStrings("en")): Ui {
+export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiStrings): Ui {
   const writes = new Writes();
   const store = createStore(state);
   /** The download of the pick that loads: an effect `cancel load` stops it. */

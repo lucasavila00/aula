@@ -434,7 +434,7 @@ describe("the pool with fake workers", () => {
 });
 
 /** `workersToStart` with `live` workers, `starting` of them loading, and `waiting` tasks. */
-const at = (waiting: number, live: number, starting = 0, size = 8, room = Number.POSITIVE_INFINITY): number =>
+const at = (waiting: number, live: number, starting: number, size: number, room: number): number =>
   workersToStart({ waiting, starting, live, size, room });
 
 const GB = 2 ** 30;

@@ -24,7 +24,7 @@ class Sentinel extends EventTarget implements WakeLockSentinel {
 
 /** A page with the Screen Wake Lock API, as a browser has it: a hidden page gets no lock, and
  * hiding the page releases its lock. `refuse` makes the browser refuse each request. */
-function page(api = true) {
+function page(api: boolean) {
   const log: string[] = [];
   const locks: Sentinel[] = [];
   let state: DocumentVisibilityState = "visible";

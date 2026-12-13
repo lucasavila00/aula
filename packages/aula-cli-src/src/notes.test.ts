@@ -20,8 +20,8 @@ const FIXTURE = "packages/aula-cli-src/src/fixtures/notes";
  * has no voice of the run (#1384), so a test that varies the voice varies the narrator of the theme. */
 async function checkNotes(
   only: readonly string[],
-  json = false,
-  project: AulaVideo = notes,
+  json: boolean,
+  project: AulaVideo,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({

@@ -108,7 +108,7 @@ const WAVE_GAP = 0.1;
 
 /** The waveform of the spoken cue: one green bar for each phoneme, as wide as the time it is
  * spoken, in groups for the words. Also the start of each word. */
-function waveform(loudness: readonly number[] = LOUDNESS): { words: m.Mobject[]; starts: number[] } {
+function waveform(loudness: readonly number[]): { words: m.Mobject[]; starts: number[] } {
   const x0 = SPREAD[SPOKEN] ?? 0;
   const width = CUES[SPOKEN] ?? 0;
   const total = DURATIONS.reduce((a, b) => a + b, 0);

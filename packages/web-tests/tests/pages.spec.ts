@@ -143,7 +143,7 @@ test.beforeAll(async ({ browser }) => {
       port: MessagePort | null | undefined = null;
       /** The messages before the port. */
       early: unknown[] = [];
-      post(data: unknown, transfer: Transferable[] = []): void {
+      post(data: unknown, transfer: Transferable[]): void {
         if (this.port) this.port.postMessage(data, transfer);
         else this.early.push(data);
       }

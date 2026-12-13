@@ -78,7 +78,7 @@ const LOCAL_ASSETS = `/${SITE_ASSETS}`;
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
-async function nodeSpeech(voice: "aula/aula" | "phonon/maeve" = "aula/aula"): Promise<Hashed> {
+async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> {
   const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),

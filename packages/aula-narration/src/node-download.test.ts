@@ -36,7 +36,7 @@ const URL_OF_FILE = `https://lucasavila00.github.io/aula-ost/stems/${FILE.sha256
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 /** A `fetch` rejection as undici gives it: `fetch failed`, with the code in its cause. */
-const fetchFailed = (code = "ECONNRESET"): TypeError =>
+const fetchFailed = (code: string): TypeError =>
   new TypeError("fetch failed", { cause: Object.assign(new Error("socket hang up"), { code }) });
 
 /** The options of a stem download from the fake `fetch`, recording each wait in `waits`, each
@@ -45,8 +45,8 @@ const optionsFor = (
   cache: string,
   fetch: Fetch,
   waits: number[],
-  tried: DownloadTried[] = [],
-  starts: string[] = [],
+  tried: DownloadTried[],
+  starts: string[],
 ) => ({
   fetch,
   sleep: (ms: number) => {

@@ -109,8 +109,8 @@ const predictOf =
 export async function clock(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
-  only: readonly number[] | null | undefined = null,
-  names: readonly string[] = [],
+  only: readonly number[] | null | undefined,
+  names: readonly string[],
 ): Promise<ReadonlyMap<number, Narration>> {
   const { timings, unspoken } = await timeCues(predictOf(source), chapters, only, names);
   const first = [...unspoken.values()].flat()[0];
@@ -173,8 +173,8 @@ async function clockedWith(
 export async function clockPredicted(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
-  only: readonly number[] | null | undefined = null,
-  names: readonly string[] = [],
+  only: readonly number[] | null | undefined,
+  names: readonly string[],
 ): Promise<Clocked> {
   return clockedWith(predictOf(source), chapters, only, names);
 }

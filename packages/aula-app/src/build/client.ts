@@ -68,7 +68,7 @@ export function buildClient(
   files: () => FilesLike | null | undefined,
   onStage: (stage: LoadStage) => void,
 ): BuildClient {
-  const post = (message: ToBuild, transfer: Transferable[] = []): void => {
+  const post = (message: ToBuild, transfer: Transferable[]): void => {
     worker.postMessage(message, transfer);
   };
   let asked = 0;
