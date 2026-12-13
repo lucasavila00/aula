@@ -58,7 +58,6 @@ const TOAST_MS = 8000;
 export const JUMP = 10;
 
 /** The toast of a full screen whose orientation lock did not occur, and how long it shows. */
-export const TURN_TEXT = uiStrings("en").toast.turnDevice;
 export const TURN_MS = 4000;
 
 /** The shortcut keys of the player, as `KeyboardEvent.key` in lower case. */
@@ -475,7 +474,7 @@ export interface Step {
 
 /** The state before the app reads the kept settings: each setting at the video's value, which is
  * its default, the menu closed, the sound on at full volume, and no voice to pick. */
-export function start(): UiState {
+export function start(language: NarrationLanguage): UiState {
   return {
     menu: { open: false },
     settings: {
@@ -489,7 +488,7 @@ export function start(): UiState {
       mode: VIDEO,
     },
     videoValues: videoValues(null, SETTINGS.mode.default),
-    language: "en",
+    language,
     muted: false,
     volume: 1,
     dialog: false,

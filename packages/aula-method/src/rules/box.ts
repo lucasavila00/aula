@@ -57,4 +57,4 @@ export function inside(point: readonly [number, number], b: Bx, margin: number):
 }
 
 /** A string as Rust's `{:?}` writes it in the messages: in double quotes, escaped. */
-export const quote = (s: string): string => JSON.stringify(s);
+export const quote: (s: string) => string = JSON.stringify;

@@ -66,16 +66,16 @@ export const UI_CATALOGS: Readonly<Record<string, UiCatalog>> = {
 
 /** The registered tag for `language`: the exact tag, then its base subtag, then `"en"` (both
  * case-insensitive). An unregistered language (`"es-419"` today) resolves to English. */
-function registeredTag(language: string | undefined | null): string {
+function registeredTag(language: string): string {
   const tags = Object.keys(UI_CATALOGS);
   const find = (tag: string): string | undefined | null =>
     tags.find((known) => known.toLowerCase() === tag.toLowerCase());
-  if (language != null) {
-    const exact = find(language);
-    if (exact != null) return exact;
-    const base = find(language.split("-")[0] ?? "");
-    if (base != null) return base;
-  }
+  const exact = find(language);
+  if (exact != null) return exact;
+  const base = find(language.split("-")[0] ?? "");
+  if (base != null) return base;
+  // The resolver's terminal: a tag with no catalog shows the English reference catalog. This is
+  // fallback mechanics, not an assumed page language — callers pass the declared tag, required.
   return "en";
 }
 
@@ -113,7 +113,7 @@ const mergeRecords = (base: Record<string, unknown>, override: Record<string, un
 
 /** The strings of the app in the language `language` of its root: its catalog (exact tag, then
  * base subtag, then English), merged over English, with the registered tag it resolved to. */
-export function uiStrings(language: string | undefined | null): UiStrings {
+export function uiStrings(language: string): UiStrings {
   const tag = registeredTag(language);
   const catalog = UI_CATALOGS[tag] ?? ENGLISH_CATALOG;
   return { ...mergeCatalog(ENGLISH_CATALOG, catalog), language: tag };

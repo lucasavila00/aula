@@ -27,8 +27,6 @@ const bankBlock = (height: number, x: number, floor: number) =>
     .setFill(kit.LIAB, { opacity: 0.3 })
     .moveTo([x, floor + height / 2]);
 
-const toMob = (mob: m.Mobject, target: m.Mobject) => m.Transform(mob, target);
-
 const absorb = (piece: m.Mobject, bank: m.Mobject) => {
   const target = bank.copy().stretchToFitHeight(bank.height + 0.56, { aboutEdge: m.DOWN });
   const landing = m.add(bank.getTop(), m.mul(m.UP, 0.28));
@@ -128,7 +126,7 @@ export default AulaChapter({
         const topRung = targets[0].getCenter();
         s.play(
           hit.animate.moveTo(topRung).setOpacity(0),
-          toMob(rungs[0], kit.erased(targets[0])),
+          m.Transform(rungs[0], kit.erased(targets[0])),
           names[0].animate.setColor(kit.LOSS),
         );
         s.remove(hit);
@@ -148,7 +146,7 @@ export default AulaChapter({
         const oldLabel = m.Text("old shares", { fontSize: 20, color: kit.INK }).moveTo(targets[0]);
         assets = sheet.block("assets");
         s.play(
-          toMob(rungs[0], targets[0].copy()),
+          m.Transform(rungs[0], targets[0].copy()),
           m.Transform(tag, gm),
           m.Transform(names[0], oldLabel),
           names.slice(1).map((n) => m.FadeOut(n)),
@@ -183,7 +181,7 @@ export default AulaChapter({
         const holderLabel = m.Text("holder", { fontSize: 19, color: kit.INK }).nextTo(holder, m.RIGHT, { buff: 0.15 });
         link = m.Line(holder.getLeft(), targets[0].getRight()).setStroke(kit.INK, { width: 2, opacity: 1 });
         s.play(
-          toMob(rungs[0], kit.erased(targets[0])),
+          m.Transform(rungs[0], kit.erased(targets[0])),
           names[0].animate.setColor(kit.LOSS),
           m.FadeIn(holder),
           m.FadeIn(holderLabel),
@@ -270,9 +268,9 @@ export default AulaChapter({
           m.FadeOut(view),
           m.FadeOut(buyersLabel),
           m.FadeIn(march),
-          toMob(ubs, bankBlock(2.2, -4.2, FLOOR)),
-          toMob(buyer1, bankBlock(1, 2, FLOOR)),
-          toMob(buyer2, bankBlock(1.1, 3.4, FLOOR)),
+          m.Transform(ubs, bankBlock(2.2, -4.2, FLOOR)),
+          m.Transform(buyer1, bankBlock(1, 2, FLOOR)),
+          m.Transform(buyer2, bankBlock(1.1, 3.4, FLOOR)),
         );
       }),
       say`it approved a takeover of the whole bank by UBS.`,
@@ -324,7 +322,7 @@ export default AulaChapter({
           s.play(
             gone.map((mob) => m.FadeOut(mob)),
             [publicFlow, service].flatMap((flow) => [flow.rate.animate.setValue(0), flow.opacity.animate.setValue(0)]),
-            toMob(ubs, bankBlock(2.2, -4.2, FLOOR).setOpacity(0)),
+            m.Transform(ubs, bankBlock(2.2, -4.2, FLOOR).setOpacity(0)),
             csOut.animate.moveTo([-4.6, -0.6]),
             finma.animate.moveTo([4.6, 0.6]),
           );
@@ -380,7 +378,7 @@ export default AulaChapter({
           const at1Spot = spots[1];
           s.play(finma.animate.nextTo(at1Spot, m.RIGHT, { buff: 0.05 }));
           s.play(
-            toMob(rects[1], kit.erased(spots[1])),
+            m.Transform(rects[1], kit.erased(spots[1])),
             m.FadeOut(rungNames[1]),
             m.FadeIn(zero),
             // FINMA has acted: it leaves, so the labels on screen stay few.

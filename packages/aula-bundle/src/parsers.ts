@@ -22,14 +22,15 @@ export interface PackageJson {
 export type PackageExports = string | null | PackageExports[] | { [key: string]: PackageExports } | undefined;
 
 /** The hosts of a built page (`Hosts` of @beff/aula-narration, as the page build writes
- * them): the base URL of each family of hosted files, with the pt-BR voice host and the
- * language of the root when the page has them. */
+ * them): the base URL of each family of hosted files, the pt-BR voice host when the build has
+ * one, and the language of the root — required declared data (#1459): the CLI always writes it
+ * from `aula.json`, whose `language` is required, so a page whose hosts lack it does not parse. */
 export interface Hosts {
   voice: string;
   voicePt?: string | null | undefined;
   music: string;
   phonon: string;
-  language?: string | null | undefined;
+  language: "en" | "pt-BR" | "es-419";
 }
 
 /** One video of an older run's site bundle, as `olderVideos` of the CLI reads it: its id,

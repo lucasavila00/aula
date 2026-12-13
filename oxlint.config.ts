@@ -182,6 +182,7 @@ export default defineConfig({
     "import/no-anonymous-default-export": "error",
     "import/no-duplicates": "error",
     "aula/no-swallow": "error",
+    "aula/no-useless-function-forwarder": "error",
     "aula/no-useless-type-alias": "error",
     "aula/no-strict-nullish-comparison": "error",
     "aula/no-incomplete-nullish-types": "error",

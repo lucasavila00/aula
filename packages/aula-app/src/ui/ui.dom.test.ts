@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { fakePlayer } from "../fixtures/page.ts";
-import { AULA_URL, MARKUP } from "../markup.ts";
+import { AULA_URL, markup } from "../markup.ts";
 import { ShellContext } from "../pages/context.ts";
 import { PlayerDialogs } from "../pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../settings.ts";
@@ -19,8 +19,11 @@ import { uiStrings } from "@beff/aula-video";
 import { SIDE_START, type Shell } from "../shell.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "./edge.ts";
 import { listen, uiDom } from "./render.ts";
-import { AWAKE_MS, type FocusTarget, setting, start, TURN_MS, TURN_TEXT, type UiEvent, voiceChoice } from "./state.ts";
+import { AWAKE_MS, type FocusTarget, setting, start, TURN_MS, type UiEvent, voiceChoice } from "./state.ts";
 import { createUi, type Ui } from "./ui.ts";
+
+const ENGLISH = uiStrings("en");
+const TURN_TEXT = ENGLISH.toast.turnDevice;
 
 /** A store in memory, as `localStorage`. */
 const memory = (): SettingStore & { entries: Map<string, string> } => {
@@ -124,7 +127,7 @@ const fullscreenOf = (fake: Fake, element: Element | null | undefined): Fullscre
 });
 
 beforeEach(() => {
-  document.body.innerHTML = MARKUP;
+  document.body.innerHTML = markup(ENGLISH);
 });
 
 /** The React root of the settings menu and its dialogs on the page `open` made (the last one). */
@@ -156,7 +159,7 @@ const mountDialogs = (shell: Shell): void => {
  * edge is the browser's on happy-dom, with the fakes. `full` is the element in full screen. */
 const open = (fake: Fake, full: Element | null | undefined = null): Ui => {
   unmountDialogs();
-  document.body.innerHTML = MARKUP;
+  document.body.innerHTML = markup(ENGLISH);
   const dom = uiDom(document.body);
   const playerFocus = createStore<{ target: FocusTarget; id: number } | null | undefined>(null);
   let playerFocusId = 0;
@@ -191,7 +194,7 @@ const open = (fake: Fake, full: Element | null | undefined = null): Ui => {
       playerFocus.setState(() => ({ target, id }));
     },
   });
-  const ui = createUi(dom, edge, start());
+  const ui = createUi(dom, edge, start("en"), ENGLISH);
   // Each event shows its new state at once, as the hand-written render did: React shows the menu
   // and its dialogs from the same store, in a flush.
   const send = (event: UiEvent): void => {
@@ -554,8 +557,8 @@ test("the banner: 'Keep' hides it and keeps the setting; a new page shows it aga
 /** The fake edge of a `Page` on the store `settings`, with its settings menu and dialogs. */
 const pageOn = (settings: SettingStore): Page => {
   unmountDialogs();
-  document.body.innerHTML = MARKUP;
-  const page = new Page(document, fakeEdge(settings).outside);
+  document.body.innerHTML = markup(ENGLISH);
+  const page = new Page(document, fakeEdge(settings).outside, undefined, ENGLISH, "en");
   page.wire(fakePlayer, () => undefined);
   // Each event shows its new state at once, as in `open`.
   const sent = page.send.bind(page);
