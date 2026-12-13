@@ -2,8 +2,6 @@ import { MAX_CLIP_BYTES, megabytes as coreMegabytes, probeMedia } from "@beff/au
 import { expect, test } from "vitest";
 
 import { uiStrings } from "@beff/aula-video";
-
-const PORTUGUESE = uiStrings("pt-BR");
 import {
   megabytes,
   progress,
@@ -16,6 +14,7 @@ import {
   type SplashState,
 } from "./model.ts";
 
+const PORTUGUESE = uiStrings("pt-BR");
 const started: SplashState = { ...START, app: true };
 
 test("before the script runs, only the app loads", () => {

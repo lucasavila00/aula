@@ -136,16 +136,16 @@ const over: Card = (s) => {
   s.play(m.FadeIn(m.Text("over the notice", { fontSize: 16 }).toEdge(m.LEFT, { buff: 0.35 }).setY(-3.8)));
 };
 
+/** The cues of chapter `index` of `project`, read from that chapter. */
+function chapterCues(project: ResolvedVideo, index: number) {
+  const read = readChapter(project, index);
+  if (read.value === undefined) throw new Error(`chapter ${index} did not read`);
+  return narrationScript(project, [read.value])[index] ?? [];
+}
+
 /** The scene of chapter `index` of `project` drawn (0 is the title card). */
 function drawnScene(project: ResolvedVideo, index: number): Uint8Array {
-  const cues =
-    index === 0
-      ? (narrationScript(project, [])[0] ?? [])
-      : (() => {
-          const read = readChapter(project, index);
-          if (read.value === undefined) throw new Error(`chapter ${index} did not read`);
-          return narrationScript(project, [read.value])[index] ?? [];
-        })();
+  const cues = index === 0 ? (narrationScript(project, [])[0] ?? []) : chapterCues(project, index);
   const drawn = renderChapter(project, index, { narration: estimateNarration(cues, "en") });
   if (!drawn.ok || drawn.value?.scene === undefined) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));

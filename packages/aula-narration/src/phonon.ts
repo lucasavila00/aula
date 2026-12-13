@@ -76,14 +76,20 @@ export function phononModel(files: readonly PinnedFile[], language: PhononLangua
   const download = (name: string, file: PinnedFile): Promise<Uint8Array> =>
     step(name, `file ${fileName(file)} download`, () => parts.file(file));
   let loading: Promise<Raw.Model> | null = null;
+  /** Loads the runtime and the model files, and loads the model. */
+  const loadModel = async (name: string): Promise<Raw.Model> => {
+    const runtime = await step(name, "runtime load", () => parts.runtime());
+    const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
+    if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
+    return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
+  };
   /** The model: the voice `name` that loads it first names the steps of its load. */
-  const loaded = (name: string): Promise<Raw.Model> =>
-    (loading ??= (async () => {
-      const runtime = await step(name, "runtime load", () => parts.runtime());
-      const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
-      if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
-      return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
-    })());
+  const loaded = (name: string): Promise<Raw.Model> => (loading ??= loadModel(name));
+  /** Adds the voice of `file` to the model. */
+  async function addVoice(file: PinnedFile, name: string): Promise<number> {
+    const [model, bytes] = await Promise.all([loaded(name), download(name, file)]);
+    return step(name, "voice add", () => model.add_voice(bytes));
+  }
   const voices = new Map<string, Promise<number>>();
   /** The model makes one sound at a time: each call waits for the one before it. */
   let turn: Promise<void> = Promise.resolve();
@@ -91,10 +97,7 @@ export function phononModel(files: readonly PinnedFile[], language: PhononLangua
     voice: (file, name) => {
       let found = voices.get(file.path);
       if (!found) {
-        found = (async () => {
-          const [model, bytes] = await Promise.all([loaded(name), download(name, file)]);
-          return step(name, "voice add", () => model.add_voice(bytes));
-        })();
+        found = addVoice(file, name);
         voices.set(file.path, found);
       }
       return found;

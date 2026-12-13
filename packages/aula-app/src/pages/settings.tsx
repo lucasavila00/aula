@@ -758,13 +758,15 @@ export function PlayerDialogs() {
   useLayoutEffect(() => {
     if (focus === null) return;
     const { target } = focus;
-    const element = ((): HTMLElement | null => {
+    /** The element of the focus `target`, if the player has it. */
+    function targetElement(): HTMLElement | null {
       if (target === "settings") return shell.player.querySelector<HTMLElement>(".settings-button");
       if (target === "current voice")
         return shell.player.querySelector<HTMLElement>('.voices-list [aria-current="true"]');
       if (target === "context") return shell.player.querySelector<HTMLElement>(".context-menu [role=menuitem]");
       return shell.player.querySelector<HTMLElement>(`[data-item="${target}"]`);
-    })();
+    }
+    const element = targetElement();
     if (element === null) throw new Error(`the page has no element for the focus target ${target}`);
     element.focus();
   }, [focus, shell.player]);

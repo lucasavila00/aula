@@ -83,13 +83,14 @@ export function narratorOf(
   language: NarrationLanguage,
 ): Narrator {
   let loading: Promise<AulaVoiceParts> | null = null;
-  const parts = (): Promise<AulaVoiceParts> =>
-    (loading ??= (async () => {
-      const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
-      // `tryTime` reads the G2P of the cue from the engine: its data loads with the model.
-      await initG2p();
-      return { model: await aulaVoiceModel(await weights()), phonemize: phonemizeOf, language };
-    })());
+  /** Loads the voice model and its G2P data. */
+  async function loadParts(): Promise<AulaVoiceParts> {
+    const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
+    // `tryTime` reads the G2P of the cue from the engine: its data loads with the model.
+    await initG2p();
+    return { model: await aulaVoiceModel(await weights()), phonemize: phonemizeOf, language };
+  }
+  const parts = (): Promise<AulaVoiceParts> => (loading ??= loadParts());
   const base = speechNarrator(
     async (words, text) => speakAulaVoice(await parts(), words, text),
     async (runStorage, words, text) => predictAulaVoice(runStorage, await parts(), words, text),
