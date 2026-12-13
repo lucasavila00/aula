@@ -249,6 +249,9 @@ importers:
       '@beff/aula-core':
         specifier: workspace:*
         version: link:../aula-core
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
@@ -329,6 +332,9 @@ importers:
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36

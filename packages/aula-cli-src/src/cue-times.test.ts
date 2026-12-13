@@ -145,6 +145,23 @@ test("a damaged entry fails with its path", async () => {
   );
 });
 
+test("a cache entry of another shape fails with its path and is not timed from it", async () => {
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
+  const words = ["A", "square."];
+  await narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
+  const [entry] = await fs.readdir(folder.path);
+  if (entry === undefined) throw new Error("no entry was kept");
+  const file = path.join(folder.path, entry);
+  // Valid JSON, another shape: the Beff parser of the kept timing rejects it (with the path),
+  // instead of the wrong shape becoming timings.
+  await fs.writeFile(file, '{"_tag": "Right", "right": {"samples": "x"}}');
+  const timed: string[] = [];
+  await expect(
+    narrators(folder.path, timed).of("aula/aula", "en").tryTime(storage, words, textOf(words)),
+  ).rejects.toThrow(file);
+  expect(timed).toEqual([]);
+});
+
 test("concurrent writes of one key leave a valid entry", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];

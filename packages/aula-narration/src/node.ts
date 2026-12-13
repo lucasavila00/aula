@@ -36,6 +36,7 @@ import {
 import { MUSIC_HOST, type StemFile, stemSamples } from "./music.ts";
 import { britishPhonemizer, portuguesePhonemizer } from "./phonemize.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
+import { describeDecodeErrors, Parsers } from "./parsers.ts";
 import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -153,8 +154,13 @@ async function download(
         // A compressed body (GitHub Pages sends the weight file with gzip) has the length of the
         // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
         const plain = response.headers.get("Content-Encoding") === null;
-        const expected = Number(response.headers.get("Content-Length") ?? 0);
-        if (plain && expected && body.byteLength !== expected) {
+        // Content-Length is optional in HTTP: a server may omit it, and a value that is not a
+        // number names no length. Either way this length check is skipped; the pinned SHA-256
+        // below still gates every accepted body, so skipping accepts nothing by itself. A length
+        // of 0 (or a negative one) is kept as the number it parses to, as before.
+        const lengthHeader = response.headers.get("Content-Length");
+        const expected = lengthHeader === null ? null : Number(lengthHeader);
+        if (plain && expected !== null && !Number.isNaN(expected) && expected !== 0 && body.byteLength !== expected) {
           failure = { url, status: null, reason: "the download is not complete; run again to retry" };
         } else if (sha256(body) !== hash) {
           failure = { url, status: null, reason: "the download has the wrong SHA-256" };
@@ -413,8 +419,15 @@ export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: s
     const file = path.join(folder, `${sha256(encoder.encode(`${version}\n${key}`))}.json`);
     if (capabilities.fs.existsSync(file)) {
       const text = await capabilities.fs.readFile(file, "utf8");
-      // An entry that does not parse fails with its path: `read <file> failed: <JSON's error>`.
-      const kept: Either<NoSpokenKind, Timing> = await inStep(`read ${file}`, () => JSON.parse(text));
+      // An entry that does not parse fails with its path: `read <file> failed: <error>`. The
+      // entry is from an earlier run of this version (the file name hashes the version), so it
+      // is outside data: Beff validates it, and a shape it cannot read fails here rather than
+      // becoming wrong timings. A JSON syntax error fails as before, with the same path.
+      const kept: Either<NoSpokenKind, Timing> = await inStep(`read ${file}`, () => {
+        const parsed = Parsers.KeptCueTiming.safeParse(JSON.parse(text) as unknown);
+        if (!parsed.success) throw new Error(describeDecodeErrors(parsed.errors));
+        return parsed.data;
+      });
       return kept;
     }
     const made = await make();
