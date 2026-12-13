@@ -153,3 +153,120 @@ test("a bundle whose views name no view of this build is stale", async () => {
   const { files } = site(future);
   await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
 });
+
+// The decode is one Beff parser (`Parsers.KeptSiteBundleJson`): a parse failure throws
+// `StaleBundleError` (the reload behavior), with the parser's failures as its place.
+test("a malformed bundle is stale, naming the parser's failure path", async () => {
+  const bodies = [
+    // No `views`: the field a newer build reads (was `videos[0]`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: { ...BUNDLE, title: "Videos", videos: [{ id: "a", title: "A", sections: [] }], media: [] },
+      }),
+      "(right.videos[0].views) expected array, received: undefined",
+    ],
+    // A view this build does not have (was `videos[0]`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: {
+          ...BUNDLE,
+          title: "Videos",
+          videos: [{ id: "a", title: "A", sections: [], views: ["hologram"] }],
+          media: [],
+        },
+      }),
+      '(right.videos[0].views[0]) expected one of "article", "slides", "video"..., received: "hologram"',
+    ],
+    // `media` is not a list of strings (was `right.media`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: { ...BUNDLE, title: "Videos", videos: [], media: [3] },
+      }),
+      "(right.media[0]) expected string, received: 3",
+    ],
+    // A section without its title (was `videos[0]`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: {
+          ...BUNDLE,
+          title: "Videos",
+          videos: [{ id: "a", title: "A", sections: [{ id: "s" }], views: ["video"] }],
+          media: [],
+        },
+      }),
+      "(right.videos[0].sections[0].title) expected string, received: undefined",
+    ],
+    // `includeDrafts` is not a boolean (was `right.includeDrafts`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: { ...BUNDLE, includeDrafts: "yes", title: "Videos", videos: [], media: [] },
+      }),
+      '(right.includeDrafts) expected boolean, received: "yes"',
+    ],
+    // A `Left` whose diagnostic has no stack list (was `left`).
+    [
+      JSON.stringify({ _tag: "Left", left: [{ severity: "error", message: "bad", stack: {}, related: [] }] }),
+      "(left[0].stack) expected array, received: Object",
+    ],
+    // No `_tag` discriminator (was `_tag`).
+    ['{"right":{}}', 'expected discriminator key "_tag", received: Object'],
+  ] as const;
+  for (const [body, place] of bodies) {
+    const files = siteFiles(
+      () => Promise.resolve(bytes(body)),
+      () => undefined,
+      BUNDLE_URL,
+    );
+    await expect(files.listing()).rejects.toThrow(new StaleBundleError(place));
+  }
+});
+
+test("`includeDrafts` absent stays absent, and present passes through the bundle", async () => {
+  const absent = site();
+  expect(await absent.files.bundle()).toEqual({ _tag: "Right", right: BUNDLE });
+
+  const present = site(JSON.stringify({ _tag: "Right", right: { ...RIGHT.right, includeDrafts: true } }));
+  expect(await present.files.bundle()).toEqual({ _tag: "Right", right: { ...BUNDLE, includeDrafts: true } });
+});
+
+test("a Left with full diagnostics passes; fields the parser does not know are dropped", async () => {
+  const left = {
+    _tag: "Left",
+    left: [
+      {
+        severity: "warning",
+        code: "some-code",
+        message: "bad",
+        location: { file: "index.ts", line: 1, col: 2 },
+        source: "index.ts",
+        stack: [{ function: "f", location: { file: "index.ts", line: 1, col: 1 } }],
+        hint: "fix it",
+        related: [{ label: "here", location: { file: "index.ts", line: 3, col: 4 } }],
+        extra: "dropped",
+      },
+    ],
+  };
+  const { files } = site(JSON.stringify(left));
+  const expected = {
+    _tag: "Left",
+    left: [
+      {
+        severity: "warning",
+        code: "some-code",
+        message: "bad",
+        location: { file: "index.ts", line: 1, col: 2 },
+        source: "index.ts",
+        stack: [{ function: "f", location: { file: "index.ts", line: 1, col: 1 } }],
+        hint: "fix it",
+        related: [{ label: "here", location: { file: "index.ts", line: 3, col: 4 } }],
+      },
+    ],
+  };
+  expect(await files.bundle()).toEqual(expected);
+  expect(await files.listing()).toBeNull();
+});
