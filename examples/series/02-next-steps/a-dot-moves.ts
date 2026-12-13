@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "a dot",
   camera: "drift",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`A dot moves to the right.`,
     show`a gold dot slides to the right``25%`((s) => {
       const dot = m.Dot([-2, 0], { radius: 0.3 }).setFill("#EBB24C");

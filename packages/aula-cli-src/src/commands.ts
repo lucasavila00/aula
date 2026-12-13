@@ -315,11 +315,7 @@ async function checkCaptured(
 
 /** A video of a series whose check stopped with `error` (a cue that failed): a failed check, with
  * the diagnostics of the error as its lines. */
-async function failedCheck(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  cwd: string,
-  error: Error,
-): Promise<CheckSlot> {
+async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string, error: Error): Promise<CheckSlot> {
   const text: string[] = [];
   await printDiagnostics(capabilities, cwd, diagnosticsOf(error, host(capabilities, cwd)), (part) =>
     text.push(part.trimEnd()),

@@ -129,7 +129,7 @@ export default AulaChapter({
         .setFill(GREY, { opacity: 0 })
         .moveTo([x + segW / 2, lineY + 0.15]),
     );
-    const segs = segX.map((x) => segment(x, x + segW, lineY));
+    const segs = segX.map((x) => segment(x, x + segW, lineY, 0.3));
     const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(HOST, { width: 4 });
     const canvas = label("Canvas 2D", INK, 20).moveTo([-0.2, lineY + 0.8]);
 
@@ -168,9 +168,9 @@ export default AulaChapter({
       .moveTo([-2.6, 0.4]);
     const recapLineY = -0.6;
     const recapLine = timeLine(-1.0, 2.6, recapLineY);
-    const recapSeg = segment(-0.8, 2.4, recapLineY);
+    const recapSeg = segment(-0.8, 2.4, recapLineY, 0.3);
     const tickX = [-0.7, -0.2, 0.4, 1.0, 1.5, 2.1];
-    const ticks = tickX.map((x) => tick(x, recapLineY));
+    const ticks = tickX.map((x) => tick(x, recapLineY, 0.22));
     const recapPlugs = recap.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
     // The Node box of chapter 1, with no name: the recap adds no labels.
     const nodeBox = box("", HOST, { width: 1.8, height: 1.3, fill: 0.35 });

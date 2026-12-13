@@ -96,9 +96,9 @@ export default AulaChapter({
     };
     /** The short animation keeps its length in proportion: two fifths of its share. */
     const shortBar = bar(0.2, START, MID, 2 / 5);
-    const longBar = bar(0.75, START, MID);
+    const longBar = bar(0.75, START, MID, 1);
     /** The bar of the second play, in the middle row of its own outline: not a continuation of the long bar. */
-    const secondBar = bar(0.475, MID, END);
+    const secondBar = bar(0.475, MID, END, 1);
     /** The share of one play: an amber outline over its frames, around both bars. */
     const share = (from: number, to: number): m.Mobject =>
       m

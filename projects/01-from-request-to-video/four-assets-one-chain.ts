@@ -122,7 +122,7 @@ export default AulaChapter({
     tags.shift([0, 1.15]);
 
     const nt1 = noteTile([TX[2] ?? 0, TY + 0.45], 0.75);
-    const nt2 = noteTile([TX[2] ?? 0, TY - 0.45]);
+    const nt2 = noteTile([TX[2] ?? 0, TY - 0.45], 0.5);
     const picture = framedPicture(nt1.group.getCenter());
     const ring = m
       .Ellipse({ width: 3.1, height: 2.75 })
@@ -138,7 +138,7 @@ export default AulaChapter({
       .moveTo(pieC);
 
     const at1 = noteTile([TX[3] ?? 0, TY + 0.45], 0.75);
-    const at2 = noteTile([TX[3] ?? 0, TY - 0.45]);
+    const at2 = noteTile([TX[3] ?? 0, TY - 0.45], 0.5);
     const plugs = [at1.socket, at2.socket].map((c) => plug([c[0] + 0.85, c[1]]));
 
     const lookFrame = m

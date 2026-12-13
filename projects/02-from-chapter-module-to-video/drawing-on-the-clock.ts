@@ -98,8 +98,8 @@ export default AulaChapter({
     );
     const plugs = column.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
     const line = timeLine(-6.3, 6.3, LINE_Y);
-    const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y));
-    const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y)));
+    const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y, 0.3));
+    const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y, 0.22)));
     /** The two parts of the first move, then the one part of the second move. */
     const parts = [playBar(SAYS[0].x0, PART_END, CODE), playBar(PART_END + BAR_GAP, QUARTER_END, CODE)] as const;
     const last = playBar(SAYS[1].x0, LAST_END, CODE);
@@ -111,8 +111,8 @@ export default AulaChapter({
     const [plug0, plug1] = plugs;
     if (plug0 == null || plug1 == null) throw new Error("two show tiles");
     const scene = fileBlock(-6.0, -5.95, SCENE_Y, 0.6);
-    const sceneName = label("scene").moveTo([-0.5, SCENE_Y + 0.3 + 0.27]);
-    const checkName = label("check");
+    const sceneName = label("scene", INK, 22).moveTo([-0.5, SCENE_Y + 0.3 + 0.27]);
+    const checkName = label("check", INK, 22);
     // Above the gap in the green audio, where no plug and no tick stands.
     const gap = m.Line([SAYS[1].x0, LINE_Y + 0.4], [SAYS[1].x0 + LONGER - 0.05, LINE_Y + 0.4]);
     const bracket = m.Brace(gap, m.UP).setColor(ERROR);
@@ -133,7 +133,7 @@ export default AulaChapter({
     const kept = lanes.flatMap((l) => l.frames.filter((_, i) => KEPT.has(i)));
     const dropped = lanes.flatMap((l) => l.frames.filter((_, i) => !KEPT.has(i)));
     const midKept = mid.frames.filter((_, i) => KEPT.has(i));
-    const keptName = label("moves, every 0.5s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
+    const keptName = label("moves, every 0.5s", INK, 22).nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
     /** A contact sheet: a grid of `cols` × `rows` frames in a file block, centered at `x`. */
     const sheetAt = (x: number, cols: number, rows: number): m.Mobject =>
       m.VGroup(
@@ -147,10 +147,10 @@ export default AulaChapter({
       );
     const sheets = [sheetAt(-2.2, 3, 3), sheetAt(2.2, 4, 4)] as const;
     const sheetNames = [
-      label("stills").nextTo(sheets[0], m.DOWN, { buff: 0.15 }),
-      label("motion").nextTo(sheets[1], m.DOWN, { buff: 0.15 }),
+      label("stills", INK, 22).nextTo(sheets[0], m.DOWN, { buff: 0.15 }),
+      label("motion", INK, 22).nextTo(sheets[1], m.DOWN, { buff: 0.15 }),
     ];
-    const reviewName = label("review", HOST).nextTo(m.VGroup(...sheets), m.UP, { buff: 0.3 });
+    const reviewName = label("review", HOST, 22).nextTo(m.VGroup(...sheets), m.UP, { buff: 0.3 });
 
     return [
       paragraph`the render pass runs each move from the first word of the say above it.`({

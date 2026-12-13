@@ -134,7 +134,7 @@ export default AulaChapter({
     "two skill folders feeding the left end of the chain, and a browser window at the right end where the person watches the finished video.",
   camera: "push-in",
   timeline: () => {
-    const researchFolder = folder([-4.6, 0.7]);
+    const researchFolder = folder([-4.6, 0.7], 1.7, 1.15);
     const notesFolder = folder([-0.7, -0.5], 2.7, 1.7);
     const flyPages = [0, 1, 2].map(() => page([-4.6, 0.7]));
     const slotX = [-1.45, -0.9, -0.35, 0.2];
@@ -142,7 +142,7 @@ export default AulaChapter({
       .Rectangle({ width: 0.55, height: 0.7 })
       .setStroke(GREY, { width: 2 })
       .moveTo([slotX[3] ?? 0, -0.45]);
-    const scriptTray = tray([3.9, 0.7]);
+    const scriptTray = tray([3.9, 0.7], 2.4, 2.0);
 
     const TX = [-4.9, -1.65, 1.65, 4.9];
     const chainTrays = TX.map((x) => tray([x, 0.95], 2.4, 1.9));
@@ -154,7 +154,7 @@ export default AulaChapter({
     const pluggedTiles = m.VGroup(noteTile([TX[3] ?? 0, 1.25], true), noteTile([TX[3] ?? 0, 0.75], true));
 
     const subjectPage = page([-5.2, 0.8]);
-    const folder3 = folder([-2.6, 0.8]);
+    const folder3 = folder([-2.6, 0.8], 1.7, 1.15);
     const notesFolder3 = folder([1.6, -0.7], 2.9, 1.8);
     const stacks3 = [0.65, 1.4, 2.15].map((x) => stack([x, -0.62]));
     const slot4 = m.Rectangle({ width: 0.55, height: 0.7 }).setStroke(GREY, { width: 2 }).moveTo([2.72, -0.62]);

@@ -16,7 +16,7 @@ export default AulaChapter({
   camera: "breathe",
   timeline: () => {
     // Left: the scene tree and the teal box that it draws.
-    const group = treeNode("group", [-4.6, 1.3]);
+    const group = treeNode("group", [-4.6, 1.3], 1.3);
     const boxNode = treeNode("box", [-5.4, 0.2], 1.1);
     const textNode = treeNode("text", [-3.8, 0.2], 1.1);
     const tree = m.VGroup(edge(group, boxNode), edge(group, textNode), group, boxNode, textNode);

@@ -335,7 +335,7 @@ export default AulaChapter({
           s.play(m.Transform(voice.frame, top.frame), m.Transform(lower, bottom.frame), m.FadeOut(voice.name));
           s.play(m.FadeIn(top.name), m.FadeIn(top.host));
           s.play(m.FadeIn(bottom.name), m.FadeIn(bottom.host));
-          arrows = [top.frame, bottom.frame].map((f) => arrow([f.right(), f.getCenter()[1]], lanesEnd));
+          arrows = [top.frame, bottom.frame].map((f) => arrow([f.right(), f.getCenter()[1]], lanesEnd, GREY));
           s.play(...arrows.map((a) => m.GrowArrow(a)));
         },
       ),

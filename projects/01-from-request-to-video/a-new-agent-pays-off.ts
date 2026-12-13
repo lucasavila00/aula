@@ -97,7 +97,7 @@ export default AulaChapter({
     "separate dashed context boxes, one for each piece of work; chapter boxes side by side fill in parallel, and a blank box holds no old version.",
   camera: "drift",
   timeline: () => {
-    const boxes = [-4.9, -1.65, 1.65, 4.9].map((x) => contextBox([x, 0.3]));
+    const boxes = [-4.9, -1.65, 1.65, 4.9].map((x) => contextBox([x, 0.3], 2.7, 2.6));
     const lone = figure();
 
     const bigBox = contextBox([0, 0.25], 7.2, 3.3);
@@ -119,7 +119,7 @@ export default AulaChapter({
       const tiles = colTiles[ci + 1] ?? [];
       return indexes.map((r) => plugAt([(tiles[r]?.socket[0] ?? 0) + 0.7, tiles[r]?.socket[1] ?? 0]));
     });
-    const colGate = gateAt(-2.35, 0.3);
+    const colGate = gateAt(-2.35, 0.3, 2.4);
     const firstCol = (): m.Mobject[] => [...(colTiles[0] ?? []).map((t) => t.group), ...(colPlugs[0] ?? [])];
 
     const kitShape = kit.document(CODE, 0.6, 0.75);

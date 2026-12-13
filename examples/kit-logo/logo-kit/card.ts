@@ -25,4 +25,4 @@ export const makeCard =
   };
 
 /** The part of a theme of the kit: its font for the body texts, and its card. */
-export const theme: m.ThemePart = { picture: { bodyFont: "Logo Mono", fonts, card: makeCard() } };
+export const theme: m.ThemePart = { picture: { bodyFont: "Logo Mono", fonts, card: makeCard({}) } };

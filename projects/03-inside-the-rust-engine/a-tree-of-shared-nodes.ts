@@ -41,13 +41,13 @@ export default AulaChapter({
     "the scene tree: a group node with leaf nodes under it, joined by grey lines, next to the teal box and label that it draws.",
   camera: "push-in",
   timeline: () => {
-    const pic = picture([3.6, 0.7]);
-    const group = treeNode("group", [-3.6, 1.7]);
-    const boxNode = treeNode("box", [-4.7, 0.5]);
-    const textNode = treeNode("text", [-2.5, 0.5]);
+    const pic = picture([3.6, 0.7], 1);
+    const group = treeNode("group", [-3.6, 1.7], 1.3);
+    const boxNode = treeNode("box", [-4.7, 0.5], 1.3);
+    const textNode = treeNode("text", [-2.5, 0.5], 1.3);
     const edges = [edge(group, boxNode), edge(group, textNode)];
     const tree = m.VGroup(...edges, group, boxNode, textNode);
-    const strip = [0, 1, 2, 3].map((i) => stripFrame([1.5 + i * 1.4, -1.5]));
+    const strip = [0, 1, 2, 3].map((i) => stripFrame([1.5 + i * 1.4, -1.5], 0));
 
     // Paragraph 2: the four slots of a node, and the letter leaves of the text node.
     const slots = ["points", "style", "children", "kind"].map((n, i) => slot(n, [-4.7, -0.3 - i * 0.5]));
@@ -76,7 +76,7 @@ export default AulaChapter({
       m.Arrow([t.right(), t.getCenter()[1]], [group.left(), group.getCenter()[1]], { buff: 0.06 }).setColor(INK),
     );
     // The copy has the same shape with no node names: its one label, copy, keeps the labels on screen few.
-    const copyGroup = blankNode([0.3, 1.7]);
+    const copyGroup = blankNode([0.3, 1.7], 1.3);
     const copyBox = blankNode([-0.6, 0.5], 1.0);
     const copyText = blankNode([1.2, 0.5], 1.0);
     const copyTree = m.VGroup(edge(copyGroup, copyBox), edge(copyGroup, copyText), copyGroup, copyBox, copyText);
@@ -171,7 +171,7 @@ export default AulaChapter({
       say`The stage lists the top-level nodes in drawing order.`,
       show`the code panel and the handle tags leave; a second top-level node, arrow, appears beside the group node; a grey stage bar appears under the tree with two slots, group then arrow, left to right; in the picture, a white arrow is drawn over the teal box, on top, because its slot is later``25%`(
         (s) => {
-          const arrowNode = treeNode("arrow", [-1.3, 1.7]);
+          const arrowNode = treeNode("arrow", [-1.3, 1.7], 1.3);
           // The handle tags have done their job: they leave with the code panel.
           s.play(
             m.FadeOut(panel),

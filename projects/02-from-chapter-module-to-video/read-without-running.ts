@@ -3,6 +3,7 @@ import { m, AulaChapter, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
+import { GREY } from "../../packages/example-kit/aula.ts";
 
 const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
@@ -90,9 +91,9 @@ export default AulaChapter({
     engine.group.shift(m.sub(CORE, engine.frame.getCenter()));
 
     const blocks = [textBlock([-1.2, -0.3]), textBlock([-1.2, -1.1])];
-    const textName = label("chapter text", TEXT).moveTo([-1.2, -1.68]);
+    const textName = label("chapter text", TEXT, 22).moveTo([-1.2, -1.68]);
     // Fully inside each teal block (left of centre), not clipped across its edge.
-    const tags = [tag("chapter.ts:3"), tag("chapter.ts:8")].map((t, i) => {
+    const tags = [tag("chapter.ts:3", 16), tag("chapter.ts:8", 16)].map((t, i) => {
       const block = blocks[i];
       return t.moveTo([block.getCenter()[0] - 0.35, block.getCenter()[1]]);
     });
@@ -102,7 +103,7 @@ export default AulaChapter({
     const timeline = terminal("timeline", [4.0, 0.45]);
     const check = terminal("check", [4.0, -0.75]);
     const voice = speaker([3.35, -1.8]);
-    const narrate = label("narrate", AUDIO).nextTo(voice, m.RIGHT, { buff: 0.3 });
+    const narrate = label("narrate", AUDIO, 22).nextTo(voice, m.RIGHT, { buff: 0.3 });
 
     return [
       paragraph`the text pass gives the engine every item in order and never calls a move.`({
@@ -156,12 +157,12 @@ export default AulaChapter({
       say`The script and timeline commands print this text.`,
       show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {
         s.play(m.FadeIn(script), m.FadeIn(timeline));
-        s.play(m.GrowArrow(arrow(from, left(script))), m.GrowArrow(arrow(from, left(timeline))));
+        s.play(m.GrowArrow(arrow(from, left(script), GREY)), m.GrowArrow(arrow(from, left(timeline), GREY)));
       }),
       say`aula check runs its text rules on the same text,`,
       show`a third arrow leads to a blue check box``25%`((s) => {
         s.play(m.FadeIn(check));
-        s.play(m.GrowArrow(arrow(from, left(check))));
+        s.play(m.GrowArrow(arrow(from, left(check), GREY)));
       }),
       say`and the narration starts from it.`,
       show`a green arrow leads from the teal stack to a green speaker shape``25%`((s) => {

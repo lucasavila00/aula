@@ -14,13 +14,13 @@ export default AulaChapter({
     const zoomed = m.Image(logo, { height: 4 / 3 }).shift(m.mul(m.RIGHT, 1.4));
 
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`Two copies of one logo appear.`,
       show`two small logos fade in``25%`((s) => {
         s.play(m.FadeIn(still), m.FadeIn(zoomed));
       }),
 
-      paragraph(),
+      paragraph({}, {}),
       say`The copy on the right grows to four times its size, and stays sharp.`,
       show`the right logo grows four times in two seconds``50%`((s) => {
         s.play(zoomed.animate.scale(4), { runTime: 2 });

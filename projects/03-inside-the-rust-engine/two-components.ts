@@ -47,14 +47,14 @@ export default AulaChapter({
   camera: "push-in",
   timeline: () => {
     const engine = frameBox(3.4, 2.6, ENGINE, 0.16).moveTo([-1.2, -0.15]);
-    const engineName = label("engine", ENGINE).nextTo(engine, m.UP, { buff: 0.12 });
+    const engineName = label("engine", ENGINE, 22).nextTo(engine, m.UP, { buff: 0.12 });
     const renderer = frameBox(3.0, 2.6, RENDER, 0.16).moveTo([4.0, -0.15]);
-    const rendererName = label("renderer", RENDER).nextTo(renderer, m.UP, { buff: 0.12 });
+    const rendererName = label("renderer", RENDER, 22).nextTo(renderer, m.UP, { buff: 0.12 });
     // Fully outside each component so "WIT" does not cross the box edge.
     const engineDoor = witTag([engine.left() - 0.2, -0.15], true);
     const rendererDoor = witTag([4.0, renderer.bottom() - 0.2], false);
     const host = frameBox(1.7, 1.3, GREY, 0.3).moveTo([-5.6, -0.15]);
-    const hostName = label("host", INK).moveTo(host.getCenter());
+    const hostName = label("host", INK, 22).moveTo(host.getCenter());
     const callIn = arrow([host.right(), y(0.25)], [engineDoor.left(), y(0.25)], INK);
     const returnOut = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], GREY);
     // The callback: a call that starts in the engine, over the door, down to the host.

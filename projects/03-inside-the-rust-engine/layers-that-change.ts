@@ -91,7 +91,7 @@ export default AulaChapter({
     // The dots again, as new leaves drawn above the bars.
     const keptBoxDots = boxDots.map((d) => d.copy());
     const keptLetterDots = letterDots.map((d) => d.copy());
-    const icon = pathIcon(1);
+    const icon = pathIcon(1, 0);
     const slideDots = [0, 1, 2, 3, 4].flatMap((k) => [dot(k, 4), dot(k, 5)]);
     const bendIcons = [pathIcon(6, 0.08), pathIcon(7, 0.18)];
 
