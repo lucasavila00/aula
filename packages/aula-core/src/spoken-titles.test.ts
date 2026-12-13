@@ -192,7 +192,7 @@ test("a title or a heading that is not a say does not compile, and is an error w
     AulaChapter({
       id: "paragraph",
       // @ts-expect-error A paragraph is not a heading.
-      heading: paragraph(),
+      heading: paragraph({}, {}),
       metaphor: "a sheet",
       camera: "off",
       timeline,

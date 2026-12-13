@@ -47,7 +47,7 @@ test("a shared value is made one time and copied to each worker that asks, never
   const task = { module: "cue", name: "speak" };
   // Two workers: one for the tasks with no affinity, one for the affinity. The workers never say
   // that they are ready: the tasks wait.
-  const runs = [pool.run(task, 1), pool.run(task, 2, { affinity: "build" })];
+  const runs = [pool.run(task, 1, {}), pool.run(task, 2, { affinity: "build" })];
   for (const fake of fakes) fake.send({ kind: "want", name: "weights" });
   for (let i = 0; i < 10; i++) await Promise.resolve();
   expect(made).toBe(1);

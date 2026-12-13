@@ -97,7 +97,7 @@ export interface RunOptions {
 export interface Pool extends AsyncDisposable {
   readonly [POOL]: true;
   /** Runs `task` with `arg` on the next free worker: its result, or its error. */
-  run<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions | null | undefined): Promise<R>;
+  run<A, R>(task: TaskRef<A, R>, arg: A, options: RunOptions): Promise<R>;
   /** Starts workers now, up to `count` (and the size), before the tasks of the command, so that
    * their load overlaps the other work of the command. With `prepare`, each started worker runs
    * it first (a task with no argument that loads the parts of a kind of task); its result and its

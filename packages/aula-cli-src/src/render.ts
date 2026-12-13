@@ -18,7 +18,7 @@ const CLIP = nodeTask<typeof task.clip>(RENDER_TASK, "clip");
 /** The renderer, on the worker pool. */
 export function createRender(capabilities: Capabilities<PoolCapability>): RenderLike {
   return {
-    pictures: (pictures) => capabilities.pool.run(PICTURES, pictures),
-    clip: (clip) => capabilities.pool.run(CLIP, clip),
+    pictures: (pictures) => capabilities.pool.run(PICTURES, pictures, {}),
+    clip: (clip) => capabilities.pool.run(CLIP, clip, {}),
   };
 }

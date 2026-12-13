@@ -110,7 +110,7 @@ heading: say\`One\`,
 metaphor: "a test",
 camera: "off",
 timeline: () => [
-  paragraph(),
+  paragraph({}, {}),
   say\`A square appears.\`,
   show\`a square\`\`25%\`((s) => {
     s.play(m.FadeIn(m.Square({ sideLength: 2 })));

@@ -144,7 +144,7 @@ async function kitSpecifierRoot() {
       "  heading: say`One`,",
       '  metaphor: "a square.",',
       '  camera: "push-in",',
-      "  timeline: () => [paragraph(), say`A square appears.`],",
+      "  timeline: () => [paragraph({}, {}), say`A square appears.`],",
       "});",
       "",
       'export default AulaVideo({ id: "kit-video", music: false, title: say`Kit video`, chapters: [chapter] });',

@@ -91,7 +91,7 @@ const harness = {
     > = { module: "cue", name: "speak" };
     // The same cue as the Node side of the test: one sentence.
     const text = { plain: words, sentences: [0], sentencePause: 1 };
-    const speech = await made.run(task, { words, voice: "aula/aula", text });
+    const speech = await made.run(task, { words, voice: "aula/aula", text }, {});
     const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
     return {
       sha256: await sha256(bytes),
@@ -124,18 +124,18 @@ const harness = {
   /** The answer of a task that puts a task on the pool. */
   async nested(url: string) {
     await using made = pool(url, 1, undefined, {}).pool;
-    return await made.run(NESTED, undefined);
+    return await made.run(NESTED, undefined, {});
   },
   /** A task whose worker dies (`task`), then a task: the error of the first, the result of the
    * second, the workers that started and the crashes. */
   async dies(url: string, task: keyof typeof DIE) {
     const { pool: workers, started, crashes } = pool(url, 1, undefined, {});
     await using made = workers;
-    const died = await made.run(DIE[task], undefined).then(
+    const died = await made.run(DIE[task], undefined, {}).then(
       () => "no error",
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     );
-    const next = await made.run(SIGNAL, 4);
+    const next = await made.run(SIGNAL, 4, {});
     return { died, next: next.samples.length, workers: started.length, crashes };
   },
 };

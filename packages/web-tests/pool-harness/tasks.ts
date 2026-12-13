@@ -24,7 +24,7 @@ export async function nested(): Promise<string> {
     log: () => undefined,
   });
   try {
-    await pool.run({ module: "tasks", name: "signal" }, 1);
+    await pool.run({ module: "tasks", name: "signal" }, 1, {});
     return "no error";
   } catch (error: unknown) {
     return error instanceof AulaError ? (error.diagnostic.code ?? "no code") : String(error);

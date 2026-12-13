@@ -136,13 +136,13 @@ test("a move with no timing, or a wrong one, stops at its item", () => {
   const fix = "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
   const line = new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1];
   // @ts-expect-error -- `show`note`` with no timing is not an item.
-  const none = readTimeline(() => [paragraph(), say`A square.`, show`a square`]);
+  const none = readTimeline(() => [paragraph({}, {}), say`A square.`, show`a square`]);
   expect(none.map((d) => [d.message, d.hint, d.location?.line])).toEqual([
     ["show: the move has no timing", fix, Number(line) + 2],
   ]);
   // The form of #374, a function right after the note: a type error, and the same error.
   // @ts-expect-error -- a function is not a timing.
-  const old = readTimeline(() => [paragraph(), say`A square.`, show`a square`(() => {})]);
+  const old = readTimeline(() => [paragraph({}, {}), say`A square.`, show`a square`(() => {})]);
   expect(old.map((d) => d.message)).toEqual(["show: the move has no timing"]);
   for (const [item, text] of [
     [() => show`a square``fast`, "fast"],

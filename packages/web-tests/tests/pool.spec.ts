@@ -88,12 +88,16 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
   });
   await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
-  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), {
-    words: WORDS,
-    voice,
-    language: "en",
-    text,
-  });
+  const speech = await pool.run(
+    taskRef<typeof cue.speak>(CUE_TASK, "speak"),
+    {
+      words: WORDS,
+      voice,
+      language: "en",
+      text,
+    },
+    {},
+  );
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),

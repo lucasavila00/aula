@@ -194,7 +194,7 @@ const CLIP_LINE = here() + 1;
 const pictureAsClip = (): TimelineItem[] => [paragraph({}, {}), say`A clip plays.`, embed`a picture`(shot)];
 
 /** Timeline items with an embed of a string, at line `STRING_LINE`. */
-const STRING_LINE = here() + 1;
+const STRING_LINE = here() + 4;
 const stringAsClip = (): TimelineItem[] => [
   paragraph({}, {}),
   say`A clip plays.`,

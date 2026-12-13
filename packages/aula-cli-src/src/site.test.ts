@@ -132,7 +132,7 @@ const chapterProject = (
     'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
     "const chapter = AulaChapter({",
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
-    "  timeline: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
+    "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
     `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${
       article == null && slides == null

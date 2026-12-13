@@ -42,7 +42,7 @@ export async function nested(): Promise<string> {
   });
   await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   try {
-    await pool.run(taskRef<typeof signal>(new URL(import.meta.url), "signal"), 1);
+    await pool.run(taskRef<typeof signal>(new URL(import.meta.url), "signal"), 1, {});
     return "no error";
   } catch (error: unknown) {
     return error instanceof AulaError ? (error.diagnostic.code ?? "no code") : String(error);
