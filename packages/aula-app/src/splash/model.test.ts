@@ -1,10 +1,9 @@
-import { MAX_CLIP_BYTES, megabytes as coreMegabytes, probeMedia } from "@beff/aula-core/run";
+import { MAX_CLIP_BYTES, megabytes as coreMegabytes, probeMedia, megabytes } from "@beff/aula-core/run";
 import { expect, test } from "vitest";
 
 import { uiStrings } from "@beff/aula-video";
 
 import { progress, rows, START, status, withEngine, withVideos, withVoice, type SplashState } from "./model.ts";
-import { megabytes } from "@beff/aula-core/run";
 
 const PORTUGUESE = uiStrings("pt-BR");
 

@@ -21,18 +21,24 @@ import {
   SITE_ASSETS,
   VOICES,
 } from "@beff/aula-narration";
-import { draftSkipMessage, type SiteBundle, type SiteBundleJson, texts, uiStrings } from "@beff/aula-video";
-import { inputsOf, loadIndex } from "@beff/aula-video/node";
+import {
+  draftSkipMessage,
+  type SiteBundle,
+  type SiteBundleJson,
+  texts,
+  uiStrings,
+  contentType,
+} from "@beff/aula-video";
+import { inputsOf, loadIndex, type FsCapability } from "@beff/aula-video/node";
 import { ASSET_EXTENSIONS } from "@beff/aula-core/asset";
 import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import type { HostedFilesCapability, LogCapability } from "./capabilities.ts";
-import type { FsCapability } from "@beff/aula-video/node";
+
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
 import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "./site.ts";
-import { contentType } from "@beff/aula-video";
 
 const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
 const SERIES = path.join(EXAMPLES, "series");

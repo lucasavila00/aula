@@ -42,8 +42,7 @@ import {
   VOICES,
   voiceFiles,
 } from "@beff/aula-narration";
-import type { LocalVideo } from "@beff/aula-video";
-import { Problems } from "@beff/aula-video";
+import { type LocalVideo, Problems, contentType } from "@beff/aula-video";
 
 import { nodeTree } from "../bundler.ts";
 import type {
@@ -57,7 +56,7 @@ import type {
 import type { FsCapability } from "@beff/aula-video/node";
 import { exists } from "../video.ts";
 import { type Resolved, type SiteFiles, siteFiles, within } from "../site.ts";
-import { contentType } from "@beff/aula-video";
+
 import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 

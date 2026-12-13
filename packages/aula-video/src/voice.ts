@@ -4,11 +4,10 @@
 // file of the voice that cannot be had is `voice-download`.
 
 import { type ResolvedVideo, isVoice, speaks, type Voice, voices } from "@beff/aula-core";
-import { definedAt, type Host } from "@beff/aula-core/run";
+import { definedAt, type Host, error } from "@beff/aula-core/run";
 import type { Narrator, Narrators } from "@beff/aula-narration";
 
 import { Problems } from "./diagnostics.ts";
-import { error } from "@beff/aula-core/run";
 
 /** The voice of the option `--voice <value>`: `voice-unknown` when `value` is not a voice. */
 export function voiceArgument(value: string): Voice {

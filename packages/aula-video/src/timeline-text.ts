@@ -1,9 +1,9 @@
 // The text of the model of a video (`VideoTimeline`): `aula timeline`, and the lists of findings
 // and notes and the count line of `aula check`. Pure functions: the callers print.
 
-import { renderDiagnostic, type Location, type Pace, type PaceStretch } from "@beff/aula-core/text";
+import { renderDiagnostic, type Location, type Pace, type PaceStretch, type Diagnostic } from "@beff/aula-core/text";
 import { asErrors } from "./diagnostics.ts";
-import type { Diagnostic } from "@beff/aula-core/text";
+
 import { noteLine, notesLine, type WordNote } from "./notes.ts";
 import type { ChapterTimeline, ChapterItem, VideoTimeline } from "./video-timeline.ts";
 

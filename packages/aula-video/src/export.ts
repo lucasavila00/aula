@@ -2,7 +2,7 @@
 // with its waits. The narration, the drawing and the encoding are the caller's.
 
 import type { ResolvedVideo } from "@beff/aula-core";
-import { FPS, type Host } from "@beff/aula-core/run";
+import { FPS, type Host, error } from "@beff/aula-core/run";
 import type { EmbedKind, Narration, NarrationWait, PlayedEmbed } from "@beff/aula-core/text";
 import {
   chapterLength,
@@ -17,7 +17,6 @@ import {
 } from "@beff/aula-narration";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked, type Pause } from "./check.ts";
-import { error } from "@beff/aula-core/run";
 
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */

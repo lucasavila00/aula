@@ -90,7 +90,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import { type Either, fault } from "@beff/aula-core/errors";
-import { FPS } from "@beff/aula-core/run";
+import { FPS, error } from "@beff/aula-core/run";
 import { DEFAULT_VOICE, type Music, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula-core/text";
 import {
@@ -118,7 +118,7 @@ import {
 } from "@beff/aula-narration";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
-import { error } from "@beff/aula-core/run";
+
 import { attempt } from "./pool.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import type {

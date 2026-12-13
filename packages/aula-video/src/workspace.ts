@@ -18,6 +18,7 @@ import {
   propertyOf,
   runUserCode,
   withProjectFonts,
+  error,
 } from "@beff/aula-core/run";
 import {
   type ChapterText,
@@ -41,7 +42,7 @@ import {
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 import { Problems, wrongArgument } from "./diagnostics.ts";
-import { error } from "@beff/aula-core/run";
+
 import { paragraphText } from "./markdown.ts";
 import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
