@@ -92,10 +92,10 @@ const ROOT = new URL("https://host.example/site/");
 export async function openPage(
   path: string,
   loaded: Record<string, LoadedText> = {},
-  given?: Outside,
+  given?: Outside | null | undefined,
   heldChapters: number[] = [],
   language: string = "en",
-  platform?: ScrollPlatform,
+  platform?: ScrollPlatform | null | undefined,
 ): Promise<TestPage> {
   document.body.innerHTML = markup(uiStrings(language));
   const page = new Page(document, given ?? outside, undefined, uiStrings(language));

@@ -41,7 +41,7 @@ test("the two-columns chapter compiles to a scene against a fake narration", asy
 
   const text = readChapter(project, 1, { host: h });
   expect(text.diagnostics).toEqual([]);
-  if (text.value === undefined) throw new Error("no text");
+  if (text.value == null) throw new Error("no text");
   expect(text.value.heading).toBe("A bank in two columns");
   expect(text.value.paragraphs.map((p) => p.says.length)).toEqual([2, 2]);
 

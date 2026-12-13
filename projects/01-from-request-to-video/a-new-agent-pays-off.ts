@@ -14,10 +14,8 @@ function contextBox(center: m.Point, w = 2.7, h = 2.6): m.Mobject {
 }
 
 /** A white agent figure. */
-const figure = (label?: string): m.Mobject =>
-  label === undefined
-    ? kit.figure({ color: INK, scale: 1.4 })
-    : kit.figure({ color: INK, scale: 1.4, label, size: 18 });
+const figure = (label?: string | null | undefined): m.Mobject =>
+  label == null ? kit.figure({ color: INK, scale: 1.4 }) : kit.figure({ color: INK, scale: 1.4, label, size: 18 });
 
 /** A grey source page. */
 const page = (center: m.Point): m.Mobject => kit.document(GREY, 0.45, 0.58).moveTo(center);

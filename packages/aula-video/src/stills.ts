@@ -18,13 +18,13 @@ export interface Still {
   /** The local cue: 0 the heading, n paragraph n. */
   cue: number;
   /** The move's `show` line. */
-  place: Location | null;
+  place: Location | null | undefined;
   note: string;
   /** The frame of the chapter's scene (0 the chapter's first) of the still. */
   frame: number;
   /** For the still of an `embed` item: the clip that plays, and its length. The picture is the
    * held frame, with the image of the sound over it, or a card for a video. */
-  embed?: { path: string; image: string | undefined; kind: Embed["kind"]; length: string };
+  embed?: { path: string; image: string | undefined | null; kind: Embed["kind"]; length: string } | null | undefined;
 }
 
 /** The length of a clip of `frames` frames, as the script and the timeline print it. */
@@ -38,19 +38,19 @@ export const clipLength = (frames: number): string => `${(frames / FPS).toFixed(
  * that play, in the order of the timeline), gets one too, at the first frame of its clip. */
 export function stillsOf(
   narration: Narration,
-  text: ChapterText | null,
+  text: ChapterText | null | undefined,
   frames: number,
   starts: readonly number[],
   embeds: readonly PlayedEmbed[] = [],
 ): Still[] {
-  if (text === null) {
+  if (text == null) {
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
   const narrated = paragraphFrames(narration, text).length;
   const entries = text.paragraphs.slice(0, narrated).flatMap((p, k) => p.moves.map((move) => ({ cue: k + 1, move })));
   const moves = entries.flatMap((entry, i) => {
     const start = starts[i];
-    return start === undefined ? [] : [{ ...entry, start }];
+    return start == null ? [] : [{ ...entry, start }];
   });
   const ofMoves = moves.flatMap(({ start, cue, move }, i): Still[] => {
     const next = moves[i + 1]?.start ?? frames;
@@ -60,7 +60,7 @@ export function stillsOf(
   const clips = text.paragraphs.flatMap((p, k) => p.embeds.map((embed) => ({ embed, cue: k + 1 })));
   const ofEmbeds = clips.flatMap(({ embed, cue }, i): Still[] => {
     const played = embeds[i];
-    if (played === undefined) return [];
+    if (played == null) return [];
     const frame = Math.min(Math.round((played.start / narration.sampleRate) * FPS), Math.max(frames - 1, 0));
     const name = `E${String(embed.place?.line ?? 0).padStart(4, "0")}`;
     const note = `embed: ${embed.note}`;
@@ -92,7 +92,7 @@ export function paragraphStillFrame(
   const [, to] = paragraphWindow(narration, text, cue, frames, starts);
   const beforeNext = text.paragraphs.slice(0, cue).reduce((n, p) => n + p.moves.length, 0);
   const nextStart = text.paragraphs[cue]?.moves.length === 0 ? undefined : starts[beforeNext];
-  return Math.max(0, Math.min(to - 1, ...(nextStart === undefined ? [] : [nextStart - 1])));
+  return Math.max(0, Math.min(to - 1, ...(nextStart == null ? [] : [nextStart - 1])));
 }
 
 /** The still of each narrated paragraph of a chapter (#1265): its cue (1 is the first paragraph)
@@ -121,14 +121,14 @@ export function paragraphWindow(
   starts: readonly number[],
 ): [number, number] {
   const cues = paragraphFrames(narration, text);
-  const startOf = (k: number): number | undefined => {
+  const startOf = (k: number): number | undefined | null => {
     const at = cues[k];
-    if (at === undefined) return undefined;
+    if (at == null) return undefined;
     const before = text.paragraphs.slice(0, k).reduce((n, p) => n + p.moves.length, 0);
     const first = text.paragraphs[k]?.moves.length === 0 ? undefined : starts[before];
     return Math.min(at, first ?? at);
   };
   const start = startOf(cue - 1);
-  if (start === undefined) throw new Error(`paragraph ${String(cue)} is not narrated`);
+  if (start == null) throw new Error(`paragraph ${String(cue)} is not narrated`);
   return [start, startOf(cue) ?? frames];
 }

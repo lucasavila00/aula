@@ -230,6 +230,6 @@ const ISO_639_2: Readonly<Record<string, string>> = {
  * `eng`. A tag whose language is not in the table is an error, not `und`. */
 export function iso639Code(tag: string): string {
   const code = ISO_639_2[tag.split("-")[0]?.toLowerCase() ?? ""];
-  if (code === undefined) throw new Error(`No ISO 639-2 code for the language tag ${JSON.stringify(tag)}`);
+  if (code == null) throw new Error(`No ISO 639-2 code for the language tag ${JSON.stringify(tag)}`);
   return code;
 }

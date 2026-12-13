@@ -47,7 +47,7 @@ test("a URL of no route is an error: the host has no page there", async () => {
   expect(() => placeOf(router)).toThrow("the page has no view at");
 });
 
-let open: TestPage | null = null;
+let open: TestPage | null | undefined = null;
 afterEach(() => {
   open?.root.unmount();
   open = null;

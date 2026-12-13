@@ -89,9 +89,9 @@ function svgPoints(d: string): Point[] {
 /** The options of `putAtTip`, `getText` and `getTex` of a Brace. */
 export interface PutAtTipOptions {
   /** True (the default): `nextTo` the tip. False: the centre goes out from the tip. */
-  useNextTo?: boolean;
-  buff?: number;
-  alignedEdge?: Point;
+  useNextTo?: boolean | null | undefined;
+  buff?: number | null | undefined;
+  alignedEdge?: Point | null | undefined;
 }
 
 /** A brace: Manim's `Brace`, with its label methods. */
@@ -117,12 +117,14 @@ export class BraceMobject extends Mobject {
   }
   /** Puts `mob` at the tip and returns the brace (Manim `put_at_tip`). */
   putAtTip(mob: Mobject, opts: PutAtTipOptions = {}): this {
-    const { useNextTo = true, buff = MED_SMALL_BUFF, alignedEdge } = opts;
+    const { useNextTo: useNextToValue = true, buff: buffValue = MED_SMALL_BUFF, alignedEdge } = opts;
+    const useNextTo = useNextToValue ?? true;
+    const buff = buffValue ?? MED_SMALL_BUFF;
     const d = this.getDirection();
     if (useNextTo) {
       mob.nextTo(this.getTip(), [Math.round(d[0]), Math.round(d[1])], {
         buff,
-        ...(alignedEdge === undefined ? {} : { alignedEdge }),
+        ...(alignedEdge == null ? {} : { alignedEdge }),
       });
     } else mob.moveTo(this.getTip()).shift(mul(d, mob.width / 2 + buff));
     return this;
@@ -131,14 +133,14 @@ export class BraceMobject extends Mobject {
   getText(...text: (string | PutAtTipOptions)[]): MathTexMobject {
     const [strings, o] = split<string, PutAtTipOptions>(text);
     const label = Tex(...strings);
-    this.putAtTip(label, o);
+    this.putAtTip(label, o ?? undefined);
     return label;
   }
   /** A `MathTex` of the strings, at the tip (Manim `get_tex`). */
   getTex(...tex: (string | PutAtTipOptions)[]): MathTexMobject {
     const [strings, o] = split<string, PutAtTipOptions>(tex);
     const label = MathTex(...strings);
-    this.putAtTip(label, o);
+    this.putAtTip(label, o ?? undefined);
     return label;
   }
 }
@@ -148,15 +150,27 @@ export type Brace = BraceMobject;
 
 /** The options of Brace (Manim's keyword arguments). */
 export interface BraceOptions extends StyleOptions {
-  buff?: number;
+  buff?: number | null | undefined;
   /** Larger values make the straight parts longer and the curves shorter. */
-  sharpness?: number;
+  sharpness?: number | null | undefined;
 }
 
 /** A curly brace `buff` from `mobject`, on its side in `direction` (any direction), as wide as
  * the mobject seen from there (Manim `Brace`, with Manim's outline). */
 export function Brace(mobject: Mobject, direction: Point = DOWN, opts: BraceOptions = {}): BraceMobject {
-  const { buff = 0.2, sharpness = 2, strokeWidth = 0, fillOpacity = 1, color = ink(), ...style } = opts;
+  const {
+    buff: buffValue = 0.2,
+    sharpness: sharpnessValue = 2,
+    strokeWidth: strokeWidthValue = 0,
+    fillOpacity: fillOpacityValue = 1,
+    color: colorValue = ink(),
+    ...style
+  } = opts;
+  const buff = buffValue ?? 0.2;
+  const sharpness = sharpnessValue ?? 2;
+  const strokeWidth = strokeWidthValue ?? 0;
+  const fillOpacity = fillOpacityValue ?? 1;
+  const color = colorValue ?? ink();
   const angle = -Math.atan2(direction[0], direction[1]) + PI;
   const turned = mobject.copy().rotate(-angle, { aboutPoint: ORIGIN });
   const left = turned.getCorner(DL);
@@ -218,7 +232,11 @@ function arcGeometry(arc: Mobject): { center: Point; radius: number; startAngle:
 
 /** A brace bent along `arc` (Manim `ArcBrace`): `m.RIGHT` (the default) outside, `m.LEFT`
  * inside. */
-export function ArcBrace(arc?: Mobject, direction: Point = [1, 0], opts: BraceOptions = {}): BraceMobject {
+export function ArcBrace(
+  arc?: Mobject | null | undefined,
+  direction: Point = [1, 0],
+  opts: BraceOptions = {},
+): BraceMobject {
   const shape = arc ?? Arc({ startAngle: -1, angle: 2, radius: 1 });
   const { center, radius, startAngle, angle } = arcGeometry(shape);
   const line = Line([0, startAngle], [0, startAngle + angle]);
@@ -234,15 +252,15 @@ export function ArcBrace(arc?: Mobject, direction: Point = [1, 0], opts: BraceOp
 }
 
 /** A label maker of BraceLabel: `m.MathTex`, `m.Tex` or `m.Text`. */
-export type LabelConstructor = (text: string, opts: { fontSize?: number }) => Mobject;
+export type LabelConstructor = (text: string, opts: { fontSize?: number | null | undefined }) => Mobject;
 
 /** The options of BraceLabel (Manim's keyword arguments). */
 export interface BraceLabelOptions {
-  braceDirection?: Point;
-  labelConstructor?: LabelConstructor;
-  fontSize?: number;
-  buff?: number;
-  braceConfig?: BraceOptions;
+  braceDirection?: Point | null | undefined;
+  labelConstructor?: LabelConstructor | null | undefined;
+  fontSize?: number | null | undefined;
+  buff?: number | null | undefined;
+  braceConfig?: BraceOptions | null | undefined;
 }
 
 /** A brace and its label: Manim's `BraceLabel`. */
@@ -256,7 +274,7 @@ export class BraceLabelMobject extends Mobject {
   constructor(
     handle: RawMobject,
     parts: { brace: BraceMobject; label: Mobject },
-    o: Required<Omit<BraceLabelOptions, "buff" | "braceConfig">>,
+    o: { braceDirection: Point; labelConstructor: LabelConstructor; fontSize: number },
   ) {
     super(handle);
     this.brace = parts.brace;
@@ -278,7 +296,7 @@ export class BraceLabelMobject extends Mobject {
     );
     const [brace, label] = c.submobjects;
     if (brace instanceof BraceMobject) c.brace = brace;
-    if (label !== undefined) c.label = label;
+    if (label != null) c.label = label;
     return c;
   }
   /** `braceAnim(brace)` with `labelAnim(label)` (Manim `creation_anim`). */
@@ -299,16 +317,19 @@ export class BraceLabelMobject extends Mobject {
     return this;
   }
   /** A new label of the strings, at the tip (Manim `change_label`). */
-  changeLabel(...text: (string | { fontSize?: number })[]): this {
-    const [strings, o = {}] = split<string, { fontSize?: number }>(text);
+  changeLabel(...text: (string | { fontSize?: number | null | undefined })[]): this {
+    const [strings, o = {}] = split<string, { fontSize?: number | null | undefined }>(text);
     this.remove(this.label);
-    this.label = this.labelConstructor(strings.join(" "), { fontSize: o.fontSize ?? this.#fontSize });
+    this.label = this.labelConstructor(strings.join(" "), { fontSize: o?.fontSize ?? this.#fontSize });
     this.brace.putAtTip(this.label);
     this.add(this.label);
     return this;
   }
   /** `shiftBrace(obj)` then `changeLabel(...text)` (Manim `change_brace_label`). */
-  changeBraceLabel(obj: Mobject | readonly Mobject[], ...text: (string | { fontSize?: number })[]): this {
+  changeBraceLabel(
+    obj: Mobject | readonly Mobject[],
+    ...text: (string | { fontSize?: number | null | undefined })[]
+  ): this {
     return this.shiftBrace(obj).changeLabel(...text);
   }
 }
@@ -321,12 +342,18 @@ export function BraceLabel(
   opts: BraceLabelOptions = {},
 ): BraceLabelMobject {
   const {
-    braceDirection = DOWN,
-    labelConstructor = (t: string, o: { fontSize?: number }) => MathTex(t, o),
-    fontSize = 48,
-    buff = 0.2,
-    braceConfig = {},
+    braceDirection: braceDirectionValue = DOWN,
+    labelConstructor: labelConstructorValue = (t: string, o: { fontSize?: number | null | undefined }) => MathTex(t, o),
+    fontSize: fontSizeValue = 48,
+    buff: buffValue = 0.2,
+    braceConfig: braceConfigValue = {},
   } = opts;
+  const braceDirection = braceDirectionValue ?? DOWN;
+  const labelConstructor =
+    labelConstructorValue ?? ((t: string, o: { fontSize?: number | null | undefined }) => MathTex(t, o));
+  const fontSize = fontSizeValue ?? 48;
+  const buff = buffValue ?? 0.2;
+  const braceConfig = braceConfigValue ?? {};
   const brace = Brace(obj, braceDirection, { buff, ...braceConfig });
   const label = labelConstructor(typeof text === "string" ? text : text.join(" "), { fontSize });
   brace.putAtTip(label);

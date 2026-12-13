@@ -101,14 +101,14 @@ function narrate(projectTitle: string, text: ChapterText): Narration {
 }
 
 /** The chapter `name` of `text` on `narration` (none: not timed), with no findings. */
-function chapterOf(text: ChapterText, narration: Narration | undefined, name = "01-a"): ChapterTimeline {
+function chapterOf(text: ChapterText, narration: Narration | undefined | null, name = "01-a"): ChapterTimeline {
   return {
     name,
     heading: text.heading,
     file: "chapter.ts",
     metaphor: text.metaphor,
     camera: "drift",
-    seconds: narration === undefined ? null : narration.endFrame / narration.sampleRate,
+    seconds: narration == null ? null : narration.endFrame / narration.sampleRate,
     findings: [],
     notes: [],
     items: timeline(narration, text).map(timelineItem),
@@ -117,7 +117,7 @@ function chapterOf(text: ChapterText, narration: Narration | undefined, name = "
 }
 
 /** The model of `chapters`, with the paces `paces`. */
-function model(chapters: readonly ChapterTimeline[], paces: readonly (Pace | null)[] = []): VideoTimeline {
+function model(chapters: readonly ChapterTimeline[], paces: readonly (Pace | null | undefined)[] = []): VideoTimeline {
   return {
     name: "v",
     title: "How speech is made",
@@ -183,7 +183,7 @@ test("a finding goes to the last item of its file at or before its line", () => 
 test("a finding is under its item with no source block, and with its place only when its line is not the item's", () => {
   const chapter = chapterOf(sampleText(), undefined);
   const show = chapter.items[2];
-  if (show === undefined) throw new Error("no show item");
+  if (show == null) throw new Error("no show item");
   show.findings.push(warning("on the show line", 12), warning("inside the move function", 14));
   chapter.findings.push(
     error("AulaChapter: no metaphor", { code: "test", location: { file: "chapter.ts", line: 1, col: 1 } }),
@@ -225,7 +225,7 @@ test("a finding is under its item with no source block, and with its place only 
 test("warningsAsErrors turns each warning of the model into an error, counts included, notes unchanged (#1409)", () => {
   const chapter = chapterOf(sampleText(), undefined);
   const show = chapter.items[2];
-  if (show === undefined) throw new Error("no show item");
+  if (show == null) throw new Error("no show item");
   show.findings.push(warning("on the show line", 12));
   chapter.findings.push(warning("on the chapter", 1));
   chapter.notes.push({ word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 1, place: null });

@@ -71,7 +71,7 @@ function probeFormat(bytes: Uint8Array): Found {
     return probeGif(bytes);
   }
   const svg = probeSvg(bytes);
-  if (svg !== undefined) return svg;
+  if (svg != null) return svg;
   return `has an unknown format: aula draws ${PICTURE_FORMATS}`;
 }
 
@@ -251,44 +251,44 @@ const SVG_REFUSED: readonly (readonly [RegExp, string])[] = [
 const LENGTH = /^\s*([0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?)\s*(?:px)?\s*$/i;
 
 /** The value of the attribute `name` of the tag `tag`, if it has it. */
-function attribute(tag: string, name: string): string | undefined {
+function attribute(tag: string, name: string): string | undefined | null {
   return new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`)
     .exec(tag)
     ?.slice(1)
-    .find((v) => v !== undefined);
+    .find((v) => v != null);
 }
 
 function svgSize(root: string): { width: number; height: number } | string {
   const box = attribute(root, "viewBox");
   const given = [attribute(root, "width"), attribute(root, "height")] as const;
-  if (given[0] === undefined && given[1] === undefined) {
+  if (given[0] == null && given[1] == null) {
     const numbers = (box ?? "")
       .trim()
       .split(/[\s,]+/)
       .map(Number);
     const [, , width, height] = numbers;
-    if (numbers.length !== 4 || !(width !== undefined && width > 0) || !(height !== undefined && height > 0)) {
+    if (numbers.length !== 4 || !(width != null && width > 0) || !(height != null && height > 0)) {
       return "has no size: give the <svg> a width and a height, or a viewBox";
     }
     return { width, height };
   }
   const [width, height] = given.map((value) => {
-    const found = value === undefined ? null : LENGTH.exec(value);
-    return found?.[1] === undefined ? Number.NaN : Number(found[1]);
+    const found = value == null ? null : LENGTH.exec(value);
+    return found?.[1] == null ? Number.NaN : Number(found[1]);
   });
-  if (width === undefined || height === undefined || !(width > 0) || !(height > 0)) {
+  if (width == null || height == null || !(width > 0) || !(height > 0)) {
     return 'has a width and a height that are not both a number of pixels (50% and 2cm change with the viewer): write width="200" height="100"';
   }
   return { width, height };
 }
 
 /** The picture of an SVG file, or undefined when the bytes are not one. */
-function probeSvg(bytes: Uint8Array): Found | undefined {
+function probeSvg(bytes: Uint8Array): Found | undefined | null {
   const text = new TextDecoder().decode(bytes);
   if (text.includes("\uFFFD")) return undefined;
   const plain = text.replace(/^\uFEFF/, "").replace(/<!--[\s\S]*?-->/g, "");
   const root = /<svg(\s[^>]*)?>/i.exec(plain);
-  if (root === null) return undefined;
+  if (root == null) return undefined;
   for (const [pattern, problem] of SVG_REFUSED) {
     if (pattern.test(plain)) return problem;
   }

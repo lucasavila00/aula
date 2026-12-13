@@ -163,7 +163,7 @@ export default AulaChapter({
         (s) => {
           const [first, ...more] = chapters;
           const [firstFrame, firstName] = first?.submobjects ?? [];
-          if (first === undefined || firstFrame === undefined || firstName === undefined) return;
+          if (first == null || firstFrame == null || firstName == null) return;
           // A copy shrinks into the tile frame, so the panel keeps its shape for paragraph 3. The
           // tile's name fades in when the tile has its size.
           const ghost = panel.copy();
@@ -229,7 +229,7 @@ export default AulaChapter({
               ...column.tiles.map((t, i) => {
                 const name = names[i];
                 const enter = m.FadeIn(t.body, { shift: m.mul(m.DOWN, 0.15) });
-                return name === undefined ? enter : m.AnimationGroup(enter, m.FadeIn(name));
+                return name == null ? enter : m.AnimationGroup(enter, m.FadeIn(name));
               }),
               { lagRatio: 0.25 },
             ),
@@ -238,7 +238,7 @@ export default AulaChapter({
       ),
       say`A say item holds the next words of the narration.`,
       show`short teal lines fill each say tile, one line for each phrase``50%`((s) => {
-        const words = column.tiles.flatMap((t) => (t.words === undefined ? [] : [t.words]));
+        const words = column.tiles.flatMap((t) => (t.words == null ? [] : [t.words]));
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }));
       }),
       paragraph`a show item holds a note, and can carry a move function.`({
@@ -247,8 +247,8 @@ export default AulaChapter({
       say`A show item holds a note, and can hold a function that changes the picture.`,
       show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function``40%`(
         (s) => {
-          const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
-          const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
+          const sockets = column.tiles.flatMap((t) => (t.socket == null ? [] : [t.socket]));
+          const plugs = column.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
           s.play(...sockets.map((x) => m.FadeIn(x)));
           panelDone.alignTo(panel, m.LEFT).alignTo(panel, m.UP);
           s.play(

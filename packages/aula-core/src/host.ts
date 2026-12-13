@@ -31,9 +31,9 @@ export function takePending(): unknown {
 }
 
 /** Runs callback `id`: its value, or null when it threw (the error is kept). */
-function run(id: number, args: unknown[]): { value: unknown } | null {
+function run(id: number, args: unknown[]): { value: unknown } | null | undefined {
   const f = table.get(id);
-  if (f === undefined) return { value: undefined };
+  if (f == null) return { value: undefined };
   const r = runUserCode((): unknown => Reflect.apply(f, undefined, args));
   if (r._tag === "Left") {
     pending.push(r.left);
@@ -43,28 +43,30 @@ function run(id: number, args: unknown[]): { value: unknown } | null {
 }
 
 export function callUpdater(id: number, dt: number): boolean {
-  return run(id, [dt]) !== null;
+  return run(id, [dt]) != null;
 }
 
 export function callAlpha(id: number, alpha: number): boolean {
-  return run(id, [alpha]) !== null;
+  return run(id, [alpha]) != null;
 }
 
 export function callRedraw(id: number): boolean {
-  return run(id, []) !== null;
+  return run(id, []) != null;
 }
 
-export function callPoint(id: number, p: Point): Point | undefined {
+export function callPoint(id: number, p: Point) {
   const r = run(id, [p]);
-  if (r === null) return undefined;
+  if (r == null) return undefined;
   const v = r.value;
-  return Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number" ? [v[0], v[1]] : undefined;
+  if (!Array.isArray(v) || typeof v[0] !== "number" || typeof v[1] !== "number") return undefined;
+  const point: Point = [v[0], v[1]];
+  return point;
 }
 
 /** A rate function's value. When it returns no finite number, the error is kept as if it threw. */
-export function callRate(id: number, t: number): number | undefined {
+export function callRate(id: number, t: number) {
   const r = run(id, [t]);
-  if (r === null) return undefined;
+  if (r == null) return undefined;
   if (typeof r.value === "number" && Number.isFinite(r.value)) return r.value;
   pending.push(
     aulaError(
@@ -77,9 +79,9 @@ export function callRate(id: number, t: number): number | undefined {
 
 /** The points of a path function. When it returns no list of points, the error is kept as if
  * it threw. */
-export function callPath(id: number, starts: Point[], ends: Point[], t: number): Point[] | undefined {
+export function callPath(id: number, starts: Point[], ends: Point[], t: number) {
   const r = run(id, [starts, ends, t]);
-  if (r === null) return undefined;
+  if (r == null) return undefined;
   const v = r.value;
   const ok =
     Array.isArray(v) &&

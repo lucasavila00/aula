@@ -19,8 +19,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** The path of the site root on its host. */
-const rootOf = (baseURL: string | undefined): string => {
-  if (baseURL === undefined) throw new Error("the project has no baseURL");
+const rootOf = (baseURL: string | undefined | null): string => {
+  if (baseURL == null) throw new Error("the project has no baseURL");
   return new URL(baseURL).pathname;
 };
 

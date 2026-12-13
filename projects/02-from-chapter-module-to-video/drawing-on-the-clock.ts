@@ -94,9 +94,9 @@ export default AulaChapter({
       top: [-4.8, 2.5],
     });
     const tileGroups = column.tiles.map((t) =>
-      m.VGroup(...[t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x !== undefined)),
+      m.VGroup(...[t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x != null)),
     );
-    const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
+    const plugs = column.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
     const line = timeLine(-6.3, 6.3, LINE_Y);
     const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y));
     const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y)));
@@ -109,7 +109,7 @@ export default AulaChapter({
       holdLine(LAST_END + BAR_GAP, AUDIO_END - BAR_GAP),
     ];
     const [plug0, plug1] = plugs;
-    if (plug0 === undefined || plug1 === undefined) throw new Error("two show tiles");
+    if (plug0 == null || plug1 == null) throw new Error("two show tiles");
     const scene = fileBlock(-6.0, -5.95, SCENE_Y, 0.6);
     const sceneName = label("scene").moveTo([-0.5, SCENE_Y + 0.3 + 0.27]);
     const checkName = label("check");
@@ -237,7 +237,7 @@ export default AulaChapter({
             m.Transform(parts[1], playBar(split + BAR_GAP, end)),
           );
           const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1], checkName].filter(
-            (x): x is m.Mobject => x !== undefined,
+            (x): x is m.Mobject => x != null,
           );
           const longer = m
             .Rectangle({ width: AUDIO_END + LONGER + 6.0, height: 0.4 })

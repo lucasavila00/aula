@@ -4,14 +4,14 @@ import { fillScreen, type LockWindow } from "./fill-screen.ts";
 
 /** A window of `width` by `height`, whose screen has the lock `lock` (undefined: no method). The
  * calls of the lock go to the returned list. */
-function fake(width: number, height: number, lock: "locks" | "refuses" | undefined) {
+function fake(width: number, height: number, lock: "locks" | "refuses" | undefined | null) {
   const calls: string[] = [];
   const window: LockWindow = {
     innerWidth: width,
     innerHeight: height,
     screen: {
       orientation:
-        lock === undefined
+        lock == null
           ? { type: "portrait-primary" }
           : {
               type: "portrait-primary",

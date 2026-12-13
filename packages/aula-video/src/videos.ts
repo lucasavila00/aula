@@ -165,7 +165,7 @@ export class DroppedCue extends Error {
 }
 
 /** `request`, with a dropped cue (`DroppedCue`) as undefined: the build no longer needs it. */
-async function unlessDropped<T>(request: Promise<T>): Promise<T | undefined> {
+async function unlessDropped<T>(request: Promise<T>) {
   const result = await attempt(request);
   if (result._tag === "Right") return result.right;
   if (result.left instanceof DroppedCue) return undefined;
@@ -258,7 +258,7 @@ interface Drawing {
   timeline: ChapterTimeline;
   /** The mixer of the chapter, in the engine: none while the stems of the music load, and none
    * when it is stale. */
-  mixer?: ChapterMixer | undefined;
+  mixer?: ChapterMixer | undefined | null;
   /** True for a drawing of a voice that no longer speaks the video (`hold`). */
   stale: boolean;
 }
@@ -271,12 +271,22 @@ type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number 
  * that only adds (at the rate of the narration) does not wait. */
 const MIX_STEP = 4;
 
+/** The music bed of a build: the project has no music, its stems are still loading, or the
+ * bed is loaded. (One absent value cannot say all three: no music mixes at once, a loading
+ * bed waits, and the state shows the stems only while they load.) */
+type BedState = { _tag: "none" } | { _tag: "loading" } | { _tag: "ready"; bed: LoadedBed };
+
+/** True when `a` and `b` are the same music bed state (the same loaded bed, when ready). */
+function sameBed(a: BedState, b: BedState): boolean {
+  return a._tag === b._tag && (a._tag !== "ready" || b._tag !== "ready" || a.bed === b.bed);
+}
+
 /** The build of the chosen video. */
 class Build {
   readonly name: string;
   /** The rate of the player's sound: each chapter is mixed at it. Null until the player gives it
    * (its first play): until then the chapters have no sound. */
-  soundRate: number | null;
+  soundRate: number | null | undefined;
   /** The speed of the player: each chapter is mixed at it, and the time left to a chapter is
    * divided by it. */
   speed: number;
@@ -287,7 +297,7 @@ class Build {
    * seconds of speech that they gave. `spent / spoken` is the work for one second of speech. They
    * start again at a change of the voice. */
   totals = { spent: 0, spoken: 0 };
-  constructor(name: string, soundRate: number | null, speed: number) {
+  constructor(name: string, soundRate: number | null | undefined, speed: number) {
     this.name = name;
     this.soundRate = soundRate;
     this.speed = speed;
@@ -295,22 +305,22 @@ class Build {
   /** The state of the loop: `send` changes it. */
   loop: Loop = IDLE;
   /** The loaded project of this build: null before the first load. */
-  project: LocalVideo | null = null;
+  project: LocalVideo | null | undefined = null;
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
   voice: Voice = DEFAULT_VOICE;
   /** The language of the loaded video (#1429): the root's `aula.json` language. */
   language(): NarrationLanguage {
-    if (this.project === null) return fault("the language of a video that has not loaded", "report it");
+    if (this.project == null) return fault("the language of a video that has not loaded", "report it");
     return this.project.language;
   }
   /** The workers of the voice (`VoiceLike.workers`), set at each load. */
   workers = 1;
   /** The fields of the project's theme for the player's settings, set at each load: null before
    * the first load. */
-  theme: PlayerTheme | null = null;
+  theme: PlayerTheme | null | undefined = null;
   /** The player's pauses and mix of the last load (`localVideos(...).tune`, #1115), as JSON: null
    * before the first load. */
-  tuned: string | null = null;
+  tuned: string | null | undefined = null;
   /** The mix of the music of the last load. */
   mix: MusicMix = MUSIC_MIX;
   titles: string[] = [];
@@ -323,12 +333,12 @@ class Build {
    * (`BuildState.paragraphs`, #1283). */
   paragraphs: string[][] = [];
   /** Known sample rate and chapter lengths (in samples) kept across drawing drops. */
-  knownRate: number | undefined = undefined;
-  lengths: (number | undefined)[] = [];
+  knownRate: number | undefined | null = undefined;
+  lengths: (number | undefined | null)[] = [];
   /** Timing warnings recorded per chapter in the latest project load. */
   warnings: Diagnostic[][] = [];
   /** The published drawing of each chapter (only the chapters of the kept part have one). */
-  drawings: (Drawing | undefined)[] = [];
+  drawings: (Drawing | undefined | null)[] = [];
   /** The chapters that this pass drew (cleared when a chapter is dropped outside the window). */
   drawn: boolean[] = [];
   kept = new Map<string, Kept>();
@@ -339,12 +349,12 @@ class Build {
   /** Resolves at the next seek: the loop stops its wait for a speech in progress. */
   seeked = Promise.withResolvers<void>();
   /** The player that watches this build, if any. */
-  watcher: BuildWatcher | null = null;
+  watcher: BuildWatcher | null | undefined = null;
   /** The last loop: it rejects with an error that stopped it. */
   done: Promise<void> = Promise.resolve();
   /** The music bed of the project's seed, once its stems are loaded: its stems, and the mix that
    * made it. */
-  bed: { seed: string; stems: readonly Int16Array[]; mix: MusicMix; bed: LoadedBed } | null = null;
+  bed: { seed: string; stems: readonly Int16Array[]; mix: MusicMix; bed: LoadedBed } | null | undefined = null;
   /** True while `scored` mixes the chapters: the build works (`BuildState.building`), as the
    * sound of a drawn chapter comes after its mix. */
   mixing = false;
@@ -353,23 +363,23 @@ class Build {
   /** The mixes in progress (`scored`): resolved when none runs. */
   scoring: Promise<void> = Promise.resolve();
   /** The seed whose stems are loading. */
-  loading: string | null = null;
+  loading: string | null | undefined = null;
   /** How many stems of the bed are loaded, while they load. */
   stems = { done: 0, total: 0 };
   /** The stems did not load: an error that each pass keeps, until an edit loads them again. */
-  musicError: Diagnostic | null = null;
+  musicError: Diagnostic | null | undefined = null;
 
   /** The music of the loaded project: false before it loads. */
   music(): Music {
     return this.project?.music ?? false;
   }
 
-  /** The bed of the project's music: null with no music; undefined while its stems load. */
-  musicBed(): LoadedBed | null | undefined {
+  /** The bed of the project's music: none with no music, loading while its stems load. */
+  musicBed(): BedState {
     const music = this.music();
-    if (music === false) return null;
+    if (music === false) return { _tag: "none" };
     const bed = this.bed;
-    return bed?.seed === music.seed ? bed.bed : undefined;
+    return bed?.seed === music.seed ? { _tag: "ready", bed: bed.bed } : { _tag: "loading" };
   }
 
   /** Drops the drawing of chapter `index`, and frees its mixer. */
@@ -412,7 +422,7 @@ class Build {
       if (!drawing?.chapter.sound) return;
       this.drawings[index] = { ...drawing, chapter: { ...drawing.chapter, sound: undefined } };
     });
-    if (this.musicBed() !== undefined && this.soundRate !== null) void this.scored();
+    if (this.musicBed()._tag !== "loading" && this.soundRate != null) void this.scored();
     this.changed();
   }
 
@@ -490,7 +500,7 @@ class Build {
     let dropped = false;
     this.script.forEach((cues, index) => {
       if (keep.has(index)) return;
-      if (this.drawings[index] !== undefined) {
+      if (this.drawings[index] != null) {
         this.drop(index);
         dropped = true;
       }
@@ -508,9 +518,7 @@ class Build {
   /** The rate of the timeline: the rate of the drawings, or of the estimate before the first
    * drawing. */
   rate(): number {
-    return (
-      this.knownRate ?? this.drawings.find((d) => d !== undefined)?.chapter.rate ?? this.estimates[0]?.sampleRate ?? 1
-    );
+    return this.knownRate ?? this.drawings.find((d) => d != null)?.chapter.rate ?? this.estimates[0]?.sampleRate ?? 1;
   }
 
   /** The start of each chapter and the end of the video, in samples at `rate`. */
@@ -521,7 +529,7 @@ class Build {
       const known = drawing?.chapter.length ?? this.lengths[i];
       const estimate = this.estimates[i];
       const length =
-        known !== undefined ? known : estimate ? Math.round((estimate.endFrame * rate) / estimate.sampleRate) : 0;
+        known != null ? known : estimate ? Math.round((estimate.endFrame * rate) / estimate.sampleRate) : 0;
       ends.push((ends[i] ?? 0) + length);
     });
     return ends;
@@ -600,13 +608,13 @@ class Build {
   playable(index: number): boolean {
     if (index >= this.script.length) return true;
     const drawing = this.drawings[index];
-    return drawing !== undefined && !drawing.stale && drawing.chapter.cues.every((cue) => cue.spoken);
+    return drawing != null && !drawing.stale && drawing.chapter.cues.every((cue) => cue.spoken);
   }
 
   /** The next thing to make: the drawing of a chapter of the kept part whose cues all have their
    * clocks, then, under the limit of the phase (`limit`), the speech of the nearest cue with none;
    * null when no step can start now. */
-  next(): Step | null {
+  next(): Step | null | undefined {
     const window = this.window();
     const kept = this.keptPart();
     // A chapter of the window, or a chapter of the kept part that has a drawing from an earlier
@@ -625,11 +633,11 @@ class Build {
 
   /** What the events of the loop know of this build. */
   facts(): Facts {
-    return { step: this.next() !== null, speaking: this.speaking.size > 0 };
+    return { step: this.next() != null, speaking: this.speaking.size > 0 };
   }
 
   /** The sound of the cue `key` at `place`, or undefined when it is not spoken. */
-  sound(key: string, place: CuePlace): Float32Array<ArrayBuffer> | undefined {
+  sound(key: string, place: CuePlace): Float32Array<ArrayBuffer> | undefined | null {
     const kept = this.kept.get(key);
     if (!kept) return undefined;
     const waits = JSON.stringify(place.waits);
@@ -682,7 +690,7 @@ class Build {
       embeds: embeds.map(({ path, image, kind, start, frames }) => ({
         // The paths are from the root of the workspace already (`resolveAsset`).
         path,
-        ...(image === undefined ? {} : { image }),
+        ...(image == null ? {} : { image }),
         kind,
         background,
         at: start,
@@ -706,7 +714,7 @@ class Build {
     this.changed();
     // A new drawing gets its mixer and its first mix in steps (`scored`), and a drawing that kept a
     // mixer with no sound (a change of the speed) its mix at the speed.
-    if (this.unmixed() !== undefined && this.musicBed() !== undefined && this.soundRate !== null) void this.scored();
+    if (this.unmixed() != null && this.musicBed()._tag !== "loading" && this.soundRate != null) void this.scored();
     return { _tag: "Right", right: undefined };
   }
 
@@ -732,7 +740,7 @@ class Build {
     const cues = drawing.places.map((place, i) => ({
       at: place.at,
       length: place.length,
-      spoken: sounds[i]?.samples !== undefined,
+      spoken: sounds[i]?.samples != null,
       sentences: drawing.sentences[i] ?? 1,
     }));
     return { cues, spoken: sounds.flatMap(({ at, samples }) => (samples ? [{ at, samples }] : [])) };
@@ -754,10 +762,10 @@ class Build {
   /** The mixes of `scored`. */
   async mixes(): Promise<void> {
     const bed = this.musicBed();
-    if (bed === undefined) return;
+    if (bed._tag === "loading") return;
     const rate = this.soundRate;
     // No sound before the player gives its rate: the state says that the stems are loaded.
-    if (rate === null) {
+    if (rate == null) {
       this.changed();
       return;
     }
@@ -766,13 +774,15 @@ class Build {
     /** The samples to make before the next wait. */
     let left = step;
     try {
-      chapters: for (let index = this.unmixed(); index !== undefined && !this.left; index = this.unmixed()) {
+      chapters: for (let index = this.unmixed(); index != null && !this.left; index = this.unmixed()) {
         const drawing = this.drawings[index];
         if (!drawing) break;
         // The mixer of the drawing (after a change of the speed) is the drawing's: `mixed` does not
         // mix a drawing with no sound, and a drop or a hold of the drawing frees it.
         const kept = drawing.mixer;
-        const mixer = kept ?? chapterMixer(bed, drawing.timeline, index, this.script.length, rate);
+        const mixer =
+          kept ??
+          chapterMixer(bed._tag === "ready" ? bed.bed : null, drawing.timeline, index, this.script.length, rate);
         const { cues, spoken } = this.spokenOf(drawing);
         const speed = this.speed;
         mixer.start(spoken, speed);
@@ -801,7 +811,7 @@ class Build {
           now.mixer !== kept ||
           now.chapter.sound ||
           now.stale ||
-          this.musicBed() !== bed ||
+          !sameBed(this.musicBed(), bed) ||
           this.speed !== speed
         ) {
           if (!kept) mixer[Symbol.dispose]();
@@ -820,12 +830,12 @@ class Build {
 
   /** The first drawing with no sound to mix (no mixer, or a mixer with no sound after a change of
    * the speed): the window first, then the rest. */
-  unmixed(): number | undefined {
+  unmixed(): number | undefined | null {
     const window = this.window();
     const rest = [...this.drawings.keys()].filter((index) => !window.includes(index));
     return [...window, ...rest].find((index) => {
       const drawing = this.drawings[index];
-      return drawing !== undefined && (!drawing.mixer || !drawing.chapter.sound) && !drawing.stale;
+      return drawing != null && (!drawing.mixer || !drawing.chapter.sound) && !drawing.stale;
     });
   }
 
@@ -854,7 +864,7 @@ class Build {
       timeline: this.script.map((_, i) => ({ title: this.titles[i] ?? "", start: starts[i] ?? 0 })),
       duration,
       errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),
-      stems: this.musicBed() === undefined ? { ...this.stems } : null,
+      stems: this.musicBed()._tag === "loading" ? { ...this.stems } : null,
       voice: this.voice,
       speed: this.speed,
       theme: this.theme,
@@ -902,9 +912,9 @@ export function localVideos(capabilities: BuildCapabilities): {
   idle(): Promise<void>;
 } {
   /** The build of the chosen video. */
-  let current: Build | null = null;
+  let current: Build | null | undefined = null;
   /** The rate of the player's sound: null until the player gives it. */
-  let soundRate: number | null = null;
+  let soundRate: number | null | undefined = null;
   /** The speed of the player. */
   let speed = 1;
   /** The player's pauses and mix. */
@@ -914,7 +924,7 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** True after `stop`: no build runs again. */
   let stopped = false;
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
-  let loaded: Promise<Either<Diagnostic[], LocalVideo[]>> | null = null;
+  let loaded: Promise<Either<Diagnostic[], LocalVideo[]>> | null | undefined = null;
   const loadVideos = (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
     loaded = capabilities.workspace.projects();
     return loaded;
@@ -959,7 +969,7 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** The project and the script of `build`, from the files now. A Left has the diagnostics of the
    * workspace's code: the player shows them until an edit. Null when an edit or a halt came during
    * the load. */
-  const read = async (build: Build): Promise<Either<Diagnostic[], [LocalVideo, ScriptCue[][]]> | null> => {
+  const read = async (build: Build): Promise<Either<Diagnostic[], [LocalVideo, ScriptCue[][]]> | null | undefined> => {
     const fresh = (): boolean => build.loop.kind === "loading" && !build.loop.stale;
     const projects = await (loaded ?? loadVideos());
     if (!fresh()) return null;
@@ -991,7 +1001,7 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** The effect of `loading`: loads the project and the script, and keeps them. */
   const load = async (build: Build): Promise<void> => {
     const result = await read(build);
-    if (result === null) {
+    if (result == null) {
       // The load is dropped: the loop loads again after an edit, and stops after a halt.
       send(build, { type: "loaded" });
       return;
@@ -1184,7 +1194,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       await build.scoring;
     },
     rate: (value) => {
-      if (soundRate !== null) {
+      if (soundRate != null) {
         if (soundRate !== value) {
           throw new Error(
             `The sound of the player went from ${String(soundRate)} to ${String(value)} samples a second.`,

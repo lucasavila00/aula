@@ -139,9 +139,9 @@ test(
     });
     const project = resolvedVideo(AulaVideo({ id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] }));
     const read = readChapter(project, 1, { host });
-    if (read.value === undefined) throw new Error("the chapter did not read");
+    if (read.value == null) throw new Error("the chapter did not read");
     const cue = narrationScript(project, [read.value])[1]?.[1];
-    if (cue === undefined) throw new Error("the script has no paragraph");
+    if (cue == null) throw new Error("the script has no paragraph");
     const speech = await narrators(capabilities, options).of(PHONON_TEST_VOICE, "en").speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
   },
@@ -162,9 +162,9 @@ const cueOf = (item: TimelineItem, lexicon: Lexicon = {}) => {
     }),
   );
   const read = readChapter(project, 1, { host });
-  if (read.value === undefined) throw new Error("the chapter did not read");
+  if (read.value == null) throw new Error("the chapter did not read");
   const cue = narrationScript(project, [read.value])[1]?.[1];
-  if (cue === undefined) throw new Error("the script has no paragraph");
+  if (cue == null) throw new Error("the script has no paragraph");
   return cue;
 };
 

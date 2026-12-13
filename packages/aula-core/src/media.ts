@@ -52,7 +52,7 @@ export function probeMedia(source: MediaSource): MediaInfo | string {
     return probeWebm(bytes);
   }
   const mp3 = probeMp3(bytes);
-  if (mp3 !== undefined) return mp3;
+  if (mp3 != null) return mp3;
   return `has an unknown format: aula plays ${MEDIA_FORMATS}`;
 }
 
@@ -106,9 +106,9 @@ interface Mp3Frame {
 }
 
 /** The layer III frame header at `at`, or undefined. */
-function mp3Frame(bytes: Uint8Array, at: number): Mp3Frame | undefined {
+function mp3Frame(bytes: Uint8Array, at: number): Mp3Frame | undefined | null {
   const [b0, b1, b2] = [bytes[at], bytes[at + 1], bytes[at + 2]];
-  if (b0 !== 0xff || b1 === undefined || b2 === undefined || (b1 & 0xe0) !== 0xe0) return undefined;
+  if (b0 !== 0xff || b1 == null || b2 == null || (b1 & 0xe0) !== 0xe0) return undefined;
   const version = (b1 >> 3) & 3; // 0: 2.5, 2: 2, 3: 1
   const layer = (b1 >> 1) & 3; // 1: III
   if (version === 1 || layer !== 1) return undefined;
@@ -125,7 +125,7 @@ function mp3Frame(bytes: Uint8Array, at: number): Mp3Frame | undefined {
 }
 
 /** An MP3 file (undefined when the bytes are not one): the sum of the samples of its frames. */
-function probeMp3(bytes: Uint8Array): MediaInfo | string | undefined {
+function probeMp3(bytes: Uint8Array): MediaInfo | string | undefined | null {
   let at = 0;
   if (bytes.length >= 10 && ascii(bytes, 0, 3) === "ID3") {
     const size = ((bytes[6] ?? 0) << 21) | ((bytes[7] ?? 0) << 14) | ((bytes[8] ?? 0) << 7) | (bytes[9] ?? 0);
@@ -133,16 +133,16 @@ function probeMp3(bytes: Uint8Array): MediaInfo | string | undefined {
   }
   // The first frame must start at once (after the tag): a file with another format has no frames.
   let first = mp3Frame(bytes, at);
-  for (let skip = 0; first === undefined && skip < 4096 && at < bytes.length; skip++) first = mp3Frame(bytes, ++at);
-  if (first === undefined) return undefined;
+  for (let skip = 0; first == null && skip < 4096 && at < bytes.length; skip++) first = mp3Frame(bytes, ++at);
+  if (first == null) return undefined;
   const firstAt = at;
   const next = mp3Frame(bytes, at + first.length);
-  if (next === undefined && at + first.length < bytes.length - 128) return undefined;
+  if (next == null && at + first.length < bytes.length - 128) return undefined;
   let samples = 0;
   let frames = 0;
   while (at < bytes.length) {
     const frame = mp3Frame(bytes, at);
-    if (frame === undefined) break;
+    if (frame == null) break;
     if (at + frame.length > bytes.length + 1) break;
     frames += 1;
     samples += frame.samples;
@@ -186,14 +186,14 @@ function boxes(bytes: Uint8Array, from: number, to: number): Box[] {
   return out;
 }
 
-const childOf = (bytes: Uint8Array, box: Box | undefined, type: string, skip = 0): Box | undefined =>
-  box === undefined ? undefined : boxes(bytes, box.start + skip, box.end).find((b) => b.type === type);
+const childOf = (bytes: Uint8Array, box: Box | undefined | null, type: string, skip = 0): Box | undefined | null =>
+  box == null ? undefined : boxes(bytes, box.start + skip, box.end).find((b) => b.type === type);
 
 /** The codec of the AAC description of an `mp4a` entry (`esds`): its object type, or undefined. */
-function aacObjectType(bytes: Uint8Array, entry: Box): number | undefined {
+function aacObjectType(bytes: Uint8Array, entry: Box): number | undefined | null {
   // An audio sample entry has 28 bytes before its boxes.
   const esds = childOf(bytes, entry, "esds", 28);
-  if (esds === undefined) return undefined;
+  if (esds == null) return undefined;
   // version and flags (4), then descriptors: ES (tag 3), then DecoderConfig (tag 4).
   let at = esds.start + 4;
   const length = (): number => {
@@ -220,11 +220,10 @@ function aacObjectType(bytes: Uint8Array, entry: Box): number | undefined {
 function probeMp4(bytes: Uint8Array): MediaInfo | string {
   const data = view(bytes);
   const moov = boxes(bytes, 0, bytes.length).find((b) => b.type === "moov");
-  if (moov === undefined)
-    return "has an MP4 header with no movie box (moov): it may be cut, or not ready for streaming";
+  if (moov == null) return "has an MP4 header with no movie box (moov): it may be cut, or not ready for streaming";
   const mvhd = childOf(bytes, moov, "mvhd");
   let seconds = 0;
-  if (mvhd !== undefined) {
+  if (mvhd != null) {
     const version = bytes[mvhd.start] ?? 0;
     const at = mvhd.start + 4 + (version === 1 ? 16 : 8);
     if (at + (version === 1 ? 12 : 8) <= mvhd.end) {
@@ -235,7 +234,7 @@ function probeMp4(bytes: Uint8Array): MediaInfo | string {
     if (seconds === 0) {
       // A fragmented file has its length in `mvex/mehd`.
       const mehd = childOf(bytes, childOf(bytes, moov, "mvex"), "mehd");
-      if (mehd !== undefined && scaleOf(data, mvhd) > 0) {
+      if (mehd != null && scaleOf(data, mvhd) > 0) {
         const wide = (bytes[mehd.start] ?? 0) === 1;
         const fragment = wide
           ? Number(data.getBigUint64(mehd.start + 4, false))
@@ -244,30 +243,30 @@ function probeMp4(bytes: Uint8Array): MediaInfo | string {
       }
     }
   }
-  let video: string | undefined;
-  let audio: string | undefined;
+  let video: string | undefined | null;
+  let audio: string | undefined | null;
   for (const trak of boxes(bytes, moov.start, moov.end).filter((b) => b.type === "trak")) {
     const mdia = childOf(bytes, trak, "mdia");
     const hdlr = childOf(bytes, mdia, "hdlr");
-    const handler = hdlr === undefined ? "" : ascii(bytes, hdlr.start + 8, 4);
+    const handler = hdlr == null ? "" : ascii(bytes, hdlr.start + 8, 4);
     const stsd = childOf(bytes, childOf(bytes, childOf(bytes, mdia, "minf"), "stbl"), "stsd");
     // version and flags (4), the number of entries (4), then the first entry.
-    const entry = stsd === undefined ? undefined : boxes(bytes, stsd.start + 8, stsd.end)[0];
-    if (entry === undefined) continue;
+    const entry = stsd == null ? undefined : boxes(bytes, stsd.start + 8, stsd.end)[0];
+    if (entry == null) continue;
     if (handler === "vide") video ??= entry.type;
     if (handler === "soun") {
       audio ??= entry.type;
       if (entry.type === "mp4a") {
         const type = aacObjectType(bytes, entry);
-        if (type !== undefined && ![0x40, 0x66, 0x67, 0x68].includes(type)) {
+        if (type != null && ![0x40, 0x66, 0x67, 0x68].includes(type)) {
           audio = `mp4a with object type 0x${type.toString(16)}`;
         }
       }
     }
   }
-  if (video === undefined) return "has no video track: a sound is a WAV or MP3 file";
+  if (video == null) return "has no video track: a sound is a WAV or MP3 file";
   if (video !== "avc1" && video !== "avc3") return `has the video codec ${video}, and aula plays H.264 (avc1) in MP4`;
-  if (audio !== undefined && audio !== "mp4a") return `has the audio codec ${audio}, and aula plays AAC (mp4a) in MP4`;
+  if (audio != null && audio !== "mp4a") return `has the audio codec ${audio}, and aula plays AAC (mp4a) in MP4`;
   const length = lengthOf(seconds);
   return typeof length === "string" ? length : { kind: "video", format: "mp4", seconds: length };
 }
@@ -286,16 +285,16 @@ interface Element {
 }
 
 /** The element at `at`, or undefined at the end of the bytes or at a wrong id or size. */
-function element(bytes: Uint8Array, at: number): Element | undefined {
+function element(bytes: Uint8Array, at: number): Element | undefined | null {
   const first = bytes[at];
-  if (first === undefined || first === 0) return undefined;
+  if (first == null || first === 0) return undefined;
   const idLength = Math.clz32(first) - 24 + 1;
   if (idLength > 4 || at + idLength >= bytes.length) return undefined;
   let id = 0;
   for (let i = 0; i < idLength; i++) id = id * 256 + (bytes[at + i] ?? 0);
   const sizeAt = at + idLength;
   const sizeFirst = bytes[sizeAt];
-  if (sizeFirst === undefined || sizeFirst === 0) return undefined;
+  if (sizeFirst == null || sizeFirst === 0) return undefined;
   const sizeLength = Math.clz32(sizeFirst) - 24 + 1;
   if (sizeLength > 8 || sizeAt + sizeLength > bytes.length) return undefined;
   let size = sizeFirst & (0xff >> sizeLength);
@@ -315,7 +314,7 @@ function children(bytes: Uint8Array, from: number, to: number): Element[] {
   let at = from;
   while (at < to && at < bytes.length) {
     const e = element(bytes, at);
-    if (e === undefined) break;
+    if (e == null) break;
     out.push(e);
     if (e.end === Infinity) break;
     at = e.end;
@@ -341,25 +340,25 @@ function probeWebm(bytes: Uint8Array): MediaInfo | string {
   const top = children(bytes, 0, bytes.length);
   const head = top.find((e) => e.id === WEBM.header);
   const docType = head && children(bytes, head.start, head.end).find((e) => e.id === WEBM.docType);
-  if (docType === undefined || ascii(bytes, docType.start, docType.end - docType.start) !== "webm") {
+  if (docType == null || ascii(bytes, docType.start, docType.end - docType.start) !== "webm") {
     return `has the EBML header of a file that is not WebM: aula plays ${MEDIA_FORMATS}`;
   }
   const segment = top.find((e) => e.id === WEBM.segment);
-  if (segment === undefined) return "has no segment: a WebM file is cut";
+  if (segment == null) return "has no segment: a WebM file is cut";
   const parts = children(bytes, segment.start, Math.min(segment.end, bytes.length));
   const info = parts.find((e) => e.id === WEBM.info);
   const tracks = parts.find((e) => e.id === WEBM.tracks);
-  if (info === undefined || tracks === undefined) return "has no length in its header";
+  if (info == null || tracks == null) return "has no length in its header";
   const fields = children(bytes, info.start, info.end);
   const scale = fields.find((e) => e.id === WEBM.scale);
   let timecode = 1_000_000;
-  if (scale !== undefined) {
+  if (scale != null) {
     timecode = 0;
     for (let i = scale.start; i < scale.end; i++) timecode = timecode * 256 + (bytes[i] ?? 0);
   }
   const long = fields.find((e) => e.id === WEBM.duration);
   let seconds = 0;
-  if (long !== undefined) {
+  if (long != null) {
     const size = long.end - long.start;
     if (size === 4) seconds = (data.getFloat32(long.start, false) * timecode) / 1e9;
     if (size === 8) seconds = (data.getFloat64(long.start, false) * timecode) / 1e9;
@@ -369,11 +368,11 @@ function probeWebm(bytes: Uint8Array): MediaInfo | string {
     const fieldsOf = children(bytes, entry.start, entry.end);
     const type = fieldsOf.find((e) => e.id === WEBM.type);
     const codec = fieldsOf.find((e) => e.id === WEBM.codec);
-    const name = codec === undefined ? "" : ascii(bytes, codec.start, codec.end - codec.start);
-    if (type !== undefined && bytes[type.start] === 1) {
+    const name = codec == null ? "" : ascii(bytes, codec.start, codec.end - codec.start);
+    if (type != null && bytes[type.start] === 1) {
       video = true;
       if (name !== "V_VP8" && name !== "V_VP9") return `has the video codec ${name}, and aula plays VP8 or VP9 in WebM`;
-    } else if (type !== undefined && bytes[type.start] === 2) {
+    } else if (type != null && bytes[type.start] === 2) {
       if (name !== "A_OPUS" && name !== "A_VORBIS") {
         return `has the audio codec ${name}, and aula plays Opus or Vorbis in WebM`;
       }

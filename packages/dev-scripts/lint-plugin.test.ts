@@ -1,0 +1,199 @@
+// The two nullish rules of `./lint-plugin.ts` (#1466): strict comparisons to `null` or
+// `undefined` are reported (the loose `== null` / `!= null` match both), and a nullish type
+// must carry both spellings: a union with exactly one of them, and an optional declaration
+// whose type carries neither, are reported; an optional method signature always is. The
+// visitors get plain fake nodes in the shapes oxlint hands them.
+import { expect, test } from "vitest";
+
+import plugin from "./lint-plugin.ts";
+
+interface FakeNode {
+  type: string;
+  value: unknown;
+  name?: string | null | undefined;
+  operator?: string | null | undefined;
+  optional?: boolean | null | undefined;
+  left?: FakeNode | null | undefined;
+  right?: FakeNode | null | undefined;
+  types?: readonly FakeNode[] | null | undefined;
+  typeAnnotation?: FakeNode | null | undefined;
+  elementType?: FakeNode | null | undefined;
+}
+
+const id = (name: string): FakeNode => ({ type: "Identifier", value: undefined, name });
+const literal = (value: unknown): FakeNode => ({ type: "Literal", value });
+const keyword = (type: string): FakeNode => ({ type, value: undefined });
+const stringType: FakeNode = keyword("TSStringKeyword");
+const nullType: FakeNode = keyword("TSNullKeyword");
+const undefinedType: FakeNode = keyword("TSUndefinedKeyword");
+const union = (...types: readonly FakeNode[]): FakeNode => ({ type: "TSUnionType", value: undefined, types });
+const annotation = (inner: FakeNode): FakeNode => ({
+  type: "TSTypeAnnotation",
+  value: undefined,
+  typeAnnotation: inner,
+});
+const paren = (inner: FakeNode): FakeNode => ({
+  type: "TSParenthesizedType",
+  value: undefined,
+  typeAnnotation: inner,
+});
+const comparison = (operator: string, left: FakeNode, right: FakeNode): FakeNode => ({
+  type: "BinaryExpression",
+  value: undefined,
+  operator,
+  left,
+  right,
+});
+
+/** The messages `no-strict-nullish-comparison` reports for `node`. */
+function strictMessages(node: FakeNode): string[] {
+  const messages: string[] = [];
+  const visitors = plugin.rules["no-strict-nullish-comparison"].create({
+    cwd: "",
+    filename: "x.ts",
+    options: [],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  visitors.BinaryExpression(node);
+  return messages;
+}
+
+/** The visitors of `no-incomplete-nullish-types` and the messages they report into. */
+function incomplete() {
+  const messages: string[] = [];
+  const visitors = plugin.rules["no-incomplete-nullish-types"].create({
+    cwd: "",
+    filename: "x.ts",
+    options: [],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  return { messages, visitors };
+}
+
+test("strict comparisons to null or undefined are reported, on either side", () => {
+  expect(strictMessages(comparison("===", id("x"), literal(null)))).toHaveLength(1);
+  expect(strictMessages(comparison("===", literal(null), id("x")))[0]).toContain("`== null`");
+  expect(strictMessages(comparison("!==", id("x"), id("undefined")))[0]).toContain("`!= null`");
+  expect(strictMessages(comparison("===", id("x"), id("undefined")))).toHaveLength(1);
+});
+
+test("loose comparisons and comparisons to other values are not reported", () => {
+  expect(strictMessages(comparison("==", id("x"), literal(null)))).toEqual([]);
+  expect(strictMessages(comparison("!=", id("x"), id("undefined")))).toEqual([]);
+  expect(strictMessages(comparison("===", id("x"), literal(0)))).toEqual([]);
+  expect(strictMessages(comparison("===", id("x"), literal("")))).toEqual([]);
+  expect(strictMessages(comparison("===", id("x"), id("other")))).toEqual([]);
+  expect(strictMessages(comparison("===", id("x"), id("y")))).toEqual([]);
+});
+
+test("a union with exactly one of null and undefined is reported; with both or neither it is not", () => {
+  for (const types of [union(stringType, nullType), union(stringType, undefinedType), union(nullType, stringType)]) {
+    const { messages, visitors } = incomplete();
+    visitors.TSUnionType(types);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("both `null` and `undefined`");
+  }
+  for (const types of [
+    union(stringType, nullType, undefinedType),
+    union(stringType, keyword("TSNumberKeyword")),
+    union(nullType, undefinedType),
+  ]) {
+    const { messages, visitors } = incomplete();
+    visitors.TSUnionType(types);
+    expect(messages).toEqual([]);
+  }
+});
+
+test("parenthesised union members still count as null and undefined", () => {
+  const { messages, visitors } = incomplete();
+  visitors.TSUnionType(union(stringType, paren(nullType), paren(undefinedType)));
+  expect(messages).toEqual([]);
+});
+
+test("an optional property whose type carries neither null nor undefined is reported", () => {
+  const bare: FakeNode = {
+    type: "TSPropertySignature",
+    value: undefined,
+    optional: true,
+    typeAnnotation: annotation(stringType),
+  };
+  const { messages, visitors } = incomplete();
+  visitors.TSPropertySignature(bare);
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toContain("must include `null | undefined`");
+
+  const withBoth: FakeNode = {
+    type: "TSPropertySignature",
+    value: undefined,
+    optional: true,
+    typeAnnotation: annotation(union(stringType, nullType, undefinedType)),
+  };
+  const second = incomplete();
+  second.visitors.TSPropertySignature(withBoth);
+  expect(second.messages).toEqual([]);
+
+  const required: FakeNode = { ...bare, optional: false };
+  const third = incomplete();
+  third.visitors.TSPropertySignature(required);
+  expect(third.messages).toEqual([]);
+});
+
+test("an optional property with one nullish spelling passes the optional check (the union check reports it)", () => {
+  const prop: FakeNode = {
+    type: "TSPropertySignature",
+    value: undefined,
+    optional: true,
+    typeAnnotation: annotation(union(stringType, nullType)),
+  };
+  const { messages, visitors } = incomplete();
+  visitors.TSPropertySignature(prop);
+  expect(messages).toEqual([]);
+  visitors.TSUnionType(union(stringType, nullType));
+  expect(messages).toHaveLength(1);
+});
+
+test("every optional declaration form is checked: identifier, class field, tuple member, optional type", () => {
+  const forms: readonly ((visit: ReturnType<typeof incomplete>["visitors"]) => void)[] = [
+    (v) =>
+      v.Identifier({
+        type: "Identifier",
+        value: undefined,
+        name: "x",
+        optional: true,
+        typeAnnotation: annotation(stringType),
+      }),
+    (v) =>
+      v.PropertyDefinition({
+        type: "PropertyDefinition",
+        value: undefined,
+        optional: true,
+        typeAnnotation: annotation(stringType),
+      }),
+    (v) =>
+      v.TSNamedTupleMember({ type: "TSNamedTupleMember", value: undefined, optional: true, elementType: stringType }),
+    (v) => v.TSOptionalType({ type: "TSOptionalType", value: undefined, typeAnnotation: stringType }),
+  ];
+  for (const form of forms) {
+    const { messages, visitors } = incomplete();
+    form(visitors);
+    expect(messages).toHaveLength(1);
+  }
+  // An optional identifier with no annotation at all is not this rule's business.
+  const { messages, visitors } = incomplete();
+  visitors.Identifier({ type: "Identifier", value: undefined, name: "x", optional: true });
+  visitors.Identifier({ type: "Identifier", value: undefined, name: "x" });
+  expect(messages).toEqual([]);
+});
+
+test("an optional method signature is always reported; a required one is not", () => {
+  const { messages, visitors } = incomplete();
+  visitors.TSMethodSignature({ type: "TSMethodSignature", value: undefined, optional: true });
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toContain("function-valued property");
+  visitors.TSMethodSignature({ type: "TSMethodSignature", value: undefined });
+  expect(messages).toHaveLength(1);
+});

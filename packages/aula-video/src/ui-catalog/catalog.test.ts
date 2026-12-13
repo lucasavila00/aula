@@ -12,7 +12,7 @@ import { VIEWS } from "../views.ts";
 /** Every leaf of `value`, by its path. */
 function leaves(value: unknown, path = ""): Map<string, unknown> {
   const found = new Map<string, unknown>();
-  if (typeof value === "object" && value !== null) {
+  if (typeof value === "object" && value != null) {
     for (const [key, entry] of Object.entries(value)) {
       for (const [child, leaf] of leaves(entry, path === "" ? key : `${path}.${key}`)) found.set(child, leaf);
     }
