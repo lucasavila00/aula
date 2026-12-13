@@ -10,7 +10,6 @@
 
 import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning, Video, VoiceChoice } from "@beff/aula-video";
 import type { Either } from "@beff/aula-core/errors";
-import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { FilesLike } from "../capabilities.ts";
 import type {
@@ -20,6 +19,7 @@ import type {
   FilesQuestion,
   FromBuild,
   LoadStage,
+  ShownDiagnostic,
   ToBuild,
 } from "./protocol.ts";
 
@@ -31,9 +31,10 @@ export interface BuildPort {
   close(): void;
 }
 
-/** The build in the worker. */
+/** The build in the worker. Its `list` gives the worker's `shown` diagnostics (with their
+ * texts), as a `BuildLike` gives diagnostics. */
 export interface BuildClient {
-  build: BuildLike;
+  build: Omit<BuildLike, "list"> & { list(): Promise<Either<ShownDiagnostic[], Video[]>> };
   /** Files changed, with the player at `place` of its timeline: the build makes its chapters
    * again, from that chapter on. */
   refresh(place: Place): void;
@@ -71,7 +72,7 @@ export function buildClient(
     worker.postMessage(message, transfer);
   };
   let asked = 0;
-  const lists = new Map<number, (videos: Either<Diagnostic[], Video[]>) => void>();
+  const lists = new Map<number, (videos: Either<ShownDiagnostic[], Video[]>) => void>();
   /** The files snapshot bound to each load id, so a load in progress reads one set of files. */
   const trees = new Map<number, FilesLike | null>();
   /** The number of the current watch, and its watcher. */
@@ -162,7 +163,7 @@ export function buildClient(
     build: {
       list: () => {
         const id = asked++;
-        const { promise, resolve } = Promise.withResolvers<Either<Diagnostic[], Video[]>>();
+        const { promise, resolve } = Promise.withResolvers<Either<ShownDiagnostic[], Video[]>>();
         lists.set(id, resolve);
         post({ kind: "list", id });
         return promise;

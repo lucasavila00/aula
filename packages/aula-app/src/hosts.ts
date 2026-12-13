@@ -3,7 +3,14 @@
 // page of `aula site` loads each family from its own host (`AULA_VOICE_HOST` and `MUSIC_HOST`), or,
 // with `aula site --copy-assets` and in `aula web`, from the site (`SITE_ASSETS`, #958): `aula web`
 // serves them from the CLI's asset cache.
+//
+// The JSON of that element comes from an earlier build of the page, so it is data this build did
+// not write: it is parsed with `Parsers.Hosts` of @beff/aula-bundle, and a failure is one error of
+// its failures. A missing or wrong-typed family (and a wrong-typed optional `voicePt`/`language`)
+// is that error; an absent optional family stays absent (English when there is no `language`).
 
+import { Parsers } from "@beff/aula-bundle";
+import { printErrors } from "@beff/client";
 import { HOSTS_ID, type Hosts } from "@beff/aula-narration";
 
 /** The hosts of the page `document`, as absolute URLs: a relative host is resolved against the
@@ -15,23 +22,17 @@ export function pageHosts(document: {
 }): Hosts {
   const text = document.getElementById(HOSTS_ID)?.textContent;
   if (!text) throw new Error(`the page has no element #${HOSTS_ID}`);
-  const raw: unknown = JSON.parse(text);
-  const host = (family: keyof Hosts): string => {
-    const value: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, family) : undefined;
-    if (typeof value !== "string") throw new Error(`the page has no host of ${family}`);
-    return new URL(value, document.baseURI).href;
-  };
-  const optional = (family: keyof Hosts): string | undefined => {
-    const value: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, family) : undefined;
-    return typeof value === "string" ? new URL(value, document.baseURI).href : undefined;
-  };
-  const language: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, "language") : undefined;
-  const voicePt = optional("voicePt");
+  const parsed = Parsers.Hosts.safeParse(JSON.parse(text));
+  if (!parsed.success) {
+    throw new Error(`the page's hosts (#${HOSTS_ID}): ${printErrors(parsed.errors)}`);
+  }
+  const resolve = (value: string): string => new URL(value, document.baseURI).href;
+  const { voice, voicePt, music, phonon, language } = parsed.data;
   return {
-    voice: host("voice"),
-    music: host("music"),
-    phonon: host("phonon"),
-    ...(voicePt === undefined ? {} : { voicePt }),
-    ...(typeof language === "string" ? { language } : {}),
+    voice: resolve(voice),
+    music: resolve(music),
+    phonon: resolve(phonon),
+    ...(voicePt === undefined ? {} : { voicePt: resolve(voicePt) }),
+    ...(language === undefined ? {} : { language }),
   };
 }

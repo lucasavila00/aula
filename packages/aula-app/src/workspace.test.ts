@@ -1,15 +1,22 @@
-import type { Diagnostic } from "@beff/aula-core/text";
 import type { Video } from "@beff/aula-video";
 import { describe, expect, test } from "vitest";
 
+import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Crash } from "./crash.ts";
 import { type Effect, next, type Open, start, title, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 
 const video = (name: string): Video => ({ id: name, title: `The ${name}`, sections: [], views: ["video"] });
 const TWO = [video("a"), video("b")];
 const ONE = [video("a")];
-const BROKE: Diagnostic[] = [
-  { severity: "error", message: "broke", location: { file: "index.ts", line: 1, col: 1 }, stack: [], related: [] },
+const BROKE: ShownDiagnostic[] = [
+  {
+    severity: "error",
+    message: "broke",
+    location: { file: "index.ts", line: 1, col: 1 },
+    stack: [],
+    related: [],
+    text: "error broke",
+  },
 ];
 const CRASH: Crash = { message: "boom", place: null, stack: [] };
 const SITE = "The site";
