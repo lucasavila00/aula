@@ -45,16 +45,14 @@ import {
 import { useShell } from "./context.ts";
 import { fill, type UiStrings } from "@beff/aula-video";
 
-/** A row of the settings menu. */
-type RowId = MenuRowId;
 /** A row whose submenu is a group of options. */
 type OptionsRow = keyof typeof MENU_OPTIONS;
 
 /** True when `id` is a row of the menu. */
-const isRow = (id: string): id is RowId => id in MENU_ROWS;
+const isRow = (id: string): id is MenuRowId => id in MENU_ROWS;
 
 /** The rows of the panel `panel`, in the order of the menu. */
-const rowsIn = (panel: "main" | "advanced"): RowId[] =>
+const rowsIn = (panel: "main" | "advanced"): MenuRowId[] =>
   Object.keys(MENU_ROWS)
     .filter(isRow)
     .filter((row) => MENU_ROWS[row].panel === panel);
@@ -70,7 +68,7 @@ const panelName = (panel: Panel, strings: UiStrings): string =>
   panel === "main" ? strings.controls.settings : strings.menu.rows[panel];
 
 /** The label of the row `id` in the language of `text` (#1459). */
-const rowLabel = (strings: UiStrings, id: RowId): string => strings.menu.rows[id];
+const rowLabel = (strings: UiStrings, id: MenuRowId): string => strings.menu.rows[id];
 
 /** The label of `option` in the language of `text` (#1459): the table's, else the option's own
  * (the speeds, the same in both languages). */
@@ -180,7 +178,7 @@ const Close = () => (
  * the row and its tooltip: "Narrator: Auto · aula-voice". */
 function rowValue(
   state: UiState,
-  id: RowId,
+  id: MenuRowId,
   strings: UiStrings,
 ): { value: string; label: string; choice: string } | null {
   const entry = MENU_ROWS[id];
@@ -195,7 +193,7 @@ function rowValue(
 /** A row of a panel of the settings menu: its label, its value (a row with a setting), and the
  * submenu (or, for the narrator, the dialog) that it opens. A row with a submenu describes itself
  * with the note of that submenu (#1266). */
-function MenuRow({ state, id, strings }: { state: UiState; id: RowId; strings: UiStrings }) {
+function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; strings: UiStrings }) {
   const entry = MENU_ROWS[id];
   const dialog = id === "narrator";
   const shown = rowValue(state, id, strings);
@@ -221,7 +219,7 @@ function MenuRow({ state, id, strings }: { state: UiState; id: RowId; strings: U
 }
 
 /** The Back row of the submenu `id`. */
-function Back({ id, strings }: { id: RowId; strings: UiStrings }) {
+function Back({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
   return (
     <button
       type="button"
@@ -240,7 +238,7 @@ function Back({ id, strings }: { id: RowId; strings: UiStrings }) {
 /** The note at the top of the submenu `id` (#1266): what the setting does. It is not a menu item,
  * so Up and Down skip it; `aria-hidden` keeps it out of the menu's children, and the row that
  * opens the submenu and the menu itself read it through `aria-describedby`. */
-function Note({ id, strings }: { id: RowId; strings: UiStrings }) {
+function Note({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
   const entry = MENU_ROWS[id];
   const notes: Readonly<Record<string, string>> = strings.menu.notes;
   return "note" in entry ? (
@@ -252,7 +250,7 @@ function Note({ id, strings }: { id: RowId; strings: UiStrings }) {
 
 /** The reset ("Auto: …") row of the submenu `id`: the mode's Auto is the browser's mode (#1214);
  * each other setting's Auto is the video's value. */
-function Reset({ state, id, strings }: { state: UiState; id: RowId; strings: UiStrings }) {
+function Reset({ state, id, strings }: { state: UiState; id: MenuRowId; strings: UiStrings }) {
   const entry = MENU_ROWS[id];
   if (!("setting" in entry)) return null;
   const shown = videoText(state, entry.setting, strings);
