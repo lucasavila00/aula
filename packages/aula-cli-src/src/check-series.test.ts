@@ -94,6 +94,63 @@ function jsonResults(out: string[]): { name: string; errors: number }[] {
     });
 }
 
+/** A root whose `theme` is a package specifier (#1444): one video at the root, and a kit linked
+ * in its `node_modules` (a link, as a `file:` kit is: Node strips types outside `node_modules`,
+ * and a published kit ships built files) whose `package.json` exports `./theme` to its
+ * `theme.ts`. The kit theme gives a background and one rule of its own, inline (the folder
+ * installs no `@beff/aula-method`), so a check that loads it warns `kit-only-rule`. The caller
+ * disposes the folder (`await using`). */
+async function kitSpecifierRoot() {
+  const temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-kit-specifier-"));
+  const root = temp.path;
+  await fs.mkdir(path.join(root, "kit"), { recursive: true });
+  await fs.mkdir(path.join(root, "node_modules"), { recursive: true });
+  await fs.writeFile(
+    path.join(root, "kit/package.json"),
+    JSON.stringify({ name: "my-kit", exports: { ".": "./theme.ts", "./theme": "./theme.ts" } }),
+  );
+  await fs.writeFile(
+    path.join(root, "kit/theme.ts"),
+    [
+      "export default {",
+      '  picture: { background: "#102030" },',
+      "  ruleSet: [",
+      "    {",
+      '      id: "kit-only-rule",',
+      "      options: {},",
+      '      create: () => ({ chapter: (_chapter, report) => report({ message: "the kit rule fired" }) }),',
+      "    },",
+      "  ],",
+      "};",
+      "",
+    ].join("\n"),
+  );
+  await fs.symlink("../kit", path.join(root, "node_modules/my-kit"));
+  // The project installs `@beff/aula` as a link, as a real project does (the test process loads
+  // the entry natively, without the CLI's module hooks that remap it in `aula check`).
+  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
+  await fs.writeFile(path.join(root, "aula.json"), JSON.stringify({ entry: "./index.ts", theme: "my-kit/theme" }));
+  await fs.writeFile(
+    path.join(root, "index.ts"),
+    [
+      'import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";',
+      "",
+      "const chapter = AulaChapter({",
+      '  id: "one",',
+      "  heading: say`One`,",
+      '  metaphor: "a square.",',
+      '  camera: "push-in",',
+      "  timeline: () => [paragraph(), say`A square appears.`],",
+      "});",
+      "",
+      'export default AulaVideo({ id: "kit-video", music: false, title: say`Kit video`, chapters: [chapter] });',
+      "",
+    ].join("\n"),
+  );
+  return temp;
+}
+
 /** A gate for a fake narrator: `wait` settles when the test calls `open`. With `fail`, the gated
  * cue fails once opened. */
 interface Gate {
@@ -378,6 +435,25 @@ test("singleton list: --include-drafts checks a draft project folder", async () 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
   const { ok: resolved } = await withCaps((capabilities) => resolveRootProjects(capabilities, SERIES, true));
   expect(resolved.projects.map((p) => p.id)).toEqual(["start-here", "next-steps", "wip"]);
+});
+
+test("a theme from a package specifier loads in aula check and its rules run (#1444)", async () => {
+  await using temp = await kitSpecifierRoot();
+  const { ok, out } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, temp.path, [], false));
+  expect(ok).toBe(true);
+  // A warning only the kit theme provides: the specifier resolved to the kit, and its rule ran.
+  expect(out.join("\n")).toContain("warning[kit-only-rule]: the kit rule fired");
+  expect(out).toContain("kit-video: 0 errors, 1 warnings, 0 open moves");
+});
+
+test("a theme from a package specifier bundles (site/web) from the declared root and applies (#1444)", async () => {
+  await using temp = await kitSpecifierRoot();
+  const { ok: resolved } = await withCaps((capabilities) => resolveRootProjects(capabilities, temp.path, false));
+  expect(resolved.projects.map((p) => p.id)).toEqual(["kit-video"]);
+  // The kit theme is in the bundle (the synthetic entry imports the specifier from the root)
+  // and laid under the video: its background is the project's.
+  expect(resolved.bundle.code).toContain("kit-only-rule");
+  expect(resolved.projects[0]?.background).toBe("#102030");
 });
 
 test("a series: the order of videos, not of the folder names; false when any video fails", async () => {

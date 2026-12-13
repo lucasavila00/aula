@@ -292,6 +292,14 @@ import { method } from "@beff/aula-method";
 export default method();
 ```
 
+The theme module may also be a package (#1444): a `theme` value that does not start with `./` or `../` is a package specifier, resolved like an import from the folder of `aula.json` (the `exports` field included), so several roots can share one kit's theme with no forwarding `theme.ts` in each:
+
+```json
+{ "entry": "./index.ts", "theme": "my-kit/theme" }
+```
+
+The kit exposes its theme as the default export of that subpath (for example `"exports": { "./theme": "./theme.ts" }`, its default export a `m.ThemePart`, as `method()` gives). A specifier that does not resolve, or whose default export is not a theme part, is a `bad-entry` error naming the specifier. A value that starts with `./` or `../` stays a path, as above.
+
 There are two contracts:
 
 - **The core (`m.theme`) is fixed.** It gives each field that needs a value to draw or to narrate, and these values do not change in a later release for a change of style (a defect can still change one). A video that uses only the core looks and sounds the same after each update. `m.theme.ruleSet` is empty: the core holds no style rule. `export default {}` in a `theme.ts` is a theme with nothing in it: the video uses only the core.
@@ -299,7 +307,7 @@ There are two contracts:
 
 With no `aula.json` above a folder, no root theme applies: the theme of a video is `m.theme`, then the `theme` parts of its series and its own, and nothing warns for the missing root theme.
 
-Run the commands on the root whose `theme.ts` gives the theme: when an `aula.json` declares that root, a command on the video folder refuses (`error[not-root]`) instead of running without the series settings, and `--video <id>` on the root selects the video (refer to [CLI](./cli.md#arguments)).
+Run the commands on the root whose theme (its `theme.ts`, or the kit theme its specifier names) gives the theme: when an `aula.json` declares that root, a command on the video folder refuses (`error[not-root]`) instead of running without the series settings, and `--video <id>` on the root selects the video (refer to [CLI](./cli.md#arguments)).
 
 ### `method(config)`
 

@@ -1,5 +1,18 @@
 # @beff/aula-cli
 
+## 0.31.0
+
+### Minor Changes
+
+- 951c7a6: `aula.json` declares the root, its entry module and its theme (#1425, #1427, #1435, #1433): a file beside a root folder with two fields, `{ "entry": "./index.ts", "theme": "./theme.ts" }` (both paths relative to the file; any other field, or a missing one, is a `bad-aula-json` error). Each command looks for the nearest `aula.json` from the folder given upward, stopping after the first folder with a `.git` or at the filesystem root — never at a parent `index.ts`. When one is found and the folder given is not its folder, the command fails and runs nothing with `error[not-root]`, naming the declared root and the command that selects the video there with `--video <id>`, instead of silently running on the video folder without the root's theme and settings. At a declared root the `entry` module loads by its declared name (no file name is special) and the `theme` module's default export is the root's theme part, laid under the series and video `theme` parts; a missing entry or theme module, a load failure, or a wrong default export names the `aula.json` (`bad-entry`/`not-entry`). With no `aula.json`, commands load `index.ts` with no root theme, as before. `base` is removed from `AulaVideo` and `AulaSeries` (giving it is now an unknown-field error) and `theme-no-base` is gone: a root that wants only the core writes `export default {}` in its `theme.ts`. `method()` stays, as the factory a `theme.ts` uses.
+- 3fd38c3: `aula check` takes `--video <id>` (#1426): `aula check <folder> [<chapter> ...] [--video <id>] [--json] [--include-drafts]`. With `--video`, it checks only that video, loaded from the series module the folder gives, so the `base` and `warningsAreErrors` of the series apply, and chapters are allowed with it. With no `--video`, a series is still checked every video with no chapters, and chapter names stop with an error that lists the video ids and says to give `--video <id>`, as `aula timeline` does. On a folder of one video, `--video` must name that video.
+- d9fa965: Rename a chapter's `rows` to `timeline` (#1419): `AulaChapter({ rows })` is now `AulaChapter({ timeline })`, with no alias for the old name — a chapter that gives `rows` is an error (`AulaChapter: a chapter has no field rows`), so rename the field in each chapter module. The type `Row` is now `TimelineItem` (`SayRow` is `SayTimelineItem`), the items of a chapter in time order are its timeline, and `aula timeline --json` gives each chapter's `items` instead of `rows`. Finding and error messages say item and timeline instead of row.
+- be961ea: `aula tokens --language pt-BR` gives Kokoro v1.0's token ids for Brazilian Portuguese: eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, with the version left unset, then the same batches and the same token table as the British path. The flag takes no folder. With no `--language`, the tokens stay the British ones. It runs in the engine, with the eSpeak NG component. It needs no Python (#1422).
+
+### Patch Changes
+
+- 7a9397b: A download of a pinned file that fails in transport, with HTTP 5xx, short or with another SHA-256 is tried again up to four times, after a wait that doubles each time, and each failed try is logged with its reason. A failure that remains names the URL and why it failed, for a transport failure the code of its cause (#1428).
+
 ## 0.30.0
 
 ### Minor Changes

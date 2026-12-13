@@ -497,6 +497,19 @@ test("the time from a click on another video to its sound", async () => {
   expect(ms).toBeLessThan(2_000);
 });
 
+/** The waits of this test read the segments of the worklet's clock (`soundSegments`), as
+ * `playFromTheStart()` does, not the seek bar. The bar's value is written by the
+ * animation-frame render at most once a second (view.ts), and each read of it from the test
+ * is a protocol call with a trace snapshot before and after it. In CI run 49106338990 (webkit,
+ * PR #1436) the polls after the held speech was released returned the stopped value four
+ * times in about a second, and the next read never returned: no snapshot, no screencast
+ * frame and no further API call for the rest of the poll, which timed out at that same
+ * value. The identical code passed on the rerun of that run, as it had on other runs: the
+ * sound goes on, but a flooded driver cannot read the bar while the build burst that the
+ * speech starts saturates the page. A segment arrives on the port with no frame in between
+ * (the player reads its position from the same segments), a stopped one holds the position
+ * at the limit, and one check in the page on a timer needs no round trip per read. The
+ * limit of the test is the only guard of the waits, as in `playFromTheStart()`. */
 test("one click plays a video while it narrates, stops where the narration is late, and goes on when the speech comes", async () => {
   const main = page.locator("main");
   // A slow narrator: it speaks the first 3 cues of this video, and holds the next one until the
@@ -508,30 +521,84 @@ test("one click plays a video while it narrates, stops where the narration is la
   allowance = { left: 3, ...holding() };
   allowanceFrom = LATE_VIDEO;
   await videosTab(page);
+  const before = await page.evaluate(() => window.soundSegments.length);
   await videos().filter({ hasText: LATE_VIDEO }).click();
-  const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   // Playback starts before the late cue is narrated.
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect.poll(position, { timeout: 60_000 }).toBeGreaterThan(1);
-  // It stops at the start of the late cue, with no special state.
-  await expect
-    .poll(
-      async () => {
-        const before = await position();
-        await page.waitForTimeout(1_000);
-        return (await position()) === before;
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(true);
+  await page.evaluate(
+    (goal) =>
+      new Promise<void>((resolve) => {
+        const check = (): void => {
+          const chosen =
+            document.querySelector("nav ol button[aria-current=true]")?.textContent.includes(goal.title) ?? false;
+          const segments = window.soundSegments.slice(goal.segments);
+          const last = segments.at(-1);
+          const position = last
+            ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) * last.speed : 0)
+            : 0;
+          if (
+            chosen &&
+            document.querySelector("main")?.dataset["playback"] === "playing" &&
+            segments.some((segment) => segment.moving) &&
+            position > 1
+          ) {
+            resolve();
+            return;
+          }
+          setTimeout(check, 100);
+        };
+        check();
+      }),
+    { segments: before, title: LATE_VIDEO },
+  );
+  // It stops at the start of the late cue, with no special state: a stopped segment past 1 s
+  // that holds the same position for a second (a moving segment would move it).
+  const stopped = await page.evaluate(
+    (count) =>
+      new Promise<number>((resolve) => {
+        let held: { at: number; since: number } | null = null;
+        const check = (): void => {
+          const last = window.soundSegments.slice(count).at(-1);
+          if (last && !last.moving && last.at > 1) {
+            const now = window.performance.now();
+            if (!held || held.at !== last.at) held = { at: last.at, since: now };
+            else if (now - held.since >= 1_000) {
+              resolve(last.at);
+              return;
+            }
+          } else held = null;
+          setTimeout(check, 100);
+        };
+        check();
+      }),
+    before,
+  );
   await expect(main).toHaveAttribute("data-playback", "playing");
   expect(allowance.left).toBe(0);
-  const stopped = await position();
+  // It goes on once the cue has its sound. The wait is in the page before the release, so no
+  // read of the test lands in the burst that the speech starts.
+  const resumed = page.evaluate(
+    (goal) =>
+      new Promise<void>((resolve) => {
+        const check = (): void => {
+          const last = window.soundSegments.slice(goal.segments).at(-1);
+          const position = last
+            ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) * last.speed : 0)
+            : 0;
+          if (position > goal.stopped + 1) {
+            resolve();
+            return;
+          }
+          setTimeout(check, 100);
+        };
+        check();
+      }),
+    { segments: before, stopped },
+  );
   allowance.release();
   allowance = null;
   allowanceFrom = null;
-  // It goes on once the cue has its sound.
-  await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(stopped + 1);
+  await resumed;
   await expect(page.getByRole("alert")).toBeHidden();
 });
 

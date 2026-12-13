@@ -135,18 +135,20 @@ async function loadWorkspaceProjects(
 
 /** The tree of `root` with a synthetic entry module (`aula-entry.ts`) that re-exports the
  * entry module its `aula.json` declares and also exports its theme module (#1435, #1433), so
- * the bundle carries both and `loadBuiltVideos` applies the theme under the entry's parts. */
+ * the bundle carries both and `loadBuiltVideos` applies the theme under the entry's parts. The
+ * synthetic entry stands at the root of the tree, so a `theme` package specifier (#1444)
+ * imports as written and the bundler resolves it from the declared root folder, as Node does. */
 function entryTree(tree: Tree, root: string, declared: DeclaredRoot): Tree {
   const rel = (at: string): string => path.relative(root, at).split(path.sep).join("/");
   const text = [
-    `import theme from "./${rel(declared.theme)}";`,
+    `import theme from ${JSON.stringify(declared.themeSpecifier ?? `./${rel(declared.theme)}`)};`,
     `export { default } from "./${rel(declared.entry)}";`,
     `export const __aulaJson = ${JSON.stringify({
       file: "aula.json",
       entry: declared.entryWritten,
       theme: declared.themeWritten,
       entryPath: rel(declared.entry),
-      themePath: rel(declared.theme),
+      themePath: declared.themeSpecifier ?? rel(declared.theme),
       ...(declared.language === undefined ? {} : { language: declared.language }),
     })};`,
     `export const __aulaTheme = theme;`,
