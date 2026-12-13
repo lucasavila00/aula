@@ -3,9 +3,7 @@
 // getDetText.
 import {
   type Animation,
-  type Color,
   type DecimalNumberOptions,
-  type Point,
   type StyleOptions,
   type TexOptions,
   type TextOptions,
@@ -24,6 +22,7 @@ import {
   raw,
   wrong,
 } from "./engine.ts";
+import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
 import { BackgroundRectangle, Line, Polygon } from "./geometry.ts";
 import { engine } from "./load.ts";

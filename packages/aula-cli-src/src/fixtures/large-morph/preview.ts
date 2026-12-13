@@ -19,13 +19,13 @@ import type {
   ClockCapability,
   EnvCapability,
   FreeMemoryCapability,
-  FsCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
   ThreadCapability,
   TimerCapability,
 } from "../../capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "../clock.ts";
 import { collectingLog, testFs } from "../capabilities.ts";
 import { preview } from "../../commands.ts";

@@ -3,10 +3,8 @@
 // The engine draws a number line (its line, ticks, numbers and tip); the rest is built here
 // from engine shapes.
 import {
-  type Color,
   type DecimalNumberMobject,
   type DecimalNumberOptions,
-  type Point,
   type StyleOptions,
   BLACK,
   DL,
@@ -45,6 +43,7 @@ import {
   YELLOW,
   PURE_YELLOW,
 } from "./engine.ts";
+import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
 import {

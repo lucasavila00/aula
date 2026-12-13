@@ -15,7 +15,7 @@ import type { Capabilities } from "@beff/diy";
 
 import type { Bundler, Tree } from "@beff/aula-bundle";
 import { diskPath } from "@beff/aula-video/node";
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 
 /** A Node-side `Bundler` that starts lazily on the first `build` and can be stopped cleanly.
  * `[Symbol.asyncDispose]` is `stop`. */

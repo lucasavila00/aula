@@ -31,9 +31,9 @@ import type {
   CueGroupCapability,
   CueTimesCapability,
   EnvCapability,
-  FsCapability,
   LogCapability,
 } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "./commands.ts";

@@ -19,7 +19,8 @@ import {
 import { keepingCueTimes, keptCueTimes, timeEachCue } from "@beff/aula-narration/node";
 import { beforeAll, expect, test } from "vitest";
 
-import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "./commands.ts";

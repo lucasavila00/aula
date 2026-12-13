@@ -36,7 +36,7 @@ import { texts } from "@beff/aula-video";
 import { inputsOf, loadIndex, loadVideo as loadNodeProject } from "@beff/aula-video/node";
 import { beforeAll, describe, expect, test } from "vitest";
 
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
 import acrossWritten from "./fixtures/assets/across/index.ts";

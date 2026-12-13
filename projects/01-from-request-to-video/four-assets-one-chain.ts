@@ -4,7 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, FAINT, GREY, HOST, INK, TEXT, arrow, tag } = kit.aula;
+const { arrow, tag } = kit.aula;
+const { EQUITY: CODE, FAINT, DIM: GREY, LIAB: HOST, INK, ASSET: TEXT } = kit;
 
 /** The tray centres and their height: four trays in a row across the middle. */
 const TX = [-4.9, -1.65, 1.65, 4.9];

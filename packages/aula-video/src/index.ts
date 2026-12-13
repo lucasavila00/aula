@@ -23,3 +23,6 @@ export * from "./views.ts";
 export * from "./ui-catalog/index.ts";
 export * from "./markdown.ts";
 export * from "./slides.ts";
+export { error, isError } from "@beff/aula-core/run";
+export type { Diagnostic } from "@beff/aula-core/text";
+export type { CaptionText, Subtitle } from "@beff/aula-narration";

@@ -2,10 +2,10 @@ import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { kit } from "example-kit";
-import { GREY } from "../../packages/example-kit/aula.ts";
+import { kit, type Tile } from "example-kit";
 
-const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
+const { arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
+const { CASH: AUDIO, LIAB: HOST, ASSET: TEXT } = kit;
 
 const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";
@@ -17,7 +17,7 @@ const TEXTS = "packages/aula-video/src/chapters.ts";
 const CORE: m.Point = [-1.2, 1.0];
 
 /** One tile of the timeline column with its word lines and its socket, without its plug. */
-const tileGroup = (t: kit.aula.Tile): m.Mobject =>
+const tileGroup = (t: Tile): m.Mobject =>
   m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x != null));
 
 /** A tile slides into the engine box and is gone. */
@@ -157,12 +157,12 @@ export default AulaChapter({
       say`The script and timeline commands print this text.`,
       show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {
         s.play(m.FadeIn(script), m.FadeIn(timeline));
-        s.play(m.GrowArrow(arrow(from, left(script), GREY)), m.GrowArrow(arrow(from, left(timeline), GREY)));
+        s.play(m.GrowArrow(arrow(from, left(script), kit.DIM)), m.GrowArrow(arrow(from, left(timeline), kit.DIM)));
       }),
       say`aula check runs its text rules on the same text,`,
       show`a third arrow leads to a blue check box``25%`((s) => {
         s.play(m.FadeIn(check));
-        s.play(m.GrowArrow(arrow(from, left(check), GREY)));
+        s.play(m.GrowArrow(arrow(from, left(check), kit.DIM)));
       }),
       say`and the narration starts from it.`,
       show`a green arrow leads from the teal stack to a green speaker shape``25%`((s) => {

@@ -1,4 +1,5 @@
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
+import { expect } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { ISOLATION_SITE } from "../sites.ts";

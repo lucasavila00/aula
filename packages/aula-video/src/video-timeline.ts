@@ -7,7 +7,7 @@
 // the voice of the run. No sound is made and no other voice runs.
 
 import { DEFAULT_VOICE, renderChapter, type AulaChapter, type ResolvedVideo, type Voice } from "@beff/aula-core";
-import { chapterNames, type Host } from "@beff/aula-core/run";
+import { chapterNames, type Host, isError } from "@beff/aula-core/run";
 import {
   timeline as engineTimeline,
   videoPace,
@@ -17,12 +17,13 @@ import {
   type Pace,
   type ScriptCue,
   type TimelineEntry as EngineItem,
+  type Diagnostic,
 } from "@beff/aula-core/text";
 import type { Narrators } from "@beff/aula-narration";
 import { paragraphCue } from "./chapters.ts";
 import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
 import { chapterTargets, targetChapters } from "./preview.ts";
-import { type Diagnostic, isError } from "./diagnostics.ts";
+
 import { providerNotes, type ScriptUnclear, type WordNote, wordNotes } from "./notes.ts";
 import { projectNarrator } from "./voice.ts";
 

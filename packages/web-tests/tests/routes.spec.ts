@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
+import { expect } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";

@@ -4,7 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, timelineColumn, tag } = kit.aula;
+const { arrow, box, code, label, timelineColumn, tag } = kit.aula;
+const { EQUITY: CODE, VIOLET: ENGINE, LOSS: ERROR, DIM: GREY, LIAB: HOST, INK } = kit;
 
 const BUILD = "packages/aula-core/scripts/engine-build.ts";
 const WIT = "crates/aula-wasm/wit/engine.wit";

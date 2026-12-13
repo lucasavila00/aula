@@ -37,11 +37,10 @@ import {
   sub,
   wrap,
   wrong,
-  type Color,
-  type Point,
   type Points,
   type StyleOptions,
 } from "./engine.ts";
+import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { Matrix, type MatrixMobject } from "./tables.ts";
 
 // --- point helpers ---------------------------------------------------------------------

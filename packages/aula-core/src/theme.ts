@@ -4,7 +4,8 @@
 // check of a part.
 import { isAsset, notAsset } from "./asset.ts";
 import { card } from "./card.ts";
-import { type Card, type Color, type Notice, noticeText, type Weight, weightNumber } from "./engine.ts";
+import { type Card, type Notice, noticeText, type Weight, weightNumber } from "./engine.ts";
+import type { Color } from "./generated/interfaces/aula-engine-types.js";
 import { AulaError, fault } from "./errors.ts";
 import type { Lexicon } from "./lexicon.ts";
 import { PAGE_TOKENS } from "./page-tokens.ts";

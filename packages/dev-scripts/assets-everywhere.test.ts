@@ -23,7 +23,7 @@ import { plainFrames } from "../aula-app/src/crash.ts";
 import { texts } from "../aula-video/src/chapters.ts";
 import { loadBuiltVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import { createNodeBundler, nodeTree } from "../aula-cli-src/src/bundler.ts";
-import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
+import type { FsCapability } from "../aula-video/src/node.ts";
 import { render } from "../aula-cli-src/src/generated/aula-render.js";
 import { host, loadIndex } from "../aula-cli-src/src/video.ts";
 import { inputsOf } from "../aula-video/src/node.ts";

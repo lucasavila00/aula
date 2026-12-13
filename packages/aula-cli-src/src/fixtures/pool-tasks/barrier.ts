@@ -6,7 +6,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { FsCapability } from "../../capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 
 /** What the barrier uses: the files. */
 type BarrierCapabilities = Capabilities<FsCapability>;

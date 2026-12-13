@@ -6,9 +6,7 @@ import { loadEngine } from "@beff/aula-core/run";
 import { renderDiagnostic } from "@beff/aula-core/text";
 import type { Diagnostic } from "@beff/aula-video";
 import { withSource } from "@beff/aula-video/node";
-import type { FsCapability } from "./capabilities.ts";
-
-export { diagnosticsOf } from "@beff/aula-video";
+import type { FsCapability } from "@beff/aula-video/node";
 
 /** Prints each diagnostic in the engine's one text form, with its source line from the file
  * under `root`: each with `print`. It loads the engine if it is not loaded:

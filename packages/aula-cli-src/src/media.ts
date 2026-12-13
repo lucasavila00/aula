@@ -6,7 +6,8 @@ import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
+import type { LogCapability, SpawnCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { run } from "./process.ts";
 
 /** The picture and rate of `aula export`: its width and height in pixels, and its frames a second. */

@@ -9,7 +9,8 @@ import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Clip, FfmpegCapability, FsCapability, Pictures } from "./capabilities.ts";
+import type { Clip, FfmpegCapability, Pictures } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { render } from "./generated/aula-render.js";
 
 /** What a render task uses of `TaskCapabilities`: the files and ffmpeg. */

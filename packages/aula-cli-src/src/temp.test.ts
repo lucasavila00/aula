@@ -12,11 +12,11 @@ import { expect, test } from "vitest";
 import type {
   ClockCapability,
   EnvCapability,
-  FsCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
 } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { preview } from "./commands.ts";

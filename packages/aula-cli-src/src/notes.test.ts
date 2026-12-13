@@ -5,7 +5,8 @@ import { m, type AulaVideo } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "./commands.ts";

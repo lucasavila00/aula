@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { kit, type BalanceSheet, type Row, type StreamComponent } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
@@ -39,7 +39,7 @@ const tidy = (chapter: m.Scene, leaving: m.Mobject[]) => {
 const shifted = (mob: m.Mobject, v: m.Point) => mob.animate.shift(v);
 
 /** Rope from the right edge of a sheet block to the left of a figure or crowd. */
-const tie = (sheet: kit.BalanceSheet, key: string, who: m.Mobject) => {
+const tie = (sheet: BalanceSheet, key: string, who: m.Mobject) => {
   const rect = sheet.block(key).submobjects[0];
   return kit.rope(
     () => rect.getRight(),
@@ -55,7 +55,7 @@ const rivalsBoxes = () =>
     kit.actor("SocGen", kit.VIOLET, 2.4, 18).moveTo([4.6, -0.05]),
   );
 
-const rivalPipes = (sheet: kit.BalanceSheet, boxes: m.Mobject[], width: number, pull: number) =>
+const rivalPipes = (sheet: BalanceSheet, boxes: m.Mobject[], width: number, pull: number) =>
   m.VGroup(
     ...boxes.map((b, i) =>
       kit.pipe(
@@ -94,7 +94,7 @@ export default AulaChapter({
     ];
 
     /** The starting liabilities `keys`, in order, then `extra`. */
-    const liab = (keys: string[], extra: kit.Row[]) => START_LIAB.filter((r) => keys.includes(r.name)).concat(extra);
+    const liab = (keys: string[], extra: Row[]) => START_LIAB.filter((r) => keys.includes(r.name)).concat(extra);
 
     /** The first three starting assets (loans and the sale slab) and `cash`. */
     const withCash = (cash: number) => START_ASSETS.slice(0, 3).concat([kit.row("cash", cash, kit.CASH)]);
@@ -134,18 +134,18 @@ export default AulaChapter({
       return [key, item];
     });
     const crowdHome = crowds.map(([, item]) => item.getCenter());
-    const makeRopes = (target: kit.BalanceSheet) =>
+    const makeRopes = (target: BalanceSheet) =>
       people.concat(crowds).map(([key, f]): [string, m.Mobject] => [key, tie(target, key, f)]);
 
     // Slabs leave with whoever pulls them while cash drops: one coupled move. Returns
     // the animations and what to remove after the move.
     const depart = (
-      target: kit.BalanceSheet,
+      target: BalanceSheet,
       tied: Keyed,
       departed: Keyed,
       keys: string[],
-      assets: kit.Row[],
-      liabilities: kit.Row[],
+      assets: Row[],
+      liabilities: Row[],
     ): [m.Animation[], m.Mobject[]] => {
       const carriers = keys
         .flatMap((key) => [get(people, key), get(crowds, key), get(tied, key)])
@@ -175,9 +175,9 @@ export default AulaChapter({
     let names: m.Mobject;
     let lines: m.Mobject;
     let shut: m.Mobject;
-    let CENTRAL: kit.Row;
+    let CENTRAL: Row;
     let feed: m.Mobject;
-    let flow: kit.StreamComponent;
+    let flow: StreamComponent;
     let full: m.Mobject;
     let missing: m.Mobject;
     let walker: m.Mobject;

@@ -1,7 +1,6 @@
 // Manim CE's text layouts over `Text` and `Tex`: Paragraph, MarkupText, BulletedList, Title and
 // SingleStringMathTex.
 import {
-  type Color,
   type TexOptions,
   type TextOptions,
   DOWN,
@@ -24,6 +23,7 @@ import {
   withIsolatedOf,
   wrong,
 } from "./engine.ts";
+import type { Color } from "./generated/interfaces/aula-engine-types.js";
 import { Line } from "./geometry.ts";
 import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";

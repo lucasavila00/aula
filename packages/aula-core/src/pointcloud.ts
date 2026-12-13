@@ -5,8 +5,6 @@
 // points is a few nodes. The points and their colours are read back from
 // the nodes, so every Mobject method and animation keeps them right.
 import {
-  type Color,
-  type Point as EnginePoint,
   BLACK,
   FRAME_WIDTH,
   ORIGIN,
@@ -24,6 +22,7 @@ import {
   wrong,
   wrap,
 } from "./engine.ts";
+import type { Color, Point as EnginePoint } from "./generated/interfaces/aula-engine-types.js";
 import { type ParsableManimColor, colorGradient, colorToRgba, rgbaToColor } from "./colors.ts";
 import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { chaptersTab, expect, test, videosTab } from "../test.ts";
+import { chaptersTab, test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { serveHosts } from "../hosts.ts";
 import { narratorSwap } from "../narrator-swap.ts";
 import { press } from "../controls.ts";

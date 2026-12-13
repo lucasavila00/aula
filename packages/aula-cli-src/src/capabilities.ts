@@ -11,10 +11,6 @@ import type { CueTimes, Narrators } from "@beff/aula-narration/node";
 import type { PicturePage } from "@beff/aula-video";
 import type { FsCapability } from "@beff/aula-video/node";
 
-/** The file operations the tools use (@beff/aula-video defines them, so the core and the CLI
- * take the same capability). */
-export type { FsCapability } from "@beff/aula-video/node";
-
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
  * `pause()` a promise that settles after the event loop ran (`setImmediate`): the long work of the
  * main thread pauses so that the worker pool can answer its workers. */

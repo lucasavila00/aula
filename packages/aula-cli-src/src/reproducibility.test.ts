@@ -11,7 +11,8 @@ import { Capabilities } from "@beff/diy";
 import { assetCache } from "@beff/aula-narration/node";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import type { LogCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { createAulaVoice } from "./aula-voice.ts";
 

@@ -13,13 +13,13 @@ import { error, Problems, voiceArgument, wrongArgument } from "@beff/aula-video"
 import type {
   ClockCapability,
   EnvCapability,
-  FsCapability,
   MusicCapability,
   NarratorCapability,
   LogCapability,
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { argumentAt, type Args, type CommandName } from "./args.ts";
 import * as commands from "./commands.ts";
 import { loadIndex } from "./video.ts";

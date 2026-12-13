@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { kit, type BalanceSheet } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
@@ -46,7 +46,7 @@ export default AulaChapter({
     let net: m.Mobject;
     let netLabel: m.Mobject;
     let runners: string[];
-    let sheet: kit.BalanceSheet;
+    let sheet: BalanceSheet;
     let left: number;
     let right: number;
     let frame: m.Mobject;

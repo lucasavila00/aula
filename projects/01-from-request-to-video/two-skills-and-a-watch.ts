@@ -4,7 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { AUDIO, CODE, ERROR, FAINT, GREY, HOST, INK, TEXT, arrow } = kit.aula;
+const { arrow } = kit.aula;
+const { CASH: AUDIO, EQUITY: CODE, LOSS: ERROR, FAINT, DIM: GREY, LIAB: HOST, INK, ASSET: TEXT } = kit;
 
 /** A grey folder with a tab, centred at `center`. */
 function folder(center: m.Point, w: number, h: number): m.Mobject {

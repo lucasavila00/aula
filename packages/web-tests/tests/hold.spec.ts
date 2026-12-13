@@ -1,4 +1,5 @@
-import { expect, test, videosTab } from "../test.ts";
+import { test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { narratorSwap } from "../narrator-swap.ts";
 
 // The player never plays up to a gap (#1022). When fewer than 2 s of ready sound are ahead of the

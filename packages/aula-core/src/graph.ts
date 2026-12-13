@@ -1,21 +1,8 @@
 // Manim CE's network graphs: Graph and DiGraph, with the layouts of networkx that Manim names.
 // aula computes the layouts itself (no networkx): "spring" and "kamada_kawai" start from a
 // circle, so they are the same on every run.
-import {
-  type Color,
-  type Point,
-  type StyleOptions,
-  BLACK,
-  MathTex,
-  Mobject,
-  ORIGIN,
-  VGroup,
-  add,
-  mul,
-  norm,
-  sub,
-  wrong,
-} from "./engine.ts";
+import { type StyleOptions, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
+import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { Dot, Line } from "./geometry.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { engine } from "./load.ts";

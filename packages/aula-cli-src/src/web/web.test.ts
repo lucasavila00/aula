@@ -14,13 +14,13 @@ import { assetCache } from "@beff/aula-narration/node";
 import { appPages, type SiteBundleJson, VIEWS } from "@beff/aula-video";
 import type {
   ClockCapability,
-  FsCapability,
   LogCapability,
   MusicFilesCapability,
   HostedFilesCapability,
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../aula-voice.ts";

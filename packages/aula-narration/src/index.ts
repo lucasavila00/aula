@@ -27,3 +27,5 @@ export {
 } from "./narrator.ts";
 export type { SentencePace } from "./pace.ts";
 export { speechNarrator, timingOf } from "./speech-narrator.ts";
+export type { MixSound } from "@beff/aula-core/run";
+export type { ScriptCue } from "@beff/aula-core/text";

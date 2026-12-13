@@ -273,8 +273,6 @@ export interface LoadedBed {
   mixer(timeline: ChapterTimeline, index: number, count: number, rate: number): ChapterMixer;
 }
 
-export type { MixSound };
-
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter.
  * `[Symbol.dispose]` frees the music in the engine (`using`): the mixer does not mix after this. */
 export interface ChapterMixer extends Disposable {

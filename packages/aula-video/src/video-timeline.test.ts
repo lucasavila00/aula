@@ -12,9 +12,11 @@ import {
   type ChapterText,
   type Narration,
   type Pace,
+  type Diagnostic,
 } from "@beff/aula-core/text";
 import { chapterIndexes } from "./check.ts";
-import { error, type Diagnostic } from "./diagnostics.ts";
+import { error } from "@beff/aula-core/run";
+
 import { countLine, findingsOf, formatDuration, formatTimeline, notesOf, warningsAsErrors } from "./timeline-text.ts";
 import { itemAt, type ChapterTimeline, timelineItem, type VideoTimeline } from "./video-timeline.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
