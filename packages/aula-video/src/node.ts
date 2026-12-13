@@ -30,17 +30,17 @@ import type { FsCapability } from "@beff/aula-narration/node";
 import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
 import { attempt } from "./pool.ts";
 import { themePartOf } from "./workspace.ts";
-
-/** The file operations of the tools (@beff/aula-narration defines them, so the core packages and
- * the CLI take the same capability). */
-export type { FsCapability };
-
 import {
   declaredRoot as coreDeclaredRoot,
   missingModuleError,
   type DeclaredRoot,
   type ResolveSpecifier,
 } from "./root.ts";
+
+/** The file operations of the tools (@beff/aula-narration defines them, so the core packages and
+ * the CLI take the same capability). */
+export type { FsCapability };
+
 export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
 
 /** Imports a module by its URL (`import()` of the caller). */

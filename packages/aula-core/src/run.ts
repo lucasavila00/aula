@@ -35,15 +35,15 @@ import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
 import type { NarrationLanguage } from "./voices.ts";
+import type { MediaSource } from "./media.ts";
+import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
+import { assetName, type AssetPlace, isDiagnostic as isUnresolved, ownModule, resolveAsset } from "./asset.ts";
 
 /** Sets the language of the narration in the engine from `project` (#1429), before its chapter
  * runs: the text rules under a `say` follow it. */
 const setLanguage = (project: { readonly language: NarrationLanguage }): void => {
   engine.setNarrationLanguage(project.language);
 };
-import type { MediaSource } from "./media.ts";
-import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
-import { assetName, type AssetPlace, isDiagnostic as isUnresolved, ownModule, resolveAsset } from "./asset.ts";
 
 export { importUserModule, runUserCode } from "./user-code.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
