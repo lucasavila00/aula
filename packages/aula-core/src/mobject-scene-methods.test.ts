@@ -545,3 +545,10 @@ test("the scene: foreground, replace, clear, top-level mobjects and updaters", (
     }
   `);
 });
+
+test("alignOnBorder with no buff is alignOnBorder with MED_LARGE_BUFF", () => {
+  const omitted = m.Square({ sideLength: 1 }).alignOnBorder(m.UR);
+  const explicit = m.Square({ sideLength: 1 }).alignOnBorder(m.UR, m.MED_LARGE_BUFF);
+  expect(omitted.getCorner(m.UR)).toEqual(explicit.getCorner(m.UR));
+  expect(omitted.getCenter()).toEqual(explicit.getCenter());
+});

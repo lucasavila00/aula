@@ -1228,7 +1228,7 @@ class MobjectClass {
   }
   /** Moves the critical point in `direction` to the frame edge, `buff` inside (Manim
    * `align_on_border`). */
-  alignOnBorder(direction: Point, buff: number): this {
+  alignOnBorder(direction: Point, buff = MED_LARGE_BUFF): this {
     const here = this.getCriticalPoint(direction);
     const v = [0, 1].map((k) => {
       const d = direction[k] ?? 0;
@@ -4116,7 +4116,7 @@ export interface ParagraphOptions {
  * under the paragraph, and that the rules of the theme read (`theme.ruleSet`, the `paragraph`
  * hook). `options.lead` starts each move of the paragraph a little before its words; a framework
  * sets it (`@beff/aula-method` gives 0.1 s). */
-export function paragraph(notes: Notes, options: ParagraphOptions): TimelineItem {
+export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): TimelineItem {
   const lead = options.lead ?? 0;
   return item("paragraph", (call) => ({ kind: "paragraph", call, notes, lead }));
 }

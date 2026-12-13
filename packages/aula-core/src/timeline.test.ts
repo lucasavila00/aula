@@ -289,3 +289,21 @@ test("a chapter needs a camera mode, and the error lists the modes", () => {
   expect(cameraCodes({ camera: 3 }).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
   expect(cameraCodes({ camera: "drift" })).toEqual([]);
 });
+
+test("paragraph with no argument, and with only its notes, is paragraph with the former defaults passed explicitly", () => {
+  const omitted = read(() => [paragraph(), say`A square.`]);
+  const empty = read(() => [paragraph({}), say`A square.`]);
+  const explicit = read(() => [paragraph({}, {}), say`A square.`]);
+  for (const result of [omitted, empty, explicit]) expect(result.diagnostics).toEqual([]);
+  expect(omitted.value?.paragraphs[0]?.notes).toEqual(explicit.value?.paragraphs[0]?.notes);
+  expect(empty.value?.paragraphs[0]?.notes).toEqual(explicit.value?.paragraphs[0]?.notes);
+  expect(omitted.value?.paragraphs[0]?.notes).toEqual([]);
+  const noted = read(() => [paragraph({ mechanism: "a square tiles the plane." }), say`A square.`]);
+  const notedExplicit = read(() => [paragraph({ mechanism: "a square tiles the plane." }, {}), say`A square.`]);
+  expect(noted.diagnostics).toEqual([]);
+  expect(noted.value?.paragraphs[0]?.notes).toEqual(notedExplicit.value?.paragraphs[0]?.notes);
+  expect(noted.value?.paragraphs[0]?.notes).toEqual([{ key: "mechanism", values: ["a square tiles the plane."] }]);
+  expect(noted.value?.paragraphs[0]?.says.map((s) => s.text)).toEqual(
+    notedExplicit.value?.paragraphs[0]?.says.map((s) => s.text),
+  );
+});
