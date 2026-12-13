@@ -3,7 +3,6 @@
 import {
   type Animation,
   type MathTexMobject,
-  type Point,
   type StyleOptions,
   DL,
   DOWN,
@@ -26,6 +25,7 @@ import {
   split,
   sub,
 } from "./engine.ts";
+import type { Point } from "./generated/interfaces/aula-engine-types.js";
 import { FadeIn, GrowFromCenter, AnimationGroup } from "./animations.ts";
 import { Arc, Line } from "./geometry.ts";
 import { engine } from "./load.ts";

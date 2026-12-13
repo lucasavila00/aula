@@ -4,7 +4,25 @@
  * it as `export default method()` in its `theme.ts` (#1433); the core never imports this package. */
 import { paragraph as coreParagraph, tagText, type TimelineItem } from "@beff/aula";
 
-export * from "./rules/index.ts";
+export { rules } from "./rules/index.ts";
+export {
+  captionOverlap,
+  layoutArrow,
+  layoutBrief,
+  layoutContrast,
+  layoutFrame,
+  layoutGlyph,
+  layoutOverlap,
+  layoutShape,
+  layoutTiny,
+  noticeOverlap,
+  pictureTooLarge,
+  sharedObjectPlay,
+} from "./rules/layout.ts";
+export { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./rules/clock.ts";
+export { methodMissingSource, methodNoMechanism } from "./rules/method.ts";
+export { musicSameBed, musicSameSeed } from "./rules/series.ts";
+export { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./rules/story.ts";
 export { method, type MethodConfig, type MethodRuleId, type MethodRuleSetting, type MethodSeverity } from "./base.ts";
 
 /** The notes of one paragraph. */

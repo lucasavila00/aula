@@ -2,8 +2,11 @@
 // `undefined` are reported (the loose `== null` / `!= null` match both), a nullish type
 // must carry both spellings (a union with exactly one of them, and an optional declaration
 // whose type carries neither, are reported; an optional method signature always is), and
-// coalescing to `null` or `undefined` is reported, because it changes nothing. The
-// visitors get plain fake nodes in the shapes oxlint hands them.
+// coalescing to `null` or `undefined` is reported, because it changes nothing. And
+// `no-re-export` (#1468): re-exports are allowed only in a package's public entries (the
+// files its `package.json` `exports` name, plus `manim.ts`), derived here from fake
+// manifests passed as the rule's option. The visitors get plain fake nodes in the shapes
+// oxlint hands them.
 //
 // The `aula/no-inline-iife` rule: a call whose callee is an inline arrow or function expression
 // is reported, except inside a JSX expression container.
@@ -29,6 +32,17 @@ interface FakeNode {
   types?: readonly FakeNode[] | null | undefined;
   typeAnnotation?: FakeNode | null | undefined;
   elementType?: FakeNode | null | undefined;
+  source?: FakeNode | null | undefined;
+  specifiers?: readonly FakeNode[] | null | undefined;
+  declaration?: FakeNode | null | undefined;
+  declarations?: readonly FakeNode[] | null | undefined;
+  id?: FakeNode | null | undefined;
+  init?: FakeNode | null | undefined;
+  local?: FakeNode | null | undefined;
+  object?: FakeNode | null | undefined;
+  property?: FakeNode | null | undefined;
+  computed?: boolean | null | undefined;
+  body?: FakeNode | readonly FakeNode[] | null | undefined;
   parent?: FakeNode | null | undefined;
   callee?:
     | {
@@ -40,14 +54,8 @@ interface FakeNode {
     | null
     | undefined;
   arguments?: readonly FakeNode[] | null | undefined;
-  body?: FakeNode | readonly FakeNode[] | null | undefined;
-  declaration?: FakeNode | null | undefined;
   expression?: FakeNode | null | undefined;
   extends?: readonly FakeNode[] | null | undefined;
-  id?: FakeNode | null | undefined;
-  local?: FakeNode | null | undefined;
-  source?: FakeNode | null | undefined;
-  specifiers?: readonly FakeNode[] | null | undefined;
   typeArguments?: FakeNode | null | undefined;
   typeName?: FakeNode | null | undefined;
   typeParameters?: FakeNode | null | undefined;
@@ -221,6 +229,155 @@ test("every optional declaration form is checked: identifier, class field, tuple
   visitors.Identifier({ type: "Identifier", value: undefined, name: "x", optional: true });
   visitors.Identifier({ type: "Identifier", value: undefined, name: "x" });
   expect(messages).toEqual([]);
+});
+
+interface ReExportVisitors {
+  ImportDeclaration?: ((node: FakeNode) => void) | null | undefined;
+  ExportAllDeclaration?: ((node: FakeNode) => void) | null | undefined;
+  ExportNamedDeclaration?: ((node: FakeNode) => void) | null | undefined;
+  Program?: ((node: FakeNode) => void) | null | undefined;
+}
+
+const exportFrom = (from: string): FakeNode => ({
+  type: "ExportNamedDeclaration",
+  value: undefined,
+  source: literal(from),
+});
+const importOf = (...locals: readonly string[]): FakeNode => ({
+  type: "ImportDeclaration",
+  value: undefined,
+  specifiers: locals.map((name) => ({ type: "ImportSpecifier", value: undefined, local: id(name) })),
+});
+const exportConst = (name: string, init: FakeNode): FakeNode => ({
+  type: "ExportNamedDeclaration",
+  value: undefined,
+  declaration: {
+    type: "VariableDeclaration",
+    value: undefined,
+    declarations: [{ type: "VariableDeclarator", value: undefined, id: id(name), init }],
+  },
+});
+const member = (object: string, property: string): FakeNode => ({
+  type: "MemberExpression",
+  value: undefined,
+  computed: false,
+  object: id(object),
+  property: id(property),
+});
+
+/** The visitors of `no-re-export` for `filename`, with fake package manifests, and the
+ * messages they report into. */
+function reExport(filename: string, manifests: Readonly<Record<string, unknown>>) {
+  const messages: string[] = [];
+  const visitors: ReExportVisitors = plugin.rules["no-re-export"].create({
+    cwd: "/repo",
+    filename,
+    options: [{ manifests }],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  return { messages, visitors };
+}
+
+const MANIFESTS: Readonly<Record<string, unknown>> = {
+  "packages/aula-core": {
+    exports: {
+      ".": "./src/index.ts",
+      "./run": { types: "./src/run.ts", import: "./src/run.ts" },
+      "./text": ["./src/text.ts"],
+    },
+  },
+  "packages/example-kit": { exports: { ".": "./index.ts" } },
+  projects: {},
+  examples: { exports: { ".": "./index.ts" } },
+  "examples/kit-logo/logo-kit": { exports: { ".": "./card.ts" } },
+};
+
+test("re-exports in the files a package's exports name are not reported, whatever the exports shape", () => {
+  for (const file of [
+    "/repo/packages/aula-core/src/index.ts",
+    "/repo/packages/aula-core/src/run.ts",
+    "/repo/packages/aula-core/src/text.ts",
+    "/repo/packages/example-kit/index.ts",
+  ]) {
+    const { messages, visitors } = reExport(file, MANIFESTS);
+    visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
+    visitors.ExportAllDeclaration?.({ type: "ExportAllDeclaration", value: undefined });
+    expect(messages).toEqual([]);
+  }
+});
+
+test("manim.ts, the module of the m namespace, is always a public entry", () => {
+  const { messages, visitors } = reExport("/repo/packages/aula-core/src/manim.ts", MANIFESTS);
+  visitors.ExportNamedDeclaration?.(exportFrom("./engine.ts"));
+  expect(messages).toEqual([]);
+});
+
+test("the nearest package.json wins: a package nested in another is its own package", () => {
+  const entry = reExport("/repo/examples/kit-logo/logo-kit/card.ts", MANIFESTS);
+  entry.visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
+  expect(entry.messages).toEqual([]);
+  const other = reExport("/repo/examples/kit-logo/logo-kit/other.ts", MANIFESTS);
+  other.visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
+  expect(other.messages).toHaveLength(1);
+});
+
+test("a re-export in a file no exports entry names is reported, in every form", () => {
+  const from = reExport("/repo/packages/aula-core/src/probe.ts", MANIFESTS);
+  from.visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
+  expect(from.messages).toHaveLength(1);
+  expect(from.messages[0]).toContain("Do not re-export");
+
+  const all = reExport("/repo/projects/03-video/parts.ts", MANIFESTS);
+  all.visitors.ExportAllDeclaration?.({ type: "ExportAllDeclaration", value: undefined });
+  expect(all.messages).toHaveLength(1);
+
+  // Re-exporting an imported binding, by name.
+  const binding = reExport("/repo/packages/aula-core/src/probe.ts", MANIFESTS);
+  binding.visitors.ImportDeclaration?.(importOf("x"));
+  binding.visitors.ExportNamedDeclaration?.({
+    type: "ExportNamedDeclaration",
+    value: undefined,
+    specifiers: [{ type: "ExportSpecifier", value: undefined, local: id("x") }],
+  });
+  expect(binding.messages).toHaveLength(1);
+  // A locally defined name is not a re-export.
+  binding.visitors.ExportNamedDeclaration?.({
+    type: "ExportNamedDeclaration",
+    value: undefined,
+    specifiers: [{ type: "ExportSpecifier", value: undefined, local: id("mine") }],
+  });
+  expect(binding.messages).toHaveLength(1);
+});
+
+test("export const forwarding an imported binding or member is reported; other values are not", () => {
+  const { messages, visitors } = reExport("/repo/projects/03-video/parts.ts", MANIFESTS);
+  visitors.ImportDeclaration?.(importOf("kit"));
+  visitors.ExportNamedDeclaration?.(exportConst("PIC", member("kit", "ASSET")));
+  visitors.ExportNamedDeclaration?.(exportConst("ALIAS", id("kit")));
+  expect(messages).toHaveLength(2);
+  visitors.ExportNamedDeclaration?.(exportConst("OTHER", member("mine", "ASSET")));
+  visitors.ExportNamedDeclaration?.(exportConst("MADE", { type: "CallExpression", value: undefined }));
+  visitors.ExportNamedDeclaration?.(exportConst("PLAIN", literal("#fff")));
+  expect(messages).toHaveLength(2);
+});
+
+test("a file that only forwards imports is reported as a barrel, and its re-export too", () => {
+  const { messages, visitors } = reExport("/repo/packages/aula-core/src/probe.ts", MANIFESTS);
+  const statement = exportFrom("./x.ts");
+  visitors.Program?.({ type: "Program", value: undefined, body: [importOf("x"), statement] });
+  visitors.ExportNamedDeclaration?.(statement);
+  expect(messages).toHaveLength(2);
+  expect(messages[0]).toContain("barrel");
+
+  const withCode = reExport("/repo/packages/aula-core/src/probe.ts", MANIFESTS);
+  withCode.visitors.Program?.({
+    type: "Program",
+    value: undefined,
+    body: [importOf("x"), statement, { type: "FunctionDeclaration", value: undefined }],
+  });
+  expect(withCode.messages).toEqual([]);
 });
 
 const logical = (operator: string, left: FakeNode, right: FakeNode): FakeNode => ({

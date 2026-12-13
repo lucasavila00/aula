@@ -6,7 +6,8 @@ import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
+import { expect } from "@playwright/test";
 import type * as cue from "../../aula-narration/src/cue-task.ts";
 import { CUE_TASK } from "../../aula-narration/src/node.ts";
 import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";

@@ -63,7 +63,8 @@ import {
   wrongArgument,
 } from "@beff/aula-video";
 
-import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import type { HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { nodeTree } from "./bundler.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
@@ -100,10 +101,6 @@ export interface SiteFilesOptions {
 /** The folder of the built page. */
 const PAGE = new URL("web/site/", PACKAGE);
 const PAGE_FOLDER = fileURLToPath(PAGE);
-
-/** The content type of the file at `file` (a path of a site), from @beff/aula-video: the one
- * extension table of the site and the web app. */
-export { contentType } from "@beff/aula-video";
 
 /** What the command writes in the output folder, and what older versions wrote there (`tree`,
  * `tree.json`, `music/`, the weight files `aula-voice-<hash>.avw` and the site bundle at its

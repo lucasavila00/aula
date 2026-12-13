@@ -2,7 +2,6 @@
 // letter M), with its animations `create` and `expand`. The letters are Manim's own SVG paths.
 import {
   type Animation,
-  type Point,
   DOWN,
   LEFT,
   ORIGIN,
@@ -20,6 +19,7 @@ import {
   sub,
   wrong,
 } from "./engine.ts";
+import type { Point } from "./generated/interfaces/aula-engine-types.js";
 import { AnimationGroup, FadeIn, Succession, UpdateFromAlphaFunc } from "./animations.ts";
 import { svgPathPoints } from "./curves.ts";
 import { engine } from "./load.ts";

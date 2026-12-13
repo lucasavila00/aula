@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
+import { expect } from "@playwright/test";
 import { press } from "../controls.ts";
 import { speaks, voices } from "../../aula-core/src/voices.ts";
 

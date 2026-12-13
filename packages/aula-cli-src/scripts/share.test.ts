@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "../src/capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { packageFile, sharedFiles } from "../src/package.ts";
 import { shareCopies } from "./share.ts";
 

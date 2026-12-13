@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { kit, type BalanceSheet, type StreamComponent } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
@@ -41,7 +41,7 @@ export default AulaChapter({
   camera: "breathe",
   timeline: () => {
     const schematic = kit.note("schematic units");
-    let sheet: kit.BalanceSheet;
+    let sheet: BalanceSheet;
     let order: [string, m.Color][];
     let targets: m.Mobject[];
     let rungs: m.Mobject[];
@@ -49,7 +49,7 @@ export default AulaChapter({
     let tag: m.Mobject;
     let businessLabel: m.Mobject;
     let assets: m.Mobject;
-    let running: kit.StreamComponent;
+    let running: StreamComponent;
     let link: m.Mobject;
     let banks: m.Mobject[];
     let ubs: m.Mobject;
@@ -69,8 +69,8 @@ export default AulaChapter({
     let merged: m.Mobject;
     let pub: m.Mobject;
     let publicLabel: m.Mobject;
-    let publicFlow: kit.StreamComponent;
-    let service: kit.StreamComponent;
+    let publicFlow: StreamComponent;
+    let service: StreamComponent;
     let cust: m.Mobject;
     let spots: m.Mobject[];
     let rects: m.Mobject[];

@@ -15,8 +15,6 @@ import type { Timing } from "./aula-voice.ts";
 import type { TextCue } from "./narrator.ts";
 import type { Speech } from "./tokens.ts";
 
-export type { ScriptCue };
-
 /** The narration of a chapter and its audio samples. */
 export interface NarratedChapter {
   samples: Float32Array<ArrayBuffer>;

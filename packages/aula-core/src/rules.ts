@@ -29,8 +29,6 @@ import type {
 } from "./generated/interfaces/aula-engine-types.js";
 import { runUserCode } from "./user-code.ts";
 
-export type { ArrowFact, Rect, PictureFact, RegionFact, TextFact, TimedMove, TimedParagraph };
-
 /** The notes of a paragraph: plain data that a kit gives and `aula timeline` prints, in order. */
 export type Notes = Readonly<Record<string, string | readonly string[]>>;
 

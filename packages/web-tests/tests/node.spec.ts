@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
-import { chaptersTab, expect, test, videosTab } from "../test.ts";
+import { chaptersTab, test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";

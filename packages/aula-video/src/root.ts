@@ -19,7 +19,8 @@ import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula-core";
 import type { FsCapability } from "@beff/aula-narration/node";
 
-import { error, Problems } from "./diagnostics.ts";
+import { Problems } from "./diagnostics.ts";
+import { error } from "@beff/aula-core/run";
 import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
 

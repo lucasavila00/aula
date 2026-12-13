@@ -55,8 +55,6 @@ import {
 } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
-export type { CuePhonemes } from "./run-storage.ts";
-
 /** Diy bag for per-run storage. Top-level alias for the diy analyzer. */
 type RunStorageCaps = Capabilities<RunStorageCapability>;
 

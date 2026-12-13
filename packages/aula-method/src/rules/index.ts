@@ -25,35 +25,6 @@ import { methodMissingSource, methodNoMechanism } from "./method.ts";
 import { musicSameBed, musicSameSeed } from "./series.ts";
 import { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./story.ts";
 
-export {
-  captionOverlap,
-  embedNoSentence,
-  fastChapter,
-  heldPictureSays,
-  heldPictureSpeech,
-  layoutArrow,
-  layoutBrief,
-  layoutContrast,
-  layoutFrame,
-  layoutGlyph,
-  layoutOverlap,
-  layoutShape,
-  layoutTiny,
-  longParagraph,
-  methodMissingSource,
-  methodNoMechanism,
-  musicSameBed,
-  musicSameSeed,
-  narrationWaits,
-  noMetaphor,
-  noticeOverlap,
-  paragraphNoMove,
-  pictureTooLarge,
-  sharedObjectPlay,
-  slowMove,
-  sparsePictures,
-};
-
 /** Every rule of the method, in the order of its findings in a play, a paragraph and a move. */
 export const rules: RuleSet = [
   sharedObjectPlay,

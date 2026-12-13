@@ -31,7 +31,8 @@ import {
 import type * as cue from "@beff/aula-narration/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-video/pool";
 
-import type { CueTimesCapability, FsCapability, LogCapability } from "./capabilities.ts";
+import type { CueTimesCapability, LogCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { nodeTask } from "./pool-node.ts";
 
 /** Waits `ms` milliseconds: the backoff between tries of a download. */

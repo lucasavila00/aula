@@ -7,15 +7,21 @@
 
 import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type ResolvedVideo } from "@beff/aula-core";
 import { type Either, settled } from "@beff/aula-core/errors";
-import { chapterNames, type Host } from "@beff/aula-core/run";
+import { chapterNames, type Host, error, isError } from "@beff/aula-core/run";
 import {
   check as textProblems,
   narrationScript,
   setNarrationLanguage,
   unclearWords,
   unclearWordsFrom,
+  type ChapterText,
+  type Location,
+  type Narration,
+  type ScriptCue,
+  type UnclearWord,
+  type Diagnostic,
 } from "@beff/aula-core/text";
-import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
+
 import type { Capabilities } from "@beff/diy";
 import {
   inScriptOrder,
@@ -27,8 +33,9 @@ import {
   timeChapter,
 } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
-import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";
-import { type ScriptUnclear } from "./notes.ts";
+import { Problems } from "./diagnostics.ts";
+
+import type { ScriptUnclear } from "./notes.ts";
 
 /** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
  * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with

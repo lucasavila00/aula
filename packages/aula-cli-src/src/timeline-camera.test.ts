@@ -7,7 +7,8 @@ import { Capabilities } from "@beff/diy";
 import { predictAulaVoice, speakAulaVoice, speechNarrator, oneNarrator } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
-import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeParts, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "./commands.ts";

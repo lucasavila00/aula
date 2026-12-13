@@ -29,7 +29,8 @@ import type { Plugin, UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./src/narrator/early.ts";
-import { PAGE_STYLE, SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
+import { SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
+import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 

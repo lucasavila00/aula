@@ -4,8 +4,6 @@
 import {
   type Animation,
   type AnimationOptions,
-  type Color,
-  type Point,
   type RateFunc,
   FRAME_HEIGHT,
   FRAME_WIDTH,
@@ -20,6 +18,7 @@ import {
   wrong,
   YELLOW,
 } from "./engine.ts";
+import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./animations.ts";
 import { BLUE_E, GREEN, RED } from "./colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, colorToRgba, interpolateColor, rgbToColor } from "./colors.ts";

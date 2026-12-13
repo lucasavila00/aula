@@ -23,7 +23,6 @@ import type {
   CueTimesCapability,
   EnvCapability,
   FreeMemoryCapability,
-  FsCapability,
   HostedFilesCapability,
   LogCapability,
   MusicCapability,
@@ -36,6 +35,7 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import type { Args } from "./args.ts";
 
 // Node's compile cache (its code cache, and the code of the TypeScript files without their
@@ -100,7 +100,8 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
   spawn,
 });
 
-const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
+const { diagnosticsOf } = await import("@beff/aula-video");
+const { printDiagnostics } = await import("./problems.ts");
 const { host, loadIndex } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
 const { checkOptions, folderArgs, noticeOption, refuseNotRoot, run, siteOptions, voiceOption, webOptions } =

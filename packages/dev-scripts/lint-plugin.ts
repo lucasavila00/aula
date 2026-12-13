@@ -50,6 +50,16 @@
 // carry `null | undefined`, so write it as an optional function-valued property
 // (`foo?: ((args) => Ret) | null | undefined`).
 //
+// `aula/no-re-export` (#1468, ported from q's `no-re-export`): a module that re-exports what
+// another module defines hides where a name comes from, and gives one name two import paths.
+// Only a package's public entry may re-export: the files named by the `exports` of its
+// `package.json`, and `packages/aula-core/src/manim.ts`, the module of the `m` namespace
+// (`@beff/aula`'s `m`). The rule derives the entries from each `package.json` at lint time
+// (a test may pass fake manifests as the `manifests` option instead); no list is hand-kept.
+// Everywhere else a re-export is reported: `export … from`, `export * from`, re-exporting an
+// imported binding, `export const x = <imported (member)>`, and a file that only forwards
+// imports (a barrel). Import the name from the module that defines it instead.
+//
 // `aula/no-nullish-coalesce-noop` (#1471, ported from q's `no-nullish-coalesce-noop`):
 // `x ?? null` and `x ?? undefined` change nothing, because `null` and `undefined` are the
 // same absent value (#1466): keep `x`. A fallback that carries a real value is not this rule.
@@ -57,6 +67,8 @@
 // `aula/no-inline-iife`: an inline IIFE (`(() => ...)()`, `(function () {...})()`) hides the
 // helper it calls at its use site: declare a named helper function and call it there instead.
 // An IIFE inside a JSX expression container is not reported.
+
+import { existsSync, readFileSync } from "node:fs";
 
 interface Node {
   type: string;
@@ -92,10 +104,11 @@ interface Node {
   attributes?: readonly Node[] | null | undefined;
   qualifier?: Node | null | undefined;
   declaration?: Node | null | undefined;
-  expression?: Node | null | undefined;
-  extends?: readonly Node[] | null | undefined;
+  declarations?: readonly Node[] | null | undefined;
   id?: Node | null | undefined;
   local?: Node | null | undefined;
+  expression?: Node | null | undefined;
+  extends?: readonly Node[] | null | undefined;
   parent?: Node | null | undefined;
   source?: Node | null | undefined;
   specifiers?: readonly Node[] | null | undefined;
@@ -221,6 +234,65 @@ function unionTypesOf(typeAnnotation: Node | null | undefined): readonly Node[] 
 /** True when `types` has a member of the TS node type `kind`. */
 function hasType(types: readonly Node[], kind: string): boolean {
   return types.some((member) => typeNodeOf(member)?.type === kind);
+}
+
+const RE_EXPORT = "Do not re-export from another module. Import directly from the source file instead.";
+const BARREL =
+  "Do not create barrel files. Import from the source module directly instead of forwarding through an index file.";
+
+/** The module of the `m` namespace (`@beff/aula`'s `m`), always a public entry (#1468). */
+const MANIM_ENTRY = "packages/aula-core/src/manim.ts";
+
+/** Every string target of an `exports` field: a plain target, an array of targets, a subpath
+ * map and conditional targets (`{ ".": { "types": …, "import": … } }`) all flatten to their
+ * strings. */
+function exportTargets(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap((target) => exportTargets(target));
+  if (typeof value === "object" && value != null)
+    return Object.values(value).flatMap((target) => exportTargets(target));
+  return [];
+}
+
+const manifestCache = new Map<string, unknown>();
+
+/** The fake manifests of a test (the `manifests` option, by package folder), or `undefined`
+ * for a lint run, which reads the `package.json` files. */
+function fakeManifests(context: Context): object | null | undefined {
+  const [first] = context.options;
+  if (typeof first !== "object" || first == null) return undefined;
+  const manifests: unknown = Reflect.get(first, "manifests");
+  return typeof manifests === "object" && manifests != null ? manifests : undefined;
+}
+
+/** The `package.json` of `folder` (paths from the workspace root, `""` for the root), or
+ * `undefined` when the folder has none. In a test the manifests come from the option. */
+function manifestAt(cwd: string, folder: string, fake: object | null | undefined): unknown {
+  if (fake != null) return Reflect.get(fake, folder);
+  const key = folder === "" ? cwd : `${cwd}/${folder}`;
+  if (manifestCache.has(key)) return manifestCache.get(key);
+  const path = `${key}/package.json`;
+  const manifest: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
+  manifestCache.set(key, manifest);
+  return manifest;
+}
+
+/** True when `relative` (from the workspace root) is a public entry: `manim.ts`, or a file the
+ * `exports` of the nearest enclosing `package.json` names. The nearest manifest wins, so a
+ * package nested in another (a kit in `examples/`) is its own package. */
+function isEntryFile(relative: string, context: Context, fake: object | null | undefined): boolean {
+  if (relative === MANIM_ENTRY) return true;
+  const parts = relative.split("/").slice(0, -1);
+  for (let length = parts.length; length >= 0; length -= 1) {
+    const folder = parts.slice(0, length).join("/");
+    const manifest = manifestAt(context.cwd, folder, fake);
+    if (manifest == null) continue;
+    const exported: unknown =
+      typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "exports") : undefined;
+    const inside = folder === "" ? relative : relative.slice(folder.length + 1);
+    return exportTargets(exported).some((target) => (target.startsWith("./") ? target.slice(2) : target) === inside);
+  }
+  return false;
 }
 
 const FORWARDER =
@@ -565,6 +637,95 @@ const plugin = {
             const hasUndefined = hasType(types, "TSUndefinedKeyword");
             if (hasNull === hasUndefined) return;
             context.report({ node, message: INCOMPLETE_UNION });
+          },
+        };
+      },
+    },
+    "no-re-export": {
+      create: (context: Context) => {
+        const file = context.filename.startsWith(`${context.cwd}/`)
+          ? context.filename.slice(context.cwd.length + 1)
+          : context.filename;
+        if (isEntryFile(file, context, fakeManifests(context))) return {};
+        const importedBindings = new Set<string>();
+        let hasExport = false;
+        const forwarded = (expression: Node | null | undefined): boolean => {
+          if (expression == null) return false;
+          if (expression.type === "Identifier") return importedBindings.has(expression.name ?? "");
+          if (expression.type === "MemberExpression" && !expression.computed) {
+            return (
+              expression.object?.type === "Identifier" &&
+              importedBindings.has(expression.object.name ?? "") &&
+              expression.property?.type === "Identifier"
+            );
+          }
+          return false;
+        };
+        const isBarrelProgram = (program: Node): boolean => {
+          const body = program.body == null || "type" in program.body ? [] : program.body;
+          for (const statement of body) {
+            switch (statement.type) {
+              case "ImportDeclaration": {
+                for (const specifier of statement.specifiers ?? []) {
+                  if (specifier.local?.name != null) importedBindings.add(specifier.local.name);
+                }
+                break;
+              }
+              case "ExportNamedDeclaration": {
+                hasExport = true;
+                if (statement.declaration != null) return false;
+                if (statement.source != null) continue;
+                for (const specifier of statement.specifiers ?? []) {
+                  if (specifier.local?.name == null || !importedBindings.has(specifier.local.name)) return false;
+                }
+                break;
+              }
+              case "ExportAllDeclaration": {
+                hasExport = true;
+                break;
+              }
+              case "EmptyStatement": {
+                break;
+              }
+              default: {
+                return false;
+              }
+            }
+          }
+          return hasExport;
+        };
+        return {
+          // Tracked here as well as in the program walk: the visitors do not promise the
+          // program runs before its statements.
+          ImportDeclaration: (node: Node) => {
+            for (const specifier of node.specifiers ?? []) {
+              if (specifier.local?.name != null) importedBindings.add(specifier.local.name);
+            }
+          },
+          ExportAllDeclaration: (node: Node) => {
+            context.report({ node, message: RE_EXPORT });
+          },
+          ExportNamedDeclaration: (node: Node) => {
+            if (node.source != null) {
+              context.report({ node, message: RE_EXPORT });
+            }
+            if (node.source == null && node.declaration == null) {
+              for (const specifier of node.specifiers ?? []) {
+                if (specifier.local?.name != null && importedBindings.has(specifier.local.name)) {
+                  context.report({ node: specifier, message: RE_EXPORT });
+                }
+              }
+            }
+            if (node.declaration?.type === "VariableDeclaration") {
+              for (const declaration of node.declaration.declarations ?? []) {
+                if (declaration.id?.type === "Identifier" && declaration.init != null && forwarded(declaration.init)) {
+                  context.report({ node: declaration, message: RE_EXPORT });
+                }
+              }
+            }
+          },
+          Program: (node: Node) => {
+            if (isBarrelProgram(node)) context.report({ node, message: BARREL });
           },
         };
       },

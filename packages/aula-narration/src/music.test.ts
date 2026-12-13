@@ -16,7 +16,8 @@ import {
   pickBed,
   stemSamples,
 } from "./music.ts";
-import { type ScriptCue, timeChapter } from "./script.ts";
+import { timeChapter } from "./script.ts";
+import type { ScriptCue } from "@beff/aula-core/text";
 
 beforeAll(async () => {
   await loadEngine();

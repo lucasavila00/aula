@@ -5,28 +5,11 @@ import { m } from "@beff/aula";
 
 import * as palette from "./palette.ts";
 
-/** Text: say words and notes. */
-export const TEXT = palette.ASSET;
-/** Code that runs: move functions and callbacks. */
-export const CODE = palette.EQUITY;
-/** The engine. */
-export const ENGINE = palette.VIOLET;
-/** Narration audio. */
-export const AUDIO = palette.CASH;
-/** A process or a host: Node, the server, the browser. */
-export const HOST = palette.LIAB;
-/** An error. */
-export const ERROR = palette.LOSS;
-/** Structure. */
-export const GREY = palette.DIM;
-export const FAINT = palette.FAINT;
-export const INK = palette.INK;
-
 /** The label size of the video. */
 const LABEL = 22;
 
 /** A label in the house font. */
-export const label = (text: string, color: m.Color = INK, size = LABEL): m.Mobject =>
+export const label = (text: string, color: m.Color = palette.INK, size = LABEL): m.Mobject =>
   m.Text(text, { fontSize: size, color });
 
 /** A rounded box with a faint fill of its colour, and its name above it (none when `name` is ""). */
@@ -51,15 +34,15 @@ export function box(
 
 /** The violet engine box. */
 export const engineBox = (width = 2.6, height = 2.2): ReturnType<typeof box> =>
-  box("engine", ENGINE, { width, height, fill: 0.16 });
+  box("engine", palette.VIOLET, { width, height, fill: 0.16 });
 
 /** A small grey file-and-line tag, such as `chapter.ts:12`. */
 export function tag(text: string, size = 16): m.Mobject {
-  const words = label(text, INK, size);
+  const words = label(text, palette.INK, size);
   const frame = m
     .RoundedRectangle({ width: words.width + 0.24, height: words.height + 0.16, cornerRadius: 0.06 })
-    .setStroke(GREY, { width: 1.5 })
-    .setFill(FAINT, { opacity: 1 })
+    .setStroke(palette.DIM, { width: 1.5 })
+    .setFill(palette.FAINT, { opacity: 1 })
     .moveTo(words.getCenter());
   return m.VGroup(frame, words);
 }
@@ -109,15 +92,15 @@ export function timelineColumn(
     if (kind === "paragraph") {
       const bar = m
         .Rectangle({ width, height: 0.07 })
-        .setStroke(GREY, { width: 0 })
-        .setFill(GREY, { opacity: 1 })
+        .setStroke(palette.DIM, { width: 0 })
+        .setFill(palette.DIM, { opacity: 1 })
         .moveTo([x, y - 0.06]);
       tiles.push({ kind, body: bar });
       y -= 0.24;
       continue;
     }
     const h = 0.42;
-    const color = kind === "say" ? TEXT : CODE;
+    const color = kind === "say" ? palette.ASSET : palette.EQUITY;
     const body = m
       .RoundedRectangle({ width, height: h, cornerRadius: 0.06 })
       .setStroke(color, { width: 2.5 })
@@ -128,15 +111,15 @@ export function timelineColumn(
       const lines = [0.62, 0.42].map((f, i) =>
         m
           .Line([x - width / 2 + 0.18, y - 0.14 - i * 0.14], [x - width / 2 + 0.18 + f * width, y - 0.14 - i * 0.14])
-          .setStroke(TEXT, { width: 3 }),
+          .setStroke(palette.ASSET, { width: 3 }),
       );
       tile.words = m.VGroup(...lines);
     } else {
       const sx = x + width / 2 + 0.2;
       tile.socket = m
         .RoundedRectangle({ width: 0.32, height: 0.3, cornerRadius: 0.04 })
-        .setStroke(CODE, { width: 2 })
-        .setFill(CODE, { opacity: 0 })
+        .setStroke(palette.EQUITY, { width: 2 })
+        .setFill(palette.EQUITY, { opacity: 0 })
         .moveTo([sx, y - h / 2]);
       if (opts.moves?.[shows] ?? true) tile.plug = plug().moveTo([sx + 0.06, y - h / 2]);
       shows += 1;
@@ -151,32 +134,32 @@ export function timelineColumn(
 function plug(): m.Mobject {
   const head = m
     .RoundedRectangle({ width: 0.3, height: 0.26, cornerRadius: 0.04 })
-    .setStroke(CODE, { width: 0 })
-    .setFill(CODE, { opacity: 1 });
+    .setStroke(palette.EQUITY, { width: 0 })
+    .setFill(palette.EQUITY, { opacity: 1 });
   const prong = m
     .Rectangle({ width: 0.14, height: 0.08 })
-    .setStroke(CODE, { width: 0 })
-    .setFill(CODE, { opacity: 1 })
+    .setStroke(palette.EQUITY, { width: 0 })
+    .setFill(palette.EQUITY, { opacity: 1 })
     .nextTo(head, m.LEFT, { buff: 0 });
   return m.VGroup(head, prong);
 }
 
 /** A horizontal time line from `x0` to `x1` at height `y`. */
 export const timeLine = (x0: number, x1: number, y: number): m.Mobject =>
-  m.Line([x0, y], [x1, y]).setStroke(GREY, { width: 2 });
+  m.Line([x0, y], [x1, y]).setStroke(palette.DIM, { width: 2 });
 
 /** A green audio segment on a time line, from `x0` to `x1` at height `y`. */
 export const segment = (x0: number, x1: number, y: number, height = 0.3): m.Mobject =>
   m
     .Rectangle({ width: x1 - x0, height })
-    .setStroke(AUDIO, { width: 2 })
-    .setFill(AUDIO, { opacity: 0.35 })
+    .setStroke(palette.CASH, { width: 2 })
+    .setFill(palette.CASH, { opacity: 0.35 })
     .moveTo([(x0 + x1) / 2, y + height / 2]);
 
 /** A white word tick at `x` on a time line at height `y`. */
 export const tick = (x: number, y: number, height = 0.22): m.Mobject =>
-  m.Line([x, y - 0.06], [x, y + height]).setStroke(INK, { width: 2.5 });
+  m.Line([x, y - 0.06], [x, y + height]).setStroke(palette.INK, { width: 2.5 });
 
 /** An arrow in a colour. */
-export const arrow = (from: m.Point, to: m.Point, color: m.Color = GREY): m.Mobject =>
+export const arrow = (from: m.Point, to: m.Point, color: m.Color = palette.DIM): m.Mobject =>
   m.Arrow(from, to, { buff: 0.08 }).setColor(color);

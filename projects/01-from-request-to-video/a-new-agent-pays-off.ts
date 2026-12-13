@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { AUDIO, CODE, FAINT, GREY, INK } = kit.aula;
+const { CASH: AUDIO, EQUITY: CODE, FAINT, DIM: GREY, INK } = kit;
 
 /** A dashed context box centred at `center`. */
 function contextBox(center: m.Point, w = 2.7, h = 2.6): m.Mobject {

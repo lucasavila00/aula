@@ -23,7 +23,7 @@ import { plainFrames } from "../aula-app/src/crash.ts";
 import { checkProject } from "../aula-video/src/check.ts";
 import { wordNotes } from "../aula-video/src/notes.ts";
 import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
-import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
+import type { FsCapability } from "../aula-video/src/node.ts";
 import { host, loadVideo } from "../aula-cli-src/src/video.ts";
 import { recommendedVoice } from "@beff/aula-core";
 

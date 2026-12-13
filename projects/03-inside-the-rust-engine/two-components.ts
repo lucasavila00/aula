@@ -1,8 +1,9 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
+import { kit } from "example-kit";
 
-import { BG, ENGINE, GREY, INK, RED, RENDER, arrow, code, frameBox, label } from "./parts.ts";
+import { arrow, code, frameBox, label } from "./parts.ts";
 
 const ENGINE_WIT = "crates/aula-wasm/wit/engine.wit";
 const RENDER_WIT = "crates/aula-render/wit/render.wit";
@@ -28,10 +29,10 @@ const RENDER_WORLD = ["world aula-render {", "  export render;", "}"].join("\n")
 function witTag(center: m.Point, vertical: boolean): m.Mobject {
   const plate = m
     .Rectangle({ width: vertical ? 0.36 : 0.9, height: vertical ? 0.9 : 0.36 })
-    .setStroke(INK, { width: 2 })
-    .setFill(GREY, { opacity: 1 })
+    .setStroke(kit.INK, { width: 2 })
+    .setFill(kit.DIM, { opacity: 1 })
     .moveTo(center);
-  const word = label("WIT", BG, 16);
+  const word = label("WIT", kit.BG, 16);
   if (vertical) word.rotate(m.PI / 2);
   return m.VGroup(plate, word.moveTo(center));
 }
@@ -46,17 +47,17 @@ export default AulaChapter({
     "two sealed boxes, the violet engine and the blue renderer, each with a WIT tag on its edge as the only door; calls go in and out only through that door.",
   camera: "push-in",
   timeline: () => {
-    const engine = frameBox(3.4, 2.6, ENGINE, 0.16).moveTo([-1.2, -0.15]);
-    const engineName = label("engine", ENGINE).nextTo(engine, m.UP, { buff: 0.12 });
-    const renderer = frameBox(3.0, 2.6, RENDER, 0.16).moveTo([4.0, -0.15]);
-    const rendererName = label("renderer", RENDER).nextTo(renderer, m.UP, { buff: 0.12 });
+    const engine = frameBox(3.4, 2.6, kit.VIOLET, 0.16).moveTo([-1.2, -0.15]);
+    const engineName = label("engine", kit.VIOLET).nextTo(engine, m.UP, { buff: 0.12 });
+    const renderer = frameBox(3.0, 2.6, kit.LIAB, 0.16).moveTo([4.0, -0.15]);
+    const rendererName = label("renderer", kit.LIAB).nextTo(renderer, m.UP, { buff: 0.12 });
     // Fully outside each component so "WIT" does not cross the box edge.
     const engineDoor = witTag([engine.left() - 0.2, -0.15], true);
     const rendererDoor = witTag([4.0, renderer.bottom() - 0.2], false);
-    const host = frameBox(1.7, 1.3, GREY, 0.3).moveTo([-5.6, -0.15]);
-    const hostName = label("host", INK).moveTo(host.getCenter());
-    const callIn = arrow([host.right(), y(0.25)], [engineDoor.left(), y(0.25)], INK);
-    const returnOut = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], GREY);
+    const host = frameBox(1.7, 1.3, kit.DIM, 0.3).moveTo([-5.6, -0.15]);
+    const hostName = label("host", kit.INK).moveTo(host.getCenter());
+    const callIn = arrow([host.right(), y(0.25)], [engineDoor.left(), y(0.25)], kit.INK);
+    const returnOut = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], kit.DIM);
     // The callback: a call that starts in the engine, over the door, down to the host.
     const callback = m.VGroup(
       m
@@ -66,10 +67,10 @@ export default AulaChapter({
           [engineDoor.left() - 0.08, 1.4],
           [host.getCenter()[0], 1.4],
         ])
-        .setStroke(GREY, { width: 4 }),
-      arrow([host.getCenter()[0], 1.4], [host.getCenter()[0], host.top()], GREY),
+        .setStroke(kit.DIM, { width: 4 }),
+      arrow([host.getCenter()[0], 1.4], [host.getCenter()[0], host.top()], kit.DIM),
     );
-    const callbackName = label("callback", GREY, 18).moveTo([-3.6, 1.65]);
+    const callbackName = label("callback", kit.DIM, 18).moveTo([-3.6, 1.65]);
     // The host to the renderer: down from the host, under the engine, and up into the door.
     const under = -3.1;
     const rx = 4.0;
@@ -81,8 +82,8 @@ export default AulaChapter({
           [host.getCenter()[0] + 0.2, under],
           [rx - 0.25, under],
         ])
-        .setStroke(INK, { width: 4 }),
-      arrow([rx - 0.25, under], [rx - 0.25, rendererDoor.bottom()], INK),
+        .setStroke(kit.INK, { width: 4 }),
+      arrow([rx - 0.25, under], [rx - 0.25, rendererDoor.bottom()], kit.INK),
     );
     const fromRenderer = m.VGroup(
       m
@@ -92,29 +93,31 @@ export default AulaChapter({
           [rx + 0.25, under - 0.35],
           [host.getCenter()[0] - 0.2, under - 0.35],
         ])
-        .setStroke(GREY, { width: 4 }),
-      arrow([host.getCenter()[0] - 0.2, under - 0.35], [host.getCenter()[0] - 0.2, host.bottom()], GREY),
+        .setStroke(kit.DIM, { width: 4 }),
+      arrow([host.getCenter()[0] - 0.2, under - 0.35], [host.getCenter()[0] - 0.2, host.bottom()], kit.DIM),
     );
     const enginePanel = code(ENGINE_WORLD, { size: 14 });
     enginePanel.moveTo([1.4, 2.55]);
     // eSpeak NG: a small violet box that the build plugs into the engine box, where it stays.
-    const espeak = m.VGroup(frameBox(1.3, 0.46, ENGINE, 0.35), label("eSpeak NG", INK, 16)).moveTo([-0.15, -1.0]);
+    const espeak = m
+      .VGroup(frameBox(1.3, 0.46, kit.VIOLET, 0.35), label("eSpeak NG", kit.INK, 16))
+      .moveTo([-0.15, -1.0]);
     const renderPanel = code(RENDER_WORLD, { size: 20 });
     renderPanel.moveTo([4.0, 2.4]);
 
     // Paragraph 3: a result, then a panic.
     const value = m
       .Circle({ radius: 0.22 })
-      .setStroke(GREY, { width: 3 })
-      .setFill(GREY, { opacity: 0.8 })
+      .setStroke(kit.DIM, { width: 3 })
+      .setFill(kit.DIM, { opacity: 0.8 })
       .moveTo([-1.2, 0.0]);
     const diag = m
       .VGroup(
         m
           .RoundedRectangle({ width: 1.55, height: 0.44, cornerRadius: 0.06 })
-          .setStroke(RED, { width: 2.5 })
-          .setFill(RED, { opacity: 0.3 }),
-        label("diagnostic", INK, 18),
+          .setStroke(kit.LOSS, { width: 2.5 })
+          .setFill(kit.LOSS, { opacity: 0.3 }),
+        label("diagnostic", kit.INK, 18),
       )
       .moveTo([-1.2, -0.9]);
     // The panic report is a call out: it takes the path of the callback, over the door, down to the host.
@@ -126,10 +129,10 @@ export default AulaChapter({
           [engineDoor.left() - 0.08, 1.4],
           [host.getCenter()[0], 1.4],
         ])
-        .setStroke(RED, { width: 4 }),
-      arrow([host.getCenter()[0], 1.4], [host.getCenter()[0], host.top()], RED),
+        .setStroke(kit.LOSS, { width: 4 }),
+      arrow([host.getCenter()[0], 1.4], [host.getCenter()[0], host.top()], kit.LOSS),
     );
-    const reportName = label("panic", RED, 18).moveTo([-3.6, 1.65]);
+    const reportName = label("panic", kit.LOSS, 18).moveTo([-3.6, 1.65]);
 
     /** A result travels back just under the return arrow, from the engine's door to the host, and stops clear of the host box. */
     const back = (s: m.Scene, x: m.Mobject): void => {
@@ -141,8 +144,8 @@ export default AulaChapter({
     const call = (s: m.Scene): void => {
       const dot = m
         .Dot([host.right() + 0.1, y(0.25)], { radius: 0.09 })
-        .setFill(INK, { opacity: 1 })
-        .setStroke(INK, { width: 0 });
+        .setFill(kit.INK, { opacity: 1 })
+        .setStroke(kit.INK, { width: 0 });
       s.play(m.FadeIn(dot));
       s.play(dot.animate.moveTo([engineDoor.left() - 0.1, y(0.25)]));
       s.play(m.FadeOut(dot));
@@ -225,11 +228,11 @@ export default AulaChapter({
       say`A Rust panic is an engine bug. A hook reports it to the host, and then the instance stops.`,
       show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box and the eSpeak NG box in it go dark``25%`(
         (s) => {
-          s.play(m.FadeOut(diag), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
+          s.play(m.FadeOut(diag), engine.animate.setStroke(kit.LOSS, { width: 3 }).setFill(kit.LOSS, { opacity: 0.3 }));
           s.play(m.Create(report), m.FadeIn(reportName));
           s.wait();
           s.play(
-            engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }),
+            engine.animate.setStroke(kit.DIM, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }),
             espeak.submobjects[0].animate.setOpacity(0.3),
           );
         },

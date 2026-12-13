@@ -4,7 +4,8 @@ import type { Browser, Page, Request, Route } from "@playwright/test";
 
 import { ASSET_CACHE } from "../../aula-app/src/asset-cache.ts";
 import { MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
-import { chaptersTab, expect, test, videosTab } from "../test.ts";
+import { chaptersTab, test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";

@@ -2,7 +2,8 @@
 // Manim-style API, like Vitest's `vi`. Classes, animations, constants, rate functions, vector
 // helpers, the scene of a move (`m.Scene`), and the types (`m.Mobject`,
 // `m.Point`, …).
-export type { Card, Color, Heading, Location, Notice } from "./engine.ts";
+export type { Card, Heading, Notice } from "./engine.ts";
+export type { Color, Location } from "./generated/interfaces/aula-engine-types.js";
 // The chapter card, the docked heading and the theme: the defaults of every project.
 export { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
 export { type ColorPair, type ColorPart, mergeTheme, type Mode, theme, type Theme, type ThemePart } from "./theme.ts";
@@ -38,9 +39,9 @@ export type {
   DashedVMobjectOptions,
   Weight,
   Slant,
-  TextRole,
   TrackerBuilder,
 } from "./engine.ts";
+export type { TextRole } from "./generated/interfaces/aula-engine-engine.js";
 export {
   BLACK,
   BOLD,

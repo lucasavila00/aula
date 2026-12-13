@@ -3,7 +3,7 @@
 // the stage (#992: `.stage > div` put it above the picture).
 import type { Page } from "@playwright/test";
 
-import { expect } from "./test.ts";
+import { expect } from "@playwright/test";
 
 /** Checks that the loading indicator shows inside the stage. */
 export async function indicatorOnStage(page: Page): Promise<void> {

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import { chaptersTab, expect, test, videosTab } from "../test.ts";
+import { chaptersTab, test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
