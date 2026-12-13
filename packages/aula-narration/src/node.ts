@@ -51,6 +51,37 @@ export type FsCapability = Capability<"fs", FsLike>;
 /** The part of `fetch` that the download uses. */
 export type Fetch = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
 
+/** A wait, in milliseconds: the backoff between tries of a download. The entry point gives the
+ * real one; a test gives a fake that records the waits and settles at once. */
+export type Sleep = (ms: number) => Promise<void>;
+
+/** One try of a download, after it ends: a try that failed, with whether another follows, or a
+ * try that succeeded after a failure. A first try that succeeds is not reported: `downloading`
+ * already said the download starts, and the happy path adds no line. */
+export type DownloadTried =
+  | { kind: "failed"; file: string; attempt: number; tries: number; reason: string; retrying: boolean }
+  | { kind: "downloaded"; file: string; attempt: number; tries: number };
+
+/** The number of tries of one download. */
+export const DOWNLOAD_TRIES = 4;
+/** The wait before the second try, in milliseconds. Each later wait is two times longer. */
+export const DOWNLOAD_FIRST_WAIT = 500;
+
+/** Why a download failed in transport: the code of its cause (`ECONNRESET`), or the message of
+ * the cause, or the message of the error. A rejected `fetch` arrives as `fetch failed`, whose
+ * cause alone says what failed; without the cause the reason would name nothing. */
+function transportReason(error: unknown): string {
+  const cause: unknown = error instanceof Error ? error.cause : undefined;
+  if (typeof cause === "string" && cause !== "") return cause;
+  if (typeof cause === "object" && cause !== null) {
+    const code: unknown = Reflect.get(cause, "code");
+    if (typeof code === "string" && code !== "") return code;
+  }
+  if (cause instanceof Error && cause.message !== "") return cause.message;
+  if (error instanceof Error && error.message !== "") return error.message;
+  return String(error);
+}
+
 /** The SHA-256 of `bytes`, in hexadecimal. */
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -77,11 +108,17 @@ async function writeAtomic(
 /** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file
  * with another SHA-256 than `hash` is downloaded again. A download with an HTTP error, another
  * size or another SHA-256 is a Left: a voice file reports it as `voice-download`. `downloading`
- * gets the file name before a download. */
+ * gets the file name before a download.
+ *
+ * A try that fails in transport (a rejected `fetch` or `arrayBuffer()`), with an HTTP 5xx, short
+ * or with another SHA-256 is tried again after a wait that doubles each time (#1428): a reset
+ * connection, or a body cut short, is not the pinned file's fault, and the SHA-256 makes each
+ * try safe. An HTTP status below 500 is not tried again. After the last try, the Left of that
+ * try is the result, with its reason unchanged. `downloadTried` gets each failed try as it
+ * fails, and a try that succeeds after a failure; a first try that succeeds gets nothing. */
 async function download(
   capabilities: Capabilities<FsCapability>,
-  fetch: Fetch,
-  downloading: (file: string) => void,
+  options: AulaVoiceOptions,
   destination: string,
   url: string,
   hash: string,
@@ -92,23 +129,52 @@ async function download(
     const kept = new Uint8Array(capabilities.fs.readFileSync(destination));
     if (sha256(kept) === hash) return { _tag: "Right", right: kept };
   }
-  downloading(path.basename(destination));
-  const response = await fetch(url, { headers: { "User-Agent": "aula" } });
-  const failed = (status: number | null, reason: string): Either<VoiceDownload, Uint8Array> => ({
-    _tag: "Left",
-    left: { url, status, reason },
-  });
-  if (!response.ok) return failed(response.status, `HTTP ${String(response.status)}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  // A compressed body (GitHub Pages sends the weight file with gzip) has the length of the
-  // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
-  const plain = response.headers.get("Content-Encoding") === null;
-  const expected = Number(response.headers.get("Content-Length") ?? 0);
-  if (plain && expected && bytes.byteLength !== expected)
-    return failed(null, "the download is not complete; run again to retry");
-  if (sha256(bytes) !== hash) return failed(null, "the download has the wrong SHA-256");
-  await writeAtomic(capabilities, destination, bytes);
-  return { _tag: "Right", right: bytes };
+  const file = path.basename(destination);
+  options.downloading(file);
+  let failure: VoiceDownload = { url, status: null, reason: "the download failed" };
+  for (let attempt = 1; attempt <= DOWNLOAD_TRIES; attempt++) {
+    if (attempt > 1) await options.sleep(DOWNLOAD_FIRST_WAIT * 2 ** (attempt - 2));
+    let bytes: Uint8Array | null = null;
+    let retrying = true;
+    try {
+      const response = await options.fetch(url, { headers: { "User-Agent": "aula" } });
+      if (!response.ok) {
+        failure = { url, status: response.status, reason: `HTTP ${String(response.status)}` };
+        retrying = response.status >= 500;
+      } else {
+        const body = new Uint8Array(await response.arrayBuffer());
+        // A compressed body (GitHub Pages sends the weight file with gzip) has the length of the
+        // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
+        const plain = response.headers.get("Content-Encoding") === null;
+        const expected = Number(response.headers.get("Content-Length") ?? 0);
+        if (plain && expected && body.byteLength !== expected) {
+          failure = { url, status: null, reason: "the download is not complete; run again to retry" };
+        } else if (sha256(body) !== hash) {
+          failure = { url, status: null, reason: "the download has the wrong SHA-256" };
+        } else {
+          bytes = body;
+        }
+      }
+    } catch (error) {
+      failure = { url, status: null, reason: transportReason(error) };
+    }
+    if (bytes !== null) {
+      await writeAtomic(capabilities, destination, bytes);
+      if (attempt > 1) options.downloadTried({ kind: "downloaded", file, attempt, tries: DOWNLOAD_TRIES });
+      return { _tag: "Right", right: bytes };
+    }
+    const again = retrying && attempt < DOWNLOAD_TRIES;
+    options.downloadTried({
+      kind: "failed",
+      file,
+      attempt,
+      tries: DOWNLOAD_TRIES,
+      reason: failure.reason,
+      retrying: again,
+    });
+    if (!again) return { _tag: "Left", left: failure };
+  }
+  return { _tag: "Left", left: failure };
 }
 
 /** The bytes of `got`, or the error of its failed download. */
@@ -122,10 +188,14 @@ function bytesOf(got: Either<VoiceDownload, Uint8Array>): Uint8Array {
 export interface AulaVoiceOptions {
   /** The download of the pinned files. */
   fetch: Fetch;
+  /** The wait between tries of a download, in milliseconds. */
+  sleep: Sleep;
   /** The asset cache (`assetCache`). */
   cache: string;
   /** Called with the name of a file before its download. */
   downloading: (file: string) => void;
+  /** Called after a try of a download fails, and after a try that succeeds after a failure. */
+  downloadTried: (tried: DownloadTried) => void;
 }
 
 /** The asset cache of aula, from the environment `env` and the home folder `home`: `AULA_CACHE`,
@@ -145,7 +215,7 @@ function hostedFile(
   file: AssetFile,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
   const destination = cachedAsset(options.cache, file);
-  return download(capabilities, options.fetch, options.downloading, destination, assetUrl(host, file), file.sha256);
+  return download(capabilities, options, destination, assetUrl(host, file), file.sha256);
 }
 
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
@@ -182,7 +252,7 @@ function voiceFile(
   file: PinnedFile,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
   const destination = path.join(options.cache, file.path);
-  return download(capabilities, options.fetch, options.downloading, destination, file.url, file.sha256);
+  return download(capabilities, options, destination, file.url, file.sha256);
 }
 
 /** The bytes of each of the pinned files `files` (`projectFiles`), in the asset cache: a missing

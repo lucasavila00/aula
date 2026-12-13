@@ -40,7 +40,13 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
+const options = {
+  fetch: noDownload,
+  sleep: () => Promise.resolve(),
+  cache: ASSETS,
+  downloading: () => undefined,
+  downloadTried: () => undefined,
+};
 
 /** The samples of `samples` that are in `spans`, one after the other. */
 function inside(samples: Float32Array, spans: readonly { start: number; end: number }[]): Float32Array {

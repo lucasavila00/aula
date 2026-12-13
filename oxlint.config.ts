@@ -190,6 +190,7 @@ export default defineConfig({
           "packages/aula-core/src/user-code.ts",
           "packages/aula-core/src/errors.ts",
           "packages/dev-scripts/fetch-assets.ts",
+          "packages/aula-narration/src/node.ts",
           "packages/aula-video/src/pool.ts",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",

@@ -136,7 +136,13 @@ test(
     expect(count).toBeGreaterThan(20);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = aulaVoice(files, { fetch: noDownload, cache: ASSETS, downloading: () => undefined });
+    const here = aulaVoice(files, {
+      fetch: noDownload,
+      sleep: () => Promise.resolve(),
+      cache: ASSETS,
+      downloading: () => undefined,
+      downloadTried: () => undefined,
+    });
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(
