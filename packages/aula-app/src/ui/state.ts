@@ -5,10 +5,9 @@
 
 import { type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
-import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
+import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice, fill, uiStrings } from "@beff/aula-video";
 
 import type { CaptionColors, CaptionSize, KeptCaptions } from "../parsers.ts";
-import { fill, uiStrings } from "@beff/aula-video";
 import {
   type Choice,
   type Choices,

@@ -179,6 +179,7 @@ export default defineConfig({
     ],
     "no-shadow": "error",
     "import/first": "error",
+    "import/no-duplicates": "error",
     "aula/no-swallow": "error",
     "aula/no-strict-nullish-comparison": "error",
     "aula/no-incomplete-nullish-types": "error",

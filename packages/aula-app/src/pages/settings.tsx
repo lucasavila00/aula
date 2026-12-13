@@ -16,7 +16,6 @@ import { createPortal } from "react-dom";
 
 import { NARRATORS, nonCommercial, type Voice, voices as allVoices } from "@beff/aula-core";
 import type { MusicMix } from "@beff/aula-narration";
-import type { Pauses } from "@beff/aula-video";
 
 import { commitUrl, shortCommit } from "../build-tag.ts";
 import { AULA_URL } from "../markup.ts";
@@ -43,7 +42,7 @@ import {
   type UiState,
 } from "../ui/state.ts";
 import { useShell } from "./context.ts";
-import { fill, type UiStrings } from "@beff/aula-video";
+import { type Pauses, fill, type UiStrings } from "@beff/aula-video";
 
 /** A row of the settings menu. */
 type RowId = MenuRowId;
