@@ -180,6 +180,13 @@ export function phonemizePtBr(text: string, lexicon: Lexicon = {}): string {
   return engine.phonemizePtBr(text, lexiconEntries(lexicon));
 }
 
+/** The phonemes of Spanish as Kokoro's `es-419` voice reads it: the video lexicon `lexicon`,
+ * aula's Spanish lexicon rules, then misaki 0.9.4 `EspeakG2P("es-419")` on eSpeak NG, version
+ * left unset. No English tagger. The engine must be loaded (`loadEngine`). */
+export function phonemizeEs(text: string, lexicon: Lexicon = {}): string {
+  return engine.phonemizeEs(text, lexiconEntries(lexicon));
+}
+
 /** The phonemes of many independent texts, in input order. Each string equals `phonemize` of
  * that text alone. The tagger batches its matrix products across the documents. */
 export function phonemizeMany(texts: readonly string[], lexicon: Lexicon = {}): string[] {

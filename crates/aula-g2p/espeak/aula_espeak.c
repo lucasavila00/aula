@@ -2,7 +2,8 @@
 // `text-to-phonemes(text, phoneme-mode) -> string` runs espeak_TextToPhonemes over the text
 // as phonemizer-fork's EspeakWrapper.text_to_phonemes does (UTF-8 text, the clauses joined by a
 // space), with the British English voice `gmw/en`, loaded on the first call.
-// `text-to-phonemes-pt-br` uses the voice `pt-br` for that call and restores `gmw/en`.
+// `text-to-phonemes-pt-br` uses the voice `pt-br` for that call and restores `gmw/en`;
+// `text-to-phonemes-es419` does the same with the voice `es-419`.
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -82,12 +83,26 @@ __attribute__((export_name("aula:espeak/espeak#text-to-phonemes-pt-br"))) uint32
   return result;
 }
 
+__attribute__((export_name("aula:espeak/espeak#text-to-phonemes-es419"))) uint32_t *text_to_phonemes_es_419(
+    char *text, size_t len, int32_t mode) {
+  init();
+  if (espeak_SetVoiceByName("es-419") != EE_OK) __builtin_trap();
+  phonemes_of(text, len, mode);
+  if (espeak_SetVoiceByName("gmw/en") != EE_OK) __builtin_trap();
+  return result;
+}
+
 __attribute__((export_name("cabi_post_aula:espeak/espeak#text-to-phonemes"))) void text_to_phonemes_post(
     uint32_t *ret) {
   free((void *)(uintptr_t)ret[0]);
 }
 
 __attribute__((export_name("cabi_post_aula:espeak/espeak#text-to-phonemes-pt-br"))) void text_to_phonemes_pt_br_post(
+    uint32_t *ret) {
+  free((void *)(uintptr_t)ret[0]);
+}
+
+__attribute__((export_name("cabi_post_aula:espeak/espeak#text-to-phonemes-es419"))) void text_to_phonemes_es_419_post(
     uint32_t *ret) {
   free((void *)(uintptr_t)ret[0]);
 }

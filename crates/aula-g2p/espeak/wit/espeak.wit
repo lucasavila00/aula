@@ -11,6 +11,11 @@ interface espeak {
   /// The same call with the Brazilian Portuguese voice `pt-br`. The British voice is restored
   /// before the call returns, so `text-to-phonemes` stays `gmw/en`.
   text-to-phonemes-pt-br: func(text: string, phoneme-mode: s32) -> string;
+
+  /// The same call with the Latin American Spanish voice `es-419`. The British voice is restored
+  /// before the call returns, so `text-to-phonemes` stays `gmw/en`. (The export has no `-419`
+  /// segment: a WIT identifier segment cannot start with a digit.)
+  text-to-phonemes-es419: func(text: string, phoneme-mode: s32) -> string;
 }
 
 world espeak-ng {

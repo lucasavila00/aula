@@ -950,7 +950,11 @@ interface engine {
   /// lexicon `lexicon`, then aula's Portuguese lexicon rules (crates/aula-wasm/src/lexicon.rs),
   /// then misaki 0.9.4 `EspeakG2P("pt-br")`, version left unset, on eSpeak NG. No English tagger.
   phonemize-pt-br: func(text: string, lexicon: list<lexicon-entry>) -> string;
-  /// Sets the language of the narration (`"en-GB"` or `"pt-BR"`, #1429): the text rules that read
+  /// The phonemes of Spanish as Kokoro's `es-419` voice reads it: the project lexicon `lexicon`,
+  /// then aula's Spanish lexicon rules (crates/aula-wasm/src/lexicon.rs), then misaki 0.9.4
+  /// `EspeakG2P("es-419")`, version left unset, on eSpeak NG. No English tagger.
+  phonemize-es: func(text: string, lexicon: list<lexicon-entry>) -> string;
+  /// Sets the language of the narration (`"en-GB"`, `"pt-BR"` or `"es-419"`): the text rules that read
   /// a `say` (the lexicon of its language, the plain text of a text voice, the estimate's rate,
   /// the sentence limit's word count) follow it. The host sets it before the rules of a project,
   /// as `set-ink` and `set-notice-band` do. The phonemize functions above do not read it: each

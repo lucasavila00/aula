@@ -19,7 +19,7 @@ export type Provider = "aula" | "phonon";
  * `VOICE_NOTICE`. */
 export interface NarratorInfo {
   provider: Provider;
-  language: "en-gb" | "en-us" | "pt-br";
+  language: "en-gb" | "en-us" | "pt-br" | "es-419";
   name: string;
   gender: "female" | "male";
   description: string;
@@ -41,18 +41,22 @@ export const voices: readonly Voice[] = Object.keys(NARRATORS).filter(isVoice);
  * gives a narrator. */
 export const DEFAULT_VOICE: Voice = "aula/aula";
 
-/** The language of the narration of a root (#1429, #1449): the required `language` field of
+/** The language of the narration of a root (#1429, #1449, #1418): the required `language` field of
  * its `aula.json`. `"en"` narrates in English (its voices are British and American English),
- * `"pt-BR"` in Brazilian Portuguese. The language is a fact of the root, resolved onto each video
- * (`AulaVideo.language`); it is not a theme field and no video gives it. */
-export type NarrationLanguage = "en" | "pt-BR";
+ * `"pt-BR"` in Brazilian Portuguese, and `"es-419"` in Latin American Spanish. The language is a
+ * fact of the root, resolved onto each video (`ResolvedVideo.language`); it is not a theme field and no
+ * video gives it. */
+export type NarrationLanguage = "en" | "pt-BR" | "es-419";
 
-/** True when `voice` speaks `language` (#1429, #1438): `aula/aula` is a voice of every language
- * (the language gives its model); each Phonon voice speaks the language of its catalogue locale. */
+/** True when `voice` speaks `language` (#1429, #1438, #1418): `aula/aula` is a voice of every
+ * language (the language gives its model); each Phonon voice speaks the language of its catalogue
+ * locale. No Phonon voice speaks `"es-419"` yet, so none satisfies it. */
 export function speaks(voice: Voice, language: NarrationLanguage): boolean {
   const info: NarratorInfo = NARRATORS[voice];
   if (info.provider === "aula") return true;
-  return language === "pt-BR" ? info.language === "pt-br" : info.language !== "pt-br";
+  if (language === "pt-BR") return info.language === "pt-br";
+  if (language === "es-419") return info.language === "es-419";
+  return info.language !== "pt-br" && info.language !== "es-419";
 }
 
 /** True when `voice` is non-commercial: the license of its model forbids commercial use. */

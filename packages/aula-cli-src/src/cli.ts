@@ -234,22 +234,31 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   if (command === "tokens") {
     const { tokens } = await import("./commands.ts");
-    const { portugueseTokens, refusePortugueseFolder } = await import("./tokens.ts");
+    const { portugueseTokens, refusePortugueseFolder, refuseSpanishFolder, spanishTokens } =
+      await import("./tokens.ts");
     // With a folder, the texts are read with the lexicon of its video: a test of a reading.
-    // --language pt-BR takes no folder: the phonemes are eSpeak NG pt-br, not the lexicon.
+    // --language pt-BR and --language es-419 take no folder: the phonemes are eSpeak NG's, not the
+    // lexicon's.
     const [folder] = args.positional;
     const language = args.values.get("--language");
     refusePortugueseFolder(folder, language);
+    refuseSpanishFolder(folder, language);
     if (language === "pt-BR") {
       return (await tokens(capabilities, portugueseTokens(), readLines())) ? 0 : 1;
     }
+    if (language === "es-419") {
+      return (await tokens(capabilities, spanishTokens(), readLines())) ? 0 : 1;
+    }
     if (folder !== undefined) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
     const video = folder === undefined ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);
-    // A pt-BR folder reads Portuguese with its lexicon (#1429); another folder, English.
+    // A pt-BR folder reads Portuguese and an es-419 folder Spanish, each with its lexicon (#1429,
+    // #1418); another folder, English.
     const read =
       video?.language === "pt-BR"
         ? portugueseTokens(video.theme.narration.lexicon)
-        : createTokens(video?.theme.narration.lexicon ?? {});
+        : video?.language === "es-419"
+          ? spanishTokens(video.theme.narration.lexicon)
+          : createTokens(video?.theme.narration.lexicon ?? {});
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.

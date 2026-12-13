@@ -132,6 +132,7 @@ test("the narration language maps to its ISO 639-2 code; an unknown language is 
   expect(iso639Code("en")).toBe("eng");
   expect(iso639Code("pt-BR")).toBe("por");
   expect(iso639Code("pt")).toBe("por");
+  expect(iso639Code("es-419")).toBe("spa");
   expect(() => iso639Code("xx-YY")).toThrow('No ISO 639-2 code for the language tag "xx-YY"');
   expect(() => iso639Code("")).toThrow("No ISO 639-2 code");
 });
