@@ -24,19 +24,19 @@ export interface Speech {
   words: WordTime[];
   /** The number of words that the narrator spoke (`spokenWords` of its phonemes): a number is
    * its words. */
-  spoken?: number;
+  spoken?: number | null | undefined;
   /** Seconds from the start of the speech to the start of the samples of each sentence of the
    * cue, in order: before the first sound of the sentence, with its margin (`pacedSpeech`). A
    * wait for the first word of a sentence goes there. Null for a narrator that keeps no margins
    * (a fake of the tests): then a wait goes at its word, and at the start of the speech for the
    * first word. */
-  sentences: number[] | null;
+  sentences: number[] | null | undefined;
 }
 
 /** Phonemes of English text, as Kokoro's British voices read it. `many` batches independent
  * texts so the tagger can run one matrix product across them. */
 export type Phonemize = ((text: string) => Promise<string>) & {
-  many?: (texts: readonly string[]) => Promise<string[]>;
+  many?: ((texts: readonly string[]) => Promise<string[]>) | null | undefined;
 };
 
 const escape = (marks: string): string => marks.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -141,7 +141,7 @@ export function tokenize(vocab: ReadonlyMap<string, number>, phonemes: string): 
   const known: string[] = [];
   for (const phoneme of phonemes) {
     const id = vocab.get(phoneme);
-    if (id === undefined) continue;
+    if (id == null) continue;
     ids.push(id);
     known.push(phoneme);
   }

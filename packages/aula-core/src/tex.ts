@@ -12,8 +12,8 @@ export type Formula = "MathTex" | "Tex";
 
 type TexMathjax = typeof import("./tex-mathjax.ts");
 
-let impl: TexMathjax | undefined;
-let loading: Promise<void> | undefined;
+let impl: TexMathjax | undefined | null;
+let loading: Promise<void> | undefined | null;
 
 /** Loads MathJax: on the first call only; every call gives the same promise. Await it before the
  * sync chapter code that may construct `MathTex`/`Tex` (as `loadEngine` before the engine). */
@@ -33,7 +33,7 @@ export function texGlyphs(
   separators: readonly string[],
   fontSize: number,
 ): Glyph[][] {
-  if (impl === undefined) {
+  if (impl == null) {
     fault("MathJax is not loaded", "await loadTex() before the first MathTex or Tex");
   }
   return impl.texGlyphs(name, parts, separators, fontSize);

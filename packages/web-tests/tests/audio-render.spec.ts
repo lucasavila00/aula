@@ -16,7 +16,7 @@ import { EXAMPLES_SITE } from "../sites.ts";
 declare global {
   interface Window {
     /** The outputs of the processor, when the click on the test's button has made them. */
-    rendered?: Promise<{ rate: number; mix: number[]; output: number[] }[]>;
+    rendered?: Promise<{ rate: number; mix: number[]; output: number[] }[]> | null | undefined;
   }
 }
 
@@ -59,9 +59,11 @@ test("the player's processor plays the mix as it is, at the browser's default ra
       /** The mix and the output of the processor in a context at `rate` (the default rate when
        * undefined), with the player's options: from the first sample that is not 0, for the length
        * of the mix and 0.1 s. */
-      const run = async (rate: number | undefined): Promise<{ rate: number; mix: number[]; output: number[] }> => {
+      const run = async (
+        rate: number | undefined | null,
+      ): Promise<{ rate: number; mix: number[]; output: number[] }> => {
         const context = new AudioContext(
-          rate === undefined ? { latencyHint: "playback" } : { latencyHint: "playback", sampleRate: rate },
+          rate == null ? { latencyHint: "playback" } : { latencyHint: "playback", sampleRate: rate },
         );
         const mix = mixAt(context.sampleRate);
         await context.audioWorklet.addModule(url);

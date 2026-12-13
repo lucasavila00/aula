@@ -19,15 +19,15 @@ type Root = Awaited<ReturnType<typeof instantiate>>;
 
 /** A compiled core module. */
 interface CoreModule {
-  readonly coreModule?: never;
+  // The fields of the wasm module are the generated glue's business; aula only passes it on.
 }
 /** The part of the WebAssembly API that the load uses: the lib of this package (es2024, Node)
  * has no WebAssembly types, and it runs in Node and in the browser. */
 declare const WebAssembly: {
   compile(bytes: Uint8Array | ArrayBuffer): Promise<CoreModule>;
   compileStreaming(source: Response): Promise<CoreModule>;
-  promising?: (f: unknown) => unknown;
-  instantiate(module: CoreModule, imports?: Record<string, unknown>): Promise<CoreInstance>;
+  promising?: ((f: unknown) => unknown) | null | undefined;
+  instantiate(module: CoreModule, imports?: Record<string, unknown> | null | undefined): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;
   Module: abstract new (...args: never[]) => CoreModule;
 };
@@ -85,14 +85,14 @@ export let tts: Tts = unloaded as unknown as Tts;
 /** The music bed (crates/aula-engine/src/music.rs): `unloaded` until `loadEngine()` is done. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
 export let music: Music = unloaded as unknown as Music;
-let root: Root | undefined;
+let root: Root | undefined | null;
 /** The memories of the core instances of the engine component: `engineMemoryBytes()` sums them. */
 const memories = new Set<CoreMemory>();
-let loading: Promise<void> | undefined;
+let loading: Promise<void> | undefined | null;
 /** The compiled core modules that `loadEngine` uses: given by `useEngineModules`, or compiled by
  * the load. */
 const modules = new Map<string, CoreModule>();
-let data: Promise<void> | undefined;
+let data: Promise<void> | undefined | null;
 
 /** The compiled core module at `url`: a file in Node, else a download. */
 async function compile(url: URL): Promise<CoreModule> {
@@ -110,8 +110,8 @@ async function compile(url: URL): Promise<CoreModule> {
 /** The compiled core modules of the engine, by file name, after `loadEngine()`: a worker thread
  * of the pool gets them (a `WebAssembly.Module` can be posted to a thread), so it does not
  * compile them again. Undefined before the load. */
-export function engineModules(): Readonly<Record<string, unknown>> | undefined {
-  return loading === undefined || modules.size < Object.keys(CORE).length ? undefined : Object.fromEntries(modules);
+export function engineModules(): Readonly<Record<string, unknown>> | undefined | null {
+  return loading == null || modules.size < Object.keys(CORE).length ? undefined : Object.fromEntries(modules);
 }
 
 /** Gives the compiled core modules of `engineModules()` (of another thread) to the next
@@ -122,7 +122,7 @@ export function useEngineModules(given: Readonly<Record<string, unknown>>): void
   }
 }
 
-let compiling: Promise<Readonly<Record<string, unknown>>> | undefined;
+let compiling: Promise<Readonly<Record<string, unknown>>> | undefined | null;
 
 /** Compiles every core module. */
 async function compileCoreModules(): Promise<Readonly<Record<string, unknown>>> {
@@ -142,7 +142,7 @@ export function compileEngineModules(): Promise<Readonly<Record<string, unknown>
 /** The compiled core module `name`: the given one, else compiled now. */
 async function coreModule(name: string): Promise<CoreModule> {
   const given = modules.get(name);
-  if (given !== undefined) return given;
+  if (given != null) return given;
   const compiled = await compile(CORE[name] ?? fault(`the engine component has no core file ${name}`));
   modules.set(name, compiled);
   return compiled;
@@ -151,8 +151,8 @@ async function coreModule(name: string): Promise<CoreModule> {
 /** Where there is no JSPI, `WebAssembly.promising` is a function that gives its argument back until
  * the scope ends (`using`); then it is deleted again, also after an error. Undefined where there is
  * JSPI: nothing changes. */
-function jspiShim(): Disposable | undefined {
-  if (WebAssembly.promising !== undefined) return undefined;
+function jspiShim(): Disposable | undefined | null {
+  if (WebAssembly.promising != null) return undefined;
   WebAssembly.promising = (f) => f;
   return {
     [Symbol.dispose]: () => {
@@ -170,7 +170,7 @@ async function instantiateEngine(): Promise<void> {
     instantiate(
       (path) => coreModule(path),
       { "aula:engine/host": host, "aula:engine/types": {} },
-      async (module: CoreModule, imports?: Record<string, unknown>) => {
+      async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
         const instance = await WebAssembly.instantiate(module, imports);
         for (const value of Object.values<unknown>(instance.exports)) {
           if (value instanceof WebAssembly.Memory) memories.add(value);
@@ -222,7 +222,7 @@ async function bytes(url: URL): Promise<Uint8Array> {
 const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"] as const;
 /** The G2P data that `useG2pData` gave (another thread read it), by file name. */
 const givenG2p = new Map<string, Uint8Array>();
-let reading: Promise<Readonly<Record<string, Uint8Array>>> | undefined;
+let reading: Promise<Readonly<Record<string, Uint8Array>>> | undefined | null;
 
 /** Reads the G2P data files, by file name. With `shared`, each file is in a
  * `SharedArrayBuffer`; else a worker gets a copy. */
@@ -284,5 +284,5 @@ export function initG2p(): Promise<void> {
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */
 export function isComponentError(value: unknown): value is Error & { readonly payload: unknown } {
   // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives it
-  return root !== undefined && root._util.isComponentError(value);
+  return root != null && root._util.isComponentError(value);
 }

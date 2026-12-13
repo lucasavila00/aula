@@ -35,7 +35,7 @@ export function makingAt(
   parts: readonly Span[],
   duration: number,
   from: number,
-): Span | null {
+): Span | null | undefined {
   const at = readyEnd(parts, from);
   if (at >= duration) return null;
   const chapter = chapterAt(chapters, at);

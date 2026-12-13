@@ -82,7 +82,7 @@ export function narratorOf(
   phonemizeOf: Phonemize = phonemize,
   language: NarrationLanguage,
 ): Narrator {
-  let loading: Promise<AulaVoiceParts> | null = null;
+  let loading: Promise<AulaVoiceParts> | null | undefined = null;
   /** Loads the voice model and its G2P data. */
   async function loadParts(): Promise<AulaVoiceParts> {
     const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
@@ -125,7 +125,7 @@ export interface NarratorParts {
  * but its bytes are wrong) and the reason. */
 export interface VoiceDownload {
   url: string;
-  status: number | null;
+  status: number | null | undefined;
   reason: string;
 }
 
@@ -151,7 +151,7 @@ export function oneNarrator(given: Narrator): Narrators {
  * (`phononModel`): the runtime loads one time in a worker, and the weights of each model are in
  * its memory one time. */
 export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
-  let runtime: Promise<PhononRuntime> | undefined;
+  let runtime: Promise<PhononRuntime> | undefined | null;
   const models = new Map<string, PhononModel>();
   const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
     const key = files.map((file) => file.path).join(" ");

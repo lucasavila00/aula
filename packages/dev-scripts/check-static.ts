@@ -15,8 +15,8 @@ import path from "node:path";
 import { cargoEnv } from "../aula-core/scripts/cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "../aula-core/scripts/components.ts";
 
-type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> };
-type Check = { name: string; fix: string; commands: Command[]; components?: true };
+type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> | null | undefined };
+type Check = { name: string; fix: string; commands: Command[]; components?: true | null | undefined };
 
 const root = process.cwd();
 const hasCargo = existsSync(path.join(root, "Cargo.toml"));
@@ -87,7 +87,7 @@ for (const check of checks) {
     const run = spawnSync(command, args, { cwd, stdio: "inherit", env: { ...process.env, ...env } });
     if (run.status !== 0) {
       const where = cwd === root ? "" : ` in ${path.relative(root, cwd)}`;
-      why = `${command} ${args.join(" ")}${where}: ${run.error === undefined ? `exit ${String(run.status ?? run.signal)}` : run.error.message}`;
+      why = `${command} ${args.join(" ")}${where}: ${run.error == null ? `exit ${String(run.status ?? run.signal)}` : run.error.message}`;
       break;
     }
   }

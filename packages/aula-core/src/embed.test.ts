@@ -42,7 +42,7 @@ const host: Host = {
   exists: () => true,
   media: (file) => {
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
-    return found === undefined ? undefined : { size: found[1].length, read: () => found[1] };
+    return found == null ? undefined : { size: found[1].length, read: () => found[1] };
   },
 };
 
@@ -50,10 +50,10 @@ const host: Host = {
 const file = fileAsset;
 
 /** The timeline of a say and an embed of the file `given`. */
-const clipRows = (given: string, image?: string) => () => [
+const clipRows = (given: string, image?: string | null | undefined) => () => [
   paragraph(),
   say`A clip plays.`,
-  embed`a clip`(file(given), image === undefined ? undefined : { image: file(image) }),
+  embed`a clip`(file(given), image == null ? undefined : { image: file(image) }),
 ];
 
 /** Reads a one-chapter project with these timeline: its diagnostics as `severity line: message`. */

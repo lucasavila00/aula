@@ -35,7 +35,7 @@ declare global {
      * gets them on the port of the node, with no animation frame in between. */
     soundSegments: { at: number; time: number; moving: boolean; speed: number; context: BaseAudioContext }[];
     /** The names of the workers that a test page made. */
-    workerUrls?: string[];
+    workerUrls?: string[] | null | undefined;
   }
 }
 
@@ -55,7 +55,7 @@ declare global {
 interface FakeAudio {
   mode: "pending" | "reject" | "silent";
   /** While set, `resume()` rejects with this message: the browser does not start the sound. */
-  failure: string | null;
+  failure: string | null | undefined;
   /** The count of the starts of the sound, and of the audio sources that the page started. */
   starts: number;
   /** The count of `resume()` calls made while a context was interrupted (Safari needs these). */
@@ -80,7 +80,7 @@ const spoken: string[] = [];
 
 /** While set, the fake narrator holds every text until the test releases it. `waiting` counts
  * the texts that it holds. */
-let gate: { released: Promise<void>; release: () => void; waiting: number } | null = null;
+let gate: { released: Promise<void>; release: () => void; waiting: number } | null | undefined = null;
 const holding = (): { released: Promise<void>; release: () => void; waiting: number } => {
   const { promise, resolve } = Promise.withResolvers<void>();
   return { released: promise, release: resolve, waiting: 0 };
@@ -88,16 +88,16 @@ const holding = (): { released: Promise<void>; release: () => void; waiting: num
 
 /** While set, the fake narrator answers `left` more texts, and holds each text after them until
  * the test releases it. A text that it holds already does not count. */
-let allowance: { left: number; released: Promise<void>; release: () => void } | null = null;
+let allowance: { left: number; released: Promise<void>; release: () => void } | null | undefined = null;
 
 /** While set, the allowance counts only from the text with this cue: every text before it is a
  * speech of the video before the click, answered at once and not counted. The first text of the
  * new video is its title, and the build posts no speech of the new video before it: the old
  * build stops (its halt) before the new one starts, and the port posts the speeches in order. */
-let allowanceFrom: string | null = null;
+let allowanceFrom: string | null | undefined = null;
 
 /** While set, the fake narrator fails each speech with this error. */
-let failure: string | null = null;
+let failure: string | null | undefined = null;
 
 /** Milliseconds that the fake narrator takes for each speech. */
 let speakMs = 0;
@@ -119,7 +119,7 @@ test.beforeAll(async ({ browser }) => {
   await page.exposeFunction("fakeNarrator", async (given: string[]) => {
     const text = given.join(" ");
     // The first text of a video is its title cue, with the period of its sentence.
-    if (allowance && (allowanceFrom === null || text === allowanceFrom || text.startsWith(`${allowanceFrom}.`))) {
+    if (allowance && (allowanceFrom == null || text === allowanceFrom || text.startsWith(`${allowanceFrom}.`))) {
       allowanceFrom = null;
       if (allowance.left > 0) allowance.left--;
       else await allowance.released;
@@ -128,7 +128,7 @@ test.beforeAll(async ({ browser }) => {
       gate.waiting++;
       await gate.released;
     }
-    if (failure !== null) return { error: failure };
+    if (failure != null) return { error: failure };
     if (speakMs > 0) await new Promise((resolve) => setTimeout(resolve, speakMs));
     spoken.push(text);
     const words = given.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
@@ -140,14 +140,14 @@ test.beforeAll(async ({ browser }) => {
     // fake gets the port of the build: the requests come on it, and the fake posts its answers
     // there.
     class FakeNarrator extends EventTarget {
-      port: MessagePort | null = null;
+      port: MessagePort | null | undefined = null;
       /** The messages before the port. */
       early: unknown[] = [];
       post(data: unknown, transfer: Transferable[] = []): void {
         if (this.port) this.port.postMessage(data, transfer);
         else this.early.push(data);
       }
-      postMessage({ port }: { port?: MessagePort }): void {
+      postMessage({ port }: { port?: MessagePort | null | undefined }): void {
         // The page's second message is the weight file: the fake needs no model.
         if (!port) return;
         this.port = port;
@@ -186,12 +186,20 @@ test.beforeAll(async ({ browser }) => {
     // moves, from audio time `time`. Every segment goes to `soundSegments`: a stopped one holds
     // the position where the sound holds.
     class Watched extends AudioWorkletNode {
-      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
-        super(context, name, options);
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
+        super(context, name, options ?? undefined);
         if (name !== "aula-player") return;
         this.port.addEventListener(
           "message",
-          (event: MessageEvent<{ kind: string; moving?: boolean; time: number; at?: number; speed?: number }>) => {
+          (
+            event: MessageEvent<{
+              kind: string;
+              moving?: boolean | null | undefined;
+              time: number;
+              at?: number | null | undefined;
+              speed?: number | null | undefined;
+            }>,
+          ) => {
             if (event.data.kind !== "segment") return;
             window.soundSegments.push({
               at: event.data.at ?? 0,
@@ -221,8 +229,8 @@ test.beforeAll(async ({ browser }) => {
       interrupted = false;
       /** True after a silent end of the interruption, until the page calls `resume()`. */
       stopped = false;
-      constructor(options?: AudioContextOptions) {
-        super(options);
+      constructor(options?: AudioContextOptions | null | undefined) {
+        super(options ?? undefined);
         contexts.push(this);
       }
       override createBufferSource(): AudioBufferSourceNode {
@@ -236,7 +244,7 @@ test.beforeAll(async ({ browser }) => {
       }
       override resume(): Promise<void> {
         const { failure: refused, mode } = window.fakeAudio;
-        if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
+        if (refused != null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
         if (this.interrupted) window.fakeAudio.resumesWhileInterrupted++;
         if (this.stopped) {
           this.stopped = false;
@@ -556,7 +564,7 @@ test("one click plays a video while it narrates, stops where the narration is la
   const stopped = await page.evaluate(
     (count) =>
       new Promise<number>((resolve) => {
-        let held: { at: number; since: number } | null = null;
+        let held: { at: number; since: number } | null | undefined = null;
         const check = (): void => {
           const last = window.soundSegments.slice(count).at(-1);
           if (last && !last.moving && last.at > 1) {
@@ -829,7 +837,7 @@ const builtPage = (): string => readFileSync(join(DIST, "index.html"), "utf8");
 /** The build's id: the folder of the entry chunks in `assets/`. */
 function buildId(): string {
   const id = /src="\.\/assets\/([\da-f]{8})\/index\.js"/.exec(builtPage())?.[1];
-  if (id === undefined) throw new Error("index.html has no entry script in assets/<id>/");
+  if (id == null) throw new Error("index.html has no entry script in assets/<id>/");
   return id;
 }
 
@@ -921,7 +929,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
     window.workerUrls = names;
     Object.defineProperty(window, "Worker", {
       value: new Proxy(Worker, {
-        construct: (real, args: [URL | string, WorkerOptions?]) => {
+        construct: (real, args: [URL | string, (WorkerOptions | null | undefined)?]) => {
           names.push(args[1]?.name ?? "");
           return Reflect.construct(real, args);
         },

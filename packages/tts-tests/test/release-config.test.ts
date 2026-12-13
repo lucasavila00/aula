@@ -30,8 +30,8 @@ async function pinnedConfig(): Promise<Uint8Array> {
 
 test("the engine's constants are the settings of the pinned release's config.json", async () => {
   const json: unknown = JSON.parse(new TextDecoder().decode(await pinnedConfig()));
-  const settings: unknown = typeof json === "object" && json !== null ? Reflect.get(json, "student_config") : null;
-  if (typeof settings !== "object" || settings === null) throw new Error("config.json has no student_config");
+  const settings: unknown = typeof json === "object" && json != null ? Reflect.get(json, "student_config") : null;
+  if (typeof settings !== "object" || settings == null) throw new Error("config.json has no student_config");
   const studentConfig = Object.fromEntries(Object.entries(settings));
   expect(() => load(new Uint8Array(randomWeights({ studentConfig })))).not.toThrow();
 });

@@ -17,7 +17,7 @@ export type ToRender =
   | { kind: "remove"; index: number }
   /** Shows frame `frame` of chapter `index` with the camera at frame `camera` (#1247: `frame /
    * speed`), or no picture (null). */
-  | { kind: "show"; index: number | null; frame: number; camera: number }
+  | { kind: "show"; index: number | null | undefined; frame: number; camera: number }
   /** Makes the next texture that a loaded chapter needs, if there is one. */
   | { kind: "texture" }
   /** Every chapter is gone. */
@@ -39,7 +39,7 @@ export type ToSlide =
       frame: number;
       camera: number;
       chrome: boolean;
-      textKey: string | null;
+      textKey: string | null | undefined;
     }
   /** The files changed: the kept chapter bytes go, and the next chapter loads afresh. */
   | { kind: "forget" };
@@ -65,6 +65,6 @@ export interface TextureMade {
 
 /** The answer of a task: the texture that it made, and whether textures wait to be made. */
 export interface Rendered {
-  made: TextureMade | null;
+  made: TextureMade | null | undefined;
   more: boolean;
 }

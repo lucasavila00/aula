@@ -68,7 +68,7 @@ export interface PaintedScene<P, I> {
   /** The Path2D of each outline of the scene that a frame drew, by path id. */
   paths: Map<number, P>;
   /** The texture of each picture, by index; undefined until it is made. */
-  textures: (PaintTexture<I> | undefined)[];
+  textures: (PaintTexture<I> | undefined | null)[];
 }
 
 /** A canvas to blend two levels on, of at least the size asked for, and its context. */
@@ -133,7 +133,7 @@ function color(r: number, g: number, b: number): string {
   const B = byte(b);
   const key = (R << 16) | (G << 8) | B;
   let found = colors.get(key);
-  if (found === undefined) {
+  if (found == null) {
     found = `rgb(${String(R)} ${String(G)} ${String(B)})`;
     colors.set(key, found);
   }
@@ -185,9 +185,9 @@ function picture<P extends PathLike, I>(
   const level = Math.floor(lod);
   const share = lod - level;
   const larger = texture.levels[level];
-  if (larger === undefined) return;
+  if (larger == null) return;
   const smaller = texture.levels[level + 1];
-  if (share === 0 || smaller === undefined) {
+  if (share === 0 || smaller == null) {
     context.setTransform(a, b, c, d, e, f);
     context.globalAlpha = opacity;
     context.imageSmoothingQuality = "low";
@@ -244,7 +244,7 @@ export function paint<P extends PathLike, I>(
       return path;
     }
     let path = scene.paths.get(id);
-    if (path === undefined) {
+    if (path == null) {
       path = newPath();
       outline(scene.info.words, scene.info.floats, at, path);
       scene.paths.set(id, path);
@@ -294,7 +294,7 @@ export function paint<P extends PathLike, I>(
       const index = words[i + 1] ?? 0;
       const texture = scene.textures[index];
       const own = scene.info.pictures[index];
-      if (texture !== undefined && own !== undefined) {
+      if (texture != null && own != null) {
         const t = i + 2;
         const at = (k: number): number => floats[t + k] ?? 0;
         picture(

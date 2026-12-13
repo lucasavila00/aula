@@ -680,7 +680,7 @@ const stubMedia = (media: HTMLMediaElement): { paused: boolean; currentTime: num
 };
 
 /** The error the side column shows, or null. */
-const shownError = (): string | null => page.side.state.error?.message ?? null;
+const shownError = (): string | null | undefined => page.side.state.error?.message ?? null;
 
 test("a clip whose file is missing shows an error naming its path, never a silent poster; when the files change and the file arrives, the error goes and the clip reads again", async () => {
   let present = false;
@@ -855,7 +855,7 @@ const tab = (name: string): HTMLElement => {
 };
 
 /** The names of the tabs that show, and the name of the selected one. */
-const tabs = (): { shown: string[]; selected: string | undefined } => {
+const tabs = (): { shown: string[]; selected: string | undefined | null } => {
   const all = [...document.querySelectorAll<HTMLElement>("[role=tab]")];
   return {
     shown: all.filter((one) => !one.hidden).map((one) => one.textContent),
@@ -933,7 +933,7 @@ test("while the list loads, the Videos panel says so and shows no list; the list
 });
 
 /** The heading of the list of `button`: its tag, its id and its text. */
-const heading = (button: HTMLButtonElement | undefined): string | undefined => {
+const heading = (button: HTMLButtonElement | undefined | null): string | undefined | null => {
   const id = button?.closest("ol")?.getAttribute("aria-labelledby");
   const found = id ? document.getElementById(id) : null;
   return found ? `${found.tagName} ${found.id} ${found.textContent}` : undefined;
@@ -1049,7 +1049,7 @@ test("the title block names the chosen video, with its number, and the header of
 });
 
 /** The links of the view switch of the title block: the name of each, its URL and its mark. */
-const views = (): { name: string; href: string | null; current: string | null }[] =>
+const views = (): { name: string; href: string | null | undefined; current: string | null | undefined }[] =>
   [...document.querySelectorAll('.title-block nav[aria-label="Views"] a')].map((a) => ({
     name: a.textContent,
     href: a.getAttribute("href"),
@@ -1077,7 +1077,7 @@ test("the view switch: under the title, above the tabs, a link for each view of 
   // points at the Markdown file of the video, whatever the route of the page.
   const at = "https://host.example/site/intro/";
   expect(
-    views().map((view) => ({ ...view, href: view.href === null ? null : new URL(view.href, at).pathname })),
+    views().map((view) => ({ ...view, href: view.href == null ? null : new URL(view.href, at).pathname })),
   ).toEqual([
     { name: "Video", href: "/site/intro/", current: "page" },
     { name: "Article", href: "/site/intro/article/", current: null },

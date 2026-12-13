@@ -31,9 +31,9 @@ import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-e
 /** Lines of text, each one a submobject of its glyphs: Manim's `Paragraph`. */
 export class ParagraphMobject extends Mobject {
   /** The alignment of each line: `"left"`, `"center"`, `"right"` or undefined. */
-  readonly linesAlignments: (string | undefined)[];
+  readonly linesAlignments: (string | undefined | null)[];
 
-  constructor(handle: RawMobject, alignments: (string | undefined)[]) {
+  constructor(handle: RawMobject, alignments: (string | undefined | null)[]) {
     super(handle);
     this.linesAlignments = alignments;
   }
@@ -48,10 +48,12 @@ export class ParagraphMobject extends Mobject {
 
 /** Manim's `Paragraph(...text, { lineSpacing, alignment })`: each argument is a line, with the
  * options of `Text`. `alignment` is `"left"`, `"center"` or `"right"`. */
-export function Paragraph(...args: (string | (TextOptions & { alignment?: string }))[]): ParagraphMobject {
-  const [lines, o = {}] = split<string, TextOptions & { alignment?: string }>(args);
-  const { alignment, ...textOptions } = o;
-  if (alignment !== undefined && !["left", "center", "right"].includes(alignment)) {
+export function Paragraph(
+  ...args: (string | (TextOptions & { alignment?: string | null | undefined }))[]
+): ParagraphMobject {
+  const [lines, o = {}] = split<string, TextOptions & { alignment?: string | null | undefined }>(args);
+  const { alignment, ...textOptions } = o ?? {};
+  if (alignment != null && !["left", "center", "right"].includes(alignment)) {
     wrong("Paragraph", `alignment must be "left", "center" or "right"; got ${JSON.stringify(alignment)}`);
   }
   const text = lines.join("\n");
@@ -71,7 +73,7 @@ export function Paragraph(...args: (string | (TextOptions & { alignment?: string
     groups.map(() => alignment),
   );
   p.moveTo(ORIGIN);
-  if (alignment !== undefined) {
+  if (alignment != null) {
     const [x0, x1, cx] = [p.left(), p.right(), p.getX()];
     for (const g of groups) {
       if (!g.hasPoints() && g.length === 0) continue;
@@ -115,7 +117,7 @@ function parseMarkup(markup: string): Markup {
   const token = /<(\/?)([a-zA-Z]+)([^>]*)>|&(\w+);|[^<&]+|[<&]/g;
   for (const m of markup.matchAll(token)) {
     const [whole, close, tag, attrText, entity] = m;
-    if (tag !== undefined) {
+    if (tag != null) {
       const name = tag.toLowerCase();
       if (!TAGS.has(name)) {
         wrong("MarkupText", `the tag <${name}> is not available`, "use <b>, <i>, <span> or <gradient>");
@@ -131,11 +133,11 @@ function parseMarkup(markup: string): Markup {
           if (name === "gradient") out.t2g.push([key, [markupColor(attrs.from ?? ""), markupColor(attrs.to ?? "")]]);
           if (name === "span") {
             const color = attrs.foreground ?? attrs.fgcolor ?? attrs.color;
-            if (color !== undefined) out.t2c.push([key, markupColor(color)]);
+            if (color != null) out.t2c.push([key, markupColor(color)]);
             const weight = attrs.weight ?? attrs.font_weight;
-            if (weight !== undefined) out.t2w.push([key, weight.toUpperCase()]);
+            if (weight != null) out.t2w.push([key, weight.toUpperCase()]);
             const style = attrs.style ?? attrs.font_style;
-            if (style !== undefined) out.t2s.push([key, style.toUpperCase()]);
+            if (style != null) out.t2s.push([key, style.toUpperCase()]);
           }
         };
       } else {
@@ -148,13 +150,12 @@ function parseMarkup(markup: string): Markup {
       }
       continue;
     }
-    const chunk =
-      entity === undefined ? whole : (ENTITIES[entity] ?? wrong("MarkupText", `unknown entity &${entity};`));
+    const chunk = entity == null ? whole : (ENTITIES[entity] ?? wrong("MarkupText", `unknown entity &${entity};`));
     out.text += chunk;
     length += Array.from(chunk).length;
   }
   const unclosed = open.at(-1);
-  if (unclosed !== undefined) wrong("MarkupText", `<${unclosed.tag}> is not closed`);
+  if (unclosed != null) wrong("MarkupText", `<${unclosed.tag}> is not closed`);
   for (const f of slots) f();
   return out;
 }
@@ -174,9 +175,9 @@ export function MarkupText(text: string, opts: TextOptions = {}): Mobject {
 
 /** The options of BulletedList (Manim's keyword arguments) with those of `Tex`. */
 export interface BulletedListOptions extends TexOptions {
-  buff?: number;
-  dotScaleFactor?: number;
-  dotBuff?: number;
+  buff?: number | null | undefined;
+  dotScaleFactor?: number | null | undefined;
+  dotBuff?: number | null | undefined;
 }
 
 /** A `Tex` list (Manim `BulletedList`): each item is a part with a dot before it, and the parts
@@ -187,7 +188,7 @@ export class BulletedListMobject extends MathTexMobject {
   fadeAllBut(indexOrString: number | string, opacity = 0.5): this {
     const parts = this.submobjects;
     const part = typeof indexOrString === "number" ? parts.at(indexOrString) : this.getPartByTex(indexOrString);
-    if (part === undefined) wrong("fadeAllBut", `no part is ${JSON.stringify(indexOrString)}`);
+    if (part == null) wrong("fadeAllBut", `no part is ${JSON.stringify(indexOrString)}`);
     for (const other of parts) other.setFill({ opacity: other === part ? 1 : opacity });
     return this;
   }
@@ -199,7 +200,15 @@ export class BulletedListMobject extends MathTexMobject {
 /** Manim's `BulletedList(...items, { buff, dotScaleFactor, dotBuff })`. */
 export function BulletedList(...args: (string | BulletedListOptions)[]): BulletedListMobject {
   const [items, o = {}] = split<string, BulletedListOptions>(args);
-  const { buff = MED_LARGE_BUFF, dotScaleFactor = 2, dotBuff = SMALL_BUFF, ...tex } = o;
+  const {
+    buff: buffValue = MED_LARGE_BUFF,
+    dotScaleFactor: dotScaleFactorValue = 2,
+    dotBuff: dotBuffValue = SMALL_BUFF,
+    ...tex
+  } = o ?? {};
+  const buff = buffValue ?? MED_LARGE_BUFF;
+  const dotScaleFactor = dotScaleFactorValue ?? 2;
+  const dotBuff = dotBuffValue ?? SMALL_BUFF;
   const list = Tex(...items, tex);
   for (const part of list.submobjects) {
     const first = part.submobjects[0] ?? part;
@@ -214,16 +223,24 @@ export function BulletedList(...args: (string | BulletedListOptions)[]): Bullete
 
 /** The options of Title (Manim's keyword arguments) with those of `Tex`. */
 export interface TitleOptions extends TexOptions {
-  includeUnderline?: boolean;
-  matchUnderlineWidthToText?: boolean;
-  underlineBuff?: number;
+  includeUnderline?: boolean | null | undefined;
+  matchUnderlineWidthToText?: boolean | null | undefined;
+  underlineBuff?: number | null | undefined;
 }
 
 /** A `Tex` at the top edge with a line under it (Manim `Title`). The line is as wide as the
  * frame minus 2, or as the text with `matchUnderlineWidthToText`. */
 export function Title(...args: (string | TitleOptions)[]): TitleMobject {
   const [parts, o = {}] = split<string, TitleOptions>(args);
-  const { includeUnderline = true, matchUnderlineWidthToText = false, underlineBuff = MED_SMALL_BUFF, ...tex } = o;
+  const {
+    includeUnderline: includeUnderlineValue = true,
+    matchUnderlineWidthToText: matchUnderlineWidthToTextValue = false,
+    underlineBuff: underlineBuffValue = MED_SMALL_BUFF,
+    ...tex
+  } = o ?? {};
+  const includeUnderline = includeUnderlineValue ?? true;
+  const matchUnderlineWidthToText = matchUnderlineWidthToTextValue ?? false;
+  const underlineBuff = underlineBuffValue ?? MED_SMALL_BUFF;
   const title = Tex(...parts, tex).toEdge(UP);
   if (includeUnderline) {
     const underline = Line(LEFT, RIGHT).nextTo(title, DOWN, { buff: underlineBuff });
@@ -246,7 +263,7 @@ export class TitleMobject extends MathTexMobject {
     this.#underlined = underlined;
   }
   /** The line under the text (Manim `underline`), or undefined without one. */
-  get underline(): Mobject | undefined {
+  get underline(): Mobject | undefined | null {
     return this.#underlined ? this.submobjects.at(-1) : undefined;
   }
   override copy(): TitleMobject {
@@ -256,21 +273,29 @@ export class TitleMobject extends MathTexMobject {
 
 /** The options of SingleStringMathTex (Manim's keyword arguments). */
 export interface SingleStringMathTexOptions {
-  fontSize?: number;
-  color?: Color;
-  strokeWidth?: number;
+  fontSize?: number | null | undefined;
+  color?: Color | null | undefined;
+  strokeWidth?: number | null | undefined;
   /** Scales the formula to this height. */
-  height?: number;
+  height?: number | null | undefined;
   /** Sorts the glyphs from left to right. */
-  organizeLeftToRight?: boolean;
+  organizeLeftToRight?: boolean | null | undefined;
 }
 
 /** One LaTeX string in math mode as one part (Manim `SingleStringMathTex`). */
 export function SingleStringMathTex(texString: string, opts: SingleStringMathTexOptions = {}): MathTexMobject {
-  const { strokeWidth = 0, height, organizeLeftToRight = false, fontSize, color } = opts;
+  const {
+    strokeWidth: strokeWidthValue = 0,
+    height,
+    organizeLeftToRight: organizeLeftToRightValue = false,
+    fontSize,
+    color,
+  } = opts;
+  const strokeWidth = strokeWidthValue ?? 0;
+  const organizeLeftToRight = organizeLeftToRightValue ?? false;
   const f = MathTex(`{{${texString}}}`, {
-    ...(fontSize === undefined ? {} : { fontSize }),
-    ...(color === undefined ? {} : { color }),
+    ...(fontSize == null ? {} : { fontSize }),
+    ...(color == null ? {} : { color }),
   });
   if (strokeWidth !== 0) f.setStroke({ width: strokeWidth });
   if (organizeLeftToRight) {
@@ -280,6 +305,6 @@ export function SingleStringMathTex(texString: string, opts: SingleStringMathTex
       part.add(...glyphs);
     }
   }
-  if (height !== undefined) f.scaleToFitHeight(height);
+  if (height != null) f.scaleToFitHeight(height);
   return f;
 }

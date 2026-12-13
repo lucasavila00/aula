@@ -162,7 +162,7 @@ test("a group, a field or a value that a theme does not have is an error at the 
     "theme.picture.fonts[0]: family must be a name",
   );
   expect(() => videoWith({ picture: { fonts: [{ family: "A", path: "a.ttf" }] } })).toThrow(
-    "theme.picture.fonts[0].file: give an imported file, not undefined",
+    "theme.picture.fonts[0].file: give an imported file, not null",
   );
   expect(() => videoWith({ narration: { lexicon: [] } })).toThrow("theme.narration.lexicon must be an object");
   expect(() => videoWith({ captions: { size: "huge" } })).toThrow(
@@ -206,7 +206,7 @@ test("a group, a field or a value that a theme does not have is an error at the 
 });
 
 /** The code of the error of `run`, or undefined when it does not throw. */
-const codeOf = (run: () => unknown): string | undefined => {
+const codeOf = (run: () => unknown): string | undefined | null => {
   const ran = runUserCode(run);
   if (ran._tag === "Right") return undefined;
   return ran.left instanceof AulaError ? ran.left.diagnostic.code : "not an AulaError";

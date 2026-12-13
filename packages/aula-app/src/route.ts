@@ -9,7 +9,7 @@ import type { ViewName } from "@beff/aula-video";
 
 /** The place of a URL: its video (null: the list) and its view. */
 export interface Place {
-  video: string | null;
+  video: string | null | undefined;
   view: ViewName;
 }
 

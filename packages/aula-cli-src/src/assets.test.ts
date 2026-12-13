@@ -81,7 +81,7 @@ async function exampleVideo(folder: string, id: string): Promise<ResolvedVideo> 
   const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.find(
     (each) => each.id === id,
   );
-  if (found === undefined) throw new Error(`${folder} has no video ${id}`);
+  if (found == null) throw new Error(`${folder} has no video ${id}`);
   return found;
 }
 
@@ -90,7 +90,7 @@ async function exampleVideo(folder: string, id: string): Promise<ResolvedVideo> 
 function pictures(project: ResolvedVideo, index: number): string[] {
   const narration = estimateNarration(narrationScript(project, texts(project, disk))[index] ?? [], "en");
   const drawn = renderChapter(project, index, { host: disk, narration });
-  if (drawn.value === undefined) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
+  if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return sceneInfo(drawn.value.scene).pictures.map((p) => sha(p.bytes));
 }
 
@@ -177,7 +177,7 @@ const moveProject = (move: () => void): ResolvedVideo =>
 function onlyError(project: ResolvedVideo): Diagnostic {
   const found = errors(project, 1);
   const [first] = found;
-  if (first === undefined || found.length > 1) throw new Error(`not one error: ${JSON.stringify(found)}`);
+  if (first == null || found.length > 1) throw new Error(`not one error: ${JSON.stringify(found)}`);
   return first;
 }
 
@@ -254,20 +254,20 @@ describe("the errors of a file have the place of the line that uses it", () => {
 /** True for a list of diagnostics (the findings of `aula check --json`). */
 const isDiagnostics = (value: unknown): value is Diagnostic[] =>
   Array.isArray(value) &&
-  value.every((d: unknown) => typeof d === "object" && d !== null && "message" in d && "severity" in d);
+  value.every((d: unknown) => typeof d === "object" && d != null && "message" in d && "severity" in d);
 
 /** `aula check <folder> --json`, run in `cwd`: the exit code and the findings. */
-function check(cwd: string, folder: string): { status: number | null; findings: Diagnostic[] } {
+function check(cwd: string, folder: string): { status: number | null | undefined; findings: Diagnostic[] } {
   const ran = spawnSync("node", [CLI, "check", folder, "--json"], { cwd, encoding: "utf8" });
   const out: unknown = JSON.parse(ran.stdout);
-  const findings: unknown = typeof out === "object" && out !== null ? Reflect.get(out, "findings") : undefined;
+  const findings: unknown = typeof out === "object" && out != null ? Reflect.get(out, "findings") : undefined;
   if (!isDiagnostics(findings)) throw new Error(`no findings: ${ran.stdout}${ran.stderr}`);
   return { status: ran.status, findings };
 }
 
 /** `aula check <folder>`, run in `cwd`: the exit code and what it prints. A module that cannot be
  * imported stops the command before its checks, with the error of the import. */
-function checkText(cwd: string, folder: string): { status: number | null; out: string } {
+function checkText(cwd: string, folder: string): { status: number | null | undefined; out: string } {
   const ran = spawnSync("node", [CLI, "check", folder], { cwd, encoding: "utf8" });
   return { status: ran.status, out: ran.stdout + ran.stderr };
 }
@@ -322,7 +322,7 @@ describe("aula check of a card on the title card", () => {
 });
 
 /** `aula check` of the folder `video` of a new temporary folder that has the files `files`. */
-async function checkFolder(files: Record<string, string>): Promise<{ status: number | null; out: string }> {
+async function checkFolder(files: Record<string, string>): Promise<{ status: number | null | undefined; out: string }> {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-imports-"));
   for (const [name, text] of Object.entries(files)) {
     await fs.mkdir(path.dirname(path.join(temp.path, name)), { recursive: true });

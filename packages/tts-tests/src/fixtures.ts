@@ -55,19 +55,19 @@ function shapeOf(name: string, vocab: number, voices = 2): number[] {
 }
 
 export interface WeightOptions {
-  seed?: number;
-  vocab?: number;
-  voices?: number;
+  seed?: number | null | undefined;
+  vocab?: number | null | undefined;
+  voices?: number | null | undefined;
   /** The `config` of the header, if it must differ from the tensors (a header that lies). */
-  config?: Record<string, unknown>;
+  config?: Record<string, unknown> | null | undefined;
   /** The `student_config` of the header (config.json's), if it must differ from `STUDENT_CONFIG`. */
-  studentConfig?: Record<string, unknown>;
+  studentConfig?: Record<string, unknown> | null | undefined;
   /** Changes the shapes of the header (not the data). */
-  shapes?: (name: string, shape: number[]) => number[];
+  shapes?: ((name: string, shape: number[]) => number[]) | null | undefined;
   /** Sets one value of a named tensor (for example NaN). */
-  poke?: { name: string; index: number; value: number };
+  poke?: { name: string; index: number; value: number } | null | undefined;
   /** The bias of the duration output: sets the size of the predicted durations. */
-  durationBias?: number;
+  durationBias?: number | null | undefined;
 }
 
 /** The `student_config` of a model that fits the engine: that of aula-voice v0.2.13's config.json
@@ -139,7 +139,7 @@ export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
     const data = new Float32Array(file, at, sizes[i]);
     const isNorm = /norm[12]?\.weight$|norm(_in|_out)\.weight$/.test(name);
     for (let j = 0; j < sizes[i]; j++) data[j] = name.endsWith("_tokens") ? j % 2 : isNorm ? 1 : 0.2 * next();
-    if (name === "model.duration.out.bias" && options.durationBias !== undefined) data.fill(options.durationBias);
+    if (name === "model.duration.out.bias" && options.durationBias != null) data.fill(options.durationBias);
     if (options.poke && name === options.poke.name) data[options.poke.index] = options.poke.value;
     at += Math.ceil(sizes[i] / 4) * 16;
   });

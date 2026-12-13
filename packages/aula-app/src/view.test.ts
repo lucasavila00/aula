@@ -4,7 +4,6 @@ import { uiStrings } from "@beff/aula-video";
 import { placeLabel, placeState, seekText, waitText } from "./view.ts";
 
 const PORTUGUESE = uiStrings("pt-BR");
-
 describe("the seek bar in words (#1025)", () => {
   const moment = {
     ready: [

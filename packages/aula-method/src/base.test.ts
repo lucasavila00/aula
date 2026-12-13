@@ -12,7 +12,7 @@ import { EN } from "@beff/aula-core/test-inputs";
 /** The rule `id` of `ruleSet`, or throws. */
 const ruleOf = (ruleSet: readonly Rule[], id: string): Rule => {
   const found = ruleSet.find((each) => each.id === id);
-  if (found === undefined) throw new Error(`no rule ${id}`);
+  if (found == null) throw new Error(`no rule ${id}`);
   return found;
 };
 

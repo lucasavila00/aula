@@ -15,7 +15,7 @@ export type VoiceLoad =
 
 /** The loads of the voices of the page. `report` gets each change of the load that shows: null
  * when no voice loads. */
-export function voiceLoads(report: (load: VoiceLoad | null) => void) {
+export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void) {
   /** The bytes that arrived of each file, by its path. */
   const received = new Map<string, number>();
   /** The voices that answered a cue: they do not load again. */
@@ -23,12 +23,12 @@ export function voiceLoads(report: (load: VoiceLoad | null) => void) {
   /** The cues of each voice that run now. */
   const running = new Map<Voice, number>();
   /** The voice that loads now. */
-  let loading: Voice | null = null;
+  let loading: Voice | null | undefined = null;
   /** The load that shows, as JSON: a report only for a change. */
   let shown = "null";
   const show = (): void => {
-    let load: VoiceLoad | null = null;
-    if (loading !== null) {
+    let load: VoiceLoad | null | undefined = null;
+    if (loading != null) {
       const { files } = VOICES[loading];
       const got = files.reduce((sum, file) => sum + (received.get(file.path) ?? 0), 0);
       const total = files.reduce((sum, file) => sum + file.bytes, 0);

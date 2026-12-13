@@ -12,19 +12,41 @@
 // `.catch(() => null)`, and the same handler as the second argument of `.then`. Handle the error,
 // or let it go up to the top-level handler. oxlint's `no-empty` rejects an empty `catch {}`.
 //
+// `aula/no-strict-nullish-comparison` (#1466, ported from q's `no-strict-nullish-comparison`):
+// `null` and `undefined` are the same absent value, so a strict comparison to either one
+// (`=== null`, `!== undefined`, ...) is a mistake: it picks a spelling of absent. Use `== null`
+// or `!= null`, which match both.
+//
+// `aula/no-incomplete-nullish-types` (#1466, ported from q's `no-incomplete-nullish-types`):
+// a type that allows absent allows both spellings or neither: a union with exactly one of
+// `null` / `undefined` is incomplete, and an optional declaration (`x?: T`, an optional tuple
+// member, a `TSOptionalType`) whose type allows neither is incomplete, because under
+// `exactOptionalPropertyTypes` it would reject an explicitly absent value the code passes
+// around equating the two. The form is `T | null | undefined`, and for an optional property
+// `x?: T | null | undefined`. An optional method signature is always reported: it cannot
+// carry `null | undefined`, so write it as an optional function-valued property
+// (`foo?: ((args) => Ret) | null | undefined`).
+//
 // `aula/no-inline-iife`: an inline IIFE (`(() => ...)()`, `(function () {...})()`) hides the
 // helper it calls at its use site: declare a named helper function and call it there instead.
 // An IIFE inside a JSX expression container is not reported.
 
 interface Node {
   type: string;
-  name?: string;
-  operator?: string;
-  argument?: Node | null;
-  body?: Node | readonly Node[];
-  arguments?: readonly Node[];
-  callee?: { type: string; object?: Node; property?: Node };
-  parent?: Node | null;
+  name?: string | null | undefined;
+  operator?: string | null | undefined;
+  value: unknown;
+  optional?: boolean | null | undefined;
+  left?: Node | null | undefined;
+  right?: Node | null | undefined;
+  types?: readonly Node[] | null | undefined;
+  typeAnnotation?: Node | null | undefined;
+  elementType?: Node | null | undefined;
+  argument?: Node | null | undefined;
+  body?: Node | readonly Node[] | null | undefined;
+  arguments?: readonly Node[] | null | undefined;
+  callee?: { type: string; object?: Node | null | undefined; property?: Node | null | undefined } | null | undefined;
+  parent?: Node | null | undefined;
 }
 
 interface Context {
@@ -40,7 +62,7 @@ const MESSAGE =
 /** The files that may catch: the `files` option, paths from the workspace root. */
 function allowed(context: Context): readonly string[] {
   const [first] = context.options;
-  const files: unknown = typeof first === "object" && first !== null ? Reflect.get(first, "files") : undefined;
+  const files: unknown = typeof first === "object" && first != null ? Reflect.get(first, "files") : undefined;
   return Array.isArray(files) ? files.filter((f): f is string => typeof f === "string") : [];
 }
 
@@ -49,7 +71,7 @@ const SWALLOW =
 
 /** True when `node` carries nothing: no node, `undefined`, `void x` or a literal (`null` too). */
 function nothing(node: Node | null | undefined): boolean {
-  if (node === null || node === undefined) return true;
+  if (node == null) return true;
   if (node.type === "Identifier") return node.name === "undefined";
   if (node.type === "Literal") return true;
   return node.type === "UnaryExpression" && node.operator === "void";
@@ -60,7 +82,7 @@ const IIFE = "do not inline an IIFE: declare a named helper function and call it
 /** True when an ancestor of `node` is a JSX expression container. */
 function inJsx(node: Node): boolean {
   let current = node.parent;
-  while (current !== null && current !== undefined) {
+  while (current != null) {
     if (current.type === "JSXExpressionContainer") return true;
     current = current.parent;
   }
@@ -69,15 +91,50 @@ function inJsx(node: Node): boolean {
 
 /** True when `node` is a function that drops the error that it gets: its body is empty, or it
  * returns only a value that carries nothing. */
-function swallows(node: Node | undefined): boolean {
+function swallows(node: Node | null | undefined): boolean {
   if (node?.type !== "ArrowFunctionExpression" && node?.type !== "FunctionExpression") return false;
   const body = node.body;
-  if (body === undefined || !("type" in body)) return false;
+  if (body == null || !("type" in body)) return false;
   if (body.type !== "BlockStatement") return nothing(body);
-  const statements = body.body === undefined || "type" in body.body ? [] : body.body;
+  const statements = body.body == null || "type" in body.body ? [] : body.body;
   const [only] = statements;
-  if (only === undefined) return true;
+  if (only == null) return true;
   return statements.length === 1 && only.type === "ReturnStatement" && nothing(only.argument);
+}
+
+const STRICT_EQUALITY = "Use `== null` when checking for null or undefined: they are the same absent value.";
+const STRICT_INEQUALITY = "Use `!= null` when checking for null or undefined: they are the same absent value.";
+const INCOMPLETE_UNION =
+  "Include both `null` and `undefined` in a nullish union: they are the same absent value, so one without the other picks a spelling of absent.";
+const OPTIONAL_WITHOUT_NULLISH =
+  "An optional declaration must include `null | undefined` in its type: absent is `null` and `undefined` alike.";
+const OPTIONAL_METHOD =
+  "An optional method signature cannot include `null | undefined`: use an optional function-valued property type instead.";
+
+/** True when `node` spells absent on one side of a comparison: the `null` literal or `undefined`. */
+function nullishOperand(node: Node | null | undefined): boolean {
+  if (node == null) return false;
+  return (node.type === "Literal" && node.value == null) || (node.type === "Identifier" && node.name === "undefined");
+}
+
+/** The type node of a type annotation, unwrapping the annotation node and parentheses. */
+function typeNodeOf(typeAnnotation: Node | null | undefined): Node | null | undefined {
+  if (typeAnnotation == null) return undefined;
+  const inner = typeAnnotation.type === "TSTypeAnnotation" ? typeAnnotation.typeAnnotation : typeAnnotation;
+  if (inner == null) return undefined;
+  return inner.type === "TSParenthesizedType" ? typeNodeOf(inner.typeAnnotation) : inner;
+}
+
+/** The members of the union `typeAnnotation` names, or the single type it names. */
+function unionTypesOf(typeAnnotation: Node | null | undefined): readonly Node[] {
+  const node = typeNodeOf(typeAnnotation);
+  if (node == null) return [];
+  return node.type === "TSUnionType" ? (node.types ?? []) : [node];
+}
+
+/** True when `types` has a member of the TS node type `kind`. */
+function hasType(types: readonly Node[], kind: string): boolean {
+  return types.some((member) => typeNodeOf(member)?.type === kind);
 }
 
 export default {
@@ -105,7 +162,7 @@ export default {
           CallExpression: (node: Node) => {
             const callee = node.callee;
             const property = callee?.type === "MemberExpression" ? callee.property : undefined;
-            if (property === undefined) return;
+            if (property == null) return;
             // At the name: the place of the `.catch(` or `.then(` of a chain.
             if (property.name === "catch") context.report({ node: property, message: MESSAGE });
             if (property.name === "then" && (node.arguments?.length ?? 0) >= 2) {
@@ -125,7 +182,7 @@ export default {
           const property = callee?.type === "MemberExpression" ? callee.property : undefined;
           const args = node.arguments ?? [];
           const handler = property?.name === "catch" ? args[0] : property?.name === "then" ? args[1] : undefined;
-          if (property !== undefined && swallows(handler)) context.report({ node: property, message: SWALLOW });
+          if (property != null && swallows(handler)) context.report({ node: property, message: SWALLOW });
         },
       }),
     },
@@ -138,6 +195,51 @@ export default {
           context.report({ node, message: IIFE });
         },
       }),
+    },
+    "no-strict-nullish-comparison": {
+      create: (context: Context) => ({
+        BinaryExpression: (node: Node) => {
+          if (node.operator !== "===" && node.operator !== "!==") return;
+          if (!nullishOperand(node.left) && !nullishOperand(node.right)) return;
+          context.report({ node, message: node.operator === "===" ? STRICT_EQUALITY : STRICT_INEQUALITY });
+        },
+      }),
+    },
+    "no-incomplete-nullish-types": {
+      create: (context: Context) => {
+        const checkOptionalType = (node: Node, typeAnnotation: Node | null | undefined) => {
+          const types = unionTypesOf(typeAnnotation);
+          if (hasType(types, "TSNullKeyword") || hasType(types, "TSUndefinedKeyword")) return;
+          context.report({ node, message: OPTIONAL_WITHOUT_NULLISH });
+        };
+        return {
+          Identifier: (node: Node) => {
+            if (node.optional && node.typeAnnotation != null) checkOptionalType(node, node.typeAnnotation);
+          },
+          PropertyDefinition: (node: Node) => {
+            if (node.optional) checkOptionalType(node, node.typeAnnotation);
+          },
+          TSMethodSignature: (node: Node) => {
+            if (node.optional) context.report({ node, message: OPTIONAL_METHOD });
+          },
+          TSNamedTupleMember: (node: Node) => {
+            if (node.optional) checkOptionalType(node, node.elementType);
+          },
+          TSOptionalType: (node: Node) => {
+            checkOptionalType(node, node.typeAnnotation);
+          },
+          TSPropertySignature: (node: Node) => {
+            if (node.optional) checkOptionalType(node, node.typeAnnotation);
+          },
+          TSUnionType: (node: Node) => {
+            const types = node.types ?? [];
+            const hasNull = hasType(types, "TSNullKeyword");
+            const hasUndefined = hasType(types, "TSUndefinedKeyword");
+            if (hasNull === hasUndefined) return;
+            context.report({ node, message: INCOMPLETE_UNION });
+          },
+        };
+      },
     },
   },
 };

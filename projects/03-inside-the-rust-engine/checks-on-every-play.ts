@@ -52,7 +52,11 @@ function frameOutline(width: number, height: number, center: m.Point): m.Mobject
 }
 
 /** A stack under a paragraph: two text bars and, with `view`, a dashed shape with its tag. */
-function stack(x: number, top: number, view: boolean): { group: m.Mobject; dashed?: m.Mobject; tag?: m.Mobject } {
+function stack(
+  x: number,
+  top: number,
+  view: boolean,
+): { group: m.Mobject; dashed?: m.Mobject | null | undefined; tag?: m.Mobject | null | undefined } {
   const texts = [0, 1].map((i) =>
     m
       .Rectangle({ width: 1.2, height: 0.3 })
@@ -313,8 +317,8 @@ export default AulaChapter({
         (s) => {
           const from = starts[1] ?? 0;
           const middle = moveBars[1];
-          if (middle !== undefined) s.play(m.Transform(middle, moveBar(from, from + (durations[1] ?? 0) + LONGER)));
-          const later = [says[2], ticks[2], moveBars[2]].filter((x): x is m.Mobject => x !== undefined);
+          if (middle != null) s.play(m.Transform(middle, moveBar(from, from + (durations[1] ?? 0) + LONGER)));
+          const later = [says[2], ticks[2], moveBars[2]].filter((x): x is m.Mobject => x != null);
           s.play(...later.map((x) => x.animate.shift([LONGER, 0])));
         },
       ),
@@ -339,13 +343,13 @@ export default AulaChapter({
         (s) => {
           s.play(m.Create(check), m.FadeIn(checkName));
           const first = stacks[0];
-          if (first === undefined) return;
+          if (first == null) return;
           const [cx, cy] = check.getCenter();
           s.play(first.group.animate.shift([0, -0.55]));
           s.play(first.group.animate.moveTo([cx, first.group.getCenter()[1]]));
           s.play(first.group.animate.moveTo([cx, cy]));
           const { dashed, tag: view } = first;
-          if (dashed === undefined || view === undefined) return;
+          if (dashed == null || view == null) return;
           const tie = m
             .Line([dashed.getCenter()[0], dashed.bottom() - 0.04], [view.getCenter()[0], view.top() + 0.04])
             .setStroke(INK, { width: 3 });

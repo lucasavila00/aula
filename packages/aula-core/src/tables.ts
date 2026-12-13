@@ -59,15 +59,15 @@ function addBackground(mob: Mobject, color: Color): void {
 /** The options of the grid of a Table (Manim's `arrange_in_grid` keyword arguments). */
 export interface GridConfig {
   /** The edge or corner of each cell that its entry goes to (default the center). */
-  cellAlignment?: Point;
+  cellAlignment?: Point | null | undefined;
   /** One letter for each row: `"u"` (up), `"c"` (center) or `"d"` (down). */
-  rowAlignments?: string;
+  rowAlignments?: string | null | undefined;
   /** One letter for each column: `"l"` (left), `"c"` (center) or `"r"` (right). */
-  colAlignments?: string;
+  colAlignments?: string | null | undefined;
   /** The height of each row; undefined gives the tallest entry. */
-  rowHeights?: readonly (number | undefined)[];
+  rowHeights?: readonly (number | undefined | null)[] | null | undefined;
   /** The width of each column; undefined gives the widest entry. */
-  colWidths?: readonly (number | undefined)[];
+  colWidths?: readonly (number | undefined | null)[] | null | undefined;
 }
 
 /** `f(m)`, or 0 for a mobject with nothing to measure. */
@@ -85,7 +85,7 @@ function grid(table: readonly (readonly Mobject[])[], hBuff: number, vBuff: numb
   const widths = Array.from(
     { length: cols },
     (_, j) =>
-      config.colWidths?.[j] ?? Math.max(0, ...table.map((r) => (r[j] === undefined ? 0 : size(r[j], (x) => x.width)))),
+      config.colWidths?.[j] ?? Math.max(0, ...table.map((r) => (r[j] == null ? 0 : size(r[j], (x) => x.width)))),
   );
   const rowLetter: Readonly<Record<string, number>> = { u: 1, c: 0, d: -1 };
   const colLetter: Readonly<Record<string, number>> = { l: -1, c: 0, r: 1 };
@@ -108,21 +108,21 @@ function grid(table: readonly (readonly Mobject[])[], hBuff: number, vBuff: numb
 
 /** The options of Table (Manim's keyword arguments). */
 export interface TableOptions {
-  rowLabels?: readonly Mobject[];
-  colLabels?: readonly Mobject[];
-  topLeftEntry?: Mobject;
-  vBuff?: number;
-  hBuff?: number;
-  includeOuterLines?: boolean;
-  includeInnerLines?: boolean;
-  addBackgroundRectanglesToEntries?: boolean;
-  entriesBackgroundColor?: Color;
-  includeBackgroundRectangle?: boolean;
-  backgroundRectangleColor?: Color;
-  elementToMobject?: ElementToMobject;
-  elementToMobjectConfig?: ElementConfig;
-  arrangeInGridConfig?: GridConfig;
-  lineConfig?: StyleOptions;
+  rowLabels?: readonly Mobject[] | null | undefined;
+  colLabels?: readonly Mobject[] | null | undefined;
+  topLeftEntry?: Mobject | null | undefined;
+  vBuff?: number | null | undefined;
+  hBuff?: number | null | undefined;
+  includeOuterLines?: boolean | null | undefined;
+  includeInnerLines?: boolean | null | undefined;
+  addBackgroundRectanglesToEntries?: boolean | null | undefined;
+  entriesBackgroundColor?: Color | null | undefined;
+  includeBackgroundRectangle?: boolean | null | undefined;
+  backgroundRectangleColor?: Color | null | undefined;
+  elementToMobject?: ElementToMobject | null | undefined;
+  elementToMobjectConfig?: ElementConfig | null | undefined;
+  arrangeInGridConfig?: GridConfig | null | undefined;
+  lineConfig?: StyleOptions | null | undefined;
 }
 
 /** What Table keeps besides its node. */
@@ -130,9 +130,9 @@ interface TableParts {
   mobTable: Mobject[][];
   elements: Mobject;
   elementsWithoutLabels: Mobject;
-  rowLabels: readonly Mobject[] | undefined;
-  colLabels: readonly Mobject[] | undefined;
-  topLeftEntry: Mobject | undefined;
+  rowLabels: readonly Mobject[] | undefined | null;
+  colLabels: readonly Mobject[] | undefined | null;
+  topLeftEntry: Mobject | undefined | null;
   colDim: number;
   horizontalLines: Mobject;
   verticalLines: Mobject;
@@ -175,25 +175,24 @@ export class TableMobject extends Mobject {
     return VGroup(this.#p.mobTable.map((row) => VGroup(row)));
   }
   setColumnColors(...colors: Color[]): this {
-    this.getColumns().submobjects.forEach((c, i) => colors[i] !== undefined && c.setColor(colors[i]));
+    this.getColumns().submobjects.forEach((c, i) => colors[i] != null && c.setColor(colors[i]));
     return this;
   }
   setRowColors(...colors: Color[]): this {
-    this.getRows().submobjects.forEach((r, i) => colors[i] !== undefined && r.setColor(colors[i]));
+    this.getRows().submobjects.forEach((r, i) => colors[i] != null && r.setColor(colors[i]));
     return this;
   }
   /** All the entries with the labels, or the entry at `pos` (`[row, column]`, from 1). */
-  getEntries(pos?: readonly [number, number]): Mobject {
-    if (pos === undefined) return this.#p.elements;
+  getEntries(pos?: readonly [number, number] | null | undefined): Mobject {
+    if (pos == null) return this.#p.elements;
     const width = this.#p.mobTable[0]?.length ?? 0;
-    const noCorner =
-      this.#p.rowLabels !== undefined && this.#p.colLabels !== undefined && this.#p.topLeftEntry === undefined;
+    const noCorner = this.#p.rowLabels != null && this.#p.colLabels != null && this.#p.topLeftEntry == null;
     const index = width * (pos[0] - 1) + pos[1] - (noCorner ? 2 : 1);
     return this.#p.elements.submobjects[index] ?? wrong("getEntries", `the table has no entry at [${pos.join(", ")}]`);
   }
   /** The entries without the labels, or the one at `pos` (`[row, column]`, from 1). */
-  getEntriesWithoutLabels(pos?: readonly [number, number]): Mobject {
-    if (pos === undefined) return this.#p.elementsWithoutLabels;
+  getEntriesWithoutLabels(pos?: readonly [number, number] | null | undefined): Mobject {
+    if (pos == null) return this.#p.elementsWithoutLabels;
     const index = this.#p.colDim * (pos[0] - 1) + pos[1] - 1;
     const entry = this.#p.elementsWithoutLabels.submobjects[index];
     return entry ?? wrong("getEntriesWithoutLabels", `the table has no entry at [${pos.join(", ")}]`);
@@ -206,7 +205,9 @@ export class TableMobject extends Mobject {
   }
   /** The top-left entry, the column labels and the row labels. */
   getLabels(): Mobject {
-    const { topLeftEntry, colLabels = [], rowLabels = [] } = this.#p;
+    const { topLeftEntry, colLabels: colLabelsValue = [], rowLabels: rowLabelsValue = [] } = this.#p;
+    const colLabels = colLabelsValue ?? [];
+    const rowLabels = rowLabelsValue ?? [];
     return VGroup(topLeftEntry ?? [], colLabels, rowLabels);
   }
   /** A BackgroundRectangle behind each entry. */
@@ -219,7 +220,7 @@ export class TableMobject extends Mobject {
   getCell(pos: readonly [number, number] = [1, 1], opts: StyleOptions = {}): Mobject {
     const row = this.getRows().submobjects[pos[0] - 1];
     const col = this.getColumns().submobjects[pos[1] - 1];
-    if (row === undefined || col === undefined) return wrong("getCell", `the table has no cell at [${pos.join(", ")}]`);
+    if (row == null || col == null) return wrong("getCell", `the table has no cell at [${pos.join(", ")}]`);
     const [l, r] = [col.left() - this.hBuff / 2, col.right() + this.hBuff / 2];
     const [t, b] = [row.top() + this.vBuff / 2, row.bottom() - this.vBuff / 2];
     return Polygon([l, t], [r, t], [r, b], [l, b], opts);
@@ -228,7 +229,7 @@ export class TableMobject extends Mobject {
   getHighlightedCell(
     pos: readonly [number, number] = [1, 1],
     color: Color = PURE_YELLOW,
-    opts: { fillOpacity?: number; buff?: number } = {},
+    opts: { fillOpacity?: number | null | undefined; buff?: number | null | undefined } = {},
   ): Mobject {
     return BackgroundRectangle(this.getCell(pos), { color, ...opts });
   }
@@ -236,7 +237,7 @@ export class TableMobject extends Mobject {
   addHighlightedCell(
     pos: readonly [number, number] = [1, 1],
     color: Color = PURE_YELLOW,
-    opts: { fillOpacity?: number; buff?: number } = {},
+    opts: { fillOpacity?: number | null | undefined; buff?: number | null | undefined } = {},
   ): this {
     const cell = this.getHighlightedCell(pos, color, opts);
     addToBack(this, cell);
@@ -247,20 +248,25 @@ export class TableMobject extends Mobject {
    * other by `lagRatio` (Manim `Table.create`). */
   create(
     opts: {
-      lagRatio?: number;
-      lineAnimation?: (m: Mobject) => Animation;
-      labelAnimation?: (m: Mobject) => Animation;
-      elementAnimation?: (m: Mobject) => Animation;
-      entryAnimation?: (m: Mobject) => Animation;
+      lagRatio?: number | null | undefined;
+      lineAnimation?: ((m: Mobject) => Animation) | null | undefined;
+      labelAnimation?: ((m: Mobject) => Animation) | null | undefined;
+      elementAnimation?: ((m: Mobject) => Animation) | null | undefined;
+      entryAnimation?: ((m: Mobject) => Animation) | null | undefined;
     } = {},
   ): Animation {
     const {
-      lagRatio = 1,
-      lineAnimation = (m: Mobject) => Create(m),
-      labelAnimation = (m: Mobject) => Write(m),
-      elementAnimation = (m: Mobject) => Create(m),
-      entryAnimation = (m: Mobject) => FadeIn(m),
+      lagRatio: lagRatioValue = 1,
+      lineAnimation: lineAnimationValue = (m: Mobject) => Create(m),
+      labelAnimation: labelAnimationValue = (m: Mobject) => Write(m),
+      elementAnimation: elementAnimationValue = (m: Mobject) => Create(m),
+      entryAnimation: entryAnimationValue = (m: Mobject) => FadeIn(m),
     } = opts;
+    const lagRatio = lagRatioValue ?? 1;
+    const lineAnimation = lineAnimationValue ?? ((m: Mobject) => Create(m));
+    const labelAnimation = labelAnimationValue ?? ((m: Mobject) => Write(m));
+    const elementAnimation = elementAnimationValue ?? ((m: Mobject) => Create(m));
+    const entryAnimation = entryAnimationValue ?? ((m: Mobject) => FadeIn(m));
     const animations = [
       lineAnimation(VGroup(this.#p.verticalLines, this.#p.horizontalLines)),
       elementAnimation(this.#p.elementsWithoutLabels),
@@ -269,16 +275,21 @@ export class TableMobject extends Mobject {
     if (labels.length > 0) animations.push(labelAnimation(labels));
     for (const entry of this.#p.elementsWithoutLabels) {
       const bg = this.#p.backgrounds.get(entry);
-      if (bg !== undefined) animations.push(entryAnimation(bg));
+      if (bg != null) animations.push(entryAnimation(bg));
     }
     return AnimationGroup(...animations, { lagRatio });
   }
   /** Scales the table and its buffs. With `scaleStroke`, the stroke widths scale too. */
   override scale(
     scaleFactor: number,
-    opts: { aboutPoint?: Point; aboutEdge?: Point; scaleStroke?: boolean } = {},
+    opts: {
+      aboutPoint?: Point | null | undefined;
+      aboutEdge?: Point | null | undefined;
+      scaleStroke?: boolean | null | undefined;
+    } = {},
   ): this {
-    const { scaleStroke = false, ...rest } = opts;
+    const { scaleStroke: scaleStrokeValue = false, ...rest } = opts;
+    const scaleStroke = scaleStrokeValue ?? false;
     this.hBuff *= scaleFactor;
     this.vBuff *= scaleFactor;
     super.scale(scaleFactor, rest);
@@ -301,30 +312,42 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
     rowLabels,
     colLabels,
     topLeftEntry,
-    vBuff = 0.8,
-    hBuff = 1.3,
-    includeOuterLines = false,
-    includeInnerLines = true,
-    addBackgroundRectanglesToEntries = false,
-    entriesBackgroundColor = BLACK,
-    includeBackgroundRectangle = false,
-    backgroundRectangleColor = BLACK,
-    elementToMobject = entryText((s, c) => Paragraph(s, c)),
-    elementToMobjectConfig = {},
-    arrangeInGridConfig = {},
-    lineConfig = {},
+    vBuff: vBuffValue = 0.8,
+    hBuff: hBuffValue = 1.3,
+    includeOuterLines: includeOuterLinesValue = false,
+    includeInnerLines: includeInnerLinesValue = true,
+    addBackgroundRectanglesToEntries: addBackgroundRectanglesToEntriesValue = false,
+    entriesBackgroundColor: entriesBackgroundColorValue = BLACK,
+    includeBackgroundRectangle: includeBackgroundRectangleValue = false,
+    backgroundRectangleColor: backgroundRectangleColorValue = BLACK,
+    elementToMobject: elementToMobjectValue = entryText((s, c) => Paragraph(s, c)),
+    elementToMobjectConfig: elementToMobjectConfigValue = {},
+    arrangeInGridConfig: arrangeInGridConfigValue = {},
+    lineConfig: lineConfigValue = {},
   } = opts;
+  const vBuff = vBuffValue ?? 0.8;
+  const hBuff = hBuffValue ?? 1.3;
+  const includeOuterLines = includeOuterLinesValue ?? false;
+  const includeInnerLines = includeInnerLinesValue ?? true;
+  const addBackgroundRectanglesToEntries = addBackgroundRectanglesToEntriesValue ?? false;
+  const entriesBackgroundColor = entriesBackgroundColorValue ?? BLACK;
+  const includeBackgroundRectangle = includeBackgroundRectangleValue ?? false;
+  const backgroundRectangleColor = backgroundRectangleColorValue ?? BLACK;
+  const elementToMobject = elementToMobjectValue ?? entryText((s, c) => Paragraph(s, c));
+  const elementToMobjectConfig = elementToMobjectConfigValue ?? {};
+  const arrangeInGridConfig = arrangeInGridConfigValue ?? {};
+  const lineConfig = lineConfigValue ?? {};
   const colDim = table[0]?.length ?? 0;
   if (table.some((row) => row.length !== colDim)) wrong("Table", "not all rows of the table have the same length");
   const mobTable = table.map((row) => row.map((item) => elementToMobject(item, elementToMobjectConfig)));
   const elementsWithoutLabels = VGroup(mobTable.flat());
-  const rows = rowLabels === undefined || rowLabels.length === 0 ? undefined : rowLabels;
-  const cols = colLabels === undefined || colLabels.length === 0 ? undefined : colLabels;
-  if (rows !== undefined) rows.forEach((label, k) => mobTable[k]?.unshift(label));
-  if (cols !== undefined) mobTable.unshift(rows === undefined ? [...cols] : [topLeftEntry ?? VGroup(), ...cols]);
+  const rows = rowLabels == null || rowLabels.length === 0 ? undefined : rowLabels;
+  const cols = colLabels == null || colLabels.length === 0 ? undefined : colLabels;
+  if (rows != null) rows.forEach((label, k) => mobTable[k]?.unshift(label));
+  if (cols != null) mobTable.unshift(rows == null ? [...cols] : [topLeftEntry ?? VGroup(), ...cols]);
   grid(mobTable, hBuff, vBuff, arrangeInGridConfig);
   const all = mobTable.flat();
-  const elements = VGroup(all[0] !== undefined && !all[0].hasPoints() && all[0].length === 0 ? all.slice(1) : all);
+  const elements = VGroup(all[0] != null && !all[0].hasPoints() && all[0].length === 0 ? all.slice(1) : all);
   const node = VGroup(elements);
   node.center();
   const rowsOf = (): Mobject[] => mobTable.map((row) => VGroup(row));
@@ -335,14 +358,14 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
   const hLine = (y: number): Mobject => Line([left, y], [right, y], lineConfig);
   if (includeOuterLines) {
     const [first, last] = [rowGroups[0], rowGroups.at(-1)];
-    if (first !== undefined && last !== undefined) {
+    if (first != null && last != null) {
       horizontal.push(hLine(first.top() + vBuff / 2), hLine(last.bottom() - vBuff / 2));
     }
   }
   if (includeInnerLines) {
     for (let k = 0; k + 1 < rowGroups.length; k++) {
       const [a, b] = [rowGroups[k], rowGroups[k + 1]];
-      if (a !== undefined && b !== undefined) horizontal.push(hLine(b.top() + (a.bottom() - b.top()) / 2));
+      if (a != null && b != null) horizontal.push(hLine(b.top() + (a.bottom() - b.top()) / 2));
     }
   }
   const [top, bottom] = [node.top() + vBuff / 2, node.bottom() - vBuff / 2];
@@ -350,7 +373,7 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
   const colGroups = colsOf();
   if (includeOuterLines) {
     const [first, last] = [colGroups[0], colGroups.at(-1)];
-    if (first !== undefined && last !== undefined) {
+    if (first != null && last != null) {
       const x0 = first.left() - hBuff / 2;
       const x1 = last.right() + hBuff / 2;
       vertical.push(Line([x0, top], [x0, bottom], lineConfig), Line([x1, top], [x1, bottom], lineConfig));
@@ -359,7 +382,7 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
   if (includeInnerLines) {
     for (let k = 0; k + 1 < colGroups.length; k++) {
       const [a, b] = [colGroups[k], colGroups[k + 1]];
-      if (a !== undefined && b !== undefined) {
+      if (a != null && b != null) {
         const x = b.left() + (a.right() - b.left()) / 2;
         vertical.push(Line([x, bottom], [x, top], lineConfig));
       }
@@ -415,19 +438,19 @@ function numberEntry(make: (n: number, o: DecimalNumberOptions) => Mobject): Ele
 
 /** The options of Matrix (Manim's keyword arguments). */
 export interface MatrixOptions {
-  vBuff?: number;
-  hBuff?: number;
-  bracketHBuff?: number;
-  bracketVBuff?: number;
-  addBackgroundRectanglesToEntries?: boolean;
-  includeBackgroundRectangle?: boolean;
-  elementToMobject?: ElementToMobject;
-  elementToMobjectConfig?: ElementConfig;
-  elementAlignmentCorner?: Point;
-  leftBracket?: string;
-  rightBracket?: string;
-  stretchBrackets?: boolean;
-  bracketConfig?: { fontSize?: number; color?: Color };
+  vBuff?: number | null | undefined;
+  hBuff?: number | null | undefined;
+  bracketHBuff?: number | null | undefined;
+  bracketVBuff?: number | null | undefined;
+  addBackgroundRectanglesToEntries?: boolean | null | undefined;
+  includeBackgroundRectangle?: boolean | null | undefined;
+  elementToMobject?: ElementToMobject | null | undefined;
+  elementToMobjectConfig?: ElementConfig | null | undefined;
+  elementAlignmentCorner?: Point | null | undefined;
+  leftBracket?: string | null | undefined;
+  rightBracket?: string | null | undefined;
+  stretchBrackets?: boolean | null | undefined;
+  bracketConfig?: { fontSize?: number | null | undefined; color?: Color | null | undefined } | null | undefined;
 }
 
 /** A matrix: Manim's `Matrix`. Its submobjects are the entries (one VGroup) and the brackets. */
@@ -450,11 +473,11 @@ export class MatrixMobject extends Mobject {
     return VGroup(this.#mobMatrix.map((row) => VGroup(row)));
   }
   setColumnColors(...colors: Color[]): this {
-    this.getColumns().submobjects.forEach((c, i) => colors[i] !== undefined && c.setColor(colors[i]));
+    this.getColumns().submobjects.forEach((c, i) => colors[i] != null && c.setColor(colors[i]));
     return this;
   }
   setRowColors(...colors: Color[]): this {
-    this.getRows().submobjects.forEach((r, i) => colors[i] !== undefined && r.setColor(colors[i]));
+    this.getRows().submobjects.forEach((r, i) => colors[i] != null && r.setColor(colors[i]));
     return this;
   }
   /** A BackgroundRectangle behind each entry. */
@@ -482,20 +505,33 @@ export class MatrixMobject extends Mobject {
  * (a `MathTex` by default), between brackets that `\\left` and `\\right` draw. */
 export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOptions = {}): MatrixMobject {
   const {
-    vBuff = 0.8,
-    hBuff = 1.3,
-    bracketHBuff = MED_SMALL_BUFF,
-    bracketVBuff = MED_SMALL_BUFF,
-    addBackgroundRectanglesToEntries = false,
-    includeBackgroundRectangle = false,
-    elementToMobject = entryText((s, c) => MathTex(s, c)),
-    elementToMobjectConfig = {},
-    elementAlignmentCorner = DR,
-    leftBracket = "[",
-    rightBracket = "]",
-    stretchBrackets = true,
-    bracketConfig = {},
+    vBuff: vBuffValue = 0.8,
+    hBuff: hBuffValue = 1.3,
+    bracketHBuff: bracketHBuffValue = MED_SMALL_BUFF,
+    bracketVBuff: bracketVBuffValue = MED_SMALL_BUFF,
+    addBackgroundRectanglesToEntries: addBackgroundRectanglesToEntriesValue = false,
+    includeBackgroundRectangle: includeBackgroundRectangleValue = false,
+    elementToMobject: elementToMobjectValue = entryText((s, c) => MathTex(s, c)),
+    elementToMobjectConfig: elementToMobjectConfigValue = {},
+    elementAlignmentCorner: elementAlignmentCornerValue = DR,
+    leftBracket: leftBracketValue = "[",
+    rightBracket: rightBracketValue = "]",
+    stretchBrackets: stretchBracketsValue = true,
+    bracketConfig: bracketConfigValue = {},
   } = opts;
+  const vBuff = vBuffValue ?? 0.8;
+  const hBuff = hBuffValue ?? 1.3;
+  const bracketHBuff = bracketHBuffValue ?? MED_SMALL_BUFF;
+  const bracketVBuff = bracketVBuffValue ?? MED_SMALL_BUFF;
+  const addBackgroundRectanglesToEntries = addBackgroundRectanglesToEntriesValue ?? false;
+  const includeBackgroundRectangle = includeBackgroundRectangleValue ?? false;
+  const elementToMobject = elementToMobjectValue ?? entryText((s, c) => MathTex(s, c));
+  const elementToMobjectConfig = elementToMobjectConfigValue ?? {};
+  const elementAlignmentCorner = elementAlignmentCornerValue ?? DR;
+  const leftBracket = leftBracketValue ?? "[";
+  const rightBracket = rightBracketValue ?? "]";
+  const stretchBrackets = stretchBracketsValue ?? true;
+  const bracketConfig = bracketConfigValue ?? {};
   const mobMatrix = matrix.map((row, i) =>
     row.map((item, j) =>
       elementToMobject(item, elementToMobjectConfig).moveTo([j * hBuff, -i * vBuff], {
@@ -553,19 +589,29 @@ export function matrixToMobject(matrix: readonly (readonly Entry[])[] | readonly
 /** `det(…)` around a Matrix, and `= determinant` with a determinant (Manim `get_det_text`). */
 export function getDetText(
   matrix: Mobject,
-  opts: { determinant?: number | string; backgroundRect?: boolean; initialScaleFactor?: number } = {},
+  opts: {
+    determinant?: number | string | null | undefined;
+    backgroundRect?: boolean | null | undefined;
+    initialScaleFactor?: number | null | undefined;
+  } = {},
 ): Mobject {
-  const { determinant, backgroundRect = false, initialScaleFactor = 2 } = opts;
+  const {
+    determinant,
+    backgroundRect: backgroundRectValue = false,
+    initialScaleFactor: initialScaleFactorValue = 2,
+  } = opts;
+  const backgroundRect = backgroundRectValue ?? false;
+  const initialScaleFactor = initialScaleFactorValue ?? 2;
   const parens = MathTex("(", ")").scale(initialScaleFactor);
   parens.stretchToFitHeight(matrix.height);
   const [l, r] = parens.submobjects;
-  if (l === undefined || r === undefined) return wrong("getDetText", "the parentheses have no parts");
+  if (l == null || r == null) return wrong("getDetText", "the parentheses have no parts");
   l.nextTo(matrix, LEFT, { buff: 0.1 });
   r.nextTo(matrix, RIGHT, { buff: 0.1 });
   const det = Tex("det").scale(initialScaleFactor).nextTo(l, LEFT, { buff: 0.1 });
   if (backgroundRect) addBackground(det, BLACK);
   const text = VGroup(det, l, r);
-  if (determinant !== undefined) {
+  if (determinant != null) {
     const eq = MathTex("=").nextTo(r, RIGHT, { buff: 0.1 });
     text.add(eq, MathTex(String(determinant)).nextTo(eq, RIGHT, { buff: 0.2 }));
   }

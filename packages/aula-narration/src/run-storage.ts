@@ -31,7 +31,7 @@ export const processRunStorage = new InMemoryRunStorage();
 /** Returns the value for `id` in `map`, or computes, stores, and returns it. */
 export function getOrCompute<T>(map: Map<string, T>, id: string, compute: () => T): T {
   const hit = map.get(id);
-  if (hit !== undefined) return hit;
+  if (hit != null) return hit;
   const value = compute();
   map.set(id, value);
   return value;

@@ -138,7 +138,7 @@ test("a damaged entry fails with its path", async () => {
   const words = ["A", "square."];
   await narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
   const [entry] = await fs.readdir(folder.path);
-  if (entry === undefined) throw new Error("no entry was kept");
+  if (entry == null) throw new Error("no entry was kept");
   const file = path.join(folder.path, entry);
   await fs.writeFile(file, '{"_tag": "Ri');
   await expect(narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words))).rejects.toThrow(
@@ -151,7 +151,7 @@ test("a cache entry of another shape fails with its path and is not timed from i
   const words = ["A", "square."];
   await narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
   const [entry] = await fs.readdir(folder.path);
-  if (entry === undefined) throw new Error("no entry was kept");
+  if (entry == null) throw new Error("no entry was kept");
   const file = path.join(folder.path, entry);
   // Valid JSON, another shape: the Beff parser of the kept timing rejects it (with the path),
   // instead of the wrong shape becoming timings.

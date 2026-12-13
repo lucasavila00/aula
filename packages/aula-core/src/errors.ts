@@ -9,19 +9,19 @@ export type Either<E, A> = { _tag: "Left"; left: E } | { _tag: "Right"; right: A
 
 /** A aula error: `diagnostic` keeps its own place, if any. */
 export class AulaError extends Error {
-  readonly hint: string | undefined;
+  readonly hint: string | undefined | null;
   readonly diagnostic: Diagnostic;
   /** A define call (`AulaVideo`): a diagnostic with no place of its own is at the caller of
    * this call. */
-  readonly call: Error | undefined;
+  readonly call: Error | undefined | null;
   /** A place that a module loader finds (the line of an import), with its file as the stack
    * frames name it: a diagnostic with no place of its own is there, and the host names the file. */
-  readonly at: { readonly file: string; readonly line: number; readonly col: number } | undefined;
+  readonly at: { readonly file: string; readonly line: number; readonly col: number } | undefined | null;
 
   constructor(
     diagnostic: Diagnostic,
-    call?: Error,
-    at?: { readonly file: string; readonly line: number; readonly col: number },
+    call?: Error | null | undefined,
+    at?: { readonly file: string; readonly line: number; readonly col: number } | null | undefined,
   ) {
     super(diagnostic.message);
     this.name = "AulaError";
@@ -34,19 +34,19 @@ export class AulaError extends Error {
 
 /** A AulaError with `message` and an optional hint: the fix. The diagnostic's `code` is
  * `api-error` (stable for `aula check --json`). */
-export function aulaError(message: string, hint?: string): AulaError {
+export function aulaError(message: string, hint?: string | null | undefined): AulaError {
   return new AulaError({
     severity: "error",
     code: "api-error",
     message,
     stack: [],
     related: [],
-    ...(hint === undefined ? {} : { hint }),
+    ...(hint == null ? {} : { hint }),
   });
 }
 
 /** Throws a AulaError with `message` and an optional hint: the fix. */
-export function fault(message: string, hint?: string): never {
+export function fault(message: string, hint?: string | null | undefined): never {
   throw aulaError(message, hint);
 }
 

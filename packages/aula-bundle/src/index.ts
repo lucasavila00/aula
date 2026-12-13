@@ -35,13 +35,13 @@ export { Parsers } from "./parsers.ts";
 /** The files of a folder, by paths from it (`/`-separated, no leading `/`). */
 export interface Tree {
   /** The text of `path`, or null when there is no such file. */
-  read(path: string): Promise<string | null>;
+  read(path: string): Promise<string | null | undefined>;
   /** The names of the subfolders of `folder` ("" is the root). */
   list(folder: string): Promise<string[]>;
   /** The path from the root of the real folder of `folder`, after links (a `file:` or workspace
    * package in `node_modules` is a link): null when the real folder is outside the root or in a
    * `node_modules` folder, or when there is no such folder. A tree with no links leaves it out. */
-  real?(folder: string): Promise<string | null>;
+  real?: ((folder: string) => Promise<string | null | undefined>) | null | undefined;
 }
 
 /** Host-provided bundler capability (esbuild-wasm in Node). */
@@ -74,7 +74,7 @@ export function linkBundle(code: string, player: ImportMap): string {
   let out = code;
   for (const [pkg, placeholder] of Object.entries(PROVIDED_IMPORTS)) {
     const target = player[pkg];
-    if (target !== undefined) out = out.replaceAll(JSON.stringify(placeholder), JSON.stringify(target));
+    if (target != null) out = out.replaceAll(JSON.stringify(placeholder), JSON.stringify(target));
   }
   return out;
 }
@@ -89,7 +89,7 @@ export interface WorkspaceBundle {
   /** Source map JSON whose source names start with `SOURCE_PREFIX`. */
   map: string;
   /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
-  includeDrafts?: boolean;
+  includeDrafts?: boolean | null | undefined;
 }
 
 /** The output of `bundleWorkspace`: the canonical `WorkspaceBundle` and the workspace-relative
@@ -109,7 +109,7 @@ function dirname(path: string): string {
 }
 
 /** `relative` resolved against the folder `from`; null when it leaves the root. */
-function join(from: string, relative: string): string | null {
+function join(from: string, relative: string): string | null | undefined {
   const parts = from === "" ? [] : from.split("/");
   for (const part of relative.split("/")) {
     if (part === "" || part === ".") continue;
@@ -157,27 +157,27 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
     setup(build) {
       build.onResolve({ filter: /.*/ }, async (args) => {
         const url = imports[args.path];
-        if (url !== undefined) return { path: url, external: true };
+        if (url != null) return { path: url, external: true };
         // esbuild names some entry points with a leading "./".
         if (args.kind === "entry-point") return { path: join("", args.path) ?? args.path, namespace: "tree" };
         if (!args.path.startsWith("./") && !args.path.startsWith("../")) {
           const file = await resolvePackage(tree, args.path, args.importer);
-          if (file !== null) return resolved(args.path, file);
+          if (file != null) return resolved(args.path, file);
           return {
             errors: [{ text: `cannot find the package "${args.path}" in node_modules or the workspace packages` }],
           };
         }
         const path = join(dirname(args.importer), args.path);
-        if (path === null) return { errors: [{ text: `"${args.path}" is outside the folder you opened` }] };
+        if (path == null) return { errors: [{ text: `"${args.path}" is outside the folder you opened` }] };
         for (const candidate of [path, `${path}.ts`, `${path}/index.ts`]) {
-          if ((await tree.read(candidate)) !== null) return resolved(args.path, candidate);
+          if ((await tree.read(candidate)) != null) return resolved(args.path, candidate);
         }
         return failed(missingFile(args.path, path));
       });
       build.onLoad({ filter: /.*/, namespace: "tree" }, async (args) => {
         if (isAssetFile(args.path)) return { contents: assetModule(args.path), loader: "js" };
         const contents = await tree.read(args.path);
-        if (contents === null) return { errors: [{ text: `cannot read ${args.path}` }] };
+        if (contents == null) return { errors: [{ text: `cannot read ${args.path}` }] };
         return { contents, loader: loaderOf(args.path) };
       });
     },
@@ -185,22 +185,22 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
 }
 
 interface EsbuildMessage {
-  detail?: unknown;
-  pluginName?: string;
+  detail: unknown;
+  pluginName?: string | null | undefined;
   text: string;
-  location: { file: string; line: number; column: number } | null;
-  notes?: readonly { text: string }[];
+  location: { file: string; line: number; column: number } | null | undefined;
+  notes?: readonly { text: string }[] | null | undefined;
 }
 
 function isMessage(value: unknown): value is EsbuildMessage {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "text") === "string";
+  return typeof value === "object" && value != null && typeof Reflect.get(value, "text") === "string";
 }
 
 /** The diagnostic of an esbuild message, at its place in the tree. An error of the plugin has its
  * code and its fix. */
 const diagnostic = ({ detail, pluginName, text, location: at, notes }: EsbuildMessage): Diagnostic => {
   const code = pluginName === PLUGIN && typeof detail === "string" ? detail : undefined;
-  const hint = code === undefined ? undefined : notes?.[0]?.text;
+  const hint = code == null ? undefined : notes?.[0]?.text;
   return {
     severity: "error",
     code: code ?? "bundle-error",
@@ -208,7 +208,7 @@ const diagnostic = ({ detail, pluginName, text, location: at, notes }: EsbuildMe
     ...(at ? { location: { file: at.file.replace(SOURCE_PREFIX, ""), line: at.line, col: at.column + 1 } } : {}),
     stack: [],
     related: [],
-    ...(hint === undefined ? {} : { hint }),
+    ...(hint == null ? {} : { hint }),
   };
 };
 
@@ -237,13 +237,13 @@ export async function bundle(
       plugins: [treePlugin(tree, imports)],
     });
   } catch (error) {
-    const errors: unknown = typeof error === "object" && error !== null ? Reflect.get(error, "errors") : undefined;
+    const errors: unknown = typeof error === "object" && error != null ? Reflect.get(error, "errors") : undefined;
     if (Array.isArray(errors) && errors.every(isMessage)) return { _tag: "Left", left: errors.map(diagnostic) };
     throw error;
   }
   const code = result.outputFiles.find((f) => f.path.endsWith(".js"))?.text;
   const map = result.outputFiles.find((f) => f.path.endsWith(".js.map"))?.text;
-  if (code === undefined || map === undefined) throw new Error("esbuild wrote no bundle");
+  if (code == null || map == null) throw new Error("esbuild wrote no bundle");
   const inputs = Object.keys(result.metafile?.inputs ?? {})
     .filter((input) => input.startsWith(SOURCE_PREFIX))
     .map((input) => input.slice(SOURCE_PREFIX.length));
@@ -253,24 +253,24 @@ export async function bundle(
 /** The file of `subpath` (`.` or `./x`) in a package.json's `exports` (parsed by
  * `Parsers.PackageExports`): a string for the subpath, the first target of a fallback
  * list, or the `browser`/`import`/`default` condition of the subpath. */
-export function exportTarget(exports: PackageExports, subpath: string): string | null {
+export function exportTarget(exports: PackageExports, subpath: string): string | null | undefined {
   if (typeof exports === "string") return subpath === "." ? exports : null;
-  if (exports === null) return null;
+  if (exports == null) return null;
   if (Array.isArray(exports)) {
     for (const one of exports) {
       const target = exportTarget(one, ".");
-      if (target !== null) return target;
+      if (target != null) return target;
     }
     return null;
   }
   const keys = Object.keys(exports);
   if (keys.some((key) => key.startsWith("."))) {
     const value = exports[subpath];
-    return value === undefined ? null : exportTarget(value, ".");
+    return value == null ? null : exportTarget(value, ".");
   }
   for (const key of ["browser", "import", "default"]) {
     const value = exports[key];
-    if (value !== undefined) return exportTarget(value, ".");
+    if (value != null) return exportTarget(value, ".");
   }
   return null;
 }
@@ -286,23 +286,23 @@ function packageOf(specifier: string): { name: string; subpath: string } {
 /** The module file of a package folder's `subpath`, or null without a package.json there.
  * An `exports` that does not parse, and a package that gives no target of the subpath,
  * throw naming its package.json. */
-async function packageModule(tree: Tree, folder: string, subpath: string): Promise<string | null> {
+async function packageModule(tree: Tree, folder: string, subpath: string): Promise<string | null | undefined> {
   const file = `${folder}/package.json`;
   const found = manifest(file, await tree.read(file));
   if (!found) return null;
-  let target: string | null = null;
-  if (found.exports !== undefined) {
+  let target: string | null | undefined = null;
+  if (found.exports != null) {
     const parsed = Parsers.PackageExports.safeParse(found.exports);
     if (!parsed.success) throw new Error(`${file}: exports: ${printErrors(parsed.errors)}`);
     target = exportTarget(parsed.data, subpath);
   }
-  if (target === null) {
+  if (target == null) {
     if (subpath === ".") {
-      if (found.module !== undefined) target = found.module;
-      else if (found.main !== undefined) target = found.main;
+      if (found.module != null) target = found.module;
+      else if (found.main != null) target = found.main;
     } else target = subpath;
   }
-  if (target === null) throw new Error(`${file} gives no target for "${subpath}"`);
+  if (target == null) throw new Error(`${file} gives no target for "${subpath}"`);
   return join(folder, target);
 }
 
@@ -310,22 +310,22 @@ async function packageModule(tree: Tree, folder: string, subpath: string): Promi
  * from the importer's folder up to the root, as Node finds it. A package that is a link to a
  * folder in the root has the real path of that folder (`Tree.real`); any other package keeps
  * `node_modules/<name>/<path>`. */
-async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null> {
+async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null | undefined> {
   const { name, subpath } = packageOf(specifier);
   for (let dir = dirname(importer); ; dir = dirname(dir)) {
     const linked = dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`;
     // A file has one name: its real path from the root, when the package is a link to a folder
     // in the root (#1072).
     const found = await packageModule(tree, (await tree.real?.(linked)) ?? linked, subpath);
-    if (found !== null) return found;
+    if (found != null) return found;
     if (dir === "") return null;
   }
 }
 
 /** The package.json `file` of text `text`: null when there is none, or when it is not a package
  * manifest. Text that is not JSON throws JSON.parse's error. */
-function manifest(file: string, text: string | null): PackageJson | null {
-  if (text === null) return null;
+function manifest(file: string, text: string | null | undefined): PackageJson | null | undefined {
+  if (text == null) return null;
   const parsed = Parsers.PackageJson.safeParse(JSON.parse(text));
   return parsed.success ? parsed.data : null;
 }
@@ -335,14 +335,14 @@ function manifest(file: string, text: string | null): PackageJson | null {
 async function workspaceFolders(tree: Tree): Promise<string[]> {
   const patterns: string[] = [];
   const pnpm = await tree.read("pnpm-workspace.yaml");
-  if (pnpm !== null) {
+  if (pnpm != null) {
     let inside = false;
     for (const line of pnpm.split("\n")) {
       if (/^packages:\s*$/.test(line)) inside = true;
       else if (/^\S/.test(line)) inside = false;
       else if (inside) {
         const item = /^\s*-\s*["']?([^"'#]+?)["']?\s*(#.*)?$/.exec(line)?.[1];
-        if (item !== undefined) patterns.push(item);
+        if (item != null) patterns.push(item);
       }
     }
   }
@@ -361,9 +361,13 @@ async function workspaceFolders(tree: Tree): Promise<string[]> {
 /** The module of the bare `specifier` imported by `importer`: under `node_modules`, else among
  * the workspace packages (a folder that a browser opens has no links to them); null when no
  * package has that name. */
-export async function resolvePackage(tree: Tree, specifier: string, importer: string): Promise<string | null> {
+export async function resolvePackage(
+  tree: Tree,
+  specifier: string,
+  importer: string,
+): Promise<string | null | undefined> {
   const installed = await resolveBare(tree, specifier, importer);
-  if (installed !== null) return installed;
+  if (installed != null) return installed;
   const { name, subpath } = packageOf(specifier);
   for (const folder of await workspaceFolders(tree)) {
     if (manifest(`${folder}/package.json`, await tree.read(`${folder}/package.json`))?.name !== name) continue;
@@ -398,7 +402,7 @@ export async function bundleWorkspace(
   root: string,
   entry: string = INDEX,
 ): Promise<Either<Diagnostic[], BundledWorkspace>> {
-  if ((await tree.read(entry)) === null) throw new Error(noIndexMessage(root));
+  if ((await tree.read(entry)) == null) throw new Error(noIndexMessage(root));
   const bundled = await bundle(bundler, tree, entry, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;
   const { code, map, inputs } = bundled.right;

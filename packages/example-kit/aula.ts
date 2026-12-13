@@ -33,7 +33,12 @@ export const label = (text: string, color: m.Color = INK, size = LABEL): m.Mobje
 export function box(
   name: string,
   color: m.Color,
-  opts: { width?: number; height?: number; fill?: number; size?: number } = {},
+  opts: {
+    width?: number | null | undefined;
+    height?: number | null | undefined;
+    fill?: number | null | undefined;
+    size?: number | null | undefined;
+  } = {},
 ): { group: m.Mobject; frame: m.Mobject; name: m.Mobject } {
   const frame = m
     .RoundedRectangle({ width: opts.width ?? 2.4, height: opts.height ?? 1.4, cornerRadius: 0.14 })
@@ -77,11 +82,11 @@ export interface Tile {
   /** The tile: a bar, a teal tile with word lines, or an amber tile with its socket. */
   body: m.Mobject;
   /** The word lines of a say tile. */
-  words?: m.Mobject;
+  words?: m.Mobject | null | undefined;
   /** The socket of a show tile: an outline at its right. */
-  socket?: m.Mobject;
+  socket?: m.Mobject | null | undefined;
   /** The move function of a show tile: an amber plug in its socket. */
-  plug?: m.Mobject;
+  plug?: m.Mobject | null | undefined;
 }
 
 /** The timeline column: the items of a chapter as a stack of tiles, top first. `moves[i]` says if the
@@ -89,7 +94,11 @@ export interface Tile {
  * shows them. */
 export function timelineColumn(
   kinds: readonly Kind[],
-  opts: { width?: number; top?: m.Point; moves?: readonly boolean[] } = {},
+  opts: {
+    width?: number | null | undefined;
+    top?: m.Point | null | undefined;
+    moves?: readonly boolean[] | null | undefined;
+  } = {},
 ): { group: m.Mobject; tiles: Tile[] } {
   const width = opts.width ?? 2.2;
   const [x, y0] = opts.top ?? [0, 2];
