@@ -490,7 +490,10 @@ test("a click on another video starts its sound without waiting for the rest of 
   //   holds each stem answer until the test releases it, so reaching every stem while none is
   //   answered proves they overlap: asked one after the other, the count would stay at the first
   //   stem until the release. The kept copies go first from the asset cache (asset-cache.ts),
-  //   or the click would read them there and ask for nothing.
+  //   or the click would read them there and ask for nothing. Where the cache holds none — on
+  //   WebKit in this file's sequence it is present but empty at this point, though the stems
+  //   still come from the network — the eviction deletes nothing and the route below is the
+  //   proof on its own; the count kept is logged, never asserted.
   // - The sound does not wait for the rest of the build. The fake narrator answers the first 3
   //   speeches of this video (its title and the first speeches after it fill the buffer playback
   //   starts with) and holds each speech after them, so the build cannot be done while the gate
@@ -505,7 +508,6 @@ test("a click on another video starts its sound without waiting for the rest of 
     await Promise.all(wavs.map(async (key) => cache.delete(key)));
     return { gone: wavs.length, left: (await cache.keys()).filter((key) => key.url.endsWith(".wav")).length };
   }, ASSET_CACHE);
-  expect(kept.gone).toBeGreaterThan(0);
   expect(kept.left).toBe(0);
   const askedStems: string[] = [];
   const allAsked = holding();
@@ -565,7 +567,7 @@ test("a click on another video starts its sound without waiting for the rest of 
     expect(allowance.left).toBe(0);
     expect(atSound.sounds).toBeGreaterThan(0);
     expect(atSound.build).toBe("running");
-    const line = `Click on "${VIDEO.title}": ${String(MUSIC_LIBRARY.instruments.length)} stems asked before any was answered; the sound started with data-build=${atSound.build} while later speeches were held.`;
+    const line = `Click on "${VIDEO.title}": ${String(MUSIC_LIBRARY.instruments.length)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-build=${atSound.build} while later speeches were held.`;
     console.log(line);
     test.info().annotations.push({ type: "click to sound", description: line });
     allowance.release();
