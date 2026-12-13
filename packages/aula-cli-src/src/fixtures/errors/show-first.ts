@@ -5,5 +5,5 @@ export default AulaChapter({
   heading: say`Show first`,
   metaphor: "a sheet",
   camera: "off",
-  timeline: () => [paragraph(), show`the sheet appears``25%`(() => {}), say`A bank owns loans.`],
+  timeline: () => [paragraph({}, {}), show`the sheet appears``25%`(() => {}), say`A bank owns loans.`],
 });

@@ -658,7 +658,7 @@ test("--copy-assets copies the Phonon files of the narrator that a series gives 
   const out = outFolder.path;
   await write(root, {
     "index.ts": series("s", "T", ["a", "b"], ' theme: { narration: { narrator: "phonon/hugh" } },'),
-    "a/index.ts": emptyProject("a", "A").replace(
+    "a/index.ts": emptyProject("a", "A", false).replace(
       "title:",
       'theme: { narration: { narrator: "phonon/maeve" } }, title:',
     ),
@@ -778,7 +778,7 @@ test(
         return disk.media?.(file);
       },
     };
-    const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder);
+    const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder, [], [], undefined);
     for (const video of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });

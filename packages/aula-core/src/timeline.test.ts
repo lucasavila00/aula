@@ -134,7 +134,7 @@ test("timeline gives each item with its line, its second and the notes of each p
       narrationScript({ titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" }, [text])[1] ?? [],
       "en",
     ),
-    text,
+    text, [],
   );
   expect(
     items.map((r) =>
@@ -158,7 +158,7 @@ test("timeline gives each item with its line, its second and the notes of each p
     ]
   `);
   // With no narration, every item is there with no second.
-  expect(engineTimeline(undefined, text).map((r) => r.seconds)).toEqual(items.map(() => undefined));
+  expect(engineTimeline(undefined, text, []).map((r) => r.seconds)).toEqual(items.map(() => undefined));
 });
 
 /** An item tag of a kit: the written text of its template. */

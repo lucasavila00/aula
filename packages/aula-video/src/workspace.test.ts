@@ -267,8 +267,8 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
 
 describe("listedProjects", () => {
   test("omits draft projects, including a singleton draft at the root", () => {
-    expect(listedProjects([listed("done", false), listed("wip", true)]).map((p) => p.id)).toEqual(["done"]);
-    expect(listedProjects([listed("wip", true)]).map((p) => p.id)).toEqual([]);
+    expect(listedProjects([listed("done", false), listed("wip", true)], {}).map((p) => p.id)).toEqual(["done"]);
+    expect(listedProjects([listed("wip", true)], {}).map((p) => p.id)).toEqual([]);
   });
 
   test("includeDrafts keeps every project", () => {

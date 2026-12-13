@@ -27,7 +27,7 @@ function findings(
     heading: say`Layout`,
     metaphor: "a sheet",
     camera: options.camera ?? "off",
-    timeline: () => [paragraph(), say`A line ends there.`, show`the objects fade in``25%`(move)],
+    timeline: () => [paragraph({}, {}), say`A line ends there.`, show`the objects fade in``25%`(move)],
   });
   const project = resolvedVideo(
     AulaVideo({
@@ -38,7 +38,7 @@ function findings(
       chapters: [chapter],
     }),
   );
-  return checkChapter(project, 1)
+  return checkChapter(project, 1, {})
     .diagnostics.filter((d) => d.code !== "slide-empty")
     .map((d) => `${d.severity} ${String(d.code)}: ${d.message}`);
 }
@@ -63,13 +63,13 @@ test("a tiny text and a text out of the safe area", () => {
     shown(() => [
       m.Rectangle({ width: 9, height: 4 }),
       label("tiny", 10).moveTo([0, -1]),
-      label("edge").moveTo([7, -1.5]),
+      label("edge", 21).moveTo([7, -1.5]),
     ]),
   ).toEqual(['warning layout-tiny: tiny text (10): "tiny"', 'warning layout-frame: out of the safe area: "edge"']);
 });
 
 test("a missing glyph is an error; the phonetic letters of the house font are not", () => {
-  expect(shown(() => [label("ʃˈɛlf ə→").moveTo([0, 1]), label("ok 日本").moveTo([0, -1])])).toEqual([
+  expect(shown(() => [label("ʃˈɛlf ə→", 21).moveTo([0, 1]), label("ok 日本", 21).moveTo([0, -1])])).toEqual([
     'error layout-glyph: no glyph for "日本" (a box is drawn): "ok 日本"',
   ]);
 });
@@ -78,10 +78,10 @@ test("two texts that overlap, and an arrow that crosses a text", () => {
   expect(
     shown(() => [
       m.Rectangle({ width: 9, height: 4 }),
-      label("cash").moveTo([0, 1]),
-      label("debt").moveTo([0.1, 1.05]),
+      label("cash", 21).moveTo([0, 1]),
+      label("debt", 21).moveTo([0.1, 1.05]),
       m.Arrow([-3, -1], [3, -1]),
-      label("bonds").moveTo([0, -1]),
+      label("bonds", 21).moveTo([0, -1]),
     ]),
   ).toEqual([
     'warning layout-arrow: arrow crosses text: "bonds"',
@@ -126,7 +126,7 @@ const dark = () => m.Text("dark", { fontSize: 21, color: m.BLACK });
 
 test("the contrast of a text on its backdrop", () => {
   expect(shown(() => [dark()])).toEqual(['warning layout-contrast: low contrast: "dark" has 1.0:1 on its background']);
-  expect(shown(() => [label("pale").setOpacity(0.3)])).toEqual([
+  expect(shown(() => [label("pale", 21).setOpacity(0.3)])).toEqual([
     'warning layout-contrast: low contrast: "pale" has 2.5:1 on its background',
   ]);
   // Dark on a covering white box is 21:1; the same box at fill opacity 0.2 is not enough.
@@ -170,7 +170,7 @@ test("a text that leaves in the move that shows it", () => {
 
 test("a finding quotes a text as written, with its spaces (#1400)", () => {
   const written = "rows never change; old rows stay";
-  expect(shown(() => [label(written).moveTo([0, -2.5])])).toContain(
+  expect(shown(() => [label(written, 21).moveTo([0, -2.5])])).toContain(
     `warning caption-overlap: in the caption band: "${written}"`,
   );
   expect(shown(() => [m.Text(written, { fontSize: 21, color: m.BLACK })])).toContain(
@@ -191,7 +191,7 @@ test("two animations of one play that change one object; two members of one grou
       const [a, b] = [m.Square({ sideLength: 1 }), m.Square({ sideLength: 1 })];
       s.add(m.VGroup(a, b));
       s.play(a.animate.shift([0.5, 0]), m.FadeOut(b));
-    }).filter((f) => f.includes("shared-object-play")),
+    }, {}).filter((f) => f.includes("shared-object-play")),
   ).toEqual([
     "warning shared-object-play: animations 1 and 2 of this play change the same object: animation 2 wins for it, and the change of animation 1 is lost there",
   ]);
@@ -266,5 +266,5 @@ test("a text over the notice of a card is an overlap that names it", () => {
 });
 
 test("a video whose theme has no rule has no finding of the layout", () => {
-  expect(shown(() => [label("tiny", 10), label("ok 日本").moveTo([7, 0])], { ruleSet: [] })).toEqual([]);
+  expect(shown(() => [label("tiny", 10), label("ok 日本", 21).moveTo([7, 0])], { ruleSet: [] })).toEqual([]);
 });

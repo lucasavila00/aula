@@ -202,7 +202,7 @@ function moveStarts(first: TimelineItem): number[] {
 }
 
 test("the method starts each move 0.1 s before its words", () => {
-  const core = moveStarts(coreParagraph());
+  const core = moveStarts(coreParagraph({}, {}));
   const method = moveStarts(paragraph`a square doubles its area`({ sources: [] }));
   // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
   // 1.5 s after the heading, and the card docks after 1.0 s, so the first move has its lead too.

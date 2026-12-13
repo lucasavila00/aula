@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "a square",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     // 25 written words. The narrator says "Node.js" as three words, "1,024" as four
     // ("one thousand twenty four") and "GPU" as one: 50 spoken words.
     say`Node.js reads 1,024 GPU rows. Node.js reads 1,024 GPU rows. Node.js reads 1,024 GPU rows. Node.js reads 1,024 GPU rows. Node.js reads 1,024 GPU rows.`,

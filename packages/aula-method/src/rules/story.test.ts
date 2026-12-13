@@ -43,7 +43,7 @@ const codesOf = (timeline: () => TimelineItem[], metaphor: string): string[] => 
 test("a chapter with one say per show has no sparse-picture warning", () => {
   expect(
     codesOf(() => [
-      paragraph(),
+      paragraph({}, {}),
       say`A square appears.`,
       show`a square``25%`(() => {}),
       say`Then a circle joins it.`,
@@ -55,7 +55,7 @@ test("a chapter with one say per show has no sparse-picture warning", () => {
 test("more than two spoken lines per picture is sparse-pictures", () => {
   expect(
     codesOf(() => [
-      paragraph(),
+      paragraph({}, {}),
       say`One line names the square.`,
       show`a square``25%`(() => {}),
       say`Two keeps the same picture.`,
@@ -68,7 +68,7 @@ test("more than two spoken lines per picture is sparse-pictures", () => {
 test("one bare say between shows is allowed", () => {
   expect(
     codesOf(() => [
-      paragraph(),
+      paragraph({}, {}),
       say`A square appears on the left of the screen.`,
       show`a square``25%`(() => {}),
       say`It stays while we name it.`,
@@ -81,7 +81,7 @@ test("one bare say between shows is allowed", () => {
 test("a paragraph with no move, and a chapter with no metaphor", () => {
   expect(
     codesOf(
-      () => [paragraph(), say`A square appears.`, show`a square``25%`(() => {}), paragraph(), say`It stays.`],
+      () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`(() => {}), paragraph({}, {}), say`It stays.`],
       " ",
     ),
   ).toEqual(["paragraph-no-move", "no-metaphor"]);

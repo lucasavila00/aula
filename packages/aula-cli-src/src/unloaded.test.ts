@@ -182,14 +182,14 @@ test("parallel previews of separate chapters on one project succeed while a thir
     heading: say`Alpha`,
     metaphor: "a square",
     camera: "off",
-    timeline: () => [paragraph(), say`Alpha draws a square.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+    timeline: () => [paragraph({}, {}), say`Alpha draws a square.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
   const beta = AulaChapter({
     id: "beta",
     heading: say`Beta`,
     metaphor: "a circle",
     camera: "off",
-    timeline: () => [paragraph(), say`Beta draws a circle.`, show`circle``25%`((s) => s.play(m.FadeIn(m.Circle())))],
+    timeline: () => [paragraph({}, {}), say`Beta draws a circle.`, show`circle``25%`((s) => s.play(m.FadeIn(m.Circle())))],
   });
   const broken = AulaChapter({
     id: "editing",
@@ -287,7 +287,7 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
     heading: say`Silent`,
     metaphor: "a box",
     camera: "off",
-    timeline: () => [paragraph(), say`...`, show`box``25%`],
+    timeline: () => [paragraph({}, {}), say`...`, show`box``25%`],
   });
   const project = resolvedVideo(
     AulaVideo({ id: "silent", music: false, title: say`Silent`, theme, chapters: [silent] }),

@@ -293,7 +293,7 @@ describe("webAudio", () => {
 
   test("while interrupted, resume() calls context.resume() inside the click (Safari #394)", async () => {
     const fake = fakeContext(16.001451247165534, 44_100, true);
-    fake.setState("interrupted");
+    fake.setState("interrupted", false);
     const audio = webAudio(
       () => fake.context,
       () => 0,
@@ -306,10 +306,10 @@ describe("webAudio", () => {
     expect(fake.resumes.map((entry) => entry.at)).toEqual(["interrupted"]);
     // Interruption ends while the click's resume is still pending: keep that same call. A second
     // resume() after await would be outside the gesture and Safari would stay silent.
-    fake.setState("suspended");
+    fake.setState("suspended", false);
     await flush();
     expect(fake.resumes).toHaveLength(1);
-    fake.setState("running");
+    fake.setState("running", false);
     fake.resumes[0]?.resolve();
     await done;
     expect(audio.running()).toBe(true);
@@ -317,7 +317,7 @@ describe("webAudio", () => {
 
   test("while interrupted, a rejected resume waits and tries again after the interruption", async () => {
     const fake = fakeContext(16.001451247165534, 44_100, true);
-    fake.setState("interrupted");
+    fake.setState("interrupted", false);
     const audio = webAudio(
       () => fake.context,
       () => 0,
@@ -331,11 +331,11 @@ describe("webAudio", () => {
     // Still interrupted: wait for statechange, do not spin on immediate rejects.
     await flush();
     expect(fake.resumes).toHaveLength(1);
-    fake.setState("suspended");
+    fake.setState("suspended", false);
     await flush();
     const second = fake.resumes[1];
     expect(second?.at).toBe("suspended");
-    fake.setState("running");
+    fake.setState("running", false);
     second?.resolve();
     await done;
     expect(audio.running()).toBe(true);
@@ -343,7 +343,7 @@ describe("webAudio", () => {
 
   test("the interruption ends with no statechange: check() sees it, and resume asks again (#862)", async () => {
     const fake = fakeContext(16.001451247165534, 44_100, true);
-    fake.setState("interrupted");
+    fake.setState("interrupted", false);
     const audio = webAudio(
       () => fake.context,
       () => 0,
@@ -371,9 +371,9 @@ describe("webAudio", () => {
     expect(changes).toBe(1);
     expect(fake.resumes.map((entry) => entry.at)).toEqual(["interrupted", "suspended"]);
     // The late event of the same change is not a second change.
-    fake.setState("suspended");
+    fake.setState("suspended", false);
     expect(changes).toBe(1);
-    fake.setState("running");
+    fake.setState("running", false);
     fake.resumes[1]?.resolve();
     await done;
     expect(audio.running()).toBe(true);
@@ -382,7 +382,7 @@ describe("webAudio", () => {
 
   test("concurrent resume() calls share one browser resume from the click", async () => {
     const fake = fakeContext(16.001451247165534, 44_100, true);
-    fake.setState("suspended");
+    fake.setState("suspended", false);
     const audio = webAudio(
       () => fake.context,
       () => 0,
@@ -392,7 +392,7 @@ describe("webAudio", () => {
     const second = audio.resume();
     await flush();
     expect(fake.resumes).toHaveLength(1);
-    fake.setState("running");
+    fake.setState("running", false);
     fake.resumes[0]?.resolve();
     await Promise.all([first, second]);
     expect(audio.running()).toBe(true);
@@ -400,7 +400,7 @@ describe("webAudio", () => {
 
   test("a later resume() starts a new browser resume after an out-of-gesture wait", async () => {
     const fake = fakeContext(16.001451247165534, 44_100, true);
-    fake.setState("suspended");
+    fake.setState("suspended", false);
     const audio = webAudio(
       () => fake.context,
       () => 0,
@@ -414,7 +414,7 @@ describe("webAudio", () => {
     const clicked = audio.resume();
     await flush();
     expect(fake.resumes).toHaveLength(2);
-    fake.setState("running");
+    fake.setState("running", false);
     fake.resumes[1]?.resolve();
     await clicked;
     expect(audio.running()).toBe(true);

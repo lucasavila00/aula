@@ -28,10 +28,10 @@ test("the estimated narration pauses after each cue as the narration does", () =
     metaphor: "the sheet",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A bank owns loans.`,
       show`the sheet appears``25%`(() => {}),
-      paragraph(),
+      paragraph({}, {}),
       say`It owes deposits.`,
       show`a deposits block slides in``25%`(() => {}),
     ],

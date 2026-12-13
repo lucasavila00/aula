@@ -82,7 +82,7 @@ const chapter = AulaChapter({
   metaphor: "a tile",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`A square comes in from the left, and it stays in the middle of the frame.`,
     show`the square comes in``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 2 })));
@@ -720,7 +720,7 @@ test("export stops at check on an open move", async () => {
     metaphor: "a gap",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`Nothing moves here yet, and the frame waits for its move.`,
       show`a move to come``25%`,
     ],
@@ -762,7 +762,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     metaphor: "a box",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A word shows on the page.`,
       show`the word fades in``25%`((s) => {
         s.play(m.FadeIn(m.Text("ok 日本")));

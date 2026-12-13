@@ -619,7 +619,7 @@ export class Page implements View {
     if (clip.failed) return;
     clip.failed = true;
     this.shownClipError = true;
-    this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }));
+    this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }), []);
   }
 
   embed(clip: Clip | null | undefined): void {

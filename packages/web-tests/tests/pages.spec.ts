@@ -164,7 +164,7 @@ test.beforeAll(async ({ browser }) => {
         void window.fakeNarrator(words).then((answer) => {
           window.speakTimes.answered.push(window.performance.now());
           if ("error" in answer) {
-            this.post({ kind: "error", message: answer.error, stack: "" });
+            this.post({ kind: "error", message: answer.error, stack: "" }, []);
             return;
           }
           const samples = new Float32Array(answer.samples);

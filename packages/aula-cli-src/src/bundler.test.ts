@@ -45,7 +45,7 @@ test("a nested package is the copy the host loaded, in the tree and in diskPath"
   const tree = nodeTree(capabilities, root);
   // The host of Node loaded the package from the nested copy (its `name` records the folder):
   // walking up from the root would find the other copy instead.
-  expect(host(capabilities, root).name(path.join(nested, "logo.svg"))).toBe("node_modules/nested-copy-pkg/logo.svg");
+  expect(host(capabilities, root, []).name(path.join(nested, "logo.svg"))).toBe("node_modules/nested-copy-pkg/logo.svg");
   const file = "node_modules/nested-copy-pkg/logo.svg";
   expect(diskPath(capabilities, root, file)).toBe(path.join(nested, "logo.svg"));
   expect(tree.diskPath(file)).toBe(path.join(nested, "logo.svg"));

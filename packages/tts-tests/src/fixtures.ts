@@ -116,7 +116,7 @@ export function randomWeights(options: WeightOptions): ArrayBuffer {
   const vocab = options.vocab ?? 178;
   const voices = options.voices ?? 2;
   const next = random(options.seed ?? 2);
-  const tensors = tensorNames().map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
+  const tensors = tensorNames(8).map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
   const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
   const declared = tensors.map(([name, shape]): [string, number[], "f32"] => [
     name,

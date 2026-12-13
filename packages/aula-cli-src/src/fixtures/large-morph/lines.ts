@@ -29,7 +29,7 @@ export default AulaChapter({
   timeline: () => {
     const white = column(301, -4);
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`Three hundred short lines stand in a column on the left. Then they all bend and run together into one long wave, from the left edge to the right edge.`,
       show`the lines become one wave``6s`((s) => {
         s.add(white);

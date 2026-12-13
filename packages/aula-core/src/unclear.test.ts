@@ -113,7 +113,7 @@ test("a word that pronounce decides is not in the list", () => {
 });
 
 test("a word that the video lexicon decides is not in the list", () => {
-  expect(ofTimeline(plain)?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
+  expect(ofTimeline(plain, {})?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
     // An entry with the reading that the word has now says that the reading is correct.

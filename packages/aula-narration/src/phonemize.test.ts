@@ -3,7 +3,7 @@
 import { phonemize as engine, words as wordsOf } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
+import { splitPhonemes, timesOfWords, tokenize, MAX_PHONEME_LENGTH } from "./tokens.ts";
 import { textTokens } from "./node.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -40,7 +40,7 @@ test("a number is read whole, with its currency after it", async () => {
 test("long text splits into balanced batches at sentences", async () => {
   const sentence = "The bank keeps a small part of its deposits as reserves, and it lends the rest.";
   const phonemes = await phonemize(Array.from({ length: 8 }, () => sentence).join(" "));
-  expect(splitPhonemes(phonemes).map((batch) => [batch.length, batch.slice(-3)])).toMatchInlineSnapshot(`
+  expect(splitPhonemes(phonemes, MAX_PHONEME_LENGTH).map((batch) => [batch.length, batch.slice(-3)])).toMatchInlineSnapshot(`
     [
       [
         339,
@@ -125,7 +125,7 @@ const LEXICON: Record<string, string> = {
 test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro's token table", async () => {
   for (const [word, expected] of Object.entries(LEXICON)) {
     // The engine's own output: no phoneme is dropped by the token table.
-    expect({ word, phonemes: engine(word) }).toEqual({ word, phonemes: expected });
+    expect({ word, phonemes: engine(word, {}) }).toEqual({ word, phonemes: expected });
     expect({ word, phonemes: await phonemize(word) }).toEqual({ word, phonemes: expected });
     const missing = Array.from(expected.replaceAll(" ", "")).filter((phoneme) => !KOKORO_VOCAB.has(phoneme));
     expect({ word, missing }).toEqual({ word, missing: [] });

@@ -20,7 +20,7 @@ const PORTUGUESE = uiStrings("pt-BR");
 const started: SplashState = { ...START, app: true };
 
 test("before the script runs, only the app loads", () => {
-  expect(rows(START).map(({ name, mode, detail }) => [name, mode, detail])).toEqual([
+  expect(rows(START, uiStrings("en")).map(({ name, mode, detail }) => [name, mode, detail])).toEqual([
     ["app", "loading", "Loading…"],
     ["engine", "waiting", "Waiting"],
     ["videos", "waiting", "Waiting"],

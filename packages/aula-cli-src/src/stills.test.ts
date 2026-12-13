@@ -54,7 +54,7 @@ test("the still of a move is just before the next move", () => {
     metaphor: "the floor",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`The tiles arrive one by one, while we count them from the left wall to the right wall of the room.`,
       show`the tiles arrive one by one``8s`((s) => {
         const tiles = Array.from({ length: 8 }, (_, i) => m.Square({ sideLength: 0.5 }).shift([i - 4, 0]));
@@ -62,7 +62,7 @@ test("the still of a move is just before the next move", () => {
       }),
       say`Then the floor is done.`,
       show`the floor flashes``25%`,
-      paragraph(),
+      paragraph({}, {}),
       say`It holds.`,
       show`the floor dims``25%`,
     ],
@@ -97,7 +97,7 @@ test("the still of a move is the frame before the next move starts in the drawin
     heading: say`Grid`,
     metaphor: "the floor",
     camera: "off",
-    timeline: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
+    timeline: () => [paragraph({}, {}), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(
     resolvedVideo(AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] })),
@@ -155,12 +155,12 @@ test("the still of a paragraph is the last frame of its window, also for the las
     metaphor: "the floor",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`One.`,
       show`one``25%`,
-      paragraph(),
+      paragraph({}, {}),
       say`Two.`,
-      paragraph(),
+      paragraph({}, {}),
       say`Three.`,
       show`three``25%`,
     ],
@@ -205,13 +205,13 @@ test("the still of a paragraph is before the next move, also when that move star
     metaphor: "the floor",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`One.`,
       show`one``25%`,
-      paragraph(),
+      paragraph({}, {}),
       say`Two.`,
       show`two``25%`,
-      paragraph(),
+      paragraph({}, {}),
       say`Three.`,
       show`three``25%`,
     ],
@@ -304,7 +304,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
           metaphor: "a square",
           camera: "off",
           timeline: () => [
-            paragraph(),
+            paragraph({}, {}),
             say`A square comes in.`,
             show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
             say`Then a circle comes in.`,

@@ -224,7 +224,7 @@ test("the side column order (#1393): the playlist box first, then the title bloc
   expect(document.querySelector(".side .title-block > h1.video-title")?.textContent).toBe("1. Intro");
   // The errors keep their place, after the title block, when one shows.
   shown(() => {
-    open?.page.fail("Something failed");
+    open?.page.fail("Something failed", []);
   });
   expect(document.querySelector<HTMLElement>(".side .error")?.hidden).toBe(false);
   expect(document.querySelector(".side .error")?.textContent).toContain("Something failed");

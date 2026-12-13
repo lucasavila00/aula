@@ -80,10 +80,10 @@ function codesOfSay(count: number): (string | undefined | null)[] {
     heading: say`Edge`,
     metaphor: "a page",
     camera: "off",
-    timeline: () => [paragraph(), say(text)],
+    timeline: () => [paragraph({}, {}), say(text)],
   });
   const project = resolvedVideo(AulaVideo({ id: "edge", music: false, title: say`Edge`, theme, chapters: [chapter] }));
-  return readChapter(project, 1).diagnostics.map((d) => d.code);
+  return readChapter(project, 1, {}).diagnostics.map((d) => d.code);
 }
 
 test("a paragraph of 4 096 tokens is read; one more token is the error", () => {

@@ -135,7 +135,7 @@ test(
       heading: say`Units`,
       metaphor: "a pipe",
       camera: "off",
-      timeline: () => [paragraph(), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
+      timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
     const project = resolvedVideo(AulaVideo({ id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] }));
     const read = readChapter(project, 1, { host });
@@ -150,7 +150,7 @@ test(
 /** The paragraph cue of a project with the say `item` and the lexicon `lexicon`. */
 const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
-  const timeline = () => [paragraph(), item, show`a hold``25%`];
+  const timeline = () => [paragraph({}, {}), item, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({

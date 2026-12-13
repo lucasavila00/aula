@@ -349,7 +349,7 @@ function alias(
     parameterized?: boolean | null | undefined;
     qualified?: boolean | null | undefined;
     structured?: boolean | null | undefined;
-  } = {},
+  },
 ): FakeNode {
   return {
     type: "TSTypeAliasDeclaration",
@@ -377,7 +377,7 @@ function iface(
     genericHeritage?: boolean | null | undefined;
     members?: boolean | null | undefined;
     parents?: number | null | undefined;
-  } = {},
+  },
 ): FakeNode {
   const heritage = (parent: string): FakeNode => ({
     type: "TSInterfaceHeritage",
@@ -411,7 +411,7 @@ const inlineExport = (declaration: FakeNode): FakeNode => ({
 });
 
 /** A fake `export { <local> as <exported> }`, with a `from` source when `source` is given. */
-function exportList(local: string, exported: string = local, source: FakeNode | null | undefined = null): FakeNode {
+function exportList(local: string, exported: string, source: FakeNode | null | undefined): FakeNode {
   return {
     type: "ExportNamedDeclaration",
     value: undefined,
@@ -452,51 +452,51 @@ function aliasRun(filename: string, nodes: readonly FakeNode[]) {
 }
 
 /** The names reported for one declaration node, in `filename` (the engine by default). */
-function declared(node: FakeNode, filename: string = FILE) {
+function declared(node: FakeNode, filename: string) {
   return aliasRun(filename, [node]).map(({ name }) => name);
 }
 
 test("a one-to-one alias is reported, with the advice to use the original name", () => {
-  const reported = aliasRun(FILE, [alias("Internal")]);
+  const reported = aliasRun(FILE, [alias("Internal", {})]);
   expect(reported.map(({ name }) => name)).toEqual(["Internal"]);
   expect(reported[0]?.message).toBe("Avoid one-to-one type aliases. Use the original type name directly.");
 });
 
 test("an alias with type parameters, a parameterized target, a qualified name or another type is not", () => {
-  expect(declared(alias("Generic", { generic: true }))).toEqual([]);
-  expect(declared(alias("Parameterized", { parameterized: true }))).toEqual([]);
-  expect(declared(alias("Qualified", { qualified: true }))).toEqual([]);
-  expect(declared(alias("Structured", { structured: true }))).toEqual([]);
+  expect(declared(alias("Generic", { generic: true }), FILE)).toEqual([]);
+  expect(declared(alias("Parameterized", { parameterized: true }), FILE)).toEqual([]);
+  expect(declared(alias("Qualified", { qualified: true }), FILE)).toEqual([]);
+  expect(declared(alias("Structured", { structured: true }), FILE)).toEqual([]);
 });
 
 test("an exported alias is not reported, inline or by a list at the bottom, under its own or another name", () => {
-  const inline = alias("Inline");
+  const inline = alias("Inline", {});
   expect(aliasRun(FILE, [inlineExport(inline), inline])).toEqual([]);
-  const listed = alias("Listed");
-  expect(aliasRun(FILE, [listed, exportList("Listed")])).toEqual([]);
-  const renamed = alias("Internal");
-  expect(aliasRun(FILE, [renamed, exportList("Internal", "Public")])).toEqual([]);
+  const listed = alias("Listed", {});
+  expect(aliasRun(FILE, [listed, exportList("Listed", "Listed", null)])).toEqual([]);
+  const renamed = alias("Internal", {});
+  expect(aliasRun(FILE, [renamed, exportList("Internal", "Public", null)])).toEqual([]);
 });
 
 test("a re-export from another module does not exempt a declaration of this file with the same name", () => {
-  const local = alias("Shared");
+  const local = alias("Shared", {});
   expect(aliasRun(FILE, [local, exportList("Shared", "Shared", id("elsewhere"))]).map(({ name }) => name)).toEqual([
     "Shared",
   ]);
 });
 
 test("an empty interface extending one plain name is reported; its forms with meaning are not", () => {
-  expect(declared(iface("Empty"))).toEqual(["Empty"]);
-  expect(aliasRun(FILE, [iface("Exported"), exportList("Exported")])).toEqual([]);
-  expect(declared(iface("WithMembers", { members: true }))).toEqual([]);
-  expect(declared(iface("Generic", { generic: true }))).toEqual([]);
-  expect(declared(iface("GenericHeritage", { genericHeritage: true }))).toEqual([]);
-  expect(declared(iface("TwoParents", { parents: 2 }))).toEqual([]);
+  expect(declared(iface("Empty", {}), FILE)).toEqual(["Empty"]);
+  expect(aliasRun(FILE, [iface("Exported", {}), exportList("Exported", "Exported", null)])).toEqual([]);
+  expect(declared(iface("WithMembers", { members: true }), FILE)).toEqual([]);
+  expect(declared(iface("Generic", { generic: true }), FILE)).toEqual([]);
+  expect(declared(iface("GenericHeritage", { genericHeritage: true }), FILE)).toEqual([]);
+  expect(declared(iface("TwoParents", { parents: 2 }), FILE)).toEqual([]);
 });
 
 test("the index file of a package is not reported, and a fixture index file is", () => {
-  expect(declared(alias("InIndex"), "/repo/packages/aula-core/src/index.ts")).toEqual([]);
-  expect(declared(alias("InFixture"), "/repo/packages/aula-cli-src/src/fixtures/notes/index.ts")).toEqual([
+  expect(declared(alias("InIndex", {}), "/repo/packages/aula-core/src/index.ts")).toEqual([]);
+  expect(declared(alias("InFixture", {}), "/repo/packages/aula-cli-src/src/fixtures/notes/index.ts")).toEqual([
     "InFixture",
   ]);
 });

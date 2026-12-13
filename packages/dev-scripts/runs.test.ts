@@ -38,7 +38,7 @@ test("an object of a run that ended is an error", () => {
         // The second run moves the square of the first one.
         const square = (kept ?? m.Square()).shift([0.5, 0]);
         kept = square;
-        return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
+        return [paragraph({}, {}), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
   const project = resolvedVideo(
@@ -73,7 +73,7 @@ test("a run that an error stops also frees its objects", () => {
         const square = (kept ?? m.Square()).shift([0.5, 0]);
         kept = square;
         if (fail) throw new Error("the rows stopped");
-        return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
+        return [paragraph({}, {}), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
   const project = resolvedVideo(

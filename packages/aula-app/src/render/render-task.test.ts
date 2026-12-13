@@ -42,7 +42,7 @@ beforeAll(() => {
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A photo appears.`,
       show`a photo fades in``25%`((s) => {
         s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));

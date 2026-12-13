@@ -16,7 +16,7 @@ test("three panels at most", () => {
 });
 
 test("a sheet follows its recap panel", () => {
-  const sheet = kit.BalanceSheet([kit.row("loans", 60, kit.ASSET)], [kit.row("deposits", 40, kit.LIAB)]);
+  const sheet = kit.BalanceSheet([kit.row("loans", 60, kit.ASSET)], [kit.row("deposits", 40, kit.LIAB)], {});
   kit.placeRecap([sheet], {});
   const loans = sheet.block("loans").submobjects[0]!;
   expect(sheet.top("a")).toBeCloseTo(loans.top(), 6);

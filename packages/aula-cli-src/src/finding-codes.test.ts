@@ -98,7 +98,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
     metaphor: "a box",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A word shows on the page.`,
       show`the word fades in``25%`((s) => {
         s.play(m.FadeIn(m.Text("ok 日本")));

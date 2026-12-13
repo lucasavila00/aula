@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "a sheet",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`Words.`,
     show`a circle``25%`((s) => {
       s.add(m.Circle({ radius: Number.NaN }));

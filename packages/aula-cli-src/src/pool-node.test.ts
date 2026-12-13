@@ -92,11 +92,11 @@ describe("tasks on worker processes", () => {
   );
 
   test("a worker thread runs at nice 10, below the other programs (#1221)", { timeout: 60_000 }, async () => {
-    expect(await testPool(1).run(PRIORITY, undefined, undefined)).toBe(LOW_PRIORITY);
+    expect(await testPool(1, () => undefined).run(PRIORITY, undefined, undefined)).toBe(LOW_PRIORITY);
   });
 
   test("a task that puts a task on the pool gets task-in-task", { timeout: 60_000 }, async () => {
-    expect(await testPool(1).run(NESTED, undefined, undefined)).toBe("task-in-task");
+    expect(await testPool(1, () => undefined).run(NESTED, undefined, undefined)).toBe("task-in-task");
   });
 
   test("after close, no worker thread is alive", { timeout: 60_000 }, async () => {

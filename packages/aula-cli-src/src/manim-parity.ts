@@ -217,11 +217,11 @@ function stills(): Record<string, () => m.Mobject> {
     ArrowVectorField: () => m.ArrowVectorField((p) => p, { xRange: [-1, 1, 1], yRange: [-1, 1, 1] }),
     UnitInterval: () => m.UnitInterval(white),
     NumberPlane: () => m.NumberPlane({ xRange: [-2, 2, 1], yRange: [-2, 2, 1] }),
-    shift: () => sq().shift(m.RIGHT),
-    scale: () => sq().scale(0.5),
-    rotate: () => sq().rotate(Math.PI / 2),
-    nextTo: () => sq().nextTo(m.Square({ sideLength: 1, ...white }), m.UP),
-    flip: () => sq().flip(m.UP),
+    shift: () => sq(0).shift(m.RIGHT),
+    scale: () => sq(0).scale(0.5),
+    rotate: () => sq(0).rotate(Math.PI / 2),
+    nextTo: () => sq(0).nextTo(m.Square({ sideLength: 1, ...white }), m.UP),
+    flip: () => sq(0).flip(m.UP),
   };
 }
 
@@ -230,11 +230,11 @@ function side2(): m.Mobject {
 }
 
 function target(): m.Mobject {
-  return sq().shift(m.RIGHT);
+  return sq(0).shift(m.RIGHT);
 }
 
 function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
-  return renderScene(draw).trace.map((frame) => {
+  return renderScene(draw, {}).trace.map((frame) => {
     const leaf = frame[0];
     const p0 = leaf?.points[0];
     return leaf != null && p0 != null

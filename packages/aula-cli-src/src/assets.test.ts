@@ -72,12 +72,12 @@ const CLI = fileURLToPath(new URL("cli.ts", import.meta.url));
 
 /** The project of an example folder, as `aula check` loads it. */
 const example = (folder: string): Promise<ResolvedVideo> =>
-  loadNodeProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
+  loadNodeProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], [], undefined);
 
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
  * `aula check <folder> --video <id>` loads it. */
 async function exampleVideo(folder: string, id: string): Promise<ResolvedVideo> {
-  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], [], undefined);
   const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.find(
     (each) => each.id === id,
   );
@@ -166,7 +166,7 @@ const projectOf = (timeline: () => TimelineItem[]): ResolvedVideo =>
 /** A project whose one move runs `move`. */
 const moveProject = (move: () => void): ResolvedVideo =>
   projectOf(() => [
-    paragraph(),
+    paragraph({}, {}),
     say`A file loads.`,
     show`the file loads``25%`(() => {
       move();
@@ -191,11 +191,11 @@ const notAFile = (value: unknown): typeof shot => Reflect.apply((v: typeof shot)
 
 /** Timeline items with an embed of a picture, at line `CLIP_LINE`. */
 const CLIP_LINE = here() + 1;
-const pictureAsClip = (): TimelineItem[] => [paragraph(), say`A clip plays.`, embed`a picture`(shot)];
+const pictureAsClip = (): TimelineItem[] => [paragraph({}, {}), say`A clip plays.`, embed`a picture`(shot)];
 
 /** Timeline items with an embed of a string, at line `STRING_LINE`. */
 const STRING_LINE = here() + 1;
-const stringAsClip = (): TimelineItem[] => [paragraph(), say`A clip plays.`, embed`a clip`(notAFile("clips/demo.mp4"))];
+const stringAsClip = (): TimelineItem[] => [paragraph({}, {}), say`A clip plays.`, embed`a clip`(notAFile("clips/demo.mp4"))];
 
 describe("the errors of a file have the place of the line that uses it", () => {
   const cases: { code: string; line: number; move: () => unknown; message: string }[] = [

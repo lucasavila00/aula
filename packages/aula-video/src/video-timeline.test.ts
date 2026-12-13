@@ -111,7 +111,7 @@ function chapterOf(text: ChapterText, narration: Narration | undefined | null, n
     seconds: narration == null ? null : narration.endFrame / narration.sampleRate,
     findings: [],
     notes: [],
-    items: timeline(narration, text).map(timelineItem),
+    items: timeline(narration, text, []).map(timelineItem),
     pace: null,
   };
 }

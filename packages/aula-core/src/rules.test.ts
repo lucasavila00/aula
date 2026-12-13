@@ -132,7 +132,7 @@ test("the options of a rule go to create", () => {
       },
     }),
   };
-  expect(checkChapter(video([sized]), 1).diagnostics.map((d) => d.message)).toEqual(["label < 100"]);
+  expect(checkChapter(video([sized]), 1, {}).diagnostics.map((d) => d.message)).toEqual(["label < 100"]);
   expect(checkChapter(video([{ ...sized, options: { least: 10 } }]), 1, {}).diagnostics).toEqual([]);
 });
 

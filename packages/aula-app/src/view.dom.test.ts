@@ -609,7 +609,7 @@ test("clear empties the stage, the chapters and the indicator of the video befor
     speed: 1,
   });
   shown(() => {
-    page.fail("The video could not be built.");
+    page.fail("The video could not be built.", []);
   });
   expect(page.stage.querySelector(".embed")).not.toBeNull();
   shown(() => {

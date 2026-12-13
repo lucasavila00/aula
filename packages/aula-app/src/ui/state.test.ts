@@ -859,7 +859,7 @@ test("the controls show while the video does not play; during play they show for
 });
 
 test("a move while the controls show moves the end of their time, with no new timer", () => {
-  const clock = playing().send({ type: "mouse move", at: 0 });
+  const clock = playing(false).send({ type: "mouse move", at: 0 });
   // Many moves: one timer runs (the clock throws on a second one).
   for (let at = 100; at <= 2000; at += 100) clock.to(at).send({ type: "mouse move", at });
   // The first timer ends at 3 s; the last move was at 2 s, so they show until 5 s.
@@ -874,7 +874,7 @@ test("a move while the controls show moves the end of their time, with no new ti
 });
 
 test("the mouse leaves the player: the controls hide at once, and the end of the old timer changes nothing", () => {
-  const clock = playing().send({ type: "mouse move", at: 0 });
+  const clock = playing(false).send({ type: "mouse move", at: 0 });
   clock.to(1000).send({ type: "mouse leave" });
   expect(clock.shown).toBe(false);
   clock.to(AWAKE_MS);
@@ -890,21 +890,21 @@ test("during play the controls stay while the mouse is over the bar, the menu or
     ["the keyboard focus", { type: "focus", visible: true }, { type: "focus", visible: false }],
   ];
   for (const [name, on, off] of cases) {
-    const clock = playing().send({ type: "mouse move", at: 0 }).send(on);
+    const clock = playing(false).send({ type: "mouse move", at: 0 }).send(on);
     clock.to(10 * AWAKE_MS);
     expect([name, clock.shown]).toEqual([name, true]);
     clock.send(off);
     expect([name, clock.shown]).toEqual([name, false]);
   }
-  const dialog = playing().send({ type: "settings click" }).send({ type: "menu click", item: "narrator" });
+  const dialog = playing(false).send({ type: "settings click" }).send({ type: "menu click", item: "narrator" });
   expect(dialog.state.dialog).toBe(true);
   expect(dialog.shown).toBe(true);
   // A focus that is not `:focus-visible` (a click of the mouse) does not keep them.
-  expect(playing().send({ type: "focus", visible: false }).shown).toBe(false);
+  expect(playing(false).send({ type: "focus", visible: false }).shown).toBe(false);
 });
 
 test("a click of the mouse on the picture plays or pauses; a tap shows the controls when they hide and hides them when they show, and never plays or pauses", () => {
-  const mouse = playing().send({ type: "stage click", at: 0 });
+  const mouse = playing(false).send({ type: "stage click", at: 0 });
   expect(mouse.effects).toEqual([{ kind: "toggle" }]);
   const touch = playing(true);
   expect(touch.state.controls.input).toBe("touch");
@@ -954,12 +954,12 @@ test("the shortcut keys: Space and K play or pause, Left and Right jump 10 s, F 
     ["c", KEEP],
   ];
   for (const [shortcut, effects] of keys) {
-    const clock = playing().send({ type: "shortcut", key: shortcut, at: 0 });
+    const clock = playing(false).send({ type: "shortcut", key: shortcut, at: 0 });
     expect([shortcut, clock.effects, clock.shown]).toEqual([shortcut, effects, true]);
     clock.to(AWAKE_MS);
     expect([shortcut, clock.shown]).toEqual([shortcut, false]);
   }
-  const keyed = playing().send({ type: "shortcut", key: "m", at: 0 }).send({ type: "shortcut", key: "c", at: 0 });
+  const keyed = playing(false).send({ type: "shortcut", key: "m", at: 0 }).send({ type: "shortcut", key: "c", at: 0 });
   expect(keyed.state.muted).toBe(true);
   expect(setting(keyed.state, "captions").on).toBe(false);
 });

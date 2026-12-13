@@ -8,7 +8,7 @@ export default AulaChapter({
   metaphor: "a drawer in a desk.",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`A picture of this folder shows.`,
     show`the shot fades in``25%`((s) => {
       s.play(m.FadeIn(m.Image(shot, { height: 2 })));

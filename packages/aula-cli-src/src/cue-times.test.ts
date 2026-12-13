@@ -97,7 +97,7 @@ test("a changed word times only its cue", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const time = async (cues: string[][]): Promise<string[]> => {
     const timed: string[] = [];
-    const narrator = narrators(folder.path, timed).of("aula/aula", "en", EN);
+    const narrator = narrators(folder.path, timed, []).of("aula/aula", "en", EN);
     for (const words of cues) await narrator.tryTime(storage, words, textOf(words));
     return timed;
   };
@@ -138,12 +138,12 @@ test("the predicted clock of a cue is kept apart from the clock of its sound", a
 test("a damaged entry fails with its path", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
-  await narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
+  await narrators(folder.path, [], []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
   const [entry] = await fs.readdir(folder.path);
   if (entry == null) throw new Error("no entry was kept");
   const file = path.join(folder.path, entry);
   await fs.writeFile(file, '{"_tag": "Ri');
-  await expect(narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words))).rejects.toThrow(
+  await expect(narrators(folder.path, [], []).of("aula/aula", "en").tryTime(storage, words, textOf(words))).rejects.toThrow(
     file,
   );
 });
@@ -151,7 +151,7 @@ test("a damaged entry fails with its path", async () => {
 test("a cache entry of another shape fails with its path and is not timed from it", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
-  await narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
+  await narrators(folder.path, [], []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
   const [entry] = await fs.readdir(folder.path);
   if (entry == null) throw new Error("no entry was kept");
   const file = path.join(folder.path, entry);
@@ -160,7 +160,7 @@ test("a cache entry of another shape fails with its path and is not timed from i
   await fs.writeFile(file, '{"_tag": "Right", "right": {"samples": "x"}}');
   const timed: string[] = [];
   await expect(
-    narrators(folder.path, timed).of("aula/aula", "en").tryTime(storage, words, textOf(words)),
+    narrators(folder.path, timed, []).of("aula/aula", "en").tryTime(storage, words, textOf(words)),
   ).rejects.toThrow(file);
   expect(timed).toEqual([]);
 });
@@ -171,12 +171,12 @@ test("concurrent writes of one key leave a valid entry", async () => {
   const timed: string[] = [];
   const results = await Promise.all(
     Array.from({ length: 8 }, () =>
-      narrators(folder.path, timed).of("aula/aula", "en").tryTime(storage, words, textOf(words)),
+      narrators(folder.path, timed, []).of("aula/aula", "en").tryTime(storage, words, textOf(words)),
     ),
   );
   expect(await fs.readdir(folder.path)).toHaveLength(1);
   const again: string[] = [];
-  const kept = await narrators(folder.path, again).of("aula/aula", "en").tryTime(storage, words, textOf(words));
+  const kept = await narrators(folder.path, again, []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
   expect(again).toEqual([]);
   expect(kept).toEqual(results[0]);
 });

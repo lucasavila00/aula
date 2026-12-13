@@ -100,7 +100,7 @@ function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A photo appears.`,
       show`a photo fades in``25%`((s) => {
         s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));
@@ -156,7 +156,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
         s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
@@ -191,7 +191,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
         s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
@@ -269,7 +269,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
     metaphor: "two columns",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A red dot appears.`,
       show`a red dot fades in``25%`((s) => {
         s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#FF0000")));
