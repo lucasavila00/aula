@@ -2,7 +2,12 @@
 // finding: it does not change the result of the check. The author gives each word its reading
 // with `pronounce` or in the video lexicon, and then the word has no note.
 
-import type { NarrationLanguage } from "@beff/aula-core";
+import {
+  DEFAULT_NARRATION_LANGUAGE,
+  NARRATION_LANGUAGES,
+  type NarrationLanguage,
+  type NarrationLanguageInfo,
+} from "@beff/aula-core";
 import { unclearWords, type ScriptCue, type UnclearKind, type UnclearWord } from "@beff/aula-core/text";
 
 /** One word of the narration whose reading is not clear. */
@@ -57,7 +62,7 @@ export function wordNotes(
   script: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
   unclear: ScriptUnclear | null | undefined = null,
-  language: NarrationLanguage = "en",
+  language: NarrationLanguage = DEFAULT_NARRATION_LANGUAGE,
 ): WordNote[] {
   const lists = unclear ?? scriptUnclear(script, only);
   const notes = new Map<string, WordNote>();
@@ -82,14 +87,18 @@ export function wordNotes(
 /** The one missing-data note of a language with no data for the word notes (#1462): no
  * ambiguous list, and no dictionary in its pipe for a word to miss (eSpeak NG reads each word
  * by its rules). One note for the narration in the scope — its `uses` is its cues, its `place`
- * its first cue — naming what is missing, instead of a silent empty list. English has the
- * data, so it has no such note. */
+ * its first cue — naming what is missing, instead of a silent empty list. A language with an
+ * ambiguous list (`NARRATION_LANGUAGES[language].ambiguousList`, English today) has the data,
+ * so it has no such note. */
 function missingDataNote(
   script: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
   language: NarrationLanguage,
 ): WordNote[] {
-  if (language === "en") return [];
+  // A tag with no registry row (only reachable past the type) has no ambiguous list either: it
+  // gets the note below, like every language with no data for the word notes.
+  const row: NarrationLanguageInfo | null | undefined = NARRATION_LANGUAGES[language];
+  if (row?.ambiguousList) return [];
   let uses = 0;
   let place: string | null | undefined;
   for (const [index, cues] of script.entries()) {

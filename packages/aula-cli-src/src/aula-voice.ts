@@ -5,13 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
-import {
-  AULA_VOICE_WEIGHTS,
-  AULA_VOICE_WEIGHTS_PT,
-  type PinnedFile,
-  type StemFile,
-  type TextCue,
-} from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
 import {
   type Narrator,
   type Narrators,
@@ -170,10 +164,9 @@ export function pooledNarrators(
   return {
     ...grouped(),
     warm: () => {
-      if (
-        capabilities.fs.existsSync(cachedAsset(cache, AULA_VOICE_WEIGHTS)) ||
-        capabilities.fs.existsSync(cachedAsset(cache, AULA_VOICE_WEIGHTS_PT))
-      ) {
+      // Any pinned aula-voice weight file of any language (`AULA_VOICE_WEIGHT_FILES`): the worker
+      // then loads the language of the run at its first cue.
+      if (AULA_VOICE_WEIGHT_FILES.some((file) => capabilities.fs.existsSync(cachedAsset(cache, file)))) {
         capabilities.pool.warm(1, PREPARE);
       }
     },

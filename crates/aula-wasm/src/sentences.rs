@@ -28,8 +28,14 @@ pub(crate) fn word_count(plain: &str) -> usize {
 /// The number of words of `plain` that a narrator with no tagger speaks (#1416, decision 6): a
 /// number counts as the words eSpeak NG reads for it (the runs with a sound in its phonemes),
 /// each other token as one word. `plain` has the rules of the lexicon of its language said as
-/// words already. `spanish` reads the number with the `es-419` voice; otherwise `pt-br` reads it.
-fn word_count_espeak(plain: &str, espeak: &mut dyn aula_g2p::Espeak, spanish: bool) -> usize {
+/// words already. `g2p` reads the number with the voice of its language (`espeak_g2p` for pt-BR,
+/// `espeak_g2p_es` for es-419): the caller passes the front end's function as data, so no branch
+/// on the language lives here.
+fn word_count_espeak(
+    plain: &str,
+    espeak: &mut dyn aula_g2p::Espeak,
+    g2p: fn(&str, &mut dyn aula_g2p::Espeak) -> String,
+) -> usize {
     plain
         .split_whitespace()
         .map(|token| {
@@ -40,11 +46,7 @@ fn word_count_espeak(plain: &str, espeak: &mut dyn aula_g2p::Espeak, spanish: bo
             if !number {
                 return 1;
             }
-            let phonemes = if spanish {
-                aula_g2p::espeak::espeak_g2p_es(core, espeak)
-            } else {
-                aula_g2p::espeak::espeak_g2p(core, espeak)
-            };
+            let phonemes = g2p(core, espeak);
             phonemes
                 .split_whitespace()
                 .filter(|run| run.chars().any(|c| c.is_alphabetic() || c == 'ː'))
@@ -76,14 +78,14 @@ fn too_long_espeak(
     words: &[&str],
     plain: &[String],
     espeak: &mut dyn aula_g2p::Espeak,
-    spanish: bool,
+    g2p: fn(&str, &mut dyn aula_g2p::Espeak) -> String,
 ) -> Vec<(usize, usize)> {
     let starts = aula_video::sentences::sentence_starts(words);
     let mut out = Vec::new();
     for (k, &start) in starts.iter().enumerate() {
         let end = starts.get(k + 1).copied().unwrap_or(words.len()).min(plain.len());
         let count: usize =
-            plain[start.min(end)..end].iter().map(|p| word_count_espeak(p, espeak, spanish)).sum();
+            plain[start.min(end)..end].iter().map(|p| word_count_espeak(p, espeak, g2p)).sum();
         if count > CHUNK_WORDS {
             out.push((start, count));
         }
@@ -97,7 +99,7 @@ pub(crate) fn too_long_pt(
     plain: &[String],
     espeak: &mut dyn aula_g2p::Espeak,
 ) -> Vec<(usize, usize)> {
-    too_long_espeak(words, plain, espeak, false)
+    too_long_espeak(words, plain, espeak, aula_g2p::espeak::espeak_g2p)
 }
 
 /// [`too_long_espeak`] for an `es-419` cue.
@@ -106,7 +108,7 @@ pub(crate) fn too_long_es(
     plain: &[String],
     espeak: &mut dyn aula_g2p::Espeak,
 ) -> Vec<(usize, usize)> {
-    too_long_espeak(words, plain, espeak, true)
+    too_long_espeak(words, plain, espeak, aula_g2p::espeak::espeak_g2p_es)
 }
 
 #[cfg(test)]

@@ -292,7 +292,7 @@ export async function loadBuiltVideos(
     }
     rootTheme = part.right;
   }
-  const language = declared == null ? "en" : declared.language;
+  const language = declared == null ? Engine.DEFAULT_NARRATION_LANGUAGE : declared.language;
   const inputs = { rootTheme, language, voice, notice: undefined };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };

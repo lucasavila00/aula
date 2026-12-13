@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import {
+  DEFAULT_NARRATION_LANGUAGE,
   isAulaVideo,
   isAulaSeries,
   recommendedVoice,
@@ -363,7 +364,7 @@ export async function loadIndex(
       }),
     ]);
   }
-  if (!atRoot) return { entry: exported, rootTheme: {}, language: "en" };
+  if (!atRoot) return { entry: exported, rootTheme: {}, language: DEFAULT_NARRATION_LANGUAGE };
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
   if (themeLoaded._tag === "Left") {

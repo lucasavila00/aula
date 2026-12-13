@@ -11,6 +11,7 @@ import { initG2p } from "@beff/aula-core/run";
 import {
   type AulaVoiceParts,
   cuePhonemesFor,
+  languagePipe,
   type NoSpokenKind,
   predictAulaVoice,
   speakAulaVoice,
@@ -18,7 +19,7 @@ import {
 } from "./aula-voice.ts";
 import { speechNarrator } from "./speech-narrator.ts";
 import type { SentencePace } from "./pace.ts";
-import { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
+import { britishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Phonemize, Speech } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -172,11 +173,7 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
       (entry.provider === "aula" || !voiceFile
         ? narratorOf(
             () => parts.aulaVoice(language),
-            language === "pt-BR"
-              ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()))
-              : language === "es-419"
-                ? spanishPhonemizer(new Set(KOKORO_VOCAB.keys()))
-                : phonemize,
+            languagePipe(language).phonemizer(new Set(KOKORO_VOCAB.keys()), {}),
             language,
           )
         : phononNarrator(voice, voiceFile, modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)), () =>

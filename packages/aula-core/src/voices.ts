@@ -46,15 +46,47 @@ export const DEFAULT_VOICE: Voice = "aula/aula";
  * video gives it. */
 export type NarrationLanguage = "en" | "pt-BR" | "es-419";
 
+/** The one registry of the narration languages: the facts of each declared language, keyed by its
+ * tag. Dispatch on a language is a lookup here (or in the per-layer table of the same shape, in
+ * `@beff/aula-narration`), never a branch on its tag: a new language is a new row here and in
+ * those tables, with no new branch anywhere. `voiceLanguages` are the catalogue locales
+ * (`NarratorInfo.language`) of the Phonon voices that speak the language, in dialog order.
+ * `ambiguousList` is true when the engine has an ambiguous-word list for the language (today
+ * English only; a language with no such list and no dictionary to miss gets the check's
+ * `missing-data` note instead, #1462). */
+export interface NarrationLanguageInfo {
+  voiceLanguages: readonly NarratorInfo["language"][];
+  ambiguousList: boolean;
+}
+
+/** The registry of the narration languages, by tag. */
+export const NARRATION_LANGUAGES: Readonly<Record<NarrationLanguage, NarrationLanguageInfo>> = {
+  en: { voiceLanguages: ["en-gb", "en-us"], ambiguousList: true },
+  "pt-BR": { voiceLanguages: ["pt-br"], ambiguousList: false },
+  "es-419": { voiceLanguages: ["es-419"], ambiguousList: false },
+};
+
+/** The terminal language of every registry fallback (the `uiStrings` pattern of
+ * `@beff/aula-video`: exact tag, then base subtag, then this language): a language with no row of
+ * its own in a table falls back to this language's row. It is fallback mechanics, not an assumed
+ * narration language: a root declares its language in `aula.json`, required. */
+export const DEFAULT_NARRATION_LANGUAGE: NarrationLanguage = "en";
+
+/** True when `value` is a declared narration language (a key of `NARRATION_LANGUAGES`). */
+export const isNarrationLanguage = (value: unknown): value is NarrationLanguage =>
+  typeof value === "string" && Object.hasOwn(NARRATION_LANGUAGES, value);
+
 /** True when `voice` speaks `language` (#1429, #1438, #1418): `aula/aula` is a voice of every
  * language (the language gives its model); each Phonon voice speaks the language of its catalogue
- * locale. No Phonon voice speaks `"es-419"` yet, so none satisfies it. */
+ * locale (`NARRATION_LANGUAGES[language].voiceLanguages`). No Phonon voice speaks `"es-419"` yet,
+ * so none satisfies it. */
 export function speaks(voice: Voice, language: NarrationLanguage): boolean {
   const info: NarratorInfo = NARRATORS[voice];
   if (info.provider === "aula") return true;
-  if (language === "pt-BR") return info.language === "pt-br";
-  if (language === "es-419") return info.language === "es-419";
-  return info.language !== "pt-br" && info.language !== "es-419";
+  // A tag with no registry row (only reachable past the type, which Beff enforces at the root)
+  // has no Phonon voices: no voice speaks it, rather than the default language's voices.
+  const row: NarrationLanguageInfo | null | undefined = NARRATION_LANGUAGES[language];
+  return row?.voiceLanguages.includes(info.language) ?? false;
 }
 
 /** True when `voice` is non-commercial: the license of its model forbids commercial use. */
