@@ -38,12 +38,12 @@ const DEFAULT_COLORS: readonly Color[] = [BLUE_E, GREEN, YELLOW, RED];
 /** The options of VectorField (Manim's keyword arguments). */
 export interface VectorFieldOptions {
   /** One colour for the whole field. Without it, the colour comes from `colorScheme`. */
-  color?: ParsableManimColor;
+  color?: ParsableManimColor | null | undefined;
   /** A number for each vector, for the colour gradient (default: its length). */
-  colorScheme?: (v: Point) => number;
-  minColorSchemeValue?: number;
-  maxColorSchemeValue?: number;
-  colors?: readonly ParsableManimColor[];
+  colorScheme?: ((v: Point) => number) | null | undefined;
+  minColorSchemeValue?: number | null | undefined;
+  maxColorSchemeValue?: number | null | undefined;
+  colors?: readonly ParsableManimColor[] | null | undefined;
 }
 
 /** Manim's `VectorField.shift_func`: the field moved by `shiftVector`. */
@@ -70,7 +70,7 @@ function seeded(seed: number): () => number {
 /** The settings of a field's colours. */
 interface Coloring {
   func: VectorFunction;
-  single: Color | undefined;
+  single: Color | undefined | null;
   scheme: (v: Point) => number;
   min: number;
   max: number;
@@ -86,21 +86,25 @@ export class VectorFieldMobject extends Mobject {
     super(handle);
     const {
       color,
-      colorScheme = norm,
-      minColorSchemeValue = 0,
-      maxColorSchemeValue = 2,
-      colors = DEFAULT_COLORS,
+      colorScheme: colorSchemeValue = norm,
+      minColorSchemeValue: minColorSchemeValueValue = 0,
+      maxColorSchemeValue: maxColorSchemeValueValue = 2,
+      colors: colorsValue = DEFAULT_COLORS,
     } = opts;
+    const colorScheme = colorSchemeValue ?? norm;
+    const minColorSchemeValue = minColorSchemeValueValue ?? 0;
+    const maxColorSchemeValue = maxColorSchemeValueValue ?? 2;
+    const colors = colorsValue ?? DEFAULT_COLORS;
     this.#c = {
       func,
-      single: color === undefined ? undefined : rgbToColor(colorToRgb(color)),
+      single: color == null ? undefined : rgbToColor(colorToRgb(color)),
       scheme: colorScheme,
       min: minColorSchemeValue,
       max: maxColorSchemeValue,
       colors: colors.map((c) => rgbToColor(colorToRgb(c))),
     };
   }
-  #movement: ((m: Mobject, dt: number) => void) | undefined;
+  #movement: ((m: Mobject, dt: number) => void) | undefined | null;
 
   /** The field (Manim `func`). */
   get func(): VectorFunction {
@@ -108,7 +112,7 @@ export class VectorFieldMobject extends Mobject {
   }
   /** True when `color` was given (Manim `single_color`). */
   get singleColor(): boolean {
-    return this.#c.single !== undefined;
+    return this.#c.single != null;
   }
   override copy(): VectorFieldMobject {
     return this.copyField(new VectorFieldMobject(raw(this).copy(), this.func, {}));
@@ -121,7 +125,7 @@ export class VectorFieldMobject extends Mobject {
   /** The colour of the field at `pos` (Manim `pos_to_color`). */
   posToColor(pos: Point): Color {
     const { single, scheme, min, max, colors } = this.#c;
-    if (single !== undefined) return single;
+    if (single != null) return single;
     const value = Math.min(Math.max(scheme(this.#c.func(pos)), min), max);
     let alpha = max === min ? 0 : ((value - min) / (max - min)) * (colors.length - 1);
     const c1 = colors[Math.floor(alpha)] ?? YELLOW;
@@ -182,7 +186,7 @@ export class VectorFieldMobject extends Mobject {
   }
   /** Stops the movement of `startSubmobjectMovement` (Manim `stop_submobject_movement`). */
   stopSubmobjectMovement(): this {
-    if (this.#movement !== undefined) this.removeUpdater(this.#movement);
+    if (this.#movement != null) this.removeUpdater(this.#movement);
     this.#movement = undefined;
     return this;
   }
@@ -192,7 +196,7 @@ export class VectorFieldMobject extends Mobject {
     start: number,
     end: number,
     colors: readonly ParsableManimColor[],
-  ): (values: readonly number[], opacity?: number) => [number, number, number, number][] {
+  ): (values: readonly number[], opacity?: number | null | undefined) => [number, number, number, number][] {
     const list = colors.map((c) => rgbToColor(colorToRgb(c)));
     return (values, opacity = 1) =>
       values.map((v) => {
@@ -201,7 +205,7 @@ export class VectorFieldMobject extends Mobject {
         const i = Math.floor(scaled);
         const c = interpolateColor(list[i] ?? YELLOW, list[Math.min(i + 1, list.length - 1)] ?? YELLOW, scaled % 1);
         const [r, g, b] = colorToRgba(c);
-        return [r, g, b, opacity];
+        return [r, g, b, opacity ?? 1];
       });
   }
 }
@@ -218,8 +222,11 @@ export const VectorField = Object.assign(
 export type FieldRange = readonly [number, number] | readonly [number, number, number];
 
 /** Manim's field ranges: the frame by default, the step 0.5, and the end included. */
-function fieldRanges(xRange: FieldRange | undefined, yRange: FieldRange | undefined): [number[], number[]] {
-  const full = (r: FieldRange | undefined, half: number): number[] => {
+function fieldRanges(
+  xRange: FieldRange | undefined | null,
+  yRange: FieldRange | undefined | null,
+): [number[], number[]] {
+  const full = (r: FieldRange | undefined | null, half: number): number[] => {
     const [lo, hi, d = 0.5] = r ?? [Math.floor(-half), Math.ceil(half)];
     const n = Math.max(0, Math.ceil((hi + d - lo) / d));
     return Array.from({ length: n }, (_, i) => lo + i * d);
@@ -229,13 +236,13 @@ function fieldRanges(xRange: FieldRange | undefined, yRange: FieldRange | undefi
 
 /** The options of ArrowVectorField (Manim's keyword arguments). */
 export interface ArrowVectorFieldOptions extends VectorFieldOptions {
-  xRange?: FieldRange;
-  yRange?: FieldRange;
+  xRange?: FieldRange | null | undefined;
+  yRange?: FieldRange | null | undefined;
   /** The length of the arrow of a vector of length `norm` (default `0.45 * sigmoid(norm)`). */
-  lengthFunc?: (norm: number) => number;
-  opacity?: number;
+  lengthFunc?: ((norm: number) => number) | null | undefined;
+  opacity?: number | null | undefined;
   /** The options of each Vector. */
-  vectorConfig?: ArrowSettings;
+  vectorConfig?: ArrowSettings | null | undefined;
 }
 
 /** A field of arrows: Manim's `ArrowVectorField`. */
@@ -253,8 +260,8 @@ export class ArrowVectorFieldMobject extends VectorFieldMobject {
    * a zero vector. With no point, the vector of the own path, as on every Mobject. */
   override getVector(): Point;
   override getVector(point: Point): Mobject;
-  override getVector(point?: Point): Point | Mobject {
-    if (point === undefined) return super.getVector();
+  override getVector(point?: Point | null | undefined): Point | Mobject {
+    if (point == null) return super.getVector();
     let output = this.func(point);
     const n = norm(output);
     const defined = Number.isFinite(n);
@@ -268,9 +275,18 @@ export class ArrowVectorFieldMobject extends VectorFieldMobject {
 
 /** Arrows of `func` on a grid (Manim `ArrowVectorField`): `ArrowVectorField(func, { xRange, yRange })`. */
 export function ArrowVectorField(func: VectorFunction, opts: ArrowVectorFieldOptions = {}): ArrowVectorFieldMobject {
-  const { xRange, yRange, lengthFunc, opacity = 1, vectorConfig = {}, ...field } = opts;
+  const {
+    xRange,
+    yRange,
+    lengthFunc,
+    opacity: opacityValue = 1,
+    vectorConfig: vectorConfigValue = {},
+    ...field
+  } = opts;
+  const opacity = opacityValue ?? 1;
+  const vectorConfig = vectorConfigValue ?? {};
   const f = new ArrowVectorFieldMobject(engine.vGroup([]), func, field);
-  if (lengthFunc !== undefined) f.lengthFunc = lengthFunc;
+  if (lengthFunc != null) f.lengthFunc = lengthFunc;
   f.vectorConfig = vectorConfig;
   const [xs, ys] = fieldRanges(xRange, yRange);
   for (const x of xs) for (const y of ys) f.add(f.getVector([x, y]));
@@ -278,25 +294,25 @@ export function ArrowVectorField(func: VectorFunction, opts: ArrowVectorFieldOpt
 }
 
 /** The step of a field range (default 0.5). */
-function step(r: FieldRange | undefined): number {
+function step(r: FieldRange | undefined | null): number {
   return r?.[2] ?? 0.5;
 }
 
 /** The options of StreamLines (Manim's keyword arguments). */
 export interface StreamLinesOptions extends VectorFieldOptions {
-  xRange?: FieldRange;
-  yRange?: FieldRange;
+  xRange?: FieldRange | null | undefined;
+  yRange?: FieldRange | null | undefined;
   /** How far each start point moves at random (default half the y step). */
-  noiseFactor?: number;
-  nRepeats?: number;
-  dt?: number;
+  noiseFactor?: number | null | undefined;
+  nRepeats?: number | null | undefined;
+  dt?: number | null | undefined;
   /** The time that each agent moves; longer gives longer lines. */
-  virtualTime?: number;
-  maxAnchorsPerLine?: number;
+  virtualTime?: number | null | undefined;
+  maxAnchorsPerLine?: number | null | undefined;
   /** How far an agent can leave the area before it stops. */
-  padding?: number;
-  strokeWidth?: number;
-  opacity?: number;
+  padding?: number | null | undefined;
+  strokeWidth?: number | null | undefined;
+  opacity?: number | null | undefined;
 }
 
 /** One stream line and its state. */
@@ -328,7 +344,7 @@ function flash(alpha: number, timeWidth: number): [number, number] {
 export class StreamLinesMobject extends VectorFieldMobject {
   virtualTime = 3;
   #lines: Line[] = [];
-  #flow: Flow | undefined;
+  #flow: Flow | undefined | null;
   #random = seeded(0);
 
   /** The lines (Manim `stream_lines`). */
@@ -336,7 +352,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
     return this.#lines.map((l) => l.mob);
   }
   /** The speed of the flow of `startAnimation` (Manim `flow_speed`). */
-  get flowSpeed(): number | undefined {
+  get flowSpeed(): number | undefined | null {
     return this.#flow?.flowSpeed;
   }
   override copy(): StreamLinesMobject {
@@ -356,12 +372,12 @@ export class StreamLinesMobject extends VectorFieldMobject {
   /** Each line is drawn, in random order (Manim `create`). `runTime` is the time of each line
    * (default `virtualTime`, or a function of it); `lagRatio` makes the whole 1.5 times as long. */
   create(
-    lagRatio?: number,
-    runTime?: number | ((virtualTime: number) => number),
+    lagRatio?: number | null | undefined,
+    runTime?: number | ((virtualTime: number) => number) | null | undefined,
     opts: AnimationOptions = {},
   ): Animation {
     const time =
-      runTime === undefined ? this.virtualTime : typeof runTime === "function" ? runTime(this.virtualTime) : runTime;
+      runTime == null ? this.virtualTime : typeof runTime === "function" ? runTime(this.virtualTime) : runTime;
     const lag = lagRatio ?? time / 2 / Math.max(1, this.submobjects.length);
     const order = this.#lines.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
@@ -373,9 +389,25 @@ export class StreamLinesMobject extends VectorFieldMobject {
   }
   /** Makes the lines flow on every frame, with a passing flash of `timeWidth` along each line
    * (Manim `start_animation`). With `warmUp` the lines start one by one. */
-  startAnimation(opts: { warmUp?: boolean; flowSpeed?: number; timeWidth?: number; rateFunc?: RateFunc } = {}): this {
-    const { warmUp = true, flowSpeed = 1, timeWidth = 0.3, rateFunc = linear } = opts;
-    if (this.#flow !== undefined) this.removeUpdater(this.#flow.updater);
+  startAnimation(
+    opts: {
+      warmUp?: boolean | null | undefined;
+      flowSpeed?: number | null | undefined;
+      timeWidth?: number | null | undefined;
+      rateFunc?: RateFunc | null | undefined;
+    } = {},
+  ): this {
+    const {
+      warmUp: warmUpValue = true,
+      flowSpeed: flowSpeedValue = 1,
+      timeWidth: timeWidthValue = 0.3,
+      rateFunc: rateFuncValue = linear,
+    } = opts;
+    const warmUp = warmUpValue ?? true;
+    const flowSpeed = flowSpeedValue ?? 1;
+    const timeWidth = timeWidthValue ?? 0.3;
+    const rateFunc = rateFuncValue ?? linear;
+    if (this.#flow != null) this.removeUpdater(this.#flow.updater);
     for (const line of this.#lines) {
       line.time = this.#random() * this.virtualTime * (warmUp ? -1 : 1);
     }
@@ -400,7 +432,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
    * `end_animation`). Call `startAnimation` first. */
   endAnimation(): Animation {
     const flow = this.#flow;
-    if (flow === undefined) {
+    if (flow == null) {
       return wrong("endAnimation", "the stream lines do not flow", "call startAnimation() first");
     }
     this.removeUpdater(flow.updater);
@@ -448,15 +480,22 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
     xRange,
     yRange,
     noiseFactor,
-    nRepeats = 1,
-    dt = 0.05,
-    virtualTime = 3,
-    maxAnchorsPerLine = 100,
-    padding = 3,
-    strokeWidth = 1,
-    opacity = 1,
+    nRepeats: nRepeatsValue = 1,
+    dt: dtValue = 0.05,
+    virtualTime: virtualTimeValue = 3,
+    maxAnchorsPerLine: maxAnchorsPerLineValue = 100,
+    padding: paddingValue = 3,
+    strokeWidth: strokeWidthValue = 1,
+    opacity: opacityValue = 1,
     ...field
   } = opts;
+  const nRepeats = nRepeatsValue ?? 1;
+  const dt = dtValue ?? 0.05;
+  const virtualTime = virtualTimeValue ?? 3;
+  const maxAnchorsPerLine = maxAnchorsPerLineValue ?? 100;
+  const padding = paddingValue ?? 3;
+  const strokeWidth = strokeWidthValue ?? 1;
+  const opacity = opacityValue ?? 1;
   const s = new StreamLinesMobject(engine.vGroup([]), func, field);
   s.virtualTime = virtualTime;
   const [xs, ys] = fieldRanges(xRange, yRange);

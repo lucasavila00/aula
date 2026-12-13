@@ -71,13 +71,13 @@ test("the still of a move is just before the next move", () => {
     AulaVideo({ id: "floors", music: false, title: say`Floors`, theme, chapters: [chapter] }),
   );
   const { value: text } = readChapter(project, 1);
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const estimate = estimateNarration(
     narrationScript({ titleParts: project.titleParts, theme: m.theme, language: project.language }, [text])[1] ?? [],
     "en",
   );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
-  if (drawn === undefined) throw new Error("the chapter did not draw");
+  if (drawn == null) throw new Error("the chapter did not draw");
   const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
@@ -103,7 +103,7 @@ test("the still of a move is the frame before the next move starts in the drawin
     resolvedVideo(AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] })),
     1,
   );
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
     endFrame: 5000,
@@ -169,7 +169,7 @@ test("the still of a paragraph is the last frame of its window, also for the las
     AulaVideo({ id: "paras", music: false, title: say`Paras`, theme, chapters: [chapter] }),
   );
   const { value: text } = readChapter(project, 1);
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
     endFrame: 5000,
@@ -220,7 +220,7 @@ test("the still of a paragraph is before the next move, also when that move star
     AulaVideo({ id: "jcuts", music: false, title: say`Jcuts`, theme, chapters: [chapter] }),
   );
   const { value: text } = readChapter(project, 1);
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
     endFrame: 5000,
@@ -260,11 +260,11 @@ test(
     });
     const { projects } = await resolveRootProjects(capabilities, bank, false);
     const project = projects.find((one) => one.id === "bank-funding-and-solvency");
-    if (project === undefined) throw new Error("the bank project did not load");
+    if (project == null) throw new Error("the bank project did not load");
     const texts = project.texts();
     if (texts._tag === "Left") throw new Error("the bank texts did not read");
     const text = texts.right[0];
-    if (text === undefined) throw new Error("the bank chapter did not read");
+    if (text == null) throw new Error("the bank chapter did not read");
     const script = project.script();
     if (script._tag === "Left") throw new Error("the bank script did not read");
     const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"));
@@ -315,10 +315,10 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
     }),
   );
   const { value: text } = readChapter(project, 1);
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { narration });
-  if (drawn.value === undefined) throw new Error("the chapter did not draw");
+  if (drawn.value == null) throw new Error("the chapter did not draw");
   await using outFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-"));
   const out = outFolder.path;
   const scene = path.join(out, "chapter.scene");

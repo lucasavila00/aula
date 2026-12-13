@@ -17,8 +17,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** The path of the site root on its host. */
-const rootOf = (baseURL: string | undefined): string => {
-  if (baseURL === undefined) throw new Error("the project has no baseURL");
+const rootOf = (baseURL: string | undefined | null): string => {
+  if (baseURL == null) throw new Error("the project has no baseURL");
   return new URL(baseURL).pathname;
 };
 
@@ -31,7 +31,7 @@ async function paints(page: Page): Promise<number> {
       const times: unknown = Reflect.get(self, "aulaPaintTimes");
       return Array.isArray(times) ? times.length : null;
     });
-    if (count !== null) return count;
+    if (count != null) return count;
   }
   throw new Error("no worker paints the frames");
 }
@@ -153,7 +153,7 @@ test("a video, its article, the article of another video, that video, its articl
     const states: string[] = [];
     Reflect.set(window, "aulaBuilds", states);
     const shown = document.querySelector("main");
-    if (shown === null) throw new Error("no main");
+    if (shown == null) throw new Error("no main");
     new MutationObserver(() => {
       states.push(shown.dataset["build"] ?? "");
     }).observe(shown, { attributes: true, attributeFilter: ["data-build"] });

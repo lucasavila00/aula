@@ -65,17 +65,17 @@ type RunStorageCaps = Capabilities<RunStorageCapability>;
 export interface Timing {
   samples: number;
   sampleRate: number;
-  words: WordTime[] | null;
+  words: WordTime[] | null | undefined;
   /** The number of words that the narrator speaks (`spokenWords` of the phonemes of the cue):
    * a number is its words. None for an estimate. */
-  spoken?: number;
+  spoken?: number | null | undefined;
   /** The G2P of this cue when `tryTime` or `predict` built it: the notes of `aula check` take this value. */
-  cue?: CuePhonemes;
+  cue?: CuePhonemes | null | undefined;
   /** The aula-voice clock of the same cue, set when the voice is not aula-voice: word times only,
    * so a Phonon cue brings both its clocks back in one result (#1365). */
-  reference?: Timing;
+  reference?: Timing | null | undefined;
   /** The start of the samples of each sentence (`Speech.sentences`). Null for an estimate. */
-  sentences: number[] | null;
+  sentences: number[] | null | undefined;
 }
 
 /** Why `prepare` refused a cue: no phonemes, or phonemes with no sound. */
@@ -232,8 +232,8 @@ async function prepare(
   parts: AulaVoiceParts,
   words: readonly string[],
   pace: SentencePace,
-  cue?: CuePhonemes,
-): Promise<Either<NoSpokenKind, { cue?: CuePhonemes; sentences: Sentence[] }>> {
+  cue?: CuePhonemes | null | undefined,
+): Promise<Either<NoSpokenKind, { cue?: CuePhonemes | null | undefined; sentences: Sentence[] }>> {
   const text = words.join(" ");
   const ranges = words.length ? sentenceRanges(pace.sentences, words.length) : [];
   const sentences = await Promise.all(
@@ -256,7 +256,7 @@ async function prepare(
   if (!sentences.some(({ batches }) => batches.some(({ known }) => known.some(isSound)))) {
     return { _tag: "Left", left: "no-spoken" };
   }
-  return { _tag: "Right", right: { sentences, ...(cue === undefined ? {} : { cue }) } };
+  return { _tag: "Right", right: { sentences, ...(cue == null ? {} : { cue }) } };
 }
 
 /** One phoneme of a call, with the samples of the start and of the end of its token, from the
@@ -395,7 +395,7 @@ export async function predictAulaVoice(
     const sounds = edges.filter(({ phoneme }) => isSound(phoneme));
     const first = sounds[0];
     const last = sounds.at(-1);
-    if (first === undefined || last === undefined) {
+    if (first == null || last == null) {
       throw new Error(`the voice gave no sound for the sentence ${JSON.stringify(own.join(" "))}`);
     }
     spans.push({ start: first.start, end: last.end });
@@ -410,7 +410,7 @@ export async function predictAulaVoice(
       words: paced.words ?? [],
       spoken: sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0),
       sentences: paced.begins.map((begin) => begin / SAMPLE_RATE),
-      ...(cue === undefined ? {} : { cue }),
+      ...(cue == null ? {} : { cue }),
     },
   };
 }

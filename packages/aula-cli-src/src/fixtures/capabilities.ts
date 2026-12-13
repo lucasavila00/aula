@@ -20,22 +20,22 @@ export const testFs = { ...fs, existsSync, statSync, readFileSync };
 
 /** A log that collects `out` and `write` in `lines`, and `err` in `errLines`: in `lines` by
  * default, or dropped when `errLines` is `null`. */
-export function collectingLog(lines: string[], errLines: string[] | null = lines) {
+export function collectingLog(lines: string[], errLines: string[] | null | undefined = lines) {
   return {
     out: (line: string) => void lines.push(line),
     write: (text: string) => void lines.push(text),
-    err: errLines === null ? () => undefined : (line: string) => void errLines.push(line),
+    err: errLines == null ? () => undefined : (line: string) => void errLines.push(line),
   };
 }
 
 /** A log that collects only `out` in `lines` (`write` is dropped): a test of `aula web` or
  * `aula site` reads the printed lines. `err` goes to `errLines`, in `lines` by default, or
  * dropped when it is `null`. */
-export function lineLog(lines: string[], errLines: string[] | null = lines) {
+export function lineLog(lines: string[], errLines: string[] | null | undefined = lines) {
   return {
     out: (line: string) => void lines.push(line),
     write: () => undefined,
-    err: errLines === null ? () => undefined : (line: string) => void errLines.push(line),
+    err: errLines == null ? () => undefined : (line: string) => void errLines.push(line),
   };
 }
 

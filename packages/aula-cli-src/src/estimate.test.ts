@@ -41,7 +41,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
   );
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1);
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const chapters = narrationScript({ titleParts: [{ text: "Banks" }], theme: m.theme, language: "en" }, [text]).map(
     (cues) => estimateNarration(cues, "en").cues,
   );

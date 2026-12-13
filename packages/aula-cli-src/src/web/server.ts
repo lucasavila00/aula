@@ -74,12 +74,12 @@ type WebCapabilities = Capabilities<
 const ASSETS = `/${SITE_ASSETS}`;
 
 /** The stem file of the pinned library at `path` from the server's root, if there is one. */
-const stemAt = (path: string): StemFile | undefined =>
+const stemAt = (path: string): StemFile | undefined | null =>
   MUSIC_LIBRARY.instruments.flatMap((i) => i.takes).find((file) => assetUrl(ASSETS, file) === path);
 
 /** The pinned file of a voice that is not aula-voice at `path` from the server's root, if there
  * is one: each voice of the table, so the page can run each voice (#934). */
-const voiceFileAt = (path: string): PinnedFile | undefined =>
+const voiceFileAt = (path: string): PinnedFile | undefined | null =>
   Object.values(VOICES)
     .flatMap((voice) => (voice.provider === "aula" ? [] : voice.files))
     .find((file) => `${ASSETS}${file.path}` === path);
@@ -136,7 +136,7 @@ function changes(
 /** `load`, with one call at a time: a call while one runs gets that call's answer. So two
  * requests do not download the model two times. */
 function shared<T>(load: () => Promise<T>): () => Promise<T> {
-  let running: Promise<T> | undefined;
+  let running: Promise<T> | undefined | null;
   return () => {
     running ??= load().finally(() => {
       running = undefined;
@@ -205,21 +205,21 @@ function changeLines(
   const files = new Map<Listed, string[]>();
   const unused: string[] = [];
   for (const path of paths) {
-    let owner: { video: Listed; file: string } | undefined;
+    let owner: { video: Listed; file: string } | undefined | null;
     for (const video of [...after, ...removed]) {
       const file = within(video.folder, path);
-      if (file !== null && (owner === undefined || video.folder.length > owner.video.folder.length)) {
+      if (file != null && (owner == null || video.folder.length > owner.video.folder.length)) {
         owner = { video, file };
       }
     }
-    if (owner === undefined) unused.push(within(root, path) ?? path);
+    if (owner == null) unused.push(within(root, path) ?? path);
     else if (!added.includes(owner.video) && !removed.includes(owner.video)) {
       files.set(owner.video, [...(files.get(owner.video) ?? []), owner.file]);
     }
   }
   for (const video of after) {
     const changed = files.get(video);
-    if (changed !== undefined) lines.push(`${video.id} changed: ${changed.join(", ")}`);
+    if (changed != null) lines.push(`${video.id} changed: ${changed.join(", ")}`);
   }
   for (const file of unused) lines.push(`changed, no video uses it: ${file}`);
   return lines;
@@ -237,7 +237,13 @@ export function openHost(host: string): string {
  * free port) until `stop` aborts (the CLI aborts it on SIGINT or SIGTERM). */
 export async function serve(
   capabilities: WebCapabilities,
-  options: { root: string; port: number; host?: string; includeDrafts?: boolean; stop: AbortSignal },
+  options: {
+    root: string;
+    port: number;
+    host?: string | null | undefined;
+    includeDrafts?: boolean | null | undefined;
+    stop: AbortSignal;
+  },
 ): Promise<void> {
   const host = options.host ?? "127.0.0.1";
   const includeDrafts = options.includeDrafts === true;
@@ -257,7 +263,7 @@ export async function serve(
       if (!(error instanceof Problems)) throw error;
       for (const diagnostic of error.diagnostics) {
         const file = diagnostic.location?.file;
-        if (file === undefined) continue;
+        if (file == null) continue;
         const disk = tree.diskPath(file);
         if (exists(capabilities, disk)) watching.served(disk);
       }
@@ -269,11 +275,11 @@ export async function serve(
   /** The files of the site (`siteFiles`), as `aula site <folder>` makes them, with the hosts of
    * the page at the site's `aula-assets/`. Its media files are inputs of the bundle: `resolve`
    * watches them. After a change of `paths` (null at the start), it prints what changed. */
-  const make = async (paths: readonly string[] | null): Promise<SiteFiles> => {
+  const make = async (paths: readonly string[] | null | undefined): Promise<SiteFiles> => {
     const resolved = await resolve();
     const before = listed;
     if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects);
-    for (const line of paths === null ? [] : changeLines(options.root, before, listed, paths)) {
+    for (const line of paths == null ? [] : changeLines(options.root, before, listed, paths)) {
       capabilities.log.out(`aula web: ${line}`);
     }
     return siteFiles(capabilities, options.root, resolved, { base: null, hosts: "site", copyAssets: false });
@@ -294,7 +300,7 @@ export async function serve(
   const weights = shared(capabilities.weights);
   const server = createServer((request, response) => {
     answer(capabilities, watching, weights, files, request, response).catch((error: unknown) => {
-      const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
+      const fix = error instanceof AulaError && error.hint != null ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
       if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500);
@@ -304,7 +310,7 @@ export async function serve(
   server.listen(options.port, host);
   await once(server, "listening");
   const address = server.address();
-  const port = typeof address === "object" && address !== null ? address.port : options.port;
+  const port = typeof address === "object" && address != null ? address.port : options.port;
   const open = `http://${openHost(host)}:${String(port)}/`;
   const bindNote = host === "0.0.0.0" || host === "::" || host === "[::]" ? ` (listening on ${host})` : "";
   capabilities.log.out(`aula web: open ${open} in a browser${bindNote} (Ctrl-C stops it)`);
@@ -351,7 +357,7 @@ const notFound = (request: IncomingMessage, response: ServerResponse): void => {
 
 /** The file of the site at the URL path `path` (`/a/` is `a/index.html`), or null when the path is
  * not a path of a site. */
-export function sitePath(path: string): string | null {
+export function sitePath(path: string): string | null | undefined {
   const parts = path.slice(1).split("/");
   try {
     const file = parts.map((part) => decodeURIComponent(part)).join("/");
@@ -401,14 +407,14 @@ async function answer(
   }
   const site = await files();
   const file = sitePath(path);
-  if (file !== null) {
+  if (file != null) {
     const direct = site.get(file);
     // A bare folder path (`/start-here`) is its `index.html`, as a static host serves it.
     const nestedFile = `${file}/index.html`;
-    const nested = direct === undefined ? site.get(nestedFile) : undefined;
+    const nested = direct == null ? site.get(nestedFile) : undefined;
     const read = direct ?? nested;
-    if (read !== undefined) {
-      const served = direct !== undefined ? file : nestedFile;
+    if (read != null) {
+      const served = direct != null ? file : nestedFile;
       send(request, response, await read(), contentType(served) ?? "application/octet-stream", 200);
       return;
     }

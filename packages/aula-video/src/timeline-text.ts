@@ -13,8 +13,8 @@ function storyboardHeader(title: string, storyboard: string): string {
 }
 
 /** The second column of an item: `  12.5s`, or `      -` when the chapter is not timed. */
-const secondsText = (seconds: number | null): string =>
-  seconds === null ? "      -" : `${seconds.toFixed(1).padStart(6)}s`;
+const secondsText = (seconds: number | null | undefined): string =>
+  seconds == null ? "      -" : `${seconds.toFixed(1).padStart(6)}s`;
 
 /** The lines of one item: its line, its second, its kind and its text, and the notes of a
  * paragraph. */
@@ -30,7 +30,7 @@ function itemLines(item: ChapterItem): string[] {
 
 /** The chapter line: the heading, its length when it is timed, and its file. */
 function chapterLine(chapter: ChapterTimeline): string {
-  const length = chapter.seconds === null ? "" : ` (${(Math.round(chapter.seconds * 10) / 10).toFixed(1)} s)`;
+  const length = chapter.seconds == null ? "" : ` (${(Math.round(chapter.seconds * 10) / 10).toFixed(1)} s)`;
   return `${chapter.heading}${length}  ${chapter.file}`;
 }
 
@@ -40,14 +40,18 @@ const UNDER = " ".repeat(14);
 /** The lines of a finding with no source block: the item or the chapter above it is the source.
  * Under an item (`itemLine`: its line), the `-->` line is there only when the line of the finding is
  * not the line of the item. */
-function findingLines(d: Diagnostic, itemLine?: number): string[] {
+function findingLines(d: Diagnostic, itemLine?: number | null | undefined): string[] {
   const { source: _, location, ...rest } = d;
-  const shown = location === undefined || location.line === itemLine ? rest : { ...rest, location };
+  const shown = location == null || location.line === itemLine ? rest : { ...rest, location };
   return renderDiagnostic(shown).trimEnd().split("\n");
 }
 
 /** The findings and the notes under an item (`itemLine`: its line), a chapter or the video. */
-function under(findings: readonly Diagnostic[], notes: readonly WordNote[], itemLine?: number): string[] {
+function under(
+  findings: readonly Diagnostic[],
+  notes: readonly WordNote[],
+  itemLine?: number | null | undefined,
+): string[] {
   return [...findings.flatMap((d) => findingLines(d, itemLine)), ...notes.map(noteLine)].map((line) => UNDER + line);
 }
 
@@ -72,7 +76,7 @@ function formatChapter(chapter: ChapterTimeline): string {
 }
 
 /** True when the chapter has a pace report: it is timed, and it is whole (not `<chapter>:<line>`). */
-const hasPace = (chapter: ChapterTimeline): boolean => chapter.seconds !== null && chapter.line === undefined;
+const hasPace = (chapter: ChapterTimeline): boolean => chapter.seconds != null && chapter.line == null;
 
 /** `aula timeline`: the storyboard header with the findings and notes of the video, then each
  * chapter with its items, the findings under them, and its pace; then the pace of the video (of the
@@ -91,7 +95,7 @@ export function formatTimeline(model: VideoTimeline): string {
   const notes = notesOf(model);
   if (notes.length > 0) out += `${notesLine(notes)}\n`;
   const others = othersLine(model);
-  if (others !== undefined) out += `${others}\n`;
+  if (others != null) out += `${others}\n`;
   return `${out}${countLine(model)}\n`;
 }
 
@@ -138,32 +142,32 @@ export function countLine(model: Pick<VideoTimeline, "name" | "errors" | "warnin
 }
 
 /** The line of the counts of the chapters out of the scope, when they have findings. */
-export function othersLine(model: Pick<VideoTimeline, "others">): string | undefined {
+export function othersLine(model: Pick<VideoTimeline, "others">): string | undefined | null {
   const { errors, warnings } = model.others;
   return errors + warnings > 0 ? `other chapters: ${String(errors)} errors, ${String(warnings)} warnings` : undefined;
 }
 
 /** A place of a pace: `file:line`, or nothing. */
-function placeText(place: Location | undefined): string {
-  return place === undefined ? "" : `  ${place.file}:${String(place.line)}`;
+function placeText(place: Location | undefined | null): string {
+  return place == null ? "" : `  ${place.file}:${String(place.line)}`;
 }
 
-function stretchText(stretch: PaceStretch | undefined): string {
-  if (stretch === undefined) return "none";
+function stretchText(stretch: PaceStretch | undefined | null): string {
+  if (stretch == null) return "none";
   return `${stretch.seconds.toFixed(1)} s at ${stretch.at.toFixed(1)} s${placeText(stretch.place)}`;
 }
 
 /** The pace report of a chapter or of the video, as `aula timeline` prints it. */
-export function formatPace(pace: Pace | null): string {
-  if (pace === null) return "Pace: none (the narrator did not count the words)\n";
+export function formatPace(pace: Pace | null | undefined): string {
+  if (pace == null) return "Pace: none (the narrator did not count the words)\n";
   const p = pace.longestParagraph;
   const lines = [
     `Pace: ${pace.wordsAMinute.toFixed(0)} words a minute (${String(pace.words)} words in ${formatDuration(pace.seconds)})`,
-    `  Longest paragraph: ${p === undefined ? "none" : `${String(p.words)} words, ${p.seconds.toFixed(1)} s${placeText(p.place)}`}`,
+    `  Longest paragraph: ${p == null ? "none" : `${String(p.words)} words, ${p.seconds.toFixed(1)} s${placeText(p.place)}`}`,
     `  Silence: ${(pace.silenceShare * 100).toFixed(0)}% (${pace.silence.toFixed(1)} s)`,
     `  Longest silence: ${stretchText(pace.longestSilence)}`,
     `  Longest still picture: ${stretchText(pace.longestStill)}`,
-    `  Mean shot length: ${pace.meanShot === undefined ? "none" : `${pace.meanShot.toFixed(1)} s (${String(pace.shots)} shots)`}`,
+    `  Mean shot length: ${pace.meanShot == null ? "none" : `${pace.meanShot.toFixed(1)} s (${String(pace.shots)} shots)`}`,
     `  Waits: ${String(pace.waits)} (${pace.waitSeconds.toFixed(1)} s)`,
   ];
   return `${lines.join("\n")}\n`;

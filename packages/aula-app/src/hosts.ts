@@ -18,7 +18,7 @@ import { HOSTS_ID, type Hosts } from "@beff/aula-narration";
  * then (`siteRoot` in route.ts), and a later move to a video's URL changes it. */
 export function pageHosts(document: {
   readonly baseURI: string;
-  getElementById(id: string): { readonly textContent: string | null } | null;
+  getElementById(id: string): { readonly textContent: string | null | undefined } | null | undefined;
 }): Hosts {
   const text = document.getElementById(HOSTS_ID)?.textContent;
   if (!text) throw new Error(`the page has no element #${HOSTS_ID}`);
@@ -32,7 +32,7 @@ export function pageHosts(document: {
     voice: resolve(voice),
     music: resolve(music),
     phonon: resolve(phonon),
-    ...(voicePt === undefined ? {} : { voicePt: resolve(voicePt) }),
-    ...(language === undefined ? {} : { language }),
+    ...(voicePt == null ? {} : { voicePt: resolve(voicePt) }),
+    ...(language == null ? {} : { language }),
   };
 }

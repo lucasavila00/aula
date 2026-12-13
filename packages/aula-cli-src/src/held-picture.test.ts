@@ -33,7 +33,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
     sentences: [0, 5],
     sentencePause: 1,
   });
-  if (timed._tag === "Left" || timed.right.words === null) throw new Error("no word times");
+  if (timed._tag === "Left" || timed.right.words == null) throw new Error("no word times");
   const { samples, sampleRate, words: times } = timed.right;
   // The hold is both says: from the first word to the end of the speech.
   const seconds = samples / sampleRate - (times[0]?.start ?? 0);
@@ -53,9 +53,9 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
   });
   await check(capabilities, ROOT, resolvedVideo(project), [], true);
   const parsed: unknown = JSON.parse(out.join(""));
-  const findings: unknown = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "findings") : [];
+  const findings: unknown = typeof parsed === "object" && parsed != null ? Reflect.get(parsed, "findings") : [];
   const messages = (Array.isArray(findings) ? findings : []).map((f: unknown) =>
-    typeof f === "object" && f !== null ? String(Reflect.get(f, "message")) : "",
+    typeof f === "object" && f != null ? String(Reflect.get(f, "message")) : "",
   );
   const paragraph = messages.find((message) => message.includes("word times true"));
   const says = (paragraph?.split("says at ")[1] ?? "").split(" ").map(Number);

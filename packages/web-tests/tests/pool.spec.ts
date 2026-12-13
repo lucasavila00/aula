@@ -35,7 +35,7 @@ declare global {
       nested(url: string): Promise<string>;
       dies(
         url: string,
-        task?: "die" | "dieWithCause",
+        task?: "die" | "dieWithCause" | null | undefined,
       ): Promise<{ died: string; next: number; workers: number; crashes: string[] }>;
       phonon(
         url: string,
@@ -68,7 +68,7 @@ function appWorker(): string {
   const dist = fileURLToPath(new URL("../../aula-cli-src/web/site/", import.meta.url));
   const html = readFileSync(join(dist, "index.html"), "utf8");
   const id = /src="\.?\/?assets\/([\da-f]{8})\/index\.js"/.exec(html)?.[1];
-  if (id === undefined) throw new Error("index.html has no entry script in assets/<id>/");
+  if (id == null) throw new Error("index.html has no entry script in assets/<id>/");
   return `/assets/${id}/pool-worker.js`;
 }
 

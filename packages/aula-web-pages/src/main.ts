@@ -4,7 +4,7 @@
 // its router (aula-app's src/pages/router.ts) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
-import { appRouter, mountPages, siteFiles, siteRoot, siteRouter, startApp } from "aula-app";
+import { appRouter, mountPages, siteFiles, siteRoot, siteRouter, startApp, type Platform } from "aula-app";
 
 // The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
@@ -16,7 +16,7 @@ const root = siteRoot(document);
 // by a fixed name (#1314, as #504 for the scripts). `aula site` writes the bundle at this name,
 // and `aula web` serves it there.
 const buildId = new URL(import.meta.url).pathname.split("/").at(-2);
-if (buildId === undefined || buildId === "") {
+if (buildId == null || buildId === "") {
   throw new Error("the page's entry chunk has no build folder: the site bundle cannot be named");
 }
 
@@ -38,7 +38,8 @@ const files = siteFiles(
 const router = siteRouter(root, undefined, window);
 
 const shell = startApp(
-  window,
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
+  window as Platform,
   { files: () => files },
   // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
   new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),

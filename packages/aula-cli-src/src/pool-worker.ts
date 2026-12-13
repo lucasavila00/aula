@@ -55,10 +55,10 @@ const port = parentPort ?? fault("pool-worker.ts runs only as a worker thread of
  * this process in the same run: read as its type, with no check. Its `engine` is the
  * compiled core modules, or absent when the main thread had not loaded them. */
 interface PoolWorkerData {
-  readonly engine?: Readonly<Record<string, unknown>>;
+  readonly engine?: Readonly<Record<string, unknown>> | null | undefined;
 }
-const data: PoolWorkerData | undefined = workerData;
-if (data?.engine !== undefined) useEngineModules(data.engine);
+const data: PoolWorkerData | undefined | null = workerData;
+if (data?.engine != null) useEngineModules(data.engine);
 
 /** The buffers that a result posts by transfer: the `ArrayBuffer`s the shared walker finds. */
 const post = (message: WorkerMessage): void =>

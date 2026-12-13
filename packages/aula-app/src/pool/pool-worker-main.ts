@@ -51,7 +51,7 @@ const bytesOf = (value: unknown): Uint8Array => {
 
 /** A record of values by name, or an empty one. */
 const record = (value: unknown): Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value)) : {};
+  typeof value === "object" && value != null ? Object.fromEntries(Object.entries(value)) : {};
 
 /** Gets the engine's files from the page, one time: set by `services`. */
 let engineFiles: () => Promise<void> = () => Promise.resolve();
@@ -85,7 +85,7 @@ export function start(early: readonly MessageEvent[]): void {
         return { ...(await MODULES[module]()) };
       },
       services: (shared) => {
-        let given: Promise<void> | undefined;
+        let given: Promise<void> | undefined | null;
         engineFiles = () => {
           given ??= Promise.all([shared("engine"), shared("g2p")]).then(([modules, g2p]) => {
             useEngineModules(record(modules));

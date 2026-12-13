@@ -28,7 +28,9 @@ function setup() {
   const states: BuildState[] = [];
   client.build.watch("demo", { changed: (state) => states.push(state) });
   /** Sends a state of watch 1 with `chapters`, and waits for the page to take it. */
-  const send = async (chapters: [number, ChapterMessage | undefined][]): Promise<BuildState | undefined> => {
+  const send = async (
+    chapters: [number, ChapterMessage | undefined | null][],
+  ): Promise<BuildState | undefined | null> => {
     const state = {
       building: true,
       place: { chapter: 0, seconds: 0 },
@@ -52,13 +54,16 @@ function setup() {
 }
 
 /** A chapter as the worker posts it. */
-const message = (scene: Uint8Array<ArrayBuffer> | null, sound: ChapterMessage["sound"]): ChapterMessage => ({
+const message = (
+  scene: Uint8Array<ArrayBuffer> | null | undefined,
+  sound: ChapterMessage["sound"],
+): ChapterMessage => ({
   scene,
   sound,
   rate: 10,
   soundRate: 10,
   length: 2,
-  cues: [{ at: 0, length: 2, spoken: sound !== undefined, sentences: 1 }],
+  cues: [{ at: 0, length: 2, spoken: sound != null, sentences: 1 }],
   embeds: [],
   captions: [],
   stale: false,

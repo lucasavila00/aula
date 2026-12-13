@@ -84,7 +84,7 @@ function jsonResults(out: string[]): { name: string; errors: number }[] {
     .filter((line) => line.startsWith("{"))
     .map((line) => {
       const parsed: unknown = JSON.parse(line);
-      if (typeof parsed !== "object" || parsed === null) throw new Error("check --json is not an object");
+      if (typeof parsed !== "object" || parsed == null) throw new Error("check --json is not an object");
       const name = Reflect.get(parsed, "name");
       const errors = Reflect.get(parsed, "errors");
       if (typeof name !== "string" || typeof errors !== "number") {
@@ -159,7 +159,7 @@ async function kitSpecifierRoot() {
 interface Gate {
   wait: Promise<void>;
   open: () => void;
-  fail?: boolean;
+  fail?: boolean | null | undefined;
 }
 
 const unopened = (): void => undefined;

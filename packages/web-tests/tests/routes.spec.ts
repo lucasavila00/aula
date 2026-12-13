@@ -447,7 +447,7 @@ test("the slides controls are one row under the frame at the wide, medium and ph
     // current dot is the larger mark. (Computed colours, not pixels of the canvas.)
     const colours = await page.evaluate(
       (ids) => {
-        const marks: Record<string, { color: string; width: number } | null> = {};
+        const marks: Record<string, { color: string; width: number } | null | undefined> = {};
         for (const slide of ids) {
           const dot = document.querySelector(`.slide-dot[data-slide="${slide}"] > span`);
           marks[slide] =
@@ -550,7 +550,7 @@ test("toggling the views away and back while its chapter is still drawing (#1386
   // stopped the pool).
   await page.waitForFunction(
     () =>
-      document.querySelector("section.slides") !== null &&
+      document.querySelector("section.slides") != null &&
       document.querySelector(".slides-frame")?.getAttribute("aria-busy") === "true",
   );
   const clickView = async (ending: string): Promise<void> => {
@@ -621,7 +621,7 @@ test("walking across a chapter boundary records no main-thread longtask over 50 
   if (result.entries !== "unsupported") {
     const parsed: unknown = JSON.parse(result.entries);
     const entries = (Array.isArray(parsed) ? parsed : []).flatMap((one) => {
-      if (typeof one !== "object" || one === null) return [];
+      if (typeof one !== "object" || one == null) return [];
       const start = Reflect.get(one, "start");
       const duration = Reflect.get(one, "duration");
       return typeof start === "number" && typeof duration === "number" ? [{ start, duration }] : [];

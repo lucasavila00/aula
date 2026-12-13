@@ -4,10 +4,10 @@ import { expect, test } from "vitest";
 import { pageHosts } from "./hosts.ts";
 
 /** A page at `baseURI` whose hosts element has the text `text` (null: the page has no such element). */
-const page = (baseURI: string, text: string | null) => {
+const page = (baseURI: string, text: string | null | undefined) => {
   const document = {
     baseURI,
-    getElementById: (id: string) => (id === HOSTS_ID && text !== null ? { textContent: text } : null),
+    getElementById: (id: string) => (id === HOSTS_ID && text != null ? { textContent: text } : null),
   };
   return document;
 };
@@ -55,10 +55,10 @@ test("the hosts are parsed with `Parsers.Hosts`: a missing, wrong-typed or wrong
   );
   // The optional families, wrong-typed: an error, not a silent omission (= English / no pt-BR host).
   expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", voicePt: 5, music: "b/", phonon: "c/" })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (voicePt) expected string, received: 5`,
+    `the page's hosts (#${HOSTS_ID}): (voicePt) Failed to decode one of (expected nullish value | expected string), received: 5`,
   );
   expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: 7 })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (language) expected string, received: 7`,
+    `the page's hosts (#${HOSTS_ID}): (language) Failed to decode one of (expected nullish value | expected string), received: 7`,
   );
   // The hosts are not an object at all.
   expect(() => pageHosts(page(at, "[]"))).toThrow(`the page's hosts (#${HOSTS_ID}): expected object, received: Array`);
@@ -73,6 +73,17 @@ test("absent optional families stay absent: no `voicePt` and no `language` (Engl
     music: "https://example.org/site/b/",
     phonon: "https://example.org/site/c/",
   });
+  expect("voicePt" in hosts).toBe(false);
+  expect("language" in hosts).toBe(false);
+});
+
+// #1466: `null` and absent are the same absent value in the hosts JSON: the optional
+// families given as `null` parse and stay absent, exactly like omitted ones.
+test("an optional family given as null stays absent, like an omitted one", () => {
+  const at = "https://example.org/site/";
+  const withNulls = JSON.stringify({ voice: "a/", voicePt: null, music: "b/", phonon: "c/", language: null });
+  const hosts = pageHosts(page(at, withNulls));
+  expect(hosts).toEqual(pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/" }))));
   expect("voicePt" in hosts).toBe(false);
   expect("language" in hosts).toBe(false);
 });

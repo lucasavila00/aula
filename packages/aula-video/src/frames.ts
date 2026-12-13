@@ -21,7 +21,7 @@ export function original(url: string, line: number, column: number): { file: str
   const entry = maps.get(url);
   if (!entry) return { file: url, line, column };
   const found = originalPositionFor(entry.map, { line, column: column - 1 });
-  if (found.source === null || found.line === null || found.column === null) return { file: url, line, column };
+  if (found.source == null || found.line == null || found.column == null) return { file: url, line, column };
   const file = found.source.startsWith(entry.prefix) ? found.source.slice(entry.prefix.length) : found.source;
   return { file, line: found.line, column: found.column + 1 };
 }

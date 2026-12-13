@@ -18,7 +18,7 @@ const KEPT = 16;
 
 /** The clock of `speech`: its length and its word times, without its samples. */
 export function timingOf({ samples, sampleRate, words, spoken, sentences }: Speech): Timing {
-  return { samples: samples.length, sampleRate, words, sentences, ...(spoken === undefined ? {} : { spoken }) };
+  return { samples: samples.length, sampleRate, words, sentences, ...(spoken == null ? {} : { spoken }) };
 }
 
 /** Throws the error `speak` / `time` give for a cue with no phonemes or no spoken sound. */

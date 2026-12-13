@@ -78,7 +78,7 @@ export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
 export interface VideoTheme {
   narrator: Voice;
   /** The language of the narration of the video (#1429), when the theme gives it. */
-  language?: NarrationLanguage;
+  language?: NarrationLanguage | null | undefined;
   captions: Theme["captions"];
   pauses: Pauses;
   mode: Theme["mode"];
@@ -232,8 +232,8 @@ export const SPEED_OPTIONS: readonly (MenuOption<Speed> & { id: `speed:${Speed}`
 interface MenuRow {
   label: string;
   panel: "main" | "advanced";
-  setting?: SettingName;
-  note?: string;
+  setting?: SettingName | null | undefined;
+  note?: string | null | undefined;
 }
 
 /** The English text of the app (ui-catalog of @beff/aula-video, #1459): the labels and notes of
@@ -357,7 +357,7 @@ export const MENU_OPTIONS = {
 /** The video's value of each setting: the field of `theme`, else the default of the setting (the
  * speed and the mix, and each setting before the build loads the video). The mode's is `scheme`,
  * the browser's mode (Auto). */
-export const videoValues = (theme: VideoTheme | null, scheme: Mode): SettingValues => ({
+export const videoValues = (theme: VideoTheme | null | undefined, scheme: Mode): SettingValues => ({
   narrator: theme?.narrator ?? SETTINGS.narrator.default,
   captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS.captions.default,
   captionColors: theme?.captions.colors ?? SETTINGS.captionColors.default,
@@ -387,7 +387,7 @@ function json(text: string): unknown {
  * not valid here (and then its key stays). */
 export function readSetting<T>(store: SettingStore, setting: Setting<T>): Choice<T> {
   const text = store.getItem(setting.key);
-  if (text === null) return VIDEO;
+  if (text == null) return VIDEO;
   const parsed = setting.parse(json(text));
   return parsed.success ? parsed.data : VIDEO;
 }

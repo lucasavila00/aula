@@ -9,10 +9,10 @@
 
 export class Writes {
   /** The last value written to each element, by its property. */
-  private readonly last = new WeakMap<Element, Map<string, string | boolean | null>>();
+  private readonly last = new WeakMap<Element, Map<string, string | boolean | null | undefined>>();
 
   /** True, and the new value is kept, when `value` is not the last value of `key` on `element`. */
-  private changed(element: Element, key: string, value: string | boolean | null): boolean {
+  private changed(element: Element, key: string, value: string | boolean | null | undefined): boolean {
     let values = this.last.get(element);
     if (!values) {
       values = new Map();
@@ -34,9 +34,9 @@ export class Writes {
   }
 
   /** The attribute `name` of `element`; null removes it. */
-  attribute(element: Element, name: string, value: string | null): void {
+  attribute(element: Element, name: string, value: string | null | undefined): void {
     if (!this.changed(element, `@${name}`, value) || element.getAttribute(name) === value) return;
-    if (value === null) element.removeAttribute(name);
+    if (value == null) element.removeAttribute(name);
     else element.setAttribute(name, value);
   }
 
