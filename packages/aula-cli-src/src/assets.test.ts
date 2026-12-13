@@ -236,7 +236,7 @@ describe("the errors of a file have the place of the line that uses it", () => {
   });
 
   test("a missing font file is an error at the line of the video", () => {
-    const line = here() + 1;
+    const line = here() + 2;
     const project = resolvedVideo(
       AulaVideo({
         id: "fonts",

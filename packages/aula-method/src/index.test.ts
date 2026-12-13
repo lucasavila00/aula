@@ -239,5 +239,5 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   expect(escape?.location?.line).toBe(234);
   const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(231);
+  expect(broken?.location?.line).toBe(240);
 });

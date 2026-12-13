@@ -250,7 +250,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
   ]);
 
   const dotsTitle = resolvedVideo(AulaVideo({ id: "video", music: false, title: say`...`, chapters: [] }));
-  const dotsTitleLine = 241;
+  const dotsTitleLine = 252;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ['AulaVideo: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
@@ -262,8 +262,8 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     camera: "off",
     timeline: () => [paragraph(), say`...`, show`hold``25%`],
   });
-  const headingLine = 249;
-  const paragraphLine = 252;
+  const headingLine = 260;
+  const paragraphLine = 263;
   const read = readChapter(
     resolvedVideo(AulaVideo({ id: "pipes", music: false, title: say`Pipes`, theme, chapters: [badChapter] })),
     1,
