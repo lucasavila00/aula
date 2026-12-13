@@ -190,7 +190,6 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
     const target = saved.get(keyOf(event.toLocation));
     if (!target) return;
     const off: (() => void)[] = [];
-    const manual = (): void => stop();
     const listen = (add: () => void, remove: () => void): void => {
       add();
       off.push(remove);
@@ -205,19 +204,19 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
     chase.observer.observe(platform.document.documentElement);
     if (platform.document.body) chase.observer.observe(platform.document.body);
     listen(
-      () => platform.addEventListener("wheel", manual, { capture: true, passive: true }),
-      () => platform.removeEventListener("wheel", manual, { capture: true }),
+      () => platform.addEventListener("wheel", stop, { capture: true, passive: true }),
+      () => platform.removeEventListener("wheel", stop, { capture: true }),
     );
     listen(
-      () => platform.addEventListener("touchmove", manual, { capture: true, passive: true }),
-      () => platform.removeEventListener("touchmove", manual, { capture: true }),
+      () => platform.addEventListener("touchmove", stop, { capture: true, passive: true }),
+      () => platform.removeEventListener("touchmove", stop, { capture: true }),
     );
     listen(
-      () => platform.addEventListener("pointerdown", manual, { capture: true }),
-      () => platform.removeEventListener("pointerdown", manual, { capture: true }),
+      () => platform.addEventListener("pointerdown", stop, { capture: true }),
+      () => platform.removeEventListener("pointerdown", stop, { capture: true }),
     );
     const pressed = (down: KeyboardEvent): void => {
-      if (SCROLL_KEYS.has(down.key)) manual();
+      if (SCROLL_KEYS.has(down.key)) stop();
     };
     listen(
       () => platform.addEventListener("keydown", pressed, { capture: true }),
@@ -228,7 +227,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
       // The first landing is TanStack's own restore (clamped or not); a later one that is
       // not ours is the reader dragging the scrollbar.
       if (chase.landed === null) chase.landed = platform.scrollY;
-      else if (platform.scrollY !== chase.landed) manual();
+      else if (platform.scrollY !== chase.landed) stop();
     };
     listen(
       () => platform.addEventListener("scroll", scrolled, { capture: true }),

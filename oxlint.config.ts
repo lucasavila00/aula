@@ -177,6 +177,7 @@ export default defineConfig({
     "no-shadow": "error",
     "import/first": "error",
     "aula/no-swallow": "error",
+    "aula/no-useless-function-forwarder": "error",
     "aula/no-catch": [
       "error",
       {

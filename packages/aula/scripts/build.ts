@@ -10,11 +10,8 @@ import { fileURLToPath } from "node:url";
 
 import { rolldown } from "rolldown";
 
-function prop(obj: object, key: string): unknown {
-  return Reflect.get(obj, key);
-}
 function stringProp(obj: object, key: string): string {
-  const v = prop(obj, key);
+  const v = Reflect.get(obj, key);
   if (typeof v !== "string") throw new Error(`${key} is not a string`);
   return v;
 }
@@ -120,8 +117,8 @@ const pkg = {
   type: stringProp(pkgRaw, "type"),
   description: stringProp(pkgRaw, "description"),
   license: stringProp(pkgRaw, "license"),
-  repository: prop(pkgRaw, "repository"),
-  engines: prop(pkgRaw, "engines"),
+  repository: Reflect.get(pkgRaw, "repository"),
+  engines: Reflect.get(pkgRaw, "engines"),
 };
 const published = {
   name: pkg.name,
@@ -141,7 +138,7 @@ const published = {
     "mathjax-full": (() => {
       const corePkg: unknown = require(join(CORE, "package.json"));
       if (typeof corePkg !== "object" || corePkg === null) throw new Error("aula-core package.json missing");
-      const deps = prop(corePkg, "dependencies");
+      const deps = Reflect.get(corePkg, "dependencies");
       if (typeof deps !== "object" || deps === null) throw new Error("aula-core has no dependencies");
       return stringProp(deps, "mathjax-full");
     })(),

@@ -440,9 +440,7 @@ function withFonts<T>(project: FontProject, host: Host, f: () => T): T {
 
 /** Runs `f` with the fonts of `project` set in the engine, as a chapter run does, and clears
  * them after it. Tests use it to make objects with the fonts of a project outside a chapter. */
-export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T): T {
-  return withFonts(project, host, f);
-}
+export const withProjectFonts = withFonts;
 
 /** The problems of the font files of the theme (`theme.picture.fonts`) and of its role fonts
  * (`headingFont`, `bodyFont` and `monoFont`), at the `AulaVideo` call: a file that is missing, too large

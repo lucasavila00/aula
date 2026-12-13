@@ -12,10 +12,9 @@ export interface Call {
   durations?: readonly number[] | undefined;
 }
 
-/** A model from its weight file. */
-export function load(weights: Uint8Array): Model {
-  return tts.TtsModel.load(weights);
-}
+/** A model from its weight file. A rest forwarder, not an alias: `tts` cannot be captured at
+ * module load, when it is still the unloaded proxy that throws on access. */
+export const load = (...args: Parameters<typeof tts.TtsModel.load>): Model => tts.TtsModel.load(...args);
 
 /** The options of the component for `c`: the default voice. The engine has no speed option. */
 export function options(c: Call = {}): Parameters<Model["speak"]>[1] {
