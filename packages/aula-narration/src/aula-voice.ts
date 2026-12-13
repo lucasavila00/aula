@@ -38,7 +38,7 @@
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
-import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
+import { phonemizeEs, phonemizeMany, phonemizePtBr, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
 import type { AssetFile } from "./assets.ts";
@@ -178,27 +178,53 @@ export interface AulaVoiceModel {
 }
 
 /** What the pipeline needs: the model and the phonemizer (misaki for English, eSpeak NG pt-br
- * for `"pt-BR"`), of one language. `language` is the language of the speech (`"en"` by
- * default): a pt-BR pipeline gives no English cue phonemes for the notes of `aula check`
- * (eSpeak NG reads every Portuguese word; there is no dictionary to miss). */
+ * for `"pt-BR"`), of one language. `language` is the language of the speech: the cue phonemes
+ * of `aula check` are built with the phonemizer of `language`, for every language (#1462). */
 export interface AulaVoiceParts {
   model: AulaVoiceModel;
   phonemize: Phonemize;
   language: NarrationLanguage;
 }
 
-/** The G2P of `words` as one value for the notes of `aula check`: one pass for the cue, one alone
- * pass per word. */
-function cuePhonemesOf(words: readonly string[]): CuePhonemes {
+/** The G2P of `words` in `language`, as one value for the notes of `aula check`: one pass for
+ * the cue, one alone pass per word, with that language's own phonemes (#1462). English also
+ * gives the words that went to eSpeak NG (`unknowns`); a localized pipe (pt-BR, es-419) has no
+ * dictionary in it — eSpeak NG reads each word by its rules — so it gives no such parts: the
+ * notes name that missing data instead of guessing it. The alone phonemes are there for every
+ * language, from its own pipe. */
+function cuePhonemesOf(words: readonly string[], language: NarrationLanguage): CuePhonemes {
   const spoken = words.join(" ");
+  if (language === "pt-BR") {
+    return {
+      spoken,
+      phonemes: phonemizePtBr(spoken),
+      unknowns: [],
+      alonePhonemes: words.map((word) => phonemizePtBr(word)),
+    };
+  }
+  if (language === "es-419") {
+    return {
+      spoken,
+      phonemes: phonemizeEs(spoken),
+      unknowns: [],
+      alonePhonemes: words.map((word) => phonemizeEs(word)),
+    };
+  }
   const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
   return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words) };
 }
 
-/** Cue G2P for `words` through diy `runStorage`. Key is the cue spoken text (pure input). The
- * clock of the sound (`tryTime` of `narratorOf`) takes it from here too (#1365). */
-export function cuePhonemesFor(capabilities: RunStorageCaps, words: readonly string[]): CuePhonemes {
-  return getOrCompute(capabilities.runStorage.cuePhonemes, words.join(" "), () => cuePhonemesOf(words));
+/** Cue G2P for `words` in `language` through diy `runStorage`. Key is the language and the cue
+ * spoken text (pure input): the same text reads differently in each language. The clock of the
+ * sound (`tryTime` of `narratorOf`) takes it from here too (#1365). */
+export function cuePhonemesFor(
+  capabilities: RunStorageCaps,
+  words: readonly string[],
+  language: NarrationLanguage,
+): CuePhonemes {
+  return getOrCompute(capabilities.runStorage.cuePhonemes, `${language}\0${words.join(" ")}`, () =>
+    cuePhonemesOf(words, language),
+  );
 }
 
 /** The successful layout of a cue. */
@@ -370,14 +396,7 @@ export async function predictAulaVoice(
   given: readonly string[],
   pace: SentencePace,
 ): Promise<Either<NoSpokenKind, Timing>> {
-  const prepared = await prepare(
-    parts,
-    given,
-    pace,
-    // The notes of `aula check` read English cue phonemes; a pt-BR or an es-419 cue has none (its
-    // G2P has no dictionary and no unknowns).
-    parts.language === "pt-BR" || parts.language === "es-419" ? undefined : cuePhonemesFor(capabilities, given),
-  );
+  const prepared = await prepare(parts, given, pace, cuePhonemesFor(capabilities, given, parts.language));
   if (prepared._tag === "Left") return prepared;
   const { sentences, cue } = prepared.right;
   const spans: Span[] = [];

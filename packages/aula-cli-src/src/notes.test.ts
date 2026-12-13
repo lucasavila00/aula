@@ -1,7 +1,7 @@
 // The notes of `aula check` (#495): one for each word whose reading is not clear.
 import { fileURLToPath } from "node:url";
 
-import { m, type AulaVideo } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -12,7 +12,8 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { EN, resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolveVideo, type VideoInputs } from "@beff/aula-core";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli-src/src/fixtures/notes";
@@ -23,6 +24,7 @@ async function checkNotes(
   only: readonly string[],
   json = false,
   project: AulaVideo = notes,
+  inputs: VideoInputs = EN,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
@@ -40,7 +42,13 @@ async function checkNotes(
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, resolvedVideo(project), only, json);
+  const ok = await check(
+    capabilities,
+    ROOT,
+    inputs === EN ? resolvedVideo(project) : resolveVideo(project, inputs),
+    only,
+    json,
+  );
   return { ok, out };
 }
 
@@ -92,6 +100,41 @@ test("check --json prints one JSON object with the counts, the findings and the 
       { word: "GB", kind: "ambiguous", reading: "gigabytes", uses: 1, place: `${FIXTURE}/words.ts:16` },
     ],
   });
+});
+
+test("check of a pt-BR video gives the missing-data note and the provider notes (#1462)", async () => {
+  const ptChapter = AulaChapter({
+    id: "casa",
+    heading: say`A casa`,
+    metaphor: "a casa",
+    camera: "off",
+    timeline: () => [
+      paragraph(),
+      say`O Docker chega em casa.`,
+      show`a casa aparece``25%`((s) => {
+        s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+      }),
+    ],
+  });
+  const ptVideo = AulaVideo({
+    id: "notes-pt",
+    music: false,
+    title: say`Título`,
+    theme: m.mergeTheme(notes.theme, {
+      narration: { lexicon: { Docker: { phonemes: { aula: "dˈɔker" } } } },
+    }),
+    chapters: [ptChapter],
+  });
+  const { ok, out } = await checkNotes([], false, ptVideo, { ...EN, language: "pt-BR" });
+  expect(ok).toBe(true);
+  expect(out).toContain(
+    'note: "pt-BR": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here (3 uses, the first at the title)',
+  );
+  expect(out.some((line) => line.startsWith('note: "Docker": it has no reading for phonon'))).toBe(true);
+  expect(out).toContain(
+    "2 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
+  );
+  expect(out.at(-1)).toBe("notes-pt: 0 errors, 0 warnings, 0 open moves");
 });
 
 test("check gives the same notes whatever narrator the theme recommends (#1385, #1384)", async () => {
