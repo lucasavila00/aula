@@ -18,16 +18,12 @@
 // reported, wherever it appears; a bare import type (`import("./y")`, no qualifier) is not this
 // pattern.
 //
-// `aula/no-default-parameters` (#1469): a direct default parameter is reported, except on the
-// public surfaces -- the Manim CE API that `m` exports (the surface rooted in a fixture
-// `manim.ts`) and each published package's entry surface (derived from fixture manifests and
-// re-exports): their exported functions, the constructor and public methods of their exported
-// classes, and the same shapes written as an exported const, a static assignment or an
-// `Object.assign` callable are clean, while a private helper in the same file and an exported
-// function outside the surfaces are reported. An optional (`?`) parameter with no initializer
-// is never reported; with an initializer it follows the same exemption. A default nested in a
-// destructured parameter is reported only for a React component's props in a `.tsx` file, as
-// in q's rule.
+// `aula/no-default-parameters` (#1469): a direct default parameter is reported, except in the
+// listed public files (`PUBLIC_DEFAULT_FILES` in the rule: the `m` surface files, including
+// `engine.ts`), where nothing is reported, private helpers included. An optional (`?`)
+// parameter with no initializer is never reported anywhere; with an initializer it follows
+// the list. A default nested in a destructured parameter is reported only for a React
+// component's props in a `.tsx` file, as in q's rule.
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -741,19 +737,20 @@ function defaults(cwd: string, filename: string) {
       messages.push(problem.message);
     },
   });
-  const run = (program: readonly FakeNode[], functions: readonly FakeNode[]): string[] => {
-    visitors.Program(fake("Program", { body: program }));
+  const run = (_program: readonly FakeNode[], functions: readonly FakeNode[]): string[] => {
+    // A listed public file has no visitors at all: the rule does not check it. (The rule
+    // itself has no `Program` visitor in any file, so `program` is only kept for callers.)
     for (const fn of functions) {
-      if (fn.type === "FunctionDeclaration") visitors.FunctionDeclaration(fn);
-      if (fn.type === "ArrowFunctionExpression") visitors.ArrowFunctionExpression(fn);
-      if (fn.type === "FunctionExpression") visitors.FunctionExpression(fn);
+      if (fn.type === "FunctionDeclaration") visitors.FunctionDeclaration?.(fn);
+      if (fn.type === "ArrowFunctionExpression") visitors.ArrowFunctionExpression?.(fn);
+      if (fn.type === "FunctionExpression") visitors.FunctionExpression?.(fn);
     }
     return messages;
   };
   return { messages, run };
 }
 
-/** A fake tree whose `m` surface (its `manim.ts`) re-exports `names` from `engine.ts`. */
+/** A fake tree in a temp folder (the `manim.ts`/`engine.ts` it writes are only a place). */
 async function manimTree(names: string) {
   const folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lint-surface-"));
   const src = path.join(folder.path, "packages/aula-core/src");
@@ -765,35 +762,14 @@ async function manimTree(names: string) {
 
 const engineFile = (cwd: string): string => path.join(cwd, "packages/aula-core/src/engine.ts");
 
-test("the exported functions of the `m` surface keep their defaults; a private helper and a non-surface export do not", async () => {
-  await using folder = await manimTree("Circle");
-  const cwd = folder.path;
-  const circle = fake("FunctionDeclaration", { id: id("Circle"), params: [defaultedParam("radius")] });
-  const circleExport = fake("ExportNamedDeclaration", { declaration: circle });
-  circle.parent = circleExport;
+/** One of each defaulted shape: an exported function, a private helper, a class constructor,
+ * public and private methods, an exported arrow, a static assignment and an `Object.assign`
+ * callable, each with one defaulted parameter. */
+function defaultedShapes(): FakeNode[] {
+  const exportedFn = fake("FunctionDeclaration", { id: id("Circle"), params: [defaultedParam("radius")] });
+  const circleExport = fake("ExportNamedDeclaration", { declaration: exportedFn });
+  exportedFn.parent = circleExport;
   const helper = fake("FunctionDeclaration", { id: id("helper"), params: [defaultedParam("x")] });
-  const other = fake("FunctionDeclaration", { id: id("other"), params: [defaultedParam("y")] });
-  const otherExport = fake("ExportNamedDeclaration", { declaration: other });
-  other.parent = otherExport;
-  const program = [circleExport, helper, otherExport];
-  expect(defaults(cwd, engineFile(cwd)).run(program, [circle])).toEqual([]);
-  expect(defaults(cwd, engineFile(cwd)).run(program, [helper])).toHaveLength(1);
-  expect(defaults(cwd, engineFile(cwd)).run(program, [other])).toHaveLength(1);
-});
-
-test("an exported function of a file outside the `m` surface is reported", async () => {
-  await using folder = await manimTree("Circle");
-  const cwd = folder.path;
-  const fn = fake("FunctionDeclaration", { id: id("host"), params: [defaultedParam("root")] });
-  const declaration = fake("ExportNamedDeclaration", { declaration: fn });
-  fn.parent = declaration;
-  const filename = path.join(cwd, "packages/aula-video/src/node.ts");
-  expect(defaults(cwd, filename).run([declaration], [fn])).toHaveLength(1);
-});
-
-test("the constructor and public methods of an exported class of the surface keep their defaults; a private method does not", async () => {
-  await using folder = await manimTree("Circle");
-  const cwd = folder.path;
   const classNode = fake("ClassDeclaration", { id: id("Circle") });
   const classBody = fake("ClassBody", {});
   classBody.parent = classNode;
@@ -807,32 +783,6 @@ test("the constructor and public methods of an exported class of the surface kee
   const ctor = classMember("constructor", "constructor", null);
   const shift = classMember("shift", "method", null);
   const hidden = classMember("hidden", "method", "private");
-  const declaration = fake("ExportNamedDeclaration", { declaration: classNode });
-  classNode.parent = declaration;
-  const program = [declaration];
-  expect(defaults(cwd, engineFile(cwd)).run(program, [ctor, shift])).toEqual([]);
-  expect(defaults(cwd, engineFile(cwd)).run(program, [hidden])).toHaveLength(1);
-});
-
-test("a class exported under another name of the surface keeps its methods' defaults", async () => {
-  await using folder = await manimTree("Public");
-  const cwd = folder.path;
-  const classNode = fake("ClassDeclaration", { id: id("Internal") });
-  const classBody = fake("ClassBody", {});
-  classBody.parent = classNode;
-  const fn = fake("FunctionExpression", { params: [defaultedParam("a")] });
-  const holder = fake("MethodDefinition", { key: id("shift"), kind: "method" });
-  fn.parent = holder;
-  holder.parent = classBody;
-  const listing = fake("ExportNamedDeclaration", {
-    specifiers: [fake("ExportSpecifier", { local: id("Internal"), exported: id("Public") })],
-  });
-  expect(defaults(cwd, engineFile(cwd)).run([listing], [fn])).toEqual([]);
-});
-
-test("an arrow assigned to an exported const of the surface keeps its default; a private arrow does not", async () => {
-  await using folder = await manimTree("make");
-  const cwd = folder.path;
   const arrow = fake("ArrowFunctionExpression", { params: [defaultedParam("a")] });
   const declarator = fake("VariableDeclarator", { id: id("make"), init: arrow });
   arrow.parent = declarator;
@@ -840,17 +790,6 @@ test("an arrow assigned to an exported const of the surface keeps its default; a
   declarator.parent = declaration;
   const exportedDeclaration = fake("ExportNamedDeclaration", { declaration });
   declaration.parent = exportedDeclaration;
-  const privateArrow = fake("ArrowFunctionExpression", { params: [defaultedParam("b")] });
-  const privateDeclarator = fake("VariableDeclarator", { id: id("local"), init: privateArrow });
-  privateArrow.parent = privateDeclarator;
-  privateDeclarator.parent = fake("VariableDeclaration", { declarations: [privateDeclarator] });
-  expect(defaults(cwd, engineFile(cwd)).run([exportedDeclaration], [arrow])).toEqual([]);
-  expect(defaults(cwd, engineFile(cwd)).run([exportedDeclaration], [privateArrow])).toHaveLength(1);
-});
-
-test("a static assigned to an exported binding of the surface, and the callable of an `Object.assign` const of the surface, keep their defaults", async () => {
-  await using folder = await manimTree("ManimColor, RGBA");
-  const cwd = folder.path;
   const statik = fake("ArrowFunctionExpression", { params: [defaultedParam("alpha")] });
   const left = fake("MemberExpression", { object: id("ManimColor"), property: id("fromRgb") });
   const assignment = fake("BinaryExpression", { left });
@@ -861,17 +800,32 @@ test("a static assigned to an exported binding of the surface, and the callable 
   const call = fake("CallExpression", { callee, arguments: [callable] });
   callable.parent = call;
   callee.parent = call;
-  const declarator = fake("VariableDeclarator", { id: id("RGBA"), init: call });
-  call.parent = declarator;
-  const declaration = fake("VariableDeclaration", { declarations: [declarator] });
-  declarator.parent = declaration;
-  const exportedDeclaration = fake("ExportNamedDeclaration", { declaration });
-  declarator.parent = declaration;
-  const manimColor = fake("FunctionDeclaration", { id: id("ManimColor"), params: [] });
-  const manimColorExport = fake("ExportNamedDeclaration", { declaration: manimColor });
-  manimColor.parent = manimColorExport;
-  const program = [exportedDeclaration, manimColorExport];
-  expect(defaults(cwd, engineFile(cwd)).run(program, [statik, callable])).toEqual([]);
+  const rgbaDeclarator = fake("VariableDeclarator", { id: id("RGBA"), init: call });
+  call.parent = rgbaDeclarator;
+  rgbaDeclarator.parent = fake("VariableDeclaration", { declarations: [rgbaDeclarator] });
+  return [exportedFn, helper, ctor, shift, hidden, arrow, statik, callable];
+}
+
+test("in a listed public file, no parameter default is reported -- exported, private helper, class member, static or Object.assign callable alike", () => {
+  const cwd = "/repo";
+  expect(defaults(cwd, engineFile(cwd)).run([], defaultedShapes())).toEqual([]);
+});
+
+test("in an unlisted file, every parameter default is reported, in the same shapes", () => {
+  const cwd = "/repo";
+  const unlisted = path.join(cwd, "packages/aula-video/src/node.ts");
+  expect(defaults(cwd, unlisted).run([], defaultedShapes())).toHaveLength(8);
+});
+
+test("an optional (?) parameter with an initializer is a default: clean in a listed file, reported in an unlisted one", () => {
+  const cwd = "/repo";
+  const optionalDefault = (name: string): FakeNode =>
+    fake("AssignmentPattern", { left: fake("Identifier", { name, optional: true }), right: literal(1) });
+  const circle = fake("FunctionDeclaration", { id: id("Circle"), params: [optionalDefault("radius")] });
+  const helper = fake("FunctionDeclaration", { id: id("helper"), params: [optionalDefault("x")] });
+  expect(defaults(cwd, engineFile(cwd)).run([], [circle, helper])).toEqual([]);
+  const unlisted = path.join(cwd, "packages/aula-video/src/node.ts");
+  expect(defaults(cwd, unlisted).run([], [circle, helper])).toHaveLength(2);
 });
 
 test("a direct default is reported outside the surface, and a function without one is not", async () => {
@@ -883,131 +837,19 @@ test("a direct default is reported outside the surface, and a function without o
   expect(defaults(cwd, filename).run([], [fn, plain])).toHaveLength(1);
 });
 
-/** Writes one file of a fake tree rooted at `cwd`. */
-async function treeFile(cwd: string, relative: string, text: string): Promise<void> {
-  const file = path.join(cwd, relative);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, text);
-}
-
-/** An exported function declaration named `name`, with one defaulted parameter, and its export. */
-function exportedDefaulted(name: string): { fn: FakeNode; declaration: FakeNode } {
-  const fn = fake("FunctionDeclaration", { id: id(name), params: [defaultedParam("a")] });
-  const declaration = fake("ExportNamedDeclaration", { declaration: fn });
-  fn.parent = declaration;
-  return { fn, declaration };
-}
-
-test("a published shim re-exporting a private package's name keeps that function's default; what the shim does not re-export, and private helpers, do not", async () => {
-  const folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lint-public-"));
-  const cwd = folder.path;
-  await treeFile(cwd, "packages/aula-core/src/manim.ts", "export {};\n");
-  await treeFile(cwd, "packages/aula-core/src/engine.ts", "export {};\n");
-  await treeFile(cwd, "packages/aula-core/src/run.ts", "export {};\n");
-  await treeFile(
-    cwd,
-    "packages/aula-core/src/index.ts",
-    'export { paragraph } from "./engine.ts";\nexport { checkChapter } from "./run.ts";\n',
-  );
-  await treeFile(
-    cwd,
-    "packages/aula-core/package.json",
-    JSON.stringify({ name: "@beff/aula-core", private: true, exports: { ".": "./src/index.ts" } }),
-  );
-  await treeFile(cwd, "packages/aula/src/index.ts", 'export { paragraph } from "@beff/aula-core";\nexport {};\n');
-  await treeFile(
-    cwd,
-    "packages/aula/package.json",
-    JSON.stringify({ name: "@beff/aula", exports: { ".": "./src/index.ts" } }),
-  );
-  const paragraph = exportedDefaulted("paragraph");
-  const helper = fake("FunctionDeclaration", { id: id("helper"), params: [defaultedParam("x")] });
-  expect(defaults(cwd, engineFile(cwd)).run([paragraph.declaration, helper], [paragraph.fn])).toEqual([]);
-  expect(defaults(cwd, engineFile(cwd)).run([paragraph.declaration, helper], [helper])).toHaveLength(1);
-  const checkChapter = exportedDefaulted("checkChapter");
-  const runFile = path.join(cwd, "packages/aula-core/src/run.ts");
-  expect(defaults(cwd, runFile).run([checkChapter.declaration], [checkChapter.fn])).toHaveLength(1);
-  // A locally exported function of the entry file itself is public; its private helper is not.
-  const localEntry = exportedDefaulted("localEntry");
-  const localHelper = fake("FunctionDeclaration", { id: id("localHelper"), params: [defaultedParam("y")] });
-  const indexFile = path.join(cwd, "packages/aula/src/index.ts");
-  expect(defaults(cwd, indexFile).run([localEntry.declaration, localHelper], [localEntry.fn])).toEqual([]);
-  expect(defaults(cwd, indexFile).run([localEntry.declaration, localHelper], [localHelper])).toHaveLength(1);
-});
-
-test("a published package's relative entry keeps the defaults of the names it re-exports, and only those", async () => {
-  const folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lint-public-"));
-  const cwd = folder.path;
-  await treeFile(cwd, "packages/aula-core/src/manim.ts", "export {};\n");
-  await treeFile(cwd, "packages/method/src/index.ts", 'export { method } from "./base.ts";\n');
-  await treeFile(cwd, "packages/method/src/base.ts", "export {};\n");
-  await treeFile(
-    cwd,
-    "packages/method/package.json",
-    JSON.stringify({ name: "@beff/aula-method", exports: { ".": "./src/index.ts" } }),
-  );
-  const method = exportedDefaulted("method");
-  const extra = exportedDefaulted("extra");
-  const baseFile = path.join(cwd, "packages/method/src/base.ts");
-  expect(defaults(cwd, baseFile).run([method.declaration, extra.declaration], [method.fn])).toEqual([]);
-  expect(defaults(cwd, baseFile).run([method.declaration, extra.declaration], [extra.fn])).toHaveLength(1);
-});
-
-test("the `bin` entry of a published CLI package is derived from its source package, and a missing entry grants no exemption", async () => {
-  const folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lint-public-"));
-  const cwd = folder.path;
-  await treeFile(cwd, "packages/aula-core/src/manim.ts", "export {};\n");
-  await treeFile(cwd, "packages/aula-cli-src/src/cli.ts", 'export { run } from "./commands.ts";\n');
-  await treeFile(cwd, "packages/aula-cli-src/src/commands.ts", "export {};\n");
-  await treeFile(
-    cwd,
-    "packages/aula-cli/package.json",
-    JSON.stringify({ name: "@beff/aula-cli", bin: { aula: "dist/src/cli.js" } }),
-  );
-  await treeFile(cwd, "packages/broken/src/other.ts", "export {};\n");
-  await treeFile(
-    cwd,
-    "packages/broken/package.json",
-    JSON.stringify({ name: "@beff/broken", exports: { ".": "./src/missing.ts" } }),
-  );
-  const run = exportedDefaulted("run");
-  const commandsFile = path.join(cwd, "packages/aula-cli-src/src/commands.ts");
-  expect(defaults(cwd, commandsFile).run([run.declaration], [run.fn])).toEqual([]);
-  const other = exportedDefaulted("other");
-  const otherFile = path.join(cwd, "packages/broken/src/other.ts");
-  expect(defaults(cwd, otherFile).run([other.declaration], [other.fn])).toHaveLength(1);
-});
-
-test("an optional (?) parameter with no initializer is not reported, on or off the public surface", async () => {
-  await using folder = await manimTree("Circle");
-  const cwd = folder.path;
+test("an optional (?) parameter with no initializer is not reported, in a listed or an unlisted file", () => {
+  const cwd = "/repo";
   const circle = fake("FunctionDeclaration", {
     id: id("Circle"),
     params: [fake("Identifier", { name: "opts", optional: true })],
   });
-  const circleExport = fake("ExportNamedDeclaration", { declaration: circle });
-  circle.parent = circleExport;
   const helper = fake("FunctionDeclaration", {
     id: id("helper"),
     params: [fake("Identifier", { name: "opts", optional: true })],
   });
-  expect(defaults(cwd, engineFile(cwd)).run([circleExport, helper], [circle])).toEqual([]);
-  expect(defaults(cwd, engineFile(cwd)).run([circleExport, helper], [helper])).toEqual([]);
-  const internalFile = path.join(cwd, "packages/aula-video/src/node.ts");
-  expect(defaults(cwd, internalFile).run([circleExport, helper], [circle])).toEqual([]);
-});
-
-test("an optional (?) parameter with an initializer keeps its default on the public surface and is reported off it", async () => {
-  await using folder = await manimTree("Circle");
-  const cwd = folder.path;
-  const optionalDefault = (name: string): FakeNode =>
-    fake("AssignmentPattern", { left: fake("Identifier", { name, optional: true }), right: literal(1) });
-  const circle = fake("FunctionDeclaration", { id: id("Circle"), params: [optionalDefault("radius")] });
-  const circleExport = fake("ExportNamedDeclaration", { declaration: circle });
-  circle.parent = circleExport;
-  const helper = fake("FunctionDeclaration", { id: id("helper"), params: [optionalDefault("x")] });
-  expect(defaults(cwd, engineFile(cwd)).run([circleExport, helper], [circle])).toEqual([]);
-  expect(defaults(cwd, engineFile(cwd)).run([circleExport, helper], [helper])).toHaveLength(1);
+  expect(defaults(cwd, engineFile(cwd)).run([], [circle, helper])).toEqual([]);
+  const unlisted = path.join(cwd, "packages/aula-video/src/node.ts");
+  expect(defaults(cwd, unlisted).run([], [circle, helper])).toEqual([]);
 });
 
 test("a default nested in a destructured parameter is reported only for a React component's props, as in q's rule", async () => {
