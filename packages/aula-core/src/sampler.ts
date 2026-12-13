@@ -336,7 +336,7 @@ async function samplerBytes(url: URL): Promise<Uint8Array> {
 
 /** The sampler module, loaded from `SAMPLER_URL`. */
 export async function loadSampler(): Promise<SamplerModule> {
-  return SamplerModule.instantiate(await samplerBytes());
+  return SamplerModule.instantiate(await samplerBytes(SAMPLER_URL));
 }
 
 /** The tracks of a `RAW` segment, by their place in its data. */

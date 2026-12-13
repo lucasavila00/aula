@@ -489,17 +489,17 @@ describe("the size and the growth of a pool", () => {
   });
 
   test("a worker for each task that waits, up to the size (#1171)", () => {
-    expect(at(0, 0)).toBe(0);
-    expect(at(13, 0)).toBe(8);
-    expect(at(3, 0)).toBe(3);
-    expect(at(1, 0)).toBe(1);
+    expect(at(0, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(at(13, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(8);
+    expect(at(3, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(3);
+    expect(at(1, 0, 0, 8, Number.POSITIVE_INFINITY)).toBe(1);
     // A task waits while a worker loads: that worker takes it, so no second worker starts.
-    expect(at(1, 1, 1)).toBe(0);
-    expect(at(3, 1, 1)).toBe(2);
+    expect(at(1, 1, 1, 8, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(at(3, 1, 1, 8, Number.POSITIVE_INFINITY)).toBe(2);
     // Busy workers count in the size.
-    expect(at(13, 6)).toBe(2);
-    expect(at(13, 8)).toBe(0);
-    expect(at(1000, 1, 0, 1)).toBe(0);
+    expect(at(13, 6, 0, 8, Number.POSITIVE_INFINITY)).toBe(2);
+    expect(at(13, 8, 0, 8, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(at(1000, 1, 0, 1, Number.POSITIVE_INFINITY)).toBe(0);
   });
 
   test("a worker of 512 MB only when the free memory keeps 1 GB after it (#1221)", () => {

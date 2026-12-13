@@ -188,7 +188,7 @@ const open = (fake: Fake, full: Element | null | undefined): Ui => {
       playerFocus.setState(() => ({ target, id }));
     },
   });
-  const ui = createUi(dom, edge, start());
+  const ui = createUi(dom, edge, start(), uiStrings("en"));
   // Each event shows its new state at once, as the hand-written render did: React shows the menu
   // and its dialogs from the same store, in a flush.
   const send = (event: UiEvent): void => {
@@ -261,7 +261,7 @@ const settled = async (): Promise<void> => {
 
 test("a click on the captions button keeps the viewer's value, even the video's own; 'Auto: the video's value' removes its key", () => {
   const store = memory();
-  const ui = open(fakeEdge(store));
+  const ui = open(fakeEdge(store), null);
   expect(rowValue()).toBe("Auto · On · Medium");
   button().click();
   expect(setting(ui.state, "captions")).toEqual({ on: false, size: "medium" });
@@ -279,7 +279,7 @@ test("a click on the captions button keeps the viewer's value, even the video's 
 
 test("the captions with no key are the video's value: the captions of its theme, on the caption line too", () => {
   const store = memory();
-  const ui = open(fakeEdge(store));
+  const ui = open(fakeEdge(store), null);
   ui.send({
     type: "video",
     name: "quiet",
@@ -298,7 +298,7 @@ test("the captions with no key are the video's value: the captions of its theme,
   // A kept value is the viewer's, whatever the theme says; the reset goes back to the theme's.
   button().click();
   expect(rowValue()).toBe("On · Large");
-  const again = open(fakeEdge(store));
+  const again = open(fakeEdge(store), null);
   again.send({
     type: "video",
     name: "quiet",
@@ -332,7 +332,7 @@ test("the caption colours (#1159): the theme's with no key, on the caption line 
       background: "#0F1318",
     },
   } as const;
-  const ui = open(fakeEdge(store));
+  const ui = open(fakeEdge(store), null);
   // Before the build loads a video: the defaults, white on dark, with no position row (#1356).
   expect(document.body.querySelector('[data-item="position"]')).toBeNull();
   expect(menuRow("colors")).toEqual({ value: "Auto · White on dark", choice: "video" });
@@ -346,7 +346,7 @@ test("the caption colours (#1159): the theme's with no key, on the caption line 
   expect(store.entries.get("aula.captions.colors")).toBe('{"colors":"white-on-dark"}');
   expect(captionLine()?.getAttribute("data-colors")).toBe("white-on-dark");
   // A new page on the same store: the viewer's values win over the theme's.
-  const again = open(fakeEdge(store));
+  const again = open(fakeEdge(store), null);
   again.send(lowered);
   expect(menuRow("colors")).toEqual({ value: "White on dark", choice: "viewer" });
   menuItem("colors").click();
@@ -360,7 +360,7 @@ test("the caption colours (#1159): the theme's with no key, on the caption line 
 test("a pick of a speed in the menu plays at it and keeps it; a new page on the same store has it; 'Auto: the video's value' removes the key", () => {
   const store = memory();
   const fake = fakeEdge(store);
-  const ui = open(fake);
+  const ui = open(fake, null);
   expect(menuItem("speed").querySelector(".value")?.textContent).toBe("Auto · 1×");
   menuItem("speed").click();
   expect(document.body.querySelector(".settings-menu")?.getAttribute("aria-label")).toBe("Speed");
@@ -371,7 +371,7 @@ test("a pick of a speed in the menu plays at it and keeps it; a new page on the 
   expect(menuItem("speed:1.75").getAttribute("aria-checked")).toBe("true");
   expect(menuItem("speed:1").getAttribute("aria-checked")).toBe("false");
   expect(store.entries.get(SETTINGS.speed.key)).toBe('{"speed":1.75}');
-  const again = open(fakeEdge(store));
+  const again = open(fakeEdge(store), null);
   expect(setting(again.state, "speed")).toBe(1.75);
   expect(menuItem("speed").querySelector(".value")?.textContent).toBe("1.75×");
   menuItem("speed").click();
@@ -385,10 +385,10 @@ test("a pick of a speed in the menu plays at it and keeps it; a new page on the 
 
 test("a new page on the same store shows the kept captions: off, and their size", () => {
   const store = memory();
-  open(fakeEdge(store));
+  open(fakeEdge(store), null);
   menuItem("size:large").click();
   button().click();
-  const ui = open(fakeEdge(store));
+  const ui = open(fakeEdge(store), null);
   expect(setting(ui.state, "captions")).toEqual({ on: false, size: "large" });
   expect(button().getAttribute("aria-pressed")).toBe("false");
   expect(rowValue()).toBe("Off");
@@ -401,7 +401,7 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
   const store = memory();
   const fake = fakeEdge(store);
   const { calls } = fake;
-  open(fake);
+  open(fake, null);
   voiceRow("aula-voice (female)").click();
   menuItem("size:small").click();
   expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({
@@ -411,7 +411,7 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
   // aula-voice downloads nothing.
   expect(calls).toEqual(["expect aula/aula", "use aula/aula"]);
   const again = fakeEdge(store);
-  const ui = open(again);
+  const ui = open(again, null);
   // The first build of the new page uses the kept voice: the app gives it `voiceChoice(ui.state)`.
   expect(voiceChoice(ui.state)).toEqual({ picked: "aula/aula" });
   expect(again.calls).toEqual([]);
@@ -431,7 +431,7 @@ test("a pick whose download fails asks the app to crash with what failed: no toa
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
   const fake = fakeEdge(store);
   const { calls, downloads, timers } = fake;
-  open(fake);
+  open(fake, null);
   voiceRow("Hugh (male)").click();
   expect(calls).toEqual(["expect phonon/hugh", "prepare phonon/hugh"]);
   downloads[0]?.fail("abc/voice.bin: HTTP 404");
@@ -450,7 +450,7 @@ test("a newer pick stops the download of the one before, and the end of the old 
   const store = memory();
   const fake = fakeEdge(store);
   const { calls, downloads } = fake;
-  const ui = open(fake);
+  const ui = open(fake, null);
   voiceRow("Hugh (male)").click();
   voiceRow("Maeve (female)").click();
   expect(downloads[0]?.signal.aborted).toBe(true);
@@ -476,7 +476,7 @@ test("'Cancel' of a pick stops its download; its later end changes nothing", asy
   const store = memory();
   const fake = fakeEdge(store);
   const { calls, downloads } = fake;
-  const ui = open(fake);
+  const ui = open(fake, null);
   voiceRow("Hugh (male)").click();
   document.body.querySelector<HTMLElement>(".voice-cancel")?.click();
   expect(downloads[0]?.signal.aborted).toBe(true);
@@ -490,7 +490,7 @@ test("'Cancel' of a pick stops its download; its later end changes nothing", asy
 test("a kept Phonon voice stays: no toast, its key stays, and the menu has a Narrator row", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
-  const ui = open(fakeEdge(store));
+  const ui = open(fakeEdge(store), null);
   expect(toast()).toBe("");
   expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
   expect(voiceChoice(ui.state).picked).toBe("phonon/hugh");
@@ -501,7 +501,7 @@ test("a kept Phonon voice stays: no toast, its key stays, and the menu has a Nar
 test("a kept aula-voice beside a video that recommends Maeve: no toast, the banner shows, and the key stays", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
-  const ui = open(fakeEdge(store));
+  const ui = open(fakeEdge(store), null);
   ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   expect(toast()).toBe("");
   expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(false);
@@ -514,7 +514,7 @@ test("kept values that do not parse here: each setting is its default, with no t
   for (const value of values) {
     store.setItem(SETTINGS.narrator.key, value);
     store.setItem(SETTINGS.captions.key, '{"on":false,"size":"huge"}');
-    const ui = open(fakeEdge(store));
+    const ui = open(fakeEdge(store), null);
     ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
     expect(voiceChoice(ui.state).picked).toBeNull();
     expect(setting(ui.state, "captions")).toEqual({ on: true, size: "medium" });
@@ -529,7 +529,7 @@ test("kept values that do not parse here: each setting is its default, with no t
 test("the banner: 'Keep' hides it and keeps the setting; a new page shows it again; 'Use' sets 'Use recommended'", async () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
-  const ui = open(fakeEdge(store));
+  const ui = open(fakeEdge(store), null);
   ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   expect(banner().hidden).toBe(false);
   banner().querySelector<HTMLElement>(".recommend-keep")?.click();
@@ -537,7 +537,7 @@ test("the banner: 'Keep' hides it and keeps the setting; a new page shows it aga
   expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
   const fake = fakeEdge(store);
   const { calls, downloads } = fake;
-  const again = open(fake);
+  const again = open(fake, null);
   again.send({ type: "video", name: "start-here", theme: themeOf("phonon/maeve") });
   expect(banner().hidden).toBe(false);
   banner().querySelector<HTMLElement>(".recommend-use")?.click();
@@ -667,7 +667,7 @@ const press = (key: string): void => {
   document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 };
 test("the keyboard alone opens the settings menu, turns the captions off there and closes it, with the focus on each step", () => {
-  open(fakeEdge(memory()));
+  open(fakeEdge(memory()), null);
   settingsButton().focus();
   // Enter on a button is a click: the menu opens on its first row.
   settingsButton().click();
@@ -698,7 +698,7 @@ const panelHidden = (name: string): boolean | undefined | null =>
   document.body.querySelector<HTMLElement>(`[data-panel=${name}]`)?.hidden;
 
 test("Left goes back to the row of the submenu; Up on the settings button opens the menu on its last row; a click out of the menu closes it", () => {
-  const ui = open(fakeEdge(memory()));
+  const ui = open(fakeEdge(memory()), null);
   settingsButton().focus();
   press("ArrowUp");
   expect(focused()).toBe("info");
@@ -752,7 +752,7 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
 test("the Narrator row closes the menu and opens the dialog of the voices, with the focus on the voice of the setting", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
-  open(fakeEdge(store));
+  open(fakeEdge(store), null);
   settingsButton().click();
   menuItem("narrator").click();
   expect(document.body.querySelector("dialog")?.open).toBe(true);
@@ -761,7 +761,7 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
 });
 
 test("the dialog of the voices stays open when its opening moves the focus into it at once, as a browser does (focusin during showModal)", () => {
-  const ui = open(fakeEdge(memory()));
+  const ui = open(fakeEdge(memory()), null);
   const dialog = document.body.querySelector<HTMLDialogElement>("dialog.voices");
   if (!dialog) throw new Error("no dialog of the voices");
   const show = dialog.showModal.bind(dialog);
@@ -781,7 +781,7 @@ test("the dialog of the voices stays open when its opening moves the focus into 
 });
 
 test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the build tag; Close and Escape close it", () => {
-  const ui = open(fakeEdge(memory()));
+  const ui = open(fakeEdge(memory()), null);
   const info = document.body.querySelector<HTMLDialogElement>("dialog.info");
   if (!info) throw new Error("no Info dialog");
   settingsButton().click();
@@ -825,7 +825,7 @@ test("the Info row of the settings menu and Info of the player's context menu op
 
 test("the mute button and the volume slider set the output level; the mute button shows the state", () => {
   const fake = fakeEdge(memory());
-  open(fake);
+  open(fake, null);
   const mute = document.body.querySelector<HTMLElement>(".mute") ?? document.body;
   const slider = document.body.querySelector<HTMLInputElement>(".volume");
   if (!slider) throw new Error("no slider");
@@ -844,7 +844,7 @@ test("the mute button and the volume slider set the output level; the mute butto
 
 test("the full screen button puts the player in full screen, and takes it out", () => {
   const fake = fakeEdge(memory());
-  open(fake);
+  open(fake, null);
   document.body.querySelector<HTMLElement>(".fullscreen")?.click();
   open(fake, document.body);
   document.body.querySelector<HTMLElement>(".fullscreen")?.click();
@@ -863,7 +863,7 @@ const move = (): void => {
 
 test("during play the controls hide 3 s after the last move of the mouse: one timer of the page, which runs again to the end of their time", () => {
   const fake = fakeEdge(memory());
-  const ui = open(fake);
+  const ui = open(fake, null);
   ui.send({ type: "chosen" });
   ui.send({ type: "playing", playing: true });
   expect(player().getAttribute("data-controls")).toBe("hidden");
@@ -884,7 +884,7 @@ test("during play the controls hide 3 s after the last move of the mouse: one ti
 
 test("the center buttons, a click on the picture and the shortcut keys reach the player", () => {
   const fake = fakeEdge(memory());
-  const ui = open(fake);
+  const ui = open(fake, null);
   ui.send({ type: "chosen" });
   document.body.querySelector<HTMLElement>(".center-play")?.click();
   document.body.querySelector<HTMLElement>(".back10")?.click();
@@ -908,7 +908,7 @@ const fullscreen = (): void => {
 
 test("full screen on a phone held upright: the page asks for landscape, and a toast says to turn the device when the lock does not occur", async () => {
   const fake = fakeEdge(memory());
-  open(fake);
+  open(fake, null);
   // No lock method (Safari): the toast, for 4 s.
   fullscreen();
   await settled();
@@ -947,7 +947,7 @@ test("full screen on a phone held upright: the page asks for landscape, and a to
 test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value and makes the video again; the reset removes its key", () => {
   const store = memory();
   const fake = fakeEdge(store);
-  const ui = open(fake);
+  const ui = open(fake, null);
   ui.send({
     type: "video",
     name: "slow",
@@ -986,7 +986,7 @@ test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value 
 test("the Music row: a typed duck keeps the viewer's mix, and a new page reads it; the reset removes its key", () => {
   const store = memory();
   const fake = fakeEdge(store);
-  open(fake);
+  open(fake, null);
   const row = menuItem("mix");
   expect(row.querySelector(".value")?.textContent).toBe("Auto · Level -12.6 dB");
   settingsButton().click();
@@ -1001,7 +1001,7 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   const mix = { ...MUSIC_MIX, ducksDb: { ...MUSIC_MIX.ducksDb, bass: -9 } };
   expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix })}`);
   expect(row.getAttribute("data-choice")).toBe("viewer");
-  const again = open(fakeEdge(store));
+  const again = open(fakeEdge(store), null);
   expect(setting(again.state, "mix")).toEqual(mix);
   settingsButton().click();
   menuItem("advanced").click();

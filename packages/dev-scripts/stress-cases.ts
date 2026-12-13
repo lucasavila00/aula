@@ -515,7 +515,7 @@ export const CASES: readonly StressCase[] = [
       n: 25000,
       t: 20,
       message: "the recording of this chapter is over 1 GiB",
-      build: (n) => redrawnWave(n),
+      build: (n) => redrawnWave(n, () => undefined),
     },
     build: (n) =>
       one(say`Lines that follow dots`, [2], () => {

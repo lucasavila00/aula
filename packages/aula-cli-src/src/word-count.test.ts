@@ -16,7 +16,7 @@ import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const parts = fakeParts();
+const parts = fakeParts(1);
 const storage = fakeStorage;
 const fakeNarrator = speechNarrator(
   (words, text) => speakAulaVoice(parts, words, text),

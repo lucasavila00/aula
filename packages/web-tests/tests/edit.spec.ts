@@ -74,7 +74,7 @@ const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("b
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
-  await fakeNarrator(page, recordSpeech);
+  await fakeNarrator(page, recordSpeech, 0);
   await page.goto("/");
   // The page in the state the playback tests of node.spec.ts left it in, which the first edit
   // test starts from: the first video played to its end, with every chapter built, at 2×. The

@@ -65,11 +65,11 @@ if (!args.includes("--export")) {
     if (id == null) throw new Error(`no run in the answer of gh workflow run: ${url}`);
     console.log(`The player's baselines: ${url}`);
     waitForRun(id);
-    run("gh", ["run", "watch", id, "--exit-status", "--interval", "60"]);
+    run("gh", ["run", "watch", id, "--exit-status", "--interval", "60"], {});
   }
   // gh does not write over a file: it downloads to a new folder.
   using folder = mkdtempDisposableSync(path.join(tmpdir(), "aula-golden-"));
-  run("gh", ["run", "download", id, "--name", "golden-frames-player", "--dir", folder.path]);
+  run("gh", ["run", "download", id, "--name", "golden-frames-player", "--dir", folder.path], {});
   for (const file of readdirSync(folder.path)) cpSync(path.join(folder.path, file), path.join(root, SNAPSHOTS, file));
 }
 console.log("Done: look at the changed files with `git status`, and commit them.");

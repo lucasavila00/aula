@@ -193,8 +193,8 @@ export interface AulaVoiceParts {
  * pass per word. */
 function cuePhonemesOf(words: readonly string[]): CuePhonemes {
   const spoken = words.join(" ");
-  const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
-  return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words) };
+  const { phonemes, unknowns } = phonemizeWithUnknowns(spoken, {});
+  return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words, {}) };
 }
 
 /** Cue G2P for `words` through diy `runStorage`. Key is the cue spoken text (pure input). The

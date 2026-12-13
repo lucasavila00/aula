@@ -13,7 +13,7 @@ import type { Page } from "./view.ts";
 let open: TestPage;
 let page: Page;
 beforeEach(async () => {
-  open = await openPage("intro/");
+  open = await openPage("intro/", {}, undefined, [], "en", undefined);
   page = open.page;
 });
 afterEach(() => {
@@ -161,7 +161,7 @@ test("the play button, the time, the seek bar and the playback state follow the 
   expect(page.main.getAttribute("data-playback")).toBe("starting");
   expect(page.playButton.getAttribute("aria-label")).toBe("Pause");
   shown(() => {
-    page.render(moment());
+    page.render(moment({}));
   });
   expect(page.playButton.getAttribute("aria-label")).toBe("Pause");
   expect(page.time.textContent).toBe("0:03 / 0:40");
@@ -816,7 +816,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
 test("a media error event surfaces once, naming the clip, and embed asks play() no more for it", async () => {
   page.reads(() => Promise.resolve(new Uint8Array([1, 2, 3])));
   shown(() => {
-    page.embed(aClip());
+    page.embed(aClip({}));
   });
   const media = clipMedia();
   let plays = 0;
@@ -1121,13 +1121,13 @@ test("the controls hide while the video plays, and show when it does not; the ce
   });
   expect(page.ui.state.chosen).toBe(true);
   shown(() => {
-    page.render(moment());
+    page.render(moment({}));
   });
   expect(page.ui.state.controls.playing).toBe(true);
   expect(page.box.getAttribute("data-controls")).toBe("hidden");
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Pause");
   shown(() => {
-    page.render(waiting({ kind: "draw", chapter: 0 }));
+    page.render(waiting({ kind: "draw", chapter: 0 }, 0));
   });
   expect(page.box.getAttribute("data-controls")).toBe("shown");
   expect(page.box.getAttribute("data-loading")).toBe("true");

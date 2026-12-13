@@ -24,6 +24,8 @@ import { type FsCapability, host, loadVideo } from "@beff/aula-video/node";
 import type { NarratorAnswer } from "../narrator/protocol.ts";
 import { buildHost } from "./host.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
+import { INDEX } from "../../../aula-bundle/src/index.ts";
+
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const EXAMPLE = path.join(ROOT, "examples/video-fonts");
@@ -108,7 +110,7 @@ test(
     const { promise: listed, resolve: list } = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const channel = new MessageChannel();
     fakeNarrator(channel.port2);
-    const bundled = await bundleWorkspace(esbuild, tree, NAME);
+    const bundled = await bundleWorkspace(esbuild, tree, NAME, INDEX);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
 
@@ -183,8 +185,8 @@ test(
 
     // aula export: the same project from the disk, on the same clock of each cue.
     const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-    const project = await loadVideo(capabilities, (url) => import(/* @vite-ignore */ url), ROOT, EXAMPLE);
-    const disk = host(capabilities, ROOT);
+    const project = await loadVideo(capabilities, (url) => import(/* @vite-ignore */ url), ROOT, EXAMPLE, [], [], undefined);
+    const disk = host(capabilities, ROOT, []);
     const script = narrationScript(project, texts(project, disk));
     expect(script.length).toBe(count);
     script.forEach((cues: ScriptCue[], index) => {

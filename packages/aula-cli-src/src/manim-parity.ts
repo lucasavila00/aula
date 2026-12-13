@@ -118,7 +118,7 @@ function stillOf(mob: m.Mobject): Leaf[] {
   const run = renderScene((s) => {
     s.add(mob);
     s.wait(1 / FPS);
-  });
+  }, {});
   return run.trace[0] ?? [];
 }
 
@@ -135,7 +135,7 @@ const edges: [number, number][] = [
 
 function stills(): Record<string, () => m.Mobject> {
   return {
-    Square: () => sq(),
+    Square: () => sq(0),
     Rectangle: () => m.Rectangle({ width: 4, height: 2, ...white }),
     Line: () => m.Line([-1, 0], [1, 0], white),
     Arc: () => m.Arc({ radius: 1, startAngle: 0, angle: Math.PI / 2, ...white }),
@@ -178,8 +178,8 @@ function stills(): Record<string, () => m.Mobject> {
     Cross: () => m.Cross(undefined, white),
     RightAngle: () => m.RightAngle(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), white),
     DashedVMobject: () => m.DashedVMobject(m.Line([-1, 0], [1, 0], white)),
-    SurroundingRectangle: () => m.SurroundingRectangle(sq()),
-    BackgroundRectangle: () => m.BackgroundRectangle(sq()),
+    SurroundingRectangle: () => m.SurroundingRectangle(sq(0)),
+    BackgroundRectangle: () => m.BackgroundRectangle(sq(0)),
     Union: () => m.Union(sq(-0.3), sq(0.3), white),
     ArrowTriangleTip: () => m.ArrowTriangleTip(white),
     ArrowTriangleFilledTip: () => m.ArrowTriangleFilledTip(white),
@@ -198,10 +198,10 @@ function stills(): Record<string, () => m.Mobject> {
     TangentialArc: () => m.TangentialArc(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), 1, white),
     TangentLine: () => m.TangentLine(m.Arc({ radius: 1, ...white }), 0.25, white),
     Angle: () => m.Angle(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), white),
-    Brace: () => m.Brace(sq(), m.DOWN),
+    Brace: () => m.Brace(sq(0), m.DOWN),
     BraceBetweenPoints: () => m.BraceBetweenPoints([-1, 0], [1, 0], m.UP),
     ArcBrace: () => m.ArcBrace(),
-    Cutout: () => m.Cutout(sq(), m.Square({ sideLength: 1, ...white }).shift([0.2, 0]), white),
+    Cutout: () => m.Cutout(sq(0), m.Square({ sideLength: 1, ...white }).shift([0.2, 0]), white),
     Difference: () => m.Difference(sq(-0.3), sq(0.3), white),
     Intersection: () => m.Intersection(sq(-0.3), sq(0.3), white),
     Exclusion: () => m.Exclusion(sq(-0.3), sq(0.3), white),
@@ -209,7 +209,7 @@ function stills(): Record<string, () => m.Mobject> {
     ParametricFunction: () => m.ParametricFunction((t) => [t, t * t], { tRange: [0, 1], ...white }),
     NumberLine: () => m.NumberLine({ xRange: [-2, 2, 1], ...white }),
     Axes: () => m.Axes({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], ...white }),
-    Underline: () => m.Underline(sq(), white),
+    Underline: () => m.Underline(sq(0), white),
     SampleSpace: () => m.SampleSpace(),
     Point: () => m.Point([1, 0], white),
     Graph: () => m.Graph([0, 1, 2], edges, { layout }),
@@ -226,7 +226,7 @@ function stills(): Record<string, () => m.Mobject> {
 }
 
 function side2(): m.Mobject {
-  return sq();
+  return sq(0);
 }
 
 function target(): m.Mobject {
@@ -801,7 +801,7 @@ export function aulaPixels(): Record<string, Uint8Array> {
     const run = renderScene((s) => {
       s.add(make());
       s.wait(1 / FPS);
-    });
+    }, {});
     out[name] = framePng(run.scene, 0);
   }
   return out;

@@ -31,9 +31,9 @@ const placeholders = (template: string): string[] =>
   [...template.matchAll(/\{(\w+)\}/g)].map((found) => found[1] ?? "").toSorted();
 
 test("every registered catalog covers the English keys, with the same placeholders, and none is empty", () => {
-  const english = leaves(ENGLISH_CATALOG);
+  const english = leaves(ENGLISH_CATALOG, "");
   for (const catalog of Object.values(UI_CATALOGS)) {
-    const own = leaves(catalog);
+    const own = leaves(catalog, "");
     expect([...own.keys()].toSorted()).toEqual([...english.keys()].toSorted());
     for (const [path, value] of english) expect(typeof own.get(path)).toBe(typeof value);
     for (const text of stringsOf(english).values()) expect(text.length).toBeGreaterThan(0);

@@ -422,13 +422,13 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 
 test("each chapter of the examples draws the frames of the oracle", { timeout: 900_000 }, async () => {
   // The videos of examples/index.ts, drafts too.
-  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"), [], [], undefined);
   const projects = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();
   const problems: string[] = [];
   for (const project of projects) {
-    const h = host(capabilities, ROOT);
+    const h = host(capabilities, ROOT, []);
     const script = narrationScript(project, texts(project, h));
     for (const [index, cues] of script.entries()) {
       const narration = estimateNarration(cues, "en");

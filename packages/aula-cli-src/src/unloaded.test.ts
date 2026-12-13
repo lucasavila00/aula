@@ -36,7 +36,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     // A clock of 17 characters a second, with no word times.
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
@@ -48,7 +48,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, resolvedVideo(unloaded), only);
+  const ok = await check(capabilities, ROOT, resolvedVideo(unloaded), only, false);
   return { ok, out };
 }
 
@@ -118,7 +118,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     clock: stillClock,
     env: { variables: {}, temp: work, parallelism: 2 },
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     narrator: oneNarrator(realPipelineNarrator(timed)),
     render: {
       pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
@@ -127,7 +127,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   });
 
   const outDir = path.join(work, "out");
-  expect(await preview(capabilities, ROOT, resolvedVideo(unloaded), outDir, ["good"])).toBe(true);
+  expect(await preview(capabilities, ROOT, resolvedVideo(unloaded), outDir, ["good"], false)).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
   // It writes only pictures, and ends with the count line of `check`.
   expect(out.slice(-3)).toEqual([
@@ -142,9 +142,9 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(realPipelineNarrator(timelineTimed)),
-    log: collectingLog(timelineOut),
+    log: collectingLog(timelineOut, timelineOut),
   });
-  expect(await timeline(timelineCaps, ROOT, resolvedVideo(unloaded), ["good"])).toBe(true);
+  expect(await timeline(timelineCaps, ROOT, resolvedVideo(unloaded), ["good"], false)).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
   expect(timelineOut.join("")).toMatch(
@@ -160,7 +160,7 @@ test("timeline of the whole video prints the chapter that does not load with its
     narrator: oneNarrator(realPipelineNarrator([])),
     log: collectingLog(out, null),
   });
-  expect(await timeline(capabilities, ROOT, resolvedVideo(unloaded), [])).toBe(false);
+  expect(await timeline(capabilities, ROOT, resolvedVideo(unloaded), [], false)).toBe(false);
   const text = out.join("");
   const broken = text.slice(text.indexOf("## broken"));
   expect(broken.split("\n").slice(0, 3)).toEqual([
@@ -220,14 +220,14 @@ test("parallel previews of separate chapters on one project succeed while a thir
       clock: stillClock,
       env: { variables: {}, temp: work, parallelism: 2 },
       fs: testFs,
-      log: collectingLog(out),
+      log: collectingLog(out, out),
       narrator: oneNarrator(realPipelineNarrator(timed)),
       render: {
         pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
         clip: () => Promise.resolve(),
       },
     });
-    const ok = await preview(capabilities, ROOT, project, outDir, [chapter]);
+    const ok = await preview(capabilities, ROOT, project, outDir, [chapter], false);
     return { ok, out, timed };
   };
 
@@ -299,7 +299,7 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
     narrator: oneNarrator(realPipelineNarrator([])),
     log: collectingLog(out, null),
   });
-  expect(await timeline(capabilities, ROOT, project, ["silent"])).toBe(false);
+  expect(await timeline(capabilities, ROOT, project, ["silent"], false)).toBe(false);
   const lines = out.join("").split("\n");
   // The three items are on one line of this file: the error goes to the last of them.
   const printed = lines.filter((line) => /^ +\d+ +- /.test(line));

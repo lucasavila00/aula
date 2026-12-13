@@ -328,7 +328,7 @@ export function Transform(
     return wrong("Transform", "targetMobject is missing", "give the mobject to morph into: Transform(a, b)");
   }
   const make = opts.replaceMobjectWithTargetInScene === true ? engine.replacementTransform : engine.transform;
-  return transformOf(make(raw(mobject), raw(targetMobject)), mobject, targetMobject, opts);
+  return transformOf(make(raw(mobject), raw(targetMobject)), mobject, targetMobject, opts, {}, {});
 }
 /** `mobject` morphs into `targetMobject`, which then takes its place (Manim
  * `ReplacementTransform`). */
@@ -346,7 +346,7 @@ export function TransformFromCopy(
   targetMobject: Mobject,
   opts: TransformOptions = {},
 ): TransformAnimation {
-  return transformOf(engine.transformFromCopy(raw(mobject), raw(targetMobject)), mobject, targetMobject, opts);
+  return transformOf(engine.transformFromCopy(raw(mobject), raw(targetMobject)), mobject, targetMobject, opts, {}, {});
 }
 /** `Transform` along a clockwise half circle (Manim `ClockwiseTransform`, `pathArc` -π). */
 export function ClockwiseTransform(
@@ -438,7 +438,7 @@ export function ApplyMethod(method: (...args: never[]) => unknown, ...args: unkn
       return target;
     },
     {},
-    { check: (m) => checkMethod("ApplyMethod", m) },
+    { check: (m) => checkMethod("ApplyMethod", m) }, TransformAnimation,
   );
 }
 /** Moves every point through `function` (Manim `ApplyPointwiseFunction`; 3 seconds by default). */
@@ -447,7 +447,7 @@ export function ApplyPointwiseFunction(
   mobject: Mobject,
   opts: TransformOptions = {},
 ): TransformAnimation {
-  return lazy(mobject, () => mobject.copy().applyFunction(func), { runTime: 3, ...opts });
+  return lazy(mobject, () => mobject.copy().applyFunction(func), { runTime: 3, ...opts }, {}, TransformAnimation);
 }
 /** Moves the center of the mobject through `function` (Manim `ApplyPointwiseFunctionToCenter`). */
 export function ApplyPointwiseFunctionToCenter(
@@ -455,15 +455,15 @@ export function ApplyPointwiseFunctionToCenter(
   mobject: Mobject,
   opts: TransformOptions = {},
 ): TransformAnimation {
-  return lazy(mobject, () => mobject.copy().moveTo(func(mobject.getCenter())), { runTime: 3, ...opts });
+  return lazy(mobject, () => mobject.copy().moveTo(func(mobject.getCenter())), { runTime: 3, ...opts }, {}, TransformAnimation);
 }
 /** Changes the colour of the mobject (Manim `FadeToColor`). */
 export function FadeToColor(mobject: Mobject, color: Color, opts: TransformOptions = {}): TransformAnimation {
-  return lazy(mobject, () => mobject.copy().setColor(color), opts);
+  return lazy(mobject, () => mobject.copy().setColor(color), opts, {}, TransformAnimation);
 }
 /** Scales the mobject about its center (Manim `ScaleInPlace`). */
 export function ScaleInPlace(mobject: Mobject, scaleFactor: number, opts: TransformOptions = {}): TransformAnimation {
-  return lazy(mobject, () => mobject.copy().scale(scaleFactor), opts);
+  return lazy(mobject, () => mobject.copy().scale(scaleFactor), opts, {}, TransformAnimation);
 }
 /** Shrinks the mobject to its center (Manim `ShrinkToCenter`). */
 export function ShrinkToCenter(mobject: Mobject, opts: TransformOptions = {}): TransformAnimation {
@@ -485,7 +485,7 @@ export function ApplyFunction(
       }
       return target;
     },
-    opts,
+    opts, {}, TransformAnimation,
   );
 }
 /** The 2x2 matrix of a 2x2 or 3x3 matrix (Manim `initialize_matrix`). */
@@ -539,7 +539,7 @@ export function ApplyComplexFunction(
   mobject: Mobject,
   opts: TransformOptions = {},
 ): TransformAnimation {
-  return lazy(mobject, () => mobject.copy().applyFunction(func), opts);
+  return lazy(mobject, () => mobject.copy().applyFunction(func), opts, {}, TransformAnimation);
 }
 /** Each mobject moves to the place of the next one, the last to the first (Manim
  * `CyclicReplace`), along arcs of `pathArc` (90°). */
@@ -559,7 +559,7 @@ export function CyclicReplace(...args: (Mobject | TransformOptions)[]): Transfor
       });
       return target;
     },
-    { pathArc: 90 * DEGREES, ...opts },
+    { pathArc: 90 * DEGREES, ...opts }, {}, TransformAnimation,
   );
 }
 /** Two mobjects change places (Manim `Swap`: `CyclicReplace` of two). */
@@ -751,7 +751,7 @@ export function FadeTransform(
     FadeTransformAnimation,
     engine.fadeTransform(raw(mobject), raw(targetMobject), stretch, dimToMatch),
     mobject,
-    rest,
+    rest, {},
   );
   a.targetMobject = targetMobject;
   a.stretch = stretch;
@@ -785,7 +785,7 @@ export function FadeTransformPieces(
     FadeTransformPiecesAnimation,
     engine.fadeTransformPieces(raw(mobject), raw(targetMobject), stretch, dimToMatch),
     mobject,
-    rest,
+    rest, {},
   );
   a.targetMobject = targetMobject;
   a.stretch = stretch;
@@ -1409,7 +1409,7 @@ export function Flash(point: Point | Mobject, opts: FlashOptions = {}): FlashAni
   const timeWidth = timeWidthValue ?? 1;
   const center = centerOf(point);
   const options = { lineLength, numLines, flashRadius, lineStrokeWidth, color, timeWidth };
-  const a = engineAnimation(FlashAnimation, engine.flash(center, options), undefined, rest);
+  const a = engineAnimation(FlashAnimation, engine.flash(center, options), undefined, rest, {});
   Object.assign(a, { point: center, ...options });
   return a;
 }
@@ -2240,7 +2240,7 @@ export function TransformMatchingTex(
     Object.entries(keyMap),
     mismatchMode(opts),
   );
-  const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest);
+  const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest, {});
   TransformMatchingAnimation.tex(a);
   a.targetMobject = targetMobject;
   a.replaceMobjectWithTargetInScene = true;
@@ -2263,7 +2263,7 @@ export function TransformMatchingShapes(
     Object.entries(keyMap),
     mismatchMode(opts),
   );
-  const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest);
+  const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest, {});
   a.targetMobject = targetMobject;
   a.replaceMobjectWithTargetInScene = true;
   a.pathArc = rest.pathArc ?? 0;

@@ -46,7 +46,7 @@ test("the painter clears the frame, then strokes a circle that fades in, and kee
   await loadEngine();
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
-  });
+  }, {});
   using sampler = (await loadSampler()).load(run.scene);
   const info = sceneInfo(run.scene);
   const scene: PaintedScene<Path, string> = { info, paths: new Map(), textures: [] };

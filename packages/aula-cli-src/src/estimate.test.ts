@@ -40,7 +40,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
     AulaVideo({ id: "banks", music: false, title: say`Banks`, theme, chapters: [chapter] }),
   );
   // The estimate is from the text only.
-  const { value: text } = readChapter(project, 1);
+  const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const chapters = narrationScript({ titleParts: [{ text: "Banks" }], theme: m.theme, language: "en" }, [text]).map(
     (cues) => estimateNarration(cues, "en").cues,

@@ -198,7 +198,7 @@ const flush = async (): Promise<void> => {
 
 describe("webAudio", () => {
   test("the messages to the worklet wait for its module, then go to its node in order, with their buffers", async () => {
-    const fake = fakeContext();
+    const fake = fakeContext(16.001451247165534, 44_100, true);
     const { nodes, worklet } = fakeWorklet();
     const audio = webAudio(
       () => fake.context,
@@ -245,7 +245,7 @@ describe("webAudio", () => {
 
   test("the context plays at the rate of the device with the playback latency, and gives that rate when it is made", () => {
     const asked: AudioContextOptions[] = [];
-    const fake = fakeContext(0, 44_100);
+    const fake = fakeContext(0, 44_100, true);
     const audio = webAudio(
       (options) => {
         asked.push(options);
@@ -268,12 +268,12 @@ describe("webAudio", () => {
     // No timestamp yet: the clock less the latency of the output.
     expect(
       webAudio(
-        () => fakeContext(10, 24_000).context,
+        () => fakeContext(10, 24_000, true).context,
         () => 0,
         fakeWorklet().worklet,
       ).heard(),
     ).toBeCloseTo(10 - 0.04 - 0.01, 9);
-    const fake = fakeContext(10, 24_000);
+    const fake = fakeContext(10, 24_000, true);
     let page = 5_000;
     const audio = webAudio(
       () => fake.context,
@@ -292,7 +292,7 @@ describe("webAudio", () => {
   });
 
   test("while interrupted, resume() calls context.resume() inside the click (Safari #394)", async () => {
-    const fake = fakeContext();
+    const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("interrupted");
     const audio = webAudio(
       () => fake.context,
@@ -316,7 +316,7 @@ describe("webAudio", () => {
   });
 
   test("while interrupted, a rejected resume waits and tries again after the interruption", async () => {
-    const fake = fakeContext();
+    const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("interrupted");
     const audio = webAudio(
       () => fake.context,
@@ -342,7 +342,7 @@ describe("webAudio", () => {
   });
 
   test("the interruption ends with no statechange: check() sees it, and resume asks again (#862)", async () => {
-    const fake = fakeContext();
+    const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("interrupted");
     const audio = webAudio(
       () => fake.context,
@@ -381,7 +381,7 @@ describe("webAudio", () => {
   });
 
   test("concurrent resume() calls share one browser resume from the click", async () => {
-    const fake = fakeContext();
+    const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("suspended");
     const audio = webAudio(
       () => fake.context,
@@ -399,7 +399,7 @@ describe("webAudio", () => {
   });
 
   test("a later resume() starts a new browser resume after an out-of-gesture wait", async () => {
-    const fake = fakeContext();
+    const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("suspended");
     const audio = webAudio(
       () => fake.context,

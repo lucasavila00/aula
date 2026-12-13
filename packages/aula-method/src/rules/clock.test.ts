@@ -48,7 +48,7 @@ function drawn(timeline: () => TimelineItem[]): string[] {
       chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline })],
     }),
   );
-  const read = readChapter(project, 1);
+  const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
   return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => `${String(d.code)}: ${d.message}`);

@@ -57,7 +57,7 @@ for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
   if (name.endsWith(".wasm")) copy(join("src/generated", name), join("src", name));
 }
 // The page of `aula site` and `aula web` (packages/aula-web-pages's build, made by `pnpm build`).
-copy("web/site");
+copy("web/site", "web/site");
 // The licenses of the third-party code and data in the engine and renderer components, as in
 // @beff/aula (packages/aula/scripts/build.ts).
 const ROOT = join(PACKAGE, "../..");

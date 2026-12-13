@@ -81,7 +81,7 @@ async function timeCues(
   const cues = [...chapters.entries()]
     .filter(([index]) => only == null || only.includes(index))
     .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
-  const timed = await inScriptOrder(cues, ({ cue }) => timeCue(storage, cue));
+  const timed = await inScriptOrder(cues, ({ cue }) => timeCue(storage, cue), () => undefined);
   const timings = new Map<number, Timing[]>();
   const unspoken = new Map<number, Diagnostic[]>();
   for (const [i, { index, cue }] of cues.entries()) {

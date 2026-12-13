@@ -33,7 +33,7 @@ import type {
   ThreadCapability,
   TimerCapability,
 } from "../aula-cli-src/src/capabilities.ts";
-import { nodePool } from "../aula-cli-src/src/pool-node.ts";
+import { nodePool, POOL_WORKER } from "../aula-cli-src/src/pool-node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -75,7 +75,7 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
     }),
   );
   return {
-    pool: nodePool(capabilities, size),
+    pool: nodePool(capabilities, size, POOL_WORKER, undefined),
     ended: () => threads.map((t) => t.done),
     mostBusy: () => mostBusy,
   };
@@ -102,8 +102,8 @@ const voiceOn = (pool: Pool) =>
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
-  const project = await loadVideo(files, (url) => import(url), ROOT, EXAMPLE);
-  return narrationScript(project, texts(project, host(files, ROOT)));
+  const project = await loadVideo(files, (url) => import(url), ROOT, EXAMPLE, [], [], undefined);
+  return narrationScript(project, texts(project, host(files, ROOT, [])));
 }
 
 /** The narration of `chapters` on a pool of `size` workers, and the most threads that had a cue

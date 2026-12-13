@@ -216,7 +216,7 @@ test("an optional method signature is always reported; a required one is not", (
 const IIFE_MESSAGE = "do not inline an IIFE: declare a named helper function and call it";
 
 /** A call whose callee is an inline function of type `calleeType`, under `parent`. */
-function inlineCall(calleeType: string, parent: FakeNode | null | undefined = null): FakeNode {
+function inlineCall(calleeType: string, parent: FakeNode | null | undefined): FakeNode {
   return { type: "CallExpression", value: undefined, callee: { type: calleeType }, parent };
 }
 
@@ -236,11 +236,11 @@ function iifeMessages(node: FakeNode): string[] {
 }
 
 test("an inline arrow IIFE is reported", () => {
-  expect(iifeMessages(inlineCall("ArrowFunctionExpression"))).toEqual([IIFE_MESSAGE]);
+  expect(iifeMessages(inlineCall("ArrowFunctionExpression", null))).toEqual([IIFE_MESSAGE]);
 });
 
 test("an inline function-expression IIFE is reported", () => {
-  expect(iifeMessages(inlineCall("FunctionExpression"))).toEqual([IIFE_MESSAGE]);
+  expect(iifeMessages(inlineCall("FunctionExpression", null))).toEqual([IIFE_MESSAGE]);
 });
 
 test("an inline IIFE with arguments is reported", () => {

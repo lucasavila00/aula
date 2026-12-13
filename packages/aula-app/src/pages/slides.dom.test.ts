@@ -28,7 +28,7 @@ const VIDEOS: Video[] = [
  * slides answer only at `releaseSlides` (the slow chapter of #1324, held deterministically:
  * no sleep decides when its build ends). */
 async function loaded(path: string, held: number[], text: LoadedText): Promise<TestPage> {
-  const page = await openPage(path, { intro: text }, undefined, held);
+  const page = await openPage(path, { intro: text }, undefined, held, "en", undefined);
   shown(() => {
     page.page.siteTitle("Course");
     page.page.videos(VIDEOS);
@@ -99,7 +99,7 @@ const section = (): HTMLElement => {
 };
 
 test("a cold link to a paragraph slide lands settled on it, with its text as the name of the canvas and its notes as the alt text", async () => {
-  open = await loaded("intro/slides/#c1p2");
+  open = await loaded("intro/slides/#c1p2", [], LOADED);
   await settled("c1p2");
   expect(document.querySelector("main")?.dataset["view"]).toBe("slides");
   // The player is hidden here, and none of its controls show.
@@ -149,7 +149,7 @@ test("a cold link to a paragraph slide lands settled on it, with its text as the
 });
 
 test("Previous and Next replace the fragment (no history entry); Back leaves the slides", async () => {
-  open = await loaded("intro/");
+  open = await loaded("intro/", [], LOADED);
   const { router } = open;
   expect(router.history.length).toBe(1);
   // Into the slides by the switch (a push), settled on the title slide.
@@ -179,7 +179,7 @@ test("Previous and Next replace the fragment (no history entry); Back leaves the
 });
 
 test("a click on a progress dot goes to its slide by replace", async () => {
-  open = await loaded("intro/slides/#c0");
+  open = await loaded("intro/slides/#c0", [], LOADED);
   await settled("c0");
   const { router } = open;
   expect(router.history.length).toBe(1);
@@ -206,7 +206,7 @@ test("a click on a progress dot goes to its slide by replace", async () => {
 });
 
 test("the arrow keys walk the slides wherever the focus is, Home and End only outside a control, and a swipe does too (#1355)", async () => {
-  open = await loaded("intro/slides/#c1p1");
+  open = await loaded("intro/slides/#c1p1", [], LOADED);
   await settled("c1p1");
   pressKey("ArrowRight");
   await settled("c1p2");
@@ -256,7 +256,7 @@ test("the arrow keys walk the slides wherever the focus is, Home and End only ou
 });
 
 test("after a click on Next, a progress dot, Previous and a Chapters-list link, Right and Left step with no other click (#1355)", async () => {
-  open = await loaded("intro/slides/#c0");
+  open = await loaded("intro/slides/#c0", [], LOADED);
   await settled("c0");
   // Click Next (›): the focus lands on the button, and Right and Left step from there.
   const next = section().querySelector<HTMLButtonElement>(".next-slide");
@@ -313,7 +313,7 @@ test("after a click on Next, a progress dot, Previous and a Chapters-list link, 
 });
 
 test("with the focus on the tab bar of the side column, Right and Left step the slides (#1355)", async () => {
-  open = await loaded("intro/slides/#c1p1");
+  open = await loaded("intro/slides/#c1p1", [], LOADED);
   await settled("c1p1");
   // The slides view shows the Chapters list in the side column, not the Chapters/Transcript tab
   // bar (Tabs renders only for the video view, side.tsx), so a tab button is put in the side
@@ -341,7 +341,7 @@ test("with the focus on the tab bar of the side column, Right and Left step the 
 });
 
 test("in a text field, Left and Right are the caret's and do not change the slide (#1355)", async () => {
-  open = await loaded("intro/slides/#c1p1");
+  open = await loaded("intro/slides/#c1p1", [], LOADED);
   await settled("c1p1");
   // The slides page has no text field (the player is hidden here, and its inputs are range
   // sliders), so fields are put in the side column to exercise the guard. happy-dom does not
@@ -401,7 +401,7 @@ test("in a text field, Left and Right are the caret's and do not change the slid
 });
 
 test("on the last slide of a video that is not the last (#1348): Next is disabled, and no click or key opens the next video", async () => {
-  open = await loaded("intro/slides/#c2p1");
+  open = await loaded("intro/slides/#c2p1", [], LOADED);
   const { router } = open;
   await settled("c2p1");
   // intro is the first of VIDEOS; rates is the next video. On its last slide the › control
@@ -430,7 +430,7 @@ test("on the last slide of a video that is not the last (#1348): Next is disable
 });
 
 test("a chapter slide is its card frame with the chrome, and the Chapters list links to the chapter slides", async () => {
-  open = await loaded("intro/slides/#c2");
+  open = await loaded("intro/slides/#c2", [], LOADED);
   await settled("c2");
   const shownNow = open.slid.shown.at(-1);
   expect(shownNow?.chrome).toBe(true);
@@ -462,7 +462,7 @@ const clickNext = (): void => {
 };
 
 test("the target moves at the click (#1324): into a held chapter the dot and data-slide change at once, before the paint settles", async () => {
-  open = await loaded("intro/slides/#c1p2", [2]);
+  open = await loaded("intro/slides/#c1p2", [2], LOADED);
   await settled("c1p2");
   // Chapter 2 was asked for ahead when c1p2 settled, and its build is held by the test.
   expect(open.slid.asked).toContain("intro/2");
@@ -477,7 +477,7 @@ test("the target moves at the click (#1324): into a held chapter the dot and dat
 });
 
 test("the target moves at the click (#1324): two Next clicks from the last slide of a chapter land exactly two slides ahead, however slow the chapter", async () => {
-  open = await loaded("intro/slides/#c1p2", [2]);
+  open = await loaded("intro/slides/#c1p2", [2], LOADED);
   await settled("c1p2");
   clickNext();
   expect(section().getAttribute("data-slide")).toBe("c2");
@@ -493,7 +493,7 @@ test("the target moves at the click (#1324): two Next clicks from the last slide
 });
 
 test("the keys step from the target, not the painted slide (#1324)", async () => {
-  open = await loaded("intro/slides/#c1p2", [2]);
+  open = await loaded("intro/slides/#c1p2", [2], LOADED);
   await settled("c1p2");
   pressKey("ArrowRight");
   expect(section().getAttribute("data-slide")).toBe("c2");
@@ -505,7 +505,7 @@ test("the keys step from the target, not the painted slide (#1324)", async () =>
 });
 
 test("a slow chapter shows the player's loading ring text after its delay, until the slide paints (#1324)", async () => {
-  open = await loaded("intro/slides/#c1p2", [2]);
+  open = await loaded("intro/slides/#c1p2", [2], LOADED);
   await settled("c1p2");
   const frame = section().querySelector(".slides-frame");
   expect(frame?.getAttribute("aria-busy")).toBeNull();
@@ -529,7 +529,7 @@ test("a slow chapter shows the player's loading ring text after its delay, until
 });
 
 test("a fast chapter shows no indicator flash (#1324)", async () => {
-  open = await loaded("intro/slides/#c0");
+  open = await loaded("intro/slides/#c0", [], LOADED);
   await settled("c0");
   const seen: string[] = [];
   const busy = section().querySelector(".slides-frame .busy");
@@ -546,7 +546,7 @@ test("a fast chapter shows no indicator flash (#1324)", async () => {
 });
 
 test("toggling the view away and back while the chapter is held (#1386): the page that unmounted paints nothing, and the new page paints its slide once", async () => {
-  const page = await loaded("intro/slides/#c0", [0]);
+  const page = await loaded("intro/slides/#c0", [0], LOADED);
   open = page;
   // The first mount is there and its chapter is asked for, but held by the test: nothing
   // settled, and no canvas was given yet (`giveCanvas` waits for the chapter, slides.tsx).

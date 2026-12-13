@@ -167,6 +167,6 @@ export function slideTextScene(
   const run = renderScene((s) => {
     s.add(body);
     s.wait(0.1);
-  });
+  }, {});
   return run.scene;
 }

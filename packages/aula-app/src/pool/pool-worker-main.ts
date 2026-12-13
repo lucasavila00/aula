@@ -100,7 +100,7 @@ export function start(early: readonly MessageEvent[]): void {
           file: async (file: PinnedFile) => bytesOf(await shared(voiceFileName(file))),
           phonon: () =>
             threads
-              ? threadRuntime(compiled(PHONON_WASM.threads), navigator.hardwareConcurrency)
+              ? threadRuntime(compiled(PHONON_WASM.threads), navigator.hardwareConcurrency, THREADS, () => import("phonon-tts/raw-THREADS"))
               : oneThreadRuntime(compiled(PHONON_WASM.one)),
         };
         return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });

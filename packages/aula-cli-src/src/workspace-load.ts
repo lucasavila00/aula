@@ -194,10 +194,10 @@ export async function resolveRootProjects(
     throw wrongArgument(noIndexMessage(root));
   }
   const tree = nodeTree(capabilities, root);
-  await using bundler = createNodeBundler();
+  await using bundler = createNodeBundler(() => import("esbuild-wasm"));
   const bundled = atRoot
     ? await bundleWorkspace(bundler, entryTree(tree, root, declared), path.basename(root), "aula-entry.ts")
-    : await bundleWorkspace(bundler, tree, path.basename(root));
+    : await bundleWorkspace(bundler, tree, path.basename(root), INDEX);
   if (bundled._tag === "Left") throw new Problems(bundled.left);
   const { inputs } = bundled.right;
   const bundle = includeDrafts ? { ...bundled.right.bundle, includeDrafts: true } : bundled.right.bundle;

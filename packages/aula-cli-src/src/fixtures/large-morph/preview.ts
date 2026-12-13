@@ -60,12 +60,12 @@ const base = Capabilities.create<
   clock: stillClock,
   env: { variables: process.env, temp: work, parallelism: 1 },
   fs: testFs,
-  log: collectingLog(out),
+  log: collectingLog(out, out),
   thread: (entry, options) => new Worker(entry, options),
   freeMemory: () => Number.POSITIVE_INFINITY,
   timer: () => ({ [Symbol.dispose]: () => undefined }),
 });
-await using pool = nodePool(base, 1);
+await using pool = nodePool(base, 1, POOL_WORKER, undefined);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<NarratorCapability | RenderCapability>({
@@ -78,7 +78,7 @@ const capabilities = Capabilities.extend(
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),
 );
-const ok = await preview(capabilities, ROOT, resolvedVideo(project), `${work}/out`, ["lines-into-a-wave"]);
+const ok = await preview(capabilities, ROOT, resolvedVideo(project), `${work}/out`, ["lines-into-a-wave"], false);
 /** The peak memory of this program, in bytes. */
 function peak(): number {
   if (process.platform !== "linux") return process.resourceUsage().maxRSS * 1024;

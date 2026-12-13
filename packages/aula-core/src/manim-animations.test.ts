@@ -349,7 +349,7 @@ test("cycleAnimation wraps to the start on the frame where the cycle ends, as in
     s.addUpdater(record);
     s.wait(2);
     s.removeUpdater(record);
-  });
+  }, {});
   const frames = xs.slice(59, 62).map((x) => x.toFixed(4));
   // Manim CE 0.22.1 (at 60 fps): 0.5 + smooth(59/60) = 1.4987794292203243, then 0.5 (the corner
   // before the shift), then 0.5 + smooth(1/60) = 0.5012205707796759.
@@ -519,7 +519,7 @@ test("Create and Uncreate half way keep Manim's curve of no length at the curve 
   // Manim's pointwise_become_partial keeps the curves from floor(a·n) to floor(b·n): a square
   // half drawn has three curves, the third one a point at the corner (-1, -1).
   for (const make of [m.Create, m.Uncreate]) {
-    const trace = renderScene((s) => s.play(make(m.Square({ sideLength: 2 })), { runTime: 1 })).trace;
+    const trace = renderScene((s) => s.play(make(m.Square({ sideLength: 2 })), { runTime: 1 }), {}).trace;
     const half = trace[29]?.[0]?.points ?? [];
     expect(half).toHaveLength(12);
     for (const p of half.slice(8)) expect(p).toEqual([-1, -1]);

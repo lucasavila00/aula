@@ -35,7 +35,7 @@ function capabilities(out: string[]) {
   return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     narrator: oneNarrator({ speak: never, time: never, tryTime: never, predict: never }),
   });
 }
@@ -55,7 +55,7 @@ test("check: the long paragraph is an error at its line", async () => {
   // The one error of the paragraph: not also "no spoken words".
   expect(JSON.parse(out.join(""))).toMatchObject({ errors: 1, findings: [LIMIT] });
   const text: string[] = [];
-  expect(await check(capabilities(text), ROOT, resolvedVideo(long), [])).toBe(false);
+  expect(await check(capabilities(text), ROOT, resolvedVideo(long), [], false)).toBe(false);
   expect(text.join("\n")).toContain(MESSAGE);
   expect(text.join("\n")).toContain(`${FILE}:16`);
 });
@@ -67,7 +67,7 @@ test("timeline: the long paragraph is its one error", async () => {
   expect(model).toMatchObject({ errors: 1 });
   expect(out.join("")).toContain('"code": "limit-narration-text"');
   const text: string[] = [];
-  expect(await timeline(capabilities(text), ROOT, resolvedVideo(long), [])).toBe(false);
+  expect(await timeline(capabilities(text), ROOT, resolvedVideo(long), [], false)).toBe(false);
   expect(text.join("")).toContain(`error[limit-narration-text]: ${MESSAGE}`);
 });
 

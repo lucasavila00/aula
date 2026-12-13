@@ -11,7 +11,10 @@ import {
   viewsOf,
   viewTitle,
   VIEWS,
+  viewOf
 } from "./views.ts";
+import { Video } from "./video-types.ts";
+
 
 test("the URL of each view of a video, from the site root", () => {
   expect(viewHref("start-here", "video")).toBe("start-here/");
@@ -31,7 +34,7 @@ test("the views of a video: the player, and the article and the slides unless it
 test("the Markdown file of a video, resolved from the root and from each of its routes, and the MD segment is not a view (#1263)", () => {
   const target = "https://host.example/site/start-here/index.md";
   // From the site root, and from the player and the article of the same video.
-  expect(new URL(markdownHref("start-here"), "https://host.example/site/").href).toBe(target);
+  expect(new URL(markdownHref("start-here", null), "https://host.example/site/").href).toBe(target);
   expect(
     new URL(markdownHref("start-here", { video: "start-here", view: "video" }), "https://host.example/site/start-here/")
       .href,
@@ -58,10 +61,10 @@ test("the Markdown file of a video, resolved from the root and from each of its 
 
 test("the title of each view: the player has the title of its video, or the site's for the list; the article adds its label", () => {
   const video = { title: "Start Here" };
-  expect(viewTitle("Course", video, "video")).toBe("Start Here");
-  expect(viewTitle("Course", null, "video")).toBe("Course");
-  expect(viewTitle("Course", video, "article")).toBe("Start Here · Article");
-  expect(viewTitle("Course", video, "slides")).toBe("Start Here · Slides");
+  expect(viewTitle("Course", video, "video", viewOf("video").label)).toBe("Start Here");
+  expect(viewTitle("Course", null, "video", viewOf("video").label)).toBe("Course");
+  expect(viewTitle("Course", video, "article", viewOf("article").label)).toBe("Start Here · Article");
+  expect(viewTitle("Course", video, "slides", viewOf("slides").label)).toBe("Start Here · Slides");
 });
 
 test("the name of a chapter row: its number (0 for the title card), its start in the player, and its title", () => {
@@ -74,18 +77,18 @@ test("the title block and the next video of a list: a number and a place only in
     { id: "a", title: "A", sections: [], views: ["video" as const] },
     { id: "b", title: "B", sections: [{ id: "s", title: "S" }], views: ["video" as const] },
   ];
-  expect(titleOf(videos, 1)).toEqual({ title: "2. B", meta: "S · Video 2 of 2" });
-  expect(titleOf(videos.slice(0, 1), 0)).toEqual({ title: "A", meta: "" });
-  expect(nextOf(videos, 0)).toEqual({ video: videos[1], label: "Next: 2. B" });
-  expect(nextOf(videos, 1)).toBeNull();
+  expect(titleOf(videos, 1, (at, total) => `Video ${at} of ${total}`)).toEqual({ title: "2. B", meta: "S · Video 2 of 2" });
+  expect(titleOf(videos.slice(0, 1), 0, (at, total) => `Video ${at} of ${total}`)).toEqual({ title: "A", meta: "" });
+  expect(nextOf(videos, 0, (position, title) => `Next: ${position}. ${title}`)).toEqual({ video: videos[1], label: "Next: 2. B" });
+  expect(nextOf(videos, 1, (position, title) => `Next: ${position}. ${title}`)).toBeNull();
 });
 
 test("the labels and the place of a view as the caller resolved them (#1459); English by default", () => {
   const strings = uiStrings("pt-BR");
   expect(viewLabel("article", strings.views.article)).toBe("Artigo");
-  expect(viewLabel("article")).toBe("Article");
+  expect(viewLabel("article", viewOf("article").label)).toBe("Article");
   expect(viewTitle("Course", { title: "Start Here" }, "article", strings.views.article)).toBe("Start Here · Artigo");
-  expect(viewTitle("Course", { title: "Start Here" }, "article")).toBe("Start Here · Article");
+  expect(viewTitle("Course", { title: "Start Here" }, "article", viewOf("article").label)).toBe("Start Here · Article");
   const videos = [
     { id: "a", title: "A", sections: [], views: ["video" as const] },
     { id: "b", title: "B", sections: [{ id: "s", title: "S" }], views: ["video" as const] },

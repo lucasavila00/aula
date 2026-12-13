@@ -71,7 +71,7 @@ test("a paragraph with no mechanism is a warning", () => {
     say`A square with sides of one unit has an area of one.`,
     show`a caption under a dashed square``25%`,
   );
-  expect(diagnostics(broken)).toMatchInlineSnapshot(`
+  expect(diagnostics(broken, () => true)).toMatchInlineSnapshot(`
     [
       "warning line 70: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
@@ -84,7 +84,7 @@ test("a paragraph with a mechanism passes", () => {
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold``25%`,
   );
-  expect(diagnostics(clean)).toMatchInlineSnapshot(`[]`);
+  expect(diagnostics(clean, () => true)).toMatchInlineSnapshot(`[]`);
 });
 
 test("a kit adds its own rule beside the rules of the method", () => {
@@ -143,7 +143,7 @@ test("a text on screen may have more than three words", () => {
       m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
     );
   });
-  expect(diagnostics(texts)).toMatchInlineSnapshot(`[]`);
+  expect(diagnostics(texts, () => true)).toMatchInlineSnapshot(`[]`);
 });
 
 test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", () => {

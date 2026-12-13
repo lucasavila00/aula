@@ -56,7 +56,7 @@ function site(bundle: SiteBundleJson | string) {
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 test("the bundle and the media come from the site bundle and media/", async () => {
-  const { files, asked } = site();
+  const { files, asked } = site(RIGHT);
   expect(await files.bundle()).toEqual({ _tag: "Right", right: BUNDLE });
   expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("mp4-bytes"));
   expect(await files.bytes("02-s/03-b/my photo.png")).toEqual(bytes("png-bytes"));
@@ -64,7 +64,7 @@ test("the bundle and the media come from the site bundle and media/", async () =
 });
 
 test("repeated and concurrent reads download each file one time", async () => {
-  const { files, asked } = site();
+  const { files, asked } = site(RIGHT);
   const [b1, b2, m1, m2] = await Promise.all([
     files.bundle(),
     files.bundle(),
@@ -78,13 +78,13 @@ test("repeated and concurrent reads download each file one time", async () => {
 });
 
 test("a path that is not in the media list is null, with no request", async () => {
-  const { files, asked } = site();
+  const { files, asked } = site(RIGHT);
   expect(await files.bytes("01-a/missing.mp4")).toBeNull();
   expect(asked).toEqual([BUNDLE_URL]);
 });
 
 test("the listing is the site's title and videos, with no media request", async () => {
-  const { files, asked } = site();
+  const { files, asked } = site(RIGHT);
   expect(await files.listing()).toEqual({ title: "Videos", videos: VIDEOS });
   expect(asked).toEqual([BUNDLE_URL]);
 });
@@ -98,7 +98,7 @@ test("diagnostics: the bundle is the Left, with no listing and no media", async 
 });
 
 test("after a change event, the files download again", async () => {
-  const { files, asked, served, change } = site();
+  const { files, asked, served, change } = site(RIGHT);
   let changes = 0;
   files.watch(() => {
     changes += 1;
@@ -227,7 +227,7 @@ test("a malformed bundle is stale, naming the parser's failure path", async () =
 });
 
 test("`includeDrafts` absent stays absent, and present passes through the bundle", async () => {
-  const absent = site();
+  const absent = site(RIGHT);
   expect(await absent.files.bundle()).toEqual({ _tag: "Right", right: BUNDLE });
 
   const present = site(JSON.stringify({ _tag: "Right", right: { ...RIGHT.right, includeDrafts: true } }));

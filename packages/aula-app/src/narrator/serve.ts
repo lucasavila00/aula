@@ -50,8 +50,8 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
     });
     void attempt(answered).then((result) => {
       pending.delete(id);
-      if (stop.signal.aborted) post({ kind: "dropped", id });
-      else if (result._tag === "Left") post(failure(result.left));
+      if (stop.signal.aborted) post({ kind: "dropped", id }, []);
+      else if (result._tag === "Left") post(failure(result.left), []);
       else if (opening) progress({ kind: "ready" });
     });
   });

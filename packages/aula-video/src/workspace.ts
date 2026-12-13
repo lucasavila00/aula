@@ -313,7 +313,7 @@ export async function loadVideos(
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const root = await files.name();
   const [bundled] = await Promise.all([
-    bundleWorkspace(bundler, files, root),
+    bundleWorkspace(bundler, files, root, INDEX),
     loadEngine().then(async () => {
       await initG2p();
       engineLoaded?.();

@@ -56,7 +56,7 @@ test(
       "en",
     );
     const model = load(avw);
-    const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+    const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
     const batches = await batchesOf(phonemize, TEXT, MAX_TOKENS);
     expect(batches).toHaveLength(1);
     const ids = [0, ...tokenize(KOKORO_VOCAB, batches[0] ?? "").ids, 0];
@@ -80,7 +80,7 @@ test(
     if (!(a instanceof Float32Array)) throw new Error("the graph has no audio");
 
     // (b) The engine.
-    const b = Float32Array.from(model.speak(Uint32Array.from(ids), options()).audio);
+    const b = Float32Array.from(model.speak(Uint32Array.from(ids), options({})).audio);
     expect(b.length).toBe(a.length);
     const ab = fit(b, a, RATE, { search: 32 });
     expect(ab.offset).toBe(0);

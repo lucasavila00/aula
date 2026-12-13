@@ -70,7 +70,7 @@ test("the still of a move is just before the next move", () => {
   const project = resolvedVideo(
     AulaVideo({ id: "floors", music: false, title: say`Floors`, theme, chapters: [chapter] }),
   );
-  const { value: text } = readChapter(project, 1);
+  const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const estimate = estimateNarration(
     narrationScript({ titleParts: project.titleParts, theme: m.theme, language: project.language }, [text])[1] ?? [],
@@ -78,7 +78,7 @@ test("the still of a move is just before the next move", () => {
   );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
-  const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
+  const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves, []);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
       "L0059 frame 588: the tiles arrive one by one",
@@ -101,7 +101,7 @@ test("the still of a move is the frame before the next move starts in the drawin
   });
   const { value: text } = readChapter(
     resolvedVideo(AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] })),
-    1,
+    1, {},
   );
   if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {
@@ -122,7 +122,7 @@ test("the still of a move is the frame before the next move starts in the drawin
       },
     ],
   };
-  const stills = stillsOf(narration, text, 300, [60, 120]);
+  const stills = stillsOf(narration, text, 300, [60, 120], []);
   expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
       "a square: frame 119",
@@ -168,7 +168,7 @@ test("the still of a paragraph is the last frame of its window, also for the las
   const project = resolvedVideo(
     AulaVideo({ id: "paras", music: false, title: say`Paras`, theme, chapters: [chapter] }),
   );
-  const { value: text } = readChapter(project, 1);
+  const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
@@ -219,7 +219,7 @@ test("the still of a paragraph is before the next move, also when that move star
   const project = resolvedVideo(
     AulaVideo({ id: "jcuts", music: false, title: say`Jcuts`, theme, chapters: [chapter] }),
   );
-  const { value: text } = readChapter(project, 1);
+  const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
@@ -314,7 +314,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
       ],
     }),
   );
-  const { value: text } = readChapter(project, 1);
+  const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { narration });
@@ -323,8 +323,8 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const out = outFolder.path;
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
-  const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves);
-  const renderer = testRender();
+  const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves, []);
+  const renderer = testRender(2);
   for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
     await renderer.pictures({ scene, out, page, guides: true, noticeBand: 0 });
   }

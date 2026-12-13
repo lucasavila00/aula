@@ -60,16 +60,16 @@ test("each animation has Manim CE's default run time", () => {
     const row = (name: string, make: () => m.Animation, opts: { runTime?: number | null | undefined }) => {
       log(`${name}: ${seconds(s, make, opts)}`);
     };
-    row("Write, 5 glyphs", () => m.Write(short));
-    row("Write, 22 glyphs", () => m.Write(long));
-    row("Write, runTime 0.5", () => m.Write(long, { runTime: 0.5 }));
+    row("Write, 5 glyphs", () => m.Write(short), {});
+    row("Write, 22 glyphs", () => m.Write(long), {});
+    row("Write, runTime 0.5", () => m.Write(long, { runTime: 0.5 }), {});
     row("Write, s.play runTime 0.5", () => m.Write(long), { runTime: 0.5 });
-    row("DrawBorderThenFill", () => m.DrawBorderThenFill(box));
-    row("Wiggle", () => m.Wiggle(box));
-    row("Indicate", () => m.Indicate(box));
-    row("Flash", () => m.Flash(box));
-    row("Circumscribe", () => m.Circumscribe(box));
-    row("Circumscribe, fades", () => m.Circumscribe(box, m.Circle, { fadeIn: true, fadeOut: true }));
+    row("DrawBorderThenFill", () => m.DrawBorderThenFill(box), {});
+    row("Wiggle", () => m.Wiggle(box), {});
+    row("Indicate", () => m.Indicate(box), {});
+    row("Flash", () => m.Flash(box), {});
+    row("Circumscribe", () => m.Circumscribe(box), {});
+    row("Circumscribe, fades", () => m.Circumscribe(box, m.Circle, { fadeIn: true, fadeOut: true }), {});
   });
   expect(lines).toMatchInlineSnapshot(`
     [

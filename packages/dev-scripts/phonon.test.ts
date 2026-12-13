@@ -173,9 +173,9 @@ const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = cueOf(say`Felix runs.`, lexicon);
-  const written = cueOf(say`Felix runs.`);
-  const aulaOnly = cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`);
-  const phononOnly = cueOf(say`Fee-lix runs.`);
+  const written = cueOf(say`Felix runs.`, {});
+  const aulaOnly = cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
+  const phononOnly = cueOf(say`Fee-lix runs.`, {});
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
     hash((await narrators(capabilities, options).of(voice, "en").speak(cue.words, cue)).samples);
   const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));

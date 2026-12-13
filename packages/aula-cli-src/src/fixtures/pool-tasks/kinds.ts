@@ -40,7 +40,7 @@ export async function nested(): Promise<string> {
     freeMemory: () => Number.POSITIVE_INFINITY,
     timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
-  await using pool = nodePool(capabilities, 1);
+  await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   try {
     await pool.run(taskRef<typeof signal>(new URL(import.meta.url), "signal"), 1);
     return "no error";

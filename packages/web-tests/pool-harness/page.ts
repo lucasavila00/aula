@@ -84,7 +84,7 @@ const harness = {
   /** The speech of `words` by the cue task of the player's pool (the worker at `url`): the hash of
    * its samples, their count, the rate and the word times. */
   async cue(url: string, weights: string, words: string[]) {
-    await using made = pool(url, 1, weights).pool;
+    await using made = pool(url, 1, weights, {}).pool;
     const task: TaskRef<
       { words: string[]; voice: "aula/aula"; text: { plain: string[]; sentences: number[]; sentencePause: number } },
       { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }
@@ -123,13 +123,13 @@ const harness = {
   },
   /** The answer of a task that puts a task on the pool. */
   async nested(url: string) {
-    await using made = pool(url, 1).pool;
+    await using made = pool(url, 1, undefined, {}).pool;
     return await made.run(NESTED, undefined);
   },
   /** A task whose worker dies (`task`), then a task: the error of the first, the result of the
    * second, the workers that started and the crashes. */
   async dies(url: string, task: keyof typeof DIE) {
-    const { pool: workers, started, crashes } = pool(url, 1);
+    const { pool: workers, started, crashes } = pool(url, 1, undefined, {});
     await using made = workers;
     const died = await made.run(DIE[task], undefined).then(
       () => "no error",

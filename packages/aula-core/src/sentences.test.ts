@@ -26,12 +26,12 @@ test("each cue has the text of each word for a text voice, and the first word of
     metaphor: "a pipe",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`It takes 50 ms. Then the ${pronounce("GB", { say: "Gee Bee" })} drive and the ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} pipe end.`,
       show`a hold``25%`,
     ],
   });
-  const p = project(chapter);
+  const p = project(chapter, say`Pipes`);
   const read = readChapter(p, 1, { host });
   expect(read.diagnostics).toEqual([]);
   if (read.value == null) throw new Error("the chapter did not read");
@@ -65,13 +65,13 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
     metaphor: "a pipe",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`,
       say`Short. Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`,
       show`a hold``25%`,
     ],
   });
-  const read = readChapter(project(chapter), 1, { host });
+  const read = readChapter(project(chapter, say`Pipes`), 1, { host });
   expect(read.diagnostics.map((d) => [d.code, d.location?.file, d.location?.line])).toEqual([
     ["sentence-too-long", "sentences.test.ts", sayLine],
   ]);
@@ -88,12 +88,12 @@ test("a number counts as its words", () => {
     metaphor: "a pipe",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word 250,000.`,
       show`a hold``25%`,
     ],
   });
-  const read = readChapter(project(chapter), 1, { host });
+  const read = readChapter(project(chapter, say`Pipes`), 1, { host });
   expect(read.diagnostics.map((d) => d.code)).toEqual(["sentence-too-long"]);
 });
 

@@ -84,7 +84,7 @@ export function waitText(wait: Wait, strings: UiStrings): string {
     return fill(waits.voice, { name: NARRATORS[wait.voice].name, percent: share });
   }
   if (wait.kind === "start") return fill(waits.voiceStart, { name: NARRATORS[wait.voice].name });
-  if (wait.kind === "music") return fill(waits.music, { count: count(wait) });
+  if (wait.kind === "music") return fill(waits.music, { count: count(wait, "") });
   if (wait.kind === "speak") {
     const part = count(wait, plural(waits.cue, wait.total, strings.language));
     return wait.chapter === 0

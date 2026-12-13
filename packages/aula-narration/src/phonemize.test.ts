@@ -8,7 +8,7 @@ import { textTokens } from "./node.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
-const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
 
 test("British English phonemes keep the punctuation and the stress marks", async () => {
   expect(await phonemize("A bank lends the deposits of savers to borrowers, plus interest.")).toMatchInlineSnapshot(
@@ -280,7 +280,7 @@ test("the phonemizer cache returns the same string for the same text", async () 
 
 test("two lexicons keep separate cache entries for the same text", async () => {
   const vocab = new Set(KOKORO_VOCAB.keys());
-  const plain = britishPhonemizer(vocab);
+  const plain = britishPhonemizer(vocab, {});
   const withLexicon = britishPhonemizer(vocab, { aula: { phonemes: { aula: "ˈWlə" } } });
   const text = "I like aula.";
   expect(await withLexicon(text)).not.toBe(await plain(text));

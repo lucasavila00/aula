@@ -102,7 +102,7 @@ async function isolationError(frame: Page | Frame): Promise<void> {
 test("on a host with no isolation headers, the page is isolated after one load again, downloads the weight file one time from its host, and plays", async ({
   page,
 }) => {
-  const documents = loads(page);
+  const documents = loads(page, () => true);
   const weights = await weightFetches(page);
   await page.goto(`${ISOLATION_SITE}first-video/`);
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
@@ -180,7 +180,7 @@ test("the load again of the first visit shows no error screen, also when it stop
       });
     };
   });
-  const documents = loads(page);
+  const documents = loads(page, () => true);
   await page.goto(`${ISOLATION_SITE}first-video/`);
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
   await videosTab(page);
@@ -197,7 +197,7 @@ test("with service workers blocked, the page is not isolated: it shows the error
   await serveHosts(context);
   const page = await context.newPage();
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
-  const documents = loads(page);
+  const documents = loads(page, () => true);
   const weights = weightRequests(page);
   await page.goto(`${ISOLATION_SITE}first-video/`);
   await isolationError(page);
@@ -243,7 +243,7 @@ test("after a hard reload, which skips the service worker, the page is not isola
   test.skip(browserName !== "chromium", "only Chromium has a hard reload in Playwright (CDP)");
   await page.goto(`${ISOLATION_SITE}first-video/`);
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
-  const documents = loads(page);
+  const documents = loads(page, () => true);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Page.reload", { ignoreCache: true });
   await page.waitForLoadState("load");

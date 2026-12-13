@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import { showStale } from "./crash.ts";
 import { siteFiles, StaleBundleError } from "./site-bundle.ts";
 import { next, start } from "./workspace.ts";
+import { uiStrings, viewOf } from "@beff/aula-video";
+
 
 // A stale site bundle after a deploy (#1314): a new entry script reads an old bundle from the
 // browser's cache, whose rows have no `views`. The loader rejects it as stale (never the
@@ -30,7 +32,7 @@ test("an old bundle with no views: the loader is stale, and the screen is the re
   await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
 
   // The app's path for it (app.ts): the stale event, its effect, and the screen it shows.
-  const step = next(start(), { type: "stale" });
+  const step = next(start(null, "video"), { type: "stale" }, (view) => viewOf(view).label);
   expect(step).toEqual({ state: { kind: "stale" }, effects: [{ kind: "stale" }] });
 
   let reloads = 0;
@@ -38,7 +40,7 @@ test("an old bundle with no views: the loader is stale, and the screen is the re
     reload: () => {
       reloads += 1;
     },
-  });
+  }, uiStrings("en"));
   expect(document.body.textContent).toContain("This page changed.");
   expect(document.body.textContent).not.toContain("The app stopped because of an error.");
   expect(document.body.textContent).not.toContain("TypeError");

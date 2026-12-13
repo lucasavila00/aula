@@ -141,7 +141,7 @@ export function buildClient(
         // page's one handler (services.ts), which stops the app with the reload screen: this
         // question then gets no answer, as the work has stopped.
         void answer(message.tree, message.question).then((reply) => {
-          post({ kind: "files", id: message.id, answer: reply });
+          post({ kind: "files", id: message.id, answer: reply }, []);
         });
         return;
       case "stage":
@@ -165,49 +165,49 @@ export function buildClient(
         const id = asked++;
         const { promise, resolve } = Promise.withResolvers<Either<ShownDiagnostic[], Video[]>>();
         lists.set(id, resolve);
-        post({ kind: "list", id });
+        post({ kind: "list", id }, []);
         return promise;
       },
       watch: (name, watching) => {
         watch++;
         watcher = watching;
         chapters = [];
-        post({ kind: "watch", watch, name });
+        post({ kind: "watch", watch, name }, []);
       },
       seek: (name, place) => {
-        post({ kind: "seek", name, place });
+        post({ kind: "seek", name, place }, []);
       },
       playing: (playing) => {
-        post({ kind: "playing", playing });
+        post({ kind: "playing", playing }, []);
       },
     },
     refresh: (place) => {
-      post({ kind: "refresh", place });
+      post({ kind: "refresh", place }, []);
     },
     voices: (voices, place) => {
-      post({ kind: "voices", voices, place });
+      post({ kind: "voices", voices, place }, []);
     },
     rate: (rate) => {
-      post({ kind: "rate", rate });
+      post({ kind: "rate", rate }, []);
     },
     speed: (speed) => {
-      post({ kind: "speed", speed });
+      post({ kind: "speed", speed }, []);
     },
     tune: (tuning, place) => {
-      post({ kind: "tune", tuning, place });
+      post({ kind: "tune", tuning, place }, []);
     },
     stills: (name, chapter) => {
       const id = stilling++;
       const { promise, resolve } = Promise.withResolvers<ChapterStills | null | undefined>();
       stilled.set(id, resolve);
-      post({ kind: "stills", id, name, chapter });
+      post({ kind: "stills", id, name, chapter }, []);
       return promise;
     },
     slides: (name, chapter, key) => {
       const id = sliding++;
       const { promise, resolve } = Promise.withResolvers<ChapterSlidesMeta | null | undefined>();
       slided.set(id, resolve);
-      post({ kind: "slides", id, name, chapter, key });
+      post({ kind: "slides", id, name, chapter, key }, []);
       return promise;
     },
     stop: () => {

@@ -47,7 +47,7 @@ function draw(timeline: () => TimelineItem[]) {
       chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
     }),
   );
-  const read = readChapter(project, 1);
+  const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
   return { project, narration, run: renderChapter(project, 1, { narration }), moves };
@@ -80,7 +80,7 @@ function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: 
     s.play(m.GrowFromCenter(m.Circle().shift([2, 0])), runTime == null ? {} : { runTime });
   };
   const drawn = draw(() => [
-    paragraph(),
+    paragraph({}, {}),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
     item(move),
     say`They stay.`,
@@ -129,7 +129,7 @@ function readTimeline(timeline: () => TimelineItem[]) {
       chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
     }),
   );
-  return readChapter(project, 1).diagnostics;
+  return readChapter(project, 1, {}).diagnostics;
 }
 
 test("a move with no timing, or a wrong one, stops at its item", () => {
@@ -151,14 +151,14 @@ test("a move with no timing, or a wrong one, stops at its item", () => {
     [() => show`a square``0s`, "0s"],
     [() => show`a square`` 25%`, " 25%"],
   ] as const) {
-    const wrong = readTimeline(() => [paragraph(), say`A square.`, item()]);
+    const wrong = readTimeline(() => [paragraph({}, {}), say`A square.`, item()]);
     expect(wrong.map((d) => [d.message, d.hint])).toEqual([[`show: \`${text}\` is not a timing`, fix]]);
   }
 });
 
 test("a move longer than its say makes the narration wait, and its clock gives the wait", () => {
   const { run, narration, moves } = draw(() => [
-    paragraph(),
+    paragraph({}, {}),
     say`A slow build.`,
     show`the square builds slowly``6s`((s) => {
       s.play(m.Create(m.Square()));
@@ -181,7 +181,7 @@ test("a move longer than its say makes the narration wait, and its clock gives t
  * its seconds, its Manim length and whether each play is at the floor of 0.5 s. */
 const fade = (item: (move: (s: m.Scene) => void) => TimelineItem) =>
   draw(() => [
-    paragraph(),
+    paragraph({}, {}),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
     item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
     say`It stays.`,
@@ -210,12 +210,12 @@ function first(move: (s: m.Scene) => void): string | null | undefined {
           heading: say`Sync`,
           metaphor: "a clock",
           camera: "off",
-          timeline: () => [paragraph(), say`A square.`, show`a square``25%`(move)],
+          timeline: () => [paragraph({}, {}), say`A square.`, show`a square``25%`(move)],
         }),
       ],
     }),
   );
-  return checkChapter(project, 1).diagnostics[0]?.message;
+  return checkChapter(project, 1, {}).diagnostics[0]?.message;
 }
 
 /** A dot that runs on the real clock: its updater takes dt. */
@@ -246,7 +246,7 @@ test("a move does not read an object on the real clock after its first part", ()
           timeline: () => {
             const dot = runner();
             return [
-              paragraph(),
+              paragraph({}, {}),
               say`A square.`,
               show`a square, and the dot runs``25%`((s) => {
                 s.add(dot);
@@ -262,7 +262,7 @@ test("a move does not read an object on the real clock after its first part", ()
   const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 8;
   const closedFix =
     "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
-  const found = checkChapter(project, 1).diagnostics[0];
+  const found = checkChapter(project, 1, {}).diagnostics[0];
   expect([found?.message, found?.hint, found?.location?.line]).toEqual([
     "getCenter: this object runs on the real clock, so a move cannot read or change it after its first part",
     closedFix,
@@ -293,7 +293,7 @@ test("a move does not read an object on the real clock after its first part", ()
           timeline: () => {
             const dot = runner();
             return [
-              paragraph(),
+              paragraph({}, {}),
               say`A square.`,
               show`the dot fades``25%`((s) => {
                 s.add(dot);
@@ -305,7 +305,7 @@ test("a move does not read an object on the real clock after its first part", ()
       ],
     }),
   );
-  const faded = checkChapter(fadeProject, 1).diagnostics[0];
+  const faded = checkChapter(fadeProject, 1, {}).diagnostics[0];
   expect([faded?.message, faded?.hint]).toEqual([
     "s.play: this changes an object on the real clock in a move",
     closedFix,
@@ -334,7 +334,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
           metaphor: "a clock",
           camera: "off",
           timeline: () => [
-            paragraph(),
+            paragraph({}, {}),
             say`A square.`,
             show`a square``25%`((s) => {
               s.play(m.FadeIn(m.Square()), { runTime: -1 });
@@ -345,7 +345,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
     }),
   );
   const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 7;
-  const found = checkChapter(project, 1).diagnostics[0];
+  const found = checkChapter(project, 1, {}).diagnostics[0];
   expect([found?.message, found?.location?.line]).toEqual(["s.play: runTime must be a number above 0", line]);
 });
 
@@ -358,7 +358,7 @@ test("ambient real-clock stream flows through holds and reads animated ValueTrac
     let opacity: m.ValueTracker;
     let stream: m.Mobject;
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`A stream starts slow and speeds up cleanly while the narrator speaks.`,
       show`stream appears and accelerates``25%`((s) => {
         rate = m.ValueTracker(1);
@@ -415,7 +415,7 @@ test("ambient real-clock stream flows through holds and reads animated ValueTrac
   // After `s.remove(stream)`, the updater stopped running (no extra frames after opacity hits 0).
   const lastOpacity = seenOpacities.at(-1);
   expect(lastOpacity).toBeCloseTo(0, 6);
-  expect(checkChapter(project, 1).diagnostics).toEqual([]);
+  expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
 });
 
 test("ambient real-clock stream fades while another object animates in the same move", () => {
@@ -426,7 +426,7 @@ test("ambient real-clock stream fades while another object animates in the same 
     let opacity: m.ValueTracker;
     let stream: m.Mobject;
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`A stream starts slow and speeds up cleanly while the narrator speaks.`,
       show`stream appears and accelerates``25%`((s) => {
         rate = m.ValueTracker(1);
@@ -471,7 +471,7 @@ test("ambient real-clock stream fades while another object animates in the same 
   expect(rampingDown.length).toBeGreaterThan(10);
   const rampingOpacities = seenOpacities.filter((op) => op > 0.05 && op < 0.95);
   expect(rampingOpacities.length).toBeGreaterThan(10);
-  expect(checkChapter(project, 1).diagnostics).toEqual([]);
+  expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
 });
 
 test("a rope with alwaysRedraw fades in the second part of a move with no diagnostics", () => {
@@ -480,7 +480,7 @@ test("a rope with alwaysRedraw fades in the second part of a move with no diagno
     const b = m.Dot([1, 0]);
     const rope = m.alwaysRedraw(() => m.Line(a.getCenter(), b.getCenter()));
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`Two dots are tied by a rope that follows them as they move apart on the screen.`,
       show`the left dot shifts and the rope fades``50%`((s) => {
         s.add(a, b, rope);
@@ -490,7 +490,7 @@ test("a rope with alwaysRedraw fades in the second part of a move with no diagno
     ];
   });
   expect(run.diagnostics).toEqual([]);
-  expect(checkChapter(project, 1).diagnostics).toEqual([]);
+  expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
 });
 
 test("an object that the make function of alwaysRedraw made is freed after its frame", () => {
@@ -501,7 +501,7 @@ test("an object that the make function of alwaysRedraw made is freed after its f
       return made;
     });
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`A ring is drawn again on each frame, and a copy of an old frame comes back.`,
       show`the ring and an old frame``25%`((s) => {
         s.add(ring);
@@ -517,7 +517,7 @@ test("an object that the make function of alwaysRedraw made is freed after its f
 
 test("a real-clock updater that becomes a group of the same shape moves its dot during a move", () => {
   const { run } = draw(() => [
-    paragraph(),
+    paragraph({}, {}),
     say`A redrawn real clock group moves across the whole move without freezing.`,
     show`fade in a label while holder redraws``25%`((s) => {
       let tick = 0;

@@ -30,7 +30,7 @@ const f = (now: number, ready: number): Facts => facts({ now, ready: () => ready
 const run = (state: State, ...events: Event[]): State => events.reduce(next, state);
 
 /** A video that plays from second 0, started at audio time 0. */
-const playing = (): State => next(IDLE, { type: "choose", play: true, facts: facts() });
+const playing = (): State => next(IDLE, { type: "choose", play: true, facts: facts({}) });
 
 /** Every kind of event, with `known`. */
 const events = (known: Facts): Event[] => [
@@ -66,7 +66,7 @@ const states = (): State[] => {
 describe("the start", () => {
   test("a chosen video plays at once when 2 s are ready, and stays paused at 0:00 without play", () => {
     expect(playing()).toMatchObject({ kind: "playing", at: 0 });
-    expect(next(IDLE, { type: "choose", play: false, facts: facts() })).toMatchObject({ kind: "paused", at: 0 });
+    expect(next(IDLE, { type: "choose", play: false, facts: facts({}) })).toMatchObject({ kind: "paused", at: 0 });
   });
 
   test("it waits until 2 s are ready after the position, or the rest of the video", () => {
@@ -161,7 +161,7 @@ describe("events in an unusual order", () => {
 
   test("a sound that comes after a pause does not start playback", () => {
     const waiting = next(playing(), { type: "seek", to: 9, facts: facts({ ready: (from) => from }) });
-    const paused = next(waiting, { type: "pause", facts: facts() });
+    const paused = next(waiting, { type: "pause", facts: facts({}) });
     expect(paused).toMatchObject({ kind: "paused", at: 9 });
     expect(next(paused, { type: "built", facts: facts({ ready: () => 12 }) })).toBe(paused);
     expect(next(paused, { type: "frame", facts: facts({ ready: () => 12 }) }).kind).toBe("paused");
@@ -233,13 +233,13 @@ describe("events in an unusual order", () => {
 
   test("play after the end starts again at 0:00 and tells the build", () => {
     const ended: State = { kind: "ended", at: 12, asked: { at: 8, chapter: 2 } };
-    expect(next(ended, { type: "play", facts: facts() })).toMatchObject({
+    expect(next(ended, { type: "play", facts: facts({}) })).toMatchObject({
       kind: "playing",
       at: 0,
       asked: { at: 0, chapter: 0 },
     });
     // A pause keeps the end.
-    expect(next(ended, { type: "pause", facts: facts() })).toBe(ended);
+    expect(next(ended, { type: "pause", facts: facts({}) })).toBe(ended);
   });
 });
 
@@ -328,7 +328,7 @@ describe("every state with every event", () => {
   test("the indicator shows only while it waits, a pause never wants playback, and idle stays idle", () => {
     /** Each rule that a transition breaks. */
     const broken: string[] = [];
-    const all = [facts(), facts({ clock: false }), facts({ ready: (from) => from }), facts({ failed: true })];
+    const all = [facts({}), facts({ clock: false }), facts({ ready: (from) => from }), facts({ failed: true })];
     for (const [k, known] of all.entries()) {
       for (const state of states()) {
         for (const event of events(known)) {

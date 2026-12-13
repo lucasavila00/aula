@@ -261,7 +261,7 @@ function step(state: State, event: Event): State {
       // It plays already: the effect starts the clock, and the sound plays on it.
       if (wants(state)) return state;
       if (state.kind === "ended") return settle({ at: 0, asked: { at: 0, chapter: 0 }, sounded: true }, facts);
-      return settle(stopAt(state, state.at), facts);
+      return settle(stopAt(state, state.at, state.asked), facts);
     case "pause":
       // A video that ended stays at its end.
       if (state.kind === "ended" || state.kind === "paused") return state;
@@ -283,32 +283,32 @@ function step(state: State, event: Event): State {
       // The clock stopped: playback freezes at the position, until the clock runs.
       if (!facts.clock)
         return { kind: "held", at: position(state, played), asked: state.asked, sounded: sounded(state) };
-      return state.kind === "playing" ? state : settle(stopAt(state, state.at), facts);
+      return state.kind === "playing" ? state : settle(stopAt(state, state.at, state.asked), facts);
     case "voice":
     case "speed":
       if (!wants(state)) return state;
-      return settle(stopAt(state, position(state, played)), facts);
+      return settle(stopAt(state, position(state, played), state.asked), facts);
     case "built":
       // The sound plays on: the worklet takes the new audio, and it stalls if the ready part ends.
       if (state.kind === "playing") return state;
-      return wants(state) ? settle(stopAt(state, state.at), facts) : state;
+      return wants(state) ? settle(stopAt(state, state.at, state.asked), facts) : state;
     case "stalled":
       // A late cue: the sound stalled at the end of the ready part, and the picture holds. It
       // starts again by the rule of a start. When the ready part already goes on past the stall,
       // the page sent the new limit while the stall was on its way: the processor plays on by
       // itself, and a stop here would make a gap.
       if (state.kind !== "playing" || event.facts.ready(event.at) > event.at) return state;
-      return settle(stopAt(state, event.at), facts);
+      return settle(stopAt(state, event.at, state.asked), facts);
     case "frame":
       break;
   }
   // An animation frame. Playback holds at the position when fewer than `BUFFER` seconds after it
   // are ready, and it waits there for them.
   if (state.kind === "playing") {
-    if (!enough(played, facts)) return settle(stopAt(state, played), facts);
+    if (!enough(played, facts)) return settle(stopAt(state, played, state.asked), facts);
     return follow(state, facts);
   }
-  return follow(wants(state) ? settle(stopAt(state, state.at), facts) : state, facts);
+  return follow(wants(state) ? settle(stopAt(state, state.at, state.asked), facts) : state, facts);
 }
 
 /** What the page shows of the player at one animation frame. */

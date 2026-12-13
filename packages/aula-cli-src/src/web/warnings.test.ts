@@ -92,10 +92,10 @@ describe("aula check timing warnings", () => {
     const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
       clock: stillClock,
       fs: testFs,
-      log: collectingLog(checkOut),
+      log: collectingLog(checkOut, checkOut),
       narrator: oneNarrator(fakeClock()),
     });
-    expect(await check(capabilities, work, resolvedVideo(project), [])).toBe(true);
+    expect(await check(capabilities, work, resolvedVideo(project), [], false)).toBe(true);
     const checkText = checkOut.join("\n");
     // The move runs 1.5 s, a quarter of its say, for 0.3 s in Manim.
     expect(checkText).toMatch(/warning\[test-clock\]: the move runs 1\.5 s, 0\.3 s in Manim/);

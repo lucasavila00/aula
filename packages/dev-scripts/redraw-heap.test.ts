@@ -21,7 +21,7 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
       }
     }
   };
-  const drawn = draw(redrawnWave(2500, at), 10, () => performance.now());
+  const drawn = draw(redrawnWave(2500, at), 10, () => performance.now(), () => undefined);
   expect(drawn.error).toBeUndefined();
   const [early, late] = [heap.get(1) ?? 0, heap.get(4) ?? 0];
   expect(early).toBeGreaterThan(0);

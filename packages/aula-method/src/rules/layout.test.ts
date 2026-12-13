@@ -52,7 +52,7 @@ const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>
 const label = (text: string, fontSize: number): m.Mobject => m.Text(text, { fontSize });
 
 test("a clean frame has no finding", () => {
-  expect(shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label")])).toEqual([]);
+  expect(shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label", 21)])).toEqual([]);
 });
 
 test("a tiny text and a text out of the safe area", () => {
@@ -143,25 +143,25 @@ test("a text whose box leaves is checked again", () => {
       const white = m.Rectangle({ width: 4, height: 2 }).setFill(m.WHITE, { opacity: 1 });
       s.play(m.FadeIn(white), m.FadeIn(m.Text("dark", { fontSize: 21, color: m.BLACK })));
       s.play(m.FadeOut(white));
-    }),
+    }, {}),
   ).toEqual(['warning layout-contrast: low contrast: "dark" has 1.0:1 on its background']);
 });
 
 test("a text that leaves in the move that shows it", () => {
   expect(
     findings((s) => {
-      const note = label("cash");
+      const note = label("cash", 21);
       s.play(m.FadeIn(note));
       s.play(m.FadeOut(note));
-    }),
+    }, {}),
   ).toEqual(['warning layout-brief: brief: "cash" leaves in the move that shows it']);
   // The text is quoted as written, with its spaces (#1400).
   expect(
     findings((s) => {
-      const note = label("cash note");
+      const note = label("cash note", 21);
       s.play(m.FadeIn(note));
       s.play(m.FadeOut(note));
-    }),
+    }, {}),
   ).toEqual(['warning layout-brief: brief: "cash note" leaves in the move that shows it']);
 });
 
@@ -181,7 +181,7 @@ test("a finding quotes a text as written, with its spaces (#1400)", () => {
 test("two animations of one play that change one object; two members of one group are not one object", () => {
   expect(
     findings((s) => {
-      const text = label("label");
+      const text = label("label", 21);
       const group = m.VGroup(m.Rectangle({ width: 2, height: 1 }), text);
       s.add(group);
       s.play(group.animate.scale(0.5), text.animate.setColor(m.WHITE));
@@ -206,8 +206,8 @@ function atEdge(past: number, y: number): m.Mobject {
 
 test("content out of the safe area is a finding in every camera mode, and the mode does not change the findings (#775)", () => {
   for (const camera of ["push-in", "drift", "breathe", "off"] as const) {
-    expect(shown(() => [atEdge(0.02)], { camera })).toEqual(['warning layout-frame: out of the safe area: "edge"']);
-    expect(shown(() => [atEdge(-0.02)], { camera })).toEqual([]);
+    expect(shown(() => [atEdge(0.02, 0)], { camera })).toEqual(['warning layout-frame: out of the safe area: "edge"']);
+    expect(shown(() => [atEdge(-0.02, 0)], { camera })).toEqual([]);
     // A box past the edge, in the frame; a box out of the frame is not seen.
     expect(shown(() => [m.Square({ sideLength: 1 }).moveTo([safeRight - 0.4, 0])], { camera })).toEqual([
       "warning layout-frame: out of the safe area: a Square",

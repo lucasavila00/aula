@@ -21,7 +21,7 @@ const chapter = AulaChapter({
   metaphor: "a pipe",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph(undefined, {}),
     say`The ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} pipe, Felix and ${pronounce("GB", { say: "Gee Bee" })}.`,
     say`Old ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} again, with Lottie and Felix's pipe.`,
     show`a hold``25%`,
@@ -105,7 +105,7 @@ test("a voice of each provider speaks its own reading", () => {
     "pipe,",
     "[Felix](/fˈilɪks/)",
     "and",
-    `[GB](/${phonemize("Gee Bee")}/).`,
+    `[GB](/${phonemize("Gee Bee", {})}/).`,
     "Old",
   ]);
   expect(cue.plain.slice(0, 7)).toEqual(["The", "lead", "pipe,", "fee-lix", "and", "Gee Bee.", "Old"]);

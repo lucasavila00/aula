@@ -175,16 +175,16 @@ describe("the files that aula refuses", () => {
   });
 
   test("an SVG file whose picture depends on the viewer", () => {
-    expect(probe(svg("<script>alert(1)</script>"))).toContain("<script>");
-    expect(probe(svg('<foreignObject width="1" height="1"/>'))).toContain("<foreignObject>");
-    expect(probe(svg('<rect width="1" height="1"><animate attributeName="x" to="2"/></rect>'))).toContain("animation");
-    expect(probe(svg("<style>@keyframes a{}</style>"))).toContain("@keyframes");
-    expect(probe(svg('<image href="data:image/png;base64,AAAA"/>'))).toContain("<image>");
-    expect(probe(svg('<text x="1" y="1">hi</text>'))).toContain("text");
-    expect(probe(svg('<use href="other.svg#a"/>'))).toContain("refers to another file");
-    expect(probe(svg('<rect fill="url(http://a/b)" width="1" height="1"/>'))).toContain("refers to another file");
+    expect(probe(svg("<script>alert(1)</script>", 'width="10" height="10"'))).toContain("<script>");
+    expect(probe(svg('<foreignObject width="1" height="1"/>', 'width="10" height="10"'))).toContain("<foreignObject>");
+    expect(probe(svg('<rect width="1" height="1"><animate attributeName="x" to="2"/></rect>', 'width="10" height="10"'))).toContain("animation");
+    expect(probe(svg("<style>@keyframes a{}</style>", 'width="10" height="10"'))).toContain("@keyframes");
+    expect(probe(svg('<image href="data:image/png;base64,AAAA"/>', 'width="10" height="10"'))).toContain("<image>");
+    expect(probe(svg('<text x="1" y="1">hi</text>', 'width="10" height="10"'))).toContain("text");
+    expect(probe(svg('<use href="other.svg#a"/>', 'width="10" height="10"'))).toContain("refers to another file");
+    expect(probe(svg('<rect fill="url(http://a/b)" width="1" height="1"/>', 'width="10" height="10"'))).toContain("refers to another file");
     expect(
-      probe(svg('<defs><linearGradient id="g"/></defs><rect fill="url(#g)" width="1" height="1"/>')),
+      probe(svg('<defs><linearGradient id="g"/></defs><rect fill="url(#g)" width="1" height="1"/>', 'width="10" height="10"')),
     ).toMatchObject({
       width: 10,
     });
@@ -232,7 +232,7 @@ const host: Host = {
  * `severity line: message`. */
 function check(given: string): string[] {
   const timeline = (): TimelineItem[] => [
-    paragraph(),
+    paragraph({}, {}),
     say`A picture shows.`,
     show`the picture fades in``25%`((s) => {
       s.play(m.FadeIn(m.Image(fileAsset(given))));
@@ -262,7 +262,7 @@ function sized(scale: number): string[] {
     }),
   };
   const timeline = (): TimelineItem[] => [
-    paragraph(),
+    paragraph({}, {}),
     say`A picture grows.`,
     show`the picture grows``25%`((s) => {
       const logo = m.Image(fileAsset("pictures/logo.svg"));

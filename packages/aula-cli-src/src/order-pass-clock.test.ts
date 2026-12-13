@@ -48,7 +48,7 @@ function capabilities(
       },
     },
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => {
@@ -75,7 +75,7 @@ test("check: the first cue reaches the narrator before the order pass ends", asy
       capabilities(events, out, (words) => Promise.resolve(timing(words))),
       ROOT,
       resolvedVideo(notes),
-      [],
+      [], false,
     ),
   ).toBe(true);
   const first = events.indexOf("cue");
@@ -100,7 +100,7 @@ for (const [command, run] of [
     for (const [name, answer] of Object.entries(answers)) {
       const events: string[] = [];
       const out: string[] = [];
-      expect(await run(capabilities(events, out, answer), ROOT, resolvedVideo(errors), ["updater-throws"])).toBe(false);
+      expect(await run(capabilities(events, out, answer), ROOT, resolvedVideo(errors), ["updater-throws"], undefined)).toBe(false);
       // The narrator got cues before the order pass found the error.
       expect(events).toContain("cue");
       outputs.set(name, out.join("\n"));

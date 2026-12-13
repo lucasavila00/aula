@@ -53,14 +53,14 @@ describe("aula web reloads", () => {
     const { files, reloads, folders, touch, pass, timers } = setup();
     files.follow(["/w/videos"]);
     expect(folders).toEqual(["/w/videos"]);
-    touch();
-    touch();
-    touch();
+    touch("/w/videos/a.ts");
+    touch("/w/videos/a.ts");
+    touch("/w/videos/a.ts");
     expect(reloads()).toBe(0);
     expect(timers().map((timer) => timer.seconds)).toEqual([QUIET, QUIET, QUIET]);
     pass();
     expect(reloads()).toBe(1);
-    touch();
+    touch("/w/videos/a.ts");
     pass();
     expect(reloads()).toBe(2);
   });

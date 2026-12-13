@@ -81,7 +81,7 @@ export function phononFiles(download: PhononDownload): (file: PinnedFile) => Pro
       (received) => {
         download.progress(file, received);
       },
-      () => download.now(),
+      () => download.now(), 100,
     );
     const checked = await keepAsset(store, url, bytes, file.sha256);
     if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);

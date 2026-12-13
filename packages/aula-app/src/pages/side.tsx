@@ -265,7 +265,7 @@ function ViewSwitch(props: { video: Video }) {
         </Link>
       ))}
       {video.views.includes("article") ? (
-        <a className={`markdown ${SEGMENT} flex-none px-aula-3`} href={`${root}${markdownHref(video.id)}`}>
+        <a className={`markdown ${SEGMENT} flex-none px-aula-3`} href={`${root}${markdownHref(video.id, null)}`}>
           MD
         </a>
       ) : null}

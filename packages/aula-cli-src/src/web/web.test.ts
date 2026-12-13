@@ -256,7 +256,7 @@ describe("aula web", () => {
         },
       },
       fs: testFs,
-      log: lineLog(lines),
+      log: lineLog(lines, lines),
       watch: (_folder, listener) => {
         changed = listener;
         return { close: () => undefined };
@@ -365,7 +365,7 @@ describe("aula web examples", () => {
   beforeAll(async () => {
     const base = Capabilities.create<FsCapability | LogCapability>({
       fs: testFs,
-      log: lineLog(lines),
+      log: lineLog(lines, lines),
     });
     const capabilities = Capabilities.extend(
       base,

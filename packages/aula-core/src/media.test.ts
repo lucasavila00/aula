@@ -6,7 +6,7 @@ import { MAX_CLIP_BYTES, type MediaInfo, probeMedia } from "./media.ts";
 const CLIPS = new URL("../../../examples/embed-clip/", import.meta.url);
 const file = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, CLIPS)));
 const source = (bytes: Uint8Array, size: number) => ({ size, read: () => bytes });
-const probe = (bytes: Uint8Array): MediaInfo | string => probeMedia(source(bytes));
+const probe = (bytes: Uint8Array): MediaInfo | string => probeMedia(source(bytes, bytes.length));
 
 /** A WAV header: PCM, mono, 8000 Hz, `samples` samples of 16 bits. */
 function wav(samples: number, format: number): Uint8Array {
@@ -60,12 +60,12 @@ describe("probeMedia", () => {
   });
 
   test("the length of a WAV is its samples over its rate", () => {
-    expect(probe(wav(16000))).toEqual({ kind: "sound", format: "wav", seconds: 2 });
+    expect(probe(wav(16000, 1))).toEqual({ kind: "sound", format: "wav", seconds: 2 });
   });
 
   test("a WAV that is not PCM, a WAV with no samples and a truncated file are problems", () => {
     expect(probe(wav(100, 3))).toMatch(/^has a WAV|PCM/);
-    expect(probe(wav(0))).toBe("has no length in its header");
+    expect(probe(wav(0, 1))).toBe("has no length in its header");
     expect(typeof probe(file("clips/demo.mp4").slice(0, 40))).toBe("string");
     expect(typeof probe(file("clips/demo.webm").slice(0, 30))).toBe("string");
   });

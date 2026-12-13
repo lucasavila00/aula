@@ -18,7 +18,7 @@ import { expect, test } from "vitest";
 import { m, recommendedVoice, renderChapter, resolveVideos } from "../aula-core/src/index.ts";
 import { sceneInfo } from "../aula-core/src/sampler.ts";
 import { estimateNarration, narrationScript } from "../aula-core/src/text.ts";
-import { bundleWorkspace } from "../aula-bundle/src/index.ts";
+import { bundleWorkspace, INDEX } from "../aula-bundle/src/index.ts";
 import { plainFrames } from "../aula-app/src/crash.ts";
 import { texts } from "../aula-video/src/chapters.ts";
 import { loadBuiltVideos, workspaceHost } from "../aula-video/src/workspace.ts";
@@ -41,7 +41,7 @@ test(
   { timeout: 120_000 },
   async () => {
     // The host of Node.
-    const series = await loadIndex(capabilities, ROOT, path.join(ROOT, EXAMPLES));
+    const series = await loadIndex(capabilities, ROOT, path.join(ROOT, EXAMPLES), []);
     const project = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
       (video) => video.id === VIDEO,
     );
@@ -74,8 +74,8 @@ test(
 
     // `aula web`: the bundle of the series folder, made on the disk.
     const tree = nodeTree(capabilities, path.join(ROOT, EXAMPLES));
-    await using bundler = createNodeBundler();
-    const bundled = await bundleWorkspace(bundler, tree, EXAMPLES);
+    await using bundler = createNodeBundler(() => import("esbuild-wasm"));
+    const bundled = await bundleWorkspace(bundler, tree, EXAMPLES, INDEX);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
 
     // The web app loads the bundle, and reads the files that the server reads (`/media/…`).

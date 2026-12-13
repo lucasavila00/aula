@@ -15,7 +15,7 @@ const sound = (length: number, from: number, to: number, level: number): Float32
 describe("pace", () => {
   test("each sentence keeps its margins, and the sentences go one after the other with the pause", () => {
     const paced = pacedSpeech(
-      [sound(600, 100, 500), sound(800, 200, 600)],
+      [sound(600, 100, 500, 1), sound(800, 200, 600, 1)],
       RATE,
       1,
       ["It runs.", "Then stops."],
@@ -41,7 +41,7 @@ describe("pace", () => {
 
   test("a word time outside the sound of its sentence moves to its edge", () => {
     const paced = pacedSpeech(
-      [sound(600, 100, 500)],
+      [sound(600, 100, 500, 1)],
       RATE,
       1,
       ["Go now."],
@@ -49,7 +49,7 @@ describe("pace", () => {
     );
     expect(paced.words).toEqual([word("Go", 0.15, 0.25), word("now.", 0.35, 0.55)]);
     // With no word times, the voice times the words another way.
-    expect(pacedSpeech([sound(600, 100, 500)], RATE, 1, ["Go now."]).words).toBeNull();
+    expect(pacedSpeech([sound(600, 100, 500, 1)], RATE, 1, ["Go now."]).words).toBeNull();
   });
 
   test("the quiet sound around the span is kept, and only the outer 10 ms of each margin fade", () => {
@@ -74,7 +74,7 @@ describe("pace", () => {
 
   test("silence fills a margin where the audio is shorter, and a short pause is the two margins", () => {
     // Sound from sample 50 to 100 of 120: 50 samples of audio before it and 20 after it.
-    const paced = pacedSpeech([sound(120, 50, 100), sound(120, 50, 100)], RATE, 0.1, ["a", "b"]);
+    const paced = pacedSpeech([sound(120, 50, 100, 1), sound(120, 50, 100, 1)], RATE, 0.1, ["a", "b"]);
     const one = 150 + 50 + 200;
     expect(paced.starts).toEqual([150, one + 150]);
     expect(paced.samples.length).toBe(2 * one);
@@ -86,7 +86,7 @@ describe("pace", () => {
   });
 
   test("a sentence with no sound, and sentence starts that do not fit the cue, are errors", () => {
-    expect(() => pacedSpeech([sound(100, 10, 30), new Float32Array(100)], RATE, 1, ["Go.", "Now."])).toThrow(
+    expect(() => pacedSpeech([sound(100, 10, 30, 1), new Float32Array(100)], RATE, 1, ["Go.", "Now."])).toThrow(
       'the voice gave no sound for the sentence "Now."',
     );
     for (const sentences of [[1], [0, 0], [0, 2], []]) {

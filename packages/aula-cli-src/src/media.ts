@@ -73,7 +73,7 @@ export function ffmpegFed(
 
 /** The length of a media file in seconds, as ffmpeg reports it. */
 async function duration(capabilities: Capabilities<SpawnCapability>, file: string): Promise<number> {
-  const { stderr } = await run(capabilities, "ffmpeg", ["-i", file]);
+  const { stderr } = await run(capabilities, "ffmpeg", ["-i", file], {});
   const stamp = stderr.split("Duration: ")[1]?.split(",")[0];
   if (stamp == null) throw new Error(`${file}: ffmpeg reports no duration`);
   const [h, m, s, ...rest] = stamp.split(":").map((p) => Number(p.trim()));
@@ -85,7 +85,7 @@ async function duration(capabilities: Capabilities<SpawnCapability>, file: strin
 
 /** True when ffmpeg finds an audio stream in `file`. */
 export async function hasAudio(capabilities: Capabilities<SpawnCapability>, file: string): Promise<boolean> {
-  const { stderr } = await run(capabilities, "ffmpeg", ["-i", file]);
+  const { stderr } = await run(capabilities, "ffmpeg", ["-i", file], {});
   return /Stream #\S+: Audio:/.test(stderr);
 }
 

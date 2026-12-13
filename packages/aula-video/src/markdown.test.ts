@@ -39,15 +39,15 @@ test("the text of a paragraph: the written words of its say rows; the notes for 
   expect(text).not.toContain("example.org");
   expect(text).not.toContain("rates.md");
   // The spoken words are not the written ones: two rows join with one space.
-  expect(paragraphText(paragraph(["A dot", "appears."]))).toBe("A dot appears.");
+  expect(paragraphText(paragraph(["A dot", "appears."], {}))).toBe("A dot appears.");
 });
 
 test("the Markdown: the title as #, a numbered ## per chapter, one paragraph per paragraph, in order", () => {
   expect(
     videoMarkdown("Start Here", [
-      chapter("A dot appears", [paragraph(["A dot", "appears."]), paragraph(["Then it moves."])]),
+      chapter("A dot appears", [paragraph(["A dot", "appears."], {}), paragraph(["Then it moves."], {})]),
       chapter("Empty", []),
-    ]),
+    ], null),
   ).toBe("# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n\nThen it moves.\n\n## 2. Empty\n");
 });
 
@@ -57,7 +57,7 @@ test("the notice of a video is in the YAML front matter of its Markdown, not a b
   expect(
     videoMarkdown(
       "A video with a notice",
-      [chapter("A dot appears", [paragraph(["A dot appears."])])],
+      [chapter("A dot appears", [paragraph(["A dot appears."], {})])],
       "Confidential — do not share",
     ),
   ).toBe(
@@ -67,10 +67,10 @@ test("the notice of a video is in the YAML front matter of its Markdown, not a b
   // value is a double-quoted string with `\` and `"` escaped (#1346).
   const title = 'A "quoted": title #1 \\ draft';
   const notice = 'Internal: do "not" share #1 \\copy';
-  const markdown = videoMarkdown(title, [chapter("A dot appears", [paragraph(["A dot appears."])])], notice);
+  const markdown = videoMarkdown(title, [chapter("A dot appears", [paragraph(["A dot appears."], {})])], notice);
   expect(parse(markdown.slice(4, markdown.indexOf("\n---\n")))).toEqual({ title, notice });
   // No notice: no front matter, the file starts with the `#` title, as before (#1346).
-  expect(videoMarkdown(title, [chapter("A dot appears", [paragraph(["A dot appears."])])])).toBe(
+  expect(videoMarkdown(title, [chapter("A dot appears", [paragraph(["A dot appears."], {})])], null)).toBe(
     '# A "quoted": title \\#1 \\\\ draft\n\n## 1. A dot appears\n\nA dot appears.\n',
   );
 });
@@ -106,7 +106,7 @@ test("the Markdown marks of the words are escaped", () => {
   // A list or ordered-list start of a line would not read as words.
   expect(escapeMarkdown("- one")).toBe("\\- one");
   expect(escapeMarkdown("1. one")).toBe("1\\. one");
-  expect(videoMarkdown("T *x*", [chapter("H [y]", [paragraph(["a_b."])])])).toBe(
+  expect(videoMarkdown("T *x*", [chapter("H [y]", [paragraph(["a_b."], {})])], null)).toBe(
     "# T \\*x\\*\n\n## 1. H \\[y\\]\n\na\\_b.\n",
   );
 });

@@ -73,7 +73,7 @@ const memory = (): number => {
   return usage.heapTotal + usage.external;
 };
 
-const serve = serveTasks(capabilities, post, memory);
+const serve = serveTasks(capabilities, post, memory, importModule);
 
 // One task at a time, in the order they came.
 let chain = Promise.resolve(true);

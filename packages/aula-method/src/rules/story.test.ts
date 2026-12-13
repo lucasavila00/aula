@@ -48,7 +48,7 @@ test("a chapter with one say per show has no sparse-picture warning", () => {
       show`a square``25%`(() => {}),
       say`Then a circle joins it.`,
       show`a circle``25%`(() => {}),
-    ]),
+    ], "a sheet"),
   ).toEqual([]);
 });
 
@@ -61,7 +61,7 @@ test("more than two spoken lines per picture is sparse-pictures", () => {
       say`Two keeps the same picture.`,
       say`Three still has no change.`,
       say`Four is still the first picture.`,
-    ]),
+    ], "a sheet"),
   ).toEqual(expect.arrayContaining(["sparse-pictures", "held-picture-says"]));
 });
 
@@ -74,7 +74,7 @@ test("one bare say between shows is allowed", () => {
       say`It stays while we name it.`,
       say`Then a circle joins the square on the right.`,
       show`a circle``25%`(() => {}),
-    ]),
+    ], "a sheet"),
   ).toEqual([]);
 });
 

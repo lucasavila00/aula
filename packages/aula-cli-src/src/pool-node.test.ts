@@ -44,7 +44,7 @@ describe("tasks on worker processes", () => {
   test("4 tasks on a pool of 4 run at the same time", { timeout: 60_000 }, async () => {
     await using folderFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-pool-barrier-"));
     const folder = folderFolder.path;
-    const pool = testPool(4);
+    const pool = testPool(4, () => undefined);
     // Warm starts the four workers before the tasks.
     pool.warm(4);
     const met = await Promise.all(["a", "b", "c", "d"].map((name) => pool.run(MEET, { folder, name, count: 4 })));
@@ -52,14 +52,14 @@ describe("tasks on worker processes", () => {
   });
 
   test("a module loads once for each worker, not once for each task", { timeout: 60_000 }, async () => {
-    const pool = testPool(2);
+    const pool = testPool(2, () => undefined);
     const places = await Promise.all(Array.from({ length: 12 }, () => pool.run(WHERE, undefined)));
     expect(places.every((p) => p.loads === 1)).toBe(true);
     expect(new Set(places.map((p) => p.pid)).size).toBeLessThanOrEqual(2);
   });
 
   test("tasks of two kinds (two modules) share one pool", { timeout: 60_000 }, async () => {
-    const pool = testPool(1);
+    const pool = testPool(1, () => undefined);
     const [where, signal] = await Promise.all([pool.run(WHERE, undefined), pool.run(SIGNAL, 8)]);
     expect(where.loads).toBe(1);
     expect(signal.samples).toHaveLength(8);
@@ -69,7 +69,7 @@ describe("tasks on worker processes", () => {
     const sizes = [100, 24_000, 48_001, 3];
     const [one, four] = await Promise.all(
       [1, 4].map((size) => {
-        const pool = testPool(size);
+        const pool = testPool(size, () => undefined);
         return Promise.all(sizes.map((n) => pool.run(SIGNAL, n)));
       }),
     );
@@ -82,7 +82,7 @@ describe("tasks on worker processes", () => {
     "an error in a task rejects with its message and stack; the pool runs the next task",
     { timeout: 60_000 },
     async () => {
-      const pool = testPool(1);
+      const pool = testPool(1, () => undefined);
       await expect(pool.run(FAIL, "the cue has no sound")).rejects.toMatchObject({
         message: "the cue has no sound",
         stack: expect.stringContaining("kinds.ts"),
@@ -92,16 +92,16 @@ describe("tasks on worker processes", () => {
   );
 
   test("a worker thread runs at nice 10, below the other programs (#1221)", { timeout: 60_000 }, async () => {
-    expect(await testPool(1).run(PRIORITY, undefined)).toBe(LOW_PRIORITY);
+    expect(await testPool(1).run(PRIORITY, undefined, undefined)).toBe(LOW_PRIORITY);
   });
 
   test("a task that puts a task on the pool gets task-in-task", { timeout: 60_000 }, async () => {
-    expect(await testPool(1).run(NESTED, undefined)).toBe("task-in-task");
+    expect(await testPool(1).run(NESTED, undefined, undefined)).toBe("task-in-task");
   });
 
   test("after close, no worker thread is alive", { timeout: 60_000 }, async () => {
-    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options));
-    const pool = nodePool(capabilities, 3);
+    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options), Number.POSITIVE_INFINITY, () => ({ [Symbol.dispose]: () => undefined }));
+    const pool = nodePool(capabilities, 3, POOL_WORKER, undefined);
     pool.warm(3);
     await Promise.all([1, 2, 3].map((n) => pool.run(SIGNAL, n)));
     expect(ended()).toHaveLength(3);
@@ -190,12 +190,12 @@ function fakeWorkers(scripts: readonly string[]): ReturnType<typeof threadsOf> {
     const script = scripts[Math.min(started, scripts.length - 1)] ?? "";
     started += 1;
     return new Worker(script, { ...options, eval: true });
-  });
+  }, Number.POSITIVE_INFINITY, () => ({ [Symbol.dispose]: () => undefined }));
 }
 
 describe("the pool with fake worker threads", () => {
   test("a worker whose module is not there: the task fails fast", { timeout: 5_000 }, async () => {
-    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options));
+    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options), Number.POSITIVE_INFINITY, () => ({ [Symbol.dispose]: () => undefined }));
     const pool = nodePool(capabilities, 2, new URL("no-such-worker.ts", import.meta.url));
     await expect(pool.run(ANY, 1)).rejects.toThrow("the worker did not start (exit 1)");
     await expect(pool.run(ANY, 1)).rejects.toThrow(PoolFailure);
@@ -208,7 +208,7 @@ describe("the pool with fake worker threads", () => {
     { timeout: 10_000 },
     async () => {
       const { capabilities, ended } = fakeWorkers([NO_START]);
-      const pool = nodePool(capabilities, 3);
+      const pool = nodePool(capabilities, 3, POOL_WORKER, undefined);
       const runs = [pool.run(ANY, 1), pool.run(ANY, 2), pool.run(ANY, 3), pool.run(ANY, 4)];
       for (const run of runs) {
         await expect(run).rejects.toThrow("the worker did not start (exit 1)\ncannot load the engine: no memory");
@@ -227,7 +227,7 @@ describe("the pool with fake worker threads", () => {
       0.9 * 1024 ** 3,
       soon,
     );
-    const pool = nodePool(capabilities, 4);
+    const pool = nodePool(capabilities, 4, POOL_WORKER, undefined);
     const memory = "0.9 GB free, a worker needs 0.5 GB and the system keeps 1 GB";
     await expect(pool.run(ANY, 1)).rejects.toThrow(
       new PoolFailure(
@@ -241,7 +241,7 @@ describe("the pool with fake worker threads", () => {
 
   test("close during a task: the task fails, and no thread is left or started", { timeout: 10_000 }, async () => {
     const { capabilities, ended, heard } = fakeWorkers([HANG]);
-    const pool = nodePool(capabilities, 1);
+    const pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
     const run = pool.run(ANY, 1);
     await heard("got task");
     const closing = pool.close();
@@ -256,7 +256,7 @@ describe("the pool with fake worker threads", () => {
     { timeout: 10_000 },
     async () => {
       const { capabilities, ended } = fakeWorkers([CRASH, NO_START]);
-      const pool = nodePool(capabilities, 1);
+      const pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
       await expect(pool.run(ANY, 1)).rejects.toThrow("the worker stopped (exit 3)");
       await expect(pool.run(ANY, 1)).rejects.toThrow("the worker did not start (exit 1)");
       await pool.close();
@@ -269,7 +269,7 @@ describe("the pool with fake worker threads", () => {
     { timeout: 10_000 },
     async () => {
       const { capabilities, ended } = fakeWorkers([BIG]);
-      const pool = nodePool(capabilities, 1);
+      const pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
       await expect(pool.run(ANY, 1)).resolves.toBe("ok");
       await expect(pool.run(ANY, 1)).resolves.toBe("ok");
       await pool.close();
@@ -280,7 +280,7 @@ describe("the pool with fake worker threads", () => {
   test("the first worker writes one line to err: the size for the cores given (#1366)", async () => {
     const { capabilities, lines } = threadsOf(
       (_entry, options) => new Worker(BIG, { ...options, eval: true }),
-      2 * 1024 ** 3,
+      2 * 1024 ** 3, () => ({ [Symbol.dispose]: () => undefined }),
     );
     const cores = 8;
     const size = poolSize(cores, 2 * 1024 ** 3, WORKER_MEMORY);

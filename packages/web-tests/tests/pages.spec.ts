@@ -941,7 +941,7 @@ const oldPage = (): string => builtPage().replace(`./assets/${buildId()}/index.j
  * inline script's fetch of the page (`checks`). */
 async function countingPage(browser: Browser): Promise<{ other: Page; documents: Request[]; checks: string[] }> {
   const other = await newHostedPage(browser);
-  await fakeNarrator(other, idleNarrators);
+  await fakeNarrator(other, idleNarrators, 0);
   const documents: Request[] = [];
   const checks: string[] = [];
   other.on("request", (request) => {

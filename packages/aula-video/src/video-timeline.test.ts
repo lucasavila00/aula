@@ -149,8 +149,8 @@ const warning = (message: string, line: number): Diagnostic => ({
 test("the chapter view has its items with their lines, seconds and notes, and the count line", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
-  const chapter = chapterOf(text, narration);
-  const lines = formatTimeline(model([chapter])).split("\n");
+  const chapter = chapterOf(text, narration, "01-a");
+  const lines = formatTimeline(model([chapter], [])).split("\n");
   const at = lines.indexOf("## 01-a");
   expect(lines.slice(at, at + 7)).toEqual([
     "## 01-a",
@@ -172,7 +172,7 @@ test("the chapter view has its items with their lines, seconds and notes, and th
 });
 
 test("a finding goes to the last item of its file at or before its line", () => {
-  const items = timeline(undefined, sampleText());
+  const items = timeline(undefined, sampleText(), []);
   expect(itemAt(items, { file: "chapter.ts", line: 13, col: 1 })).toBe(2);
   expect(itemAt(items, { file: "chapter.ts", line: 21, col: 1 })).toBe(4);
   expect(itemAt(items, { file: "chapter.ts", line: 9, col: 1 })).toBeUndefined();
@@ -181,7 +181,7 @@ test("a finding goes to the last item of its file at or before its line", () => 
 });
 
 test("a finding is under its item with no source block, and with its place only when its line is not the item's", () => {
-  const chapter = chapterOf(sampleText(), undefined);
+  const chapter = chapterOf(sampleText(), undefined, "01-a");
   const show = chapter.items[2];
   if (show == null) throw new Error("no show item");
   show.findings.push(warning("on the show line", 12), warning("inside the move function", 14));
@@ -189,7 +189,7 @@ test("a finding is under its item with no source block, and with its place only 
     error("AulaChapter: no metaphor", { code: "test", location: { file: "chapter.ts", line: 1, col: 1 } }),
   );
   const video = {
-    ...model([chapter]),
+    ...model([chapter], []),
     findings: [error("the fonts are missing", { code: "test" })],
     errors: 2,
     warnings: 2,
@@ -223,14 +223,14 @@ test("a finding is under its item with no source block, and with its place only 
 });
 
 test("warningsAsErrors turns each warning of the model into an error, counts included, notes unchanged (#1409)", () => {
-  const chapter = chapterOf(sampleText(), undefined);
+  const chapter = chapterOf(sampleText(), undefined, "01-a");
   const show = chapter.items[2];
   if (show == null) throw new Error("no show item");
   show.findings.push(warning("on the show line", 12));
   chapter.findings.push(warning("on the chapter", 1));
   chapter.notes.push({ word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 1, place: null });
   const video: VideoTimeline = {
-    ...model([chapter]),
+    ...model([chapter], []),
     findings: [warning("on the video", 1), error("already an error", { code: "test" })],
     notes: [{ word: "aula", kind: "unknown", reading: "ˈɔːlə", uses: 1, place: null }],
     errors: 1,
@@ -255,7 +255,7 @@ test("warningsAsErrors turns each warning of the model into an error, counts inc
 test("a part of a chapter (<chapter>:<line>) has no pace", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
-  const chapter = { ...chapterOf(text, narration), line: 21 };
+  const chapter = { ...chapterOf(text, narration, "01-a"), line: 21 };
   expect(formatTimeline(model([chapter], [null]))).not.toContain("Pace");
 });
 
@@ -323,7 +323,7 @@ test("an embed item has its clip and the name of its still", () => {
     ],
   };
   const narration = narrate("Clip", text);
-  const chapter = chapterOf(text, narration);
+  const chapter = chapterOf(text, narration, "01-a");
   expect(chapter.items.map((r) => [r.kind, r.text])).toEqual([
     ["paragraph", ""],
     ["say", "A clip plays."],
@@ -333,7 +333,7 @@ test("an embed item has its clip and the name of its still", () => {
   ]);
   expect(chapter.items[2]?.clip).toEqual({ path: "clips/demo.mp4", length: "2.0 s" });
   expect(chapter.items[2]?.still).toBe("E0007");
-  expect(formatTimeline(model([chapter]))).toMatch(
+  expect(formatTimeline(model([chapter], []))).toMatch(
     /^ +7 +\d+\.\ds   embed the demo plays \(clips\/demo\.mp4, 2\.0 s\)$/m,
   );
 });
@@ -398,7 +398,7 @@ test("timeline prints the pace of each chapter and of the video, and --json give
     video: { words: 30, wordsAMinute: 75, longestStill: chapterPace("a.ts", 12).longestStill },
   });
   // A chapter that the narrator did not count has no pace.
-  expect(formatTimeline(model([chapterOf(text, narration)]))).toContain(
+  expect(formatTimeline(model([chapterOf(text, narration, "01-a")], []))).toContain(
     "Pace: none (the narrator did not count the words)",
   );
 });

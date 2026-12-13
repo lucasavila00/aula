@@ -55,7 +55,7 @@ function heldHost(status: (url: string) => number) {
 const store = { caches: undefined, subtle: webcrypto.subtle };
 
 test("the build asks for all the stems of a bed at the same time, and gives them in the order of the bed", async () => {
-  const host = heldHost();
+  const host = heldHost((_url: string) => 200);
   const counts: number[] = [];
   const loading = hostedStems(store, HOST, host.fetcher).stems(
     STEMS.map((s) => s.file),

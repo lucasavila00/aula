@@ -30,14 +30,14 @@ const at = (
 
 /** The points of `linear` where the memory and the scene grow as `fn(n)` and `ft(t)`. */
 function grid(fn: (n: number) => number, ft: (t: number) => number, seconds: number): Point[] {
-  return pointsOf(linear).map((p) => at(p.n, p.t, fn(p.n) * ft(p.t) * MIB, (fn(p.n) * ft(p.t) * MIB) / 16, seconds));
+  return pointsOf(linear).map((p) => at(p.n, p.t, fn(p.n) * ft(p.t) * MIB, (fn(p.n) * ft(p.t) * MIB) / 16, seconds, { kind: "ok" }));
 }
 
 test("a growth in a straight line with the size passes", () => {
   const v = verdict(
     grid(
       (n) => n / 4,
-      () => 1,
+      () => 1, 1,
     ),
     linear,
   );
@@ -50,7 +50,7 @@ test("a growth of n × n fails", () => {
   const v = verdict(
     grid(
       (n) => (n * n) / 1000,
-      () => 1,
+      () => 1, 1,
     ),
     linear,
   );
@@ -62,7 +62,7 @@ test("a flat growth passes where the order is 0, and a linear one fails there", 
   const flat = verdict(
     grid(
       (n) => n / 4,
-      () => 1,
+      () => 1, 1,
     ),
     linear,
   );
@@ -70,7 +70,7 @@ test("a flat growth passes where the order is 0, and a linear one fails there", 
   const along = verdict(
     grid(
       (n) => n / 4,
-      (t) => t / 5,
+      (t) => t / 5, 1,
     ),
     linear,
   );
@@ -83,7 +83,7 @@ test("a fixed step between ×1 and ×2 is not a growth, and a growth over the la
   const step = verdict(
     grid(
       (n) => n / 100,
-      (t) => (t === 5 ? 20 : 31),
+      (t) => (t === 5 ? 20 : 31), 1,
     ),
     linear,
   );
@@ -93,7 +93,7 @@ test("a fixed step between ×1 and ×2 is not a growth, and a growth over the la
   const late = verdict(
     grid(
       (n) => n / 100,
-      (t) => (t === 20 ? 40 : 20),
+      (t) => (t === 20 ? 40 : 20), 1,
     ),
     linear,
   );
@@ -110,7 +110,7 @@ test("a trap, an exit and a timeout fail", () => {
   for (const outcome of failures) {
     const points = grid(
       (n) => n / 4,
-      () => 1,
+      () => 1, 1,
     );
     points[1] = at(200, 5, 0, 0, 0, outcome);
     expect(verdict(points, linear).causes).toHaveLength(1);
@@ -120,28 +120,28 @@ test("a trap, an exit and a timeout fail", () => {
 test("a point over a budget fails", () => {
   const memory = grid(
     (n) => n / 4,
-    () => 1,
+    () => 1, 1,
   );
-  memory[0] = at(100, 5, BUDGET.memory + 1, 0, 1);
+  memory[0] = at(100, 5, BUDGET.memory + 1, 0, 1, { kind: "ok" });
   expect(verdict(memory, linear).causes.some((c) => c.includes("engine memory"))).toBe(true);
   const scene = grid(
     (n) => n / 4,
-    () => 1,
+    () => 1, 1,
   );
-  scene[0] = at(100, 5, MIB, 33 * MIB, 1);
+  scene[0] = at(100, 5, MIB, 33 * MIB, 1, { kind: "ok" });
   expect(verdict(scene, linear).causes.some((c) => c.includes("scene"))).toBe(true);
   const time = grid(
     (n) => n / 4,
-    () => 1,
+    () => 1, 1,
   );
-  time[0] = at(100, 5, MIB, MIB, BUDGET.seconds + 1);
+  time[0] = at(100, 5, MIB, MIB, BUDGET.seconds + 1, { kind: "ok" });
   expect(verdict(time, linear).causes.some((c) => c.includes("renderChapter"))).toBe(true);
 });
 
 test("small values are not judged", () => {
   // n × n, but under 16 MiB of memory, 1 MiB of scene and 2 s at ×4.
   const v = verdict(
-    pointsOf(linear).map((p) => at(p.n, p.t, (p.n * p.n) / 100_000, (p.n * p.n) / 1_000_000, (p.n * p.n) / 100_000)),
+    pointsOf(linear).map((p) => at(p.n, p.t, (p.n * p.n) / 100_000, (p.n * p.n) / 1_000_000, (p.n * p.n) / 100_000, { kind: "ok" })),
     linear,
   );
   expect(v.n.memory?.judged).toBe(false);
@@ -158,7 +158,7 @@ test("a point above the limit passes only with the error of the limit", () => {
     sceneBudget: 32 * MIB,
     limit: "the limit is 500",
   };
-  const plain = pointsOf(limited).map((p) => at(p.n, p.t, p.n * 1000, p.n * 100, 0.1));
+  const plain = pointsOf(limited).map((p) => at(p.n, p.t, p.n * 1000, p.n * 100, 0.1, { kind: "ok" }));
   const error = { kind: "diagnostic", message: "this VGroup is nested 501 levels deep; the limit is 500" } as const;
   expect(verdict([...plain, above(error)], limited).causes).toEqual([]);
   expect(verdict([...plain, above({ kind: "ok" })], limited).causes).toHaveLength(1);
@@ -167,7 +167,7 @@ test("a point above the limit passes only with the error of the limit", () => {
 
 test("each case renders at a small size with no diagnostic", { timeout: 120_000 }, () => {
   for (const c of CASES) {
-    const drawn = draw(c.build(8, 0.5), 0.5, () => 0);
+    const drawn = draw(c.build(8, 0.5), 0.5, () => 0, () => undefined);
     expect({ name: c.name, error: drawn.error?.message }).toEqual({ name: c.name, error: undefined });
     expect(drawn.scenes.length).toBeGreaterThan(0);
   }

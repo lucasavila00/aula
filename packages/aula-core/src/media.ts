@@ -221,7 +221,7 @@ function probeMp4(bytes: Uint8Array): MediaInfo | string {
   const data = view(bytes);
   const moov = boxes(bytes, 0, bytes.length).find((b) => b.type === "moov");
   if (moov == null) return "has an MP4 header with no movie box (moov): it may be cut, or not ready for streaming";
-  const mvhd = childOf(bytes, moov, "mvhd");
+  const mvhd = childOf(bytes, moov, "mvhd", 0);
   let seconds = 0;
   if (mvhd != null) {
     const version = bytes[mvhd.start] ?? 0;
@@ -233,7 +233,7 @@ function probeMp4(bytes: Uint8Array): MediaInfo | string {
     }
     if (seconds === 0) {
       // A fragmented file has its length in `mvex/mehd`.
-      const mehd = childOf(bytes, childOf(bytes, moov, "mvex"), "mehd");
+      const mehd = childOf(bytes, childOf(bytes, moov, "mvex", 0), "mehd", 0);
       if (mehd != null && scaleOf(data, mvhd) > 0) {
         const wide = (bytes[mehd.start] ?? 0) === 1;
         const fragment = wide
@@ -246,10 +246,10 @@ function probeMp4(bytes: Uint8Array): MediaInfo | string {
   let video: string | undefined | null;
   let audio: string | undefined | null;
   for (const trak of boxes(bytes, moov.start, moov.end).filter((b) => b.type === "trak")) {
-    const mdia = childOf(bytes, trak, "mdia");
-    const hdlr = childOf(bytes, mdia, "hdlr");
+    const mdia = childOf(bytes, trak, "mdia", 0);
+    const hdlr = childOf(bytes, mdia, "hdlr", 0);
     const handler = hdlr == null ? "" : ascii(bytes, hdlr.start + 8, 4);
-    const stsd = childOf(bytes, childOf(bytes, childOf(bytes, mdia, "minf"), "stbl"), "stsd");
+    const stsd = childOf(bytes, childOf(bytes, childOf(bytes, mdia, "minf", 0), "stbl", 0), "stsd", 0);
     // version and flags (4), the number of entries (4), then the first entry.
     const entry = stsd == null ? undefined : boxes(bytes, stsd.start + 8, stsd.end)[0];
     if (entry == null) continue;

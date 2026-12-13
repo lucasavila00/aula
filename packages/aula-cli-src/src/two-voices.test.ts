@@ -34,7 +34,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * so the folder goes through `loadVideo` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.create<FsCapability>({ fs: testFs });
-  const project = await loadVideo(caps, ROOT, path.join(ROOT, "examples", "voice-phonon"));
+  const project = await loadVideo(caps, ROOT, path.join(ROOT, "examples", "voice-phonon"), []);
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;
 }
@@ -91,7 +91,7 @@ function capabilities(state: ReturnType<typeof counting>, out: string[], temp: s
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     narrator: state.narrators,
     render: {
       pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
@@ -121,7 +121,7 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
   expectPredictorOnly(timed);
 
   const previewed = counting();
-  expect(await preview(capabilities(previewed, [], work.path), ROOT, phonon, path.join(work.path, "out"), [])).toBe(
+  expect(await preview(capabilities(previewed, [], work.path), ROOT, phonon, path.join(work.path, "out"), [], false)).toBe(
     true,
   );
   expectPredictorOnly(previewed);

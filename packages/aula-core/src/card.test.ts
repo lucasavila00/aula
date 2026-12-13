@@ -68,7 +68,7 @@ function frames(played: Card): Seen[] {
       heading,
       metaphor: "a sheet",
       camera: "off",
-      timeline: () => [paragraph(), say`A line ends there, and it then restarts.`, show`nothing moves``25%`(() => {})],
+      timeline: () => [paragraph({}, {}), say`A line ends there, and it then restarts.`, show`nothing moves``25%`(() => {})],
     }),
   );
   // The default theme: the project gives none.
@@ -83,7 +83,7 @@ function frames(played: Card): Seen[] {
     }),
   );
   const texts = [1, 2, 3, 4].map((i) => {
-    const read = readChapter(project, i);
+    const read = readChapter(project, i, {});
     if (read.value == null) throw new Error(`chapter ${i} did not read`);
     return read.value;
   });

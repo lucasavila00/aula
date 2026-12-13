@@ -25,11 +25,13 @@ import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabi
 import { timeline } from "./commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { EN } from "./test-inputs.ts";
+
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CHAPTERS = ["camera-push-in", "camera-drift", "camera-breathe", "camera-off"];
 
-const parts = fakeParts();
+const parts = fakeParts(1);
 const storage = fakeStorage;
 const files = Capabilities.create<FsCapability>({ fs: testFs });
 
@@ -95,7 +97,7 @@ test("a changed word times only its cue", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const time = async (cues: string[][]): Promise<string[]> => {
     const timed: string[] = [];
-    const narrator = narrators(folder.path, timed).of("aula/aula", "en");
+    const narrator = narrators(folder.path, timed).of("aula/aula", "en", EN);
     for (const words of cues) await narrator.tryTime(storage, words, textOf(words));
     return timed;
   };

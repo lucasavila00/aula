@@ -58,8 +58,8 @@ test(
     let margins = 0;
     let estimated = 0;
     for (const folder of found) {
-      const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder);
-      const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
+      const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder, [], [], undefined);
+      const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;
         const timing = await narrator.time(cue.words, cue);
@@ -91,10 +91,10 @@ test(
       capabilities,
       (url) => import(url),
       ROOT,
-      path.join(ROOT, "examples/language-pt-br"),
+      path.join(ROOT, "examples/language-pt-br"), [], [], undefined,
     );
     expect(ptProject.language).toBe("pt-BR");
-    const ptScript = narrationScript(ptProject, texts(ptProject, host(capabilities, ROOT)));
+    const ptScript = narrationScript(ptProject, texts(ptProject, host(capabilities, ROOT, [])));
     let ptMeasured = 0;
     let ptMargins = 0;
     let ptEstimated = 0;

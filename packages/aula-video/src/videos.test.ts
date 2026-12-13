@@ -320,7 +320,7 @@ const START = [...(SCRIPT[0] ?? []), ...(SCRIPT[1] ?? []), ...(SCRIPT[2] ?? [])]
 
 describe("the app's build", () => {
   test("each cue goes to the narrator with the voice that the page picks for the narrator of the project's theme", async () => {
-    const { watch, voices, state } = setup();
+    const { watch, voices, state } = setup({});
     watch("demo");
     await settle();
     // The state gives the player the fields of the theme for the video's value of its settings, and
@@ -340,7 +340,7 @@ describe("the app's build", () => {
   });
 
   test("after a change of the voice, each cue of the window is spoken again with the new voice", async () => {
-    const { watch, voices, built, setting } = setup();
+    const { watch, voices, built, setting } = setup({});
     watch("demo");
     await settle();
     voices.length = 0;
@@ -355,7 +355,7 @@ describe("the app's build", () => {
   test.each(["aula/aula", "phonon/maeve"] as const)(
     "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
     async (voice) => {
-      const { watch, setting, state, hold, release } = setup();
+      const { watch, setting, state, hold, release } = setup({});
       setting.picked = voice;
       hold("A two.");
       watch("demo");
@@ -369,7 +369,7 @@ describe("the app's build", () => {
   );
 
   test("after a change of the voice, the drawings of the old voice keep their picture with no sound until the new voice draws them", async () => {
-    const { watch, built, setting, state, hold, release } = setup();
+    const { watch, built, setting, state, hold, release } = setup({});
     watch("demo");
     await settle();
     const before = state("demo").chapters[0];
@@ -398,7 +398,7 @@ describe("the app's build", () => {
   });
 
   test("lists the projects, each with its section", async () => {
-    const { built } = setup();
+    const { built } = setup({});
     expect(await built.build.list()).toEqual({
       _tag: "Right",
       right: [
@@ -414,7 +414,7 @@ describe("the app's build", () => {
   });
 
   test("the script is read once, the first request is the first speech, and each chapter reads its files just before its drawing", async () => {
-    const { watch, events, hold } = setup();
+    const { watch, events, hold } = setup({});
     hold("A one.");
     watch("demo");
     await settle();
@@ -422,7 +422,7 @@ describe("the app's build", () => {
   });
 
   test("a chapter reads its files once, just before its drawing", async () => {
-    const { watch, events } = setup();
+    const { watch, events } = setup({});
     watch("demo");
     await settle();
     const reads = events.filter((e) => e.startsWith("read chapter") || e.startsWith("render"));
@@ -431,7 +431,7 @@ describe("the app's build", () => {
   });
 
   test("a chapter is published with its drawing when each of its cues has its speech, with the places of its cues", async () => {
-    const { watch, state, hold } = setup();
+    const { watch, state, hold } = setup({});
     hold("A two.");
     watch("demo");
     await settle();
@@ -443,7 +443,7 @@ describe("the app's build", () => {
   });
 
   test("the sound of a cue comes after its drawing, at its place", async () => {
-    const { watch, state } = setup();
+    const { watch, state } = setup({});
     watch("demo");
     await settle();
     const done = state("demo");
@@ -460,7 +460,7 @@ describe("the app's build", () => {
   });
 
   test("the order: the window [c, c + 1], and in a chapter, the cue at the position to the end, then the earlier cues", async () => {
-    const { watch, seek, state, asked, rendered, hold, release } = setup();
+    const { watch, seek, state, asked, rendered, hold, release } = setup({});
     hold("Title.");
     watch("demo");
     await settle();
@@ -480,7 +480,7 @@ describe("the app's build", () => {
   });
 
   test("a seek is a place on the page's timeline: the build uses it as it is, after its own timeline moved", async () => {
-    const { watch, seek, state, asked, hold, release } = setup();
+    const { watch, seek, state, asked, hold, release } = setup({});
     hold("Title.");
     watch("demo");
     await settle();
@@ -502,7 +502,7 @@ describe("the app's build", () => {
   });
 
   test("a seek during the speeches of a chapter: the build goes on in the new window", async () => {
-    const { watch, seek, state, asked, hold, release } = setup();
+    const { watch, seek, state, asked, hold, release } = setup({});
     hold("A one.");
     watch("demo");
     await settle();
@@ -517,7 +517,7 @@ describe("the app's build", () => {
   });
 
   test("the timeline: the narrator gets no request for a chapter outside the window, and its length is its estimate", async () => {
-    const { watch, seek, state, rendered, asked } = setup();
+    const { watch, seek, state, rendered, asked } = setup({});
     watch("demo");
     await settle();
     // Chapters 0 to 2 are drawn on their clocks; chapter 3 starts 308 s after the position, so it
@@ -537,7 +537,7 @@ describe("the app's build", () => {
   });
 
   test("an edit of a picture: no request to the narrator, and only that chapter is replaced", async () => {
-    const { rendered, pictures, built, watch, state, asked } = setup();
+    const { rendered, pictures, built, watch, state, asked } = setup({});
     watch("demo");
     await settle();
     const before = state("demo").chapters;
@@ -556,7 +556,7 @@ describe("the app's build", () => {
   });
 
   test("an edit of one cue: one speech, and the other cues keep their samples", async () => {
-    const { built, watch, state, asked, script } = setup();
+    const { built, watch, state, asked, script } = setup({});
     watch("demo");
     await settle();
     const before = state("demo").chapters;
@@ -578,7 +578,7 @@ describe("the app's build", () => {
   });
 
   test("an edit that changes nothing publishes nothing and asks the narrator nothing", async () => {
-    const { built, watch, state, asked } = setup();
+    const { built, watch, state, asked } = setup({});
     watch("demo");
     await settle();
     const before = state("demo").chapters;
@@ -592,7 +592,7 @@ describe("the app's build", () => {
   });
 
   test("an edit runs the loop from the player's position, and drops the cues that the script no longer has", async () => {
-    const { built, watch, state, script, spoken, hold, release } = setup();
+    const { built, watch, state, script, spoken, hold, release } = setup({});
     watch("demo");
     await settle();
     (script[1] ?? [])[2] = cue("A three.", "paragraph");
@@ -612,7 +612,7 @@ describe("the app's build", () => {
   });
 
   test("an edit during a request: the next pass starts at the player's position", async () => {
-    const { rendered, built, watch, state, asked, hold, release } = setup();
+    const { rendered, built, watch, state, asked, hold, release } = setup({});
     hold("A one.");
     watch("demo");
     await settle();
@@ -629,7 +629,7 @@ describe("the app's build", () => {
   });
 
   test("the projects load one time for each change of the files: a list, then an edit", async () => {
-    const { loads, built, watch, seek } = setup();
+    const { loads, built, watch, seek } = setup({});
     await built.build.list();
     watch("demo");
     await settle();
@@ -650,7 +650,7 @@ describe("the app's build", () => {
   });
 
   test("with no list, the first watch loads the projects, and the next watch uses them", async () => {
-    const { loads, watch } = setup();
+    const { loads, watch } = setup({});
     watch("demo");
     await settle();
     watch("other");
@@ -669,7 +669,7 @@ describe("the app's build", () => {
   });
 
   test("an unknown project name is a build error, not a crash", async () => {
-    const { built, watch, state } = setup();
+    const { built, watch, state } = setup({});
     watch("gone");
     await expect(Promise.all([built.idle(), settle()])).resolves.toEqual([undefined, undefined]);
     const done = state("gone");
@@ -849,7 +849,7 @@ describe("the app's build", () => {
   });
 
   test("a project with no music: its assets are loaded, and its audio is the speech alone, with no tail", async () => {
-    const { built, watch, state, events } = setup();
+    const { built, watch, state, events } = setup({});
     watch("demo");
     await Promise.all([built.idle(), settle()]);
     expect(state("demo").stems).toBeNull();
@@ -889,7 +889,7 @@ describe("the app's build", () => {
   });
 
   test("a halt stops the build after its request in progress", async () => {
-    const { built, watch, spoken, hold, release } = setup();
+    const { built, watch, spoken, hold, release } = setup({});
     hold("A one.");
     watch("demo");
     await settle();
@@ -900,7 +900,7 @@ describe("the app's build", () => {
   });
 
   test("a halt during a request: the build draws no more chapters", async () => {
-    const { built, watch, rendered, hold, release } = setup();
+    const { built, watch, rendered, hold, release } = setup({});
     hold("A one.");
     watch("demo");
     await settle();
@@ -912,7 +912,7 @@ describe("the app's build", () => {
   });
 
   test("another video: the loop stops after the request in progress, and the old video is dropped", async () => {
-    const { watch, state, spoken, asked, hold, release } = setup();
+    const { watch, state, spoken, asked, hold, release } = setup({});
     hold("A one.");
     watch("demo");
     await settle();
@@ -931,7 +931,7 @@ describe("the app's build", () => {
   });
 
   test("a halt drops the loaded projects so the next watch loads fresh ones", async () => {
-    const { built, watch, loads } = setup();
+    const { built, watch, loads } = setup({});
     watch("demo");
     await settle();
     expect(loads.count).toBe(1);
@@ -942,7 +942,7 @@ describe("the app's build", () => {
   });
 
   test("a watch of the video that is built keeps its build", async () => {
-    const { watch, state, spoken } = setup();
+    const { watch, state, spoken } = setup({});
     watch("demo");
     await settle();
     const before = state("demo").chapters;
@@ -954,7 +954,7 @@ describe("the app's build", () => {
   });
 
   test("a seek to a later chapter drops the chapters more than 30 s before it, keeps the others without redrawing, and draws the new one", async () => {
-    const { watch, seek, state, rendered, asked } = setup();
+    const { watch, seek, state, rendered, asked } = setup({});
     watch("demo");
     await settle();
     expect(state("demo").chapters.map((c) => c != null)).toEqual([true, true, true, false]);
@@ -973,7 +973,7 @@ describe("the app's build", () => {
   });
 
   test("a place in the same window, one time for each second of play: no new work and no new state", async () => {
-    const { watch, seek, state, asked, published } = setup();
+    const { watch, seek, state, asked, published } = setup({});
     watch("demo");
     await settle();
     expect(state("demo").building).toBe(false);
@@ -1087,7 +1087,7 @@ function clocksOf(script: ScriptCue[][]): Record<string, number> {
 /** The seconds after video second `at` that play at once in the player: the ready rule of the
  * seek bar (`readyParts`) on the state that the page gets. */
 const readyAt = (state: BuildState, at: number): number =>
-  readyEnd(readyParts(state.timeline, state.chapters, state.duration), at) - at;
+  readyEnd(readyParts(state.timeline, state.chapters, state.duration, false), at) - at;
 
 /** The chapter of a cue text of `longVideo`. */
 const chapterOf = (text: string): number => Number(/^C(\d+) /.exec(text)?.[1] ?? NaN);
@@ -1117,7 +1117,7 @@ describe("the window in seconds", () => {
  * speeches go one at a time, the oldest first. After each one: the seconds ready ahead of 0:00, and
  * the requests in work. */
 async function heldFill(): Promise<{ ahead: number; now: number }[]> {
-  const video = longVideo(40);
+  const video = longVideo(40, 2);
   const { watch, state, asked, spoken, work, hold, release } = setup({ video, workers: 4 });
   for (const text of video.script.flat().map((c) => c.text)) hold(text);
   watch("demo");
@@ -1143,7 +1143,7 @@ describe("the video on demand", () => {
   });
 
   test("start: the build stops with 180 s ready ahead, and asks for no chapter that starts after 180 s", async () => {
-    const video = longVideo(40);
+    const video = longVideo(40, 2);
     const { watch, state, asked, drained } = setup({ video, workers: 4 });
     watch("demo");
     await drained();
@@ -1157,7 +1157,7 @@ describe("the video on demand", () => {
   });
 
   test("each stopped state has 2 s ready after its place, also the state of a seek that drops chapters: the player never waits for a stopped build (#1091)", async () => {
-    const video = longVideo(40);
+    const video = longVideo(40, 2);
     const { built, seek, drained } = setup({ video, workers: 4 });
     const states: BuildState[] = [];
     built.build.watch("demo", { changed: (state) => states.push(state) });
@@ -1178,7 +1178,7 @@ describe("the video on demand", () => {
   });
 
   test("the build never stops with less than 2 s ready after its place: the player would wait there with no end (#1091, #1092)", async () => {
-    const video = longVideo(40);
+    const video = longVideo(40, 2);
     const { watch, seek, state, drained } = setup({ video, workers: 4 });
     watch("demo");
     await drained();
@@ -1196,7 +1196,7 @@ describe("the video on demand", () => {
   });
 
   test("an edit of a cue of a full window: the chapter is not ready until its new speech is in it, and the build makes it", async () => {
-    const video = longVideo(40);
+    const video = longVideo(40, 2);
     const { built, watch, state, asked, script, hold, release, drained } = setup({ video, workers: 4 });
     watch("demo");
     await drained();
@@ -1218,7 +1218,7 @@ describe("the video on demand", () => {
   });
 
   test("order: the first request is the cue at the position, then each nearest cue with no speech", async () => {
-    const video = longVideo(40);
+    const video = longVideo(40, 2);
     const { watch, seek, asked } = setup({ video, workers: 4 });
     watch("demo");
     // The middle of cue 1 of chapter 10 by the estimate, before the first load ends.
@@ -1232,7 +1232,7 @@ describe("the video on demand", () => {
   });
 
   test("play and pause: 10 s of play makes about 10 s more, and a position that does not move asks for nothing", async () => {
-    const video = longVideo(40);
+    const video = longVideo(40, 2);
     const { watch, seek, state, asked, drained } = setup({ video, workers: 4 });
     watch("demo");
     await drained();
@@ -1263,7 +1263,7 @@ describe("the video on demand", () => {
   });
 
   test("seek: the next request is the cue at the new position, and the request in progress is not stopped", async () => {
-    const video = longVideo(80);
+    const video = longVideo(80, 2);
     const { watch, seek, asked, spoken, hold, release } = setup({ video, workers: 4 });
     const held = video.script[3]?.[0]?.text ?? "";
     hold(held);
@@ -1280,7 +1280,7 @@ describe("the video on demand", () => {
   });
 
   test("memory: 5 minutes later, the chapters more than 30 s before have no drawing; a seek back draws them again from their kept speech", async () => {
-    const video = longVideo(80);
+    const video = longVideo(80, 2);
     const { watch, seek, state, asked, drained } = setup({ video, workers: 4 });
     watch("demo");
     await settle();
@@ -1355,7 +1355,7 @@ describe("the video on demand", () => {
  * a time when the second after its position is ready, gives the build its place, and tells the
  * build when it starts and stops to play. It starts when 2 s are ready, as the real player. */
 function clocked(cost: number, speed: number) {
-  const video = longVideo(120);
+  const video = longVideo(120, 2);
   const harness = setup({ video, workers: 4 });
   const { watch, built, state, asked, spoken, work, time, started, hold, release } = harness;
   for (const text of video.script.flat().map((c) => c.text)) hold(text);
@@ -1398,7 +1398,7 @@ describe("the requests in work while the player plays (#1172)", () => {
   test("at the start all the workers; while the player plays with the next chapters far, fewer; no chapter is late", async () => {
     // One worker makes 1 s of speech in 0.6 s: the build needs about 1 worker to keep up, and the
     // window of 180 s is not full for minutes.
-    const { tick, player, work } = clocked(0.6);
+    const { tick, player, work } = clocked(0.6, 1);
     await settle();
     expect(work.now).toBe(4);
     const steps = [];
@@ -1420,7 +1420,7 @@ describe("the requests in work while the player plays (#1172)", () => {
   });
 
   test("a pause: all the workers at the next step", async () => {
-    const { tick, player, plays, work } = clocked(0.6);
+    const { tick, player, plays, work } = clocked(0.6, 1);
     for (let i = 0; i < 60; i++) await tick();
     expect(work.now).toBeLessThan(4);
     player.paused = true;
@@ -1430,7 +1430,7 @@ describe("the requests in work while the player plays (#1172)", () => {
   });
 
   test("a seek to a chapter that is not ready: all the workers at the next step", async () => {
-    const { tick, player, work, seek, state } = clocked(0.6);
+    const { tick, player, work, seek, state } = clocked(0.6, 1);
     for (let i = 0; i < 60; i++) await tick();
     expect(work.now).toBeLessThan(4);
     // The build still thinks that the player plays: the seek alone needs all the workers.

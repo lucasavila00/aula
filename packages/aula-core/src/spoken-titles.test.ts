@@ -38,7 +38,7 @@ const theme: ThemePart = {
 /** Diagnostics name this file by its base name. */
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
-const timeline = () => [paragraph(), say`The pipes are old.`, show`a hold``25%`];
+const timeline = () => [paragraph({}, {}), say`The pipes are old.`, show`a hold``25%`];
 
 /** The chapter text of chapter 1 and the narration script of a one-chapter project. */
 function script(
@@ -84,8 +84,8 @@ test("a title and a heading with pronounce show the written text and speak the r
   expect(scriptMarkdown(project.title, [text])).toContain("## Why lead pipes failed\n");
   // The spoken words: each pronounce word in misaki's inline form, one word for each written word.
   expect(cues[0]?.[0]?.words).toEqual(["The", "[GB](/ɡɹˈAt bɹˈɪtᵊn/)", "story."]);
-  expect(cues[1]?.[0]?.words).toEqual(["Why", `[lead](/${phonemize("led")}/)`, "pipes", "failed."]);
-  expect(text.headingSpoken).toBe(`Why [lead](/${phonemize("led")}/) pipes failed`);
+  expect(cues[1]?.[0]?.words).toEqual(["Why", `[lead](/${phonemize("led", {})}/)`, "pipes", "failed."]);
+  expect(text.headingSpoken).toBe(`Why [lead](/${phonemize("led", {})}/) pipes failed`);
 });
 
 test("the title card and the chapter card draw the written text", () => {
@@ -124,7 +124,7 @@ test("pronounce comes before the project lexicon in the title and in a heading",
     timeline,
   });
   const { cues } = script(chapter, say`${pronounce("GB", { say: "Great Britain" })} and GB`, lexicon);
-  const expected = [`[GB](/${phonemize("Great Britain")}/)`, "and", `[GB](/${phonemize("gigabytes")}/).`];
+  const expected = [`[GB](/${phonemize("Great Britain", {})}/)`, "and", `[GB](/${phonemize("gigabytes", {})}/).`];
   expect(cues[0]?.[0]?.words).toEqual(expected);
   expect(cues[1]?.[0]?.words).toEqual(expected);
 });
@@ -135,14 +135,14 @@ test("a heading has the same spoken text and phonemes as the same words in a say
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed.`,
     metaphor: "a pipe",
     camera: "off",
-    timeline: () => [paragraph(), say`Why ${pronounce("lead", { say: "led" })} pipes failed.`, show`a hold``25%`],
+    timeline: () => [paragraph({}, {}), say`Why ${pronounce("lead", { say: "led" })} pipes failed.`, show`a hold``25%`],
   });
   const { cues } = script(chapter, say`Pipes`);
   const [heading, cue] = [cues[1]?.[0], cues[1]?.[1]];
   if (heading == null || cue == null) throw new Error("no cue");
   expect(heading.text).toBe(cue?.text);
   expect(heading.words).toEqual(cue?.words);
-  expect(phonemize(heading.words.join(" "))).toBe(phonemize(cue?.words.join(" ") ?? ""));
+  expect(phonemize(heading.words.join(" "), {})).toBe(phonemize(cue?.words.join(" ") ?? "", {}));
 });
 
 test("a say with no pronounce is one part with no reading", () => {
@@ -264,7 +264,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     heading: say`...`,
     metaphor: "a pipe",
     camera: "off",
-    timeline: () => [paragraph(), say`...`, show`hold``25%`],
+    timeline: () => [paragraph({}, {}), say`...`, show`hold``25%`],
   });
   const headingLine = 264;
   const paragraphLine = 267;

@@ -81,7 +81,7 @@ function pack(lengths: readonly number[], limit: number): [number, number][] {
 /** Splits phonemes into evenly sized batches of at most `maxLength`, at the least disruptive
  * boundary: sentence, clause, word, and only as a last resort mid-word. */
 export function splitPhonemes(phonemes: string, maxLength: number): string[] {
-  const all = [...atoms(phonemes.trim(), maxLength)];
+  const all = [...atoms(phonemes.trim(), maxLength, 0)];
   if (!all.length) return [];
   const lengths = all.map((atom) => atom.length);
   const fewest = pack(lengths, maxLength).length;
@@ -182,7 +182,7 @@ export async function tokenBatches(
   phonemize: Phonemize,
   text: string,
 ): Promise<TokenBatch[]> {
-  return (await batchesOf(phonemize, text)).map((phonemes) => ({ phonemes, ids: tokenize(vocab, phonemes).ids }));
+  return (await batchesOf(phonemize, text, MAX_PHONEME_LENGTH)).map((phonemes) => ({ phonemes, ids: tokenize(vocab, phonemes).ids }));
 }
 
 const STRESS = "ˈˌ";

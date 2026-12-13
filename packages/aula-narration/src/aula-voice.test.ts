@@ -345,7 +345,7 @@ describe("aula-voice", () => {
 
   test("the phonemes of a pronounce word reach the model, and its word time covers them", async () => {
     const model = fakeModel();
-    const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+    const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
     const speech = await speechOf(
       { model, phonemize: british, language: "en" },
       ["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."],
@@ -363,7 +363,7 @@ describe("aula-voice", () => {
   });
 
   test("the narrator counts the words that it speaks: a number is its words", async () => {
-    const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+    const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
     const parts = { model: fakeModel(), phonemize: british, language: "en" as const };
     const words = split("In 2024 we had 1,024 users.");
     // "In twenty twenty-four we had one thousand twenty-four users": 11 words, not the 6 written.

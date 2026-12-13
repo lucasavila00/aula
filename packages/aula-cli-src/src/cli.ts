@@ -37,6 +37,8 @@ import type {
   WeightsCapability,
 } from "./capabilities.ts";
 import type { Args } from "./args.ts";
+import { PACKAGE } from "./package.ts";
+
 
 // Node's compile cache (its code cache, and the code of the TypeScript files without their
 // types), kept between runs in NODE_COMPILE_CACHE, or in node-compile-cache in the temp folder.
@@ -145,7 +147,7 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
       : keptCueTimes(
           base,
           join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
-          await cliVersion(base),
+          await cliVersion(base, PACKAGE),
         ),
 });
 const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
@@ -177,7 +179,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return line.error ? 1 : 0;
   }
   if (line.kind === "version") {
-    capabilities.log.out(await cliVersion(capabilities));
+    capabilities.log.out(await cliVersion(capabilities, PACKAGE));
     return 0;
   }
   const { command, args } = line;
@@ -244,10 +246,10 @@ async function main(argv: readonly string[]): Promise<number> {
     refusePortugueseFolder(folder, language);
     refuseSpanishFolder(folder, language);
     if (language === "pt-BR") {
-      return (await tokens(capabilities, portugueseTokens(), readLines())) ? 0 : 1;
+      return (await tokens(capabilities, portugueseTokens({}), readLines())) ? 0 : 1;
     }
     if (language === "es-419") {
-      return (await tokens(capabilities, spanishTokens(), readLines())) ? 0 : 1;
+      return (await tokens(capabilities, spanishTokens({}), readLines())) ? 0 : 1;
     }
     if (folder != null) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
     const video = folder == null ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);

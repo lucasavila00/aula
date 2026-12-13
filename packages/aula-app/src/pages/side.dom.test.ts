@@ -28,7 +28,7 @@ const VIDEOS: Video[] = [
 /** The page at the article of intro, with the list of videos, intro chosen and loaded (its
  * timeline and its paragraphs, as the build gives them). */
 async function article(): Promise<TestPage> {
-  const page = await openPage("intro/article/", { intro: LOADED });
+  const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en", undefined);
   shown(() => {
     page.page.siteTitle("Course");
     page.page.videos(VIDEOS);
@@ -60,7 +60,7 @@ const sideOrder = (): string[] =>
   [...(document.querySelector("main > .side")?.children ?? [])].map((child) => child.className.split(" ")[0] ?? "");
 
 test("the article waits for the loaded video (#1283): no text, and the splash stays, until its timeline and its paragraphs come; then it shows and the splash ends", async () => {
-  open = await openPage("intro/article/", { intro: LOADED });
+  open = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en", undefined);
   shown(() => {
     open?.page.siteTitle("Course");
     open?.page.videos(VIDEOS);
@@ -208,7 +208,7 @@ test("the side column of the article: the title as a p, the switch with Article 
 });
 
 test("the side column order (#1393): the playlist box first, then the title block, the errors, then the tab bar and the panel", async () => {
-  open = await openPage("intro/", { intro: LOADED });
+  open = await openPage("intro/", { intro: LOADED }, undefined, [], "en", undefined);
   shown(() => {
     open?.page.siteTitle("Course");
     open?.page.videos(VIDEOS);
@@ -232,7 +232,7 @@ test("the side column order (#1393): the playlist box first, then the title bloc
 });
 
 test("at the site root, the player of the first video shows, and its Video segment is the current one: it links to the root", async () => {
-  open = await openPage("");
+  open = await openPage("", {}, undefined, [], "en", undefined);
   shown(() => {
     open?.page.siteTitle("Course");
     open?.page.videos(VIDEOS);
@@ -247,7 +247,7 @@ test("at the site root, the player of the first video shows, and its Video segme
 });
 
 test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the MD one to its file)", async () => {
-  open = await openPage("", { intro: LOADED });
+  open = await openPage("", { intro: LOADED }, undefined, [], "en", undefined);
   const { router } = open;
   shown(() => {
     open?.page.siteTitle("Course");

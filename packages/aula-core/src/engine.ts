@@ -2861,7 +2861,7 @@ function configure(a: Animation, o: AnimationOptions & { pathArc?: number | null
 
 function builder(m: Mobject): AnimationBuilder {
   const target = m.copy();
-  const animation = engineAnimation(Animation, engine.animateTo(raw(m), raw(target)), m);
+  const animation = engineAnimation(Animation, engine.animateTo(raw(m), raw(target)), m, {}, {});
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Proxy has the type of its target; the traps make it a builder
   const self = new Proxy(() => undefined, {
     apply(_t, _this, args: unknown[]) {
@@ -2983,8 +2983,8 @@ class Tracker {
     const t = this.#raw;
     let options: AnimationOptions = {};
     const methods: TrackerMethods = {
-      setValue: (value) => engineAnimation(Animation, t.animateTo(value), undefined, options),
-      incrementValue: (delta) => engineAnimation(Animation, t.animateBy(delta), undefined, options),
+      setValue: (value) => engineAnimation(Animation, t.animateTo(value), undefined, options, {}),
+      incrementValue: (delta) => engineAnimation(Animation, t.animateBy(delta), undefined, options, {}),
     };
     const call = (opts: AnimationOptions): TrackerMethods => {
       options = opts;
@@ -3824,7 +3824,7 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
   const id = register(() => {
     redraw(func);
   });
-  return shape(() => engine.alwaysRedraw(id));
+  return shape(() => engine.alwaysRedraw(id), {});
 }
 
 // --- chapters --------------------------------------------------------------------------
@@ -4959,7 +4959,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
-  return finished(handle, theme);
+  return finished(handle, theme, [], undefined);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */

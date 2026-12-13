@@ -27,12 +27,12 @@ export function testPool(size: number, err: (line: string) => void): Pool {
     freeMemory: () => Number.POSITIVE_INFINITY,
     timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
-  const pool = nodePool(capabilities, size);
+  const pool = nodePool(capabilities, size, POOL_WORKER, undefined);
   onTestFinished(() => pool.close());
   return pool;
 }
 
 /** The renderer on a test pool. */
 export function testRender(size: number): RenderLike {
-  return createRender(Capabilities.create<PoolCapability>({ pool: testPool(size) }));
+  return createRender(Capabilities.create<PoolCapability>({ pool: testPool(size, () => undefined) }));
 }

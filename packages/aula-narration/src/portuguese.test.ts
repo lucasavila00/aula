@@ -14,7 +14,7 @@ interface Fixture {
 }
 
 const fixture: Fixture = JSON.parse(readFileSync(new URL("./portuguese-probes.json", import.meta.url), "utf8"));
-const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()));
+const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {});
 
 test("the nine probes give the tokens of Kokoro's pt-br front end", async () => {
   expect(fixture.probes).toHaveLength(9);

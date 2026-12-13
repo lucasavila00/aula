@@ -152,7 +152,7 @@ test("a pauses or mix value that does not parse here, or with a pause or a time 
 });
 
 test("a setting with no key is the video's value; a pick keeps the viewer's value, even the video's own; the reset removes the key", () => {
-  const store = memory();
+  const store = memory({});
   expect(readSettings(store)).toEqual({
     narrator: VIDEO,
     captions: VIDEO,
@@ -248,7 +248,7 @@ test("the video's value comes from the theme of the video: its narrator, its cap
 
 test("an error of the storage goes up", () => {
   const store: SettingStore = {
-    ...memory(),
+    ...memory({}),
     setItem: () => {
       throw new DOMException("full", "QuotaExceededError");
     },

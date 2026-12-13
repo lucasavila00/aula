@@ -532,7 +532,7 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   let words: Lexicon | undefined | null;
   let accent: Partial<ColorPair> | undefined | null;
   for (const part of parts) {
-    checkThemePart("m.mergeTheme", part, call);
+    checkThemePart("m.mergeTheme", part, call, "theme");
     const { mode: forced, ruleSet: rules, ...groups } = part;
     if (forced != null) mode = forced;
     if (rules != null) {

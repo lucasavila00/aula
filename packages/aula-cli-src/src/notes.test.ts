@@ -27,7 +27,7 @@ async function checkNotes(
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     // A clock of 17 characters a second, with no word times: enough for timing warnings.
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
@@ -44,7 +44,7 @@ async function checkNotes(
 }
 
 test("check prints one note for each unclear word, after the findings, and it still passes", async () => {
-  expect(await checkNotes([])).toEqual({
+  expect(await checkNotes([], false, notes)).toEqual({
     ok: true,
     out: [
       // "Vello" in the title and "vello" are one word. The project lexicon decides "Lottie",
@@ -62,7 +62,7 @@ test("check prints one note for each unclear word, after the findings, and it st
 });
 
 test("check of a chapter by name prints only the notes of that chapter", async () => {
-  expect(await checkNotes(["decided"])).toEqual({
+  expect(await checkNotes(["decided"], false, notes)).toEqual({
     ok: true,
     out: [
       `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (1 use, at ${FIXTURE}/decided.ts:9)`,
@@ -73,7 +73,7 @@ test("check of a chapter by name prints only the notes of that chapter", async (
 });
 
 test("check --json prints one JSON object with the counts, the findings and the same notes", async () => {
-  const { ok, out } = await checkNotes([], true);
+  const { ok, out } = await checkNotes([], true, notes);
   expect(ok).toBe(true);
   expect(out).toHaveLength(1);
   expect(JSON.parse(out[0] ?? "")).toEqual({
@@ -101,7 +101,7 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
     ...notes,
     theme: m.mergeTheme(notes.theme, { narration: { narrator: "phonon/maeve" } }),
   };
-  const aula = await checkNotes([]);
+  const aula = await checkNotes([], false, notes);
   const phonon = await checkNotes([], false, phononTheme);
   expect(phonon).toEqual(aula);
   expect(aula.out).toContain(

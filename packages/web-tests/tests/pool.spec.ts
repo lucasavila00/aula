@@ -21,7 +21,7 @@ import type {
   ThreadCapability,
   TimerCapability,
 } from "../../aula-cli-src/src/capabilities.ts";
-import { nodePool } from "../../aula-cli-src/src/pool-node.ts";
+import { nodePool, POOL_WORKER } from "../../aula-cli-src/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 
 // The browser transport of the worker pool (#939), in each browser, on the origin of `aula web`
@@ -85,7 +85,7 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
     freeMemory: () => Number.POSITIVE_INFINITY,
     timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
-  await using pool = nodePool(capabilities, 1);
+  await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
   const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), {
     words: WORDS,

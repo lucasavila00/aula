@@ -33,7 +33,7 @@ const EXAMPLE = "examples/video-lexicon";
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, EXAMPLE));
+  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, EXAMPLE), []);
   const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(project, checked.texts);
@@ -106,14 +106,14 @@ test("the CLI and the browser give the same phonemes for the video lexicon and p
   const paragraphs = inNode[1]?.slice(1) ?? [];
   // The project's words, the kit's words, and a pronounce that comes before the lexicon.
   expect(paragraphs.join(" ")).toContain("[Aula](/ˈWlə/)");
-  expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object")}/)`);
-  expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes")}/)`);
+  expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object", {})}/)`);
+  expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes", {})}/)`);
   // The title and the heading are spoken with the lexicon too (#491), and with their pronounce
   // words (#499).
-  const red = `[read](/${phonemize("red")}/)`;
+  const red = `[read](/${phonemize("red", {})}/)`;
   expect(inNode[0]).toEqual([`The lexicon of [aula](/ˈWlə/), ${red} aloud.`]);
-  expect(inNode[1]?.[0]).toBe(`How a [Mobject](/${phonemize("M object")}/) is ${red}.`);
-  expect(inBrowser.flat().map((t) => phonemize(t))).toEqual(inNode.flat().map((t) => phonemize(t)));
+  expect(inNode[1]?.[0]).toBe(`How a [Mobject](/${phonemize("M object", {})}/) is ${red}.`);
+  expect(inBrowser.flat().map((t) => phonemize(t, {}))).toEqual(inNode.flat().map((t) => phonemize(t, {})));
   // The notes of `aula check` (#495) come from the script, so they are the same too. The lexicon
   // decides each unclear word of this example: without it, the words have notes.
   expect(notes(browserCues)).toEqual(notes(nodeCues));

@@ -19,28 +19,28 @@ const speak = (n: Model, ids: readonly number[], c: Call) => n.speak(Uint32Array
 // --- Determinism ------------------------------------------------------------------------------------
 
 test("the same bytes from fresh and reused instances, in any call order", { timeout: 60_000 }, () => {
-  const a = narrator();
-  const short = speak(a, IDS);
+  const a = narrator(4);
+  const short = speak(a, IDS, {});
   const next = integers(11);
   const long = Array.from({ length: 160 }, () => 1 + next(60));
-  const first = speak(a, long);
+  const first = speak(a, long, {});
   // The work area is now sized for the long input: the short one must not see its old values.
-  const again = speak(a, IDS);
+  const again = speak(a, IDS, {});
   expect(sha256(again.audio)).toBe(sha256(short.audio));
   expect(again.durations).toEqual(short.durations);
-  const b = narrator();
-  expect(sha256(speak(b, long).audio)).toBe(sha256(first.audio));
-  expect(sha256(speak(b, IDS).audio)).toBe(sha256(short.audio));
+  const b = narrator(4);
+  expect(sha256(speak(b, long, {}).audio)).toBe(sha256(first.audio));
+  expect(sha256(speak(b, IDS, {}).audio)).toBe(sha256(short.audio));
   // `durations` alone, then `speak`, give the same durations.
-  expect(b.durations(Uint32Array.from(IDS), options())).toEqual(short.durations);
+  expect(b.durations(Uint32Array.from(IDS), options({}))).toEqual(short.durations);
   // The memory does not keep growing on the same input.
   const memory = b.memoryBytes();
-  for (let i = 0; i < 3; i++) speak(b, long);
+  for (let i = 0; i < 3; i++) speak(b, long, {});
   expect(b.memoryBytes()).toBe(memory);
 });
 
 test("given durations give audio of that length", () => {
-  const n = narrator();
+  const n = narrator(4);
   const durations = IDS.map((_, i) => 1 + (i % 5));
   const out = speak(n, IDS, { durations });
   expect(out.audio.length).toBe(durations.reduce((x, y) => x + y, 0) * n.hop());
@@ -49,16 +49,16 @@ test("given durations give audio of that length", () => {
 });
 
 test("golden hashes of the output", () => {
-  const out = speak(narrator(), IDS);
+  const out = speak(narrator(4), IDS, {});
   expect({ durations: sha256(out.durations), audio: sha256(out.audio) }).toEqual(GOLDEN);
 });
 
 // --- Bad inputs: a clear error ------------------------------------------------------------------------
 
 test("bad inputs give a clear error", () => {
-  const s = narrator();
-  expect(() => speak(s, [])).toThrow(refusal(/no tokens/));
-  expect(() => speak(s, [1, 178])).toThrow(refusal(/out of range/));
+  const s = narrator(4);
+  expect(() => speak(s, [], {})).toThrow(refusal(/no tokens/));
+  expect(() => speak(s, [1, 178], {})).toThrow(refusal(/out of range/));
   expect(() => speak(s, [1, 2], { voice: 2 })).toThrow(refusal(/voice/));
   expect(() => speak(s, [1, 2], { durations: [1] })).toThrow(refusal(/duration/));
   expect(() => speak(s, [1, 2], { durations: [0, 0] })).toThrow(refusal(/no frames/));
@@ -73,17 +73,17 @@ test("bad inputs give a clear error", () => {
 });
 
 test("the engine gives the same bytes after a failed call", () => {
-  const n = narrator();
-  const before = sha256(speak(n, IDS).audio);
+  const n = narrator(4);
+  const before = sha256(speak(n, IDS, {}).audio);
   expect(() => speak(n, [1, 2], { durations: [2 ** 23, 1] })).toThrow(refusal(/frames/));
-  expect(sha256(speak(n, IDS).audio)).toBe(before);
+  expect(sha256(speak(n, IDS, {}).audio)).toBe(before);
 });
 
 // --- Bad weight files: a clear error ------------------------------------------------------------------
 
 test("weight files that are truncated, padded or not weight files fail with a clear error", () => {
-  const good = bytes();
-  const { data } = readHeader(randomWeights());
+  const good = bytes({});
+  const { data } = readHeader(randomWeights({}));
   for (const cut of [
     0,
     3,

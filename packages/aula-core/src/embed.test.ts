@@ -51,7 +51,7 @@ const file = fileAsset;
 
 /** The timeline of a say and an embed of the file `given`. */
 const clipRows = (given: string, image?: string | null | undefined) => () => [
-  paragraph(),
+  paragraph({}, {}),
   say`A clip plays.`,
   embed`a clip`(file(given), image == null ? undefined : { image: file(image) }),
 ];
@@ -69,7 +69,7 @@ function diagnostics(timeline: () => TimelineItem[]): string[] {
 test("a clip after a say is read with its length, and a sound with a picture or alone is read", () => {
   expect(
     diagnostics(() => [
-      paragraph(),
+      paragraph({}, {}),
       say`A video plays.`,
       embed`a test pattern`(file("clips/demo.mp4")),
       say`A sound plays over a picture.`,
@@ -102,14 +102,14 @@ test("a file that is missing, or that is not a clip, is an error at the embed li
 });
 
 test("an embed with no say before it, or a second embed after one say, is an error", () => {
-  expect(diagnostics(() => [paragraph(), embed`a clip`(file("clips/demo.mp4")), say`Late.`])).toMatchInlineSnapshot(`
+  expect(diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`])).toMatchInlineSnapshot(`
     [
       "error 105: embed: called before the first say of its paragraph",
     ]
   `);
   expect(
     diagnostics(() => [
-      paragraph(),
+      paragraph({}, {}),
       say`A clip plays.`,
       embed`a clip`(file("clips/demo.mp4")),
       embed`a clip again`(file("clips/demo.mp4")),
@@ -121,7 +121,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
   `);
   expect(
     diagnostics(() => [
-      paragraph(),
+      paragraph({}, {}),
       say`A clip plays.`,
       embed`a clip`(file("clips/demo.mp4")),
       show`a note``25%`(() => undefined),

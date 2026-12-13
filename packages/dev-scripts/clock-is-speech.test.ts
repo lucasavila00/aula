@@ -60,12 +60,12 @@ const clockOf = (speech: Speech): Timing => ({
 test("the clock of each cue of examples/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   const narrator = aulaVoice(capabilities, options, "en");
   // The videos of examples/index.ts, drafts too.
-  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"), [], [], undefined);
   const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;
   for (const project of found) {
-    const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
+    const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
     for (const [index, chapter] of script.entries()) {
       const timings: Timing[] = [];
       const speeches: Speech[] = [];
@@ -93,12 +93,12 @@ test("the clock of each cue of examples/ is the clock of its speech", { timeout:
   // a fresh narrator gives the same samples of a cue (the same samples on two runs).
   const ptNarrator = aulaVoice(capabilities, options, "pt-BR");
   const ptFresh = aulaVoice(capabilities, options, "pt-BR");
-  const ptRoot = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples/language-pt-br"));
+  const ptRoot = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples/language-pt-br"), [], [], undefined);
   const ptProjects = resolveVideos(ptRoot.entry, inputsOf(ptRoot, recommendedVoice, undefined)).videos;
   expect(ptProjects).toHaveLength(1);
   for (const project of ptProjects) {
     expect(project.language).toBe("pt-BR");
-    const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
+    const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
     let ptCues = 0;
     for (const [index, chapter] of script.entries()) {
       const timings: Timing[] = [];

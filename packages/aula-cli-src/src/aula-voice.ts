@@ -78,7 +78,7 @@ export function createNarrators(
   fetch: Fetch,
   cache: string,
 ): Narrators {
-  return narrators(capabilities, options(capabilities, fetch, cache));
+  return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
 }
 
 /** aula-voice of `language` on aula-tts, with its weight file in the asset cache. */
@@ -120,7 +120,7 @@ export function pooledNarrators(
   fetch: Fetch,
   cache: string,
 ): PooledNarrators {
-  const given = options(capabilities, fetch, cache);
+  const given = options(capabilities, fetch, cache, "aula-voice");
   // The files of each voice, checked once by file: `files` (`projectNarrator`) and each cue wait
   // for the same check, shared by every group of this process.
   const checked = voiceFileChecks(capabilities, given);
@@ -187,7 +187,7 @@ export function aulaVoiceWeights(
   cache: string,
   language: NarrationLanguage,
 ): () => Promise<Uint8Array> {
-  return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache), language);
+  return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache, "aula-voice"), language);
 }
 
 /** The samples of stem files of the music library, in the asset cache: the first call downloads them. */

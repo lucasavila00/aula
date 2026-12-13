@@ -35,7 +35,7 @@ function capabilities(out: string[]) {
   return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) =>
@@ -62,9 +62,9 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
 
 test("every finding of aula check --json has a code", async () => {
   const results = await Promise.all([
-    checkJson(resolvedVideo(errors)),
-    checkJson(resolvedVideo(unloaded)),
-    checkJson(resolvedVideo(notes)),
+    checkJson(resolvedVideo(errors), []),
+    checkJson(resolvedVideo(unloaded), []),
+    checkJson(resolvedVideo(notes), []),
   ]);
   const findings = results.flatMap(findingsOf);
   expect(findings.length).toBeGreaterThan(0);
@@ -78,11 +78,11 @@ test("every finding of aula check --json has a code", async () => {
 
 test("the text of aula check shows the code of each finding: the first line is severity[code]: message (#1141)", async () => {
   for (const project of [errors, unloaded, notes]) {
-    const fromJson = findingsOf(await checkJson(resolvedVideo(project))).map(
+    const fromJson = findingsOf(await checkJson(resolvedVideo(project), [])).map(
       (finding) => `${String(finding.code)}: ${String(finding.message)}`,
     );
     const checked: string[] = [];
-    await check(capabilities(checked), ROOT, resolvedVideo(project), []);
+    await check(capabilities(checked), ROOT, resolvedVideo(project), [], false);
     const fromText = checked.flatMap((text) => {
       const first = /^(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(text.split("\n")[0] ?? "");
       return first == null ? [] : [`${first[1] ?? ""}: ${first[2] ?? ""}`];
@@ -124,20 +124,20 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
   expect(findings).toContainEqual(expect.objectContaining({ severity: "error", code: "test-missing-glyph", message }));
   expect(Reflect.get(result, "errors")).toBeGreaterThan(0);
   const text: string[] = [];
-  expect(await check(capabilities(text), ROOT, project, [])).toBe(false);
+  expect(await check(capabilities(text), ROOT, project, [], false)).toBe(false);
   expect(text.join("\n")).toContain(`error[test-missing-glyph]: ${message}`);
 });
 
 test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {
   for (const project of [errors, unloaded, notes]) {
     const checked: string[] = [];
-    await check(capabilities(checked), ROOT, resolvedVideo(project), []);
+    await check(capabilities(checked), ROOT, resolvedVideo(project), [], false);
     const fromCheck = checked.flatMap((text) => {
       const first = text.split("\n")[0] ?? "";
       return /^(error|warning)\[[a-z0-9-]+\]: /.test(first) ? [first] : [];
     });
     const timed: string[] = [];
-    await timeline(capabilities(timed), ROOT, resolvedVideo(project), []);
+    await timeline(capabilities(timed), ROOT, resolvedVideo(project), [], false);
     const fromTimeline = timed
       .join("")
       .split("\n")

@@ -44,16 +44,16 @@ const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title: SayT
 };
 
 /** The unclear words of the first paragraph of a one-chapter project with these timeline. */
-const ofTimeline = (timeline: () => TimelineItem[], lexicon: Lexicon) => ofProject(timeline, lexicon)[2];
+const ofTimeline = (timeline: () => TimelineItem[], lexicon: Lexicon) => ofProject(timeline, lexicon, say`Words`, say`Words`)[2];
 
 /** Each unclear word of a text as `kind word: reading`. */
 const lines = (text: string) => unclearWords(words(text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
 
 test("an unknown word: no dictionary has it, so eSpeak NG reads it", () => {
   expect(lines("The playhead moves, and Lottie keeps the Kolmogorov file.")).toEqual([
-    `unknown playhead: ${phonemize("playhead")}`,
-    `unknown Lottie: ${phonemize("Lottie")}`,
-    `unknown Kolmogorov: ${phonemize("Kolmogorov")}`,
+    `unknown playhead: ${phonemize("playhead", {})}`,
+    `unknown Lottie: ${phonemize("Lottie", {})}`,
+    `unknown Kolmogorov: ${phonemize("Kolmogorov", {})}`,
   ]);
   // The word has no marks around it and no possessive, and each use is in the list.
   expect(lines("(Manim) and “Manim's” file. Manim, then.").map((l) => l.split(":")[0])).toEqual([
@@ -62,7 +62,7 @@ test("an unknown word: no dictionary has it, so eSpeak NG reads it", () => {
     "unknown Manim",
   ]);
   // The reading is the reading of the whole word, as the video lexicon takes it.
-  expect(lines("Use Node.js here.")).toEqual([`unknown Node.js: ${phonemize("Node.js")}`]);
+  expect(lines("Use Node.js here.")).toEqual([`unknown Node.js: ${phonemize("Node.js", {})}`]);
   // A code name is unknown only when a part of it is not a word.
   expect(lines("Call addUpdater with rateFunc.").map((l) => l.split(":")[0])).toEqual(["unknown rateFunc"]);
 });
@@ -99,17 +99,17 @@ test("an ambiguous word: the context decides its reading, and the lexicon gives 
 });
 
 const withPronounce = () => [
-  paragraph(),
+  paragraph({}, {}),
   say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbIts" } })}.`,
   show`a hold``25%`,
   say`Then Manim is here.`,
 ];
-const plain = () => [paragraph(), say`Manim's GB and Lottie, with sin and (Manim).`, show`a hold``25%`];
-const short = () => [paragraph(), say`A square.`, show`a hold``25%`];
+const plain = () => [paragraph({}, {}), say`Manim's GB and Lottie, with sin and (Manim).`, show`a hold``25%`];
+const short = () => [paragraph({}, {}), say`A square.`, show`a hold``25%`];
 
 test("a word that pronounce decides is not in the list", () => {
   // Only the use with no `pronounce`.
-  expect(ofTimeline(withPronounce)).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim") }]);
+  expect(ofTimeline(withPronounce, {})).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim", {}) }]);
 });
 
 test("a word that the video lexicon decides is not in the list", () => {
@@ -117,7 +117,7 @@ test("a word that the video lexicon decides is not in the list", () => {
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
     // An entry with the reading that the word has now says that the reading is correct.
-    Lottie: { phonemes: { aula: phonemize("Lottie") } },
+    Lottie: { phonemes: { aula: phonemize("Lottie", {}) } },
     GB: { say: "gigabytes" },
     sin: { say: "sine" },
   };
@@ -136,7 +136,7 @@ test("the title and the headings: the video lexicon decides their words too", ()
 
 test("the phonemes do not change", () => {
   const text = "Manim draws the sin of x in GB at 3:00, and Lottie keeps it.";
-  const before = phonemize(text);
+  const before = phonemize(text, {});
   unclearWords(words(text));
-  expect(phonemize(text)).toBe(before);
+  expect(phonemize(text, {})).toBe(before);
 });
