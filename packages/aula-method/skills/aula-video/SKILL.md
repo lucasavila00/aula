@@ -7,7 +7,11 @@ description: Make or change a narrated explainer video with aula - a new video f
 
 **Goal**: the video says and shows what the sources support and what the person asks, and each part that the person did not reject stays as it is. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has how to make each asset and its check, the commands and the effort levels. [RULES.md](../../RULES.md) has the rules of each asset. [REVIEW.md](../../REVIEW.md) has the text review and the picture review.
 
-If the repository has no `package.json` with the aula packages, set it up first (refer to [Set up a repository](../../METHOD.md#set-up-a-repository)). `aula check <video>` tells where the video is: `<video> has no index.ts` means a new video, and the count line gives the errors and the open moves.
+If the repository has no `package.json` with the aula packages, set it up first (refer to [Set up a repository](../../METHOD.md#set-up-a-repository)). `aula check <root>` tells where the video is: `<root> has no index.ts` means a new video, and the count line gives the errors and the open moves.
+
+## A playlist-based repository
+
+In a repository with a series, the folder argument of every command is the folder of the series (its root), and one video is selected with `--video <id>`: `aula check <root> --video <id> [<chapter>]`, `aula timeline <root> --video <id> <chapter>`, `aula preview <root> --video <id> <folder> …` and `aula export <root> --video <id> <file.mp4>`. With no `--video <id>`, `check` on a series checks every video and takes no chapters. A command run on the folder of a video itself loads only that video: it uses only that video's own `base` and `warningsAreErrors`, so a `base: method()` or a mode given at the series root does not apply there. Refer to [A playlist-based repository](../../METHOD.md#a-playlist-based-repository).
 
 ## The assets
 
@@ -70,5 +74,5 @@ A kept script keeps each spoken word. A new storyboard can split a `say` at a wo
 - The video does what the person asked: each item of the request, checked against the person's words, is done or listed as open.
 - Each kept asset is the same as in git before the change. For a kept script: the joined `say` texts of each paragraph.
 - Each asset that was made passed its check, or its open findings are listed for the person.
-- `aula check <video>` has no error and no open move (and, with `warningsAreErrors` enabled, no warning).
+- `aula check <root>` has no error and no open move (and, with `warningsAreErrors` enabled, no warning).
 - The person has the `aula web` address (refer to [Watch](../../METHOD.md#watch)), and, after a research, the source files and the gaps.

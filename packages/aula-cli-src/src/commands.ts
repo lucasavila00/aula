@@ -17,6 +17,7 @@ import { Capabilities } from "@beff/diy";
 
 import {
   DEFAULT_VOICE,
+  isAulaSeries,
   m,
   noticeBand,
   noticeText,
@@ -57,6 +58,7 @@ import {
   noteLine,
   notesLine,
   notesOf,
+  oneVideo,
   othersLine,
   type Overlay,
   overlayPlan,
@@ -326,7 +328,11 @@ async function failedCheck(
 
 /** `aula check <folder>`: checks the videos of the `index.ts` of `folder` (a video, or a series in
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
- * false when any fail. Chapters need one video. A series of more than one video prints progress
+ * false when any fail. Chapters need one video: the folder gives one, or `videoId` (`--video <id>`)
+ * picks one of its series, as `oneVideo` picks it for `timeline`, `preview` and `export`; the
+ * picked video is the one `seriesVideos` resolved from the series module, so the `base` and
+ * `warningsAreErrors` of the series apply to it. With no `videoId`, a series is checked every video
+ * with no chapters. A series of more than one video prints progress
  * and a short summary on stderr. All the videos run `check` in this process at the same time, and
  * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
  * Each video has its own cue group (`cueGroup`), so in a series a cue that fails fails only its
@@ -341,16 +347,35 @@ export async function checkRoot(
   only: readonly string[],
   json = false,
   includeDrafts = false,
+  videoId?: string,
 ): Promise<boolean> {
-  const loaded = seriesVideos(await loadIndex(capabilities, cwd, folder, only)).videos.map(({ video }) => ({
-    label: video.id,
-    video,
-  }));
+  const root = await loadIndex(capabilities, cwd, folder, only);
+  const resolved = seriesVideos(root).videos.map(({ video }) => ({ label: video.id, video }));
+  // With `--video <id>`, only that video is checked, picked as the commands of one video pick
+  // theirs (`oneVideo`): an unknown id lists the ids, a draft needs `--include-drafts`.
+  const loaded =
+    videoId === undefined
+      ? resolved
+      : [
+          {
+            label: videoId,
+            video: oneVideo(
+              resolved.map((each) => ({ id: each.video.id, draft: each.video.draft, video: each.video })),
+              {
+                command: "check",
+                folder: path.relative(cwd, folder) || ".",
+                series: isAulaSeries(root),
+                video: videoId,
+                includeDrafts,
+              },
+            ).video,
+          },
+        ];
   const projects = loaded.filter((each) => includeDrafts || !each.video.draft);
   if (projects.length > 1 && only.length > 0) {
     throw wrongArgument(
-      "aula check takes chapters only when the folder gives one video",
-      "pass the folder of one video, or omit the chapters to check every video",
+      `aula check needs one video for its chapters: ${path.relative(cwd, folder) || "."}/index.ts is a series; give --video <id>`,
+      `the ids of the videos: ${projects.map((each) => each.video.id).join(", ") || "none"}`,
     );
   }
 
