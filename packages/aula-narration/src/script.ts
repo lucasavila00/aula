@@ -115,16 +115,17 @@ export function cueSamples(speech: Speech, place: CuePlace): Float32Array<ArrayB
 export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing[]): Narration {
   const rate = timings[0]?.sampleRate ?? 0;
   if (timings.some((t) => t.sampleRate !== rate)) throw new Error("the narrator changed its sample rate");
-  const spoken = timings.map((t) =>
-    t.words
+  const spoken = timings.map((t) => {
+    const { samples } = t;
+    return t.words
       ? {
-          samples: t.samples,
+          samples,
           starts: starts(t.words),
           ...(t.sentences == null ? {} : { sentences: Float64Array.from(t.sentences) }),
           ...(t.spoken == null ? {} : { words: t.spoken }),
         }
-      : { samples: t.samples },
-  );
+      : { samples };
+  });
   return chapterNarration(cues, spoken, rate);
 }
 

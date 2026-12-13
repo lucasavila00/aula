@@ -3098,8 +3098,9 @@ export interface FaceOptions {
 
 /** The request to the font resolver of a text of `label` with these options. */
 export function faceStyle(label: string, o: FaceOptions, role: TextRole): FaceStyle {
+  const { font } = o;
   return {
-    ...(o.font == null ? {} : { font: o.font }),
+    ...(font == null ? {} : { font }),
     role: o.role ?? role,
     ...(o.weight == null ? {} : { weight: weightNumber(label, o.weight) }),
     slant: slantOf(o.slant ?? NORMAL),
@@ -3360,17 +3361,19 @@ export function Code(opts: CodeOptions): CodeMobject {
   const text = opts.paragraphConfig ?? {};
   const from = opts.lineNumbersFrom ?? 1;
   if (!Number.isSafeInteger(from)) wrong("Code", `lineNumbersFrom must be an integer; got ${String(from)}`);
+  const { language } = opts;
+  const { fillColor, strokeColor } = bg;
   const block = engine.code(opts.codeString, {
-    ...(opts.language == null ? {} : { language: opts.language }),
+    ...(language == null ? {} : { language }),
     formatterStyle: style,
     tabWidth: opts.tabWidth ?? 4,
     addLineNumbers: opts.addLineNumbers ?? true,
     lineNumbersFrom: BigInt(from),
     background: opts.background ?? "rectangle",
     buff: bg.buff ?? 0.3,
-    ...(bg.fillColor == null ? {} : { fillColor: bg.fillColor }),
+    ...(fillColor == null ? {} : { fillColor }),
     fillOpacity: bg.fillOpacity ?? 1,
-    ...(bg.strokeColor == null ? {} : { strokeColor: bg.strokeColor }),
+    ...(strokeColor == null ? {} : { strokeColor }),
     strokeWidth: bg.strokeWidth ?? 1,
     cornerRadius: bg.cornerRadius ?? 0.2,
     fontSize: text.fontSize ?? 24,
@@ -3789,11 +3792,12 @@ function numberSettings(label: string, o: DecimalNumberOptions, places: number):
   if (!Number.isSafeInteger(p) || p < 0 || p > 100) {
     wrong(label, `numDecimalPlaces must be a whole number from 0 to 100; got ${String(p)}`);
   }
+  const { unit } = o;
   return {
     numDecimalPlaces: p,
     includeSign: o.includeSign ?? false,
     groupWithCommas: o.groupWithCommas ?? true,
-    ...(o.unit == null ? {} : { unit: o.unit }),
+    ...(unit == null ? {} : { unit }),
     edgeToFix: o.edgeToFix ?? LEFT,
     fontSize: o.fontSize ?? 48,
     color: o.color ?? ink(),
@@ -4603,10 +4607,11 @@ function clipFile(
     }
     picture = found.path;
   }
+  const { kind, seconds } = probed;
   return {
     path: main.path,
     image: picture,
-    file: { tag: "ok", val: { kind: probed.kind, seconds: probed.seconds } },
+    file: { tag: "ok", val: { kind, seconds } },
     problems: [],
   };
 }

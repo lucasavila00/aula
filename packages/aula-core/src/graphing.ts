@@ -481,9 +481,10 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     scaling,
     labelConstructor: opts.labelConstructor ?? defaultLabel,
   };
+  const { length } = opts;
   const handle = engine.numberLine({
     xRange,
-    ...(opts.length == null ? {} : { length: opts.length }),
+    ...(length == null ? {} : { length }),
     unitSize: opts.unitSize ?? 1,
     includeTicks: opts.includeTicks ?? true,
     tickSize: settings.tickSize,
@@ -2084,8 +2085,9 @@ export function BarChart(values: readonly number[], opts: BarChartOptions = {}):
   if (barNames != null) {
     const x = chart.xAxis;
     const labels = barNames.map((name, i) => {
-      const label = x.labelConstructor(name, { fontSize: x.fontSize });
-      if (label.fontSize > 0) label.scale(x.fontSize / label.fontSize);
+      const { fontSize } = x;
+      const label = x.labelConstructor(name, { fontSize });
+      if (label.fontSize > 0) label.scale(fontSize / label.fontSize);
       return label.nextTo(x.numberToPoint(i + 0.5), (values[i] ?? 0) < 0 ? UP : DOWN, { buff: x.lineToNumberBuff });
     });
     x.add(VGroup(labels));

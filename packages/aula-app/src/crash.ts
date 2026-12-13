@@ -131,7 +131,8 @@ export function showCrash(
   const screen = element("div", "crash", "");
   screen.setAttribute("role", "alert");
   screen.append(element("h1", "", strings.crash.stopped), element("p", "message", crash.message));
-  if (crash.place != null) screen.append(element("p", "place", fill(strings.crash.atPlace, { place: crash.place })));
+  const place = crash.place;
+  if (place != null) screen.append(element("p", "place", fill(strings.crash.atPlace, { place })));
   if (crash.stack.length > 0) screen.append(element("pre", "stack", crash.stack.join("\n")));
   const report = element("details", "report", "");
   const reportText = element("pre", "", actions.report());

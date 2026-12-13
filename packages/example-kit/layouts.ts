@@ -81,10 +81,11 @@ const CHIP: ChipOptions = {
  * optional INK label (child 1). */
 export function chip(height: number, color: m.Color, given: Partial<ChipOptions> = {}): m.Mobject {
   const o = { ...CHIP, ...given };
+  const { opacity } = o;
   const rect = m
     .Rectangle({ width: o.width, height })
     .setStroke(color, { width: 2.0, opacity: 1.0 })
-    .setFill(color, { opacity: o.opacity });
+    .setFill(color, { opacity });
   const group = m.VGroup(rect);
   if (o.label != null) {
     group.add(m.Text(o.label, { fontSize: o.size, color: INK }).moveTo(rect));
@@ -131,11 +132,13 @@ const LADDER: LadderOptions = {
  * Methods: mob(), rung(i), rects(), empty(i), erase(i, label, size). */
 export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Partial<LadderOptions> = {}) {
   const o = { ...LADDER, ...given };
+  const { buff } = o;
   const rungs = m
     .VGroup(
       ...rows.map(([name, color]) => {
+        const { width, height } = o;
         const rect = m
-          .Rectangle({ width: o.width, height: o.height })
+          .Rectangle({ width, height })
           .setStroke(color, { width: 4.0, opacity: 1.0 })
           .setFill(color, { opacity: 0.3 });
         const label = m.Text(name, { fontSize: o.size, color: INK }).moveTo(rect);
@@ -145,7 +148,7 @@ export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Par
         return m.VGroup(rect, label);
       }),
     )
-    .arrange(m.DOWN, { buff: o.buff });
+    .arrange(m.DOWN, { buff });
   const group = m.VGroup(rungs);
   if (o.top != null) {
     group.add(m.Text(o.top, { fontSize: 16.0, color: DIM }).nextTo(rungs, m.UP, { buff: 0.12 }));

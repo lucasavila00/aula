@@ -291,12 +291,18 @@ function Playlist({
   const shell = useShell();
   const { site, videos, chosen } = useSelector(
     shell.side,
-    (side) => ({ site: side.site, videos: side.videos, chosen: side.chosen }),
+    (side) => {
+      const { site: selectedSite, videos: selectedVideos, chosen: selectedChosen } = side;
+      return { site: selectedSite, videos: selectedVideos, chosen: selectedChosen };
+    },
     { compare: shallow },
   );
   const { playlist, manyVideos } = useSelector(
     shell.ui,
-    (ui) => ({ playlist: ui.playlist, manyVideos: ui.manyVideos }),
+    (ui) => {
+      const { playlist: selectedPlaylist, manyVideos: selectedManyVideos } = ui;
+      return { playlist: selectedPlaylist, manyVideos: selectedManyVideos };
+    },
     { compare: shallow },
   );
   // The list opens on the current video.
@@ -619,7 +625,7 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, Ref<HTMLButtonElement>> 
  * two columns of the wide layout (`columns`), where the side column is as high as the viewport, is
  * it a panel with its own scroll. */
 function ArticleChapters(props: { video: string; titles: readonly string[] }) {
-  const { titles } = props;
+  const { titles, video } = props;
   const shell = useShell();
   return (
     <div
@@ -631,7 +637,7 @@ function ArticleChapters(props: { video: string; titles: readonly string[] }) {
           <li key={at}>
             <Link
               to={routeOf("article")}
-              params={{ video: props.video }}
+              params={{ video }}
               hash={`c${String(at)}`}
               activeOptions={SECTION}
               className={ROW}
@@ -650,7 +656,7 @@ function ArticleChapters(props: { video: string; titles: readonly string[] }) {
  * its timeline, the title card first), each a link to its chapter slide (`#c<n>` of the
  * slides page), which the fragment follows by replace as the carousel moves. */
 function SlideChapters(props: { video: string; titles: readonly string[] }) {
-  const { titles } = props;
+  const { titles, video } = props;
   const shell = useShell();
   return (
     <div
@@ -662,7 +668,7 @@ function SlideChapters(props: { video: string; titles: readonly string[] }) {
           <li key={at}>
             <Link
               to={routeOf("slides")}
-              params={{ video: props.video }}
+              params={{ video }}
               hash={`c${String(at)}`}
               activeOptions={SECTION}
               className={ROW}
@@ -702,13 +708,22 @@ export function Side() {
   const shell = useShell();
   const { videos, chosen, focus, chapters, notice } = useSelector(
     shell.side,
-    (side) => ({
-      videos: side.videos,
-      chosen: side.chosen,
-      focus: side.focus,
-      chapters: side.chapters,
-      notice: side.notice,
-    }),
+    (side) => {
+      const {
+        videos: selectedVideos,
+        chosen: selectedChosen,
+        focus: selectedFocus,
+        chapters: selectedChapters,
+        notice: selectedNotice,
+      } = side;
+      return {
+        videos: selectedVideos,
+        chosen: selectedChosen,
+        focus: selectedFocus,
+        chapters: selectedChapters,
+        notice: selectedNotice,
+      };
+    },
     { compare: shallow },
   );
   const shown = shownView(useMatches({ select: (matches) => matches.at(-1) }));

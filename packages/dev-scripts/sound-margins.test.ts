@@ -151,12 +151,13 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
     const again = await fresh.speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
     expect(again.words).toEqual(speech.words);
+    const { spoken } = again;
     expect(timing).toEqual({
       samples: again.samples.length,
       sampleRate: RATE,
       words: again.words,
       sentences: again.sentences,
-      ...(again.spoken == null ? {} : { spoken: again.spoken }),
+      ...(spoken == null ? {} : { spoken }),
     });
   },
 );

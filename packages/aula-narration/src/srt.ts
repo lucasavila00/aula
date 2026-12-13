@@ -124,7 +124,7 @@ function cueSubtitles(words: readonly TimedWord[]): Subtitle[] {
     start: block[0]?.start ?? 0,
     end: block[block.length - 1]?.end ?? 0,
     text: wrapLines(block.map((w) => w.text)),
-    words: block.map((w) => ({ text: w.text, start: w.start })),
+    words: block.map(({ text, start }) => ({ text, start })),
   }));
 }
 

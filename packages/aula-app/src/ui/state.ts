@@ -917,10 +917,13 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
       });
     case "chosen":
       return same({ ...state, chosen: true });
-    case "playing":
-      return same(withControls(state, { playing: event.playing }));
+    case "playing": {
+      const { playing } = event;
+      return same(withControls(state, { playing }));
+    }
     case "pointer down": {
-      const pointed = withControls(state, { input: event.input });
+      const { input } = event;
+      const pointed = withControls(state, { input });
       // A touch on a control keeps the controls for their time.
       return event.input === "touch" && event.control ? wake(pointed, event.at) : same(pointed);
     }
@@ -928,8 +931,10 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
       return wake(withControls(state, { input: "mouse" }), event.at);
     case "mouse leave":
       return same(withControls(sleep(state), { over: false }));
-    case "bar hover":
-      return same(withControls(state, { over: event.over }));
+    case "bar hover": {
+      const { over } = event;
+      return same(withControls(state, { over }));
+    }
     case "stage click":
       return stageClick(state, event.at);
     case "drag":
@@ -1102,11 +1107,13 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return state.dialog
         ? { state: { ...state, dialog: false }, effects: [{ kind: "focus", target: "settings" }] }
         : same(state);
-    case "context menu":
+    case "context menu": {
+      const { x, y } = event;
       return {
-        state: { ...state, menu: { open: false }, context: { x: event.x, y: event.y } },
+        state: { ...state, menu: { open: false }, context: { x, y } },
         effects: [{ kind: "focus", target: "context" }],
       };
+    }
     case "context closed":
       return state.context == null
         ? same(state)
@@ -1131,15 +1138,17 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return kept(state, event);
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
-    case "video":
+    case "video": {
       // A video that the build has not loaded keeps the video's values of the last one.
+      const { name, theme } = event;
       return same({
         ...state,
-        language: event.theme?.language ?? state.language,
-        videoValues: event.theme == null ? state.videoValues : videoValues(event.theme, state.videoValues.mode),
-        video: { name: event.name, theme: event.theme },
-        look: event.theme ?? state.look,
+        language: theme?.language ?? state.language,
+        videoValues: theme == null ? state.videoValues : videoValues(theme, state.videoValues.mode),
+        video: { name, theme },
+        look: theme ?? state.look,
       });
+    }
     case "prepared":
       return state.picking?.id === event.id ? choose(state, state.picking.picked) : same(state);
     case "prepare failed":

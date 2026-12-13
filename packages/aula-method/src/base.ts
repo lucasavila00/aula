@@ -214,7 +214,7 @@ export function method(config?: MethodConfig | null | undefined): ThemePart {
     return [
       {
         ...rule,
-        ...(settingOf.severity == null ? {} : { severity: settingOf.severity }),
+        severity: settingOf.severity ?? rule.severity,
         ...(settingOf.options == null ? {} : { options: { ...rule.options, ...settingOf.options } }),
       },
     ];

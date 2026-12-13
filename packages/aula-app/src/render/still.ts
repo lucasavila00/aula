@@ -63,7 +63,7 @@ export async function paintStills<P extends PathLike, I>(
       pick: (...args) => module.pick(...args),
       scratch: (width, height): Scratch<P, I> => {
         const made = surface.makeCanvas(width, height);
-        return { context: made.context, image: made.image };
+        return made;
       },
     };
     const blobs = new Map<number, Promise<Blob>>();

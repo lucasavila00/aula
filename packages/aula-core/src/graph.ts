@@ -517,15 +517,16 @@ export class GraphMobject extends Mobject {
     this.#defaultEdgeConfig = Object.fromEntries(Object.entries(o.edgeConfig ?? {}).filter(([k]) => !k.includes(",")));
     if (o.edgeType != null) this.#edgeType = o.edgeType;
     this.addVertices(...vertices, {
-      ...(o.labels == null ? {} : { labels: o.labels }),
+      labels: o.labels,
       labelFillColor: o.labelFillColor ?? BLACK,
-      ...(o.vertexType == null ? {} : { vertexType: o.vertexType }),
-      ...(o.vertexConfig == null ? {} : { vertexConfig: o.vertexConfig }),
-      ...(o.vertexMobjects == null ? {} : { vertexMobjects: o.vertexMobjects }),
+      vertexType: o.vertexType,
+      vertexConfig: o.vertexConfig,
+      vertexMobjects: o.vertexMobjects,
     });
     const pos = layoutOf(vertices, edges, o);
     for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
-    this.addEdges(...edges, o.edgeConfig == null ? {} : { edgeConfig: o.edgeConfig });
+    const { edgeConfig } = o;
+    this.addEdges(...edges, { edgeConfig });
     this.addUpdater((g) => g.updateEdges());
   }
 

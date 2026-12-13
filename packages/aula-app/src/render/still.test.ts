@@ -245,7 +245,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
       pick: (...args) => module.pick(...args),
       scratch: (width, height): Scratch<Path, string> => {
         const madeCanvas = made.makeCanvas(width, height);
-        return { context: madeCanvas.context, image: madeCanvas.image };
+        return madeCanvas;
       },
     },
   );
@@ -299,7 +299,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
       pick: (...args) => module.pick(...args),
       scratch: (width, height): Scratch<Path, string> => {
         const madeCanvas = made.makeCanvas(width, height);
-        return { context: madeCanvas.context, image: madeCanvas.image };
+        return madeCanvas;
       },
     },
   );

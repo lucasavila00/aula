@@ -1825,12 +1825,8 @@ export type LabeledLineOptions = ArrowSettings &
     end?: Point | Mobject | null | undefined;
   };
 
-function labelOptions(o: LabelOptions): LabelOptions {
-  return {
-    ...(o.labelConfig == null ? {} : { labelConfig: o.labelConfig }),
-    ...(o.boxConfig == null ? {} : { boxConfig: o.boxConfig }),
-    ...(o.frameConfig == null ? {} : { frameConfig: o.frameConfig }),
-  };
+function labelOptions({ labelConfig, boxConfig, frameConfig }: LabelOptions): LabelOptions {
+  return { labelConfig, boxConfig, frameConfig };
 }
 function putLabel<T extends Mobject>(line: T, label: string | Mobject, position: number, o: LabelOptions): T {
   const l = Label(label, labelOptions(o));

@@ -162,7 +162,8 @@ async function makeTexture(): Promise<TextureMade | null | undefined> {
     chapter.made += 1;
     painted = null;
     draw();
-    return { index: chapter.index, id: chapter.id, made: chapter.made };
+    const { index, id, made } = chapter;
+    return { index, id, made };
   }
   return null;
 }
@@ -213,12 +214,14 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
     case "remove":
       drop(message.index);
       break;
-    case "show":
+    case "show": {
       // The page asks for one frame at a time, the last that it wants (client.ts): when the worker
       // is late, the frames between are skipped, and the picture follows the audio clock.
-      wanted = { index: message.index, frame: message.frame, camera: message.camera };
+      const { index, frame, camera } = message;
+      wanted = { index, frame, camera };
       draw();
       return null;
+    }
     case "texture":
       return makeTexture();
     case "clear":
@@ -436,11 +439,12 @@ export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame
       }
       return { frame: slideShown?.frame ?? -1 };
     case "show": {
+      const { frame } = message;
       if (slidePicture?.key !== message.key) {
         // The chapter's sampler loads here, from the transferred bytes, as it did when the
         // page posted them (#1324): the bytes arrived from the build worker on the port.
         const chapter = await chapterBytes(message.key);
-        if (chapter == null || chapter.scene.byteLength === 0) return { frame: message.frame };
+        if (chapter == null || chapter.scene.byteLength === 0) return { frame };
         await loadSlidePicture(message.key, chapter.scene);
       }
       if (message.textKey !== (slideText?.key ?? null)) {
@@ -456,7 +460,7 @@ export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame
       }
       slideShown = message;
       paintSlide(message, module);
-      return { frame: message.frame };
+      return { frame };
     }
     case "forget":
       forgetSlides();

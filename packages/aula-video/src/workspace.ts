@@ -333,21 +333,19 @@ export const listedVideo = ({ id, title, sections, page }: LocalVideo): Video =>
 
 /** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
  * build sends them when it loads the video, and the article has them in its data. */
-export const playerTheme = (
-  project: Pick<
-    LocalVideo,
-    "narrator" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
-  >,
-): PlayerTheme => ({
-  narrator: project.narrator,
-  language: project.language,
-  captions: project.captions,
-  pauses: project.pauses,
-  mode: project.mode,
-  page: project.page,
-  background: project.background,
-  notice: project.notice,
-});
+export const playerTheme = ({
+  narrator,
+  language,
+  captions,
+  pauses,
+  mode,
+  page,
+  background,
+  notice,
+}: Pick<
+  LocalVideo,
+  "narrator" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
+>): PlayerTheme => ({ narrator, language, captions, pauses, mode, page, background, notice });
 
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
 export function listedProjects(

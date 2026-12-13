@@ -1036,11 +1036,11 @@ export function localVideos(capabilities: BuildCapabilities): {
       texts._tag === "Right" ? [[], ...texts.right.map((chapter) => chapter.paragraphs.map(paragraphText))] : [];
     if (build.drawings.length !== script.length) {
       build.free();
-      build.drawings = Array.from({ length: script.length }, () => undefined);
-      build.lengths = Array.from({ length: script.length }, () => undefined);
+      build.drawings = Array.from(script, () => undefined);
+      build.lengths = Array.from(script, () => undefined);
     }
-    build.warnings = Array.from({ length: script.length }, () => []);
-    build.drawn = Array.from({ length: script.length }, () => false);
+    build.warnings = Array.from(script, () => []);
+    build.drawn = Array.from(script, () => false);
     build.prune();
     // A drawing whose cues changed: it plays its old speech, so it is not ready. In the window, it
     // keeps its picture until the chapter is drawn again; outside, it goes, and the chapter is made

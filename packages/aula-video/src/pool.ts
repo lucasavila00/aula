@@ -738,11 +738,12 @@ export function serveTasks(
       send({ kind: "result", id, value, memory: memory() });
     } catch (error: unknown) {
       const e = error instanceof Error ? error : new Error(String(error));
+      const { stack } = e;
       send({
         kind: "fail",
         id,
         message: e.message,
-        ...(e.stack == null ? {} : { stack: e.stack }),
+        ...(stack == null ? {} : { stack }),
         memory: memory(),
       });
     }
@@ -757,8 +758,9 @@ export function taskGroup(pool: Pool): <A, R>(task: TaskRef<A, R>, arg: A) => Pr
   let group = new AbortController();
   return async (task, arg) => {
     const own = group;
+    const { signal } = own;
     try {
-      return await pool.run(task, arg, { signal: own.signal });
+      return await pool.run(task, arg, { signal });
     } catch (error: unknown) {
       // A task that the group stopped fails with the reason of the group: the first error.
       if (!own.signal.aborted) {

@@ -351,8 +351,9 @@ describe("the pool with fake workers", () => {
     const fake = fakeTransport();
     const pool = createPool(fake.transport, { ...options, size: 1 });
     const stop = new AbortController();
-    const first = pool.run(TASK, 1, { signal: stop.signal });
-    const second = pool.run(TASK, 2, { signal: stop.signal });
+    const { signal } = stop;
+    const first = pool.run(TASK, 1, { signal });
+    const second = pool.run(TASK, 2, { signal });
     const third = pool.run(TASK, 3);
     await settle();
     stop.abort(new Error("the cue 7 failed"));

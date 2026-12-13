@@ -262,7 +262,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   // resolveVideos checks the ids of the videos across the whole tree; here, the nested series.
   const series = (videosOrSeries as readonly unknown[]).map((entry, i) => {
     if (isAulaVideo(entry)) return undefined;
-    if (isAulaSeries(entry)) return { id: entry.id, title: entry.title };
+    if (isAulaSeries(entry)) return entry;
     return fault(
       `AulaSeries: videos[${String(i)}] is not an AulaVideo or an AulaSeries`,
       "import the default export of the index.ts of the video or of the series",
@@ -329,7 +329,8 @@ function resolved(
   sections: readonly SeriesSection[],
   inputs: VideoInputs,
 ): ResolvedVideo {
-  const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
+  const runNotice = inputs.notice;
+  const notice: ThemePart = runNotice == null ? {} : { picture: { notice: runNotice } };
   const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
   const recommended = written.narration.narrator;
   const voice = inputs.voice(recommended, inputs.language);
@@ -366,7 +367,8 @@ export function resolveVideos(
     const hereWarnings = series.warningsAreErrors ?? nearestWarnings;
     for (const entry of series.videos) {
       if (isAulaSeries(entry)) {
-        visit(entry, here, [...headings, { id: entry.id, title: entry.title }], hereWarnings);
+        const { id, title } = entry;
+        visit(entry, here, [...headings, { id, title }], hereWarnings);
         continue;
       }
       const first = seen.get(entry.id);

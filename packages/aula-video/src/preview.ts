@@ -136,8 +136,9 @@ export function pictureGroups(window: readonly [number, number], stills: readonl
       cols: 3,
       rows: 3,
       tiles: stills.map((s) => {
+        const { name, frame } = s;
         const embed = tileEmbed(s);
-        return embed == null ? { name: s.name, frame: s.frame } : { name: s.name, frame: s.frame, embed };
+        return embed == null ? { name, frame } : { name, frame, embed };
       }),
     },
     { folder: "motion", cols: 4, rows: 4, tiles: motion },

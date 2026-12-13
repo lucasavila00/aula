@@ -72,9 +72,10 @@ export function code(
   codeString: string,
   opts: { language?: string | null | undefined; size?: number | null | undefined } = {},
 ): m.CodeMobject {
+  const { language } = opts;
   return m.Code({
     codeString,
-    ...(opts.language == null ? {} : { language: opts.language }),
+    ...(language == null ? {} : { language }),
     background: "rectangle",
     addLineNumbers: false,
     paragraphConfig: { fontSize: opts.size ?? 20 },

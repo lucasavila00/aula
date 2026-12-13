@@ -10,9 +10,10 @@ import { bedName, pickBed } from "@beff/aula-narration";
  * music (the seed, and the bed that the seed picks). Load the engine first. */
 function factsOf(video: ResolvedVideo, host: Host): VideoFacts {
   const frame = definedAt(video, host);
+  const { file, line, col } = frame;
   return {
     id: video.id,
-    place: { file: frame.file, line: frame.line, col: frame.col },
+    place: { file, line, col },
     music: video.music === false ? undefined : { seed: video.music.seed, bed: bedName(pickBed(video.music.seed)) },
   };
 }

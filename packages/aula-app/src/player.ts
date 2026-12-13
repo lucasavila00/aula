@@ -592,7 +592,7 @@ export function createPlayer(
         ? {
             key: `${String(index)}:${String(embed.at)}:${embed.path}`,
             path: embed.path,
-            ...(embed.image == null ? {} : { image: embed.image }),
+            image: embed.image,
             kind: embed.kind,
             background: embed.background,
             offset: seconds - embed.at / rate,

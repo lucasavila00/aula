@@ -2,7 +2,9 @@
 // `undefined` are reported (the loose `== null` / `!= null` match both), and a nullish type
 // must carry both spellings: a union with exactly one of them, and an optional declaration
 // whose type carries neither, are reported; an optional method signature always is. The
-// visitors get plain fake nodes in the shapes oxlint hands them.
+// `no-useless-object` rule (#1470): an object literal that only copies same-named fields from
+// one object, or copies them again after spreading that object, is reported. The visitors
+// get plain fake nodes in the shapes oxlint hands them.
 import { expect, test } from "vitest";
 
 import plugin from "./lint-plugin.ts";
@@ -18,6 +20,15 @@ interface FakeNode {
   types?: readonly FakeNode[] | null | undefined;
   typeAnnotation?: FakeNode | null | undefined;
   elementType?: FakeNode | null | undefined;
+  properties?: readonly FakeNode[] | null | undefined;
+  key?: FakeNode | null | undefined;
+  kind?: string | null | undefined;
+  method?: boolean | null | undefined;
+  computed?: boolean | null | undefined;
+  shorthand?: boolean | null | undefined;
+  object?: FakeNode | null | undefined;
+  property?: FakeNode | null | undefined;
+  argument?: FakeNode | null | undefined;
 }
 
 const id = (name: string): FakeNode => ({ type: "Identifier", value: undefined, name });
@@ -196,4 +207,117 @@ test("an optional method signature is always reported; a required one is not", (
   expect(messages[0]).toContain("function-valued property");
   visitors.TSMethodSignature({ type: "TSMethodSignature", value: undefined });
   expect(messages).toHaveLength(1);
+});
+
+const member = (source: string, name: string): FakeNode => ({
+  type: "MemberExpression",
+  value: undefined,
+  computed: false,
+  object: id(source),
+  property: id(name),
+});
+const projection = (key: string, source: string): FakeNode => ({
+  type: "Property",
+  value: member(source, key),
+  kind: "init",
+  key: id(key),
+  computed: false,
+  shorthand: false,
+  method: false,
+});
+const spreadOf = (name: string): FakeNode => ({ type: "SpreadElement", value: undefined, argument: id(name) });
+const objectOf = (...properties: readonly FakeNode[]): FakeNode => ({
+  type: "ObjectExpression",
+  value: undefined,
+  properties,
+});
+
+/** The messages `no-useless-object` reports for `node`. */
+function uselessMessages(node: FakeNode): string[] {
+  const messages: string[] = [];
+  const visitors = plugin.rules["no-useless-object"].create({
+    cwd: "",
+    filename: "x.ts",
+    options: [],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  visitors.ObjectExpression(node);
+  return messages;
+}
+
+test("an object that only copies same-named fields from one object is reported", () => {
+  expect(uselessMessages(objectOf(projection("a", "src")))).toHaveLength(1);
+  expect(uselessMessages(objectOf(projection("a", "src"), projection("b", "src")))[0]).toContain(
+    "useless object projections",
+  );
+  // A string-literal key with the same name counts too (`{ "a": src.a }`).
+  expect(uselessMessages(objectOf({ ...projection("a", "src"), key: literal("a") }))).toHaveLength(1);
+});
+
+test("a field copied again after spreading its own source is reported; a spread alone is not", () => {
+  expect(uselessMessages(objectOf(spreadOf("src"), projection("a", "src"), projection("b", "src")))).toHaveLength(1);
+  expect(
+    uselessMessages(objectOf(spreadOf("src"), projection("a", "src"), spreadOf("other"), projection("b", "other"))),
+  ).toHaveLength(1);
+  expect(uselessMessages(objectOf(spreadOf("src")))).toEqual([]);
+  expect(uselessMessages(objectOf(spreadOf("src"), spreadOf("other")))).toEqual([]);
+});
+
+test("projections from different sources, before any spread, or from a non-identifier spread are not reported", () => {
+  expect(uselessMessages(objectOf(projection("a", "src"), projection("b", "other")))).toEqual([]);
+  expect(uselessMessages(objectOf(projection("a", "src"), spreadOf("src")))).toEqual([]);
+  expect(uselessMessages(objectOf(spreadOf("src"), projection("a", "other")))).toEqual([]);
+  expect(uselessMessages(objectOf(projection("a", "src"), spreadOf("other"), projection("b", "other")))).toEqual([]);
+  const fromMember: FakeNode = { type: "SpreadElement", value: undefined, argument: member("ns", "src") };
+  expect(uselessMessages(objectOf(fromMember, projection("a", "src")))).toEqual([]);
+});
+
+test("an object with a field that is not an identity projection is not reported", () => {
+  expect(uselessMessages(objectOf())).toEqual([]);
+  // A different field name, a literal value, and a nested member are not identity projections.
+  expect(
+    uselessMessages(
+      objectOf(projection("a", "src"), { type: "Property", value: literal(1), kind: "init", key: id("b") }),
+    ),
+  ).toEqual([]);
+  expect(
+    uselessMessages({
+      type: "ObjectExpression",
+      value: undefined,
+      properties: [{ ...projection("a", "src"), value: member("src", "b") }],
+    }),
+  ).toEqual([]);
+  const nested: FakeNode = {
+    type: "Property",
+    value: {
+      type: "MemberExpression",
+      value: undefined,
+      computed: false,
+      object: member("src", "ns"),
+      property: id("a"),
+    },
+    kind: "init",
+    key: id("a"),
+    computed: false,
+    shorthand: false,
+    method: false,
+  };
+  expect(uselessMessages(objectOf(nested))).toEqual([]);
+  // Shorthand, computed, method and accessor properties are not identity projections either.
+  expect(uselessMessages(objectOf({ ...projection("a", "src"), shorthand: true, value: id("a") }))).toEqual([]);
+  expect(uselessMessages(objectOf({ ...projection("a", "src"), computed: true }))).toEqual([]);
+  expect(uselessMessages(objectOf({ ...projection("a", "src"), method: true }))).toEqual([]);
+  expect(uselessMessages(objectOf({ ...projection("a", "src"), kind: "get" }))).toEqual([]);
+  const computedMember: FakeNode = {
+    type: "Property",
+    value: { type: "MemberExpression", value: undefined, computed: true, object: id("src"), property: literal("a") },
+    kind: "init",
+    key: id("a"),
+    computed: false,
+    shorthand: false,
+    method: false,
+  };
+  expect(uselessMessages(objectOf(computedMember))).toEqual([]);
 });

@@ -94,7 +94,10 @@ export function Slides() {
   const revision = useSelector(shell.slides.revision, (now) => now);
   const { chapters, paragraphs, chosen } = useSelector(
     shell.side,
-    (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen }),
+    (side) => {
+      const { chapters: selectedChapters, paragraphs: selectedParagraphs, chosen: selectedChosen } = side;
+      return { chapters: selectedChapters, paragraphs: selectedParagraphs, chosen: selectedChosen };
+    },
     { compare: shallow },
   );
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;

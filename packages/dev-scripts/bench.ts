@@ -260,7 +260,8 @@ await fs.mkdir(profiles, { recursive: true });
 
 // The spawned commands run on the root its `aula.json` declares, with `--video` for this
 // video, as `aula` requires (#1427); with no declared root, on the folder given, as before.
-const benchCaps = Capabilities.create<FsCapability>({ fs: effects.fs });
+const { fs: fsCapability } = effects;
+const benchCaps = Capabilities.create<FsCapability>({ fs: fsCapability });
 const projectFolder = path.resolve(root, project);
 const declared = await declaredRoot(benchCaps, root, projectFolder);
 const at =
@@ -289,6 +290,8 @@ const narrations: Record<string, { seconds: number; audioSeconds: number }> = {
   [NARRATOR]: await narrate(chapter.cues),
 };
 
+const { seconds } = check;
+const { chapters, steps, cpu: buildCpu } = built;
 const numbers = {
   project,
   machine: {
@@ -298,8 +301,8 @@ const numbers = {
     cpu: os.cpus()[0]?.model,
   },
   node: process.version,
-  check: { seconds: check.seconds },
-  scene: { chapters: built.chapters, steps: built.steps, cpu: built.cpu },
+  check: { seconds },
+  scene: { chapters, steps, cpu: buildCpu },
   preview: previews,
   narration: { chapter: chapter.name, ...narrations },
 };

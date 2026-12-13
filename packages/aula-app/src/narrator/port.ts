@@ -66,12 +66,8 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       const answer = await ask(cue, voice);
       if (answer.kind === "dropped") throw new DroppedCue(voice);
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);
-      return {
-        samples: answer.samples,
-        sampleRate: answer.sampleRate,
-        words: answer.words,
-        sentences: answer.sentences,
-      };
+      const { samples, sampleRate, words, sentences } = answer;
+      return { samples, sampleRate, words, sentences };
     },
   };
 }

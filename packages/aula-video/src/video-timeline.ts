@@ -194,13 +194,14 @@ function stillName(item: EngineItem): string | undefined | null {
 /** The model item of an engine item, with no findings yet. */
 export function timelineItem(item: EngineItem): ChapterItem {
   const still = stillName(item);
+  const timing = item.kind === "show" || item.kind === "open" ? item.timing : undefined;
   return {
     kind: item.kind,
     line: item.place?.line ?? 0,
     col: item.place?.col ?? 0,
     seconds: item.seconds ?? null,
     text: item.text,
-    ...(item.kind === "show" || item.kind === "open" ? { timing: item.timing } : {}),
+    ...(timing == null ? {} : { timing }),
     ...(item.kind === "paragraph" ? { notes: item.notes.map((n): [string, string[]] => [n.key, n.values]) } : {}),
     ...(item.clip == null ? {} : { clip: { path: item.clip.path, length: item.clip.length } }),
     ...(still == null ? {} : { still }),

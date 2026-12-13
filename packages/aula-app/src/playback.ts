@@ -217,12 +217,11 @@ type Chosen = Exclude<State, { kind: "idle" }>;
 const sounded = (state: Chosen): boolean => state.kind === "playing" || state.kind === "ended" || state.sounded;
 
 /** The stop of a state that has a video, at `at`. A wait keeps its start. */
-const stopAt = (state: Chosen, at: number, asked = state.asked): Stopped => ({
-  at,
-  asked,
-  sounded: sounded(state),
-  ...(state.kind === "waiting" || state.kind === "loading" ? { since: state.since } : {}),
-});
+const stopAt = (state: Chosen, at: number, asked = state.asked): Stopped => {
+  const stopped: Stopped = { at, asked, sounded: sounded(state) };
+  if (state.kind === "waiting" || state.kind === "loading") stopped.since = state.since;
+  return stopped;
+};
 
 /** The new place of the build when the position moved into another chapter, or `FOLLOW` seconds
  * or more from the place that the build got last. */

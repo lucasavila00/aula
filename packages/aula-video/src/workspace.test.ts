@@ -108,7 +108,7 @@ describe("loadBuiltVideos", () => {
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
     expect(loaded.right.title).toBe("Course");
-    expect(loaded.right.projects.map((p) => ({ id: p.id, sections: p.sections, title: p.title }))).toEqual([
+    expect(loaded.right.projects.map(({ id, sections, title }) => ({ id, sections, title }))).toEqual([
       { id: "intro", sections: [{ id: "basics", title: "Basics" }], title: "Intro" },
     ]);
     expect(loaded.right.projects[0]?.draft).toBe(false);

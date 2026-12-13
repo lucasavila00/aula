@@ -162,12 +162,13 @@ class Findings {
     const key = JSON.stringify([rule.id, finding.message, location]);
     if (this.#seen.has(key)) return;
     this.#seen.add(key);
+    const { hint } = finding;
     this.list.push({
       severity: rule.severity ?? "warning",
       code: rule.id,
       message: finding.message,
       ...(location == null ? {} : { location }),
-      ...(finding.hint == null ? {} : { hint: finding.hint }),
+      ...(hint == null ? {} : { hint }),
       stack: [],
       related: (finding.related ?? []).map(([label, at]) => ({ label, location: at })),
     });

@@ -53,7 +53,8 @@ test("each page of the app on a site (`appPages`, the paths that aula site write
   ].map((video) => ({ ...video, views: [...video.views] }));
   for (const page of appPages(videos)) {
     const router = await at(`${ROOT.pathname}${page.path}`);
-    expect([page.path, placeOf(router)]).toEqual([page.path, { video: page.video, view: page.view }]);
+    const { video, view } = page;
+    expect([page.path, placeOf(router)]).toEqual([page.path, { video, view }]);
   }
   for (const video of videos)
     for (const view of VIEWS) {

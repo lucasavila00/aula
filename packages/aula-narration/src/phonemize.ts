@@ -44,7 +44,7 @@ export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon =
   const readMany = async (texts: readonly string[]): Promise<string[]> => {
     await loadEngine();
     await initG2p();
-    const out: string[] = Array.from({ length: texts.length });
+    const out: string[] = texts.map(() => "");
     const missIndex: number[] = [];
     const missTexts: string[] = [];
     for (let i = 0; i < texts.length; i++) {

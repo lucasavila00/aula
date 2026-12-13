@@ -172,12 +172,13 @@ function hostsOf(html: string): Hosts {
  * is relative, so it follows the page's `<base href>`. */
 function siteHosts(html: string): string {
   const hosts = hostsOf(html);
+  const { language } = hosts;
   const local = JSON.stringify({
     voice: SITE_ASSETS,
     ...(hosts.voicePt == null ? {} : { voicePt: SITE_ASSETS }),
     music: SITE_ASSETS,
     phonon: SITE_ASSETS,
-    ...(hosts.language == null ? {} : { language: hosts.language }),
+    ...(language == null ? {} : { language }),
   });
   return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${local}${close}`);
 }

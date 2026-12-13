@@ -88,8 +88,10 @@ export function waitText(wait: Wait, strings: UiStrings = uiStrings("en")): stri
       ? fill(waits.speakTitleCard, { count: part })
       : fill(waits.speakChapter, { chapter: wait.chapter, count: part });
   }
-  if (wait.kind === "draw")
-    return wait.chapter === 0 ? waits.drawTitleCard : fill(waits.drawChapter, { chapter: wait.chapter });
+  if (wait.kind === "draw") {
+    const { chapter } = wait;
+    return chapter === 0 ? waits.drawTitleCard : fill(waits.drawChapter, { chapter });
+  }
   return fill(waits.narration, { count: count(wait, waits.sentences) });
 }
 
@@ -643,12 +645,15 @@ export class Page implements View {
         if (this.clip !== state) return;
         const failure = media.error;
         if (failure?.code === 1) return;
-        const reason =
-          failure == null
-            ? this.strings.clip.loadFailed
-            : failure.message !== ""
-              ? failure.message
-              : fill(this.strings.clip.browserError, { code: failure.code });
+        let reason: string;
+        if (failure == null) {
+          reason = this.strings.clip.loadFailed;
+        } else if (failure.message !== "") {
+          reason = failure.message;
+        } else {
+          const { code } = failure;
+          reason = fill(this.strings.clip.browserError, { code });
+        }
         this.failClip(state, reason);
       });
       const pictures: HTMLElement[] = [];

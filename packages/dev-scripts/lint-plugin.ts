@@ -26,6 +26,12 @@
 // `x?: T | null | undefined`. An optional method signature is always reported: it cannot
 // carry `null | undefined`, so write it as an optional function-valued property
 // (`foo?: ((args) => Ret) | null | undefined`).
+//
+// `aula/no-useless-object` (#1470, ported from q's `no-useless-object`): an object literal
+// that only copies same-named fields from one object (`{ a: src.a, b: src.b }`) adds nothing
+// to `src` itself, and a field copied again after spreading that same object
+// (`{ ...src, a: src.a }`) adds nothing to the spread. Use the source object directly, or a
+// beff parser when extra properties must be removed.
 
 interface Node {
   type: string;
@@ -42,6 +48,14 @@ interface Node {
   body?: Node | readonly Node[] | null | undefined;
   arguments?: readonly Node[] | null | undefined;
   callee?: { type: string; object?: Node | null | undefined; property?: Node | null | undefined } | null | undefined;
+  properties?: readonly Node[] | null | undefined;
+  key?: Node | null | undefined;
+  kind?: string | null | undefined;
+  method?: boolean | null | undefined;
+  computed?: boolean | null | undefined;
+  shorthand?: boolean | null | undefined;
+  object?: Node | null | undefined;
+  property?: Node | null | undefined;
 }
 
 interface Context {
@@ -118,6 +132,49 @@ function unionTypesOf(typeAnnotation: Node | null | undefined): readonly Node[] 
 /** True when `types` has a member of the TS node type `kind`. */
 function hasType(types: readonly Node[], kind: string): boolean {
   return types.some((member) => typeNodeOf(member)?.type === kind);
+}
+
+const USELESS_OBJECT =
+  "Avoid useless object projections. Use the source object directly, or use a beff parser if extra properties must be removed.";
+
+/** The static name of a property `key`: an identifier's name, or a string literal's value. */
+function staticKeyName(key: Node | null | undefined): string | null | undefined {
+  if (key?.type === "Identifier") return key.name;
+  return key?.type === "Literal" && typeof key.value === "string" ? key.value : undefined;
+}
+
+/** True when `value` is a node: an object carrying a `type`. */
+function isNode(value: unknown): value is Node {
+  return typeof value === "object" && value != null && "type" in value;
+}
+
+/** The source of an identity projection (`{ a: src.a }`): the `src` of `src.a`, when `property`
+ * is a plain `key: src.key` pair; otherwise `undefined`. */
+function identityProjection(property: Node): string | null | undefined {
+  if (
+    property.type !== "Property" ||
+    property.kind !== "init" ||
+    property.method ||
+    property.computed ||
+    property.shorthand
+  ) {
+    return undefined;
+  }
+  const keyName = staticKeyName(property.key);
+  if (keyName == null) return undefined;
+  const value: unknown = property.value;
+  if (!isNode(value)) return undefined;
+  const member = value;
+  if (
+    member.type !== "MemberExpression" ||
+    member.computed ||
+    member.object?.type !== "Identifier" ||
+    member.property?.type !== "Identifier" ||
+    member.property.name !== keyName
+  ) {
+    return undefined;
+  }
+  return member.object.name;
 }
 
 export default {
@@ -213,6 +270,37 @@ export default {
           },
         };
       },
+    },
+    "no-useless-object": {
+      create: (context: Context) => ({
+        ObjectExpression: (node: Node) => {
+          const properties = node.properties ?? [];
+          if (properties.length === 0) return;
+          let hasProjection = false;
+          let hasSpread = false;
+          let lastSpreadSourceName: string | null | undefined;
+          let allProjectionsRedundantWithPriorSpread = true;
+          let sourceName: string | null | undefined;
+          for (const property of properties) {
+            if (property.type === "SpreadElement") {
+              hasSpread = true;
+              lastSpreadSourceName = property.argument?.type === "Identifier" ? property.argument.name : undefined;
+              continue;
+            }
+            const projectionSource = identityProjection(property);
+            if (projectionSource == null) return;
+            hasProjection = true;
+            sourceName ??= projectionSource;
+            if (!hasSpread && projectionSource !== sourceName) return;
+            if (lastSpreadSourceName !== projectionSource) {
+              allProjectionsRedundantWithPriorSpread = false;
+            }
+          }
+          if (!hasProjection) return;
+          if (hasSpread && !allProjectionsRedundantWithPriorSpread) return;
+          context.report({ node, message: USELESS_OBJECT });
+        },
+      }),
     },
   },
 };

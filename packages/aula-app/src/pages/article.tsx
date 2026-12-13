@@ -39,7 +39,20 @@ export function Article() {
   const hash = useRouterState({ select: (state) => state.location.hash });
   const { chapters, paragraphs, chosen, notice } = useSelector(
     shell.side,
-    (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen, notice: side.notice }),
+    (side) => {
+      const {
+        chapters: selectedChapters,
+        paragraphs: selectedParagraphs,
+        chosen: selectedChosen,
+        notice: selectedNotice,
+      } = side;
+      return {
+        chapters: selectedChapters,
+        paragraphs: selectedParagraphs,
+        chosen: selectedChosen,
+        notice: selectedNotice,
+      };
+    },
     { compare: shallow },
   );
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the
