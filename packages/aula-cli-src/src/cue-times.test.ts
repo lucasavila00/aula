@@ -24,6 +24,7 @@ import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "./commands.ts";
 import project from "./fixtures/camera/index.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CHAPTERS = ["camera-push-in", "camera-drift", "camera-breathe", "camera-off"];
@@ -74,7 +75,7 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
       narrator: narrators(folder, [], timed),
     }),
   );
-  await timeline(capabilities, ROOT, project, CHAPTERS, false);
+  await timeline(capabilities, ROOT, resolvedVideo(project), CHAPTERS, false);
   return { text: out.join(""), timed };
 }
 

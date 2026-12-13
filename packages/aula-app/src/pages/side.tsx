@@ -22,13 +22,15 @@ import {
   chapterNumber,
   markdownHref,
   titleOf,
+  fill,
   type Video,
   type ViewName,
+  viewLabel,
   viewOf,
   VIEWS,
 } from "@beff/aula-video";
 
-import type { SideFocus } from "../shell.ts";
+import type { Shell, SideFocus } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
@@ -231,6 +233,8 @@ const SEGMENT =
  * there, its Video link is the site root, so it is the active link too. */
 function ViewSwitch(props: { video: Video }) {
   const { video } = props;
+  const shell = useShell();
+  const strings = shell.strings;
   const atRoot = useRouterState({ select: (state) => state.location.pathname === "/" });
   // The site root, captured when the router was made (router.ts): the MD href is absolute from
   // it, as the links of the views are, so it resolves from every route, under every base path,
@@ -240,8 +244,11 @@ function ViewSwitch(props: { video: Video }) {
   const root = basepath.endsWith("/") ? basepath : `${basepath}/`;
   if (video.views.length < 2) return null;
   return (
-    <nav className="views mt-aula-2 flex overflow-hidden rounded-round border border-page-line" aria-label="Views">
-      {VIEWS.filter((view) => video.views.includes(view.name)).map(({ name, label }) => (
+    <nav
+      className="views mt-aula-2 flex overflow-hidden rounded-round border border-page-line"
+      aria-label={strings.side.views}
+    >
+      {VIEWS.filter((view) => video.views.includes(view.name)).map(({ name }) => (
         <Link
           key={name}
           to={atRoot && name === "video" ? "/" : routeOf(name)}
@@ -249,7 +256,7 @@ function ViewSwitch(props: { video: Video }) {
           activeOptions={EXACT}
           className={`${SEGMENT} flex-1 px-aula-4`}
         >
-          {label}
+          {viewLabel(name, strings.views[name])}
         </Link>
       ))}
       {video.views.includes("article") ? (
@@ -321,18 +328,18 @@ function Playlist({
         ref={listRef}
         className="playlist-list max-h-(--aula-playlist-height) overflow-y-auto overscroll-contain border-t border-page-line py-aula-1 focus-visible:-outline-offset-2"
         id="panel-videos"
-        aria-label="Videos"
+        aria-label={shell.strings.side.videos}
         tabIndex={-1}
         hidden={!playlist}
       >
-        <nav aria-label="Videos">
+        <nav aria-label={shell.strings.side.videos}>
           <output className="loading muted m-aula-4 block text-page-fg-2" aria-live="polite" hidden={videos !== null}>
-            Loading videos…
+            {shell.strings.side.loadingVideos}
           </output>
           <p className="empty muted m-aula-4 text-page-fg-2" hidden={videos === null || listed.length > 0}>
-            No videos yet.
+            {shell.strings.side.noVideosYet}
           </p>
-          <ol aria-label="Videos">
+          <ol aria-label={shell.strings.side.videos}>
             <VideoItems
               items={sectionsOf(listed)}
               videos={listed}
@@ -431,7 +438,7 @@ function TranscriptChapter({
               type="button"
               className="at -mt-px min-h-7 cursor-pointer self-start rounded-s px-aula-1 text-left text-small text-accent tabular-nums hover:bg-accent-soft"
               hidden={!block}
-              aria-label={block ? `Play from ${clock(block.start)}` : undefined}
+              aria-label={block ? fill(shell.strings.side.playFrom, { clock: clock(block.start) }) : undefined}
               onClick={() => {
                 if (block) shell.seek(block.start);
               }}
@@ -526,8 +533,11 @@ function Transcript(props: { hidden: boolean }) {
   );
 }
 
-/** The names of the tabs. */
-const NAMES: Record<ListPanel, string> = { chapters: "Chapters", transcript: "Transcript" };
+/** The names of the tabs, in the language of `strings` (#1459). */
+const tabNames = (strings: Shell["strings"]): Record<ListPanel, string> => ({
+  chapters: strings.side.chapters,
+  transcript: strings.side.transcript,
+});
 
 /** The tab list of the video (the WAI-ARIA tabs pattern, with automatic activation) and the panel
  * of each tab: Chapters and Transcript. `tabRefs` gets the button of each tab. */
@@ -550,7 +560,11 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, RefObject<HTMLButtonElem
   };
   return (
     <>
-      <div className="tabs mt-aula-2 flex border-b border-page-line" role="tablist" aria-label="Lists">
+      <div
+        className="tabs mt-aula-2 flex border-b border-page-line"
+        role="tablist"
+        aria-label={shell.strings.side.lists}
+      >
         {TABS.map((id) => (
           <button
             key={id}
@@ -570,7 +584,7 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, RefObject<HTMLButtonElem
               key(event, id);
             }}
           >
-            {NAMES[id]}
+            {tabNames(shell.strings)[id]}
           </button>
         ))}
       </div>
@@ -583,7 +597,7 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, RefObject<HTMLButtonElem
         tabIndex={0}
         hidden={tab !== "chapters"}
       >
-        <ol className="chapters" aria-label="Chapters">
+        <ol className="chapters" aria-label={shell.strings.side.chapters}>
           <ChapterRows currentRef={row} />
         </ol>
       </div>
@@ -599,12 +613,13 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, RefObject<HTMLButtonElem
  * it a panel with its own scroll. */
 function ArticleChapters(props: { video: string; titles: readonly string[] }) {
   const { titles } = props;
+  const shell = useShell();
   return (
     <div
       className="article-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
       id="panel-chapters"
     >
-      <ol className="chapters" aria-label="Chapters">
+      <ol className="chapters" aria-label={shell.strings.side.chapters}>
         {titles.map((title, at) => (
           <li key={at}>
             <Link
@@ -629,12 +644,13 @@ function ArticleChapters(props: { video: string; titles: readonly string[] }) {
  * slides page), which the fragment follows by replace as the carousel moves. */
 function SlideChapters(props: { video: string; titles: readonly string[] }) {
   const { titles } = props;
+  const shell = useShell();
   return (
     <div
       className="slide-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
       id="panel-chapters"
     >
-      <ol className="chapters" aria-label="Chapters">
+      <ol className="chapters" aria-label={shell.strings.side.chapters}>
         {titles.map((title, at) => (
           <li key={at}>
             <Link
@@ -699,7 +715,7 @@ export function Side() {
   const listed = videos ?? [];
   const index = listed.findIndex((video) => video.id === chosen);
   const video = listed[index];
-  const { title, meta } = titleOf(listed, index);
+  const { title, meta } = titleOf(listed, index, (place, total) => fill(shell.strings.title.place, { place, total }));
   // The focus goes where the UI state asks, after the new state shows: the header of the playlist
   // box, its current video (else its list), or a tab.
   useLayoutEffect(() => {

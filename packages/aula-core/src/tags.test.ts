@@ -11,9 +11,9 @@ import {
   isAulaSeries,
   isAulaVideo,
   say,
-  seriesVideos,
+  resolveVideos,
 } from "./index.ts";
-import { theme as defaultTheme } from "./theme.ts";
+import { EN } from "./test-inputs.ts";
 
 const chapter = (id: string): AulaChapter =>
   AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", timeline: () => [] });
@@ -46,7 +46,7 @@ test("a value keeps its tag after a spread", () => {
     title: "Copy",
     videos: [{ ...video("w", [{ ...one }]) }, { ...s }],
   });
-  expect(seriesVideos(copied).videos.map((each) => each.video.id)).toEqual(["w", "v"]);
+  expect(resolveVideos(copied, EN).videos.map((each) => each.id)).toEqual(["w", "v"]);
 });
 
 test("a hand-made object with the tag and the fields is accepted", () => {
@@ -74,10 +74,8 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     chapters: [handChapter],
     draft: false,
     music: false,
-    theme: defaultTheme,
-    ownTheme: {},
+    theme: {},
     warningsAreErrors: undefined,
-    language: "en",
     call,
   };
   const handSeries: AulaSeries = {
@@ -85,13 +83,12 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     id: "inner",
     title: "Inner",
     videos: [handVideo],
-    language: "en",
     call,
   };
   expect(isAulaVideo(handVideo)).toBe(true);
   expect(isAulaSeries(handSeries)).toBe(true);
   const root = AulaSeries({ id: "root", title: "Root", videos: [madeVideo, handSeries] });
-  expect(seriesVideos(root).videos.map((each) => [each.video.id, each.sections.map((s) => s.id)])).toEqual([
+  expect(resolveVideos(root, EN).videos.map((each) => [each.id, each.sections.map((s) => s.id)])).toEqual([
     ["made", []],
     ["hand", ["inner"]],
   ]);

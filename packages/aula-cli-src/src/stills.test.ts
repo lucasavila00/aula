@@ -29,6 +29,7 @@ import {
   picturePages,
   stillsOf,
 } from "@beff/aula-video";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: ThemePart = {
   picture: {
@@ -66,7 +67,9 @@ test("the still of a move is just before the next move", () => {
       show`the floor dims``25%`,
     ],
   });
-  const project = AulaVideo({ id: "floors", music: false, title: say`Floors`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "floors", music: false, title: say`Floors`, theme, chapters: [chapter] }),
+  );
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const estimate = estimateNarration(
@@ -78,9 +81,9 @@ test("the still of a move is just before the next move", () => {
   const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0058 frame 588: the tiles arrive one by one",
-      "L0063 frame 802: the floor flashes",
-      "L0066 frame 830: the floor dims",
+      "L0059 frame 588: the tiles arrive one by one",
+      "L0064 frame 802: the floor flashes",
+      "L0067 frame 830: the floor dims",
     ]
   `);
 });
@@ -97,7 +100,7 @@ test("the still of a move is the frame before the next move starts in the drawin
     timeline: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(
-    AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] }),
+    resolvedVideo(AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] })),
     1,
   );
   if (text === undefined) throw new Error("the chapter did not read");
@@ -162,7 +165,9 @@ test("the still of a paragraph is the last frame of its window, also for the las
       show`three``25%`,
     ],
   });
-  const project = AulaVideo({ id: "paras", music: false, title: say`Paras`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "paras", music: false, title: say`Paras`, theme, chapters: [chapter] }),
+  );
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration: Narration = {
@@ -211,7 +216,9 @@ test("the still of a paragraph is before the next move, also when that move star
       show`three``25%`,
     ],
   });
-  const project = AulaVideo({ id: "jcuts", music: false, title: say`Jcuts`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "jcuts", music: false, title: say`Jcuts`, theme, chapters: [chapter] }),
+  );
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration: Narration = {
@@ -284,27 +291,29 @@ test(
 // guides (#1308) each still is the frame itself, as `png` draws it: the guide pixels of the
 // guided still are absent, and no other pixel changes.
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
-  const project = AulaVideo({
-    id: "pixels",
-    music: false,
-    title: say`Pixels`,
-    theme,
-    chapters: [
-      AulaChapter({
-        id: "pixels",
-        heading: say`Pixels`,
-        metaphor: "a square",
-        camera: "off",
-        timeline: () => [
-          paragraph(),
-          say`A square comes in.`,
-          show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
-          say`Then a circle comes in.`,
-          show`a circle fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
-        ],
-      }),
-    ],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "pixels",
+      music: false,
+      title: say`Pixels`,
+      theme,
+      chapters: [
+        AulaChapter({
+          id: "pixels",
+          heading: say`Pixels`,
+          metaphor: "a square",
+          camera: "off",
+          timeline: () => [
+            paragraph(),
+            say`A square comes in.`,
+            show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
+            say`Then a circle comes in.`,
+            show`a circle fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
+          ],
+        }),
+      ],
+    }),
+  );
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");

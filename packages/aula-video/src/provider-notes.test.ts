@@ -11,6 +11,7 @@ import { narrationScript, phonemize, type ScriptCue } from "@beff/aula-core/text
 import { expect, test } from "vitest";
 
 import { noteLine, providerNotes } from "./notes.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
@@ -26,20 +27,22 @@ const chapter = AulaChapter({
     show`a hold``25%`,
   ],
 });
-const project = AulaVideo({
-  id: "pipes",
-  music: false,
-  title: say`Pipes`,
-  theme: {
-    narration: {
-      lexicon: {
-        Felix: { say: "fee-lix", phonemes: { aula: "fˈilɪks" } },
-        Lottie: { phonemes: { aula: "lˈɒti" } },
+const project = resolvedVideo(
+  AulaVideo({
+    id: "pipes",
+    music: false,
+    title: say`Pipes`,
+    theme: {
+      narration: {
+        lexicon: {
+          Felix: { say: "fee-lix", phonemes: { aula: "fˈilɪks" } },
+          Lottie: { phonemes: { aula: "lˈɒti" } },
+        },
       },
     },
-  },
-  chapters: [chapter],
-});
+    chapters: [chapter],
+  }),
+);
 const read = readChapter(project, 1, { host });
 if (read.value === undefined) throw new Error("the chapter did not read");
 const script = narrationScript(project, [read.value]);

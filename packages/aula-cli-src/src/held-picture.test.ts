@@ -14,6 +14,7 @@ import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabi
 import { check } from "./commands.ts";
 import project from "./fixtures/held-picture/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -50,7 +51,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
       predict: (runStorage, cue, text) => predictAulaVoice(runStorage, parts, cue, text),
     }),
   });
-  await check(capabilities, ROOT, project, [], true);
+  await check(capabilities, ROOT, resolvedVideo(project), [], true);
   const parsed: unknown = JSON.parse(out.join(""));
   const findings: unknown = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "findings") : [];
   const messages = (Array.isArray(findings) ? findings : []).map((f: unknown) =>

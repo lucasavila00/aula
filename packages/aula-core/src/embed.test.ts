@@ -9,6 +9,7 @@ import { fileAsset } from "./asset.ts";
 import { AulaChapter, AulaVideo, embed, paragraph, readChapter, say, show, type TimelineItem } from "./index.ts";
 import { type Host, v8Frames } from "./run.ts";
 import { type ThemePart } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -58,7 +59,9 @@ const clipRows = (given: string, image?: string) => () => [
 /** Reads a one-chapter project with these timeline: its diagnostics as `severity line: message`. */
 function diagnostics(timeline: () => TimelineItem[]): string[] {
   const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
-  const project = AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] }),
+  );
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);
 }
@@ -78,22 +81,22 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 test("a file that is missing, or that is not a clip, is an error at the embed line", () => {
   expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 55: embed: no file "clips/missing.mp4"",
+      "error 56: embed: no file "clips/missing.mp4"",
     ]
   `);
   expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
-      "error 55: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 56: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
   expect(diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 55: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
+      "error 56: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
     ]
   `);
   expect(diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 55: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 56: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
 });
@@ -101,7 +104,7 @@ test("a file that is missing, or that is not a clip, is an error at the embed li
 test("an embed with no say before it, or a second embed after one say, is an error", () => {
   expect(diagnostics(() => [paragraph(), embed`a clip`(file("clips/demo.mp4")), say`Late.`])).toMatchInlineSnapshot(`
     [
-      "error 102: embed: called before the first say of its paragraph",
+      "error 105: embed: called before the first say of its paragraph",
     ]
   `);
   expect(
@@ -113,7 +116,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 112: embed: the say above already has an embed",
+      "error 115: embed: the say above already has an embed",
     ]
   `);
   expect(
@@ -125,7 +128,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 124: show: the say above has an embed",
+      "error 127: show: the say above has an embed",
     ]
   `);
 });

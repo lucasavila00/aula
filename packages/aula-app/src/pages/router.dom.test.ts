@@ -157,7 +157,7 @@ function fakePlatform() {
 
 /** The page at the article of intro, on the fake platform, loaded as the build loads it. */
 async function articleOn(fake: ReturnType<typeof fakePlatform>): Promise<TestPage> {
-  const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], fake.platform);
+  const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en", fake.platform);
   showSync(() => {
     page.page.siteTitle("Course");
     page.page.videos(VIDEOS);

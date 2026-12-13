@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula-core";
 import { estimateNarration, narrationScript, type ThemePart } from "@beff/aula-core/text";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: ThemePart = {
   picture: {
@@ -35,7 +36,9 @@ test("the estimated narration pauses after each cue as the narration does", () =
       show`a deposits block slides in``25%`(() => {}),
     ],
   });
-  const project = AulaVideo({ id: "banks", music: false, title: say`Banks`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "banks", music: false, title: say`Banks`, theme, chapters: [chapter] }),
+  );
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");

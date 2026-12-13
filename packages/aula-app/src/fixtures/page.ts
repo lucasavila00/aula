@@ -7,7 +7,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
-import { MARKUP } from "../markup.ts";
+import { uiStrings } from "@beff/aula-video";
+
+import { markup } from "../markup.ts";
 import { mountPages } from "../pages/mount.tsx";
 import type { Player } from "../player.ts";
 import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../pages/router.ts";
@@ -92,10 +94,11 @@ export async function openPage(
   loaded: Record<string, LoadedText> = {},
   given?: Outside,
   heldChapters: number[] = [],
+  language: string = "en",
   platform?: ScrollPlatform,
 ): Promise<TestPage> {
-  document.body.innerHTML = MARKUP;
-  const page = new Page(document, given ?? outside);
+  document.body.innerHTML = markup(uiStrings(language));
+  const page = new Page(document, given ?? outside, undefined, uiStrings(language));
   page.wire(fakePlayer, () => undefined);
   const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }), platform);
   await router.load();

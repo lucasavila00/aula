@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaSeries, AulaVideo, m, paragraph, say, show, type Rule } from "@beff/aula";
 import type { AulaVideo as AulaVideoType } from "@beff/aula";
-import { seriesVideos } from "@beff/aula-core";
+import { resolveVideos, type ResolvedVideo } from "@beff/aula-core";
+import { EN, resolvedVideo } from "@beff/aula-core/test-inputs";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -24,7 +25,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** `aula check` on `project` with a fake predicted clock: its result (`false` is exit code 1)
  * and its output lines. The clock has no word times: enough for the findings under test. */
 async function runCheck(
-  project: AulaVideoType,
+  project: ResolvedVideo,
   only: readonly string[] = [],
   json = false,
 ): Promise<{ ok: boolean; out: string[] }> {
@@ -48,7 +49,7 @@ async function runCheck(
 }
 
 /** `aula timeline` on `project` with the same fake clock: its result and its text. */
-async function runTimeline(project: AulaVideoType): Promise<{ ok: boolean; text: string }> {
+async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text: string }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
@@ -136,7 +137,7 @@ test("a series with true and a video with false: the video's value wins (#1409)"
     warningsAreErrors: true,
     videos: [warnVideo("own-off", false), warnVideo("inherits")],
   });
-  const resolved = new Map(seriesVideos(root).videos.map((each) => [each.video.id, each.video]));
+  const resolved = new Map(resolveVideos(root, EN).videos.map((each) => [each.id, each]));
   expect(resolved.get("own-off")?.warningsAreErrors).toBe(false);
   expect(resolved.get("inherits")?.warningsAreErrors).toBe(true);
 
@@ -180,15 +181,17 @@ const warnChapter = AulaChapter({
   ],
 });
 
-const ruleProject = (warningsAreErrors?: boolean): AulaVideoType =>
-  AulaVideo({
-    id: "rule-warning",
-    title: say`Rule warning`,
-    music: false,
-    ...(warningsAreErrors === undefined ? {} : { warningsAreErrors }),
-    theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
-    chapters: [warnChapter],
-  });
+const ruleProject = (warningsAreErrors?: boolean): ResolvedVideo =>
+  resolvedVideo(
+    AulaVideo({
+      id: "rule-warning",
+      title: say`Rule warning`,
+      music: false,
+      ...(warningsAreErrors === undefined ? {} : { warningsAreErrors }),
+      theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
+      chapters: [warnChapter],
+    }),
+  );
 
 /** A video with the warning rule and nothing else (for the series resolution test above). */
 const warnVideo = (id: string, warningsAreErrors?: boolean): AulaVideoType =>
@@ -219,7 +222,7 @@ test("a warning of a rule of the theme becomes an error under the mode (#1409)",
 test("a warning of s.warn in a move becomes an error under the mode (#1409)", async () => {
   // The unloaded fixture's good chapter warns once with `s.warn` (#1367 fixture); its broken
   // chapter is out of scope here, so it counts only in `others`.
-  const strict: AulaVideoType = { ...unloaded, warningsAreErrors: true };
+  const strict = resolvedVideo({ ...unloaded, warningsAreErrors: true });
   const on = await runCheck(strict, ["good"], true);
   expect(on.ok).toBe(false);
   const parsed = jsonOf(on.out);
@@ -228,7 +231,7 @@ test("a warning of s.warn in a move becomes an error under the mode (#1409)", as
   expect(parsed.others).toEqual({ errors: 1, warnings: 0 });
   expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "fixture-good-ran" })]);
 
-  const off = await runCheck(unloaded, ["good"], true);
+  const off = await runCheck(resolvedVideo(unloaded), ["good"], true);
   expect(off.ok).toBe(true);
   expect(jsonOf(off.out).findings).toEqual([
     expect.objectContaining({ severity: "warning", code: "fixture-good-ran" }),
@@ -236,7 +239,7 @@ test("a warning of s.warn in a move becomes an error under the mode (#1409)", as
 });
 
 test("notes are not warnings: under the mode they still only note and the check passes (#1409)", async () => {
-  const strict: AulaVideoType = { ...notes, warningsAreErrors: true };
+  const strict = resolvedVideo({ ...notes, warningsAreErrors: true });
   const run = await runCheck(strict, [], true);
   expect(run.ok).toBe(true);
   const parsed = jsonOf(run.out);

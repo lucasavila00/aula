@@ -54,6 +54,7 @@ import {
   Problems,
   type SiteBundleJson,
   type ViewName,
+  uiStrings,
   viewOf,
   VIEWS,
   videoMarkdown,
@@ -181,13 +182,35 @@ function siteHosts(html: string): string {
   return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${local}${close}`);
 }
 
-/** `html` as a pt-BR page (#1429): `<html lang="pt-BR">` and the language in its hosts element,
- * so the page loads the pt-BR weights. */
-function ptPage(html: string): string {
-  const lang = html.replace('<html lang="en"', '<html lang="pt-BR"');
+/** `html` in the language `language` of its root (#1459, #1429): `<html lang>`, the language in
+ * its hosts element (so the page loads the weights of its language and shows its text in it),
+ * and its splash in that language. The splash strings are the catalog's (uiStrings of
+ * @beff/aula-video, the same entry point as the app's): the English splash the build wrote,
+ * each of its strings replaced by the language's own. */
+export function pageInLanguage(html: string, language: string): string {
+  const lang = html.replace('<html lang="en"', () => `<html lang="${language}"`);
   const hosts = hostsOf(lang);
-  const withLanguage = JSON.stringify({ ...hosts, language: "pt-BR" });
-  return lang.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${withLanguage}${close}`);
+  const withLanguage = JSON.stringify({ ...hosts, language });
+  const hosted = lang.replace(
+    HOSTS,
+    (_, open: string, _json: string, close: string) => `${open}${withLanguage}${close}`,
+  );
+  const english = uiStrings("en").splash;
+  const localized = uiStrings(language).splash;
+  const localizedApp = uiStrings(language).app;
+  const pairs: readonly (readonly [string, string])[] = [
+    [uiStrings("en").app.isolationError, localizedApp.isolationError],
+    [english.appDidNotLoad, localized.appDidNotLoad],
+    [english.needsJavaScript, localized.needsJavaScript],
+    [english.loadingAula, localized.loadingAula],
+    [`>${english.loadingRow}<`, `>${localized.loadingRow}<`],
+    [`>${english.waiting}<`, `>${localized.waiting}<`],
+    [`>${english.appRow}<`, `>${localized.appRow}<`],
+    [`>${english.engineRow}<`, `>${localized.engineRow}<`],
+    [`>${english.videosRow}<`, `>${localized.videosRow}<`],
+    [`>${english.voiceRow}<`, `>${localized.voiceRow}<`],
+  ];
+  return pairs.reduce((page, [from, to]) => page.replaceAll(from, to), hosted);
 }
 
 /** The Open Graph tags of a video page: its title and, when it has one, the text of its first
@@ -213,8 +236,9 @@ export function videoHtml(
   video: { title: string; description: string | null; markdown?: string | null },
   base: string | null,
   view: ViewName = "video",
+  labelFor?: (view: ViewName) => string,
 ): string {
-  const title = viewTitle(siteTitle, video, view);
+  const title = viewTitle(siteTitle, video, view, labelFor?.(view));
   const alternate =
     video.markdown === undefined || video.markdown === null
       ? ""
@@ -297,10 +321,11 @@ export async function siteFiles(
   const page = await pageFiles(capabilities);
   for (const { file, from } of page) if (file !== "index.html") files.set(file, read(from));
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  // The language of the root (#1429): every video of the root has it, so the first project
-  // gives it. The page loads the weights of its language and declares it.
+  // The language of the root (#1429, #1459): every video of the root has it, so the first
+  // project gives it. A root in another language than the built page's English gets its page
+  // in that language (lang, hosts and splash); an English root keeps the built page as it is.
   const language = resolved._tag === "Right" ? resolved.right.projects[0]?.language : undefined;
-  const withLang = language === "pt-BR" ? ptPage(index) : index;
+  const withLang = language === undefined || language === "en" ? index : pageInLanguage(index, language);
   const built = options.hosts === "site" ? siteHosts(withLang) : withLang;
   // A site with errors has no title: the page shows the errors.
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";
@@ -338,7 +363,19 @@ export async function siteFiles(
             ? markdownHref(project.id, { video: project.id, view: view.name })
             : `${options.base}${markdownHref(project.id)}`,
       };
-      files.set(pageOf(project.id, view.name), text(videoHtml(built, title, video, options.base, view.name)));
+      files.set(
+        pageOf(project.id, view.name),
+        text(
+          videoHtml(
+            built,
+            title,
+            video,
+            options.base,
+            view.name,
+            (viewName) => uiStrings(project.language).views[viewName],
+          ),
+        ),
+      );
     }
   }
   // Markdown (#1263), in the same gate as the article: `<video>/index.md` per video, and

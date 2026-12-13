@@ -25,9 +25,9 @@ export {
   AulaVideo,
   isAulaSeries,
   isAulaVideo,
-  seriesVideos,
-  withRootLanguage,
-  withRootTheme,
+  recommendedVoice,
+  resolveVideo,
+  resolveVideos,
 } from "./video.ts";
 export type {
   AulaSeriesFields,
@@ -35,22 +35,14 @@ export type {
   AulaVideoFieldsOf,
   FontFile,
   Music,
+  ResolvedVideo,
   SeriesSection,
-  SeriesVideo,
+  VideoInputs,
 } from "./video.ts";
 export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
 export type { Asset } from "./asset.ts";
-export {
-  DEFAULT_LANGUAGE,
-  DEFAULT_VOICE,
-  isVoice,
-  NARRATORS,
-  nonCommercial,
-  speaks,
-  VOICE_NOTICE,
-  voices,
-} from "./voices.ts";
+export { DEFAULT_VOICE, isVoice, NARRATORS, nonCommercial, speaks, VOICE_NOTICE, voices } from "./voices.ts";
 export type { NarrationLanguage, Narrator, NarratorInfo, Provider, Voice } from "./voices.ts";
 export type {
   Card,
@@ -91,5 +83,5 @@ export type {
 export { seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
-export { checkThemePart, withVoiceNotice } from "./theme.ts";
+export { checkThemePart } from "./theme.ts";
 export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";

@@ -9,7 +9,7 @@
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
 import type { AulaChapter, ChapterRun, ChapterSlot, StackFrame } from "./engine.ts";
-import type { AulaVideo } from "./video.ts";
+import type { ResolvedVideo } from "./video.ts";
 import {
   checkTimeline,
   checkTitleCard,
@@ -32,15 +32,15 @@ import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
 import type { NarrationLanguage } from "./voices.ts";
+import type { MediaSource } from "./media.ts";
+import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
+import { assetName, type AssetPlace, isDiagnostic as isUnresolved, ownModule, resolveAsset } from "./asset.ts";
 
 /** Sets the language of the narration in the engine from `project` (#1429), before its chapter
  * runs: the text rules under a `say` follow it. */
 const setLanguage = (project: { readonly language: NarrationLanguage }): void => {
   engine.setNarrationLanguage(project.language);
 };
-import type { MediaSource } from "./media.ts";
-import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
-import { assetName, type AssetPlace, isDiagnostic as isUnresolved, ownModule, resolveAsset } from "./asset.ts";
 
 export { importUserModule, runUserCode } from "./user-code.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
@@ -97,7 +97,7 @@ export const TITLE = "title";
 
 /** The chapter names of a project in narration order: the title card, then the id of each
  * chapter. */
-export function chapterNames(project: Pick<AulaVideo, "chapters">): string[] {
+export function chapterNames(project: Pick<ResolvedVideo, "chapters">): string[] {
   return [TITLE, ...project.chapters.map((c) => c.id)];
 }
 
@@ -299,7 +299,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Ho
 }
 
 /** Chapter `index` (from 1) of `project`. */
-function chapterOf(project: Pick<AulaVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
+function chapterOf(project: Pick<ResolvedVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
   return (
     project.chapters[index - 1] ??
     error(`the video has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`, {
@@ -323,7 +323,12 @@ function placeOf(definition: { readonly call: Error }, host: Host): Location {
 
 /** Where the files of a run of `project` are used: for chapter `index` (0 is the title card,
  * which runs with the project file) the places that the errors name. */
-function assetPlace(project: Pick<AulaVideo, "call">, host: Host, index: number, chapterFrame: StackFrame): AssetPlace {
+function assetPlace(
+  project: Pick<ResolvedVideo, "call">,
+  host: Host,
+  index: number,
+  chapterFrame: StackFrame,
+): AssetPlace {
   return {
     host,
     related: index === 0 ? [{ label: "title card of", location: placeOf(project, host) }] : [],
@@ -335,7 +340,7 @@ function assetPlace(project: Pick<AulaVideo, "call">, host: Host, index: number,
 const MAX_FONT_BYTES = 10 * 1024 * 1024;
 
 /** The parts of a project that its fonts come from. */
-type FontProject = Pick<AulaVideo, "theme" | "call" | "language">;
+type FontProject = Pick<ResolvedVideo, "theme" | "call" | "language">;
 
 /** The font files of `project` in the engine's form, read with the host, and the problem of
  * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
@@ -464,7 +469,7 @@ export function checkFonts(project: FontProject, options: ReadOptions = {}): Dia
  * project file as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
  * and the fonts find their files by one rule in each chapter and on the title card. */
 export function projectSlot(
-  project: Pick<AulaVideo, "chapters" | "theme" | "call">,
+  project: Pick<ResolvedVideo, "chapters" | "theme" | "call">,
   index: number,
   host: Host,
 ): ChapterSlot {
@@ -504,7 +509,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {})
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
@@ -522,7 +527,7 @@ export function readChapter(
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -550,7 +555,7 @@ export function checkChapter(
  * an empty `say`, and a phoneme that is not in Kokoro's token table. `aula check` gives them
  * once for the project. A chapter leaves out an entry with a problem. */
 export function checkLexicon(
-  project: Pick<AulaVideo, "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "theme" | "call" | "language">,
   options: ReadOptions = {},
 ): Diagnostic[] {
   setLanguage(project);
@@ -569,7 +574,7 @@ export function checkLexicon(
  * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
  * phonemes). `aula check` gives them once for the project. A plain string has none. */
 export function checkTitle(
-  project: Pick<AulaVideo, "titleParts" | "titleCall" | "call" | "language">,
+  project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language">,
   options: ReadOptions = {},
 ): Diagnostic[] {
   setLanguage(project);
@@ -599,7 +604,7 @@ export interface RenderOptions extends ReadOptions {
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {

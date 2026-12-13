@@ -14,7 +14,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-import type { AulaVideo } from "@beff/aula";
+import type { ResolvedVideo } from "@beff/aula-core";
 import type { PoolCapability } from "@beff/aula-video/pool";
 
 import type {
@@ -103,7 +103,8 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
 const { host, loadIndex } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
-const { checkOptions, folderArgs, refuseNotRoot, run, siteOptions, webOptions } = await import("./run.ts");
+const { checkOptions, folderArgs, noticeOption, refuseNotRoot, run, siteOptions, voiceOption, webOptions } =
+  await import("./run.ts");
 
 // The worker pool of this process: up to one worker thread for each core, started by need, each
 // one only when the free memory holds it now.
@@ -268,23 +269,25 @@ async function main(argv: readonly string[]): Promise<number> {
   return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;
 }
 
-/** The one video of a command: the video of the folder `root`, or `--video <id>` of its series.
- * `only` are the chapter ids whose code loads. */
-async function pickVideo(args: Args, command: string, root: string, only: readonly string[]): Promise<AulaVideo> {
-  const { isAulaSeries, seriesVideos } = await import("@beff/aula-core");
+/** The one video of a command: the video of the folder `root`, or `--video <id>` of its series,
+ * resolved for the run's `--voice` and `--notice` (#1461). `only` are the chapter ids whose code
+ * loads. */
+async function pickVideo(args: Args, command: string, root: string, only: readonly string[]): Promise<ResolvedVideo> {
+  const { isAulaSeries, recommendedVoice, resolveVideos } = await import("@beff/aula-core");
   const { oneVideo } = await import("@beff/aula-video");
-  const entry = await loadIndex(capabilities, cwd, root, only);
+  const { inputsOf } = await import("@beff/aula-video/node");
+  const loaded = await loadIndex(capabilities, cwd, root, only);
+  const given = voiceOption(args.values);
+  const voice = given === undefined ? recommendedVoice : () => given;
+  const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
-  return oneVideo(
-    seriesVideos(entry).videos.map((each) => ({ ...each, id: each.video.id, draft: each.video.draft })),
-    {
-      command,
-      folder: relative(cwd, root) || ".",
-      series: isAulaSeries(entry),
-      video: video === undefined ? undefined : String(video),
-      includeDrafts: args.flags.has("--include-drafts"),
-    },
-  ).video;
+  return oneVideo(videos, {
+    command,
+    folder: relative(cwd, root) || ".",
+    series: isAulaSeries(loaded.entry),
+    video: video === undefined ? undefined : String(video),
+    includeDrafts: args.flags.has("--include-drafts"),
+  });
 }
 
 try {

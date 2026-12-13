@@ -16,7 +16,8 @@
     "./run": "./src/run.ts",
     "./sampler": "./src/sampler.ts",
     "./asset": "./src/asset.ts",
-    "./page-tokens": "./src/page-tokens.ts"
+    "./page-tokens": "./src/page-tokens.ts",
+    "./test-inputs": "./src/test-inputs.ts"
   },
   "engines": {
     "node": ">=24"

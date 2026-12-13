@@ -5,6 +5,7 @@ import { bedName, pickBed } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
 import { seriesChecks } from "./music.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 beforeAll(async () => {
   await loadEngine();
@@ -33,7 +34,9 @@ const keeping = (seen: VideoFacts[][]): Rule => ({
 });
 
 const video = (id: string, title: SayTimelineItem, music: false | { seed: string }, rule?: Rule) =>
-  AulaVideo({ id, title, music, chapters: [], ...(rule === undefined ? {} : { theme: { ruleSet: [rule] } }) });
+  resolvedVideo(
+    AulaVideo({ id, title, music, chapters: [], ...(rule === undefined ? {} : { theme: { ruleSet: [rule] } }) }),
+  );
 
 test("the series hook of each rule runs one time with the facts of every video", () => {
   const seen: VideoFacts[][] = [];

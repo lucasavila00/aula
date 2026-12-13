@@ -21,6 +21,7 @@ import type { ThemePart } from "@beff/aula-core/text";
 
 import { rules } from "./index.ts";
 import { embedNoSentence } from "./story.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: ThemePart = {
   ruleSet: rules,
@@ -33,7 +34,9 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 /** The codes of `aula check` on a chapter with this timeline. */
 const codesOf = (timeline: () => TimelineItem[], metaphor = "a sheet"): string[] => {
   const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
-  const project = AulaVideo({ id: "sparse", music: false, title: say`Sparse`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "sparse", music: false, title: say`Sparse`, theme, chapters: [chapter] }),
+  );
   return checkChapter(project, 1, { host }).diagnostics.map((d) => d.code ?? "");
 };
 

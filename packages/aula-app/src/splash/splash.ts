@@ -17,14 +17,17 @@ import {
   withVoice,
   type VoicePhase,
 } from "./model.ts";
+import { uiStrings, type UiStrings } from "@beff/aula-video";
 
 export class Splash {
   private state: SplashState = START;
   private readonly root: HTMLElement | null;
+  private readonly strings: UiStrings;
   private ended = false;
 
-  constructor(document: Document) {
+  constructor(document: Document, strings: UiStrings = uiStrings("en")) {
     this.root = document.getElementById("splash");
+    this.strings = strings;
   }
 
   /** The page's script started: the splash is the page's now. */
@@ -64,11 +67,11 @@ export class Splash {
   private draw(): void {
     const root = this.root;
     if (!root || this.ended) return;
-    const text = status(this.state);
+    const text = status(this.state, this.strings);
     const line = root.querySelector(".splash-status");
     if (line && line.textContent !== text) line.textContent = text;
     root.style.setProperty("--splash-progress", String(progress(this.state)));
-    for (const row of rows(this.state)) this.drawRow(root, row);
+    for (const row of rows(this.state, this.strings)) this.drawRow(root, row);
   }
 
   private drawRow(root: HTMLElement, row: Row): void {

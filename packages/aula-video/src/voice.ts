@@ -3,16 +3,11 @@
 // the voice is aula-voice. A voice that is not in the table is `voice-unknown` where it was given, and a
 // file of the voice that cannot be had is `voice-download`.
 
-import { type AulaVideo, isVoice, speaks, type Voice, voices } from "@beff/aula-core";
+import { type ResolvedVideo, isVoice, speaks, type Voice, voices } from "@beff/aula-core";
 import { definedAt, type Host } from "@beff/aula-core/run";
 import type { Narrator, Narrators } from "@beff/aula-narration";
 
 import { error, Problems } from "./diagnostics.ts";
-
-/** The voice of a run of `project`: `given` (the run's setting), else the narrator of the
- * project's theme. */
-export const runVoice = (project: Pick<AulaVideo, "theme">, given?: Voice): Voice =>
-  given ?? project.theme.narration.narrator;
 
 /** The voice of the option `--voice <value>`: `voice-unknown` when `value` is not a voice. */
 export function voiceArgument(value: string): Voice {
@@ -30,7 +25,7 @@ export function voiceArgument(value: string): Voice {
  * status. */
 export async function projectNarrator(
   narrators: Narrators,
-  project: AulaVideo,
+  project: ResolvedVideo,
   voice: Voice,
   host: Host,
 ): Promise<Narrator> {
@@ -74,7 +69,7 @@ export interface VoiceChoice {
  * a page that cannot run a voice, or a voice that fails to load, is an error (#1315). A picked
  * voice that does not speak the language of the video (#1429, #1438, #1418) is not a choice for it, so
  * the recommended voice speaks it. */
-export function effectiveVoice(recommended: Voice, choice: VoiceChoice, language: AulaVideo["language"]): Voice {
+export function effectiveVoice(recommended: Voice, choice: VoiceChoice, language: ResolvedVideo["language"]): Voice {
   const picked = choice.picked;
   if (picked !== undefined && picked !== null && !speaks(picked, language)) return recommended;
   return picked ?? recommended;
