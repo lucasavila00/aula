@@ -10,7 +10,7 @@ import type { Root } from "react-dom/client";
 import { MARKUP } from "../markup.ts";
 import { mountPages } from "../pages/mount.tsx";
 import type { Player } from "../player.ts";
-import { appRouter, type SiteRouter, siteRouter } from "../pages/router.ts";
+import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../pages/router.ts";
 import type { SettingStore } from "../settings.ts";
 import type { Outside } from "../ui/edge.ts";
 import type { ToSlide } from "../render/protocol.ts";
@@ -92,11 +92,12 @@ export async function openPage(
   loaded: Record<string, LoadedText> = {},
   given?: Outside,
   heldChapters: number[] = [],
+  platform?: ScrollPlatform,
 ): Promise<TestPage> {
   document.body.innerHTML = MARKUP;
   const page = new Page(document, given ?? outside);
   page.wire(fakePlayer, () => undefined);
-  const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }));
+  const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }), platform);
   await router.load();
   // The view of the URL shows, as the app shows it (app.ts).
   const app = appRouter(router);
