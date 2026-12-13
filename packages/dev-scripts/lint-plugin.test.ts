@@ -7,6 +7,9 @@
 //
 // The `aula/no-inline-iife` rule: a call whose callee is an inline arrow or function expression
 // is reported, except inside a JSX expression container.
+//
+// The `aula/no-useless-type-alias` rule (#1472) is driven the same way, in traversal order with
+// `Program:exit` last.
 import { expect, test } from "vitest";
 
 import plugin from "./lint-plugin.ts";
@@ -33,6 +36,17 @@ interface FakeNode {
     | null
     | undefined;
   arguments?: readonly FakeNode[] | null | undefined;
+  body?: FakeNode | readonly FakeNode[] | null | undefined;
+  declaration?: FakeNode | null | undefined;
+  expression?: FakeNode | null | undefined;
+  extends?: readonly FakeNode[] | null | undefined;
+  id?: FakeNode | null | undefined;
+  local?: FakeNode | null | undefined;
+  source?: FakeNode | null | undefined;
+  specifiers?: readonly FakeNode[] | null | undefined;
+  typeArguments?: FakeNode | null | undefined;
+  typeName?: FakeNode | null | undefined;
+  typeParameters?: FakeNode | null | undefined;
 }
 
 const id = (name: string): FakeNode => ({ type: "Identifier", value: undefined, name });
@@ -326,4 +340,163 @@ test("an inline IIFE under a JSX expression container is not reported", () => {
   };
   const binary: FakeNode = { type: "BinaryExpression", value: undefined, parent: container };
   expect(iifeMessages(inlineCall("FunctionExpression", binary))).toEqual([]);
+});
+/** A fake `type <name> = ...` declaration; by default the one-to-one form `type <name> = Orig`. */
+function alias(
+  name: string,
+  options: {
+    generic?: boolean | null | undefined;
+    parameterized?: boolean | null | undefined;
+    qualified?: boolean | null | undefined;
+    structured?: boolean | null | undefined;
+  } = {},
+): FakeNode {
+  return {
+    type: "TSTypeAliasDeclaration",
+    value: undefined,
+    id: id(name),
+    typeAnnotation: options.structured
+      ? { type: "TSUnionType", value: undefined, types: [] }
+      : {
+          type: "TSTypeReference",
+          value: undefined,
+          typeName: options.qualified ? { type: "TSQualifiedName", value: undefined } : id("Orig"),
+          ...(options.parameterized
+            ? { typeArguments: { type: "TSTypeParameterInstantiation", value: undefined } }
+            : {}),
+        },
+    ...(options.generic ? { typeParameters: { type: "TSTypeParameterDeclaration", value: undefined } } : {}),
+  };
+}
+
+/** A fake `interface <name> extends Orig ...`; by default empty, extending only `Orig`. */
+function iface(
+  name: string,
+  options: {
+    generic?: boolean | null | undefined;
+    genericHeritage?: boolean | null | undefined;
+    members?: boolean | null | undefined;
+    parents?: number | null | undefined;
+  } = {},
+): FakeNode {
+  const heritage = (parent: string): FakeNode => ({
+    type: "TSInterfaceHeritage",
+    value: undefined,
+    expression: id(parent),
+    ...(options.genericHeritage && parent === "Orig"
+      ? { typeArguments: { type: "TSTypeParameterInstantiation", value: undefined } }
+      : {}),
+  });
+  return {
+    type: "TSInterfaceDeclaration",
+    value: undefined,
+    id: id(name),
+    extends: ["Orig", "Other"].slice(0, options.parents ?? 1).map(heritage),
+    body: {
+      type: "TSInterfaceBody",
+      value: undefined,
+      body: options.members ? [{ type: "TSPropertySignature", value: undefined }] : [],
+    },
+    ...(options.generic ? { typeParameters: { type: "TSTypeParameterDeclaration", value: undefined } } : {}),
+  };
+}
+
+/** A fake `export <declaration>`. */
+const inlineExport = (declaration: FakeNode): FakeNode => ({
+  type: "ExportNamedDeclaration",
+  value: undefined,
+  declaration,
+  specifiers: [],
+  source: null,
+});
+
+/** A fake `export { <local> as <exported> }`, with a `from` source when `source` is given. */
+function exportList(local: string, exported: string = local, source: FakeNode | null | undefined = null): FakeNode {
+  return {
+    type: "ExportNamedDeclaration",
+    value: undefined,
+    specifiers: [{ type: "ExportSpecifier", value: undefined, local: id(local) }],
+    source,
+  };
+}
+
+const FILE = "/repo/packages/aula-core/src/engine.ts";
+
+/** The problems `no-useless-type-alias` reports for the fake nodes `nodes` of `filename`. */
+function aliasRun(filename: string, nodes: readonly FakeNode[]) {
+  const reported: { name: string; message: string }[] = [];
+  const visitors = plugin.rules["no-useless-type-alias"].create({
+    cwd: "/repo",
+    filename,
+    options: [],
+    report: (problem) => {
+      reported.push({ name: problem.node.id?.name ?? "", message: problem.message });
+    },
+  });
+  if (!("Program:exit" in visitors)) return reported;
+  for (const node of nodes) {
+    switch (node.type) {
+      case "ExportNamedDeclaration":
+        visitors.ExportNamedDeclaration?.(node);
+        break;
+      case "TSTypeAliasDeclaration":
+        visitors.TSTypeAliasDeclaration?.(node);
+        break;
+      case "TSInterfaceDeclaration":
+        visitors.TSInterfaceDeclaration?.(node);
+        break;
+    }
+  }
+  visitors["Program:exit"]?.();
+  return reported;
+}
+
+/** The names reported for one declaration node, in `filename` (the engine by default). */
+function declared(node: FakeNode, filename: string = FILE) {
+  return aliasRun(filename, [node]).map(({ name }) => name);
+}
+
+test("a one-to-one alias is reported, with the advice to use the original name", () => {
+  const reported = aliasRun(FILE, [alias("Internal")]);
+  expect(reported.map(({ name }) => name)).toEqual(["Internal"]);
+  expect(reported[0]?.message).toBe("Avoid one-to-one type aliases. Use the original type name directly.");
+});
+
+test("an alias with type parameters, a parameterized target, a qualified name or another type is not", () => {
+  expect(declared(alias("Generic", { generic: true }))).toEqual([]);
+  expect(declared(alias("Parameterized", { parameterized: true }))).toEqual([]);
+  expect(declared(alias("Qualified", { qualified: true }))).toEqual([]);
+  expect(declared(alias("Structured", { structured: true }))).toEqual([]);
+});
+
+test("an exported alias is not reported, inline or by a list at the bottom, under its own or another name", () => {
+  const inline = alias("Inline");
+  expect(aliasRun(FILE, [inlineExport(inline), inline])).toEqual([]);
+  const listed = alias("Listed");
+  expect(aliasRun(FILE, [listed, exportList("Listed")])).toEqual([]);
+  const renamed = alias("Internal");
+  expect(aliasRun(FILE, [renamed, exportList("Internal", "Public")])).toEqual([]);
+});
+
+test("a re-export from another module does not exempt a declaration of this file with the same name", () => {
+  const local = alias("Shared");
+  expect(aliasRun(FILE, [local, exportList("Shared", "Shared", id("elsewhere"))]).map(({ name }) => name)).toEqual([
+    "Shared",
+  ]);
+});
+
+test("an empty interface extending one plain name is reported; its forms with meaning are not", () => {
+  expect(declared(iface("Empty"))).toEqual(["Empty"]);
+  expect(aliasRun(FILE, [iface("Exported"), exportList("Exported")])).toEqual([]);
+  expect(declared(iface("WithMembers", { members: true }))).toEqual([]);
+  expect(declared(iface("Generic", { generic: true }))).toEqual([]);
+  expect(declared(iface("GenericHeritage", { genericHeritage: true }))).toEqual([]);
+  expect(declared(iface("TwoParents", { parents: 2 }))).toEqual([]);
+});
+
+test("the index file of a package is not reported, and a fixture index file is", () => {
+  expect(declared(alias("InIndex"), "/repo/packages/aula-core/src/index.ts")).toEqual([]);
+  expect(declared(alias("InFixture"), "/repo/packages/aula-cli-src/src/fixtures/notes/index.ts")).toEqual([
+    "InFixture",
+  ]);
 });

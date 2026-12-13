@@ -21,14 +21,13 @@ import {
 } from "@beff/aula-core/text";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
-type Project = ResolvedVideo;
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;
 type TimelineItem = TimelineItems[number];
 
 /** A project of a case: `timed` has the paragraphs (from 1, in each chapter) whose cue lasts
  * `t` seconds. The cue of each other paragraph has 0.3 s for each word. */
 export interface Built {
-  readonly project: Project;
+  readonly project: ResolvedVideo;
   readonly timed: readonly number[];
 }
 
@@ -98,14 +97,14 @@ export const host: Host = {
 const clip = (name: string): Asset => fileAsset(path.join(CLIPS, name));
 
 /** A project of the cases with `chapters`. */
-const project = (chapters: Project["chapters"]): Project =>
+const project = (chapters: ResolvedVideo["chapters"]): ResolvedVideo =>
   resolvedVideo(AulaVideo({ id: "stress", music: false, title: say`Stress`, theme, chapters }));
 
 /** The chapters made so far: each has its own id. */
 let chapters = 0;
 
 /** A chapter of the cases. */
-const chapter = (heading: SayTimelineItem, timeline: () => TimelineItems): Project["chapters"][number] =>
+const chapter = (heading: SayTimelineItem, timeline: () => TimelineItems): ResolvedVideo["chapters"][number] =>
   AulaChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", timeline });
 
 /** One chapter with `timeline`, and its paragraphs `timed` that last `t`. */
