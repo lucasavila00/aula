@@ -192,7 +192,7 @@ export interface Checked {
   open: number;
   texts: ChapterText[];
   /** The findings of the video that no chapter gives: the fonts, the lexicon, the title and
-   * the `theme-no-base` warning (#1402). */
+   * the `theme-no-base` finding (#1402). */
   video: Diagnostic[];
   /** The findings of each checked chapter (0 is the title card), by its index. */
   chapters: ReadonlyMap<number, readonly Diagnostic[]>;
@@ -215,16 +215,19 @@ const EMPTY: ChapterText = {
  * pool starts its workers and sends them the cues. */
 export type Pause = () => Promise<void>;
 
-/** The `theme-no-base` warning of `project` (#1402), one time for the video, at its `AulaVideo`
- * call: when no `base` applies to it, `aula check` warns. It is a warning, not an error: a video
- * with no base still runs. `base: {}` is a choice (only the core), and turns it off. The check
- * layer gives it; the core knows no base theme beyond the slot. */
-function themeNoBase(project: AulaVideo, host: Host): Diagnostic[] {
+/** The `theme-no-base` finding of `project` (#1402), one time for the video, at its `AulaVideo`
+ * call: when no `base` applies to it. Its severity is the caller's decision (#1430), passed
+ * through `checkTimed`/`checkProject` and defaulting to `"warning"`: the checked model is
+ * shared by `aula check`, `timeline`, `preview` and `export`, and an error gates them all, so
+ * a check-only error (#1425) hardcoded here would stop the others for a video with no base,
+ * which still runs. `base: {}` is a choice (only the core), and turns it off. The check layer
+ * gives it; the core knows no base theme beyond the slot. */
+function themeNoBase(project: AulaVideo, host: Host, severity: Diagnostic["severity"] = "warning"): Diagnostic[] {
   if (project.base !== undefined) return [];
   const frame = definedAt(project, host);
   return [
     {
-      severity: "warning",
+      severity,
       code: "theme-no-base",
       message: "the video has no base theme",
       hint: "give base: method() of @beff/aula-method, or your own base theme. Give base: {} to use only the core",
@@ -254,13 +257,15 @@ export interface CheckedAndTimed<T> {
  * null. It counts the open moves of chapters `only`. A chapter that does not load is an error
  * finding and is not run. The findings and the counts are those of chapters `only`: the other
  * chapters give only their counts, so the check of one chapter does not report the half-written
- * code of another. */
+ * code of another. `options.themeNoBaseSeverity` is the severity of the `theme-no-base` finding
+ * (#1430): the caller decides it, and the default `"warning"` keeps today's behavior. */
 export async function checkTimed<T>(
   project: AulaVideo,
   host: Host,
   only: readonly number[] | null,
   pause: Pause,
   time: (cues: ScriptCue[][]) => Promise<T>,
+  options?: { themeNoBaseSeverity?: Diagnostic["severity"] },
 ): Promise<CheckedAndTimed<T>> {
   const reads: ReturnType<typeof readChapter>[] = [];
   for (let index = 1; index <= project.chapters.length; index++) {
@@ -300,9 +305,9 @@ export async function checkTimed<T>(
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
-  // With them, the warning for a video with no base theme (#1402), once for the video.
+  // With them, the finding for a video with no base theme (#1402), once for the video.
   const video = [
-    ...themeNoBase(project, host),
+    ...themeNoBase(project, host, options?.themeNoBaseSeverity ?? "warning"),
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),
@@ -328,14 +333,15 @@ export async function checkTimed<T>(
   return { checked, cues, timed: timed.right };
 }
 
-/** `checkTimed` with no clock: the order pass alone. */
+/** `checkTimed` with no clock: the order pass alone. `options` is `checkTimed`'s (#1430). */
 export async function checkProject(
   project: AulaVideo,
   host: Host,
   only: readonly number[] | null,
   pause: Pause,
+  options?: { themeNoBaseSeverity?: Diagnostic["severity"] },
 ): Promise<Checked> {
-  return (await checkTimed(project, host, only, pause, () => Promise.resolve(null))).checked;
+  return (await checkTimed(project, host, only, pause, () => Promise.resolve(null), options)).checked;
 }
 
 /** The chapter indexes of the chapter names `only`: null (every chapter) when none is given. */

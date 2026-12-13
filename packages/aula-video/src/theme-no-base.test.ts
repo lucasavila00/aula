@@ -5,10 +5,13 @@ import { AulaSeries, AulaVideo, m, seriesVideos, say } from "@beff/aula-core";
 import { v8Frames, type Host } from "@beff/aula-core/run";
 import { expect, test } from "vitest";
 
-import { checkProject } from "./check.ts";
+import { checkProject, checkTimed } from "./check.ts";
 
 /** A host with no files: each path exists, each frame is a V8 frame. */
 const host: Host = { frames: v8Frames, name: (file) => file, exists: () => true };
+
+/** A pause that does nothing. */
+const pause = () => Promise.resolve();
 
 /** The findings of `aula check` (the order pass) on `project`. */
 const checked = (project: AulaVideo) => checkProject(project, host, null, () => Promise.resolve());
@@ -29,6 +32,34 @@ test("a video with no base gets theme-no-base, once, with its message and hint",
   });
   // It is a warning: the check has no error from it.
   expect((await checked(video)).errors).toBe(0);
+});
+
+test("the caller decides the severity: error through checkProject/checkTimed, warning when given (#1430)", async () => {
+  const video = AulaVideo({ id: "v", title: say`V`, music: false, chapters: [] });
+
+  const asError = await checkProject(video, host, null, pause, { themeNoBaseSeverity: "error" });
+  const errorFindings = asError.findings.filter((finding) => finding.code === "theme-no-base");
+  expect(errorFindings).toHaveLength(1);
+  expect(errorFindings[0]).toMatchObject({ severity: "error", code: "theme-no-base" });
+  expect(asError.errors).toBe(1);
+  expect(asError.warnings).toBe(0);
+
+  const timed = await checkTimed(video, host, null, pause, () => Promise.resolve("timed"), {
+    themeNoBaseSeverity: "error",
+  });
+  expect(timed.checked.findings.filter((finding) => finding.code === "theme-no-base")).toMatchObject([
+    { severity: "error" },
+  ]);
+  expect(timed.checked.errors).toBe(1);
+  // An error drops the clock, as every other error of the model does.
+  expect(timed.timed).toBeNull();
+
+  const asWarning = await checkProject(video, host, null, pause, { themeNoBaseSeverity: "warning" });
+  expect(asWarning.findings.filter((finding) => finding.code === "theme-no-base")).toMatchObject([
+    { severity: "warning" },
+  ]);
+  expect(asWarning.errors).toBe(0);
+  expect(asWarning.warnings).toBe(1);
 });
 
 test("base: {} and a base theme of its own give no theme-no-base", async () => {
