@@ -21,7 +21,7 @@ import { press } from "../controls.ts";
 // The narrator is a fake in place of the narrator workers (fast-narrator.ts), so CI downloads no
 // model. The colors are the same in each browser, and only Chromium has the metrics.
 
-/** A real video of projects/, with chapters and captions. */
+/** A real video of projects/en/, with chapters and captions. */
 const VIDEO = "From Request to Video";
 
 test.skip(

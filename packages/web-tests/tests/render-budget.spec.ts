@@ -21,7 +21,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // The narrator is a fake in place of the narrator workers (fast-narrator.ts), so CI downloads no
 // model.
 
-/** A real video of projects/, with captions. */
+/** A real video of projects/en/, with captions. */
 const VIDEO = "From Request to Video";
 
 /** Milliseconds that the fake narrator takes for each cue. */

@@ -1,7 +1,8 @@
 name: Pages
 
-# The GitHub Pages site of the real videos, made by `aula site projects/` (the command that a user
-# runs for a site of their own videos), published on each push to main. It runs fully in the
+# The GitHub Pages site: the homepage at the root, and one site of the real videos for each language,
+# made by `aula site projects/<lang>` (the command that a user runs for a site of their own
+# videos), published on each push to main. It runs fully in the
 # browser: see docs/agents/web.md.
 on:
   push:
@@ -35,15 +36,20 @@ jobs:
       # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
-      # The page of the site, then the command: it copies projects/ with its packages, and writes
-      # the page and the narrator's weight file. `AULA_COMMIT_SHA` is Pages-only: the web app
+      # The page of the site, the homepage, then the command for each language: it copies the root
+      # with its packages, and writes the page and the narrator's weight file. `AULA_COMMIT_SHA` is Pages-only: the web app
       # footer shows the short hash and links to the commit. npm builds leave it unset.
       - run: pnpm --filter aula-web-pages build
         timeout-minutes: 3
         env:
           AULA_COMMIT_SHA: ${{ github.sha }}
-      - run: pnpm aula site projects site
-        timeout-minutes: 3
+      - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site"
+        timeout-minutes: 1
+      - run: |
+          pnpm aula site projects/en site/en
+          pnpm aula site projects/pt-br site/pt-br
+          pnpm aula site projects/es-419 site/es-419
+        timeout-minutes: 6
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: site

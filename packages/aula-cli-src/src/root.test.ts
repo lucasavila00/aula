@@ -1,7 +1,7 @@
 // The `not-root` refusal (#1427): a folder that an `aula.json` does not declare as its root
 // is refused before anything runs, with the command that selects its video on the declared
 // root (`--video <id>`); the root itself, and a folder with no `aula.json` above it, run as
-// before. `examples/aula.json` and `projects/aula.json` declare their folders.
+// before. `examples/aula.json` and `projects/en/aula.json` declare their folders.
 import { mkdir, writeFile } from "node:fs/promises";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -79,7 +79,7 @@ test("the declared roots themselves pass, each one", async () => {
     refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "examples"), parseArgs("check", ["examples"])),
   ).resolves.toBeUndefined();
   await expect(
-    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "projects"), parseArgs("check", ["projects"])),
+    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "projects/en"), parseArgs("check", ["projects/en"])),
   ).resolves.toBeUndefined();
   // The nested series with its own aula.json is its own root (the nearest file wins).
   await expect(

@@ -36,7 +36,7 @@ declare global {
   }
 }
 
-/** A real video of projects/ with music. */
+/** A real video of projects/en/ with music. */
 const VIDEO = "From Chapter Module to Video";
 
 /** The tone of the fake narrator, and how slow it is: its speech comes `slow` times the length of

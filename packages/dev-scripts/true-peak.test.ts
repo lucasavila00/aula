@@ -27,7 +27,7 @@ import { loudness, truePeak } from "./loudness.ts";
 import { MUSIC_MIX } from "../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
+const PROJECT = path.join(ROOT, "projects/en/01-from-request-to-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = {

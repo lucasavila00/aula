@@ -1,5 +1,5 @@
 // `pnpm bench:fps [<folder>...]`: what the frame rate of the engine costs, on the built engine
-// (default: every project of projects/). The rate is the one in the built engine (`FPS` in
+// (default: every project of projects/en/). The rate is the one in the built engine (`FPS` in
 // crates/aula-engine/src/chapter.rs and packages/aula-core/src/run.ts). To measure another rate, change
 // both, run `pnpm build:engine`, and run this command again. It measures:
 // - in Node, for each project: the size of the scene of each chapter (raw and gzip), its keys and
@@ -341,9 +341,9 @@ const given = process.argv.slice(2);
 const folders =
   given.length > 0
     ? given
-    : (await fs.readdir(path.join(root, "projects"), { withFileTypes: true }))
-        .filter((e) => e.isDirectory() && existsSync(path.join(root, "projects", e.name, "index.ts")))
-        .map((e) => `projects/${e.name}`);
+    : (await fs.readdir(path.join(root, "projects/en"), { withFileTypes: true }))
+        .filter((e) => e.isDirectory() && existsSync(path.join(root, "projects/en", e.name, "index.ts")))
+        .map((e) => `projects/en/${e.name}`);
 
 const results = [];
 for (const folder of folders) {

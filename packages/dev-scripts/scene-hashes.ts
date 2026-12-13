@@ -1,5 +1,5 @@
 // The Node side of packages/web-tests/tests/sampler.spec.ts: `node scene-hashes.ts <out folder>` draws each chapter of
-// each video of projects/ on its estimated narration, writes its scene to
+// each video of projects/en/ on its estimated narration, writes its scene to
 // `<out folder>/<project>-<chapter>.scene`, samples frames of it with the sampler module
 // (crates/aula-sampler, as the render worker of the web app loads it), and writes the SHA-256 of
 // the command buffer of each frame to `<out folder>/hashes.json`:
@@ -37,9 +37,9 @@ const [outArg] = process.argv.slice(2);
   await initG2p();
   await loadTex();
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
-  const folders = readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
-    .filter((e) => e.isDirectory() && existsSync(path.join(ROOT, "projects", e.name, "index.ts")))
-    .map((e) => path.join(ROOT, "projects", e.name));
+  const folders = readdirSync(path.join(ROOT, "projects/en"), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(path.join(ROOT, "projects/en", e.name, "index.ts")))
+    .map((e) => path.join(ROOT, "projects/en", e.name));
   const sampler = await loadSampler();
   const hashes: Record<string, Record<string, string>> = {};
   await fs.mkdir(outArg, { recursive: true });

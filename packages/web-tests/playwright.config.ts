@@ -27,7 +27,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   its browser. Its tests (edit.spec.ts) write broken chapter and kit files into examples/ while
 //   that server serves them (#1304), so nothing may read it while a file is broken. The other
 //   groups read built sites, not those files, so they can run next to it.
-// - "pages": the site of projects/, as the public website has it. Its tests put a fake narrator in
+// - "pages": the site of projects/en/, as the public website has it. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`.
 //   playback.spec.ts plays one example on it through each path of the player, with a fake

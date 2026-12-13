@@ -13,8 +13,8 @@ import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
 import { indicatorOnStage } from "../on-stage.ts";
 import { press } from "../controls.ts";
 
-// The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
-// served as static files. The page lists the real videos of projects/ from the prebuilt
+// The public website, made as the Pages workflow makes it (`aula site projects/en/`, see sites.ts) and
+// served as static files. The page lists the real videos of projects/en/ from the prebuilt
 // site bundle (`bundle-<build id>.json`) that the command wrote, and opens one: it narrates and
 // plays it. The page
 // narrates with aula-voice. The test puts a fake in place of the narrator worker: CI downloads no model. It answers each speech with silence and even word
@@ -105,13 +105,13 @@ let failure: string | null | undefined = null;
 /** Milliseconds that the fake narrator takes for each speech. */
 let speakMs = 0;
 
-/** A real video of projects/. */
+/** A real video of projects/en/. */
 const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Module to Video", number: 2 };
 
-/** A real video of projects/ with a long last chapter (about 1 minute). */
+/** A real video of projects/en/ with a long last chapter (about 1 minute). */
 const SEEK_VIDEO = "From Request to Video";
 
-/** A real video of projects/ that no test before the test of a late narrator builds. */
+/** A real video of projects/en/ that no test before the test of a late narrator builds. */
 const LATE_VIDEO = "Inside the Rust Engine";
 
 test.beforeAll(async ({ browser }) => {
@@ -322,7 +322,7 @@ test.afterAll(async () => {
 /** The list of videos that the series button opens. */
 const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
 
-/** The real videos of projects/, in the order of `videos` in projects/index.ts: the name of each
+/** The real videos of projects/en/, in the order of `videos` in projects/en/index.ts: the name of each
  * button (its number and its title) and the id that shows under its title. */
 const LISTED = [
   { name: "1. From Request to Video", id: "from-request-to-video" },
@@ -330,7 +330,7 @@ const LISTED = [
   { name: "3. Inside the Rust Engine", id: "inside-the-rust-engine" },
 ];
 
-/** The list shows the real videos of projects/ in the order of the code, each with its id. */
+/** The list shows the real videos of projects/en/ in the order of the code, each with its id. */
 const expectListed = async () => {
   await videosTab(page);
   await expect(videos()).toHaveCount(LISTED.length);
@@ -342,7 +342,7 @@ const expectListed = async () => {
 };
 
 test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {
-  await test.step("the page lists the real videos in the order of videos in projects/index.ts, with numbers and their ids", async () => {
+  await test.step("the page lists the real videos in the order of videos in projects/en/index.ts, with numbers and their ids", async () => {
     await expectListed();
     // Cold visit: the list needs no esbuild. (The page builds the first video when the engine
     // loads, and its chapters may load MathJax then: the test of the sidebar before the engine

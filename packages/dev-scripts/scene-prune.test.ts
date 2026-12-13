@@ -1,6 +1,6 @@
 // The engine leaves out the linear keys of the scene that the sampler interpolates to within a
 // small error (`prune` of crates/aula-scene/src/keys.rs). This test draws each chapter of each real
-// video of projects/ twice, with the pruned scene and with every key (`prune: false`), and checks
+// video of projects/en/ twice, with the pruned scene and with every key (`prune: false`), and checks
 // that the sampler draws the same picture from both: every track of the pruned scene is within the
 // error of the same track of the full scene, at every key time of the full scene. A track is linear
 // between its keys, so these times hold the largest difference. It also prints the size and the
@@ -188,9 +188,9 @@ const countKeys = (scene: Uint8Array): number =>
     .flatMap((l) => l.segments)
     .reduce((n, s) => n + s.tracks.reduce((m, t) => m + t.length, 0), 0);
 
-const folders = readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))
-  .map((entry) => path.join(ROOT, "projects", entry.name));
+const folders = readdirSync(path.join(ROOT, "projects/en"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects/en", entry.name, "index.ts")))
+  .map((entry) => path.join(ROOT, "projects/en", entry.name));
 
 const mb = (bytes: number): string => (bytes / 1e6).toFixed(2);
 

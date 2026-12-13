@@ -5,11 +5,11 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
 // The player makes the video on demand (#1033): about 180 s after the position, and more as the
-// position moves. The page is the site of projects/ with the real build and a slow fake narrator
+// position moves. The page is the site of projects/en/ with the real build and a slow fake narrator
 // (controlled-narrator.ts) that takes 50 ms for each speech. The test counts the seconds of speech
 // that the narrator gets: each word is 0.3 s.
 
-/** A real video of projects/ of some minutes. */
+/** A real video of projects/en/ of some minutes. */
 const VIDEO = "From Request to Video";
 
 test("the build makes about 180 s after the position, stops while the position does not move, and makes more when it moves", async ({

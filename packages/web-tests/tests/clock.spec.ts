@@ -43,7 +43,7 @@ declare global {
   }
 }
 
-/** A real video of projects/ with music and many chapters. */
+/** A real video of projects/en/ with music and many chapters. */
 const VIDEO = "From Chapter Module to Video";
 
 /** The tone of the fake narrator: its frequency and its level. */

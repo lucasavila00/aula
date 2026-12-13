@@ -2,7 +2,7 @@
 // second, with the set pause between two sentences. The web app shows it as the length of a
 // chapter only before the narrator loads (packages/aula-video/src/videos.ts), so it must stay
 // near the narrator's real clock. The narrator changes with each release of aula-voice, and this
-// test checks the rate again on each run: it times each paragraph of projects/ with the pinned
+// test checks the rate again on each run: it times each paragraph of projects/en/ with the pinned
 // narrator (`time`, the clock of the cue), and fails when the estimate of all the paragraphs is
 // more than 2 % from the narrator's clock. The full pass is English: the estimate's formula is
 // generic, and the rate of each other language (pt-BR, es-419) is pinned as a constant in
@@ -40,14 +40,14 @@ const options = {
   downloadTried: () => undefined,
 };
 
-/** The project folders of projects/. */
+/** The project folders of projects/en/. */
 const projects = (): string[] =>
-  readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))
-    .map((entry) => path.join(ROOT, "projects", entry.name));
+  readdirSync(path.join(ROOT, "projects/en"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects/en", entry.name, "index.ts")))
+    .map((entry) => path.join(ROOT, "projects/en", entry.name));
 
 test(
-  "the estimate of the paragraphs of projects/ is within 2 % of the narrator's clock",
+  "the estimate of the paragraphs of projects/en/en/ is within 2 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
     const narrator = aulaVoice(capabilities, options, "en");

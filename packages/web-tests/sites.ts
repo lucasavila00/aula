@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The real videos of this repository, as the public website has them: `aula site projects/`. */
+/** The real videos of this repository, as the public website has them: `aula site projects/en/` (the site of one language). */
 export const PROJECTS_SITE = here("site/projects");
 
 /** The example videos, as examples/index.ts lists them: `aula site examples/`. */

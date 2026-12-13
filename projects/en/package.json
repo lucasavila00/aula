@@ -1,0 +1,14 @@
+{
+  "name": "aula-videos-en",
+  "private": true,
+  "description": "The real videos of aula in en: index.ts lists every video. The Pages build ships them under /en/. The kit is its own package, in ../../packages/example-kit.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "@beff/aula": "workspace:*",
+    "@beff/aula-method": "workspace:*",
+    "example-kit": "workspace:*"
+  }
+}

@@ -12,7 +12,7 @@ const CLI = fileURLToPath(new URL("../aula-cli-src/src/cli.ts", import.meta.url)
 
 /** The arguments of `aula site` for each site. */
 const BUILDS: readonly (readonly string[])[] = [
-  ["projects", PROJECTS_SITE],
+  ["projects/en", PROJECTS_SITE],
   ["examples", EXAMPLES_SITE],
   ["examples/series", BASE_SITE, "--base", BASE_PATH],
   ["packages/aula-cli-src/src/fixtures/offline-site", OFFLINE_SITE, "--copy-assets"],

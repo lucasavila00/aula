@@ -20,7 +20,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // clock of a cue at once, and speaks each cue after a short time, as a fast narrator does: the
 // drawings and the cue sounds arrive while the video plays.
 
-/** A real video of projects/ with many chapters. */
+/** A real video of projects/en/ with many chapters. */
 const VIDEO = "From Chapter Module to Video";
 
 /** Milliseconds that the fake narrator takes for each cue. */
