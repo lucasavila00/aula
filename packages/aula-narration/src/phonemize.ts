@@ -29,15 +29,17 @@ export function keepVocab(phonemes: string, vocab: ReadonlySet<string>): string 
 export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
   const cache = new Map<string, Promise<string>>();
   const lex = lexiconKey(lexicon);
+  /** Phonemizes `text` with the engine loaded. */
+  const phonemizeOne = async (text: string): Promise<string> => {
+    await loadEngine();
+    await initG2p();
+    return keepVocab(phonemize(text, lexicon), vocab);
+  };
   const readOne = async (text: string): Promise<string> => {
     const key = `${lex}\0${text}`;
     const hit = cache.get(key);
     if (hit) return hit;
-    const pending = (async () => {
-      await loadEngine();
-      await initG2p();
-      return keepVocab(phonemize(text, lexicon), vocab);
-    })();
+    const pending = phonemizeOne(text);
     cache.set(key, pending);
     return pending;
   };
@@ -84,14 +86,16 @@ export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon =
 export function portuguesePhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
   const cache = new Map<string, Promise<string>>();
   const lex = lexiconKey(lexicon);
+  /** Phonemizes `text` with the engine loaded. */
+  const phonemizeOne = async (text: string): Promise<string> => {
+    await loadEngine();
+    return keepVocab(phonemizePtBr(text, lexicon), vocab);
+  };
   const read = async (text: string): Promise<string> => {
     const key = `${lex}\0${text}`;
     const hit = cache.get(key);
     if (hit) return hit;
-    const pending = (async () => {
-      await loadEngine();
-      return keepVocab(phonemizePtBr(text, lexicon), vocab);
-    })();
+    const pending = phonemizeOne(text);
     cache.set(key, pending);
     return pending;
   };
@@ -104,14 +108,16 @@ export function portuguesePhonemizer(vocab: ReadonlySet<string>, lexicon: Lexico
 export function spanishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
   const cache = new Map<string, Promise<string>>();
   const lex = lexiconKey(lexicon);
+  /** Phonemizes `text` with the engine loaded. */
+  const phonemizeOne = async (text: string): Promise<string> => {
+    await loadEngine();
+    return keepVocab(phonemizeEs(text, lexicon), vocab);
+  };
   const read = async (text: string): Promise<string> => {
     const key = `${lex}\0${text}`;
     const hit = cache.get(key);
     if (hit) return hit;
-    const pending = (async () => {
-      await loadEngine();
-      return keepVocab(phonemizeEs(text, lexicon), vocab);
-    })();
+    const pending = phonemizeOne(text);
     cache.set(key, pending);
     return pending;
   };

@@ -1,8 +1,9 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 
-import { appPages, VIEWS } from "@beff/aula-video";
-import { placeOf, siteRouter } from "./router.ts";
+import { appPages, VIEWS, type Video } from "@beff/aula-video";
+import { type LoadedText, openPage, shown as showSync, type TestPage } from "../fixtures/page.ts";
+import { placeOf, type ScrollPlatform, siteRouter } from "./router.ts";
 
 // The routes of the site (#1281): each URL form of a site, under a base path, opened cold.
 
@@ -44,6 +45,239 @@ test("the section of an article stays in its URL, also from index.html", async (
 test("a URL of no route is an error: the host has no page there", async () => {
   const router = await at("/videos/a/b/c/");
   expect(() => placeOf(router)).toThrow("the page has no view at");
+});
+
+let open: TestPage | null | undefined = null;
+afterEach(() => {
+  open?.root.unmount();
+  open = null;
+});
+
+/** The loaded video of intro, as in side.dom.test.ts. */
+const LOADED: LoadedText = {
+  titles: ["Intro", "A dot appears", "Two dots"],
+  paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
+};
+
+const VIDEOS: Video[] = [
+  { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
+  { id: "rates", title: "Rates", sections: [], views: ["video"] },
+];
+
+/** A fake window for keeping a restored scroll (`ScrollPlatform`): the page's scroll, its
+ * size and its frames are the test's to move, as a browser moves them — a scroll clamped to
+ * a short maximum while the document is still growing, an anchored shift after it, a drag
+ * of the scrollbar, a wheel. `scrollTo` clamps as a browser does, fractionally. */
+function fakePlatform() {
+  const viewport = 500;
+  let y = 0;
+  let height = 919;
+  const frames: (() => void)[] = [];
+  const listeners = new Map<string, Set<(event: { target: unknown }) => void>>();
+  const observers: { callback: () => void; active: boolean }[] = [];
+  const area = { scrollHeight: height, scrollWidth: 1280 };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the Document subset that keeping a restored scroll uses (its scrolling area's size)
+  const fakeDocument = { documentElement: area, body: area } as unknown as Document;
+  class FakeResizeObserver {
+    readonly record = { callback: (): void => undefined, active: true };
+    constructor(callback: () => void) {
+      this.record.callback = callback;
+      observers.push(this.record);
+    }
+    observe(): void {
+      this.record.active = true;
+    }
+    disconnect(): void {
+      this.record.active = false;
+    }
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the ScrollPlatform subset that keeping a restored scroll uses (the page's scroll, its size, its frames and its observers)
+  const platform = {
+    get scrollY(): number {
+      return y;
+    },
+    scrollTo: (options: { top: number }): void => {
+      y = Math.min(options.top, Math.max(0, height - viewport));
+    },
+    addEventListener: (type: string, listener: (event: { target: unknown }) => void): void => {
+      const registered = listeners.get(type) ?? new Set();
+      registered.add(listener);
+      listeners.set(type, registered);
+    },
+    removeEventListener: (type: string, listener: (event: { target: unknown }) => void): void => {
+      listeners.get(type)?.delete(listener);
+    },
+    requestAnimationFrame: (callback: () => void): number => {
+      frames.push(callback);
+      return frames.length;
+    },
+    ResizeObserver: FakeResizeObserver,
+    document: fakeDocument,
+  } as unknown as ScrollPlatform;
+  const dispatch = (type: string, target: unknown): void => {
+    for (const listener of listeners.get(type) ?? []) listener({ target });
+  };
+  return {
+    platform,
+    document: fakeDocument,
+    get y(): number {
+      return y;
+    },
+    set y(value: number) {
+      y = value;
+    },
+    /** Runs the queued frames (each apply reads its landing in the next frame). */
+    frame(): void {
+      for (const run of frames.splice(0)) run();
+    },
+    /** Changes the document's height without more: the layout moved, nothing has seen it yet. */
+    setHeight(toHeight: number): void {
+      height = toHeight;
+      area.scrollHeight = toHeight;
+    },
+    /** Changes the document's height and delivers the resize to the observers, as a browser does. */
+    resize(toHeight: number): void {
+      this.setHeight(toHeight);
+      for (const observer of observers) if (observer.active) observer.callback();
+    },
+    /** Fires a scroll event of the page (target the document) or of a box with its own scroll. */
+    scroll(target: unknown): void {
+      dispatch("scroll", target);
+    },
+    /** Fires the wheel over the page. */
+    wheel(): void {
+      dispatch("wheel", fakeDocument);
+    },
+    /** Whether a resize observer of the chase is still watching. */
+    observing(): boolean {
+      return observers.some((observer) => observer.active);
+    },
+  };
+}
+
+/** The page at the article of intro, on the fake platform, loaded as the build loads it. */
+async function articleOn(fake: ReturnType<typeof fakePlatform>): Promise<TestPage> {
+  const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en", fake.platform);
+  showSync(() => {
+    page.page.siteTitle("Course");
+    page.page.videos(VIDEOS);
+    page.page.pick("intro");
+    page.page.chapters(
+      LOADED.titles.map((title, index) => ({ title, start: index })),
+      LOADED.titles.length,
+    );
+    page.page.paragraphs(LOADED.paragraphs);
+  });
+  return page;
+}
+
+/** Resolves when the router next renders a place. */
+function nextRendered(router: TestPage["router"]): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const off = router.subscribe("onRendered", () => {
+    off();
+    resolve();
+  });
+  return promise;
+}
+
+/** Clicks the Views link to `href` and waits for its navigation to render. */
+async function clickView(router: TestPage["router"], href: string): Promise<void> {
+  const rendered = nextRendered(router);
+  document
+    .querySelector(`nav[aria-label="Views"] a[href="${href}"]`)
+    ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await rendered;
+}
+
+test("Back to the article gives its scroll back in full (#1481): clamped short while the article is still arriving, exact when it lands, and corrected again when the settled layout moves the scroll", async () => {
+  const fake = fakePlatform();
+  open = await articleOn(fake);
+  const { router } = open;
+  // The reader is 354 px into the article (the document is 919 px, the viewport 500 px).
+  fake.y = 354;
+  await clickView(router, "/site/intro/");
+  fake.y = 0;
+  fake.resize(1008);
+  // Back, while the article's layout is still short of its final height: the most the
+  // document allows is 302 px, and the scroll is clamped there.
+  fake.setHeight(802);
+  const rendered = nextRendered(router);
+  router.history.back();
+  await rendered;
+  fake.frame();
+  fake.frame();
+  expect(fake.y).toBe(302);
+  expect(fake.observing()).toBe(true);
+  // The article lands: the document grows to its final height and the target is applied in full.
+  fake.resize(919);
+  expect(fake.y).toBe(354);
+  fake.frame();
+  // The settled layout then moves the scroll on its own (the browser anchors it as content
+  // above it shrinks): a scroll of the page, with a new document size, is not the reader's.
+  fake.setHeight(900);
+  fake.y = 301.7;
+  fake.scroll(fake.document);
+  expect(fake.y).toBe(354);
+  fake.frame();
+  fake.frame();
+  // A scroll that is none of ours with the size unchanged is the reader dragging the
+  // scrollbar: the chase ends and their place stands, also when the document later grows.
+  fake.y = 200;
+  fake.scroll(fake.document);
+  expect(fake.observing()).toBe(false);
+  fake.resize(1000);
+  expect(fake.y).toBe(200);
+});
+
+test("Back to the article restores a fractional scroll exactly (#1481), and a wheel ends the chase", async () => {
+  const fake = fakePlatform();
+  open = await articleOn(fake);
+  const { router } = open;
+  fake.y = 301.7;
+  await clickView(router, "/site/intro/");
+  fake.y = 0;
+  fake.setHeight(750);
+  const rendered = nextRendered(router);
+  router.history.back();
+  await rendered;
+  fake.frame();
+  fake.frame();
+  expect(fake.y).toBe(250);
+  fake.resize(919);
+  expect(fake.y).toBe(301.7);
+  fake.frame();
+  fake.wheel();
+  expect(fake.observing()).toBe(false);
+  fake.y = 120;
+  fake.resize(1000);
+  expect(fake.y).toBe(120);
+});
+
+test("a reload of the entry being restored (#1481) does not overwrite its scroll with the clamped transient", async () => {
+  const fake = fakePlatform();
+  open = await articleOn(fake);
+  const { router } = open;
+  fake.y = 354;
+  await clickView(router, "/site/intro/");
+  fake.y = 0;
+  fake.setHeight(802);
+  let rendered = nextRendered(router);
+  router.history.back();
+  await rendered;
+  fake.frame();
+  fake.frame();
+  expect(fake.y).toBe(302);
+  // The route reloads (as a change of the site's files makes it reload in `aula web`) while
+  // the scroll is still clamped short: the target the new chase restores is still 354.
+  rendered = nextRendered(router);
+  void router.invalidate();
+  await rendered;
+  fake.frame();
+  fake.frame();
+  expect(fake.y).toBe(302);
+  fake.resize(919);
+  expect(fake.y).toBe(354);
 });
 
 test("each page of the app on a site (`appPages`, the paths that aula site writes) shows its video and its view; a path below a view is not found", async () => {
