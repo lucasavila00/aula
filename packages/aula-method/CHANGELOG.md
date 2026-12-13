@@ -1,5 +1,19 @@
 # @beff/aula-method
 
+## 0.32.0
+
+### Minor Changes
+
+- 16542f8: Brazilian Portuguese narration (#1429): a root whose `aula.json` has `"language": "pt-BR"` is checked, previewed, exported and played in Brazilian Portuguese. `aula/aula` speaks it with the aula-voice model of pt-BR (release v0.0.1-pt-br, distilled from Kokoro's `pf_dora`), read by eSpeak NG `pt-br` through misaki's `EspeakG2P` with aula's Portuguese lexicon rules (units after a number, symbols alone, file names, powers, amounts in reais and percents; no English rule runs). Its durations time `check`, `timeline` and `preview` as English does, `export` writes `por` on the subtitle track, and the example root `examples/language-pt-br/` shows it. The method's limits for pt-BR are 165 words a minute and 40 words a paragraph (given in the root's `theme.ts`); the estimate speaks 15.7 characters a second. With no `language`, a root is English, unchanged. The Phonon voices speak English only for now.
+
+### Patch Changes
+
+- Updated dependencies [3c42e96]
+- Updated dependencies [3c42e96]
+- Updated dependencies [16542f8]
+- Updated dependencies [b6ebecc]
+  - @beff/aula@0.32.0
+
 ## 0.31.0
 
 ### Minor Changes
@@ -188,10 +202,10 @@
   `m.VMobject()` is now named `VMobject` in errors (it was `VGroup`). The few names that are not in Manim on purpose are in the table "Names that are not in Manim" of the API docs, and a test fails on a new one.
 
 - 36d8265: Breaking: `@beff/aula` no longer exports `phonemize`. Test a reading with the CLI: `aula tokens <folder>` reads JSON lines `{"text"}` on stdin and prints the phonemes that the narrator reads, with the lexicon of the video of the folder (#1131). The skill and the docs name only this way.
-- 1e66fea: Breaking: the `title` of `AulaVideo` and the `heading` of `AulaChapter` take only `` say`…`  `` (#1128). Each text that the narrator speaks is a `say`; a plain string is only for text that is never spoken (ids, the `title` of `AulaSeries`, the `metaphor`). A plain string there is a type error, and at run time an error at the line of the call with the fix: `` AulaChapter: write heading: say`…`, not a string ``.
+- 1e66fea: Breaking: the `title` of `AulaVideo` and the `heading` of `AulaChapter` take only ``say`…` `` (#1128). Each text that the narrator speaks is a `say`; a plain string is only for text that is never spoken (ids, the `title` of `AulaSeries`, the `metaphor`). A plain string there is a type error, and at run time an error at the line of the call with the fix: ``AulaChapter: write heading: say`…`, not a string``.
 
-  - `heading: "Double the side"` is now `` heading: say`Double the side`  ``.
-  - `title: "Inside the Rust Engine"` is now `` title: say`Inside the Rust Engine`  ``; import `say` in the video module.
+  - `heading: "Double the side"` is now ``heading: say`Double the side` ``.
+  - `title: "Inside the Rust Engine"` is now ``title: say`Inside the Rust Engine` ``; import `say` in the video module.
 
   `narrationScript` takes the `titleParts` of the title, not its `title` string. ADR 07 has the decision and the rule for a new field of the API: a field that the narrator speaks is a `SayRow`, any other text is a string. The skill's rule "Said right" shows only the `say` form.
 
@@ -212,7 +226,7 @@
   - `aula <command> --help` and `aula help <command>` print the usage of that command: its line, its arguments, its options and its description. `aula help` and `aula --help` print the list of the commands.
   - `aula --version` (or `-V`) prints the version of `@beff/aula-cli`.
   - Breaking: `aula` with no command prints the list of the commands on stderr and exits with code 1.
-  - Each argument error has one form, with the hint `` run `aula <command> --help`  ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
+  - Each argument error has one form, with the hint ``run `aula <command> --help` ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
   - `--port N` and `--host H` are now written `--port <port>` and `--host <host>`.
   - METHOD.md links to the command table of docs/agents/cli.md and does not copy it.
 
@@ -844,7 +858,7 @@
 ### Minor Changes
 
 - f811187: New command `aula site <playlist-folder> <out-folder> [--title <text>] [--base <path>]`: a website of a folder of projects, as plain files for any static host. It copies the folder with the packages that its projects import, and writes the web app set to open that tree, with the narrator's weight file beside the page. The order, the titles and the sections are those of `aula web`. The public website is made with it.
-- 40229d8: New row `` embed`note`("clips/demo.mp4") ``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
+- 40229d8: New row ``embed`note`("clips/demo.mp4")``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
 
 ### Patch Changes
 
@@ -917,7 +931,7 @@
 
 - 386f408: The project lexicon (`defineProject({ lexicon })`) now applies to the title of the project and to the heading of each chapter, as it applies to each `say`. Before, the narrator read a word of the lexicon in one way in a `say` and in another way in a heading. The title card and the chapter cards show the written words, and the word times stay on the written words. The title and the headings take no `pronounce`: a word that needs a reading there goes in the project lexicon. `narrationScript` of `@beff/aula/text` now takes the project (or `{ title, lexicon }`) in place of the title: `narrationScript(project, texts)`.
 - 5eecd91: `defineProject` has a new field, `lexicon`. It is a plain object: each key is a written word, and each value is a reading, the same object that `pronounce` takes (`{ say: "…" }` or `{ phonemes: "…" }`). The narrator speaks the reading at each use of the word in a `say`, in every chapter. The screen, the word times and `aula script` show the written word. The match is the whole word, with marks around it and a possessive (`(aula)`, `aula's`). The case must be the same, but a key that starts with a lowercase letter also matches the word with a capital first letter. For each word, the first that has it gives the reading: `pronounce`, then the project lexicon, then aula's own lexicon, then misaki and eSpeak NG. A kit can export a `lexicon` object, and a project spreads it into its own. `phonemize` of `@beff/aula/text` takes an optional lexicon. `aula check` gives an error at the `defineProject` call when a key is not one word, when a `say` reading is empty, or when a phoneme is not in Kokoro's token table.
-- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: `` say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`  ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
+- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
 
 ### Patch Changes
 
@@ -972,7 +986,7 @@
 
   - `SKILL.md`: the production steps and a brief for each role (writer, animator, reviewers).
   - `RULES.md`: the rules for scripts, storyboards and pictures. `REVIEW.md`: the review rubric.
-  - `` paragraph`mechanism`({ sources }, check?) ``: the checks of the rules that a program can check. Each paragraph has its sources (each path must be a file) and its mechanism. A text on screen has at most three words and does not repeat the narration. A dashed shape has an attribution text near it. About eight labels on screen at most. The video ends with a recap paragraph. A kit adds its own checks with `check`.
+  - ``paragraph`mechanism`({ sources }, check?)``: the checks of the rules that a program can check. Each paragraph has its sources (each path must be a file) and its mechanism. A text on screen has at most three words and does not repeat the narration. A dashed shape has an attribution text near it. About eight labels on screen at most. The video ends with a recap paragraph. A kit adds its own checks with `check`.
 
 ### Patch Changes
 
