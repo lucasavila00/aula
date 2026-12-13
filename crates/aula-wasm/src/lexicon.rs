@@ -1915,23 +1915,26 @@ pub(crate) enum FrontEnd {
 }
 
 /// The phonemes of a reading: phonemes as they are, or words with the front end of the
-/// narrator of its language (this lexicon of the language, then its G2P). Only the symbols of
-/// Kokoro's token table stay, as the narrator keeps only those.
+/// narrator of its language (this lexicon of the language, then its G2P). Of words, only the
+/// symbols of Kokoro's token table stay, as the narrator keeps only those. Phonemes given as
+/// they are stay as they are, so the caller can name a symbol that is not in the token table
+/// (`pronounce-symbols` of a `say`, `lexicon-symbols` of the lexicon) instead of dropping it.
 fn reading_phonemes(reading: Pronunciation, front_end: FrontEnd) -> Result<String, Diagnostic> {
-    let said = match reading {
+    Ok(match reading {
         Pronunciation::Phonemes(p) => p,
-        Pronunciation::Words(words) => match front_end {
-            FrontEnd::Portuguese => crate::text::phonemize_pt_text(&words),
-            FrontEnd::Spanish => crate::text::phonemize_es_text(&words),
-            FrontEnd::British => crate::text::phonemize(&apply(&words))?,
-        },
-    };
-    Ok(said
-        .chars()
-        .filter(|c| aula_engine::PHONEMES.contains(*c))
-        .collect::<String>()
-        .trim()
-        .to_string())
+        Pronunciation::Words(words) => {
+            let said = match front_end {
+                FrontEnd::Portuguese => crate::text::phonemize_pt_text(&words),
+                FrontEnd::Spanish => crate::text::phonemize_es_text(&words),
+                FrontEnd::British => crate::text::phonemize(&apply(&words))?,
+            };
+            said.chars()
+                .filter(|c| aula_engine::PHONEMES.contains(*c))
+                .collect::<String>()
+                .trim()
+                .to_string()
+        }
+    })
 }
 
 /// The engine parts of the parts of a `say` (a `say` item, the title or a heading). The reading of the
@@ -2231,6 +2234,23 @@ mod project_tests {
                 (".".to_string(), None),
             ]
         );
+    }
+
+    #[test]
+    fn phonemes_given_as_they_are_stay_as_they_are() {
+        use super::{FrontEnd, Pronunciation, reading_phonemes};
+        // A symbol that is not in Kokoro's token table stays in the phonemes, so the caller
+        // names it (`pronounce-symbols`): filtering it here would drop the error.
+        for front_end in [FrontEnd::British, FrontEnd::Portuguese, FrontEnd::Spanish] {
+            assert_eq!(
+                reading_phonemes(Pronunciation::Phonemes("ɡ/b".into()), front_end).unwrap(),
+                "ɡ/b"
+            );
+            assert_eq!(
+                reading_phonemes(Pronunciation::Phonemes("gigabytes/".into()), front_end).unwrap(),
+                "gigabytes/"
+            );
+        }
     }
 
     #[test]
