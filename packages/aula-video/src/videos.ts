@@ -991,7 +991,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         ],
       };
     }
-    const pauses = tuning.pauses ?? undefined;
+    const pauses = tuning.pauses;
     const script = await (project.readScript?.(pauses) ?? project.script(pauses));
     if (!fresh()) return null;
     if (script._tag === "Left") return script;

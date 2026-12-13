@@ -400,7 +400,7 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
     mode: definition.theme.mode,
     page: definition.theme.page,
     background: definition.theme.picture.background,
-    notice: Engine.noticeText(definition.theme.picture.notice) ?? null,
+    notice: Engine.noticeText(definition.theme.picture.notice),
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),

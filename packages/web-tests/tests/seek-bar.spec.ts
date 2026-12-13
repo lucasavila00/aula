@@ -122,7 +122,7 @@ const bar = async (): Promise<{
       return { duration: Number(input.max), position: Number(input.value) };
     }),
   ]);
-  return { parts, making: making[0] ?? null, ...seek };
+  return { parts, making: making[0], ...seek };
 };
 
 /** The ready parts once the build is done and the bar shows its last state: two reads of the bar,

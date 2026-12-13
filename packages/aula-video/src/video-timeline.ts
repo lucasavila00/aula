@@ -199,7 +199,7 @@ export function timelineItem(item: EngineItem): ChapterItem {
     kind: item.kind,
     line: item.place?.line ?? 0,
     col: item.place?.col ?? 0,
-    seconds: item.seconds ?? null,
+    seconds: item.seconds == null ? null : item.seconds,
     text: item.text,
     ...(item.kind === "show" || item.kind === "open" ? { timing: item.timing } : {}),
     ...(item.kind === "paragraph" ? { notes: item.notes.map((n): [string, string[]] => [n.key, n.values]) } : {}),
@@ -249,7 +249,7 @@ export async function videoTimeline(
   const notes =
     project.language === "pt-BR" || project.language === "es-419"
       ? []
-      : [...wordNotes(cues, only, timed?.unclear ?? null), ...providerNotes(cues, only)];
+      : [...wordNotes(cues, only, timed?.unclear), ...providerNotes(cues, only)];
   const video: VideoTimeline = {
     name: project.id,
     title: project.title,
@@ -285,7 +285,7 @@ export async function videoTimeline(
       findings: [],
       notes: [],
       items: items.map(timelineItem),
-      pace: run?.pace ?? null,
+      pace: run?.pace == null ? null : run?.pace,
     };
     const errors = [...(run?.errors ?? []), ...(unspoken.get(index) ?? [])];
     const findings = [...(checked.chapters.get(index) ?? []), ...errors, ...(run?.warnings ?? [])];

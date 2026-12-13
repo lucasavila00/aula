@@ -119,7 +119,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     class Recorded extends AudioContext {
       tap: GainNode;
       constructor(options?: AudioContextOptions | null | undefined) {
-        super(options ?? undefined);
+        super(options == null ? undefined : options);
         window.playedRate = this.sampleRate;
         window.audioClock = () => this.currentTime;
         this.tap = this.createGain();
@@ -144,7 +144,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     // The messages of the player's worklet: the commands of the page and the stalls.
     class Watched extends AudioWorkletNode {
       constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
-        super(context, name, options ?? undefined);
+        super(context, name, options == null ? undefined : options);
         if (name !== "aula-player") return;
         const post = this.port.postMessage.bind(this.port);
         Object.defineProperty(this.port, "postMessage", {

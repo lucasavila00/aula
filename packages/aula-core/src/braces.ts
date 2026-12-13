@@ -133,14 +133,14 @@ export class BraceMobject extends Mobject {
   getText(...text: (string | PutAtTipOptions)[]): MathTexMobject {
     const [strings, o] = split<string, PutAtTipOptions>(text);
     const label = Tex(...strings);
-    this.putAtTip(label, o ?? undefined);
+    this.putAtTip(label, o == null ? undefined : o);
     return label;
   }
   /** A `MathTex` of the strings, at the tip (Manim `get_tex`). */
   getTex(...tex: (string | PutAtTipOptions)[]): MathTexMobject {
     const [strings, o] = split<string, PutAtTipOptions>(tex);
     const label = MathTex(...strings);
-    this.putAtTip(label, o ?? undefined);
+    this.putAtTip(label, o == null ? undefined : o);
     return label;
   }
 }

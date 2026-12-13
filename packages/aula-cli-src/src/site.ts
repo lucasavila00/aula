@@ -408,7 +408,7 @@ async function olderBundle(capabilities: Capabilities<FsCapability>, out: string
     .filter((entry) => entry.isFile() && BUNDLE_FILE.test(entry.name))
     .map((entry) => entry.name)
     .toSorted();
-  return names[0] ?? null;
+  return names[0];
 }
 
 /** The names of the videos of the site that an older run wrote in `out` (its site bundle): their
