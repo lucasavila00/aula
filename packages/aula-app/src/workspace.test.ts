@@ -1,4 +1,4 @@
-import type { Video } from "@beff/aula-video";
+import { type Video, uiStrings } from "@beff/aula-video";
 import { describe, expect, test } from "vitest";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
@@ -281,5 +281,19 @@ describe("the views of a video (#1281)", () => {
     const opening = start("b", "article");
     expect(next(opening, listed(TWO)).state).toMatchObject({ url: "b", view: "article" });
     expect(title(run(opening, listed(TWO)))).toBe("The b · Article");
+  });
+});
+
+describe("the title of the page in Portuguese (#1459)", () => {
+  test("a pt-BR root titles another view with its Portuguese label; English is the default", () => {
+    const strings = uiStrings("pt-BR");
+    const labelOf = (view: typeof strings.views extends never ? never : keyof typeof strings.views) =>
+      strings.views[view];
+    const atB = run(start("b"), listed(TWO));
+    expect(title(atB, labelOf)).toBe("The b");
+    const step = next(atB, { type: "url changed", name: "b", view: "article" }, labelOf);
+    expect(step.effects).toContainEqual({ kind: "title", text: "The b · Artigo" });
+    expect(title(step.state, labelOf)).toBe("The b · Artigo");
+    expect(title(step.state)).toBe("The b · Article");
   });
 });

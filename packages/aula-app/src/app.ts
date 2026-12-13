@@ -22,12 +22,11 @@
 import { Capabilities } from "@beff/diy";
 
 import type { Voice } from "@beff/aula-core";
-import type { BuildCapability, VoiceChoice } from "@beff/aula-video";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
-import { ISOLATION_ERROR } from "./isolation/register.ts";
-import { MARKUP } from "./markup.ts";
+import { type BuildCapability, type VoiceChoice, uiStrings, type UiStrings } from "@beff/aula-video";
+import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
 import { bugReport } from "./report.ts";
 import type { Router } from "./route.ts";
@@ -48,6 +47,9 @@ import { type Effect, type List, next, start, type Workspace, type WorkspaceEven
 /** The browser's services (src/services.ts). */
 export interface Services {
   document: Document;
+  /** The language tag of the root of the page (#1459), from its hosts element, as plain data:
+   * the text of the whole app is resolved from it (uiStrings, with fallback to English). */
+  language: string;
   /** The page will not be cross-origin isolated and will not load again to become so (#1315,
    * src/isolation/register.ts): the app shows the error screen and plays no video. */
   isolationFailed: boolean;
@@ -109,9 +111,10 @@ export interface Services {
  * forward choose the video of the URL (the first video for the list) and show its view. */
 export function runApp(services: Services, files: FilesModule, router: Router): Shell {
   const document = services.document;
+  const strings: UiStrings = uiStrings(services.language);
   // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
-  const splash = new Splash(document);
-  document.body.insertAdjacentHTML("afterbegin", MARKUP);
+  const splash = new Splash(document, strings);
+  document.body.insertAdjacentHTML("afterbegin", markup(strings));
   // Vite's `appBuild` inlines the version tag and an optional commit SHA (Pages sets
   // `AULA_COMMIT_SHA`; npm and local builds leave it empty). The React part shows them in the
   // build tag of the Info dialog, through the shell (`buildTag` below).
@@ -162,6 +165,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       },
     },
     () => services.renderer(),
+    strings,
   );
   page.showView(place.view);
   /** The voice of the video that plays, for the bug report: null before its first build. */
@@ -212,7 +216,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     },
     wake: services.wake,
   });
-  const player = createPlayer(all, page);
+  const player = createPlayer(all, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
    * build's sound is at it. */
   const useSpeed = (speed: number): void => {
@@ -268,11 +272,15 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         player.pause();
         built.stop();
         services.stop();
-        showStale(document, {
-          reload: () => {
-            services.reload();
+        showStale(
+          document,
+          {
+            reload: () => {
+              services.reload();
+            },
           },
-        });
+          strings,
+        );
         return;
       }
       default: {
@@ -282,28 +290,33 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         built.stop();
         services.stop();
         const first = effect.crash;
-        reported = showCrash(document, first, {
-          reload: () => {
-            services.reload();
+        reported = showCrash(
+          document,
+          first,
+          {
+            reload: () => {
+              services.reload();
+            },
+            report: () =>
+              bugReport({
+                tag,
+                commit,
+                url: document.URL,
+                voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "recommended"})`,
+                browser: services.browser,
+                crash: first,
+                later,
+              }),
+            copy: (report) => services.copy(report),
           },
-          report: () =>
-            bugReport({
-              tag,
-              commit,
-              url: document.URL,
-              voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "recommended"})`,
-              browser: services.browser,
-              crash: first,
-              later,
-            }),
-          copy: (text) => services.copy(text),
-        });
+          strings,
+        );
       }
     }
   };
   /** Gives `event` to the workspace, and runs its effects. */
   const send = (event: WorkspaceEvent): void => {
-    const step = next(state, event);
+    const step = next(state, event, (view) => strings.views[view]);
     state = step.state;
     for (const effect of step.effects) run(effect);
   };
@@ -320,7 +333,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // error screen as each other crash, before the list comes or a video plays. There is no
   // fallback voice.
   if (services.isolationFailed) {
-    send({ type: "crashed", crash: { message: ISOLATION_ERROR, place: null, stack: [] } });
+    send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
   }
   // A click on a video chooses it, and a link, back and forward choose the video of the URL.
   page.onViewerChoice = (name) => {
@@ -364,7 +377,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   }
   /** Shows the list that came. */
   function show(listed: Exclude<List, { kind: "loading" }>): void {
-    if (listed.kind === "failed") page.fail("The videos could not load.", listed.errors);
+    if (listed.kind === "failed") page.fail(strings.app.videosCouldNotLoad, listed.errors);
     const videos = listed.kind === "listed" ? listed.videos : [];
     splash.videos(videos.length);
     if (videos.length === 0) splash.end();

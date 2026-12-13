@@ -214,6 +214,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   };
   const services: Services = {
     document: platform.document,
+    // The language of the root, from the page's hosts element (#1459), as plain data: it picks
+    // the text of the whole app (uiStrings of @beff/aula-video resolves it, with fallback).
+    language: hosts.language ?? "en",
     // The early isolation script marked the root element when the page will not be isolated and
     // will not load again (#1315): the app shows the error screen before it lists or plays a
     // video. A page whose isolation load again is still to come has no mark yet: it loads again,
@@ -277,9 +280,14 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      // The weights of the language of the root (#1429): the page's hosts element names it.
-      const weights = hosts.language === "pt-BR" ? AULA_VOICE_WEIGHTS_PT : AULA_VOICE_WEIGHTS;
-      const url = assetUrl(hosts.language === "pt-BR" ? (hosts.voicePt ?? hosts.voice) : hosts.voice, weights);
+      // The weights of the language of the root (#1429): the page's hosts element names it. A
+      // language with no other weights file loads the English one.
+      const byLanguage: Readonly<Record<string, { file: typeof AULA_VOICE_WEIGHTS; host: string }>> = {
+        "pt-BR": { file: AULA_VOICE_WEIGHTS_PT, host: hosts.voicePt ?? hosts.voice },
+      };
+      const chosen = byLanguage[hosts.language ?? ""] ?? { file: AULA_VOICE_WEIGHTS, host: hosts.voice };
+      const weights = chosen.file;
+      const url = assetUrl(chosen.host, weights);
       const response = await request;
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
       const bytes = await readWithProgress(response, weights.bytes, progress, () => platform.performance.now());

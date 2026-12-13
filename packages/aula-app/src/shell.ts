@@ -9,7 +9,7 @@
 import type { Readable } from "@tanstack/store";
 
 import type { Voice } from "@beff/aula-core";
-import type { Subtitle, TimelineChapter, Video } from "@beff/aula-video";
+import type { Subtitle, TimelineChapter, Video, UiStrings } from "@beff/aula-video";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Transcribed } from "./player.ts";
@@ -94,6 +94,8 @@ export interface Shell {
   player: HTMLElement;
   /** The build tag of the Info dialog, from the build of the page. */
   buildTag: BuildTag;
+  /** The strings of the page in the language of its root (#1459), resolved from its hosts. */
+  strings: UiStrings;
   /** The voice that speaks the video, for the build tag of the Info dialog: null before its
    * first build. */
   playingVoice: Readable<Voice | null>;

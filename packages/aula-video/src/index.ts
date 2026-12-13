@@ -20,5 +20,6 @@ export * from "./music.ts";
 export * from "./voice.ts";
 export * from "./site.ts";
 export * from "./views.ts";
+export * from "./ui-catalog/index.ts";
 export * from "./markdown.ts";
 export * from "./slides.ts";

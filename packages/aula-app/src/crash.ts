@@ -9,7 +9,7 @@
 // on in a broken state.
 
 import type { StackFrame } from "@beff/aula-core/run";
-import { bundleFrames } from "@beff/aula-video";
+import { bundleFrames, fill, uiStrings, type UiStrings } from "@beff/aula-video";
 
 /** The frames of an error in the browser, each at its place in its script, as the browser gives
  * it. The app maps no frame through a source map. */
@@ -83,7 +83,7 @@ export function workerCrash(
  * decode as the shape this build reads (a copy of another build, from the browser's cache), so
  * the page's files do not match. Reloading fetches a fresh `index.html`, which names this build's
  * files. It is not the error screen: there is no error to report. */
-export function showStale(document: Document, actions: { reload(): void }): void {
+export function showStale(document: Document, actions: { reload(): void }, strings: UiStrings = uiStrings("en")): void {
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string) => {
     const made = document.createElement(tag);
     made.className = className;
@@ -92,11 +92,8 @@ export function showStale(document: Document, actions: { reload(): void }): void
   };
   const screen = element("div", "crash stale", "");
   screen.setAttribute("role", "alert");
-  screen.append(
-    element("h1", "", "This page changed."),
-    element("p", "message", "The files of this page do not match. Reload to get the new page."),
-  );
-  const reload = element("button", "reload", "Reload");
+  screen.append(element("h1", "", strings.crash.staleTitle), element("p", "message", strings.crash.staleMessage));
+  const reload = element("button", "reload", strings.crash.reload);
   reload.addEventListener("click", () => {
     actions.reload();
   });
@@ -117,7 +114,12 @@ export interface CrashActions {
 
 /** Puts the error screen of `crash` in place of the whole page. Gives the function that writes
  * the report of the block again (after an error that came later). */
-export function showCrash(document: Document, crash: Crash, actions: CrashActions): () => void {
+export function showCrash(
+  document: Document,
+  crash: Crash,
+  actions: CrashActions,
+  strings: UiStrings = uiStrings("en"),
+): () => void {
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string) => {
     const made = document.createElement(tag);
     made.className = className;
@@ -126,21 +128,21 @@ export function showCrash(document: Document, crash: Crash, actions: CrashAction
   };
   const screen = element("div", "crash", "");
   screen.setAttribute("role", "alert");
-  screen.append(element("h1", "", "The app stopped because of an error."), element("p", "message", crash.message));
-  if (crash.place !== null) screen.append(element("p", "place", `at ${crash.place}`));
+  screen.append(element("h1", "", strings.crash.stopped), element("p", "message", crash.message));
+  if (crash.place !== null) screen.append(element("p", "place", fill(strings.crash.atPlace, { place: crash.place })));
   if (crash.stack.length > 0) screen.append(element("pre", "stack", crash.stack.join("\n")));
   const report = element("details", "report", "");
-  const text = element("pre", "", actions.report());
-  report.append(element("summary", "", "Bug report"), text);
-  const reload = element("button", "reload", "Reload");
+  const reportText = element("pre", "", actions.report());
+  report.append(element("summary", "", strings.crash.bugReport), reportText);
+  const reload = element("button", "reload", strings.crash.reload);
   reload.addEventListener("click", () => {
     actions.reload();
   });
-  const copy = element("button", "copy", "Copy a bug report");
+  const copy = element("button", "copy", strings.crash.copyBugReport);
   copy.addEventListener("click", () => {
     // A refused clipboard goes up as an error: it is in the report of the block.
     void actions.copy(actions.report()).then(() => {
-      copy.textContent = "Copied";
+      copy.textContent = strings.crash.copied;
     });
   });
   const buttons = element("div", "buttons", "");
@@ -148,6 +150,6 @@ export function showCrash(document: Document, crash: Crash, actions: CrashAction
   screen.append(report, buttons);
   document.body.replaceChildren(screen);
   return () => {
-    text.textContent = actions.report();
+    reportText.textContent = actions.report();
   };
 }
