@@ -4,12 +4,14 @@
 
 import parse from "../generated/parser.js";
 
-/** The `aula.json` beside a root folder (#1435, #1433): its two fields, the entry module and
- * the theme module, paths relative to the file; `theme` also takes a package specifier
- * (#1444), resolved like an import from the folder of the file. */
+/** The `aula.json` beside a root folder (#1435, #1433): its fields, the entry module and the
+ * theme module, paths relative to the file; `theme` also takes a package specifier (#1444),
+ * resolved like an import from the folder of the file; and the optional language of the
+ * narration (#1429, `"pt-BR"`; absent is English). */
 export interface AulaJson {
   entry: string;
   theme: string;
+  language?: "pt-BR";
 }
 
 export const Parsers = parse.buildParsers<{

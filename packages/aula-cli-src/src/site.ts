@@ -164,8 +164,24 @@ function siteHosts(html: string): string {
   if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
   const hosts: unknown = JSON.parse(found[2] ?? "");
   if (typeof hosts !== "object" || hosts === null) return fault("the hosts of the site page are not an object");
-  const local = JSON.stringify(Object.fromEntries(Object.keys(hosts).map((family) => [family, SITE_ASSETS])));
+  const local = JSON.stringify(
+    Object.fromEntries(
+      Object.keys(hosts).map((family) => [family, family === "language" ? Reflect.get(hosts, family) : SITE_ASSETS]),
+    ),
+  );
   return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${local}${close}`);
+}
+
+/** `html` as a pt-BR page (#1429): `<html lang="pt-BR">` and the language in its hosts element,
+ * so the page loads the pt-BR weights. */
+function ptPage(html: string): string {
+  const lang = html.replace('<html lang="en"', '<html lang="pt-BR"');
+  const found = HOSTS.exec(lang);
+  if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
+  const hosts: unknown = JSON.parse(found[2] ?? "");
+  if (typeof hosts !== "object" || hosts === null) return fault("the hosts of the site page are not an object");
+  const withLanguage = JSON.stringify({ ...hosts, language: "pt-BR" });
+  return lang.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${withLanguage}${close}`);
 }
 
 /** The Open Graph tags of a video page: its title and, when it has one, the text of its first
@@ -275,7 +291,11 @@ export async function siteFiles(
   const page = await pageFiles(capabilities);
   for (const { file, from } of page) if (file !== "index.html") files.set(file, read(from));
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const built = options.hosts === "site" ? siteHosts(index) : index;
+  // The language of the root (#1429): every video of the root has it, so the first project
+  // gives it. The page loads the weights of its language and declares it.
+  const language = resolved._tag === "Right" ? resolved.right.projects[0]?.language : undefined;
+  const withLang = language === "pt-BR" ? ptPage(index) : index;
+  const built = options.hosts === "site" ? siteHosts(withLang) : withLang;
   // A site with errors has no title: the page shows the errors.
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";
   files.set("index.html", text(pageHtml(built, title, options.base)));

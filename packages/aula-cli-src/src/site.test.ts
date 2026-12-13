@@ -11,6 +11,7 @@ import { afterAll, expect, test } from "vitest";
 import { noIndexMessage, PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import {
   AULA_VOICE_HOST,
+  AULA_VOICE_HOST_PT,
   AULA_VOICE_WEIGHTS,
   assetPath,
   HOSTS_ID,
@@ -181,7 +182,12 @@ test(
     expect(await weightFiles(out)).toEqual([]);
     const html = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(html).toContain("<title>Series</title>");
-    expect(hostsOf(html)).toEqual({ voice: AULA_VOICE_HOST, music: MUSIC_HOST, phonon: PHONON_HOST });
+    expect(hostsOf(html)).toEqual({
+      voice: AULA_VOICE_HOST,
+      voicePt: AULA_VOICE_HOST_PT,
+      music: MUSIC_HOST,
+      phonon: PHONON_HOST,
+    });
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
@@ -604,6 +610,7 @@ test(
     for (const page of ["index.html", "a/index.html"]) {
       expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
         voice: SITE_ASSETS,
+        voicePt: SITE_ASSETS,
         music: SITE_ASSETS,
         phonon: SITE_ASSETS,
       });
@@ -615,6 +622,7 @@ test(
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
     expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
       voice: AULA_VOICE_HOST,
+      voicePt: AULA_VOICE_HOST_PT,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
     });

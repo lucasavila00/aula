@@ -36,6 +36,7 @@
 // narrator worker of the web app in the browser).
 
 import type { Capabilities } from "@beff/diy";
+import type { NarrationLanguage } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
@@ -85,7 +86,6 @@ export type ModelFile = AssetFile;
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
 export const AULA_VOICE_RELEASE = "v0.2.13";
-const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
 /** The raw model of the release: the float32 weights (`model.safetensors`), and the settings.
  * The release also has an f16 file, but its audio is far from that of the float32 model (about
@@ -119,17 +119,50 @@ export const AULA_VOICE_WEIGHTS: ModelFile = {
 export const AULA_VOICE_HOST = "https://lucasavila00.github.io/aula-voice/models/aula-voice/";
 
 /** The URL of a raw file of the release. */
-export const aulaVoiceUrl = (file: ModelFile): string => `${RELEASE_URL}/${file.path}`;
+export const aulaVoiceUrl = (file: ModelFile, release: string = AULA_VOICE_RELEASE): string =>
+  `https://github.com/lucasavila00/aula-voice/releases/download/${release}/${file.path}`;
+
+/** The release of aula-voice for Brazilian Portuguese (#1429): the v0.2.13 student with no change,
+ * trained from zero on Kokoro `pf_dora` (25.37 h) at step 70,000. Its `config.json` has
+ * `"language": "pt-BR"` in `student_config`, a setting the engine does not use (`NOT_USED` of
+ * crates/aula-tts/src/config.rs): the weight file is already per-language. */
+export const AULA_VOICE_RELEASE_PT = "v0.0.1-pt-br";
+
+/** The raw model of the pt-BR release, beside the English one (`AULA_VOICE_FILES`). */
+export const AULA_VOICE_FILES_PT = {
+  model: {
+    path: "model.safetensors",
+    bytes: 34_108_276,
+    sha256: "28c5436c99b6e45f44fb8dea93e77b6d483d365d5119af1222caa54cd9d84eb0",
+  },
+  config: {
+    path: "config.json",
+    bytes: 2312,
+    sha256: "86e8c156a2b0cbc7a6afaf3545e23b84f650f5f78007ea8786b9583445a3e991",
+  },
+} as const satisfies Record<string, ModelFile>;
+
+/** The engine's weight file of the pt-BR model (`studentWeightFile` of avw.ts), beside
+ * `AULA_VOICE_WEIGHTS`: tts-tests/test/release.test.ts makes it from the pt-BR raw files and
+ * checks it against the release's ONNX export. */
+export const AULA_VOICE_WEIGHTS_PT: ModelFile = {
+  path: "aula-voice.avw",
+  bytes: 34_099_104,
+  sha256: "6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea",
+};
+
+/** The host of the pt-BR weight file: the GitHub Pages site of aula-voice. */
+export const AULA_VOICE_HOST_PT = "https://lucasavila00.github.io/aula-voice/models/aula-voice-pt-br/";
 
 /** The voice of the narrator in the model's `voice` input: bf_emma, Kokoro's British female
  * voice. */
 const VOICE = 0;
 
-/** The language of the narrator's speech (the voice `bf_emma` and the British G2P of
- * `phonemize.ts`), as a BCP 47 tag. This is the one source of truth for the narration language:
- * `aula export` writes it (mapped to ISO 639-2) on the subtitle track of the MP4. A narrator in
- * another language sets its own tag here. */
-export const NARRATION_LANGUAGE = "en-GB";
+// The language of the narrator's speech is not a constant here (#1429): it is the `language`
+// of the root's `aula.json`, resolved onto the video (`AulaVideo.language` of @beff/aula-core:
+// `"en-GB"` without the field, `"pt-BR"` with it). `aula export` writes it (mapped to ISO
+// 639-2) on the subtitle track of the MP4, and the narrator of a video speaks with the model
+// and the phonemizer of its language (`AulaVoiceParts.language`).
 
 /** Audio samples per second, and samples per frame of a token length (fixed by the model). */
 const SAMPLE_RATE = 24_000;
@@ -146,10 +179,14 @@ export interface AulaVoiceModel {
   durations(ids: readonly number[], voice: number): ArrayLike<number>;
 }
 
-/** What the pipeline needs: the model and the phonemizer (misaki). */
+/** What the pipeline needs: the model and the phonemizer (misaki for English, eSpeak NG pt-br
+ * for `"pt-BR"`), of one language. `language` is the language of the speech (`"en-GB"` by
+ * default): a pt-BR pipeline gives no English cue phonemes for the notes of `aula check`
+ * (eSpeak NG reads every Portuguese word; there is no dictionary to miss). */
 export interface AulaVoiceParts {
   model: AulaVoiceModel;
   phonemize: Phonemize;
+  language?: NarrationLanguage;
 }
 
 /** The G2P of `words` as one value for the notes of `aula check`: one pass for the cue, one alone
@@ -335,7 +372,14 @@ export async function predictAulaVoice(
   given: readonly string[],
   pace: SentencePace,
 ): Promise<Either<NoSpokenKind, Timing>> {
-  const prepared = await prepare(parts, given, pace, cuePhonemesFor(capabilities, given));
+  const prepared = await prepare(
+    parts,
+    given,
+    pace,
+    // The notes of `aula check` read English cue phonemes; a pt-BR cue has none (its G2P has
+    // no dictionary and no unknowns).
+    parts.language === "pt-BR" ? undefined : cuePhonemesFor(capabilities, given),
+  );
   if (prepared._tag === "Left") return prepared;
   const { sentences, cue } = prepared.right;
   const spans: Span[] = [];

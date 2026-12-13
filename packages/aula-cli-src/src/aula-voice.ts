@@ -3,9 +3,15 @@
 // download, and the line that names a download.
 
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_VOICE, type Voice } from "@beff/aula-core";
+import { DEFAULT_LANGUAGE, DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
-import { AULA_VOICE_WEIGHTS, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
+import {
+  AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_PT,
+  type PinnedFile,
+  type StemFile,
+  type TextCue,
+} from "@beff/aula-narration";
 import {
   type Narrator,
   type Narrators,
@@ -117,8 +123,8 @@ export function pooledNarrators(
   // The files of each voice, checked once by file: `files` (`projectNarrator`) and each cue wait
   // for the same check, shared by every group of this process.
   const checked = voiceFileChecks(capabilities, given);
-  const files = async (voice: Voice): Promise<void> => {
-    const result = await checked(voice);
+  const files = async (voice: Voice, language: NarrationLanguage): Promise<void> => {
+    const result = await checked(voice, language);
     if (result._tag === "Left") {
       const { url, reason } = result.left;
       fault(`cannot download ${url}: ${reason}`, "run the command again; if it fails again, report it");
@@ -130,27 +136,29 @@ export function pooledNarrators(
     const run = async <R>(
       task: TaskRef<cue.Cue, R>,
       voice: Voice,
+      language: NarrationLanguage,
       words: readonly string[],
       text: TextCue,
     ): Promise<R> => {
-      await files(voice);
+      await files(voice, language);
       // Only the fields of the text: a script cue has more, and the task sends its argument.
       const { plain, sentences, sentencePause } = text;
       return cues(task, {
         words,
         voice,
+        language,
         text: { plain: [...plain], sentences: Array.from(sentences), sentencePause },
       });
     };
     return keepingCueTimes(
       {
-        of: (voice) => ({
-          speak: (words, text) => run(SPEAK, voice, words, text),
-          time: (words, text) => run(TIME, voice, words, text),
-          tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
+        of: (voice, language = DEFAULT_LANGUAGE) => ({
+          speak: (words, text) => run(SPEAK, voice, language, words, text),
+          time: (words, text) => run(TIME, voice, language, words, text),
+          tryTime: (_storage, words, text) => run(TRY_TIME, voice, language, words, text),
           // The predicted clock is aula-voice's, whatever the voice of the run (#1362): the task
-          // needs only aula-voice's weight file.
-          predict: (_storage, words, text) => run(PREDICT, DEFAULT_VOICE, words, text),
+          // needs only aula-voice's weight file, of the language of the video.
+          predict: (_storage, words, text) => run(PREDICT, DEFAULT_VOICE, language, words, text),
         }),
         files: checked,
       },
@@ -160,7 +168,10 @@ export function pooledNarrators(
   return {
     ...grouped(),
     warm: () => {
-      if (capabilities.fs.existsSync(cachedAsset(cache, AULA_VOICE_WEIGHTS))) {
+      if (
+        capabilities.fs.existsSync(cachedAsset(cache, AULA_VOICE_WEIGHTS)) ||
+        capabilities.fs.existsSync(cachedAsset(cache, AULA_VOICE_WEIGHTS_PT))
+      ) {
         capabilities.pool.warm(1, PREPARE);
       }
     },

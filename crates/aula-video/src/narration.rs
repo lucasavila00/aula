@@ -287,11 +287,17 @@ pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 /// and no margins: so a chapter has the length of its narration. The web app uses it for
 /// the length of a chapter until the chapter is narrated; the tests use it as a fixed clock.
 pub fn estimate(lines: &[Line]) -> Narration {
+    estimate_with(lines, CHARS_PER_SECOND)
+}
+
+/// [`estimate`] at `chars_per_second`: the estimate of a narrator of another language, whose
+/// characters a second `aula-wasm` measures on its paragraphs (#1429).
+pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
     let spoken: Vec<Spoken> = lines
         .iter()
         .map(|line| {
             let pauses = line.sentences.len().saturating_sub(1) as f64 * line.sentence_pause;
-            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND + pauses;
+            let seconds = line.text.chars().count() as f64 / chars_per_second + pauses;
             Spoken {
                 samples: (seconds * ESTIMATE_RATE).round() as i64,
                 words: None,

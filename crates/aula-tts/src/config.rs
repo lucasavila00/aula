@@ -88,6 +88,9 @@ pub(crate) const NOT_USED: &[&str] = &[
     "dropout",
     "duration_labels",
     "energy_mean",
+    // The language of the model's speech (`"pt-BR"` in aula-voice v0.0.1-pt-br): metadata only.
+    // The weight file is already per-language, so the language does not change the engine's output.
+    "language",
     "energy_scale",
     "max_frames",
     "max_tokens",
@@ -155,6 +158,16 @@ mod tests {
     #[test]
     fn a_model_with_the_engine_values_loads() {
         check(&json::parse(FITS.as_bytes()).unwrap(), 178, 8).unwrap();
+        // aula-voice v0.0.1-pt-br: the same settings with `"language": "pt-BR"` (metadata the
+        // engine does not use) and no `aperiodic_noise`.
+        check(&with("language", Some("\"pt-BR\"")), 178, 8).unwrap();
+        let mut fields = match json::parse(FITS.as_bytes()).unwrap() {
+            Value::Object(fields) => fields,
+            _ => panic!(),
+        };
+        fields.retain(|(k, _)| k != "aperiodic_noise");
+        fields.push(("language".to_string(), json::parse(b"\"pt-BR\"").unwrap()));
+        check(&Value::Object(fields), 178, 8).unwrap();
         // 600.0 and 600 are the same number.
         check(&with("head_fft", Some("600.0")), 178, 8).unwrap();
     }

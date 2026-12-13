@@ -29,8 +29,12 @@ import {
 } from "./assets.ts";
 import {
   AULA_VOICE_FILES,
+  AULA_VOICE_FILES_PT,
+  AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE,
+  AULA_VOICE_RELEASE_PT,
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_PT,
   MUSIC_LIBRARY,
   VOICES,
 } from "../aula-narration/src/index.ts";
@@ -156,20 +160,32 @@ test("the files are the pinned files, at <cache>/<sha256>/<file>, from the relea
   expect(assets[3]?.url).toBe(
     `https://lucasavila00.github.io/aula-voice/models/aula-voice/${AULA_VOICE_WEIGHTS.sha256}/aula-voice.avw`,
   );
+  // The pt-BR release (#1429), beside the English one.
+  expect(assets.slice(4, 8).map(({ file }) => file)).toEqual([
+    `/cache/${AULA_VOICE_FILES_PT.model.sha256}/model.safetensors`,
+    `/cache/${AULA_VOICE_FILES_PT.config.sha256}/config.json`,
+    expect.stringMatching(/^\/cache\/[0-9a-f]{64}\/model\.onnx$/),
+    `/cache/${AULA_VOICE_WEIGHTS_PT.sha256}/aula-voice.avw`,
+  ]);
+  expect(assets[4]).toMatchObject({
+    url: `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE_PT}/model.safetensors`,
+    sha256: AULA_VOICE_FILES_PT.model.sha256,
+  });
+  expect(assets[7]?.url).toBe(`${AULA_VOICE_HOST_PT}${AULA_VOICE_WEIGHTS_PT.sha256}/aula-voice.avw`);
   // The Phonon voices of the tests (#934): the model and the voice file of each, from their host.
   const phonon = [
     ...VOICES[PHONON_TEST_VOICE].files,
     ...VOICES[PHONON_SECOND_VOICE].files.slice(3),
     ...VOICES[PHONON_LONG_NAME_VOICE].files.slice(3),
   ];
-  expect(assets.slice(4, 4 + phonon.length).map(({ url, file }) => [url, file])).toEqual(
+  expect(assets.slice(8, 8 + phonon.length).map(({ url, file }) => [url, file])).toEqual(
     phonon.map((pinned) => [
       `https://lucasavila00.github.io/aula-models/phonon/${pinned.sha256}/${pinned.path.split("/").at(-1) ?? ""}`,
       `/cache/${pinned.sha256}/${pinned.path.split("/").at(-1) ?? ""}`,
     ]),
   );
   const stems = MUSIC_LIBRARY.instruments.flatMap((instrument) => instrument.takes);
-  expect(assets.slice(4 + phonon.length).map(({ url }) => url)).toEqual(
+  expect(assets.slice(8 + phonon.length).map(({ url }) => url)).toEqual(
     stems.map((stem) => `https://lucasavila00.github.io/aula-ost/stems/${stem.sha256}/${stem.path}`),
   );
 });

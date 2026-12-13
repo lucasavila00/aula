@@ -33,12 +33,14 @@ import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula-core/errors";
 import {
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_PT,
   assetUrl,
   MUSIC_LIBRARY,
   type PinnedFile,
   SITE_ASSETS,
   type StemFile,
   VOICES,
+  voiceFiles,
 } from "@beff/aula-narration";
 import type { LocalVideo } from "@beff/aula-video";
 import { Problems } from "@beff/aula-video";
@@ -378,6 +380,11 @@ async function answer(
   }
   if (path === assetUrl(ASSETS, AULA_VOICE_WEIGHTS)) {
     send(request, response, await weights(), "application/octet-stream", 200);
+    return;
+  }
+  if (path === assetUrl(ASSETS, AULA_VOICE_WEIGHTS_PT)) {
+    const [bytes] = await capabilities.hostedFiles([voiceFiles("aula/aula", "pt-BR")[0]!]);
+    send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
     return;
   }
   const voiceFile = voiceFileAt(path);

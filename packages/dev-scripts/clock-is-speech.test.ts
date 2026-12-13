@@ -5,12 +5,14 @@
 // shows the pictures and plays the samples of `aula export` only while this is true.
 //
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
-// same-times.test.ts) on each cue of each project of examples/. For each chapter, the narration on
+// same-times.test.ts) on each cue of each project of examples/ and of the pt-BR root
+// (`examples/language-pt-br/`, #1429). For each chapter, the narration on
 // the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`).
 // It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
 // release files there). It runs the model. `pnpm test` runs it with the narration tests, after
 // fetch-assets.ts.
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -38,6 +40,12 @@ const options = {
   downloading: () => undefined,
   downloadTried: () => undefined,
 };
+
+/** The SHA-256 of the samples of `samples`. */
+const hash = (samples: Float32Array): string =>
+  createHash("sha256")
+    .update(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength))
+    .digest("hex");
 
 /** The clock of a speech: its length, its rate, its word times, the starts of its sentences and its
  * spoken words. */
@@ -80,4 +88,41 @@ test("the clock of each cue of examples/ is the clock of its speech", { timeout:
     }
   }
   console.log(`clock-is-speech: ${String(cues)} cues of ${String(found.length)} projects`);
+
+  // The same on the pt-BR root (#1429): the pt-BR narrator's clock is its speech's clock, and
+  // a fresh narrator gives the same samples of a cue (the same samples on two runs).
+  const ptNarrator = aulaVoice(capabilities, options, "pt-BR");
+  const ptFresh = aulaVoice(capabilities, options, "pt-BR");
+  const ptRoot = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples/language-pt-br"));
+  const ptProjects = seriesVideos(ptRoot).videos.map((video) => video.video);
+  expect(ptProjects).toHaveLength(1);
+  for (const project of ptProjects) {
+    expect(project.language).toBe("pt-BR");
+    const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
+    let ptCues = 0;
+    for (const [index, chapter] of script.entries()) {
+      const timings: Timing[] = [];
+      const speeches: Speech[] = [];
+      for (const cue of chapter) {
+        const timing = await ptNarrator.time(cue.words, cue);
+        const speech = await ptNarrator.speak(cue.words, cue);
+        const { cue: _cuePhonemes, ...clock } = timing;
+        expect({ cue: cue.text, clock: clockOf(speech) }).toEqual({ cue: cue.text, clock });
+        // A fresh narrator, a second run: the same samples and word times.
+        const again = await ptFresh.speak(cue.words, cue);
+        expect(hash(again.samples)).toBe(hash(speech.samples));
+        expect(again.words).toEqual(speech.words);
+        timings.push(timing);
+        speeches.push(speech);
+        ptCues++;
+      }
+      const place = `${project.id}, chapter ${String(index)}`;
+      expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
+        place,
+        narration: joinChapter(chapter, speeches).narration,
+      });
+    }
+    console.log(`clock-is-speech pt-BR: ${String(ptCues)} cues of ${project.id}`);
+    expect(ptCues).toBeGreaterThan(0);
+  }
 });

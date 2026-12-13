@@ -21,15 +21,22 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Lexicon, Voice } from "@beff/aula-core";
+import { DEFAULT_LANGUAGE, type Lexicon, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { type Either, fault, inStep } from "@beff/aula-core/errors";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
-import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS, type NoSpokenKind, type Timing } from "./aula-voice.ts";
+import {
+  AULA_VOICE_HOST,
+  AULA_VOICE_HOST_PT,
+  AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_PT,
+  type NoSpokenKind,
+  type Timing,
+} from "./aula-voice.ts";
 import { MUSIC_HOST, type StemFile, stemSamples } from "./music.ts";
-import { britishPhonemizer } from "./phonemize.ts";
+import { britishPhonemizer, portuguesePhonemizer } from "./phonemize.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
-import { type PinnedFile, VOICES } from "./voices.ts";
+import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
@@ -222,27 +229,38 @@ function hostedFile(
  * Kokoro v1.0's token table and misaki (in the engine). With the video lexicon `lexicon`
  * (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads in that video:
  * `aula tokens <folder>` tests a reading with it (#1131). */
-export function textTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
-  const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
+export function textTokens(
+  lexicon: Lexicon = {},
+  language: NarrationLanguage = DEFAULT_LANGUAGE,
+): (text: string) => Promise<TokenBatch[]> {
+  const phonemize =
+    language === "pt-BR"
+      ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon)
+      : britishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
-/** The engine's weight file of aula-voice (`AULA_VOICE_WEIGHTS`), from `AULA_VOICE_HOST` through
- * the asset cache. A Left is a file that could not be had. */
+/** The engine's weight file of aula-voice for `language` (`AULA_VOICE_WEIGHTS`, or
+ * `AULA_VOICE_WEIGHTS_PT` for pt-BR), from its host through the asset cache. A Left is a file
+ * that could not be had. */
 function aulaVoiceWeights(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
+  language: NarrationLanguage = DEFAULT_LANGUAGE,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
-  return hostedFile(capabilities, options, AULA_VOICE_HOST, AULA_VOICE_WEIGHTS);
+  return language === "pt-BR"
+    ? hostedFile(capabilities, options, AULA_VOICE_HOST_PT, AULA_VOICE_WEIGHTS_PT)
+    : hostedFile(capabilities, options, AULA_VOICE_HOST, AULA_VOICE_WEIGHTS);
 }
 
-/** The engine's weight file of aula-voice (`aulaVoiceWeights`): the CLI gets it here. A file that
- * cannot be had is an error. */
+/** The engine's weight file of aula-voice for `language` (`aulaVoiceWeights`): the CLI gets it
+ * here. A file that cannot be had is an error. */
 export async function aulaVoiceWeightFile(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
+  language: NarrationLanguage = DEFAULT_LANGUAGE,
 ): Promise<Uint8Array> {
-  return bytesOf(await aulaVoiceWeights(capabilities, options));
+  return bytesOf(await aulaVoiceWeights(capabilities, options, language));
 }
 
 /** The bytes of the pinned file `file` of a voice, kept at `<cache>/<file.path>`. */
@@ -271,7 +289,7 @@ export async function pinnedFiles(
 /** The files that a narrator of a voice needs (`NarratorParts`), from the asset cache. */
 export function narratorParts(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): NarratorParts {
   return {
-    aulaVoice: () => aulaVoiceWeightFile(capabilities, options),
+    aulaVoice: (language) => aulaVoiceWeightFile(capabilities, options, language),
     file: async (file) => bytesOf(await voiceFile(capabilities, options, file)),
     phonon: async () => {
       // The one-thread build with SIMD (no Relaxed SIMD: it can give other bits on another CPU).
@@ -290,7 +308,7 @@ export function narratorParts(capabilities: Capabilities<FsCapability>, options:
 export function voiceFileChecks(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
-): (voice: Voice) => Promise<Either<VoiceDownload, void>> {
+): (voice: Voice, language?: NarrationLanguage) => Promise<Either<VoiceDownload, void>> {
   const checked = new Map<string, Promise<Either<VoiceDownload, void>>>();
   const check = (
     key: string,
@@ -304,11 +322,11 @@ export function voiceFileChecks(
     checked.set(key, kept);
     return kept;
   };
-  return async (voice) => {
-    const entry = VOICES[voice];
+  return async (voice, language = DEFAULT_LANGUAGE) => {
+    const weights = language === "pt-BR" ? AULA_VOICE_WEIGHTS_PT : AULA_VOICE_WEIGHTS;
     const checks = [
-      check(cachedAsset(options.cache, AULA_VOICE_WEIGHTS), () => aulaVoiceWeights(capabilities, options)),
-      ...entry.files.map((file) =>
+      check(cachedAsset(options.cache, weights), () => aulaVoiceWeights(capabilities, options, language)),
+      ...pinnedVoiceFiles(voice, language).map((file) =>
         check(path.join(options.cache, file.path), () => voiceFile(capabilities, options, file)),
       ),
     ];
@@ -325,8 +343,9 @@ export function voiceFiles(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
   voice: Voice,
+  language: NarrationLanguage = DEFAULT_LANGUAGE,
 ): Promise<Either<VoiceDownload, void>> {
-  return voiceFileChecks(capabilities, options)(voice);
+  return voiceFileChecks(capabilities, options)(voice, language);
 }
 
 /** The bytes of the stem files `files`, from `MUSIC_HOST` through the asset cache. */
@@ -359,9 +378,13 @@ export function narrators(capabilities: Capabilities<FsCapability>, options: Aul
   };
 }
 
-/** aula-voice in Node: the narrator of `narrators(…).of("aula/aula")`. */
-export function aulaVoice(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): Narrator {
-  return narrators(capabilities, options).of("aula/aula");
+/** aula-voice in Node speaking `language`: the narrator of `narrators(…).of("aula/aula", language)`. */
+export function aulaVoice(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+  language: NarrationLanguage = DEFAULT_LANGUAGE,
+): Narrator {
+  return narrators(capabilities, options).of("aula/aula", language);
 }
 
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the
@@ -412,14 +435,14 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
   const aulaClocks = new Map<string, Promise<Either<NoSpokenKind, Timing>>>();
   return {
     ...given,
-    of: (voice) => {
-      const narrator = given.of(voice);
+    of: (voice, language = DEFAULT_LANGUAGE) => {
+      const narrator = given.of(voice, language);
       return {
         ...narrator,
         tryTime: (storage, words, text) => {
           const { plain, sentences, sentencePause } = text;
           const keyOf = (each: Voice): string =>
-            JSON.stringify({ voice: each, words, plain, sentences: Array.from(sentences), sentencePause });
+            JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
           const key = keyOf(voice);
           if (voice === "aula/aula") {
             const kept = aulaClocks.get(key);
@@ -443,6 +466,7 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
           const { plain, sentences, sentencePause } = text;
           const key = JSON.stringify({
             predicted: true,
+            language,
             words,
             plain,
             sentences: Array.from(sentences),

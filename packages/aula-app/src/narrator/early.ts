@@ -24,9 +24,19 @@ import { ISOLATION_ERROR, ISOLATION_FAIL_MARK, registerIsolation } from "../isol
  * will not be isolated, `failed` marks the root element (`ISOLATION_FAIL_MARK`, which the app
  * reads at its start) and throws `ISOLATION_ERROR`: a page that stays not isolated reaches the
  * app's error handler the same way, and shows the error screen (#1315). */
-export function voiceScript(path: string): string {
-  const host = `JSON.parse(document.getElementById(${JSON.stringify(HOSTS_ID)}).textContent).voice`;
-  const get = `function(){var u=new URL(${host}+${JSON.stringify(path)},document.baseURI).href;var net=function(){return fetch(u)};if(!window.caches)return net();return caches.open(${JSON.stringify(ASSET_CACHE)}).then(function(c){return c.match(u)}).then(function(r){return r||net()},net)}`;
+export function voiceScript(path: string, pathPt?: string): string {
+  // The language of the root (in the hosts element, #1429) picks the host and the path: the
+  // English weights by default, the pt-BR ones for a pt-BR root.
+  const hosts = `JSON.parse(document.getElementById(${JSON.stringify(HOSTS_ID)}).textContent)`;
+  const host =
+    pathPt === undefined
+      ? `${hosts}.voice`
+      : `(${hosts}.language==="pt-BR"?(${hosts}.voicePt||${hosts}.voice):${hosts}.voice)`;
+  const file =
+    pathPt === undefined
+      ? JSON.stringify(path)
+      : `(${hosts}.language==="pt-BR"?${JSON.stringify(pathPt)}:${JSON.stringify(path)})`;
+  const get = `function(){var u=new URL(${host}+${file},document.baseURI).href;var net=function(){return fetch(u)};if(!window.caches)return net();return caches.open(${JSON.stringify(ASSET_CACHE)}).then(function(c){return c.match(u)}).then(function(r){return r||net()},net)}`;
   const failed = `function(){document.documentElement.setAttribute(${JSON.stringify(ISOLATION_FAIL_MARK)},"");throw new Error(${JSON.stringify(ISOLATION_ERROR)})}`;
   return `(function(){var start;var get=${get};var p=new Promise(function(resolve){start=function(){if(!resolve)return;resolve(get());resolve=null}});p.catch(function(){});window.aulaVoice=p;(${registerIsolation.toString()})(window,start,${failed})})();`;
 }

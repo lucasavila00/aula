@@ -7,7 +7,7 @@
 // it: the requests of the old voice stop (a waiting cue task leaves the queue, a running one stops
 // its worker), and their answer is `dropped`. So the cues of the new voice do not wait for them.
 
-import type { Voice } from "@beff/aula-core";
+import type { NarrationLanguage, Voice } from "@beff/aula-core";
 import type { TextCue } from "@beff/aula-narration";
 import { attempt } from "@beff/aula-video/pool";
 
@@ -16,7 +16,13 @@ import type { NarratorAnswer, NarratorProgress, SpeakRequest } from "./protocol.
 
 /** The narrator of the page: each call is a cue task on the pool. */
 export interface PageVoice {
-  speak(words: readonly string[], voice: Voice, text: TextCue, signal: AbortSignal): Promise<Speech>;
+  speak(
+    words: readonly string[],
+    voice: Voice,
+    language: NarrationLanguage | undefined,
+    text: TextCue,
+    signal: AbortSignal,
+  ): Promise<Speech>;
 }
 
 /** The message of a failed cue. */
@@ -32,14 +38,14 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
   /** The requests in progress, with their voice. */
   const pending = new Map<number, { voice: Voice; stop: AbortController }>();
   port.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
-    const { id, words, voice: spoken, text } = event.data;
+    const { id, words, voice: spoken, language, text } = event.data;
     const opening = first;
     first = false;
     if (opening) progress({ kind: "start" });
     for (const request of pending.values()) if (request.voice !== spoken) request.stop.abort();
     const stop = new AbortController();
     pending.set(id, { voice: spoken, stop });
-    const answered = voice.speak(words, spoken, text, stop.signal).then((speech) => {
+    const answered = voice.speak(words, spoken, language, text, stop.signal).then((speech) => {
       post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
     });
     void attempt(answered).then((result) => {

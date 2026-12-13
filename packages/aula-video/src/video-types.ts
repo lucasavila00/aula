@@ -5,7 +5,7 @@ import type { Capability } from "@beff/diy";
 
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic, ScriptCue } from "@beff/aula-core/text";
-import type { SeriesSection, Theme, Voice } from "@beff/aula-core";
+import type { NarrationLanguage, SeriesSection, Theme, Voice } from "@beff/aula-core";
 import type { ViewName } from "./views.ts";
 import type { CaptionText, MusicMix, Speech, StemFile, Subtitle } from "@beff/aula-narration";
 
@@ -156,6 +156,8 @@ export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentenc
  * (`theme.picture.notice`), null for none: the page shows it, and a clip stops above its band. */
 export interface PlayerTheme {
   narrator: Voice;
+  /** The language of the narration of the video (#1429): the root's `aula.json` language. */
+  language: NarrationLanguage;
   captions: Theme["captions"];
   pauses: Pauses;
   mode: Theme["mode"];
@@ -202,14 +204,17 @@ export type BuildCapability = Capability<"build", BuildLike>;
 
 /** The words of a cue that a narrator speaks (`ScriptCue.words`), and its text for a voice that reads
  * text (`plain` and `sentences`). */
-export type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences" | "sentencePause">;
+export type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences" | "sentencePause"> & {
+  /** The language of the video that speaks the cue (#1429). */
+  language: NarrationLanguage;
+};
 
 /** The narrator of the build: the voices in the workers of the page (aula-app's narrator/port.ts).
  * The clock of a cue is its speech: the length and the word times of its samples. */
 export interface VoiceLike {
-  /** The voice that speaks a video whose project recommends `recommended`: the setting of the
-   * player (a picked voice, else the recommended one). */
-  effective(recommended: Voice): Voice;
+  /** The voice that speaks a video whose project recommends `recommended` in `language`: the
+   * setting of the player (a picked voice of the language, else the recommended one). */
+  effective(recommended: Voice, language: NarrationLanguage): Voice;
   /** The audio and the word times of `cue` with `voice`. */
   speak(cue: VoiceCue, voice: Voice): Promise<Speech>;
   /** The number of workers that speak `voice` at the same time: the build has at most this many

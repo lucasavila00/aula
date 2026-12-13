@@ -21,5 +21,17 @@ export function pageHosts(document: {
     if (typeof value !== "string") throw new Error(`the page has no host of ${family}`);
     return new URL(value, document.baseURI).href;
   };
-  return { voice: host("voice"), music: host("music"), phonon: host("phonon") };
+  const optional = (family: keyof Hosts): string | undefined => {
+    const value: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, family) : undefined;
+    return typeof value === "string" ? new URL(value, document.baseURI).href : undefined;
+  };
+  const language: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, "language") : undefined;
+  const voicePt = optional("voicePt");
+  return {
+    voice: host("voice"),
+    music: host("music"),
+    phonon: host("phonon"),
+    ...(voicePt === undefined ? {} : { voicePt }),
+    ...(typeof language === "string" ? { language } : {}),
+  };
 }

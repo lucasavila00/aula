@@ -76,6 +76,8 @@ export interface LocalVideo {
   music: Engine.Music;
   /** The narrator of the theme of the video: the voice of a run that gives none. */
   narrator: Engine.Voice;
+  /** The language of the narration of the video: the `language` of its root's `aula.json`. */
+  language: Engine.NarrationLanguage;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
   captions: Engine.Theme["captions"];
   /** The pauses of the theme of the video: the video's value of the player's pauses setting. */
@@ -172,6 +174,8 @@ export interface DeclaredModules {
   themeWritten: string;
   entryPath: string;
   themePath: string;
+  /** The `language` field of `aula.json`, when the root gives one (#1429). */
+  language?: "pt-BR";
 }
 
 /** The declared modules of a bundled module's exports (`__aulaJson`), or undefined when the
@@ -188,13 +192,21 @@ export function declaredModulesOf(exports: unknown): DeclaredModules | undefined
   const themeWritten = field("theme");
   const entryPath = field("entryPath");
   const themePath = field("themePath");
+  const language = field("language");
   return file === undefined ||
     entryWritten === undefined ||
     themeWritten === undefined ||
     entryPath === undefined ||
     themePath === undefined
     ? undefined
-    : { file, entryWritten, themeWritten, entryPath, themePath };
+    : {
+        file,
+        entryWritten,
+        themeWritten,
+        entryPath,
+        themePath,
+        ...(language === "pt-BR" ? { language } : {}),
+      };
 }
 
 /** True for a validated theme part (the narrowing/classification after `checkThemePart`). */
@@ -285,6 +297,7 @@ export async function loadBuiltVideos(
       };
     }
     entry = Engine.withRootTheme(exported, part.right);
+    if (declared.language !== undefined) entry = Engine.withRootLanguage(entry, declared.language);
   }
   const listed = runUserCode(() => Engine.seriesVideos(entry));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };
@@ -327,9 +340,13 @@ export const listedVideo = ({ id, title, sections, page }: LocalVideo): Video =>
 /** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
  * build sends them when it loads the video, and the article has them in its data. */
 export const playerTheme = (
-  project: Pick<LocalVideo, "narrator" | "captions" | "pauses" | "mode" | "page" | "background" | "notice">,
+  project: Pick<
+    LocalVideo,
+    "narrator" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
+  >,
 ): PlayerTheme => ({
   narrator: project.narrator,
+  language: project.language,
   captions: project.captions,
   pauses: project.pauses,
   mode: project.mode,
@@ -381,6 +398,7 @@ export function localProject(
     draft: definition.draft,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
+    language: definition.language,
     captions: definition.theme.captions,
     pauses: {
       paragraphPauseSeconds: definition.theme.narration.paragraphPauseSeconds,

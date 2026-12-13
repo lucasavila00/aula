@@ -24,8 +24,12 @@ import type { Either } from "@beff/aula-core/errors";
 
 import {
   AULA_VOICE_FILES,
+  AULA_VOICE_FILES_PT,
   AULA_VOICE_HOST,
+  AULA_VOICE_HOST_PT,
+  AULA_VOICE_RELEASE_PT,
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_PT,
   assetUrl,
   aulaVoiceUrl,
   type ModelFile,
@@ -44,6 +48,14 @@ export const AULA_VOICE_ONNX: ModelFile = {
   path: "model.onnx",
   bytes: 34_576_910,
   sha256: "0b57a5bf9b3280101efd6adfe454b626b92b2cdde2cbfc6a33db34d6c190258a",
+};
+
+/** The pt-BR release's ONNX export (#1429, `AULA_VOICE_RELEASE_PT`): the reference of the engine
+ * in tts-tests/test/release.test.ts for pt-BR. */
+export const AULA_VOICE_ONNX_PT: ModelFile = {
+  path: "model.onnx",
+  bytes: 34_576_910,
+  sha256: "979c10773352395359ddaa0206ca4dc132913b30f7bd0e9f3cb30180797a054a",
 };
 
 /** One pinned file: where it comes from, where it is kept, its size and its SHA-256. */
@@ -76,6 +88,11 @@ export function testAssets(cache: string): Asset[] {
       asset(aulaVoiceUrl(file), file),
     ),
     asset(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS), AULA_VOICE_WEIGHTS),
+    // The pt-BR release (#1429): its raw files, its ONNX export and its hosted weight file.
+    ...[AULA_VOICE_FILES_PT.model, AULA_VOICE_FILES_PT.config, AULA_VOICE_ONNX_PT].map((file) =>
+      asset(aulaVoiceUrl(file, AULA_VOICE_RELEASE_PT), file),
+    ),
+    asset(assetUrl(AULA_VOICE_HOST_PT, AULA_VOICE_WEIGHTS_PT), AULA_VOICE_WEIGHTS_PT),
     // The Phonon voices of the tests (#934): the model and the voice file of each.
     ...[
       ...VOICES[PHONON_TEST_VOICE].files,

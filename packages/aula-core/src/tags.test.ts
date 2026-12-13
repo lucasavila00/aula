@@ -77,9 +77,17 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     theme: defaultTheme,
     ownTheme: {},
     warningsAreErrors: undefined,
+    language: "en-GB",
     call,
   };
-  const handSeries: AulaSeries = { _tag: "AulaSeries", id: "inner", title: "Inner", videos: [handVideo], call };
+  const handSeries: AulaSeries = {
+    _tag: "AulaSeries",
+    id: "inner",
+    title: "Inner",
+    videos: [handVideo],
+    language: "en-GB",
+    call,
+  };
   expect(isAulaVideo(handVideo)).toBe(true);
   expect(isAulaSeries(handSeries)).toBe(true);
   const root = AulaSeries({ id: "root", title: "Root", videos: [madeVideo, handSeries] });

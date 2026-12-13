@@ -15,6 +15,29 @@ The voice is a setting of the run, never of the video ([#934](https://github.com
 - **One sentence for each call.** aula gives each sentence of a cue (`sentences` of a script cue) to Phonon in its own call, and joins the sounds. A sentence has at most 22 words (`CHUNK_WORDS`), so the runtime never cuts it; a longer one is the error `sentence-too-long` of `aula check`, at its `say`.
 - **Word times.** Phonon gives no durations. aula-voice speaks the same cue, and a time warp (DTW, `warp` of the engine) of the two sounds maps aula-voice's word starts to the Phonon sound. The start of each sentence is a fixed anchor. Refer to [ADR 03](../adr/03-voices.md).
 
+## Languages
+
+A root narrates in one language, set in its `aula.json` (#1429): `"language": "pt-BR"` for Brazilian Portuguese. With no `language`, the root is English (`"en-GB"`), as above. The language is not in the theme and no video gives it: every video of the root has it, and it picks the model and the phonemizer of `aula/aula` for the whole run — `check`, `preview`, `timeline` and `export` time and speak with the durations of the model of the language, whatever the voice of the run, and the player downloads the weight file of the language. A value other than `"pt-BR"` (or none) is `bad-aula-json`, naming the `aula.json`. `aula export` writes the language of the video on the subtitle track (`eng`, or `por` for pt-BR).
+
+`aula/aula` is a voice of every language, with the same id, and the default voice of every language: the language gives its files and its G2P, not a new voice id. For English they are the release [v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13) and misaki's British G2P above. For pt-BR they are the release [v0.0.1-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-pt-br): the same student with no change, trained from zero on Kokoro's `pf_dora` (25.37 h) at step 70,000, its weight file (`6d322126…`) from `https://lucasavila00.github.io/aula-voice/models/aula-voice-pt-br/`. Its `config.json` has `"language": "pt-BR"` in `student_config`: the engine tolerates that key and does not branch on it, because the weight file is already per-language (the selection is the `aula.json` above, made here, not in the engine). The G2P is eSpeak NG `pt-br` through misaki's `EspeakG2P` (`portuguesePhonemizer`, in the engine), with aula's Portuguese rules below and the video lexicon, as English has misaki and its lexicon. The Phonon voices speak English only for now (their pt-BR models are [#1420](https://github.com/lucasavila00/aula/issues/1420)): a pt-BR video with a Phonon voice — the theme's narrator or `--voice` — is an error that names `aula/aula`, and the player's dialog of the voices shows the voices of the language of the video only. There are no "unknown word" notes in pt-BR: eSpeak NG reads every word by its rules, and the ambiguous list is English.
+
+The limits that count words differ, because Portuguese words are longer: `fast-chapter` is 165 words a minute and `long-paragraph` is 40 words for pt-BR (English: 185 and 45), given by the root's `theme.ts` in `method({ rules })` (refer to [Scripts 8](../../packages/aula-method/RULES.md#scripts)). A number counts as the words eSpeak NG reads for it, in each language: the pace of a chapter counts the spoken words of its phonemes in pt-BR as in English, and the sentence limit (`sentence-too-long`, 22 words in each language) counts a pt-BR number by its eSpeak NG reading too. The estimate of a chapter that is not drawn speaks 15.7 characters a second for pt-BR (measured on the paragraphs of `examples/language-pt-br/`), against 19.5 for English.
+
+### The Portuguese rules
+
+eSpeak NG reads plain Portuguese numbers as words itself ("2024" is "dois mil e vinte e quatro", and `3,5` is "três vírgula cinco"), so aula's lexicon (`crates/aula-wasm/src/lexicon.rs`) has only these rules for pt-BR, each with tests. No English rule runs for pt-BR (no comma as a thousands mark, no `2.0` as "point oh", no fraction, time or ISO date):
+
+| Form | Example | Said as |
+| --- | --- | --- |
+| A unit after a number | `50 ms`, `8 GB`, `25°C`, `3 s`, `10 km/h` | "50 milissegundos", "8 gigabytes", "25 graus Celsius", "3 segundos", "10 quilômetros por hora" (the singular after 1) |
+| A symbol alone | `=>`, `->`, `!=`, `<`, `>`, `#`, `∑`, `∈` | "seta", "seta", "diferente de", "menor que", "maior que", "cerquilha", "soma", "pertence a" |
+| A file name and an extension | `package.json`, `.ts` | "package ponto json", "ponto ts" |
+| A power | `x²`, `10⁻³` | "x ao quadrado", "10 elevado a menos 3" |
+| An amount in reais | `R$ 3,5 milhões`, `R$ 20` | "3,5 milhões de reais", "20 reais" (eSpeak NG alone reads `R$` as "real dólar") |
+| A percent | `12%` | "12 por cento" |
+
+A date and a time are written as words in the `say` ("dois de dezembro de 2026", "às nove e meia"): no rule reads them. `examples/language-pt-br/` is the example root: one video of two chapters in Brazilian Portuguese, with no paragraph over the pt-BR limit and no chapter over its pace.
+
 ## Where it runs
 
 aula-voice has a clock (`time`: the length and the word times) and a speech (`speak`). It runs on aula's engine in each place:
@@ -68,7 +91,7 @@ The engine gives the narrator the words of each cue (`words` of a script cue), a
 
 The engine knows the words of each `say`: a `say` has no space at its start or end, and the `say`s of a cue are joined with one space. So the first word of `say` k is the number of words of the `say`s before it. The `say` starts at the start of that word. After the last word of the cue, it is the end of the speech. No word has a character place, so a character outside the Basic Multilingual Plane (an emoji, `𝑥`) does not move a word ([#488](https://github.com/lucasavila00/aula/issues/488)).
 
-In the web app (`aula web` and a site), the browser's clock is the narrator's clock, and the clock of a cue is its speech, for every voice: the build asks the page for the speech of each cue (`portNarrator` of `packages/aula-app/src/narrator/port.ts`), makes the narration of the chapter from the clocks (`timeChapter`), and draws the chapter on it (`localVideos` of `packages/aula-video/src/videos.ts`). The page plays each cue sound at the place that the drawing gives it (`placeCues` and `cueSamples` of `@beff/aula-narration`). The estimate from the text (`estimateNarration`: 19.5 characters a second, the rate of the sound of aula-voice on the paragraphs of `projects/`, with the pause between sentences, and with no word times) is the length of a chapter that the build did not make. The build makes only the chapters near the position (refer to [The web app](./web.md)).
+In the web app (`aula web` and a site), the browser's clock is the narrator's clock, and the clock of a cue is its speech, for every voice: the build asks the page for the speech of each cue (`portNarrator` of `packages/aula-app/src/narrator/port.ts`), makes the narration of the chapter from the clocks (`timeChapter`), and draws the chapter on it (`localVideos` of `packages/aula-video/src/videos.ts`). The page plays each cue sound at the place that the drawing gives it (`placeCues` and `cueSamples` of `@beff/aula-narration`). The estimate from the text (`estimateNarration`: 19.5 characters a second, the rate of the sound of aula-voice on the paragraphs of `projects/`; 15.7 for pt-BR, refer to [Languages](#languages); with the pause between sentences, and with no word times) is the length of a chapter that the build did not make. The build makes only the chapters near the position (refer to [The web app](./web.md)).
 
 ## Math
 

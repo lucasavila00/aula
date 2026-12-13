@@ -243,9 +243,13 @@ async function main(argv: readonly string[]): Promise<number> {
       return (await tokens(capabilities, portugueseTokens(), readLines())) ? 0 : 1;
     }
     if (folder !== undefined) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
-    const lexicon =
-      folder === undefined ? {} : (await pickVideo(args, command, resolve(cwd, folder), [])).theme.narration.lexicon;
-    return (await tokens(capabilities, createTokens(lexicon), readLines())) ? 0 : 1;
+    const video = folder === undefined ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);
+    // A pt-BR folder reads Portuguese with its lexicon (#1429); another folder, English.
+    const read =
+      video?.language === "pt-BR"
+        ? portugueseTokens(video.theme.narration.lexicon)
+        : createTokens(video?.theme.narration.lexicon ?? {});
+    return (await tokens(capabilities, read, readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, args);

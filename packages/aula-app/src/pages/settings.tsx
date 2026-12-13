@@ -519,8 +519,13 @@ function VoicesDialog({ state, send }: { state: UiState; send: (event: UiEvent) 
   const recommended = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
-  for (const [index, group] of GROUPS.entries()) {
-    const shown = allVoices.filter((voice) => NARRATORS[voice].language === group.language);
+  // A pt-BR video shows the voices of pt-BR (#1429): `aula/aula`, the aula-voice of the language.
+  const groups =
+    state.language === "pt-BR" ? [{ language: "pt-BR", heading: "Brazilian Portuguese" } as const] : GROUPS;
+  for (const [index, group] of groups.entries()) {
+    const shown = allVoices.filter((voice) =>
+      group.language === "pt-BR" ? voice === "aula/aula" : NARRATORS[voice].language === group.language,
+    );
     if (shown.length === 0) continue;
     // Female voices first, as the demo of Phonon lists them.
     const sorted = [
