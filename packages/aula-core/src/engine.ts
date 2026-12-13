@@ -3857,21 +3857,20 @@ export interface StackFrame {
   col: number;
 }
 
-/** A call that needs a place (a timeline item, `AulaChapter`, `AulaVideo`): an Error made at the
- * call. The host reads its frames when the chapter runs (`ChapterSlot.frames`). */
-type Call = Error;
-
+/** The data of a timeline item: its `call` is an Error made at the call that needs a place
+ * (a timeline item, `AulaChapter`, `AulaVideo`); the host reads its frames when the chapter
+ * runs (`ChapterSlot.frames`). */
 type TimelineItemData =
   | {
       readonly kind: "paragraph";
-      readonly call: Call;
+      readonly call: Error;
       readonly notes: Notes;
       readonly lead: number;
     }
-  | { readonly kind: "say"; readonly call: Call; readonly parts: readonly SayPart[] }
+  | { readonly kind: "say"; readonly call: Error; readonly parts: readonly SayPart[] }
   | {
       readonly kind: "embed";
-      readonly call: Call;
+      readonly call: Error;
       readonly note: string;
       /** The file: an imported file, as the call got it. */
       readonly path: Asset;
@@ -3879,7 +3878,7 @@ type TimelineItemData =
     }
   | {
       readonly kind: "show";
-      readonly call: Call;
+      readonly call: Error;
       readonly note: string;
       readonly move: ((s: Scene) => void) | undefined | null;
       /** The timing text after the note: a share of its `say` (`25%`) or seconds (`3s`). The
@@ -4095,7 +4094,7 @@ function inMove(): Disposable {
   };
 }
 
-function item(name: string, data: (call: Call) => TimelineItemData): TimelineItem {
+function item(name: string, data: (call: Error) => TimelineItemData): TimelineItem {
   if (moving) {
     fault(
       `${name}: called while a move runs`,
@@ -4539,7 +4538,7 @@ export class Scene {
 }
 
 /** The place of `call` in the chapter file: its first frame in that file. */
-function placeIn(call: Call, slot: ChapterSlot): Location {
+function placeIn(call: Error, slot: ChapterSlot): Location {
   const frame = slot.frames(call).find((f) => f.file === slot.source);
   return { file: slot.file, line: frame?.line ?? 0, col: frame?.col ?? 0 };
 }
@@ -4571,7 +4570,7 @@ export interface ChapterSlot {
  * cannot play. */
 function clipFile(
   slot: ChapterSlot,
-  call: Call,
+  call: Error,
   file: Asset,
   image: Asset | undefined | null,
 ): { path: string; image: string | undefined | null; file: Result<ClipFile, string>; problems: Diagnostic[] } {
