@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { AulaError } from "@beff/aula-core/errors";
 import { attempt } from "@beff/aula-video/pool";
-import { iso639Code, type Speech } from "@beff/aula-narration";
+import { iso639Code, type Speech, oneNarrator } from "@beff/aula-narration";
 import { music } from "@beff/aula-core/run";
 import type { Narrator } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
@@ -37,7 +37,6 @@ import { inputsOf } from "@beff/aula-video/node";
 import { run } from "./process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
 import { exportFormat, noticeOption, run as runCommand } from "./run.ts";
-import { oneNarrator } from "@beff/aula-narration";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));

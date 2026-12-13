@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { AulaVideo, AulaSeries, say } from "@beff/aula-core";
+import { AulaVideo, AulaSeries, say, recommendedVoice } from "@beff/aula-core";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import {
@@ -14,7 +14,6 @@ import {
   workspaceHost,
   type WorkspaceFiles,
 } from "./workspace.ts";
-import { recommendedVoice } from "@beff/aula-core";
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({

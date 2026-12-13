@@ -175,6 +175,7 @@ export default defineConfig({
       },
     ],
     "no-shadow": "error",
+    "import/no-duplicates": "error",
     "aula/no-swallow": "error",
     "aula/no-catch": [
       "error",
