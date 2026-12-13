@@ -194,7 +194,7 @@ function setup() {
       theme: null,
       stems,
       warnings: [],
-      chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null, speed)),
+      chapters: lengths.map((_, index) => chapterOf(index, parts[index], speed)),
       speeches: lengths.map(() => null),
       texts: lengths.map(() => []),
       paragraphs: lengths.map(() => []),
@@ -598,7 +598,7 @@ describe("the player", () => {
     audio.advance(1);
     expect(player.tick()?.caption).toBe("A one");
     audio.advance(0.7);
-    expect(player.tick()?.caption).toBeNull();
+    expect(player.tick()?.caption).toBeUndefined();
     audio.advance(1);
     expect(player.tick()?.caption).toBe("A two");
     player.seek(5);
