@@ -88,6 +88,9 @@ interface Node {
     property?: Node | null | undefined;
   } | null | undefined;
   params?: readonly Node[] | null | undefined;
+  computed?: boolean | null | undefined;
+  object?: Node | null | undefined;
+  property?: Node | null | undefined;
   returnType?: Node | null | undefined;
   init?: Node | null | undefined;
   children?: readonly Node[] | null | undefined;

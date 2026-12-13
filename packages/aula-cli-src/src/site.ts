@@ -235,7 +235,7 @@ export function videoHtml(
   siteTitle: string,
   video: { title: string; description: string | null | undefined; markdown?: string | null | undefined },
   base: string | null | undefined,
-  view: ViewName = "video",
+  view: ViewName,
   labelFor: (view: ViewName) => string,
 ): string {
   const title = viewTitle(siteTitle, video, view, labelFor(view));

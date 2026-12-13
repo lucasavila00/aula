@@ -49,7 +49,7 @@ const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>
     (s) => {
       s.play(...objects().map((o) => m.FadeIn(o)));
     },
-    options == null ? undefined : options,
+    options ?? {},
   );
 
 const label = (text: string, fontSize: number): m.Mobject => m.Text(text, { fontSize });

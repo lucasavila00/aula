@@ -105,7 +105,7 @@ const themeOf = (narrator: Voice | null | undefined): VideoTheme | null | undefi
 /** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
  * narrator `narrator`. */
 const onMaeve = (narrator?: Choice<Voice> | null | undefined): UiState =>
-  after(start("en"), kept(narrator == null ? undefined : narrator), {
+  after(start("en"), kept(narrator == null ? VIDEO : narrator, VIDEO), {
     type: "video",
     name: "voice-phonon",
     theme: themeOf("phonon/maeve"),
@@ -444,7 +444,7 @@ test("each setting with no kept key is the video's value: the captions of the th
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
-  const { state, effects } = after(start("en"), kept(), { type: "video", name: "quiet", theme });
+  const { state, effects } = after(start("en"), kept(VIDEO, VIDEO), { type: "video", name: "quiet", theme });
   expect(effects).toEqual([[], []]);
   expect(setting(state, "captions")).toEqual({ on: false, size: "large" });
   expect(setting(state, "speed")).toBe(1);
@@ -492,7 +492,7 @@ test("'Auto: the video's value' of the Captions and the Speed submenus sets the 
 });
 
 test("the kept speed is the speed of the state, with no effect", () => {
-  const read = reduce(start("en"), kept(undefined, viewer(1.75)));
+  const read = reduce(start("en"), kept(VIDEO, viewer(1.75)));
   expect(setting(read.state, "speed")).toBe(1.75);
   expect(read.effects).toEqual([]);
 });
@@ -554,7 +554,7 @@ test("the kept settings are the state, with no effect: the app read them from th
   // The first build of the page uses this setting: it asks for no other voice.
   expect(voiceChoice(state)).toEqual({ picked: "phonon/hugh" });
   expect(state.settings.narrator).toEqual(viewer("phonon/hugh"));
-  expect(voiceChoice(after(start("en"), kept()).state)).toEqual({ picked: null });
+  expect(voiceChoice(after(start("en"), kept(VIDEO, VIDEO)).state)).toEqual({ picked: null });
 });
 
 test("a kept voice stays: the setting is the kept voice, with no effect and no toast", () => {
@@ -712,7 +712,7 @@ test("the banner shows a picked voice that is not the recommended voice, until t
 });
 
 test("'Use <recommended>' of the banner sets 'Use recommended', and the video plays the recommended voice", () => {
-  const state = after(start("en"), kept(viewer("phonon/hugh")), {
+  const state = after(start("en"), kept(viewer("phonon/hugh"), VIDEO), {
     type: "video",
     name: "start-here",
     theme: themeOf("aula/aula"),
@@ -735,7 +735,7 @@ test("'Use <recommended>' of the banner sets 'Use recommended', and the video pl
 test("no banner for the recommended voice, or for a project with none", () => {
   expect(banner(onMaeve(viewer("phonon/maeve")))).toBeNull();
   expect(banner(onMaeve())).toBeNull();
-  const none = after(start("en"), kept(viewer("aula/aula")), {
+  const none = after(start("en"), kept(viewer("aula/aula"), VIDEO), {
     type: "video",
     name: "x",
     theme: themeOf(null),
@@ -841,7 +841,7 @@ class Clock {
 }
 
 /** A page with a mouse and full screen, where a video is chosen and plays. */
-const playing = (touch = false): Clock =>
+const playing = (touch: boolean): Clock =>
   new Clock(start("en"))
     .send({ type: "browser", touch, fullscreen: true })
     .send({ type: "chosen" })
@@ -990,12 +990,12 @@ test("the tabs: Chapters is selected at the start; a click selects a tab; the ta
 });
 
 /** The step of the key `pressed` on the tab `at`. */
-const tabKey = (at: ListPanel, pressed: TabKey, state = start("en")): Step =>
+const tabKey = (at: ListPanel, pressed: TabKey, state: UiState): Step =>
   reduce(state, { type: "tab key", key: pressed, at });
 
 /** The tab that the key `pressed` on the tab `at` selects, and the effects. */
 const tabStep = (at: ListPanel, pressed: TabKey): [ListPanel, readonly Effect[]] => {
-  const { state, effects } = tabKey(at, pressed, start());
+  const { state, effects } = tabKey(at, pressed, start("en"));
   return [state.tab, effects];
 };
 
@@ -1072,7 +1072,7 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
-  const main = after(start("en"), kept(), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
+  const main = after(start("en"), kept(VIDEO, VIDEO), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
   // The video's pauses go to the build as null: the build uses the pauses of each video's theme.
   expect(tuning(main)).toEqual({ pauses: null, mix: MUSIC_MIX });
   expect(reduce(main, key("ArrowRight", "pauses")).effects).toEqual(focus("pause:paragraph"));
@@ -1111,7 +1111,7 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
 });
 
 test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps the viewer's mode; the reset is Auto again, and its key goes", () => {
-  const { state } = after(start("en"), kept(), { type: "scheme", mode: "dark" });
+  const { state } = after(start("en"), kept(VIDEO, VIDEO), { type: "scheme", mode: "dark" });
   expect(pageMode(state)).toBe("dark");
   expect(pageMode(reduce(state, { type: "scheme", mode: "light" }).state)).toBe("light");
   // A video keeps the browser's mode as the Auto of the mode.
@@ -1132,7 +1132,7 @@ test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps 
 });
 
 test("a video that forces a mode wins over the viewer's mode, and the menu has no Appearance row", () => {
-  const dark = after(start("en"), kept(), { type: "menu click", item: "mode:dark" }).state;
+  const dark = after(start("en"), kept(VIDEO, VIDEO), { type: "menu click", item: "mode:dark" }).state;
   const theme = themeOf("aula/aula");
   const forced = reduce(dark, { type: "video", name: "paper", theme: theme && { ...theme, mode: "light" } }).state;
   expect(pageMode(forced)).toBe("light");
@@ -1148,7 +1148,7 @@ test("a video that forces a mode wins over the viewer's mode, and the menu has n
 });
 
 test("the colours of the page follow the theme of the video: the accent of its mode, and the background of its picture (#1157)", () => {
-  const loaded = after(start("en"), kept());
+  const loaded = after(start("en"), kept(VIDEO, VIDEO));
   expect(pageColors(loaded.state)).toBeNull();
   const base = themeOf("aula/aula");
   if (base == null) throw new Error("no theme");

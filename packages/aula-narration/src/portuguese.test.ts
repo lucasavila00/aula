@@ -76,5 +76,5 @@ test("a pt-BR read leaves the British eSpeak voice as it was", async () => {
   const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
   await tokenBatches(KOKORO_VOCAB, phonemize, "coração");
   // A fresh British read, after the pt-BR calls above: the literal is a British-only read.
-  expect(await britishPhonemizer(vocab)(word)).toBe("kˈɒlməɡˌɔːɹɒv");
+  expect(await britishPhonemizer(vocab, {})(word)).toBe("kˈɒlməɡˌɔːɹɒv");
 });

@@ -707,13 +707,13 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
 }
 
 /** The module at the URL `module`: its exports by name. */
-function importModule(module: string): Promise<Record<string, unknown>> {
+export function importModule(module: string): Promise<Record<string, unknown>> {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a module namespace: its exports by name
   return import(module) as Promise<Record<string, unknown>>;
 }
 
 /** The worker side of the pool: answers each task with the export `name` of its module (loaded
- * once with `load`; by default its URL), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
+ * once with `load`), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
  * `memory` gives the memory of the worker. It gives `false` for a `shutdown` message. A task that
  * throws answers with its message and stack. */
 export function serveTasks(

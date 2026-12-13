@@ -15,7 +15,7 @@ import type {
   TimerCapability,
 } from "../capabilities.ts";
 import { silentLog } from "./capabilities.ts";
-import { nodePool } from "../pool-node.ts";
+import { nodePool, POOL_WORKER } from "../pool-node.ts";
 import { createRender } from "../render.ts";
 
 /** A pool of `size` workers that closes at the end of the test. The lines of the workers' output

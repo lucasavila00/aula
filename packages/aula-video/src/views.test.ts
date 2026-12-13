@@ -12,9 +12,7 @@ import {
   viewsOf,
   viewTitle,
   VIEWS,
-  viewOf
 } from "./views.ts";
-import { Video } from "./video-types.ts";
 
 
 const ENGLISH = uiStrings("en");

@@ -31,7 +31,7 @@ const h = host(capabilities, ROOT);
 /** The diagnostics as the CLI prints them, with their source lines. */
 async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
   printed = [];
-  await printDiagnostics(capabilities, ROOT, diagnostics, (text) => capabilities.log.out(text));
+  await printDiagnostics(capabilities, ROOT, diagnostics, (line) => capabilities.log.out(line));
   return printed.join("\n");
 }
 const out: string[] = [];

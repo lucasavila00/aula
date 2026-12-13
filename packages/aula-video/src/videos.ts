@@ -1018,7 +1018,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
     // waits for the new one. The old drawings keep their picture until the chapters are drawn
     // again.
-    if (voice !== build.voice || tuned !== build.tuned) build.hold();
+    if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
     if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
     build.tuned = tuned;

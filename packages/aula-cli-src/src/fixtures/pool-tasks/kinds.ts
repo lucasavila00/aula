@@ -9,7 +9,7 @@ import { AulaError } from "@beff/aula-core/errors";
 import { taskRef } from "@beff/aula-video/pool";
 
 import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "../../capabilities.ts";
-import { nodePool } from "../../pool-node.ts";
+import { nodePool, POOL_WORKER } from "../../pool-node.ts";
 
 /** A signal of `n` samples, and its sum: the same on any worker. */
 export function signal(

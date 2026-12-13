@@ -16,7 +16,7 @@ import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { silentLog } from "./fixtures/capabilities.ts";
 import { testPool } from "./fixtures/test-pool.ts";
-import { LOW_PRIORITY, nodePool, nodeTask, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
+import { LOW_PRIORITY, nodePool, nodeTask, physicalCores, WORKER_MEMORY, POOL_WORKER } from "./pool-node.ts";
 
 const tasks = (name: string): URL => new URL(`fixtures/pool-tasks/${name}.ts`, import.meta.url);
 const MEET = nodeTask<typeof barrier.meet>(tasks("barrier"), "meet");
@@ -284,7 +284,7 @@ describe("the pool with fake worker threads", () => {
     );
     const cores = 8;
     const size = poolSize(cores, 2 * 1024 ** 3, WORKER_MEMORY);
-    const pool = nodePool(capabilities, size, undefined, cores);
+    const pool = nodePool(capabilities, size, POOL_WORKER, cores);
     expect(lines()).toEqual([]);
     // BIG answers with a memory of 2 GiB, so each task ends its worker: the second task starts a
     // second worker, and the line still goes out once.

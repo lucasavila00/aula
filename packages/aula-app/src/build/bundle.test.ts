@@ -5,6 +5,7 @@ import {
   type Bundle,
   bundle,
   bundleWorkspace,
+  INDEX,
   linkBundle,
   noIndexMessage,
   PROVIDED_IMPORTS,
@@ -12,8 +13,6 @@ import {
   type Tree,
 } from "@beff/aula-bundle";
 import { fileAsset, isAsset } from "@beff/aula-core/asset";
-import { INDEX } from "../../../aula-bundle/src/index.ts";
-
 
 /** A checkout in memory. */
 const tree = (files: Record<string, string>, folders: Record<string, string[]>): Tree => ({

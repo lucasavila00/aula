@@ -9,7 +9,6 @@ import { type Choices, VIDEO, viewer } from "../settings.ts";
 import { Writes } from "../writes.ts";
 import { listen, render, type UiDom, uiDom } from "./render.ts";
 import { start, type UiEvent, type UiState } from "./state.ts";
-import { uiStrings } from "@beff/aula-video";
 
 
 // The hand-written render of the player island (render.ts): the bar, the captions button and
@@ -30,7 +29,7 @@ beforeEach(() => {
 const state = (change: Partial<UiState>): UiState => ({ ...start("en"), ...change });
 
 /** The start state with the choices `choices`. */
-const choosing = (choices: Partial<Choices>, change: Partial<UiState> = {}): UiState =>
+const choosing = (choices: Partial<Choices>, change: Partial<UiState>): UiState =>
   state({ settings: { ...start("en").settings, ...choices }, ...change });
 
 /** The start state with the viewer's captions `captions`. */
@@ -136,7 +135,7 @@ test("Down and Up on the settings button are events, with no scroll of the page;
 
 test("the banner names the recommended voice and the picked voice, with its two buttons", () => {
   const writes = new Writes();
-  render(dom, onMaeve("aula/aula"), writes, ENGLISH);
+  render(dom, onMaeve("aula/aula", {}), writes, ENGLISH);
   expect(dom.banner.box.hidden).toBe(false);
   expect(dom.banner.box.getAttribute("role")).toBe("status");
   expect(dom.banner.text.textContent).toBe("This video recommends Maeve. You hear aula-voice.");
@@ -162,7 +161,7 @@ test("the toast shows its text, and is empty with none", () => {
 });
 
 test("a click on the banner or on 'Cancel' is an event", () => {
-  render(dom, onMaeve("aula/aula"), new Writes(), ENGLISH);
+  render(dom, onMaeve("aula/aula", {}), new Writes(), ENGLISH);
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -180,7 +179,7 @@ test("a click on the banner or on 'Cancel' is an event", () => {
 });
 
 /** The state of a video that plays, with `changes` to its controls. */
-const playingWith = (changes: Partial<UiState["controls"]> = {}): UiState => {
+const playingWith = (changes: Partial<UiState["controls"]>): UiState => {
   const base = start("en");
   return { ...base, chosen: true, controls: { ...base.controls, playing: true, ...changes } };
 };
@@ -419,7 +418,7 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   const accent = () => root.style.getPropertyValue("--aula-accent");
   const stage = () => dom.player.style.getPropertyValue("--aula-stage");
   // Before the build loads a video, app.css has the colours.
-  render(dom, choosing({}), writes, ENGLISH);
+  render(dom, choosing({}, {}), writes, ENGLISH);
   expect([accent(), stage()]).toEqual(["", ""]);
   const look = {
     narrator: "aula/aula",
@@ -435,6 +434,6 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   // The picture keeps its colour in the dark mode; the accent follows the mode.
   render(dom, choosing({ mode: viewer("dark") }, loaded), writes, ENGLISH);
   expect([root.getAttribute("data-mode"), accent(), stage()]).toEqual(["dark", "#F0A080", "#F6F1E7"]);
-  render(dom, choosing({}), writes, ENGLISH);
+  render(dom, choosing({}, {}), writes, ENGLISH);
   expect([accent(), stage()]).toEqual(["", ""]);
 });

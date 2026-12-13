@@ -145,8 +145,8 @@ export function exportFormat(values: ReadonlyMap<string, number | string>): Vide
   const resolution = values.get("--resolution");
   const fps = values.get("--fps");
   return videoFormat(
-    typeof resolution === "number" ? resolution : undefined,
-    typeof fps === "number" ? fps : undefined,
+    typeof resolution === "number" ? resolution : 720,
+    typeof fps === "number" ? fps : 60,
   );
 }
 

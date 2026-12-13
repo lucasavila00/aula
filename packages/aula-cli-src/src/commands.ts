@@ -91,7 +91,7 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat, VIDEO } from "./media.ts";
+import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { diagnosticsOf, printDiagnostics } from "./problems.ts";

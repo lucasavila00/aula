@@ -17,7 +17,7 @@ import { Capabilities } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
 import { assetCache } from "@beff/aula-narration/node";
 import { useEngineModules } from "@beff/aula-core/run";
-import { type ParentMessage, serveTasks, transferables, type WorkerMessage } from "@beff/aula-video/pool";
+import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "@beff/aula-video/pool";
 
 import type {
   FfmpegCapability,

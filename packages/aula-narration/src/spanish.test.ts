@@ -85,5 +85,5 @@ test("an es-419 read leaves the British eSpeak voice as it was", async () => {
   const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
   await tokenBatches(KOKORO_VOCAB, phonemize, "cielo");
   // A fresh British read, after the es calls above: the literal is a British-only read.
-  expect(await britishPhonemizer(vocab)(word)).toBe("kˈɒlməɡˌɔːɹɒv");
+  expect(await britishPhonemizer(vocab, {})(word)).toBe("kˈɒlməɡˌɔːɹɒv");
 });

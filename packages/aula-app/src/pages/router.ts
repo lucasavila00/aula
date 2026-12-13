@@ -21,7 +21,6 @@
 // browser. The app reads the place of the URL through `appRouter` (route.ts).
 
 import {
-  createBrowserHistory,
   createRootRoute,
   createRoute,
   createRouter,

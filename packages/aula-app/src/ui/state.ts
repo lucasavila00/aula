@@ -52,7 +52,6 @@ export const isTabKey = (key: string): key is TabKey => TAB_KEYS.some((known) =>
 export const AWAKE_MS = 3000;
 
 /** How long a toast shows. */
-const TOAST_MS = 8000;
 
 /** The seconds of a jump of the center buttons and of the Left and Right keys. */
 export const JUMP = 10;

@@ -37,21 +37,6 @@ const SCRIPT: ScriptCue[][] = [
   [cue("Two.", "heading")],
   [cue("Three.", "heading"), cue("B one.", "paragraph"), cue("B two.", "paragraph")],
 ];
-/** The narrator's clock of each cue, in samples at 10 a second: the chapters are 2, 6, 300 and
- * 10 s (they start at 0, 2, 8 and 308 s), and the title of the other project is 2 s. A cue with no
- * entry is 1 s. */
-const CLOCK: Readonly<Record<string, number>> = {
-  "Title.": 20,
-  "One.": 10,
-  "A one.": 20,
-  "A two.": 30,
-  "Two.": 3000,
-  "Three.": 20,
-  "B one.": 40,
-  "B two.": 40,
-  "Other.": 20,
-};
-
 /** The diagnostic of a chapter that breaks. */
 const broke = (index: number): Diagnostic => ({
   severity: "error",
@@ -208,7 +193,7 @@ function setup(
         await held.get(text);
         work.now--;
         spoken.push(text);
-        const clock = clockOf(words, options.rate == null ? undefined : options.rate, options.video?.clocks);
+        const clock = clockOf(words, options.rate ?? 10, options.video?.clocks ?? {});
         return {
           samples: new Float32Array(clock.samples).fill(0.1),
           sampleRate: clock.sampleRate,

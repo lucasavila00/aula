@@ -51,7 +51,7 @@ module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
 const { Capabilities } = await import("@beff/diy");
 const { assetCache, keptCueTimes, timeEachCue } = await import("@beff/aula-narration/node");
 const { poolSize } = await import("@beff/aula-video/pool");
-const { LOW_PRIORITY, nodePool, physicalCores, WORKER_MEMORY } = await import("./pool-node.ts");
+const { LOW_PRIORITY, nodePool, POOL_WORKER, physicalCores, WORKER_MEMORY } = await import("./pool-node.ts");
 
 // aula runs at a low priority (nice 10, #1221), so the desktop and the other programs stay
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
@@ -124,7 +124,7 @@ await using workerPool = nodePool(
     }),
   ),
   base.env.parallelism,
-  undefined,
+  POOL_WORKER,
   sizedWorkers.cores,
 );
 const pool = Capabilities.create<PoolCapability>({ pool: workerPool });

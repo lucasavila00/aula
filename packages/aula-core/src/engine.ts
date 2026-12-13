@@ -3708,7 +3708,7 @@ export function flatPoints(items: readonly Points[]): Point[] {
  * `m.VMobject().setPointsAsCorners(points)` (Manim). */
 export function polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polyline(flatPoints(items)), style == null ? undefined : style);
+  return shape(() => engine.polyline(flatPoints(items)), style ?? {});
 }
 export function CubicBezier(
   startAnchor: Point,

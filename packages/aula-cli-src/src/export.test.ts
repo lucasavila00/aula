@@ -105,7 +105,7 @@ test("a missing ffmpeg is one clear error", async () => {
 
 test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (width × 16 / 9)", () => {
   expect(VIDEO).toEqual({ width: 1280, height: 720, fps: 60 });
-  expect(videoFormat(VIDEO.VIDEO.height, VIDEO.VIDEO.fps)).toEqual(VIDEO);
+  expect(videoFormat(720, 60)).toEqual(VIDEO);
   expect(exportFormat(new Map())).toEqual(VIDEO);
   expect(exportFormat(new Map([["--resolution", 720]]))).toEqual({ width: 1280, height: 720, fps: 60 });
   expect(exportFormat(new Map([["--resolution", 1080]]))).toEqual({ width: 1920, height: 1080, fps: 60 });

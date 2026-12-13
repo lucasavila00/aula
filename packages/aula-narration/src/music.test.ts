@@ -139,11 +139,11 @@ test("the speech of each cue is a span, the first cue is a card, and a wait cuts
 test("the music of a chapter is the same bytes on each run, and the last chapter has no tail", () => {
   const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
   const timeline = { narration, waits: [], clips: [] };
-  const a = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3, 1);
-  const b = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3, 1);
+  const a = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3);
+  const b = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3);
   expect(hash(a)).toBe(hash(b));
   expect(a.length).toBe(narration.endFrame + 2 * RATE);
-  expect(loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 2, 3, 2).length).toBe(narration.endFrame);
+  expect(loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
 });
 
 test("the mix of the bed is aula's mix by default, and another mix gives other music", () => {
@@ -154,7 +154,7 @@ test("the mix of the bed is aula's mix by default, and another mix gives other m
   expect(of(loadMusicBed(stems, MUSIC_MIX))).toBe(aula);
   // The level of the bed: every sample 6 dB up.
   const level = loadMusicBed(stems, { ...MUSIC_MIX, levelDb: MUSIC_MIX.levelDb + 6 }).chapter(timeline, 1, 3);
-  const base = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3, 1);
+  const base = loadMusicBed(stems, MUSIC_MIX).chapter(timeline, 1, 3);
   const at = 3 * RATE;
   expect((level[at] ?? 0) / (base[at] ?? 1)).toBeCloseTo(10 ** (6 / 20), 5);
   // The duck of one instrument, and each time of the duck.
@@ -182,7 +182,7 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
     CUES.map((cue, i) => (i === 1 ? { ...cue, pause: 8 } : cue)),
     timings,
   );
-  const a = loadMusicBed(stems, MUSIC_MIX).chapter({ narration: long, waits: [], clips: [] }, 1, 3, 1);
+  const a = loadMusicBed(stems, MUSIC_MIX).chapter({ narration: long, waits: [], clips: [] }, 1, 3);
   const level = (from: number, to: number): number =>
     Math.sqrt(a.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from));
   const heading = long.cues[0];

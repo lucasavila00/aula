@@ -44,6 +44,7 @@ import {
   AULA_VOICE_RELEASE_PT,
   AULA_VOICE_WEIGHTS,
   AULA_VOICE_WEIGHTS_PT,
+  AULA_VOICE_RELEASE,
   aulaVoiceUrl,
   batchesOf,
   britishPhonemizer,
@@ -122,7 +123,7 @@ const raw = async (file: ModelFile): Promise<Uint8Array> =>
 /** The release's ONNX export, kept in the asset cache. */
 async function onnx(file: ModelFile, release?: string | null | undefined): Promise<Uint8Array> {
   const at = cachedAsset(ASSETS, file);
-  if (!existsSync(at)) await noDownload(aulaVoiceUrl(file, release == null ? undefined : release));
+  if (!existsSync(at)) await noDownload(aulaVoiceUrl(file, release ?? AULA_VOICE_RELEASE));
   const bytes = await raw(file);
   expect(hex(bytes)).toBe(file.sha256);
   return bytes;

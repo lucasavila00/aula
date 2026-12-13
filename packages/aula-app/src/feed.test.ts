@@ -30,7 +30,7 @@ function audioAt(rate: number): { audio: AudioLike; sent: ToProcessor[] } {
 
 /** A chapter of 2 seconds at 10 samples a second (the narration), with its sound at `soundRate`
  * (`sound`, or silence) and the cues `cues`. */
-const chapter = (soundRate: number, cues: Cue[], sound: Float32Array): BuiltChapter => ({
+const chapter = (soundRate: number, cues: Cue[], sound: Float32Array<ArrayBuffer>): BuiltChapter => ({
   scene: new Uint8Array(1),
   rate: 10,
   soundRate,

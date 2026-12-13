@@ -27,7 +27,7 @@ const VIDEOS: Video[] = [
 /** The page at `path` with intro chosen and loaded, as the build gives it. `held` chapters'
  * slides answer only at `releaseSlides` (the slow chapter of #1324, held deterministically:
  * no sleep decides when its build ends). */
-async function loaded(path: string, held: number[] = [], text: LoadedText = LOADED): Promise<TestPage> {
+async function loaded(path: string, held: number[], text: LoadedText): Promise<TestPage> {
   const page = await openPage(path, { intro: text }, undefined, held, "en");
   shown(() => {
     page.page.siteTitle("Course");

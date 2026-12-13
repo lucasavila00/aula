@@ -101,8 +101,8 @@ export default AulaChapter({
     const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y));
     const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y)));
     /** The two parts of the first move, then the one part of the second move. */
-    const parts = [playBar(SAYS[0].x0, PART_END), playBar(PART_END + BAR_GAP, QUARTER_END)] as const;
-    const last = playBar(SAYS[1].x0, LAST_END);
+    const parts = [playBar(SAYS[0].x0, PART_END, CODE), playBar(PART_END + BAR_GAP, QUARTER_END, CODE)] as const;
+    const last = playBar(SAYS[1].x0, LAST_END, CODE);
     /** The holds after each move, to the next say or to the end of the audio. */
     const holds = [
       holdLine(QUARTER_END + BAR_GAP, SAYS[1].x0 - BAR_GAP),
@@ -233,8 +233,8 @@ export default AulaChapter({
           const split = (SAYS[0].x0 + end - BAR_GAP) / 2;
           s.play(
             m.FadeOut(holds[0]),
-            m.Transform(parts[0], playBar(SAYS[0].x0, split)),
-            m.Transform(parts[1], playBar(split + BAR_GAP, end)),
+            m.Transform(parts[0], playBar(SAYS[0].x0, split, CODE)),
+            m.Transform(parts[1], playBar(split + BAR_GAP, end, CODE)),
           );
           const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1], checkName].filter(
             (x): x is m.Mobject => x != null,

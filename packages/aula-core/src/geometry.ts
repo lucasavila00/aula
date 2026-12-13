@@ -878,7 +878,7 @@ export function ArcPolygonFromArcs(...args: (Mobject | StyleOptions)[]): ArcPoly
     for (let k = 0; k < n; k++) ps.push(...straight(lerp(from, to, k / n), lerp(from, to, (k + 1) / n)));
   });
   const m = new ArcPolygonMobject(pathNode(ps));
-  styled(m, style == null ? undefined : style);
+  styled(m, style ?? {});
   return m.add(arcs);
 }
 
@@ -1625,7 +1625,7 @@ export function Cutout(mainShape: Mobject, ...args: (Mobject | StyleOptions)[]):
     const own = h.getPoints();
     ps.push(...(signedArea(own) > 0 === ccw ? reversedPath(own) : own));
   }
-  return styled(wrap(pathNode(ps)), style == null ? undefined : style);
+  return styled(wrap(pathNode(ps)), style ?? {});
 }
 
 /** The convex hull of the points, counter-clockwise (Manim `ConvexHull`). */

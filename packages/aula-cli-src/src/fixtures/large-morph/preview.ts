@@ -29,7 +29,7 @@ import type {
 import { stillClock } from "../clock.ts";
 import { collectingLog, testFs } from "../capabilities.ts";
 import { preview } from "../../commands.ts";
-import { nodePool } from "../../pool-node.ts";
+import { nodePool, POOL_WORKER } from "../../pool-node.ts";
 import { createRender } from "../../render.ts";
 import project from "./index.ts";
 import { oneNarrator } from "@beff/aula-narration";

@@ -190,7 +190,7 @@ export default AulaChapter({
     );
     const panel = code(SPEAK_CALL, 16);
     const inferLines = m.VGroup(...panel.codeLines.submobjects.slice(0, 3));
-    const wave = waveform();
+    const wave = waveform(LOUDNESS);
     const parts = [m.VGroup(...wave.words.slice(0, CUT)), m.VGroup(...wave.words.slice(CUT))];
     const ticks = wave.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
     const frontEnd = box("front end", GREY, { width: 1.6, height: 0.7, fill: 0.16, size: 20 });
