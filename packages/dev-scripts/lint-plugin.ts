@@ -53,19 +53,13 @@
 // `aula/no-default-parameters` (#1469, ported from q's `no-default-parameters`): no parameter
 // carries a default value (`function f(a = 1)`); callers pass the argument explicitly. The q
 // rule also reports the defaults nested in a React component's props object (`({a = 1})` in a
-// `.tsx` file), and only those nested forms. The exemptions are the public API surfaces, which
-// stay convenient for their callers: the Manim CE API that `m` exports (`Circle(radius = 1,
-// ...)`), given the surface rooted in `packages/aula-core/src/manim.ts`, and the entry surface
-// of each published (not `private`) package, given the entry files its `package.json` names
-// (`exports`, `main` or `bin`) -- a published shim such as `@beff/aula` re-exporting a name of
-// a private package makes that name public, so the derivation follows named re-exports,
-// `export *` and `export * as` targets transitively, filtered to the names each hop actually
-// exports (a name a shim does not re-export stays strict, and a declared entry file that is
-// missing grants no exemption: fail-strict). In either surface, a function that the current
-// file exports under a name in the surface -- or, in an `export *` file or a root entry file,
-// any locally exported function -- is exempt, as are the constructor and the public methods
-// of an exported class of the surface. Private helpers in the same files, and exported
-// functions outside the surfaces, are not exempt.
+// `.tsx` file), and only those nested forms. The one exemption is an explicit list of files
+// (`PUBLIC_DEFAULT_FILES` below): the public API files, which stay convenient for their
+// callers -- the Manim CE API that `m` exports (`Circle(radius = 1, ...)`), and `engine.ts`
+// with the restored `@beff/aula` defaults (`paragraph(notes = {}, options = {})`). The rule
+// does not check a listed file at all, not even its private helpers (the accepted tradeoff of
+// a hand-kept list, instead of deriving the surface from `manim.ts` and the package entries).
+// Everywhere else, exported and private alike, a default parameter is reported.
 
 // `aula/no-re-export` (#1468, ported from q's `no-re-export`): a module that re-exports what
 // another module defines hides where a name comes from, and gives one name two import paths.
@@ -85,8 +79,8 @@
 // helper it calls at its use site: declare a named helper function and call it there instead.
 // An IIFE inside a JSX expression container is not reported.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative as pathRelative, resolve, sep } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { sep } from "node:path";
 
 interface Node {
   type: string;
@@ -265,381 +259,36 @@ const NO_DEFAULT_PARAMETER = "Avoid default parameters. Make callers pass the ar
 const NO_REACT_PROP_DEFAULT =
   "Avoid default values in React component props. Make callers pass the prop explicitly instead.";
 
-/** One name of an export list: the name in the target module, and the name it is exported as. */
-interface ExportPair {
-  readonly source: string;
-  readonly exported: string;
-  readonly isType: boolean;
-}
-
-/** One `export ... from "..."` of a file of a public surface: a star target, a namespace
- * target (`export * as ns from`), or the pairs a named re-export carries out of the target. */
-interface ExportTarget {
-  readonly source: string;
-  readonly star: boolean;
-  readonly namespace: string | null | undefined;
-  readonly pairs: readonly ExportPair[];
-  readonly typeOnly: boolean;
-}
-
-/** The names of one export list as (source, exported) pairs; a `type` entry is marked. */
-function listPairs(list: string): ExportPair[] {
-  const pairs: ExportPair[] = [];
-  for (const entry of list.split(",")) {
-    const trimmed = entry.trim();
-    if (trimmed === "") continue;
-    const isType = trimmed.startsWith("type ");
-    const parts = (isType ? trimmed.slice("type ".length) : trimmed).split(/\s+as\s+/);
-    const source = parts[0]?.trim();
-    if (source == null || source === "") continue;
-    pairs.push({ source, exported: parts[1]?.trim() ?? source, isType });
-  }
-  return pairs;
-}
-
-/** The `export ... from` statements of `text`, value and type-only. */
-function surfaceExportTargets(text: string): readonly ExportTarget[] {
-  const targets: ExportTarget[] = [];
-  const named = /export\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
-  let match: RegExpExecArray | null | undefined = named.exec(text);
-  while (match != null) {
-    targets.push({
-      source: match[2] ?? "",
-      star: false,
-      namespace: null,
-      pairs: listPairs(match[1] ?? ""),
-      typeOnly: false,
-    });
-    match = named.exec(text);
-  }
-  const typed = /export\s+type\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
-  match = typed.exec(text);
-  while (match != null) {
-    const pairs = listPairs(match[1] ?? "").map((pair) => ({ ...pair, isType: true }));
-    targets.push({ source: match[2] ?? "", star: false, namespace: null, pairs, typeOnly: true });
-    match = typed.exec(text);
-  }
-  const namespace = /export\s*\*\s*as\s+([A-Za-z_$][\w$]*)\s+from\s*["']([^"']+)["']/g;
-  match = namespace.exec(text);
-  while (match != null) {
-    targets.push({ source: match[2] ?? "", star: false, namespace: match[1], pairs: [], typeOnly: false });
-    match = namespace.exec(text);
-  }
-  const star = /export\s*\*\s*from\s*["']([^"']+)["']/g;
-  match = star.exec(text);
-  while (match != null) {
-    targets.push({ source: match[1] ?? "", star: true, namespace: null, pairs: [], typeOnly: false });
-    match = star.exec(text);
-  }
-  return targets;
-}
-
-/** What a public surface takes from one file: every local export (`star`), or the named ones. */
-interface SurfaceEntry {
-  star: boolean;
-  readonly names: Set<string>;
-}
-
-const surfaceCache = new Map<string, ReadonlyMap<string, SurfaceEntry>>();
-
-/** The `package.json` object at `path`, or `undefined` when there is none or it is no object. */
-function manifestObjectAt(path: string): object | null | undefined {
-  if (!existsSync(path)) return undefined;
-  const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
-  return typeof parsed === "object" && parsed != null ? parsed : undefined;
-}
-
-/** The folders of the packages under `cwd/packages`, by absolute path, in name order. */
-function packageFolders(cwd: string): string[] {
-  const root = resolve(cwd, "packages");
-  if (!existsSync(root)) return [];
-  return readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(root, entry.name))
-    .toSorted();
-}
-
-/** The `.ts` spelling of a built `.js` (or `.mjs` / `.cjs`) path. */
-function asTypescript(path: string): string {
-  return path.replace(/\.(?:js|mjs|cjs)$/, ".ts");
-}
-
-/** The entry files a manifest target can mean in the source tree, first choice first: the
- * target itself, its `.ts` spelling, and -- for a built target (`dist/...`, as the `bin` of
- * `@beff/aula-cli` is) -- the same path unstripped of `dist/` in this package or in the
- * sibling source package (`packages/aula-cli-src/`), whose `dist/` mirrors it. */
-function entryCandidates(cwd: string, packageDir: string, target: string): string[] {
-  const normalized = target.startsWith("./") ? target.slice(2) : target;
-  const candidates: string[] = [];
-  const add = (candidate: string): void => {
-    if (!candidates.includes(candidate)) candidates.push(candidate);
-  };
-  add(resolve(packageDir, normalized));
-  add(resolve(packageDir, asTypescript(normalized)));
-  if (normalized.startsWith("dist/")) {
-    const stripped = normalized.slice("dist/".length);
-    add(resolve(packageDir, stripped));
-    add(resolve(packageDir, asTypescript(stripped)));
-    const sourceDir = `${packageDir.split(sep).pop() ?? ""}-src`;
-    add(resolve(cwd, "packages", sourceDir, stripped));
-    add(resolve(cwd, "packages", sourceDir, asTypescript(stripped)));
-  }
-  return candidates;
-}
-
-/** The entry files of one package, from the `exports`, `main` and `bin` of its manifest. A
- * declared target with no file in the tree grants no root (fail-strict: no exemption). */
-function publishedEntryFiles(cwd: string, packageDir: string, manifest: object): string[] {
-  const targets: string[] = [...exportTargets(Reflect.get(manifest, "exports"))];
-  const main: unknown = Reflect.get(manifest, "main");
-  if (typeof main === "string") targets.push(main);
-  const bin: unknown = Reflect.get(manifest, "bin");
-  if (typeof bin === "string") targets.push(bin);
-  else if (typeof bin === "object" && bin != null) {
-    for (const value of Object.values(bin)) if (typeof value === "string") targets.push(value);
-  }
-  const files: string[] = [];
-  for (const target of targets) {
-    const found = entryCandidates(cwd, packageDir, target).find((candidate) => existsSync(candidate));
-    if (found != null && !files.includes(found)) files.push(found);
-  }
-  return files;
-}
-
-/** The source file a bare package specifier (`@beff/aula-core`, `@beff/aula-core/asset`) names,
- * through the `exports` of the workspace package of that name; `null` for any other specifier
- * and for a subpath the package does not export. */
-function resolveBareSource(
-  cwd: string,
-  source: string,
-  byName: ReadonlyMap<string, string>,
-): string | null | undefined {
-  const parts = source.split("/");
-  const scoped = parts[0]?.startsWith("@") === true && parts.length > 1;
-  const name = scoped ? parts.slice(0, 2).join("/") : parts[0];
-  if (name == null || name === "") return null;
-  const packageDir = byName.get(name);
-  if (packageDir == null) return null;
-  const manifest = manifestObjectAt(join(packageDir, "package.json"));
-  if (manifest == null) return null;
-  const exported: unknown = Reflect.get(manifest, "exports");
-  const subpath = scoped ? parts.slice(2) : parts.slice(1);
-  let targets: readonly string[];
-  if (subpath.length === 0) {
-    targets =
-      typeof exported === "object" && exported != null && !Array.isArray(exported)
-        ? exportTargets(Reflect.get(exported, "."))
-        : exportTargets(exported);
-  } else {
-    if (typeof exported !== "object" || exported == null || Array.isArray(exported)) return null;
-    targets = exportTargets(Reflect.get(exported, `./${subpath.join("/")}`));
-  }
-  for (const target of targets) {
-    const found = entryCandidates(cwd, packageDir, target).find((candidate) => existsSync(candidate));
-    if (found != null) return found;
-  }
-  return null;
-}
-
-/** The source file an `export ... from` source names from `fromFile`: a relative `.ts` path
- * (or a `.js` path whose `.ts` spelling exists, or an extensionless path with a `.ts` file),
- * or a workspace package specifier; `null` for anything else (a generated `.js` type module). */
-function resolveSurfaceSource(
-  cwd: string,
-  fromFile: string,
-  source: string,
-  byName: ReadonlyMap<string, string>,
-): string | null | undefined {
-  if (!source.startsWith(".")) return resolveBareSource(cwd, source, byName);
-  const resolved = resolve(dirname(fromFile), source);
-  if (resolved.endsWith(".ts")) return resolved;
-  if (/\.(?:js|mjs|cjs)$/.test(resolved)) {
-    const typescript = resolved.replace(/\.(?:js|mjs|cjs)$/, ".ts");
-    return existsSync(typescript) ? typescript : null;
-  }
-  for (const candidate of [`${resolved}.ts`, join(resolved, "index.ts")]) {
-    if (existsSync(candidate)) return candidate;
-  }
-  return null;
-}
-
-/**
- * The public surfaces under `cwd`, keyed by the path from `cwd`: the `m` surface rooted in
- * `packages/aula-core/src/manim.ts`, and the entry surface of each published (not `private`)
- * package under `packages/`, rooted in the entry files its manifest names. A root takes every
- * name it exports; each following hop takes only the names the exporting file actually
- * re-exports under a name taken from it (named pairs by their exported name, `export *` by
- * the same names, `export * as ns` as a whole namespace), so a name a private package
- * exports but no published entry re-exports grants nothing. A missing root (a lint of some
- * other tree) grants nothing, so the surface is then empty and nothing is exempt.
- */
-function publicSurface(cwd: string): ReadonlyMap<string, SurfaceEntry> {
-  const cached = surfaceCache.get(cwd);
-  if (cached != null) return cached;
-  const surface = new Map<string, SurfaceEntry>();
-  const pendingTypes = new Map<string, Set<string>>();
-  const folders = packageFolders(cwd);
-  const byName = new Map<string, string>();
-  for (const folder of folders) {
-    const manifest = manifestObjectAt(join(folder, "package.json"));
-    const name: unknown = manifest == null ? undefined : Reflect.get(manifest, "name");
-    if (typeof name === "string" && name !== "" && !byName.has(name)) byName.set(name, folder);
-  }
-  const keyOf = (file: string): string => pathRelative(cwd, file).split(sep).join("/");
-  const queue: string[] = [];
-  const request = (file: string, star: boolean, names: ReadonlySet<string>): void => {
-    const key = keyOf(file);
-    const entry = surface.get(key) ?? { star: false, names: new Set<string>() };
-    let changed = false;
-    if (star && !entry.star) {
-      entry.star = true;
-      changed = true;
-    }
-    for (const name of names) {
-      if (!entry.names.has(name)) {
-        entry.names.add(name);
-        changed = true;
-      }
-    }
-    surface.set(key, entry);
-    if (changed) queue.push(file);
-  };
-  const manimRoot = resolve(cwd, "packages/aula-core/src/manim.ts");
-  if (existsSync(manimRoot)) request(manimRoot, true, new Set<string>());
-  for (const folder of folders) {
-    const manifest = manifestObjectAt(join(folder, "package.json"));
-    if (manifest == null || Reflect.get(manifest, "private") === true) continue;
-    for (const file of publishedEntryFiles(cwd, folder, manifest)) request(file, true, new Set<string>());
-  }
-  while (queue.length > 0) {
-    const file = queue.pop() ?? manimRoot;
-    if (!existsSync(file)) continue;
-    const taken = surface.get(keyOf(file));
-    if (taken == null) continue;
-    const takenStar = taken.star;
-    const takenNames = new Set<string>(taken.names);
-    const takes = (exported: string): boolean => takenStar || takenNames.has(exported);
-    for (const target of surfaceExportTargets(readFileSync(file, "utf8"))) {
-      const resolved = resolveSurfaceSource(cwd, file, target.source, byName);
-      if (resolved == null) continue;
-      if (target.typeOnly) {
-        const pending = pendingTypes.get(keyOf(resolved)) ?? new Set<string>();
-        for (const pair of target.pairs) if (takes(pair.exported)) pending.add(pair.source);
-        pendingTypes.set(keyOf(resolved), pending);
-        continue;
-      }
-      if (target.namespace != null) {
-        if (takes(target.namespace)) request(resolved, true, new Set<string>());
-        continue;
-      }
-      if (target.star) {
-        if (takenStar) request(resolved, true, new Set<string>());
-        else request(resolved, false, takenNames);
-        continue;
-      }
-      for (const pair of target.pairs) {
-        if (takes(pair.exported)) request(resolved, false, new Set<string>([pair.source]));
-      }
-    }
-  }
-  // A type the surface exports is a name of the surface too (a class exported as a type here
-  // is a value there through its instances), but only for a file the surface already takes
-  // values from.
-  for (const [key, pending] of pendingTypes) {
-    const entry = surface.get(key);
-    if (entry == null) continue;
-    for (const name of pending) entry.names.add(name);
-  }
-  surfaceCache.set(cwd, surface);
-  return surface;
-}
-
-/** The identifier a class alias expression is built on: the class itself, or a `Proxy` of it,
- * under any `as` / `satisfies` wrappers. */
-function rootIdentifier(init: Node | null | undefined): string | null | undefined {
-  let current = init;
-  while (current?.type === "TSAsExpression" || current?.type === "TSSatisfiesExpression") {
-    current = current.expression;
-  }
-  if (current?.type === "Identifier") return current.name;
-  if (current?.type === "NewExpression" && current.callee?.type === "Identifier" && current.callee.name === "Proxy") {
-    const first = (current.arguments ?? [])[0];
-    return rootIdentifier(first);
-  }
-  return null;
-}
-
-/**
- * The bindings the program itself exports (its exported declarations and its local export
- * list), and the aliases onto them: a local name -> the exported names that bind it (an
- * export list entry `Local as Exported`, an exported type alias `export type Exported =
- * Local`, or an exported const built on `Local`). A class bound by an exported alias is an
- * exported class under its declared name (`MobjectClass` as `m.Mobject`).
- */
-function collectBindings(body: readonly Node[]): {
-  exported: ReadonlySet<string>;
-  aliases: ReadonlyMap<string, ReadonlySet<string>>;
-} {
-  const exported = new Set<string>();
-  const aliases = new Map<string, Set<string>>();
-  const addAlias = (local: string | null | undefined, exportedName: string | null | undefined): void => {
-    if (local == null || exportedName == null) return;
-    const set = aliases.get(local) ?? new Set<string>();
-    set.add(exportedName);
-    aliases.set(local, set);
-  };
-  const addDeclaration = (declaration: Node | null | undefined): void => {
-    if (declaration == null) return;
-    if (declaration.type === "VariableDeclaration") {
-      for (const declarator of declaration.declarations ?? []) {
-        if (declarator.id?.type === "Identifier" && declarator.id.name != null) exported.add(declarator.id.name);
-      }
-      return;
-    }
-    if (declaration.type === "TSTypeAliasDeclaration" && declaration.id?.name != null) {
-      exported.add(declaration.id.name);
-      addAlias(declaration.typeAnnotation?.typeName?.name, declaration.id.name);
-      return;
-    }
-    if (declaration.id?.type === "Identifier" && declaration.id.name != null) exported.add(declaration.id.name);
-  };
-  for (const statement of body) {
-    if (statement.type === "ExportNamedDeclaration") {
-      addDeclaration(statement.declaration);
-      if (statement.source == null) {
-        for (const specifier of statement.specifiers ?? []) {
-          if (specifier.local?.name != null) {
-            exported.add(specifier.local.name);
-            addAlias(specifier.local.name, specifier.exported?.name);
-          }
-        }
-      }
-    }
-    if (statement.type === "ExportDefaultDeclaration") addDeclaration(statement.declaration);
-    const declaration =
-      statement.type === "VariableDeclaration"
-        ? statement
-        : statement.type === "ExportNamedDeclaration" && statement.declaration?.type === "VariableDeclaration"
-          ? statement.declaration
-          : null;
-    for (const declarator of declaration?.declarations ?? []) {
-      if (declarator.id?.type === "Identifier") addAlias(rootIdentifier(declarator.init), declarator.id.name);
-    }
-  }
-  return { exported, aliases };
-}
+/** The files whose parameters keep their defaults, paths from the workspace root: the `m`
+ * surface rooted in `packages/aula-core/src/manim.ts` (the Manim CE API, written as Manim
+ * writes it), including `engine.ts` with the restored public defaults (`paragraph`,
+ * `alignOnBorder`). The rule does not check a listed file at all -- not even its private
+ * helpers (the accepted tradeoff of an explicit list, instead of deriving the surface). */
+const PUBLIC_DEFAULT_FILES: readonly string[] = [
+  "packages/aula-core/src/animations.ts",
+  "packages/aula-core/src/braces.ts",
+  "packages/aula-core/src/card.ts",
+  "packages/aula-core/src/colors-palette.ts",
+  "packages/aula-core/src/colors.ts",
+  "packages/aula-core/src/engine.ts",
+  "packages/aula-core/src/geometry.ts",
+  "packages/aula-core/src/graph.ts",
+  "packages/aula-core/src/graphing.ts",
+  "packages/aula-core/src/logo.ts",
+  "packages/aula-core/src/manim.ts",
+  "packages/aula-core/src/mobjects.ts",
+  "packages/aula-core/src/pointcloud.ts",
+  "packages/aula-core/src/rates.ts",
+  "packages/aula-core/src/tables.ts",
+  "packages/aula-core/src/text-layouts.ts",
+  "packages/aula-core/src/theme.ts",
+  "packages/aula-core/src/utils.ts",
+  "packages/aula-core/src/vector-field.ts",
+];
 
 /** True when `value` is a node-shaped object (a pattern's `value` is a node, a literal's is not). */
 function isNode(value: unknown): value is Node {
   return typeof value === "object" && value != null && "type" in value;
-}
-
-/** True when a class member holder (`MethodDefinition` or `PropertyDefinition`) is public:
- * no private/protected accessibility, and no `#private` key. */
-function isPublicMember(holder: Node): boolean {
-  if (holder.accessibility === "private" || holder.accessibility === "protected") return false;
-  const key = holder.key;
-  return key?.type !== "PrivateIdentifier" && !(key?.name?.startsWith("#") ?? false);
 }
 
 /** The alias name of a function node, as q's rule reads it: a declaration's own name, or the
@@ -1060,90 +709,8 @@ const plugin = {
         const file = context.filename.startsWith(`${context.cwd}/`)
           ? context.filename.slice(context.cwd.length + 1)
           : context.filename;
-        const entry = publicSurface(context.cwd).get(file.split(sep).join("/"));
+        if (PUBLIC_DEFAULT_FILES.includes(file.split(sep).join("/"))) return {};
         const isReactSourceFile = /\.(?:jsx|tsx)$/.test(file);
-        let exported: ReadonlySet<string> = new Set<string>();
-        let aliases: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, ReadonlySet<string>>();
-        // True when `name` is one a public surface takes from this file (any name of an
-        // `export *` file or a root entry file, or a named one); an unnamed export needs a
-        // star file.
-        const inSurface = (name: string | null | undefined): boolean =>
-          entry != null && (entry.star || (name != null && entry.names.has(name)));
-        // True when a local binding is exported under a name of the surface, itself or by alias.
-        const bindingInSurface = (name: string | null | undefined): boolean => {
-          if (name == null) return inSurface(null);
-          if (exported.has(name) && inSurface(name)) return true;
-          // An alias in the map is a name this file exports the binding under, so its being
-          // in the surface is enough (the local name, not the alias, is in `exported`).
-          for (const alias of aliases.get(name) ?? []) {
-            if (inSurface(alias)) return true;
-          }
-          return false;
-        };
-        const classInSurface = (classNode: Node): boolean => {
-          if (classNode.type === "ClassDeclaration") {
-            return bindingInSurface(classNode.id?.name);
-          }
-          const declarator = classNode.parent;
-          const name = declarator?.type === "VariableDeclarator" ? declarator.id?.name : undefined;
-          return bindingInSurface(name);
-        };
-        // The public exemptions (the Manim CE API and the published entry surfaces): an
-        // exported function of a surface, or the constructor or a public method of an exported
-        // class of a surface. Nothing else is exempt.
-        const isExempt = (node: Node): boolean => {
-          const holder = node.parent;
-          if (holder?.type === "MethodDefinition" || holder?.type === "PropertyDefinition") {
-            if (!isPublicMember(holder)) return false;
-            const classNode = holder.parent?.parent;
-            return (
-              classNode != null &&
-              (classNode.type === "ClassDeclaration" || classNode.type === "ClassExpression") &&
-              classInSurface(classNode)
-            );
-          }
-          if (node.type === "FunctionDeclaration") {
-            const name = node.id?.name;
-            return (
-              bindingInSurface(name) ||
-              ((holder?.type === "ExportNamedDeclaration" || holder?.type === "ExportDefaultDeclaration") &&
-                inSurface(name))
-            );
-          }
-          if (holder?.type === "VariableDeclarator" && holder.id?.type === "Identifier") {
-            return bindingInSurface(holder.id.name);
-          }
-          // A public static assigned to an exported binding of the surface (`ManimColor.fromRgb = ...`).
-          if (
-            (holder?.type === "AssignmentExpression" || holder?.type === "BinaryExpression") &&
-            holder.left?.type === "MemberExpression" &&
-            holder.left.object?.type === "Identifier" &&
-            holder.left.property?.type !== "PrivateIdentifier" &&
-            holder.left.property?.name?.startsWith("#") !== true
-          ) {
-            return bindingInSurface(holder.left.object.name);
-          }
-          // The callable of an exported const built with `Object.assign` (`export const RGBA = Object.assign((value, alpha = 1) => ..., ...)`).
-          if (
-            holder?.type === "CallExpression" &&
-            holder.callee?.type === "MemberExpression" &&
-            holder.callee.object?.type === "Identifier" &&
-            holder.callee.object.name === "Object" &&
-            holder.callee.property?.name === "assign" &&
-            (holder.arguments ?? [])[0] === node
-          ) {
-            const declarator = holder.parent;
-            const name = declarator?.type === "VariableDeclarator" ? declarator.id?.name : undefined;
-            return bindingInSurface(name);
-          }
-          // A function returned directly by an exempt function: its parameters are part of that
-          // function's declared return signature.
-          if (holder?.type === "ReturnStatement") {
-            const outer = holder.parent?.parent;
-            return outer != null && isExempt(outer);
-          }
-          return false;
-        };
         const checkPatternForReactPropDefaults = (pattern: Node): void => {
           if (pattern.type === "AssignmentPattern") {
             context.report({ node: pattern, message: NO_REACT_PROP_DEFAULT });
@@ -1171,7 +738,6 @@ const plugin = {
           }
         };
         const checkFunction = (node: Node): void => {
-          if (isExempt(node)) return;
           for (const param of node.params ?? []) {
             if (param.type !== "AssignmentPattern") continue;
             context.report({ node: param, message: NO_DEFAULT_PARAMETER });
@@ -1188,11 +754,6 @@ const plugin = {
           }
         };
         return {
-          Program: (node: Node) => {
-            const bindings = collectBindings(Array.isArray(node.body) ? node.body : []);
-            exported = bindings.exported;
-            aliases = bindings.aliases;
-          },
           ArrowFunctionExpression: checkFunction,
           FunctionDeclaration: checkFunction,
           FunctionExpression: checkFunction,
