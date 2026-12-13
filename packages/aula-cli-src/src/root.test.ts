@@ -131,7 +131,8 @@ test("the pt-BR root passes, and a language other than pt-BR is bad-aula-json na
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-lang-"));
   const base = temp.path;
   await mkdir(path.join(base, "vid"));
-  for (const language of [`"es"`, `"en-GB"`, `1`, `null`]) {
+  // A null language is the parser's optional field absent (English), not a value.
+  for (const language of [`"es"`, `"en-GB"`, `1`]) {
     await writeFile(
       path.join(base, "aula.json"),
       `{"entry": "./index.ts", "theme": "./theme.ts", "language": ${language}}`,
@@ -140,7 +141,7 @@ test("the pt-BR root passes, and a language other than pt-BR is bad-aula-json na
       expect.objectContaining({
         severity: "error",
         code: "bad-aula-json",
-        message: `aula.json: "language" must be "pt-BR" or left out for English; it is ${language}`,
+        message: `aula.json: language: expected "pt-BR"`,
       }),
     ]);
   }
@@ -158,7 +159,7 @@ test("a malformed aula.json stops the command with bad-aula-json", async () => {
     expect.objectContaining({
       severity: "error",
       code: "bad-aula-json",
-      message: `aula.json: unexpected field "extra"`,
+      message: `aula.json: extra: extra property. Allowed: "entry", "language", "theme"`,
     }),
   ]);
 });

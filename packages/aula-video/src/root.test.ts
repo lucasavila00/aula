@@ -196,6 +196,41 @@ test("the host resolver resolves a specifier by its exports, an import-only expo
   expect((await declaredRoot(capabilities, imported.path, imported.path))?.theme).toBe(
     path.join(imported.path, "node_modules/kit-import/theme.mjs"),
   );
+
+  // An `exports` target that is a list: the bundler's reading takes its target.
+  await using listed = await base(
+    new Map<string, string>([
+      ["aula.json", `{"entry": "./main.ts", "theme": "kit-list/theme"}`],
+      [
+        "node_modules/kit-list/package.json",
+        `{"name": "kit-list", "exports": {"./theme": {"import": ["./theme.mjs"]}}}`,
+      ],
+      ["node_modules/kit-list/theme.mjs", ""],
+    ]),
+  );
+  expect((await declaredRoot(capabilities, listed.path, listed.path))?.theme).toBe(
+    path.join(listed.path, "node_modules/kit-list/theme.mjs"),
+  );
+});
+
+test("a theme package that gives no target is bad-entry, naming the specifier", async () => {
+  await using temp = await base(
+    new Map<string, string>([
+      ["aula.json", `{"entry": "./main.ts", "theme": "kit-empty"}`],
+      ["node_modules/kit-empty/package.json", `{"name": "kit-empty", "exports": {"./other": "./other.ts"}}`],
+      ["node_modules/kit-empty/other.ts", ""],
+    ]),
+  );
+  const repo = temp.path;
+  const result = await attempt(declaredRoot(capabilities, repo, repo));
+  if (result._tag === "Right") throw new Error("declaredRoot did not throw");
+  if (!(result.left instanceof Problems)) throw result.left;
+  expect(result.left.diagnostics).toEqual([
+    expect.objectContaining({
+      code: "bad-entry",
+      message: `aula.json declares theme "kit-empty", but it cannot be resolved from .`,
+    }),
+  ]);
 });
 
 /** The `bad-aula-json` diagnostics of the `aula.json` of `text` in a temporary base. */
@@ -211,26 +246,40 @@ test("a malformed aula.json is bad-aula-json, before anything runs", async () =>
   expect(await badOf("not json")).toEqual([
     expect.objectContaining({ severity: "error", code: "bad-aula-json", message: "aula.json: invalid JSON" }),
   ]);
-  expect(await badOf(`["."]`)).toEqual([
-    expect.objectContaining({ message: `aula.json: expected {"entry": "<module>", "theme": "<module>"}` }),
+  expect(await badOf(`["."]`)).toEqual([expect.objectContaining({ message: `aula.json: expected object` })]);
+  expect(await badOf(`{}`)).toEqual([
+    expect.objectContaining({ message: `aula.json: entry: expected string; theme: expected string` }),
   ]);
-  expect(await badOf(`{}`)).toEqual([expect.objectContaining({ message: `aula.json: missing "entry"` })]);
   expect(await badOf(`{"entry": 3, "theme": "./theme.ts"}`)).toEqual([
-    expect.objectContaining({ message: `aula.json: "entry" must be a string` }),
+    expect.objectContaining({ message: `aula.json: entry: expected string` }),
   ]);
   expect(await badOf(`{"entry": "./main.ts"}`)).toEqual([
-    expect.objectContaining({ message: `aula.json: missing "theme"` }),
+    expect.objectContaining({ message: `aula.json: theme: expected string` }),
   ]);
   expect(await badOf(`{"entry": "./main.ts", "theme": 3}`)).toEqual([
-    expect.objectContaining({ message: `aula.json: "theme" must be a string` }),
+    expect.objectContaining({ message: `aula.json: theme: expected string` }),
   ]);
   expect(await badOf(`{"entry": "./main.ts", "theme": "./theme.ts", "extra": 1}`)).toEqual([
-    expect.objectContaining({ message: `aula.json: unexpected field "extra"` }),
+    expect.objectContaining({
+      message: `aula.json: extra: extra property. Allowed: "entry", "language", "theme"`,
+    }),
   ]);
-  // The field of #1427 is gone: `root` is an unexpected field now.
+  // The field of #1427 is gone: `root` is an extra property now.
   expect(await badOf(`{"root": "."}`)).toEqual([
-    expect.objectContaining({ message: `aula.json: unexpected field "root"` }),
+    expect.objectContaining({
+      message: `aula.json: root: extra property. Allowed: "entry", "language", "theme"`,
+    }),
   ]);
+  expect(await badOf(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "es"}`)).toEqual([
+    expect.objectContaining({ message: `aula.json: language: expected "pt-BR"` }),
+  ]);
+});
+
+test("a null language is the optional field absent: English, as a missing one", async () => {
+  await using temp = await base(
+    new Map([["aula.json", `{"entry": "./main.ts", "theme": "./theme.ts", "language": null}`]]),
+  );
+  expect((await declaredRoot(capabilities, temp.path, temp.path))?.language).toBeUndefined();
 });
 
 /** A fake `LoadModule`: the module of each URL suffix in `bySuffix` (a thrown error fails). */

@@ -20,7 +20,15 @@ import {
 } from "@beff/aula-core";
 import { type Host, importUserModule, initG2p, loadEngine, loadTex, propertyOf, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
-import { INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage, Parsers } from "@beff/aula-bundle";
+import {
+  beffErrorText,
+  exportTarget,
+  INDEX,
+  NOT_INDEX_HINT,
+  noIndexMessage,
+  notIndexMessage,
+  Parsers,
+} from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
 import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
 import { attempt } from "./pool.ts";
@@ -49,21 +57,6 @@ function packageOf(specifier: string): { name: string; subpath: string } {
   return { name: parts.slice(0, size).join("/"), subpath: rest === "" ? "." : `./${rest}` };
 }
 
-/** The file of `subpath` (`.` or `./x`) in a package.json's `exports`, with the bundler's
- * conditions (`browser`, `import`, `default`): the same module in `aula check` and in a bundle. */
-function exportTarget(exports: unknown, subpath: string): string | null {
-  if (typeof exports === "string") return subpath === "." ? exports : null;
-  if (typeof exports !== "object" || exports === null) return null;
-  const keys = Object.keys(exports);
-  if (keys.some((key) => key.startsWith("."))) {
-    return subpath in exports ? exportTarget(Reflect.get(exports, subpath), ".") : null;
-  }
-  for (const key of ["browser", "import", "default"]) {
-    if (key in exports) return exportTarget(Reflect.get(exports, key), ".");
-  }
-  return null;
-}
-
 /** The module of a `theme` specifier (#1444) that Node's `require.resolve` refused (an
  * `exports` with only an `import` condition, which an ES module load accepts): in the
  * `node_modules` folders from `folder` up to the filesystem root, as the bundler finds it
@@ -85,7 +78,21 @@ function exportsFallback(
       );
       if (parsed.success) {
         const { exports, module, main } = parsed.data;
-        const target = exportTarget(exports, subpath) ?? (subpath === "." ? (module ?? main ?? "index.js") : subpath);
+        let target: string | null = null;
+        if (exports !== undefined) {
+          const parsedExports = Parsers.PackageExports.safeParse(exports);
+          if (!parsedExports.success) {
+            throw new Error(`${manifestFile}: exports: ${beffErrorText(parsedExports.errors)}`);
+          }
+          target = exportTarget(parsedExports.data, subpath);
+        }
+        if (target === null) {
+          if (subpath === ".") {
+            if (module !== undefined) target = module;
+            else if (main !== undefined) target = main;
+          } else target = subpath;
+        }
+        if (target === null) throw new Error(`${manifestFile} gives no target for "${subpath}"`);
         return path.resolve(pkgFolder, target);
       }
     }

@@ -24,7 +24,7 @@ The CLI reads the arguments of each command from one table in the code (`package
 | An option of another command | `error[wrong-argument]: aula check takes no --voice` |
 | An option with no value | `error[wrong-argument]: missing <port> after --port` |
 | A folder that is not the root its `aula.json` declares | `error[not-root]: examples/first-video is not the root that examples/aula.json declares: run aula check examples --video first-video` |
-| A malformed `aula.json` | `error[bad-aula-json]: examples/aula.json: unexpected field "extra"` |
+| A malformed `aula.json` | `error[bad-aula-json]: examples/aula.json: extra: extra property. Allowed: "entry", "language", "theme"` |
 
 Each command reads the video's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings do not change the exit code, except in `check` with the warnings-are-errors mode (#1409, refer to [`check`](#check)): there each warning counts as an error and the exit code is 1. An error stops `preview`; a warning is advice.
 

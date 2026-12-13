@@ -27,6 +27,7 @@ import {
   type ScriptCue,
 } from "@beff/aula-core/text";
 import {
+  beffErrorText,
   type Bundle,
   type Bundler,
   bundleWorkspace,
@@ -40,6 +41,7 @@ import {
 } from "@beff/aula-bundle";
 import { error, Problems, wrongArgument } from "./diagnostics.ts";
 import { paragraphText } from "./markdown.ts";
+import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
 import { slideTextFontSize, slideTextScene } from "./slides.ts";
 import type { Pauses, PlayerTheme, Video } from "./video-types.ts";
@@ -179,39 +181,24 @@ export interface DeclaredModules {
 }
 
 /** The declared modules of a bundled module's exports (`__aulaJson`), or undefined when the
- * bundle has none (built without an `aula.json`). */
+ * bundle has none (built without an `aula.json`). A bundle may be prebuilt or served, so a
+ * record that is there but does not parse throws naming `__aulaJson` and each failure: a
+ * missing field is never read as another value or another language. */
 export function declaredModulesOf(exports: unknown): DeclaredModules | undefined {
   const value: unknown = propertyOf(exports, "__aulaJson");
-  if (typeof value !== "object" || value === null) return undefined;
-  const field = (name: string): string | undefined => {
-    const given: unknown = Reflect.get(value, name);
-    return typeof given === "string" ? given : undefined;
+  if (value === undefined) return undefined;
+  const parsed = Parsers.BundleAulaJson.safeParse(value);
+  if (!parsed.success) throw new Error(`__aulaJson: ${beffErrorText(parsed.errors)}`);
+  const { file, entry, theme, entryPath, themePath, language } = parsed.data;
+  return {
+    file,
+    entryWritten: entry,
+    themeWritten: theme,
+    entryPath,
+    themePath,
+    // The parser's optional field reads a null `language` as absent; only "pt-BR" stands.
+    ...(language === "pt-BR" ? { language } : {}),
   };
-  const file = field("file");
-  const entryWritten = field("entry");
-  const themeWritten = field("theme");
-  const entryPath = field("entryPath");
-  const themePath = field("themePath");
-  const language = field("language");
-  return file === undefined ||
-    entryWritten === undefined ||
-    themeWritten === undefined ||
-    entryPath === undefined ||
-    themePath === undefined
-    ? undefined
-    : {
-        file,
-        entryWritten,
-        themeWritten,
-        entryPath,
-        themePath,
-        ...(language === "pt-BR" ? { language } : {}),
-      };
-}
-
-/** True for a validated theme part (the narrowing/classification after `checkThemePart`). */
-function isThemePart(value: unknown): value is Engine.ThemePart {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
@@ -239,8 +226,9 @@ export async function themePartOf(
       }),
     ]);
   }
-  if (!isThemePart(exported)) throw new Error("themePartOf: validated export is not an object");
-  return exported;
+  // `checkThemePart` has validated the export as a theme part above.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated by checkThemePart
+  return exported as Engine.ThemePart;
 }
 
 /** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links
@@ -260,7 +248,19 @@ export async function loadBuiltVideos(
   const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, INDEX, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
-  const declared = declaredModulesOf(loaded.right.exports);
+  const declaredRun = await attempt(Promise.resolve().then(() => declaredModulesOf(loaded.right.exports)));
+  if (declaredRun._tag === "Left") {
+    return {
+      _tag: "Left",
+      left: [
+        error(`${loaded.right.url}: ${declaredRun.left.message}`, {
+          code: "bad-aula-json",
+          location: { file: INDEX, line: 1, col: 0 },
+        }),
+      ],
+    };
+  }
+  const declared = declaredRun.right;
   if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported)) {
     return {
       _tag: "Left",

@@ -17,6 +17,8 @@ import type { Capabilities } from "@beff/diy";
 
 import type { FsCapability } from "@beff/aula-narration/node";
 
+import { beffErrorText } from "@beff/aula-bundle";
+
 import { error, Problems } from "./diagnostics.ts";
 import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
@@ -96,31 +98,8 @@ async function declared(
   if (read._tag === "Left") throw badAULAJson(shown, "cannot be read");
   const json = await attempt(Promise.resolve().then(() => JSON.parse(read.right) as unknown));
   if (json._tag === "Left") throw badAULAJson(shown, "invalid JSON");
-  const value = json.right;
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw badAULAJson(shown, `expected {"entry": "<module>", "theme": "<module>"}`);
-  }
-  const extra = Object.keys(value).find((key) => key !== "entry" && key !== "theme" && key !== "language");
-  if (extra !== undefined) throw badAULAJson(shown, `unexpected field "${extra}"`);
-  const language: unknown = Reflect.get(value, "language");
-  if (language !== undefined && language !== "pt-BR") {
-    throw badAULAJson(shown, `"language" must be "pt-BR" or left out for English; it is ${JSON.stringify(language)}`);
-  }
-  const parsed = Parsers.AulaJson.safeParse(value);
-  if (!parsed.success) {
-    const entry: unknown = Reflect.get(value, "entry");
-    const theme: unknown = Reflect.get(value, "theme");
-    throw badAULAJson(
-      shown,
-      entry === undefined
-        ? `missing "entry"`
-        : typeof entry !== "string"
-          ? `"entry" must be a string`
-          : theme === undefined
-            ? `missing "theme"`
-            : `"theme" must be a string`,
-    );
-  }
+  const parsed = Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true });
+  if (!parsed.success) throw badAULAJson(shown, beffErrorText(parsed.errors));
   const themeWritten = parsed.data.theme;
   const themeSpecifier = isThemeSpecifier(themeWritten) ? themeWritten : undefined;
   let theme: string;
@@ -146,7 +125,8 @@ async function declared(
     theme,
     themeWritten,
     themeSpecifier,
-    language: parsed.data.language,
+    // The parser's optional field reads a null `language` as absent; only "pt-BR" stands.
+    language: parsed.data.language === "pt-BR" ? "pt-BR" : undefined,
   };
 }
 

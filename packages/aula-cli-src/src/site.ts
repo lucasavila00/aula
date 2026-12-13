@@ -42,7 +42,7 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { isAssetFile } from "@beff/aula-core/asset";
 import { loadEngine } from "@beff/aula-core/run";
-import type { WorkspaceBundle } from "@beff/aula-bundle";
+import { beffErrorText, type Hosts, Parsers, type WorkspaceBundle } from "@beff/aula-bundle";
 import {
   escapeHtml,
   listedVideo,
@@ -52,7 +52,6 @@ import {
   pageTitle,
   Problems,
   type SiteBundleJson,
-  type Video,
   type ViewName,
   viewOf,
   VIEWS,
@@ -156,19 +155,28 @@ export const pageHtml = (html: string, siteTitle: string, base: string | null): 
  * files. */
 const HOSTS = new RegExp(`(<script id="${HOSTS_ID}"[^>]*>)([^<]*)(</script>)`);
 
+/** The hosts of the page `html`, parsed (`Parsers.Hosts` of @beff/aula-bundle): the JSON of
+ * its element `HOSTS_ID`, written by an earlier build of the page. */
+function hostsOf(html: string): Hosts {
+  const found = HOSTS.exec(html);
+  if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
+  const parsed = Parsers.Hosts.safeParse(JSON.parse(found[2] ?? ""));
+  if (!parsed.success) return fault(`the hosts of the site page: ${beffErrorText(parsed.errors)}`);
+  return parsed.data;
+}
+
 /** `html` with each host of the page at `SITE_ASSETS`: the page loads the hosted files from the
  * site (`--copy-assets`, and `aula web`, which serves them from the CLI's asset cache). Each host
  * is relative, so it follows the page's `<base href>`. */
 function siteHosts(html: string): string {
-  const found = HOSTS.exec(html);
-  if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
-  const hosts: unknown = JSON.parse(found[2] ?? "");
-  if (typeof hosts !== "object" || hosts === null) return fault("the hosts of the site page are not an object");
-  const local = JSON.stringify(
-    Object.fromEntries(
-      Object.keys(hosts).map((family) => [family, family === "language" ? Reflect.get(hosts, family) : SITE_ASSETS]),
-    ),
-  );
+  const hosts = hostsOf(html);
+  const local = JSON.stringify({
+    voice: SITE_ASSETS,
+    ...(hosts.voicePt === undefined ? {} : { voicePt: SITE_ASSETS }),
+    music: SITE_ASSETS,
+    phonon: SITE_ASSETS,
+    ...(hosts.language === undefined ? {} : { language: hosts.language }),
+  });
   return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${local}${close}`);
 }
 
@@ -176,10 +184,7 @@ function siteHosts(html: string): string {
  * so the page loads the pt-BR weights. */
 function ptPage(html: string): string {
   const lang = html.replace('<html lang="en"', '<html lang="pt-BR"');
-  const found = HOSTS.exec(lang);
-  if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
-  const hosts: unknown = JSON.parse(found[2] ?? "");
-  if (typeof hosts !== "object" || hosts === null) return fault("the hosts of the site page are not an object");
+  const hosts = hostsOf(lang);
   const withLanguage = JSON.stringify({ ...hosts, language: "pt-BR" });
   return lang.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${withLanguage}${close}`);
 }
@@ -372,16 +377,16 @@ async function olderBundle(capabilities: Capabilities<FsCapability>, out: string
 }
 
 /** The names of the videos of the site that an older run wrote in `out` (its site bundle): their
- * pages go before the new run writes its own. An older version wrote the bundle with no `Right`. */
+ * pages go before the new run writes its own. An older version wrote the bundle with no `Right`.
+ * A bundle that is there but gives no videos is an error naming it, never an empty list. */
 async function olderVideos(capabilities: Capabilities<FsCapability>, out: string): Promise<string[]> {
   const bundle = await olderBundle(capabilities, out);
   if (bundle === null) return [];
-  const parsed: { videos?: Video[]; right?: { videos?: Video[] } } = JSON.parse(
-    await capabilities.fs.readFile(path.join(out, bundle), "utf8"),
-  );
-  return (parsed.right?.videos ?? parsed.videos ?? [])
-    .map((video) => video.id)
-    .filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
+  const file = path.join(out, bundle);
+  const parsed = Parsers.OlderSiteBundle.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));
+  if (!parsed.success) return fault(`${file}: ${beffErrorText(parsed.errors)}`);
+  const videos = "right" in parsed.data ? parsed.data.right.videos : parsed.data.videos;
+  return videos.map((video) => video.id).filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
 }
 
 /** Removes the folder `folder` when it is empty: a folder with other files stays. */

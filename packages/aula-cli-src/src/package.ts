@@ -2,8 +2,10 @@
 // dist/ in the npm package (the bundle is in dist/src/, and dist/ has copies of the files).
 
 import type { Capabilities } from "@beff/diy";
+import { beffErrorText } from "@beff/aula-bundle";
 
 import type { FsCapability } from "./capabilities.ts";
+import { Parsers } from "./parsers.ts";
 
 /** The package folder in a checkout; `dist/` in the npm package. */
 export const PACKAGE = new URL("../", import.meta.url);
@@ -13,28 +15,33 @@ export const PACKAGE = new URL("../", import.meta.url);
  * paths from the package folder. A checkout has no list: each file is in its place. */
 export const SHARED = "web/shared.json";
 
-/** The list of `SHARED` under `root`: empty when there is no list. */
+/** The list of `SHARED` under `root`: empty when there is no list. A list that is there but
+ * does not parse throws naming it. */
 export async function sharedFiles(
   capabilities: Capabilities<FsCapability>,
   root: URL = PACKAGE,
 ): Promise<Readonly<Record<string, string>>> {
   const list = new URL(SHARED, root);
   if (!capabilities.fs.existsSync(list)) return {};
-  const shared: Record<string, string> = JSON.parse(await capabilities.fs.readFile(list, "utf8"));
-  return shared;
+  const parsed = Parsers.SharedFiles.safeParse(JSON.parse(await capabilities.fs.readFile(list, "utf8")));
+  if (!parsed.success) throw new Error(`${SHARED}: ${beffErrorText(parsed.errors)}`);
+  return parsed.data;
 }
 
 /** The URL to read the package file `file` (a path from `root`) from: the file, or the file with
  * the same bytes when the package ships it one time. */
 export function packageFile(shared: Readonly<Record<string, string>>, file: string, root: URL = PACKAGE): URL {
-  return new URL(shared[file] ?? file, root);
+  const kept = shared[file];
+  return new URL(kept === undefined ? file : kept, root);
 }
 
 /** The version of `@beff/aula-cli`: in the npm package, its package.json is next to `dist/`; in a
- * checkout, it is the package.json of packages/aula-cli (this package is aula-cli-src). */
+ * checkout, it is the package.json of packages/aula-cli (this package is aula-cli-src). A
+ * package.json that gives no string version throws naming it. */
 export async function cliVersion(capabilities: Capabilities<FsCapability>, root: URL = PACKAGE): Promise<string> {
   const published = new URL("../package.json", root);
   const file = capabilities.fs.existsSync(published) ? published : new URL("../aula-cli/package.json", root);
-  const manifest: { version: string } = JSON.parse(await capabilities.fs.readFile(file, "utf8"));
-  return manifest.version;
+  const parsed = Parsers.CliPackageJson.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));
+  if (!parsed.success) throw new Error(`${file.pathname}: ${beffErrorText(parsed.errors)}`);
+  return parsed.data.version;
 }

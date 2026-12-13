@@ -24,11 +24,11 @@ import {
 } from "@beff/aula-core/asset";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
-import { type PackageJson, Parsers } from "./parsers.ts";
+import { beffErrorText, type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
 import { BROWSER_TARGETS } from "./browsers.ts";
 
-export type { PackageJson } from "./parsers.ts";
-export { Parsers } from "./parsers.ts";
+export type { Hosts, OlderSiteBundle, OlderVideo, PackageExports, PackageJson } from "./parsers.ts";
+export { beffErrorText, Parsers } from "./parsers.ts";
 
 /** The files of a folder, by paths from it (`/`-separated, no leading `/`). */
 export interface Tree {
@@ -248,16 +248,27 @@ export async function bundle(
   return { _tag: "Right", right: { code, map, inputs } };
 }
 
-/** The file of `subpath` (`.` or `./x`) in a package.json's `exports`. */
-function exportTarget(exports: unknown, subpath: string): string | null {
+/** The file of `subpath` (`.` or `./x`) in a package.json's `exports` (parsed by
+ * `Parsers.PackageExports`): a string for the subpath, the first target of a fallback
+ * list, or the `browser`/`import`/`default` condition of the subpath. */
+export function exportTarget(exports: PackageExports, subpath: string): string | null {
   if (typeof exports === "string") return subpath === "." ? exports : null;
-  if (typeof exports !== "object" || exports === null) return null;
+  if (exports === null) return null;
+  if (Array.isArray(exports)) {
+    for (const one of exports) {
+      const target = exportTarget(one, ".");
+      if (target !== null) return target;
+    }
+    return null;
+  }
   const keys = Object.keys(exports);
   if (keys.some((key) => key.startsWith("."))) {
-    return subpath in exports ? exportTarget(Reflect.get(exports, subpath), ".") : null;
+    const value = exports[subpath];
+    return value === undefined ? null : exportTarget(value, ".");
   }
   for (const key of ["browser", "import", "default"]) {
-    if (key in exports) return exportTarget(Reflect.get(exports, key), ".");
+    const value = exports[key];
+    if (value !== undefined) return exportTarget(value, ".");
   }
   return null;
 }
@@ -270,12 +281,26 @@ function packageOf(specifier: string): { name: string; subpath: string } {
   return { name: parts.slice(0, size).join("/"), subpath: rest === "" ? "." : `./${rest}` };
 }
 
-/** The module file of a package folder's `subpath`, or null without a package.json there. */
+/** The module file of a package folder's `subpath`, or null without a package.json there.
+ * An `exports` that does not parse, and a package that gives no target of the subpath,
+ * throw naming its package.json. */
 async function packageModule(tree: Tree, folder: string, subpath: string): Promise<string | null> {
-  const found = manifest(`${folder}/package.json`, await tree.read(`${folder}/package.json`));
+  const file = `${folder}/package.json`;
+  const found = manifest(file, await tree.read(file));
   if (!found) return null;
-  const target =
-    exportTarget(found.exports, subpath) ?? (subpath === "." ? (found.module ?? found.main ?? "index.js") : subpath);
+  let target: string | null = null;
+  if (found.exports !== undefined) {
+    const parsed = Parsers.PackageExports.safeParse(found.exports);
+    if (!parsed.success) throw new Error(`${file}: exports: ${beffErrorText(parsed.errors)}`);
+    target = exportTarget(parsed.data, subpath);
+  }
+  if (target === null) {
+    if (subpath === ".") {
+      if (found.module !== undefined) target = found.module;
+      else if (found.main !== undefined) target = found.main;
+    } else target = subpath;
+  }
+  if (target === null) throw new Error(`${file} gives no target for "${subpath}"`);
   return join(folder, target);
 }
 
