@@ -27,8 +27,15 @@
       "entry": ["scripts/*.ts"]
     },
     "packages/aula-method": {
-      // `aula check` loads the fixture by its folder path; no module imports it.
-      "entry": ["test/fixture/index.ts"]
+      // `aula check` loads the fixtures by their folder paths; no module imports them. The
+      // check-video playlist and strict-playlist series import intro and outro; intro also runs
+      // alone, as a folder of one video.
+      "entry": [
+        "test/fixture/index.ts",
+        "test/check-video/playlist/index.ts",
+        "test/check-video/strict-playlist/index.ts",
+        "test/check-video/intro/index.ts"
+      ]
     },
     "packages/aula": {
       // Public shim entries (the JS bundle and the type rollup both read them), and the build scripts.

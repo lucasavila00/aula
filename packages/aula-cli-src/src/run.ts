@@ -90,17 +90,20 @@ export function voiceOption(values: ReadonlyMap<string, number | string>): Voice
 }
 
 /** The options of `check`: the required folder whose projects it checks (absolute), the
- * chapter ids (only when the folder gives one project), `--json` and `--include-drafts`.
+ * chapter ids (only when the folder gives one project, or with `--video`), `--json`,
+ * `--include-drafts` and `--video <id>` (the one video of a series that it checks).
  * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */
 export function checkOptions(
   cwd: string,
   args: Args,
-): { root: string; only: string[]; json: boolean; includeDrafts: boolean } {
+): { root: string; only: string[]; json: boolean; includeDrafts: boolean; video: string | undefined } {
+  const video = args.values.get("--video");
   return {
     root: path.resolve(cwd, argumentAt(args, 0)),
     only: args.positional.slice(1),
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
+    video: video === undefined ? undefined : String(video),
   };
 }
 
