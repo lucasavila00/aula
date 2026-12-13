@@ -5,61 +5,85 @@
 // project that imports @beff/aula has the declarations with no setting.
 
 declare module "*.mp4" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.webm" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.wav" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.mp3" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.png" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.jpg" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.jpeg" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.webp" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.gif" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.svg" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.ttf" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }
 
 declare module "*.otf" {
-  const file: import("@beff/aula").Asset;
+  import type { Asset } from "@beff/aula";
+
+  const file: Asset;
   export default file;
 }

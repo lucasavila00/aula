@@ -12,12 +12,17 @@
 // `.catch(() => null)`, and the same handler as the second argument of `.then`. Handle the error,
 // or let it go up to the top-level handler. oxlint's `no-empty` rejects an empty `catch {}`.
 //
+// `aula/no-inline-import-type`: an inline import type member expression (`import("./y").T`)
+// hides the dependency of the file on `./y` at its use site. Name the type with a top-level
+// `import type` and use the name. A bare `import("./y")`, with no qualifier, is not this pattern.
+//
 // `aula/no-useless-function-forwarder`: a named function whose only statement returns a call that
 // forwards every parameter, in order, to another function (identifier or member root that is not
 // itself a parameter), an `await` of such a call, a single-props JSX spread (`(props) => <C
 // {...props} />`), or a top-level `const f = g.bind(...)`. Use the called function directly
 // instead. A wrapper that reshapes its parameters (defaults, destructuring, rest, reordering,
 // explicit type arguments) or declares a type predicate is not this pattern.
+//
 //
 // `aula/no-useless-type-alias`: a type alias with no type parameters whose type is one plain
 // type name (`type X = Y`), and an empty interface that extends one plain type name
@@ -28,6 +33,7 @@
 // Manim name for what the class `MobjectClass` makes), and the index file of a package
 // (`packages/<pkg>/src/**/index.ts`, outside fixtures), whose names are gathered as the
 // package's public surface.
+//
 //
 // `aula/no-strict-nullish-comparison` (#1466, ported from q's `no-strict-nullish-comparison`):
 // `null` and `undefined` are the same absent value, so a strict comparison to either one
@@ -96,6 +102,7 @@ interface Node {
   children?: readonly Node[] | null | undefined;
   openingElement?: Node | null | undefined;
   attributes?: readonly Node[] | null | undefined;
+  qualifier?: Node | null | undefined;
   declaration?: Node | null | undefined;
   expression?: Node | null | undefined;
   extends?: readonly Node[] | null | undefined;
@@ -135,6 +142,9 @@ function allowed(context: Context): readonly string[] {
 
 const SWALLOW =
   "do not swallow an error: handle it, or let it go up to the top-level handler (docs/agents/development.md#errors)";
+
+const INLINE_IMPORT_TYPE =
+  "use a module-level import type instead of an inline import type member expression: import the type at the top and name it there";
 
 /** True when `node` carries nothing: no node, `undefined`, `void x` or a literal (`null` too). */
 function nothing(node: Node | null | undefined): boolean {
@@ -610,6 +620,14 @@ const plugin = {
           const args = node.arguments ?? [];
           const handler = property?.name === "catch" ? args[0] : property?.name === "then" ? args[1] : undefined;
           if (property != null && swallows(handler)) context.report({ node: property, message: SWALLOW });
+        },
+      }),
+    },
+    "no-inline-import-type": {
+      create: (context: Context) => ({
+        TSImportType: (node: Node) => {
+          if (node.qualifier == null) return;
+          context.report({ node, message: INLINE_IMPORT_TYPE });
         },
       }),
     },
