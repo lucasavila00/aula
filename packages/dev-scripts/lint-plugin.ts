@@ -189,7 +189,7 @@ function hasType(types: readonly Node[], kind: string): boolean {
   return types.some((member) => typeNodeOf(member)?.type === kind);
 }
 
-export default {
+const plugin = {
   meta: { name: "aula" },
   rules: {
     "no-catch": {
@@ -362,3 +362,4 @@ export default {
     },
   },
 };
+export default plugin;
