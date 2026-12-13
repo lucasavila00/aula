@@ -4,7 +4,7 @@
 // downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
 
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_LANGUAGE, type NarrationLanguage, type Voice } from "@beff/aula-core";
+import { DEFAULT_LANGUAGE, type NarrationLanguage, speaks, type Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { initG2p } from "@beff/aula-core/run";
 
@@ -22,7 +22,14 @@ import { britishPhonemizer, portuguesePhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Phonemize, Speech } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
-import { type PhononModel, type PhononRuntime, phononModel, phononNarrator } from "./phonon.ts";
+import {
+  type PhononLanguage,
+  phononLanguage,
+  type PhononModel,
+  type PhononRuntime,
+  phononModel,
+  phononNarrator,
+} from "./phonon.ts";
 
 export type { PhononRuntime } from "./phonon.ts";
 import { type PinnedFile, VOICES } from "./voices.ts";
@@ -136,16 +143,17 @@ export function oneNarrator(given: Narrator): Narrators {
 }
 
 /** The narrators of one worker, with the files that `parts` gives: one for each voice, made on its
- * first use. The Phonon voices share one runtime and one model (`phononModel`): the runtime loads
- * one time in a worker, and the weights are in its memory one time. */
+ * first use. The Phonon voices share one runtime, and the voices of one model share that model
+ * (`phononModel`): the runtime loads one time in a worker, and the weights of each model are in
+ * its memory one time. */
 export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
   let runtime: Promise<PhononRuntime> | undefined;
   const models = new Map<string, PhononModel>();
-  const modelOf = (files: readonly PinnedFile[]): PhononModel => {
+  const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
     const key = files.map((file) => file.path).join(" ");
     const found =
       models.get(key) ??
-      phononModel(files, { runtime: () => (runtime ??= parts.phonon()), file: (file) => parts.file(file) });
+      phononModel(files, language, { runtime: () => (runtime ??= parts.phonon()), file: (file) => parts.file(file) });
     models.set(key, found);
     return found;
   };
@@ -153,10 +161,9 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
   const of = (voice: Voice, language: NarrationLanguage = DEFAULT_LANGUAGE): Narrator => {
     const entry = VOICES[voice];
     const voiceFile = entry.files[3];
-    // A Phonon voice speaks English only in this release set (#1429; #1420 gives pt-BR its
-    // Phonon voices): a pt-BR video speaks `aula/aula`.
-    if (language === "pt-BR" && entry.provider === "phonon") {
-      throw new Error(`the voice ${voice} cannot speak pt-BR: give a voice of pt-BR (aula/aula)`);
+    // A Phonon voice speaks the language of its model only (#1438).
+    if (!speaks(voice, language)) {
+      throw new Error(`the voice ${voice} cannot speak ${language}: give a voice of ${language}`);
     }
     const key = `${voice}\0${language}`;
     const kept =
@@ -167,7 +174,9 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
             language === "pt-BR" ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys())) : phonemize,
             language,
           )
-        : phononNarrator(voice, voiceFile, modelOf(entry.files.slice(0, 3)), () => of("aula/aula", language)));
+        : phononNarrator(voice, voiceFile, modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)), () =>
+            of("aula/aula", language),
+          ));
     made.set(key, kept);
     return kept;
   };

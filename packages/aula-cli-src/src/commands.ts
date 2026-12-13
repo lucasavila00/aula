@@ -24,7 +24,10 @@ import {
   renderChapter,
   seriesVideos,
   type AulaVideo,
+  nonCommercial,
   type Voice,
+  VOICE_NOTICE,
+  withVoiceNotice,
 } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
@@ -570,10 +573,13 @@ export async function exportVideo(
   notice?: string,
   format: VideoFormat = VIDEO,
 ): Promise<boolean> {
-  const project =
+  const noticed =
     notice === undefined ? declared : { ...declared, theme: m.mergeTheme(declared.theme, { picture: { notice } }) };
+  const voice = runVoice(noticed, given);
+  // A non-commercial voice (#1438) adds its notice to the export, whatever `--notice` gives.
+  const project = { ...noticed, theme: withVoiceNotice(noticed.theme, voice) };
+  if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
-  const voice = runVoice(project, given);
   const language = iso639Code(project.language);
   const checked = await exportCheck(project, host(capabilities, root), capabilities.clock.pause);
   await printChecked(capabilities, root, project, checked);

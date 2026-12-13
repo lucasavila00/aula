@@ -13,14 +13,17 @@ export { NARRATORS, type Narrator };
 export type Provider = "aula" | "phonon";
 
 /** The facts of a voice (a row of `NARRATORS`): its provider, the language of its
- * speech (the group of the player's dialog of the voices), and its name, its gender and a
- * description of one line, for the player's menu (#987). */
+ * speech (the group of the player's dialog of the voices), its name, its gender and a
+ * description of one line, for the player's menu (#987), and the license of its model: a
+ * `CC-BY-NC-4.0` voice (Phonon 40M, #1438) is non-commercial, and a video that it speaks shows
+ * `VOICE_NOTICE`. */
 export interface NarratorInfo {
   provider: Provider;
-  language: "en-gb" | "en-us";
+  language: "en-gb" | "en-us" | "pt-br";
   name: string;
   gender: "female" | "male";
   description: string;
+  license: "Apache-2.0" | "CC-BY-NC-4.0";
 }
 
 /** A voice: an id of `NARRATORS`. */
@@ -46,3 +49,18 @@ export type NarrationLanguage = "en-GB" | "pt-BR";
 
 /** The language of a root whose `aula.json` gives none. */
 export const DEFAULT_LANGUAGE: NarrationLanguage = "en-GB";
+
+/** True when `voice` speaks `language` (#1429, #1438): `aula/aula` is a voice of every language
+ * (the language gives its model); each Phonon voice speaks the language of its catalogue locale. */
+export function speaks(voice: Voice, language: NarrationLanguage): boolean {
+  const info: NarratorInfo = NARRATORS[voice];
+  if (info.provider === "aula") return true;
+  return language === "pt-BR" ? info.language === "pt-br" : info.language !== "pt-br";
+}
+
+/** True when `voice` is non-commercial: the license of its model forbids commercial use. */
+export const nonCommercial = (voice: Voice): boolean => (NARRATORS[voice] as NarratorInfo).license === "CC-BY-NC-4.0";
+
+/** The notice of a video that a non-commercial voice speaks (#1438). aula adds it to the notice
+ * of the video (`theme.picture.notice`); no theme field removes it. */
+export const VOICE_NOTICE = "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.";

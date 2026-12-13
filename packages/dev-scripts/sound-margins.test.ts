@@ -32,7 +32,7 @@ import { phonemize } from "../aula-narration/src/narrator.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
 import { type FsCapability, narratorParts, narrators } from "../aula-narration/src/node.ts";
 import { soundSpan } from "../aula-narration/src/pace.ts";
-import { phononModel } from "../aula-narration/src/phonon.ts";
+import { phononLanguage, phononModel } from "../aula-narration/src/phonon.ts";
 import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
@@ -103,7 +103,7 @@ async function rawSound(
   const entry = VOICES[voice];
   const [weights, tokenizer, config, file] = entry.files;
   if (!weights || !tokenizer || !config || !file) throw new Error(`the voice ${voice} has no files`);
-  const model = phononModel([weights, tokenizer, config], {
+  const model = phononModel([weights, tokenizer, config], phononLanguage(entry.language), {
     runtime: () => parts.phonon(),
     file: (pinned) => parts.file(pinned),
   });

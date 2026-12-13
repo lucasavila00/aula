@@ -24,6 +24,17 @@ Use the aula-video skill.
 
 When the video is ready, the agent gives you the address of `aula web`. Watch it there, and ask for changes in plain words. [Ask for a video](./docs/humans/ask-for-a-video.md) has the other ways to ask.
 
+## Languages and licenses
+
+**English is free for any use, commercial too.** aula is MIT, and every English voice (`aula/aula` and the 25 Phonon 31M voices) is Apache-2.0. A video in English has no limit.
+
+**Brazilian Portuguese:** `aula/aula` is Apache-2.0, with no limit. The 12 Phonon 40M voices are CC BY-NC 4.0: a video narrated with one of them may not be used commercially, and aula shows this notice on every frame of it: "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use."
+
+| Language             | `aula/aula`                  | Phonon voices                               |
+| -------------------- | ---------------------------- | ------------------------------------------- |
+| English              | Apache-2.0, free for any use | Phonon 31M, Apache-2.0, free for any use    |
+| Brazilian Portuguese | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial    |
+
 ## Watch
 
 [![The aula player on "Inside the Rust Engine": the smooth ease curve, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/inside-the-rust-engine/)

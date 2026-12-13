@@ -33,7 +33,7 @@ export interface VoiceEntry {
   /** The provider of the voice: the narrator code that runs it, the first part of its id. */
   provider: Provider;
   /** The language of its speech, as a BCP 47 tag: the subtitle track of `aula export`. */
-  language: "en-GB" | "en-US";
+  language: "en-GB" | "en-US" | "pt-BR";
   /** The samples a second of its speech: 24,000 for each voice (the rate of the mixer). */
   sampleRate: number;
   files: readonly PinnedFile[];
@@ -65,8 +65,8 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
 
 /** The pinned files of `voice` speaking `language` (#1429): `aula/aula` is a voice of every
  * language with the same id, and the language of the video gives its files — the English
- * aula-voice weights for `"en-GB"`, the pt-BR ones for `"pt-BR"`. Each other voice speaks
- * English only, so its files do not depend on the language. */
+ * aula-voice weights for `"en-GB"`, the pt-BR ones for `"pt-BR"`. Each Phonon voice speaks one
+ * language (`speaks`), so its files do not depend on the language. */
 export function voiceFiles(voice: Voice, language: NarrationLanguage = DEFAULT_LANGUAGE): readonly PinnedFile[] {
   if (voice === "aula/aula" && language === "pt-BR") {
     return [
@@ -90,5 +90,7 @@ export function voiceKey(voice: Voice, language: NarrationLanguage = DEFAULT_LAN
  * a cue in its own call (the `sentences` of the script cue), and aula never cuts inside a
  * sentence: a longer one is the error `sentence-too-long` of `aula check`. Phonon's runtime cuts a
  * sentence only above 200 tokens, and its longest words are 9 tokens: 200 / 9, rounded down. The
- * engine has the same constant. */
+ * engine has the same constant. Phonon 40M pt (#1438) has the same cut, and its tokenizer gives a
+ * pt-BR word no more tokens than the English one gives an English word (8 at the 99th percentile
+ * of the training words in both, 10 against 12 at the 99.9th), so the constant holds for it. */
 export const CHUNK_WORDS = 22;

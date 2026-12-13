@@ -19,7 +19,14 @@ import {
 } from "./engine.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { SayPart } from "./generated/interfaces/aula-engine-engine.js";
-import { checkThemePart, theme as defaultTheme, mergeTheme, type Theme, type ThemePart } from "./theme.ts";
+import {
+  checkThemePart,
+  theme as defaultTheme,
+  mergeTheme,
+  type Theme,
+  type ThemePart,
+  withVoiceNotice,
+} from "./theme.ts";
 import { DEFAULT_LANGUAGE, type NarrationLanguage } from "./voices.ts";
 
 // A frame of this module is never the line of a use: an error of a font file is at the line of
@@ -176,7 +183,7 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     ...fields,
     language: DEFAULT_LANGUAGE,
     _tag: "AulaVideo",
-    theme: mergeTheme(defaultTheme, ownTheme),
+    theme: withVoiceNotice(mergeTheme(defaultTheme, ownTheme)),
     ownTheme,
     warningsAreErrors: fields.warningsAreErrors,
     title: title.text,
@@ -356,7 +363,7 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
           ...entry,
           warningsAreErrors,
           language: root.language,
-          theme: mergeTheme(defaultTheme, ...here, entry.ownTheme),
+          theme: withVoiceNotice(mergeTheme(defaultTheme, ...here, entry.ownTheme)),
         },
         sections: headings,
       });
@@ -372,7 +379,7 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
  * part. A loader applies it once, when it loads the entry module of a declared root; a video
  * or series loaded without one keeps the composition without a root theme. */
 export function withRootTheme<T extends AulaVideo | AulaSeries>(entry: T, theme: ThemePart): T {
-  if (isAulaVideo(entry)) return { ...entry, theme: mergeTheme(defaultTheme, theme, entry.ownTheme) };
+  if (isAulaVideo(entry)) return { ...entry, theme: withVoiceNotice(mergeTheme(defaultTheme, theme, entry.ownTheme)) };
   return { ...entry, theme: mergeTheme(theme, entry.theme ?? {}) };
 }
 
