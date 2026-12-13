@@ -10,6 +10,7 @@ import { expect, test } from "vitest";
 
 import { MENU_OPTIONS, MENU_ROWS } from "./settings.ts";
 import { splashMarkup, splashScript } from "./splash/markup.ts";
+import { ISOLATION_ERROR } from "./isolation/register.ts";
 import { TURN_TEXT } from "./ui/state.ts";
 
 test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS", () => {
@@ -32,6 +33,10 @@ test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS
   expect(english.menu.groups.show).toBe(MENU_OPTIONS.captions[0].label);
   expect(english.menu.groups.size).toBe(MENU_OPTIONS.captions[1].label);
   expect(TURN_TEXT).toBe(english.toast.turnDevice);
+  // The early isolation script (narrator/early.ts) throws this constant, inlined into the page
+  // before the app loads; the catalog carries the same English, and aula site/aula web rewrite
+  // it with the splash (pageInLanguage), so the two never drift apart.
+  expect(ISOLATION_ERROR).toBe(english.app.isolationError);
 });
 
 test("an unregistered language falls back to English; pt-BR gets Portuguese", () => {

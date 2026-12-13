@@ -907,7 +907,7 @@ test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portu
     '<li data-stage="voice" data-mode="waiting"><span class="splash-label">Voice</span><span class="splash-detail">Waiting</span></li>',
     "</ul>",
     '<noscript><p class="splash-status">aula needs JavaScript to run.</p></noscript></div>',
-    '<script>var t="The app did not load. Reload the page.";</script>',
+    '<script>var t="The app did not load. Reload the page.";var e="This page is not cross-origin isolated, so the voices cannot run.";</script>',
     "</body></html>",
   ].join("");
   const page = pageInLanguage(html, "pt-BR");
@@ -929,6 +929,8 @@ test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portu
   expect(page).toContain("O aplicativo não carregou. Recarregue a página.");
   expect(page).not.toContain("Loading aula…");
   expect(page).not.toContain("The app did not load.");
+  expect(page).toContain("Esta página não está isolada entre origens, então as vozes não podem funcionar.");
+  expect(page).not.toContain("cross-origin isolated, so the voices");
   // The served title of another view, in the language of its root (#1459).
   const titled = videoHtml(
     html,

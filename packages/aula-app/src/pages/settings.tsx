@@ -486,16 +486,34 @@ function SettingsMenu({
  * in the language of the page (#1459): the headings, in English and in Portuguese. */
 const GROUPS = (strings: UiStrings) =>
   [
-    { language: "en-gb", heading: strings.menu.british },
-    { language: "en-us", heading: strings.menu.american },
+    {
+      language: "en-gb",
+      heading: strings.menu.british,
+      include: (voice: Voice) => NARRATORS[voice].language === "en-gb",
+    },
+    {
+      language: "en-us",
+      heading: strings.menu.american,
+      include: (voice: Voice) => NARRATORS[voice].language === "en-us",
+    },
   ] as const;
 
 /** The groups of the voices of a narration language other than English (#1459): the dialog lists
  * the voices that speak the language of the video, by data, not by a branch on its tag. */
 const GROUPS_BY_LANGUAGE: Readonly<
-  Record<string, (strings: UiStrings) => readonly { language: string; heading: string }[]>
+  Record<
+    string,
+    (strings: UiStrings) => readonly { language: string; heading: string; include: (voice: Voice) => boolean }[]
+  >
 > = {
-  "pt-BR": (strings) => [{ language: "pt-BR", heading: strings.menu.brazilian }],
+  "pt-BR": (strings) => [
+    {
+      language: "pt-BR",
+      heading: strings.menu.brazilian,
+      // The pt-BR group also holds aula-voice, which speaks every language (#1429).
+      include: (voice: Voice) => voice === "aula/aula" || NARRATORS[voice].language === "pt-br",
+    },
+  ],
 };
 
 /** One row of the dialog of the voices: "" is "Use recommended". */
@@ -589,11 +607,7 @@ function VoicesDialog({
   // language, and the Phonon 40M pt voices.
   const groups = GROUPS_BY_LANGUAGE[state.language]?.(strings) ?? GROUPS(strings);
   for (const [index, group] of groups.entries()) {
-    const shown = allVoices.filter((voice) =>
-      group.language === "pt-BR"
-        ? voice === "aula/aula" || NARRATORS[voice].language === "pt-br"
-        : NARRATORS[voice].language === group.language,
-    );
+    const shown = allVoices.filter(group.include);
     if (shown.length === 0) continue;
     // Female voices first, as the demo of Phonon lists them.
     const sorted = [

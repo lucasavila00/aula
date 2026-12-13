@@ -197,7 +197,9 @@ export function pageInLanguage(html: string, language: string): string {
   );
   const english = uiStrings("en").splash;
   const localized = uiStrings(language).splash;
+  const localizedApp = uiStrings(language).app;
   const pairs: readonly (readonly [string, string])[] = [
+    [uiStrings("en").app.isolationError, localizedApp.isolationError],
     [english.appDidNotLoad, localized.appDidNotLoad],
     [english.needsJavaScript, localized.needsJavaScript],
     [english.loadingAula, localized.loadingAula],

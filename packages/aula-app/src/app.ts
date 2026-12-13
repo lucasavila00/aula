@@ -217,7 +217,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     },
     wake: services.wake,
   });
-  const player = createPlayer(all, page);
+  const player = createPlayer(all, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
    * build's sound is at it. */
   const useSpeed = (speed: number): void => {
