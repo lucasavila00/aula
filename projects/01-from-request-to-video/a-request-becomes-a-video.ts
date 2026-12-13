@@ -61,11 +61,11 @@ export default AulaChapter({
         sources: [METHOD, SKILL],
       }),
       say`This video follows the work between the request and the screen.`,
-      show`the grey arrow shrinks back into the agent, and the agent moves left, so the gap between it and the browser widens``30%`(
+      show`the grey arrow shrinks back into the agent, and the agent moves left, so the gap between it and the browser widens``70%`(
         (s) => {
-          s.play(m.Transform(toScreen, arrow([-1.5, Y], [-1.3, Y], colors.GREY)));
-          s.play(m.FadeOut(toScreen, { runTime: 0.1 }));
-          s.play(helper.group.animate.shift([helperX + 2, 0]));
+          s.play(m.Transform(toScreen, arrow([-1.5, Y], [-1.3, Y], colors.GREY), { runTime: 2.5, rateFunc: m.linear }));
+          s.play(m.FadeOut(toScreen, { runTime: 0.05 }));
+          s.play(helper.group.animate.shift([helperX + 2, 0]), { runTime: 0.8 });
         },
       ),
       say`There the agent makes four assets in a chain:`,

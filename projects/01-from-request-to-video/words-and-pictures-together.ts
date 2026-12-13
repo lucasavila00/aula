@@ -19,7 +19,7 @@ export default AulaChapter({
   heading: say`Words and pictures together`,
   metaphor:
     "the timeline column: one chapter as a stack of tiles, teal say tiles for the words and amber show tiles for the notes, each show tile with an empty socket that waits for its picture.",
-  camera: "breathe",
+  camera: "drift",
   timeline: () => {
     // The small chain at the top: the text assets are made, the animation is not.
     const top = chain({ center: [0, 2.0], scale: 0.64, made: 3, lifted: 2 });
@@ -52,12 +52,13 @@ export default AulaChapter({
 
     // The timeline column, small enough to hold five says with their shows. Tiles by index:
     // 0 paragraph, 1 say, 2 show, 3 say, 4 show, 5 say, 6 show, 7 paragraph, 8 say, 9 show.
-    const COL_X = -3.8;
+    const COL_X = -3.0;
+    const COL_W = 3.6;
     const COL_TOP = 1.3;
     const COL_SCALE = 0.66;
     const column = timelineColumn(
       ["paragraph", "say", "show", "say", "show", "say", "show", "paragraph", "say", "show"],
-      { width: 2.2, top: [COL_X, COL_TOP], moves: [false, false, false, false] },
+      { width: COL_W, top: [COL_X, COL_TOP], moves: [false, false, false, false] },
     );
     const tile = (i: number) => {
       const t = column.tiles[i];
@@ -71,7 +72,7 @@ export default AulaChapter({
     const bars = [0, 7].map((i) => {
       const b = tile(i).body;
       return m
-        .Rectangle({ width: 2.2 * COL_SCALE, height: 0.09 })
+        .Rectangle({ width: COL_W * COL_SCALE, height: 0.09 })
         .setStroke(INK, { width: 0 })
         .setFill(INK, { opacity: 0.55 })
         .moveTo(b.getCenter());
@@ -116,6 +117,8 @@ export default AulaChapter({
 
     // The small video frame at the right, with a grey square that grows and four tiles that fill it.
     const video = browser([3.2, -0.2], 3.4);
+    // The frame starts tiny at the socket of the last show tile and grows to its place.
+    const socketAt = tile(9).socket?.getCenter() ?? [0, 0];
     const screenCenter = video.screen.getCenter();
     const square = m
       .Square({ sideLength: 1.1 })
@@ -139,7 +142,7 @@ export default AulaChapter({
     const reviewer = agent([1.2, -0.3], 1.0);
     reviewer.group.shift([6.0, 0]);
     const pages = sourceStack([5.0, -0.3], 3, 1.0);
-    const columnEdge = COL_X + 1.1 * COL_SCALE + 0.35;
+    const columnEdge = COL_X + (COL_W / 2) * COL_SCALE + 0.35;
     const readY = tile(3).body.getCenter()[1];
     const reads = [tile(3).body.getCenter()[1], tile(8).body.getCenter()[1]].map((y) =>
       m.Line([0.7, -0.3], [columnEdge, y]).setStroke(GREY, { width: 1.5 }),
@@ -158,7 +161,7 @@ export default AulaChapter({
       .Rectangle({ width: 0.16, height: runTop - runBottom })
       .setStroke(AUDIO, { width: 0 })
       .setFill(AUDIO, { opacity: 0.9 })
-      .moveTo([tile(1).body.getLeft()[0] + 2.2 * COL_SCALE * 1.5 + 0.2, (runTop + runBottom) / 2]);
+      .moveTo([tile(1).body.getLeft()[0] + COL_W * COL_SCALE * 1.5 + 0.2, (runTop + runBottom) / 2]);
 
     return [
       paragraph`the script is a set of chapters, each a file of items in time order, and a paragraph holds one mechanism.`(
@@ -200,12 +203,12 @@ export default AulaChapter({
           const y = firstBody.getCenter()[1];
           const rows: [number, number][][] = [
             [
-              [1.12, 1.55],
-              [1.65, 2.0],
+              [1.7, 2.3],
+              [2.45, 3.0],
             ],
             [
-              [0.83, 1.4],
-              [1.5, 1.9],
+              [1.25, 2.0],
+              [2.15, 2.8],
             ],
           ];
           const dashes = rows.flatMap((row, r) =>
@@ -261,8 +264,10 @@ export default AulaChapter({
       say`The picture shows the mechanism, so a viewer with the sound off still sees what happens.`,
       show`a small video frame appears at the right of the column; inside it a grey square grows, and four small tiles fill it, with no text``60%`(
         (s) => {
-          // The frame grows out of the empty socket of a show tile.
-          s.play(m.FadeIn(video.group, { targetPosition: tile(6).socket?.getCenter() ?? [0, 0], scale: 0.1 }));
+          // The frame grows out of the empty socket of the last show tile.
+          video.group.scale(0.05, { aboutPoint: socketAt });
+          s.add(video.group);
+          s.play(video.group.animate.scale(20, { aboutPoint: socketAt }));
           s.play(m.GrowFromCenter(square));
           s.play(m.LaggedStart(...squareTiles.map((t) => m.FadeIn(t)), { lagRatio: 0.3 }));
         },

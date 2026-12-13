@@ -138,8 +138,8 @@ export default AulaChapter({
       show`the column and the frame shrink to the left; four more columns appear beside it, each with its own white agent figure, and plugs drop into all their sockets at the same time``100%`(
         (s) => {
           s.add(...others.flatMap((o) => o.plugs));
+          s.play(chapter.animate.scale(0.4).moveTo([-4.9, 0.65]));
           s.play(
-            chapter.animate.scale(0.4).moveTo([-4.9, 0.65]),
             m.LaggedStart(...others.flatMap((o) => [...o.parts.map((p) => m.FadeIn(p)), m.FadeIn(o.who.group)]), {
               lagRatio: 0.03,
             }),
@@ -161,7 +161,9 @@ export default AulaChapter({
       say`aula reads each chapter and reports what a program can find.`,
       show`the other columns leave, and the first column and its frame grow back; a violet aula box appears above the column, and a violet line sweeps down the column from the top``60%`(
         (s) => {
-          s.play(...others.flatMap((o) => [...o.parts, o.who.group, ...o.plugs].map((p) => m.FadeOut(p))));
+          s.play(
+            ...others.flatMap((o) => [...o.parts, o.who.group, ...o.plugs].map((p) => m.FadeOut(p, { shift: [3, 0] }))),
+          );
           s.play(chapter.animate.scale(2.5).moveTo(home));
           s.play(m.FadeIn(aula.group));
           s.add(sweep);

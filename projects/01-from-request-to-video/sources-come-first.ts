@@ -63,7 +63,7 @@ export default AulaChapter({
       ),
     );
     const threads = [8, 5, 1].map((pi, i) => thread([BAR_X - 0.8, barYs[i] ?? 0], pageAt(pi)));
-    const sentence = m.Line([BAR_X - 0.7, -0.7], [BAR_X + 0.1, -0.7]).setStroke(TEXT, { width: 4 });
+    const sentence = m.Line([BAR_X - 0.7, -0.7], [BAR_X + 0.5, -0.7]).setStroke(TEXT, { width: 4 });
 
     // The four hooks in a column right of the stack, each with a grey paragraph bar under it.
     const HOOK_X = 0.9;
@@ -204,7 +204,7 @@ export default AulaChapter({
         const hook = hooks[3] ?? stack.group;
         // Under the stack, then across to the person.
         s.play(hook.animate.moveTo([-1.0, -1.3]), { runTime: 1.2 });
-        s.play(hook.animate.moveTo([-4.5, -0.3]), { runTime: 1.2 });
+        s.play(hook.animate.moveTo([-3.4, 0.2]).scale(7).setStroke(colors.GREY, { width: 9 }), { runTime: 1.2 });
       }),
     ];
   },

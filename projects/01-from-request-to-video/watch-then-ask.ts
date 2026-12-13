@@ -82,17 +82,22 @@ export default AulaChapter({
         (s) => {
           s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));
           s.add(link);
-          s.play(link.animate.moveTo([PERSON_X + 0.8, ACTORS_Y]), { rateFunc: m.linear });
+          s.play(helper.group.animate.shift([-0.9, 0]), link.animate.shift([-0.9, 0]), { rateFunc: m.linear });
+          s.play(helper.group.animate.shift([0.9, 0]), { rateFunc: m.linear });
         },
       ),
       say`The person watches the video there, and asks for changes in plain words.`,
       show`the blue browser window grows in the center and its playhead runs; then a teal line of words travels from the person to the agent``60%`(
         (s) => {
           s.play(m.FadeOut(link));
-          s.play(m.GrowFromCenter(win.group));
-          s.play(win.progress(0.4), m.Create(watched, { rateFunc: m.linear }), { rateFunc: m.linear });
+          s.play(m.GrowFromCenter(win.group, { runTime: 0.5 }));
           s.add(words);
-          s.play(words.animate.moveTo([AGENT_X, REQUEST_Y]));
+          s.play(
+            win.progress(0.4),
+            m.Create(watched, { rateFunc: m.linear }),
+            words.animate.moveTo([AGENT_X, REQUEST_Y]),
+            { rateFunc: m.linear, runTime: 3 },
+          );
         },
       ),
 
