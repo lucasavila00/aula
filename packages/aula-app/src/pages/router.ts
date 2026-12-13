@@ -146,7 +146,11 @@ const keyOf = (location: ParsedLocation): string => location.state.__TSR_key ?? 
  * after that last change gives the entry its scroll back in full (#1481: the chase stopped
  * at the first reach, at a fractional position the pre-layout document allowed, and the
  * settling layout then moved the scroll and nothing applied the target again). A font swap
- * or a still that lands changes the document's size, so the observer sees it then too.
+ * or a still that lands changes the document's size, so the observer sees it then too. Each
+ * apply also verifies its landing in the next frame: if the document grew since the apply,
+ * or the scroll moved under it (a layout change in the same frame as the applies, whose
+ * resize the observer may then never deliver), the target is applied again at once instead
+ * of waiting for an event that may not come.
  *
  * The reader always wins: a manual scroll — the wheel, a touch, a scrolling key, a pointer
  * on the page, or a scrollbar drag (a scroll of the page that is none of ours and arrives
@@ -164,6 +168,12 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
     const area = platform.document.documentElement;
     return `${String(area.scrollWidth)}x${String(area.scrollHeight)}`;
   };
+  /** The most the page can scroll: a landing there is an apply the shorter document clamped,
+   * not a place the reader chose. */
+  const maxScroll = (): number => {
+    const area = platform.document.documentElement;
+    return area.scrollHeight - area.clientHeight;
+  };
   type Chase = {
     /** The key of the entry being restored (as TanStack keys it). */
     key: string;
@@ -177,6 +187,9 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
     pending: number;
     /** The document size at the last apply. */
     size: string;
+    /** A landing already moved once with the size unchanged and was corrected blindly: a
+     * second such move in a row is the reader dragging the scrollbar, whose place wins. */
+    dragged: boolean;
     observer: { observe(target: Element): void; disconnect(): void };
     off: (() => void)[];
   };
@@ -195,6 +208,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
     self.size = documentSize();
     if (platform.scrollY === self.target) {
       self.landed = self.target;
+      self.dragged = false;
       return;
     }
     self.pending += 1;
@@ -204,8 +218,39 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
       // it belongs to this one, by the object it closed over.
       if (chase !== self) return;
       self.pending -= 1;
-      self.landed = platform.scrollY;
-      self.size = documentSize();
+      const landedNow = platform.scrollY;
+      const moved = landedNow !== self.landed;
+      self.landed = landedNow;
+      if (landedNow === self.target) {
+        self.dragged = false;
+        return;
+      }
+      // The document has grown since this apply (a layout change in the same frame as the
+      // applies, whose resize the observer may not deliver again): apply the target
+      // again now, with the new size. A landing at the most the page can scroll is a
+      // clamped apply of a still shorter document: wait for it to grow (the observer
+      // restarts the chase then); its size is left as this apply saw it, so a scroll
+      // event of the settled layout is not mistaken for the reader's drag.
+      if (documentSize() !== self.size) {
+        self.dragged = false;
+        apply(self);
+        return;
+      }
+      if (landedNow >= maxScroll()) {
+        self.dragged = false;
+        return;
+      }
+      // The scroll moved under this apply with the size unchanged (the browser anchored
+      // it as content moved, and its scroll event arrived while this apply was pending,
+      // so it was ignored): correct it once. A second such move in a row is the reader
+      // dragging the scrollbar, and their place wins.
+      if (!moved) return;
+      if (self.dragged) {
+        stopFor(self);
+        return;
+      }
+      self.dragged = true;
+      apply(self);
     });
   }
   router.subscribe("onBeforeLoad", (event) => {
@@ -239,6 +284,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
       landed: null,
       pending: 0,
       size: documentSize(),
+      dragged: false,
       observer: new platform.ResizeObserver(() => apply(self)),
       off,
     };

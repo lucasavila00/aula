@@ -75,7 +75,7 @@ function fakePlatform() {
   const frames: (() => void)[] = [];
   const listeners = new Map<string, Set<(event: { target: unknown }) => void>>();
   const observers: { callback: () => void; active: boolean }[] = [];
-  const area = { scrollHeight: height, scrollWidth: 1280 };
+  const area = { scrollHeight: height, scrollWidth: 1280, clientHeight: viewport };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the Document subset that keeping a restored scroll uses (its scrolling area's size)
   const fakeDocument = { documentElement: area, body: area } as unknown as Document;
   class FakeResizeObserver {
@@ -220,6 +220,50 @@ test("Back to the article gives its scroll back in full (#1481): clamped short w
   fake.scroll(fake.document);
   expect(fake.y).toBe(354);
   fake.frame();
+  fake.frame();
+  // A scroll that is none of ours with the size unchanged is the reader dragging the
+  // scrollbar: the chase ends and their place stands, also when the document later grows.
+  fake.y = 200;
+  fake.scroll(fake.document);
+  expect(fake.observing()).toBe(false);
+  fake.resize(1000);
+  expect(fake.y).toBe(200);
+});
+
+test("Back to the article restores its scroll when the document grows in the same frame as the clamped applies, with no resize delivered after, and when the settled layout anchors the scroll while an apply is pending", async () => {
+  const fake = fakePlatform();
+  open = await articleOn(fake);
+  const { router } = open;
+  // The reader is 354 px into the article; Back lands while the document is still short
+  // (748 px: the most it allows is 248 px), as in the CI trace that stranded the restore.
+  fake.y = 354;
+  await clickView(router, "/site/intro/");
+  fake.y = 0;
+  fake.setHeight(748);
+  const rendered = nextRendered(router);
+  router.history.back();
+  await rendered;
+  fake.frame();
+  expect(fake.y).toBe(248);
+  // The document grows to its final height in the same frame as the applies, and no
+  // resize is delivered to the chase after it (the growth landed during the frame's
+  // own observer pass): the apply's landing frame sees the new size and applies again.
+  fake.setHeight(865);
+  fake.frame();
+  expect(fake.y).toBe(354);
+  fake.frame();
+  expect(fake.y).toBe(354);
+  expect(fake.observing()).toBe(true);
+  // The settled layout anchors the scroll away while an apply is pending: its scroll
+  // event is ignored (it is not the reader's, and an apply is in flight), and the
+  // landing frame corrects it.
+  fake.y = 310;
+  fake.resize(910);
+  expect(fake.y).toBe(354);
+  fake.y = 240;
+  fake.scroll(fake.document);
+  fake.frame();
+  expect(fake.y).toBe(354);
   fake.frame();
   // A scroll that is none of ours with the size unchanged is the reader dragging the
   // scrollbar: the chase ends and their place stands, also when the document later grows.
