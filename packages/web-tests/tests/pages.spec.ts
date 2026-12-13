@@ -1,7 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Browser, Page, Request } from "@playwright/test";
+import type { Browser, Page, Request, Route } from "@playwright/test";
 
+import { ASSET_CACHE } from "../../aula-app/src/asset-cache.ts";
+import { MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
 import { chaptersTab, expect, test, videosTab } from "../test.ts";
 import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
 import { PROJECTS_SITE } from "../sites.ts";
@@ -457,7 +459,7 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   await expect(main).toHaveAttribute("data-playback", "playing");
 });
 
-test("the time from a click on another video to its sound", async () => {
+test("a click on another video starts its sound without waiting for the rest of its build, and its stems load at the same time", async () => {
   const main = page.locator("main");
   await videosTab(page);
   await videos().first().click();
@@ -467,34 +469,121 @@ test("the time from a click on another video to its sound", async () => {
   // (up to 1.5 s for a chapter of this video). That wait changes from run to run, and this test
   // measures the click.
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  // In the page: from the click to "playing", after "starting".
-  const ms = await page.evaluate(async (title) => {
-    const button = [...document.querySelectorAll("nav ol button")].find((b) => b.textContent.includes(title));
-    const shown = document.querySelector("main");
-    if (!(button instanceof HTMLButtonElement) || !shown) throw new Error("the page has no such video");
-    const start = window.performance.now();
-    const played = new Promise<number>((resolve) => {
-      let starting = false;
-      const observer = new MutationObserver((records) => {
-        // "starting" can come and go between two calls: the old values have it.
-        starting ||= records.some((record) => record.oldValue === "starting");
-        starting ||= shown.dataset["playback"] === "starting";
-        if (!starting || shown.dataset["playback"] !== "playing") return;
-        observer.disconnect();
-        resolve(window.performance.now() - start);
-      });
-      observer.observe(shown, { attributes: true, attributeOldValue: true, attributeFilter: ["data-playback"] });
-    });
-    button.click();
-    return played;
-  }, VIDEO.title);
-  console.log(`From a click on "${VIDEO.title}" to "playing": ${ms.toFixed(0)} ms`);
-  test.info().annotations.push({ type: "click to sound", description: `${ms.toFixed(0)} ms` });
-  // The click waits for the first chapter and for the stems of the new video's music, which load
-  // at the same time (build/stems.ts of aula-app). About 300 ms on a fast machine, with the fake
-  // narrator. The limit has a margin for a slow CI machine. A click that waits for other work of
-  // the build, or that loads the stems one after the other, takes longer.
-  expect(ms).toBeLessThan(2_000);
+  // This test held the two waits apart with the wall clock, from the click to "playing", which a
+  // busy shared machine broke with no fault in the page (#1484). It holds the waits themselves
+  // instead, and reads the order from the page's own state (`data-playback`, `data-build`,
+  // `soundStarts`), the trace the tests above already read:
+  //
+  // - The stems of the new video's music load at the same time (aula-app build/stems.ts, asks for
+  //   all of them at once), and the player does not sound before they are loaded. The route below
+  //   holds each stem answer until the test releases it, so reaching every stem while none is
+  //   answered proves they overlap: asked one after the other, the count would stay at the first
+  //   stem until the release. The kept copies go first from the asset cache (asset-cache.ts),
+  //   or the click would read them there and ask for nothing.
+  // - The sound does not wait for the rest of the build. The fake narrator answers the first 3
+  //   speeches of this video (its title and the first speeches after it fill the buffer playback
+  //   starts with) and holds each speech after them, so the build cannot be done while the gate
+  //   is shut. The first sound must start, with `data-build` still `running`, before the test
+  //   releases a held speech: a click that waited for the whole build would not sound at all.
+  //
+  // The waits are in-page checks and held promises, as in `playFromTheStart()` below: the limit
+  // of the test is their only guard, and no duration decides the result.
+  const kept = await page.evaluate(async (name) => {
+    const cache = await caches.open(name);
+    const wavs = (await cache.keys()).filter((key) => key.url.endsWith(".wav"));
+    await Promise.all(wavs.map(async (key) => cache.delete(key)));
+    return { gone: wavs.length, left: (await cache.keys()).filter((key) => key.url.endsWith(".wav")).length };
+  }, ASSET_CACHE);
+  expect(kept.gone).toBeGreaterThan(0);
+  expect(kept.left).toBe(0);
+  const askedStems: string[] = [];
+  const allAsked = holding();
+  const stemsHeld = holding();
+  const isStem = (url: URL): boolean => url.pathname.endsWith(".wav");
+  const holdStem = async (route: Route): Promise<void> => {
+    askedStems.push(route.request().url());
+    if (askedStems.length === MUSIC_LIBRARY.instruments.length) allAsked.release();
+    await stemsHeld.released;
+    await route.fallback();
+  };
+  await page.route(isStem, holdStem);
+  allowance = { left: 3, ...holding() };
+  allowanceFrom = VIDEO.title;
+  try {
+    const soundsBefore = await page.evaluate(() => window.soundStarts.length);
+    await videos().filter({ hasText: VIDEO.title }).click();
+    // Every stem is asked for while no answer has gone out: the gate above releases none.
+    await allAsked.released;
+    expect(askedStems).toHaveLength(MUSIC_LIBRARY.instruments.length);
+    expect(new Set(askedStems).size).toBe(MUSIC_LIBRARY.instruments.length);
+    // The player waits for the stems: it is starting, not playing, and the build is running.
+    // Held as they are, the stems hold both states, so the snapshot is stable until released.
+    const heldState = await page.evaluate(
+      () =>
+        new Promise<{ playback: string; build: string }>((resolve) => {
+          const shown = document.querySelector("main");
+          const check = (): void => {
+            if (shown?.dataset["playback"] === "starting" && shown?.dataset["build"] === "running") {
+              resolve({ playback: shown.dataset["playback"], build: shown.dataset["build"] });
+              return;
+            }
+            setTimeout(check, 100);
+          };
+          check();
+        }),
+    );
+    expect(heldState).toEqual({ playback: "starting", build: "running" });
+    stemsHeld.release();
+    // The first sound of the new video, with the build state at that moment.
+    const atSound = await page.evaluate(
+      (sounds) =>
+        new Promise<{ build: string; sounds: number }>((resolve) => {
+          const shown = document.querySelector("main");
+          const check = (): void => {
+            if (shown?.dataset["playback"] === "playing" && window.soundStarts.length > sounds) {
+              resolve({ build: shown.dataset["build"] ?? "", sounds: window.soundStarts.length - sounds });
+              return;
+            }
+            setTimeout(check, 100);
+          };
+          check();
+        }),
+      soundsBefore,
+    );
+    // The sound started while later speeches were still held (the allowance is spent, and the
+    // fake answers no speech past it until released) and the build was still running.
+    expect(allowance.left).toBe(0);
+    expect(atSound.sounds).toBeGreaterThan(0);
+    expect(atSound.build).toBe("running");
+    const line = `Click on "${VIDEO.title}": ${String(MUSIC_LIBRARY.instruments.length)} stems asked before any was answered; the sound started with data-build=${atSound.build} while later speeches were held.`;
+    console.log(line);
+    test.info().annotations.push({ type: "click to sound", description: line });
+    allowance.release();
+    allowance = null;
+    allowanceFrom = null;
+    // Released, the held speeches answer and the build finishes.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const shown = document.querySelector("main");
+          const check = (): void => {
+            if (shown?.dataset["build"] === "done") {
+              resolve();
+              return;
+            }
+            setTimeout(check, 100);
+          };
+          check();
+        }),
+    );
+    await expect(page.getByRole("alert")).toBeHidden();
+  } finally {
+    stemsHeld.release();
+    allowance?.release();
+    allowance = null;
+    allowanceFrom = null;
+    await page.unroute(isStem, holdStem);
+  }
 });
 
 /** The waits of this test read the segments of the worklet's clock (`soundSegments`), as
