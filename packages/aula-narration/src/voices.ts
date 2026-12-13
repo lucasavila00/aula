@@ -27,7 +27,7 @@ export interface VoiceEntry {
   /** The provider of the voice: the narrator code that runs it, the first part of its id. */
   provider: Provider;
   /** The language of its speech, as a BCP 47 tag: the subtitle track of `aula export`. */
-  language: "en-GB" | "en-US" | "pt-BR";
+  language: "en-GB" | "en-US" | "pt-BR" | "es-MX" | "es-ES";
   /** The samples a second of its speech: 24,000 for each voice (the rate of the mixer). */
   sampleRate: number;
   files: readonly PinnedFile[];
@@ -59,8 +59,7 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
 
 /** The pinned files of `voice` speaking `language` (#1429, #1418): `aula/aula` is a voice of every
  * language with the same id, and the language of the video gives its files (`aulaVoiceOf`: the
- * language's aula-voice pin, or the default language's when it has none yet, as `"es-419"` until
- * #1418 section 4 gives it one). Each Phonon voice speaks one language (`speaks`), so its files
+ * language's aula-voice pin). Each Phonon voice speaks one language (`speaks`), so its files
  * do not depend on the language. */
 export function voiceFiles(voice: Voice, language: NarrationLanguage): readonly PinnedFile[] {
   if (voice === "aula/aula") {
@@ -82,5 +81,7 @@ export function voiceKey(voice: Voice, language: NarrationLanguage): string {
  * sentence only above 200 tokens, and its longest words are 9 tokens: 200 / 9, rounded down. The
  * engine has the same constant. Phonon 40M pt (#1438) has the same cut, and its tokenizer gives a
  * pt-BR word no more tokens than the English one gives an English word (8 at the 99th percentile
- * of the training words in both, 10 against 12 at the 99.9th), so the constant holds for it. */
+ * of the training words in both, 10 against 12 at the 99.9th), so the constant holds for it.
+ * Phonon 40M es (#1440) too: on the 146,397 words of aula-voice's es-419 texts, its tokenizer
+ * gives a word 7 tokens at the 99th percentile and 9 at the 99.9th. */
 export const CHUNK_WORDS = 22;

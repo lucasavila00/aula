@@ -17,10 +17,12 @@ import { expect, test } from "vitest";
 
 import {
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
   britishPhonemizer,
   KOKORO_VOCAB,
   portuguesePhonemizer,
+  spanishPhonemizer,
   speakAulaVoice,
   timingOf,
 } from "../aula-narration/src/index.ts";
@@ -54,18 +56,12 @@ const options = {
   downloadTried: () => undefined,
 };
 const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.path);
-const weightsPt = path.join(ASSETS, AULA_VOICE_WEIGHTS_PT.sha256, AULA_VOICE_WEIGHTS_PT.path);
 
-/** Texts in Brazilian Portuguese (#1429), with the forms of its rules. */
-const TEXTS_PT: string[] = [
-  "Um vídeo em português brasileiro.",
-  "O som da língua.",
-  "Por que o backend demora 50 ms para responder?",
-  "Em 2024, o coração da manhã guarda cada arquivo com carinho.",
-  "São 1.024 arquivos e a versão 3,5 ocupa 8 GB no disco.",
-  "O pacote custa R$ 20 e o plano inteiro custa R$ 3,5 milhões.",
-  "A narração lê cada palavra com a voz da sua língua. O filho caminha pela terra e sonha com o ferro do carro. O arquivo package.json lista cada dependência do projeto com o seu nome e a sua versão exata.",
-];
+/** One short text in Brazilian Portuguese (#1429) and one in Latin American Spanish (#1418,
+ * with `¿`), for the language cases below. The full pass of word times is the English one: the
+ * equality of the CLI and browser clocks is generic machinery, and the forms of each language's
+ * rules (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` and
+ * `spanish.test.ts` of aula-narration, with no model run. */
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
   const cli = aulaVoice(capabilities, options, "en");
@@ -100,20 +96,37 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   }
   expect(clocks).toMatchSnapshot();
 
-  // The same for pt-BR (#1429): the CLI's pt-BR narrator and the browser's parts (the pt-BR
-  // model and `portuguesePhonemizer`) give the same word times.
-  const cliPt = aulaVoice(capabilities, options, "pt-BR");
-  await cliPt.time(["Aquecer", "a", "voz."], { plain: ["Aquecer", "a", "voz."], sentences: [0], sentencePause: 1 });
-  const partsPt = {
-    model: await aulaVoiceModel(new Uint8Array(readFileSync(weightsPt))),
-    phonemize: portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
-    language: "pt-BR" as const,
-  };
-  for (const text of TEXTS_PT) {
+  // One short cue for each other language (pt-BR #1429, es-419 #1418): its CLI narrator and
+  // the browser's parts (its model and its phonemizer) give the same word times on the pipe of
+  // that language. The full text pass above is English; what differs in pt-BR and es-419 is the
+  // phonemizer and the model, and one cue through each proves that pipe end to end.
+  for (const { language, weightFile, phonemizer, warm, text } of [
+    {
+      language: "pt-BR" as const,
+      weightFile: AULA_VOICE_WEIGHTS_PT,
+      phonemizer: portuguesePhonemizer,
+      warm: ["Aquecer", "a", "voz."],
+      text: "Por que o backend demora 50 ms para responder?",
+    },
+    {
+      language: "es-419" as const,
+      weightFile: AULA_VOICE_WEIGHTS_ES,
+      phonemizer: spanishPhonemizer,
+      warm: ["Calentar", "la", "voz."],
+      text: "¿Por qué el backend tarda 50 ms en responder?",
+    },
+  ]) {
+    const localCli = aulaVoice(capabilities, options, language);
+    await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
+    const localParts = {
+      model: await aulaVoiceModel(new Uint8Array(readFileSync(path.join(ASSETS, weightFile.sha256, weightFile.path)))),
+      phonemize: phonemizer(new Set(KOKORO_VOCAB.keys()), {}),
+      language,
+    };
     const words = wordsOf(text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
-    const a = await cliPt.time(words, cue);
-    const spoken = await speakAulaVoice(partsPt, words, cue);
+    const a = await localCli.time(words, cue);
+    const spoken = await speakAulaVoice(localParts, words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     let last = 0;
@@ -123,6 +136,6 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
       last = word.start;
     }
     expect(last).toBeLessThanOrEqual(a.samples / a.sampleRate);
+    console.log(`same-times ${language}: 1 text`);
   }
-  console.log(`same-times pt-BR: ${String(TEXTS_PT.length)} texts`);
 });

@@ -47,8 +47,10 @@ test("aula/aula speaks every declared language; each Phonon voice speaks only it
       .filter((language) => speaks(voice, language));
     expect(speaking).toHaveLength(1);
   }
-  // No Phonon voice speaks es-419 yet.
-  expect(voices.filter((voice) => speaks(voice, "es-419"))).toEqual(["aula/aula"]);
+  // The 25 Phonon 40M es voices speak es-419 (#1440), with aula/aula.
+  expect(voices.filter((voice) => speaks(voice, "es-419"))).toHaveLength(26);
+  expect(voices.filter((voice) => speaks(voice, "es-419"))).toContain("phonon/rebeca");
+  expect(voices.filter((voice) => speaks(voice, "es-419"))).not.toContain("phonon/debora");
   expect(voices.filter((voice) => speaks(voice, "pt-BR"))).toContain("aula/aula");
   expect(voices.filter((voice) => speaks(voice, "pt-BR"))).not.toContain("phonon/hugh");
 });

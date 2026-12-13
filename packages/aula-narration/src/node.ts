@@ -232,8 +232,7 @@ export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
-/** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin, or the default
- * language's), from its host through the asset cache. A Left is a file that could not be had. */
+/** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin), from its host through the asset cache. A Left is a file that could not be had. */
 function aulaVoiceWeights(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,

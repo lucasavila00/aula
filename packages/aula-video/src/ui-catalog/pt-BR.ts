@@ -140,6 +140,8 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     british: "Inglês britânico",
     american: "Inglês americano",
     brazilian: "Português brasileiro",
+    spanishLatinAmerica: "Espanhol (América Latina)",
+    spanishSpain: "Espanhol (Espanha)",
     female: "feminino",
     male: "masculino",
     voiceLabel: "{name} ({gender})",

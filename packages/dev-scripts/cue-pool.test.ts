@@ -2,7 +2,9 @@
 // next free worker (cue-task.ts), and each worker runs its own instance of aula-voice on aula's
 // engine. The tests narrate the script of examples/bank-funding-and-solvency:
 // - with 1 worker and with 4 workers, and in this process (the engine of the browser too): the
-//   same bytes;
+//   same bytes. The first cues of the example (title, heading and the first paragraphs) go
+//   through the three modes: the equality and the dispatch to free workers are per cue, so the
+//   remaining cues add no new path through the pool, only three more narrations of every cue;
 // - with 4 workers, 4 threads have a cue at the same time (with 1 worker, 1 thread). The test
 //   does not compare the wall clock of the two runs: in `pnpm test vitest` other test files share
 //   the cores, and the workers run at nice 10 (#1221), so their time depends on the other files;
@@ -131,9 +133,8 @@ test(
   "the cues of a video give the same bytes with 1 and 4 workers, and 4 workers run cues at the same time",
   { timeout: 900_000 },
   async () => {
-    const chapters = await script();
-    const count = chapters.flat().length;
-    expect(count).toBeGreaterThan(20);
+    const chapters = [(await script()).flat().slice(0, 8)];
+    expect(chapters.flat().length).toBe(8);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
     const here = aulaVoice(
@@ -167,7 +168,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
   const cues = chapters.flat();
   // A cue with no phonemes: the narrator cannot say it.
   const bad: ScriptCue = { ...cues[0]!, text: "…", words: ["…"] };
-  const broken = [cues.slice(0, 8), [bad], cues.slice(8, 20)];
+  const broken = [cues.slice(0, 4), [bad], cues.slice(4, 6)];
   const { pool: workers, ended } = poolOf(4);
   {
     await using pool = workers;

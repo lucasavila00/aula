@@ -18,8 +18,9 @@ import { RELOAD_MARK } from "../isolation/register.ts";
 import { uiStrings } from "@beff/aula-video";
 
 /** The inside of `#splash`, in the language `language` of its root (#1459): the build writes the
- * English one into the page it makes, and `aula site`/`aula web` rewrite it for a `"pt-BR"` root
- * (the same rewrite that sets `<html lang>` and the hosts language, site.ts of the CLI). */
+ * English one into the page it makes, and `aula site`/`aula web` rewrite it for a `"pt-BR"` or
+ * `"es-419"` root (the same rewrite that sets `<html lang>` and the hosts language, site.ts of
+ * the CLI). */
 export function splashMarkup(language: string): string {
   const splash = uiStrings(language).splash;
   const stages: [name: string, label: string, detail: string, mode: string][] = [

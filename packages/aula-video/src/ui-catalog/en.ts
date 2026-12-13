@@ -146,6 +146,8 @@ export const ENGLISH_CATALOG = {
     british: "British English",
     american: "American English",
     brazilian: "Brazilian Portuguese",
+    spanishLatinAmerica: "Spanish (Latin America)",
+    spanishSpain: "Spanish (Spain)",
     female: "female",
     male: "male",
     voiceLabel: "{name} ({gender})",

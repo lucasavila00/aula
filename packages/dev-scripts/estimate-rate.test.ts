@@ -4,7 +4,9 @@
 // near the narrator's real clock. The narrator changes with each release of aula-voice, and this
 // test checks the rate again on each run: it times each paragraph of projects/ with the pinned
 // narrator (`time`, the clock of the cue), and fails when the estimate of all the paragraphs is
-// more than 2 % from the narrator's clock. When it fails, set `CHARS_PER_SECOND`
+// more than 2 % from the narrator's clock. The full pass is English: the estimate's formula is
+// generic, and the rate of each other language (pt-BR, es-419) is pinned as a constant in
+// `estimate.test.ts` of aula-cli-src, with no model run. When it fails, set `CHARS_PER_SECOND`
 // (crates/aula-video/src/narration.rs) to the rate of the sound that it prints: the characters
 // over the seconds of the clock without the pauses between sentences and without the two margins of
 // each cue (`LEAD_MARGIN` and `TRAIL_MARGIN`). The estimate has no margins: it is compared with
@@ -82,41 +84,8 @@ test(
     expect(paragraphs).toBeGreaterThan(20);
     // The estimate has no margins: it is the sound and the pauses between sentences of each cue.
     expect(Math.abs(estimated / (measured - margins) - 1)).toBeLessThanOrEqual(0.02);
-
-    // The pt-BR rate (#1429), measured the same way on the paragraphs of
-    // `examples/language-pt-br/`: the estimate of a pt-BR cue speaks at
-    // `PT_CHARS_PER_SECOND` of crates/aula-wasm/src/text.rs.
-    const ptNarrator = aulaVoice(capabilities, options, "pt-BR");
-    const ptProject = await loadVideo(
-      capabilities,
-      (url) => import(url),
-      ROOT,
-      path.join(ROOT, "examples/language-pt-br"),
-      [],
-      [],
-      undefined,
-    );
-    expect(ptProject.language).toBe("pt-BR");
-    const ptScript = narrationScript(ptProject, texts(ptProject, host(capabilities, ROOT, [])));
-    let ptMeasured = 0;
-    let ptMargins = 0;
-    let ptEstimated = 0;
-    let ptParagraphs = 0;
-    for (const cue of ptScript.flat()) {
-      if (cue.kind !== "paragraph") continue;
-      const timing = await ptNarrator.time(cue.words, cue);
-      ptMeasured += timing.samples / timing.sampleRate;
-      ptMargins += LEAD_MARGIN + TRAIL_MARGIN;
-      const estimate = estimateNarration([cue], "pt-BR");
-      const [one] = estimate.cues;
-      if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
-      ptEstimated += (one.endFrame - one.startFrame) / estimate.sampleRate;
-      ptParagraphs++;
-    }
-    console.log(
-      `estimate-rate pt-BR: ${String(ptParagraphs)} paragraphs, ${ptMeasured.toFixed(1)} s measured, the estimate gives ${ptEstimated.toFixed(1)} s`,
-    );
-    expect(ptParagraphs).toBeGreaterThan(0);
-    expect(Math.abs(ptEstimated / (ptMeasured - ptMargins) - 1)).toBeLessThanOrEqual(0.02);
+    // The pt-BR rate (`PT_CHARS_PER_SECOND`, #1429) and the es-419 rate
+    // (`ES_CHARS_PER_SECOND`, #1418) are constants of the estimate's branch per language: they
+    // are pinned in `estimate.test.ts` of aula-cli-src, with no model run.
   },
 );

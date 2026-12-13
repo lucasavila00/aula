@@ -117,17 +117,13 @@ test("a folder with no aula.json above it runs as before", async () => {
   ).resolves.toBeUndefined();
 });
 
-test("the pt-BR root passes, and a language other than en, pt-BR and es-419 is bad-aula-json naming aula.json", async () => {
-  // The declared pt-BR root itself passes (#1429).
-  await expect(
-    refuseNotRoot(
-      capabilities,
-      ROOT,
-      "check",
-      path.join(ROOT, "examples/language-pt-br"),
-      parseArgs("check", ["examples/language-pt-br"]),
-    ),
-  ).resolves.toBeUndefined();
+test("the pt-BR and es-419 roots pass, and a language other than en, pt-BR and es-419 is bad-aula-json naming aula.json", async () => {
+  // The declared pt-BR (#1429) and es-419 (#1418) roots themselves pass.
+  for (const folder of ["examples/language-pt-br", "examples/language-es"]) {
+    await expect(
+      refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, folder), parseArgs("check", [folder])),
+    ).resolves.toBeUndefined();
+  }
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-lang-"));
   const base = temp.path;
   await mkdir(path.join(base, "vid"));

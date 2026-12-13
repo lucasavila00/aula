@@ -153,22 +153,52 @@ export const AULA_VOICE_WEIGHTS_PT: ModelFile = {
 /** The host of the pt-BR weight file: the GitHub Pages site of aula-voice. */
 export const AULA_VOICE_HOST_PT = "https://lucasavila00.github.io/aula-voice/models/aula-voice-pt-br/";
 
-/** One narration language's pipeline data (#1429, #1418): its aula-voice weight file and host
- * (null when the language has no pin of its own yet, as `"es-419"` today, #1418 section 4: the
- * lookup then falls back to the default language's row), its phonemizer factory, and its cue G2P
- * for the notes of `aula check` (#1462). Dispatch on a language is a lookup in `LANGUAGE_PIPES`,
- * never a branch on its tag: a new language is a new row here (and in `NARRATION_LANGUAGES` of
- * `@beff/aula-core`), with no new branch anywhere. */
+/** The release of aula-voice for Latin American Spanish (#1418): the v0.2.13 student with no
+ * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 10,000 (run es-419-smoke). Its
+ * `config.json` has `"language": "es-419"` in `student_config`, a setting the engine does not use
+ * (`NOT_USED` of crates/aula-tts/src/config.rs). */
+export const AULA_VOICE_RELEASE_ES = "v0.0.1-es-419";
+
+/** The raw model of the es-419 release, beside the English one (`AULA_VOICE_FILES`). */
+export const AULA_VOICE_FILES_ES = {
+  model: {
+    path: "model.safetensors",
+    bytes: 34_108_276,
+    sha256: "47eeb5daa35961eb8fd022fa8d8d46b33398d987eabcaa977fad6f34285f4378",
+  },
+  config: {
+    path: "config.json",
+    bytes: 2313,
+    sha256: "1538bcc531e148c9d9a75a9bba71f16757bb57c52b05b86e925e9efa35494715",
+  },
+} as const satisfies Record<string, ModelFile>;
+
+/** The engine's weight file of the es-419 model (`studentWeightFile` of avw.ts), beside
+ * `AULA_VOICE_WEIGHTS`: tts-tests/test/release.test.ts makes it from the es-419 raw files and
+ * checks it against the release's ONNX export. */
+export const AULA_VOICE_WEIGHTS_ES: ModelFile = {
+  path: "aula-voice.avw",
+  bytes: 34_099_104,
+  sha256: "dd1f10372983691abb9130da8e862efe86fe6f75ea759b2ceea2698d6315fb75",
+};
+
+/** The host of the es-419 weight file: the GitHub Pages site of aula-voice. Its workflow
+ * downloads the file from the release `models-avw-dd1f1037` and checks it. */
+export const AULA_VOICE_HOST_ES = "https://lucasavila00.github.io/aula-voice/models/aula-voice-es-419/";
+
+/** One narration language's pipeline data (#1429, #1418): its aula-voice weight file and host,
+ * its phonemizer factory, and its cue G2P for the notes of `aula check` (#1462). Every language
+ * has its own aula-voice: a video never speaks with the model of another language. Dispatch on a
+ * language is a lookup in `LANGUAGE_PIPES`, never a branch on its tag: a new language is a new
+ * row here (and in `NARRATION_LANGUAGES` of `@beff/aula-core`), with no new branch anywhere. */
 export interface LanguagePipe {
-  aulaVoice: { file: ModelFile; host: string } | null | undefined;
+  aulaVoice: { file: ModelFile; host: string };
   phonemizer: (vocab: ReadonlySet<string>, lexicon: Lexicon) => Phonemize;
   /** The cue phonemes of `words` with this language's pipe, beside the `spoken` text. */
   cue(words: readonly string[]): Omit<CuePhonemes, "spoken">;
 }
 
-/** The pipeline data of each narration language, by tag. A language with no `aulaVoice` pin of
- * its own (`"es-419"` today) uses the default language's weight file: that fallback is the table's
- * terminal case, named in `aulaVoiceOf`. */
+/** The pipeline data of each narration language, by tag. */
 export const LANGUAGE_PIPES: Readonly<Record<NarrationLanguage, LanguagePipe>> = {
   en: {
     aulaVoice: { file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST },
@@ -188,7 +218,7 @@ export const LANGUAGE_PIPES: Readonly<Record<NarrationLanguage, LanguagePipe>> =
     }),
   },
   "es-419": {
-    aulaVoice: null,
+    aulaVoice: { file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES },
     phonemizer: spanishPhonemizer,
     cue: (words) => ({
       phonemes: phonemizeEs(words.join(" "), {}),
@@ -204,20 +234,17 @@ export function languagePipe(language: NarrationLanguage): LanguagePipe {
   return LANGUAGE_PIPES[language] ?? LANGUAGE_PIPES[DEFAULT_NARRATION_LANGUAGE];
 }
 
-/** The aula-voice weight file and host of `language`: its row's pin, or the default language's
- * when it has none (`"es-419"` until its pin lands, #1418 section 4). */
+/** The aula-voice weight file and host of `language`: its row's pin. */
 export function aulaVoiceOf(language: NarrationLanguage): { file: ModelFile; host: string } {
-  const row = languagePipe(language).aulaVoice ?? LANGUAGE_PIPES[DEFAULT_NARRATION_LANGUAGE].aulaVoice;
-  if (row == null) throw new Error("the default narration language has no aula-voice weight file: report it");
-  return row;
+  return languagePipe(language).aulaVoice;
 }
 
-/** The pinned weight files of the languages that have a pin of their own (the default language's
- * included), each once: every file a warm-up or a server may have to serve. */
+/** The pinned weight files of the languages, each once: every file a warm-up or a server may
+ * have to serve. */
 export const AULA_VOICE_WEIGHT_FILES: readonly ModelFile[] = [
   ...new Map(
     Object.values(LANGUAGE_PIPES)
-      .flatMap((pipe) => (pipe.aulaVoice == null ? [] : [pipe.aulaVoice.file]))
+      .map((pipe) => pipe.aulaVoice.file)
       .map((file) => [file.sha256, file] as const),
   ).values(),
 ];
@@ -228,7 +255,7 @@ const VOICE = 0;
 
 // The language of the narrator's speech is not a constant here (#1429): it is the `language`
 // of the root's `aula.json`, resolved onto the video (`AulaVideo.language` of @beff/aula-core:
-// `"en"` or `"pt-BR"`). `aula export` writes it (mapped to ISO
+// `"en"`, `"pt-BR"` or `"es-419"`). `aula export` writes it (mapped to ISO
 // 639-2) on the subtitle track of the MP4, and the narrator of a video speaks with the model
 // and the phonemizer of its language (`AulaVoiceParts.language`).
 
@@ -248,7 +275,7 @@ export interface AulaVoiceModel {
 }
 
 /** What the pipeline needs: the model and the phonemizer (misaki for English, eSpeak NG pt-br
- * for `"pt-BR"`), of one language. `language` is the language of the speech: the cue phonemes
+ * for `"pt-BR"`, eSpeak NG es-419 for `"es-419"`), of one language. `language` is the language of the speech: the cue phonemes
  * of `aula check` are built with the phonemizer of `language`, for every language (#1462). */
 export interface AulaVoiceParts {
   model: AulaVoiceModel;

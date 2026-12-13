@@ -4,7 +4,8 @@ import type { NarratorInfo } from "./voices.ts";
 
 /** The voices of aula, by id `<provider>/<voice>` (#1040, #1071): `aula/aula` (the model
  * aula-voice, which learns from Kokoro's British voice bf_emma), then the English voices of the
- * catalogue of Phonon (#934) and its Brazilian Portuguese voices (#1438), `phonon/<name>`. The
+ * catalogue of Phonon (#934), its Brazilian Portuguese voices (#1438) and its Spanish voices
+ * (#1440), `phonon/<name>`. The
  * license of each is the license of its model: a `CC-BY-NC-4.0` voice (Phonon 40M) is
  * non-commercial. */
 export const NARRATORS = {
@@ -225,6 +226,220 @@ export const NARRATORS = {
       "Sparky and close in, quick off the mark, with firm consonants and the range to drop right down for a clause then come back up.",
     license: "Apache-2.0",
   },
+  "phonon/noa": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Noa",
+    gender: "female",
+    description:
+      "A glossy, confident young Castilian Spanish voice with fast, girly charm and warmth, a bubbly assistant that makes every chat sparkle.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/lucia-sol": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Lucía-Sol",
+    gender: "female",
+    description:
+      "A bouncy, chipper young Castilian Spanish voice with a cute upward lilt, bringing playful energy to friendly reception and support.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/candela": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Candela",
+    gender: "female",
+    description:
+      "An enthusiastic, bubbly young Castilian Spanish voice, animated like a beauty guru mid-tutorial, adding fun energy to customer care.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/celia": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Celia",
+    gender: "female",
+    description:
+      "Sparky and forward, light on the air but firm on every consonant, landing the final line without pushing.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/alba": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Alba",
+    gender: "female",
+    description:
+      "A sweet, expressive young Castilian Spanish voice, soft and girly with lively emphasis, sparky and to the point for efficient support.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/alicia": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Alicia",
+    gender: "female",
+    description:
+      "Rounded and softly resonant, settling low in the range, with phrases that land gently and an apology that sounds genuinely meant.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/marcos": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Marcos",
+    gender: "male",
+    description:
+      "A confident, upbeat Peninsular Spanish adult voice with infectious energy. Perfect for proactive assistants and motivating customer success calls.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/borja": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Borja",
+    gender: "male",
+    description:
+      "Resonant and punchy, driving a rhythmic read that cuts over a loud music bed and lands squarely on the brand name.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/iker": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Iker",
+    gender: "male",
+    description:
+      "An easy-going, friendly Peninsular Spanish adult voice that puts callers instantly at ease. Great for onboarding assistants and warm concierge interactions.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/nuno": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Nuno",
+    gender: "male",
+    description:
+      "Resonant and easy-going, with a relaxed mid-range delivery and a hint of playful lift at the end of phrases.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/izan": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Izan",
+    gender: "male",
+    description: "Crisp consonant attack, forward energy and a punchy delivery that sits on top of a music bed.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/guillermo": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Guillermo",
+    gender: "male",
+    description:
+      "Low and resonant, settled in tone, with phrases that land softly and an apology that sounds genuinely meant.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/rebeca": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Rebeca",
+    gender: "female",
+    description:
+      "Fuller and grounded in the low end, with hard consonant edges and a decisive punch saved for the brand name.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/regina": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Regina",
+    gender: "female",
+    description:
+      "A confident, upbeat Mexican Spanish adult voice with the natural assurance of a closer. Ideal for proactive assistants and sales-led customer interactions.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/danae": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Danae",
+    gender: "female",
+    description:
+      "Sparky and punchy, with a light, airy top end, clean attack on every word and a brisk rhythm that lands the brand name.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/azucena": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Azucena",
+    gender: "female",
+    description:
+      "Weighted lower register with steady authority that comes from calm rather than volume, and diction that survives raised playback speed.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/jimena": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Jimena",
+    gender: "female",
+    description:
+      "Crisp consonant attack and a forward, sparky delivery that sits over a music bed, with pitch that lifts and drops inside a single line.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/ximena": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Ximena",
+    gender: "female",
+    description:
+      "A playful, expressive Mexican Spanish adult voice that turns everyday moments into stories. Great for engaging assistants and personable conversational AI.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/lalo": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Lalo",
+    gender: "male",
+    description:
+      "Fuller and rounder low end, concise phrasing and a decisive drop on the last line, with range to pull back for one clause and push again.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/aldo": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Aldo",
+    gender: "male",
+    description:
+      "Forward, close-miked energy with crisp consonant attack and pitch that climbs and drops across a line.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/yael": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Yael",
+    gender: "male",
+    description:
+      "Close, ringing tone with a grin in it, dropping right down for one clause then climbing into the payoff.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/ulises": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Ulises",
+    gender: "male",
+    description: "Low and resonant, with a settled delivery and consonants that survive a handset.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/leonel": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Leonel",
+    gender: "male",
+    description:
+      "Velvety and even tempered, sincere when an apology is due and genuinely pleased when the news is good.",
+    license: "CC-BY-NC-4.0",
+  },
+  "phonon/nico": {
+    provider: "phonon",
+    language: "es-mx",
+    name: "Nico",
+    gender: "male",
+    description:
+      "Sparky and to the point, with clean articulation that cuts through a loud music bed and a brisk rhythm that follows the copy's beats.",
+    license: "CC-BY-NC-4.0",
+  },
   "phonon/manuela-lu": {
     provider: "phonon",
     language: "pt-br",
@@ -335,6 +550,14 @@ export const NARRATORS = {
     description:
       "Full, rich mid-range tones, softly relaxed and spoken close to the mic, moving briskly with light pitch play.",
     license: "Apache-2.0",
+  },
+  "phonon/nerea": {
+    provider: "phonon",
+    language: "es-es",
+    name: "Nerea",
+    gender: "female",
+    description: "Rounded, lightly resonant tone with gentle lift at the end of phrases and an even, relaxed delivery.",
+    license: "CC-BY-NC-4.0",
   },
 } as const satisfies Record<string, NarratorInfo>;
 

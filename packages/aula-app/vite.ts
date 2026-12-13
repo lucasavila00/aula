@@ -12,6 +12,7 @@ import { isNarrationLanguage } from "@beff/aula-core";
 import {
   aulaVoiceOf,
   AULA_VOICE_HOST,
+  AULA_VOICE_HOST_ES,
   AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE,
   AULA_VOICE_WEIGHTS,
@@ -68,6 +69,7 @@ const FOLDER = "aula-build-folder-id";
 const HOSTS: Hosts = {
   voice: AULA_VOICE_HOST,
   voicePt: AULA_VOICE_HOST_PT,
+  voiceEs: AULA_VOICE_HOST_ES,
   music: MUSIC_HOST,
   phonon: PHONON_HOST,
   // The language this built page declares (#1459): the template is an English page, and
@@ -77,7 +79,7 @@ const HOSTS: Hosts = {
 
 /** The early download's weight file of each narration language whose pin differs from the default
  * language's, by tag (`LANGUAGE_PIPES` of `@beff/aula-narration`, with its hosts field from
- * `VOICE_HOST_FIELDS`): the rows `voiceScript` embeds as data. Today: the pt-BR row only. */
+ * `VOICE_HOST_FIELDS`): the rows `voiceScript` embeds as data. Today: the pt-BR and es-419 rows. */
 const VOICE_BY_LANGUAGE = Object.fromEntries(
   Object.keys(LANGUAGE_PIPES)
     .filter(isNarrationLanguage)

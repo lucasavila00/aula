@@ -92,13 +92,14 @@ impl crate::lexicon::FrontEnd {
     }
 
     /// The characters a second of this front end's aula-voice estimate, when it has a measure of
-    /// its own: Portuguese (`PT_CHARS_PER_SECOND`, measured on its paragraphs). None keeps the
-    /// estimate's own rate (`narration::estimate`): British today, and Spanish, which has no
-    /// measure yet.
+    /// its own: Portuguese (`PT_CHARS_PER_SECOND`) and Spanish (`ES_CHARS_PER_SECOND`), each
+    /// measured on the paragraphs of its example. None keeps the estimate's own rate
+    /// (`narration::estimate`): British.
     pub(crate) fn chars_per_second(self) -> Option<f64> {
         use crate::lexicon::FrontEnd;
         match self {
             FrontEnd::Portuguese => Some(PT_CHARS_PER_SECOND),
+            FrontEnd::Spanish => Some(ES_CHARS_PER_SECOND),
             _ => None,
         }
     }
@@ -513,6 +514,11 @@ pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
 /// rate, `packages/dev-scripts/estimate-rate.test.ts`).
 const PT_CHARS_PER_SECOND: f64 = 15.7;
 
+/// Characters a second of the es-419 aula-voice on the paragraphs of `examples/language-es/`
+/// (#1418): 670 characters over 41.97 s of sound (48.07 s measured, less 4 s of pauses between
+/// sentences and 2.1 s of margins), measured the same way as `PT_CHARS_PER_SECOND`.
+const ES_CHARS_PER_SECOND: f64 = 16.0;
+
 pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
     let estimated = match front_end().chars_per_second() {
@@ -876,7 +882,7 @@ mod tests {
 
     #[test]
     fn each_front_end_answers_its_own_rows() {
-        use super::{PT_CHARS_PER_SECOND, front_end, set_language};
+        use super::{ES_CHARS_PER_SECOND, PT_CHARS_PER_SECOND, front_end, set_language};
         use crate::lexicon::FrontEnd;
         // The tag registry: exact tags, and the empty reset is British.
         set_language("pt-BR");
@@ -892,9 +898,9 @@ mod tests {
         assert!(!FrontEnd::Spanish.has_tagger_limit());
         assert!(!FrontEnd::Portuguese.has_dictionary_misses());
         assert!(!FrontEnd::Spanish.has_dictionary_misses());
-        // The estimate rate is measured for Portuguese only; the others keep the default rate.
+        // The estimate rate is measured for Portuguese and Spanish; British keeps the default rate.
         assert_eq!(FrontEnd::Portuguese.chars_per_second(), Some(PT_CHARS_PER_SECOND));
-        assert_eq!(FrontEnd::Spanish.chars_per_second(), None);
+        assert_eq!(FrontEnd::Spanish.chars_per_second(), Some(ES_CHARS_PER_SECOND));
         assert_eq!(FrontEnd::British.chars_per_second(), None);
         // The ambiguous list is English data, read by the British front end only.
         assert!(FrontEnd::British.ambiguous("GB", None).is_some());

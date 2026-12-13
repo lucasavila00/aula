@@ -17,10 +17,11 @@
 // registry at runtime (every catalog covers the English keys, with the same `{placeholders}`).
 
 import { ENGLISH_CATALOG } from "./en.ts";
+import { SPANISH_CATALOG } from "./es-419.ts";
 import { PORTUGUESE_CATALOG } from "./pt-BR.ts";
 
 /** The forms of a pluralized string, by CLDR plural category: `other` always, the rest as the
- * language needs them (English and Portuguese: `one` and `other`). */
+ * language needs them (English, Portuguese and Spanish: `one` and `other`). */
 export interface Plural {
   zero?: string | null | undefined;
   one?: string | null | undefined;
@@ -62,10 +63,11 @@ type PartialCatalogOf<T> = {
 export const UI_CATALOGS: Readonly<Record<string, UiCatalog>> = {
   en: ENGLISH_CATALOG,
   "pt-BR": PORTUGUESE_CATALOG,
+  "es-419": SPANISH_CATALOG,
 };
 
 /** The registered tag for `language`: the exact tag, then its base subtag, then `"en"` (both
- * case-insensitive). An unregistered language (`"es-419"` today) resolves to English. */
+ * case-insensitive). An unregistered language resolves to English. */
 function registeredTag(language: string): string {
   const tags = Object.keys(UI_CATALOGS);
   const find = (tag: string): string | undefined | null =>

@@ -3,7 +3,8 @@
 // URL of each file from the `files.tsv` of the aula-models repository (the files that its Pages
 // site serves), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
-// Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438). It writes:
+// Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
+// Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). It writes:
 // - packages/aula-core/src/narrators.ts: `NARRATORS`, the facts of each voice by its id (#1040):
 //   `aula/aula`, then the Phonon voices, `phonon/<name in lower case, with no accent>`, with their
 //   provider, their language (the locale of the catalogue), their name, their gender, their
@@ -82,6 +83,8 @@ const LOCALES: Readonly<Record<string, LocaleRow>> = {
   "en-us": { model: "PHONON_31M_EN", language: "en-US", license: "Apache-2.0" },
   "en-gb": { model: "PHONON_31M_EN", language: "en-GB", license: "Apache-2.0" },
   "pt-br": { model: "PHONON_40M_PT", language: "pt-BR", license: "CC-BY-NC-4.0" },
+  "es-mx": { model: "PHONON_40M_ES", language: "es-MX", license: "CC-BY-NC-4.0" },
+  "es-es": { model: "PHONON_40M_ES", language: "es-ES", license: "CC-BY-NC-4.0" },
 };
 
 /** The row of the locale of `v` (kept above, so it has one). */
@@ -125,7 +128,8 @@ import type { NarratorInfo } from "./voices.ts";
 
 /** The voices of aula, by id \`<provider>/<voice>\` (#1040, #1071): \`aula/aula\` (the model
  * aula-voice, which learns from Kokoro's British voice bf_emma), then the English voices of the
- * catalogue of Phonon (#934) and its Brazilian Portuguese voices (#1438), \`phonon/<name>\`. The
+ * catalogue of Phonon (#934), its Brazilian Portuguese voices (#1438) and its Spanish voices
+ * (#1440), \`phonon/<name>\`. The
  * license of each is the license of its model: a \`CC-BY-NC-4.0\` voice (Phonon 40M) is
  * non-commercial. */
 export const NARRATORS = {
@@ -197,6 +201,17 @@ const PHONON_40M_PT: PhononModelFiles = {
   license: ${pinned(licenseRow("cc-by-nc-4.0"))},
   name: "Phonon 40M",
   source: "https://huggingface.co/gradium/phonon-40m-pt",
+  licenseId: "CC-BY-NC-4.0",
+};
+
+/** Phonon 40M, Spanish (CC BY-NC 4.0: no commercial use, #1440). */
+const PHONON_40M_ES: PhononModelFiles = {
+  weights: ${pinned(row("model.q8.gguf", "phonon-40m-es"))},
+  tokenizer: ${pinned(row("tokenizer.json", "phonon-40m-es"))},
+  config: ${pinned(row("config.json", "phonon-40m-es"))},
+  license: ${pinned(licenseRow("cc-by-nc-4.0"))},
+  name: "Phonon 40M",
+  source: "https://huggingface.co/gradium/phonon-40m-es",
   licenseId: "CC-BY-NC-4.0",
 };
 
