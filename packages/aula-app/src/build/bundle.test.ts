@@ -128,6 +128,32 @@ describe("resolvePackage", () => {
     expect(await resolvePackage(workspace, "example-kit", "projects/a/index.ts")).toBe("packages/kit/index.ts");
     expect(await resolvePackage(workspace, "missing", "projects/a/index.ts")).toBeNull();
   });
+
+  test("an exports target that is a list, and a main with no exports or module", async () => {
+    const t = tree({
+      "node_modules/listed/package.json": JSON.stringify({
+        name: "listed",
+        exports: { ".": ["./first.js", "./second.js"], "./theme": { import: ["./theme.mjs"] } },
+      }),
+      "node_modules/plain/package.json": JSON.stringify({ name: "plain", main: "./main.cjs" }),
+    });
+    expect(await resolvePackage(t, "listed", "index.ts")).toBe("node_modules/listed/first.js");
+    expect(await resolvePackage(t, "listed/theme", "index.ts")).toBe("node_modules/listed/theme.mjs");
+    expect(await resolvePackage(t, "plain", "index.ts")).toBe("node_modules/plain/main.cjs");
+  });
+
+  test("a package that gives no target is an error naming its package.json, as is a bad exports", async () => {
+    const t = tree({
+      "node_modules/empty/package.json": JSON.stringify({ name: "empty" }),
+      "node_modules/broken/package.json": JSON.stringify({ name: "broken", exports: { ".": 3 } }),
+    });
+    await expect(resolvePackage(t, "empty", "index.ts")).rejects.toThrow(
+      `node_modules/empty/package.json gives no target for "."`,
+    );
+    await expect(resolvePackage(t, "broken", "index.ts")).rejects.toThrow(
+      /node_modules\/broken\/package\.json: exports:/,
+    );
+  });
 });
 
 describe("packages of a nested video", () => {

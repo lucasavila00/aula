@@ -9,6 +9,9 @@
     // The cargo commands of the scripts use sccache when it is installed (cargo-env.ts).
     "sccache"
   ],
+  // What Git ignores too (.gitignore): Claude Code's checkouts and the web app build of an older
+  // layout. Knip reads .gitignore by default; listing them keeps them out even without it.
+  "ignore": ["**/.claude/**", "packages/aula-cli-src/web/app/**"],
   "workspaces": {
     // A command takes a folder and reads its index.ts: a video, or a series that imports its
     // videos. A video folder runs alone too, and a series can nest a series (series/).

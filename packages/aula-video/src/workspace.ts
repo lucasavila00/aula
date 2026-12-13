@@ -182,7 +182,9 @@ export interface DeclaredModules {
 }
 
 /** The declared modules of a bundled module's exports (`__aulaJson`), or undefined when the
- * bundle has none (built without an `aula.json`). */
+ * bundle has none (built without an `aula.json`). A bundle may be prebuilt or served, so a
+ * record that is there but does not parse throws naming `__aulaJson` and each failure: a
+ * missing field is never read as another value or another language. */
 export function declaredModulesOf(exports: unknown): DeclaredModules | undefined {
   const value: unknown = propertyOf(exports, "__aulaJson");
   if (value === undefined) return undefined;
@@ -192,11 +194,6 @@ export function declaredModulesOf(exports: unknown): DeclaredModules | undefined
   }
   const { entry, theme, ...rest } = parsed.data;
   return { ...rest, entryWritten: entry, themeWritten: theme };
-}
-
-/** True for a validated theme part (the narrowing/classification after `checkThemePart`). */
-function isThemePart(value: unknown): value is Engine.ThemePart {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
@@ -224,8 +221,9 @@ export async function themePartOf(
       }),
     ]);
   }
-  if (!isThemePart(exported)) throw new Error("themePartOf: validated export is not an object");
-  return exported;
+  // `checkThemePart` has validated the export as a theme part above.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated by checkThemePart
+  return exported as Engine.ThemePart;
 }
 
 /** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links

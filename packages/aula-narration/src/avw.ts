@@ -17,6 +17,8 @@
 // so the input is the pinned release and the output is the pinned weight file. This module is
 // pure.
 
+import { describeDecodeErrors, Parsers } from "./parsers.ts";
+
 /** The names of a transformer stack's tensors. */
 function stack(prefix: string, layers: number): string[] {
   const names: string[] = [];
@@ -91,49 +93,36 @@ interface Raw {
   bytes: Uint8Array;
 }
 
-const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0;
-
-/** `value` if it is a list of whole numbers from 0, else null. */
-function counts(value: unknown): number[] | null {
-  if (!Array.isArray(value)) return null;
-  const out: number[] = [];
-  for (const item of value as unknown[]) {
-    if (!isCount(item)) return null;
-    out.push(item);
-  }
-  return out;
-}
-
 /** `n` rounded up to a multiple of 16. */
 const pad = (n: number): number => Math.ceil(n / 16) * 16;
 
-/** The value of `key` of a JSON object, or undefined. */
-function field(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
-  return (Object.entries(value) as [string, unknown][]).find(([k]) => k === key)?.[1];
-}
-
-/** The tensors of a safetensors file, by name. Each tensor must be F32. */
+/** The tensors of a safetensors file, by name. Each tensor must be F32. The header and each
+ * tensor entry are validated by Beff (`parsers.ts`): a malformed entry's error names the tensor
+ * and Beff's path and message. The offsets' fit to the shape and the file, and the F32 dtype,
+ * are the conversion's own checks on the validated numbers. */
 function readSafetensors(file: Uint8Array): Map<string, Raw> {
   if (file.length < 8) throw new Error("model.safetensors is truncated in its header length");
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   const length = Number(view.getBigUint64(0, true));
   if (8 + length > file.length) throw new Error("model.safetensors is truncated in its header");
-  const header: unknown = JSON.parse(new TextDecoder().decode(file.subarray(8, 8 + length)));
-  if (typeof header !== "object" || header === null || Array.isArray(header)) {
-    throw new Error("the header of model.safetensors is not an object");
+  const json: unknown = JSON.parse(new TextDecoder().decode(file.subarray(8, 8 + length)));
+  const parsedHeader = Parsers.SafetensorsHeader.safeParse(json);
+  if (!parsedHeader.success) {
+    throw new Error(`the header of model.safetensors is not an object: ${describeDecodeErrors(parsedHeader.errors)}`);
   }
   const data = file.subarray(8 + length);
   const tensors = new Map<string, Raw>();
-  for (const [name, entry] of Object.entries(header) as [string, unknown][]) {
+  for (const [name, entry] of Object.entries(parsedHeader.data)) {
     if (name === "__metadata__") continue;
-    const shape = counts(field(entry, "shape"));
-    const offsets = counts(field(entry, "data_offsets"));
-    if (field(entry, "dtype") !== "F32") throw new Error(`the tensor "${name}" is not F32`);
-    if (!shape || !offsets) throw new Error(`the tensor "${name}" has no shape or data offsets`);
-    const [start = 0, end = 0] = offsets;
+    const parsedTensor = Parsers.SafetensorTensor.safeParse(entry);
+    if (!parsedTensor.success) {
+      throw new Error(`the tensor "${name}" is not valid: ${describeDecodeErrors(parsedTensor.errors)}`);
+    }
+    const { dtype, shape, data_offsets: offsets } = parsedTensor.data;
+    if (dtype !== "F32") throw new Error(`the tensor "${name}" is not F32`);
+    const [start, end] = offsets;
     const count = shape.reduce((a, b) => a * b, 1);
-    if (offsets.length !== 2 || end - start !== count * 4 || end > data.length) {
+    if (end - start !== count * 4 || end > data.length) {
       throw new Error(`the data offsets of "${name}" do not fit its shape or the file`);
     }
     tensors.set(name, { shape, bytes: data.subarray(start, end) });
@@ -174,15 +163,14 @@ function engineLayout(name: string, raw: Raw): Raw {
  * `config.json`. All tensors are float32. */
 export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8Array<ArrayBuffer> {
   const json: unknown = JSON.parse(new TextDecoder().decode(config));
-  if (field(json, "format") !== "aula-voice-raw" || field(json, "format_version") !== 1) {
-    throw new Error('config.json is not of the format "aula-voice-raw", version 1');
+  const parsedConfig = Parsers.RawModelConfig.safeParse(json);
+  if (!parsedConfig.success) {
+    throw new Error(`config.json is not valid: ${describeDecodeErrors(parsedConfig.errors)}`);
   }
   // The engine checks these settings against its constants when it loads the file
-  // (crates/aula-tts/src/config.rs), so the file keeps them in its header.
-  const settings = field(json, "student_config");
-  if (typeof settings !== "object" || settings === null || Array.isArray(settings)) {
-    throw new Error("config.json has no student_config object");
-  }
+  // (crates/aula-tts/src/config.rs), so the file keeps them in its header. The parser keeps the
+  // whole object (and its key order), so the header bytes below are JSON.stringify of it as before.
+  const settings = parsedConfig.data.student_config;
   const tensors = readSafetensors(model);
   const tokens = tensors.get("tokens.weight");
   const voices = tensors.get("voices.weight");
@@ -191,14 +179,14 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
   const headBlocks = new Set(
     [...tensors.keys()].filter((n) => n.startsWith("head.blocks.")).map((n) => n.split(".")[2]),
   ).size;
-  if (field(settings, "vocab_size") !== vocab || field(settings, "head_blocks") !== headBlocks) {
+  if (settings.vocab_size !== vocab || settings.head_blocks !== headBlocks) {
     throw new Error("config.json does not match the tensors of model.safetensors (vocab_size, head_blocks)");
   }
   // The vowel tokens: the model keeps their frames voiced. Their table is a buffer of the model, not
   // a parameter, so config.json has it, not model.safetensors. An empty list is valid (v0.2.0 turns
   // the rule off).
-  const vowelIds = counts(field(field(json, "tokens"), "vowel_ids"));
-  if (!vowelIds || vowelIds.some((id) => id >= vocab)) {
+  const vowelIds = parsedConfig.data.tokens.vowel_ids;
+  if (vowelIds.some((id) => id >= vocab)) {
     throw new Error(`config.json's tokens.vowel_ids must be token ids below ${String(vocab)}`);
   }
   const vowels = new Uint8Array(vocab * 4);

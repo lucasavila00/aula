@@ -566,6 +566,22 @@ test("the site bundle is named from the entry chunk, the same on each run, and o
   expect(await bundleFile(againFolder.path)).toBe(await bundleFile(out));
 });
 
+test("an older site bundle that gives no videos is an error naming it, before the old site goes", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(root, { "index.ts": emptyProject("a", "A") });
+  await write(out, {
+    "bundle.json": JSON.stringify({ _tag: "Left", left: [] }),
+    "old-one/index.html": "old page",
+  });
+  await expect(site(capabilities([]), { folder: root, out, base: null })).rejects.toThrow(
+    /bundle\.json: Failed to decode one of \(\(right\) expected object \| \(videos\) expected array\)/,
+  );
+  expect(existsSync(path.join(out, "old-one/index.html"))).toBe(true);
+});
+
 test("a run removes the weight files and the stems of an older version, and writes none", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;

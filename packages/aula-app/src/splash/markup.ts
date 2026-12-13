@@ -64,7 +64,10 @@ export const SPLASH_STYLE = `
 /** A classic inline script for the head, run before anything else. It sets the mode of the page
  * (`data-mode` of the root, #1214) before the first paint, so a dark page has no white flash: the
  * viewer's kept mode (`aula.mode`, as `SETTINGS.mode` of src/settings.ts reads it), else the
- * browser's. The UI sets it again when it starts, with the mode that a video forces. And while the
+ * browser's. This read is display-only: it cannot import the app's Beff parsers, and it decides
+ * nothing trusted — `SETTINGS.mode` re-reads the same key with `Parsers.KeptMode`
+ * (src/parsers.ts) when the app starts, and an invalid kept value falls back there as it does
+ * here. The UI sets it again when it starts, with the mode that a video forces. And while the
  * page's script has not started (`data-live`), an error of the page (a file that did not load, or a
  * script that threw at once) says so on the splash, in place of a splash that waits for ever. A
  * page that aula loads again (`RELOAD_MARK`) says nothing: the reload stops its files. It is

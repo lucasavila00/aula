@@ -199,6 +199,14 @@ test("a short plain body is tried again, and fails with the incomplete reason", 
   expect(existsSync(cachedAsset(cacheFolder.path, FILE))).toBe(false);
 });
 
+test("a body with an invalid Content-Length is accepted by its SHA-256 (the length is optional in HTTP)", async () => {
+  await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
+  const waits: number[] = [];
+  const fetch: Fetch = () => Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "not a number" } }));
+  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits), [FILE])).toEqual([BYTES]);
+  expect(waits).toEqual([]);
+});
+
 test("a body with another SHA-256 is tried again, then succeeds", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const waits: number[] = [];
