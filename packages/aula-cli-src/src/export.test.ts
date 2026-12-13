@@ -36,7 +36,7 @@ import { isAulaVideo, recommendedVoice, resolveVideo } from "@beff/aula-core";
 import { inputsOf } from "@beff/aula-video/node";
 import { run } from "./process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
-import { exportFormat, run as runCommand } from "./run.ts";
+import { exportFormat, noticeOption, run as runCommand } from "./run.ts";
 import { oneNarrator } from "@beff/aula-narration";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
@@ -842,10 +842,9 @@ test("an --srt path that does not end in .srt is an error before the narration",
   await expect(
     runCommand(capabilities, cwd, "export", project, ["export.mp4"], new Set(), new Map([["--srt", "captions.txt"]])),
   ).rejects.toThrow("the SRT path must end with .srt");
-  // An empty --notice is an error too: no option removes the notice of a video.
-  await expect(
-    runCommand(capabilities, cwd, "export", project, ["export.mp4"], new Set(), new Map([["--notice", " "]])),
-  ).rejects.toThrow("--notice needs one line of text that is not empty");
+  // An empty --notice is an error too: no option removes the notice of a video. The CLI reads it
+  // before it resolves the video (#1461).
+  expect(() => noticeOption(new Map([["--notice", " "]]))).toThrow("--notice needs one line of text that is not empty");
   expect(spoken).toBe(0);
   expect(await fs.readdir(cwd)).toEqual([]);
 });

@@ -259,7 +259,7 @@ test("a move does not read an object on the real clock after its first part", ()
       ],
     }),
   );
-  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 7;
+  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 8;
   const closedFix =
     "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
   const found = checkChapter(project, 1).diagnostics[0];
@@ -344,7 +344,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
       ],
     }),
   );
-  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 6;
+  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 7;
   const found = checkChapter(project, 1).diagnostics[0];
   expect([found?.message, found?.location?.line]).toEqual(["s.play: runTime must be a number above 0", line]);
 });

@@ -206,7 +206,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
       chapters: [],
     }),
   );
-  const line = 199;
+  const line = 205;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
@@ -229,7 +229,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     camera: "off",
     timeline,
   });
-  const line = 218;
+  const line = 227;
   const project = resolvedVideo(
     AulaVideo({ id: "pipes", music: false, title: say`Pipes`, theme, chapters: [chapter] }),
   );
@@ -244,7 +244,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
 
 test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", () => {
   const emptyTitle = resolvedVideo(AulaVideo({ id: "video", music: false, title: say``, chapters: [] }));
-  const emptyTitleLine = 235;
+  const emptyTitleLine = 246;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["AulaVideo: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
@@ -292,12 +292,12 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
 test("a plain string title or heading is an error at the line of its call, with the fix", () => {
   // @ts-expect-error A title is a say.
   const title = diagnosticOfCall(() => AulaVideo({ id: "video", music: false, title: "Pipes", chapters: [] }));
-  const titleLine = 283;
+  const titleLine = 294;
   const heading = diagnosticOfCall(() =>
     // @ts-expect-error A heading is a say.
     AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline }),
   );
-  const headingLine = 287;
+  const headingLine = 298;
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [
       "api-error",
