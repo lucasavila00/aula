@@ -7,7 +7,7 @@ import { assetModule, fileAsset, importAt, isAsset, isAssetFile } from "./asset.
 /** The default export of the module of `source`. */
 async function defaultOf(source: string): Promise<unknown> {
   const module: unknown = await import(`data:text/javascript,${encodeURIComponent(source)}`);
-  return typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+  return typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
 }
 
 test("the module of a file gives the asset of the file, as fileAsset makes it", async () => {

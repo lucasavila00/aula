@@ -28,7 +28,7 @@ function Still({ video, chapter, paragraph }: { video: string; chapter: number; 
   const revision = useSelector(stills.revision, (now) => now);
   const still = use(stills.still(video, chapter, paragraph, revision));
   // The picture has the size of the still (1280×720): its box is the figure's from its first frame.
-  return still === null ? null : (
+  return still == null ? null : (
     <img src={still.src} alt={still.alt} width={1280} height={720} className="block size-full" />
   );
 }
@@ -44,7 +44,7 @@ export function Article() {
   );
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the
   // same state of the build (`BuildState`), and the chosen video is this one.
-  const ready = video !== undefined && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
+  const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
   /** True while the article waits for its video: it scrolls to the section of the URL when the
    * video comes, as the router does when the article is there at once. */
   const late = useRef(!ready);
@@ -62,12 +62,12 @@ export function Article() {
       if (id !== "") shell.main.ownerDocument.getElementById(id)?.scrollIntoView();
     }
   }, [ready, shell, hash]);
-  if (!ready || video === undefined) return null;
+  if (!ready || video == null) return null;
   const title = chapters[0]?.title ?? "";
   return (
     <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:bg-page-bg wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
       <article className="article mx-auto max-w-reading text-reading leading-reading">
-        {notice === null ? null : (
+        {notice == null ? null : (
           <p className="notice mt-aula-6 mb-0 w-full rounded-l border border-page-line px-aula-3 py-aula-2 text-note text-page-fg-2">
             {notice}
           </p>

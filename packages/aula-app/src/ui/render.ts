@@ -105,8 +105,8 @@ const bannered = new WeakMap<HTMLElement, string>();
 
 /** The banner with the names of both voices; null hides it. */
 function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typeof banner>, strings: UiStrings): void {
-  writes.hidden(dom.box, shown === null);
-  if (shown === null) return;
+  writes.hidden(dom.box, shown == null);
+  if (shown == null) return;
   const key = `${shown.recommended} ${shown.picked}`;
   if (bannered.get(dom.box) === key) return;
   bannered.set(dom.box, key);
@@ -149,8 +149,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiSt
   writes.attribute(dom.mute, "aria-pressed", String(state.muted));
   writes.value(dom.volume, String(state.volume));
   // The context menu at the point of the click; app.css keeps it in the player.
-  writes.hidden(dom.context, state.context === null);
-  if (state.context !== null) {
+  writes.hidden(dom.context, state.context == null);
+  if (state.context != null) {
     writes.style(dom.context, "--aula-context-x", `${String(state.context.x)}px`);
     writes.style(dom.context, "--aula-context-y", `${String(state.context.y)}px`);
   }
@@ -176,8 +176,8 @@ const inputOf = (event: PointerEvent): Input => (event.pointerType === "touch" ?
 
 /** True when `target` is in a control, a field, the menu or a dialog: there a key is its own, not
  * a shortcut. */
-const ownsKeys = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest("button, input, select, textarea, a, [role=menu], dialog") !== null;
+const ownsKeys = (target: EventTarget | null | undefined): boolean =>
+  target instanceof Element && target.closest("button, input, select, textarea, a, [role=menu], dialog") != null;
 
 /** Sends a `UiEvent` for each event of the viewer on `dom`; `now` is the time of the page's clock,
  * in milliseconds. The settings menu and its dialogs send their events from React
@@ -219,7 +219,7 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
   // browser's; in a dialog and on a link it is the browser's (to copy a text or a link, or to open
   // the link in a new window).
   dom.player.addEventListener("contextmenu", (event) => {
-    if (event.target instanceof Element && event.target.closest("dialog, a") !== null) return;
+    if (event.target instanceof Element && event.target.closest("dialog, a") != null) return;
     event.preventDefault();
     const box = dom.player.getBoundingClientRect();
     send({ type: "context menu", x: event.clientX - box.left, y: event.clientY - box.top });
@@ -248,7 +248,7 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
  * the panels. */
 function listenControls(dom: UiDom, send: (event: UiEvent) => void, now: () => number): void {
   const document = dom.player.ownerDocument;
-  const controls = (target: EventTarget | null): boolean =>
+  const controls = (target: EventTarget | null | undefined): boolean =>
     target instanceof Node && (dom.bar.contains(target) || dom.center.contains(target));
   dom.player.addEventListener("pointerdown", (event) => {
     send({ type: "pointer down", input: inputOf(event), control: controls(event.target), at: now() });
@@ -268,7 +268,7 @@ function listenControls(dom: UiDom, send: (event: UiEvent) => void, now: () => n
   });
   // A click on a button of the picture ("Cancel" of the load of a voice) is that button's own.
   dom.stage.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("button") !== null) return;
+    if (event.target instanceof Element && event.target.closest("button") != null) return;
     send({ type: "stage click", at: now() });
   });
   dom.seek.addEventListener("pointerdown", () => {

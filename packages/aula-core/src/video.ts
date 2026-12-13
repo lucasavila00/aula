@@ -47,24 +47,24 @@ export interface AulaVideoFields {
    * text, and the narrator speaks the reading of each `pronounce`. */
   title: SayTimelineItem;
   /** The storyboard header: recurring objects, symbols and colour rules. */
-  storyboard?: string;
+  storyboard?: string | null | undefined;
   /** The house style of the video: its part of a theme. For each field, the video's value wins,
    * then the nearest series above it that gives one, then the theme of the root's `aula.json`,
    * then `m.theme` (`resolveVideos`). The font files, the words of
    * the lexicon and the rules (`ruleSet`) add up. */
-  theme?: ThemePart;
+  theme?: ThemePart | null | undefined;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly AulaChapter[];
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
-  draft?: boolean;
+  draft?: boolean | null | undefined;
   /** Whether `aula check` reports each warning of the video as an error (#1409): a finding of a
    * rule of the theme or of a kit (`s.warn`) prints as `error[<code>]`, counts as an error and
    * makes the exit code 1. The nearest value applies: the video's, else the nearest series above
    * it. The default is false. A note (a word whose reading is not clear) is not a warning and
    * does not change; a rule that is off gives no finding. Only `aula check` changes: `timeline`,
    * `preview` and `export` keep the warnings as warnings. */
-  warningsAreErrors?: boolean;
+  warningsAreErrors?: boolean | null | undefined;
   /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.
    * Required: there is no default. The seed picks one take of each instrument of aula's stem
    * library, with a fixed hash; it has no other meaning, so a change of the seed is safe. In one
@@ -83,11 +83,11 @@ export interface FontFile {
   /** The weight of this face: a Pango name or a number from 1 to 1000. The default is 400
    * (`m.NORMAL`) for a static file, and every weight of the weight axis (`wght`) for a variable
    * file; a weight given for a variable file pins the file to that weight. */
-  weight?: Weight;
+  weight?: Weight | null | undefined;
   /** `"italic"` for the italic face of the weight. An italic text in a project family needs an
    * italic face of its weight: an italic file, or a variable file with an italic axis (`ital` or
    * `slnt`). The default is `"normal"`. */
-  style?: "normal" | "italic";
+  style?: "normal" | "italic" | null | undefined;
 }
 
 /** The music of a project: `false` (none), or `{ seed }` (aula's bed, picked by the seed). */
@@ -109,7 +109,7 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
   /** The call of the title's `say` (its line). */
   readonly titleCall: Error;
   /** The warnings-are-errors mode that the video gives itself (#1409), `undefined` for none. */
-  readonly warningsAreErrors: boolean | undefined;
+  readonly warningsAreErrors: boolean | null | undefined;
   /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
   readonly _tag: "AulaVideo";
   /** The AulaVideo call: its second frame is the project module (`definedAt` in
@@ -132,7 +132,7 @@ const VIDEO_KEYS: readonly (keyof AulaVideoFields)[] = [
 /** Faults when `warningsAreErrors` is given and is not a boolean: a project in JavaScript has no
  * type check. `name` is `"AulaVideo"` or `"AulaSeries"`. */
 function checkWarningsAreErrors(name: "AulaVideo" | "AulaSeries", value: unknown): void {
-  if (value !== undefined && typeof value !== "boolean") {
+  if (value != null && typeof value !== "boolean") {
     fault(`${name}: warningsAreErrors must be true or false`, "warningsAreErrors: true");
   }
 }
@@ -187,9 +187,9 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
 function checkMusic(music: unknown): void {
   const usage = 'music: { seed: "my-video" } for aula\'s music bed, or music: false for no music';
   if (music === false) return;
-  if (music === undefined) fault("AulaVideo: the music field is required", usage);
+  if (music == null) fault("AulaVideo: the music field is required", usage);
   const text =
-    typeof music === "object" && music !== null && Object.keys(music).length === 1 && "seed" in music
+    typeof music === "object" && music != null && Object.keys(music).length === 1 && "seed" in music
       ? music.seed
       : undefined;
   if (typeof text !== "string") fault("AulaVideo: music must be false or { seed: string }", usage);
@@ -220,11 +220,11 @@ export interface AulaSeriesFields {
    * part, else from the nearest series above it that gives it, else from the theme of the root's
    * `aula.json`, else from `m.theme` (`resolveVideos`); the font
    * files, the words of the lexicon and the rules (`ruleSet`) add up. */
-  theme?: ThemePart;
+  theme?: ThemePart | null | undefined;
   /** Whether `aula check` reports each warning of its videos as an error (#1409). The nearest
    * value applies: a video's own, else the nearest series above it that gives one. A series root
    * writes it one time for all its videos. The default is false. */
-  warningsAreErrors?: boolean;
+  warningsAreErrors?: boolean | null | undefined;
 }
 
 /** What `AulaSeries` returns: a plain object with the tag `"AulaSeries"`. */
@@ -296,7 +296,7 @@ export interface VideoInputs {
    * `language`: the viewer's pick in the player, `--voice` in the CLI, else `recommended`. */
   readonly voice: (recommended: Voice, language: NarrationLanguage) => Voice;
   /** The notice of the run in place of the theme's (`--notice` of `aula export`), or undefined. */
-  readonly notice: string | undefined;
+  readonly notice: string | undefined | null;
 }
 
 /** The voice of a run that gives none: the voice that the video recommends. */
@@ -329,7 +329,7 @@ function resolved(
   sections: readonly SeriesSection[],
   inputs: VideoInputs,
 ): ResolvedVideo {
-  const notice: ThemePart = inputs.notice === undefined ? {} : { picture: { notice: inputs.notice } };
+  const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
   const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
   const recommended = written.narration.narrator;
   const voice = inputs.voice(recommended, inputs.language);
@@ -360,9 +360,9 @@ export function resolveVideos(
     series: AulaSeries,
     given: readonly ThemePart[],
     headings: readonly SeriesSection[],
-    nearestWarnings: boolean | undefined,
+    nearestWarnings: boolean | undefined | null,
   ): void => {
-    const here = series.theme === undefined ? given : [...given, series.theme];
+    const here = series.theme == null ? given : [...given, series.theme];
     const hereWarnings = series.warningsAreErrors ?? nearestWarnings;
     for (const entry of series.videos) {
       if (isAulaSeries(entry)) {
@@ -370,7 +370,7 @@ export function resolveVideos(
         continue;
       }
       const first = seen.get(entry.id);
-      if (first !== undefined) {
+      if (first != null) {
         throw new AulaError(
           {
             severity: "error",

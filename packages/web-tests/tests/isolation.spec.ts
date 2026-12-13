@@ -65,12 +65,12 @@ async function weightFetches(page: Page): Promise<() => Promise<number>> {
   await page.addInitScript(
     ({ url, key }) => {
       const original = window.fetch.bind(window);
-      window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      window.fetch = (input: RequestInfo | URL, init?: RequestInit | null | undefined): Promise<Response> => {
         const raw = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
         if (new URL(raw, document.baseURI).href === url) {
           sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) ?? "0") + 1));
         }
-        return original(input, init);
+        return original(input, init ?? undefined);
       };
     },
     { url: HOSTED_WEIGHTS, key: FETCHES },
@@ -112,7 +112,7 @@ test("on a host with no isolation headers, the page is isolated after one load a
   await plays(page);
   expect(documents.count).toBe(2);
   expect(await weights()).toBe(1);
-  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller != null)).toBe(true);
 });
 
 /** The key of `sessionStorage` where the init script of `crashScreens` writes the message of each
@@ -122,11 +122,11 @@ const CRASHES = "aula-test-crash-screens";
 /** Writes the message of each error screen of `page` in `sessionStorage`, which keeps it over the
  * load again, and gives the messages. The error screen of a page that loads again shows only until
  * the new page comes. */
-async function crashScreens(page: Page): Promise<() => Promise<string | null>> {
+async function crashScreens(page: Page): Promise<() => Promise<string | null | undefined>> {
   await page.addInitScript((key) => {
     new MutationObserver(() => {
       const screen = document.querySelector<HTMLElement>(".crash:not([data-test-seen])");
-      if (screen === null) return;
+      if (screen == null) return;
       screen.dataset["testSeen"] = "";
       const message = screen.querySelector(".message")?.textContent ?? "";
       sessionStorage.setItem(key, `${sessionStorage.getItem(key) ?? ""}${message}\n`);
@@ -143,18 +143,18 @@ test("the load again of the first visit shows no error screen, also when it stop
   // comes at once after the fetch starts: the reload stops it. Firefox and WebKit fail the fetch
   // at once, while the page still shows, and the app gets the error.
   await page.addInitScript(() => {
-    if (sessionStorage.getItem("aula-isolation-reload") !== null) return;
-    let reload: (() => void) | undefined;
+    if (sessionStorage.getItem("aula-isolation-reload") != null) return;
+    let reload: (() => void) | undefined | null;
     const change = Promise.withResolvers<void>();
     const container = navigator.serviceWorker;
     const add = container.addEventListener.bind(container);
     container.addEventListener = (
       type: string,
       listener: EventListenerOrEventListenerObject,
-      options?: boolean | AddEventListenerOptions,
+      options?: boolean | AddEventListenerOptions | null | undefined,
     ): void => {
       if (type !== "controllerchange" || typeof listener !== "function") {
-        add(type, listener, options);
+        add(type, listener, options ?? undefined);
         return;
       }
       reload = () => {
@@ -165,16 +165,16 @@ test("the load again of the first visit shows no error screen, also when it stop
         () => {
           change.resolve();
         },
-        options,
+        options ?? undefined,
       );
     };
     const original = window.fetch.bind(window);
-    window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    window.fetch = (input: RequestInfo | URL, init?: RequestInit | null | undefined): Promise<Response> => {
       const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
-      if (!/\/bundle-[0-9a-f]+\.json$/.test(url)) return original(input, init);
+      if (!/\/bundle-[0-9a-f]+\.json$/.test(url)) return original(input, init ?? undefined);
       return change.promise.then(() => {
-        const answer = original(input, init);
-        if (reload === undefined) throw new Error("the page has no listener of controllerchange");
+        const answer = original(input, init ?? undefined);
+        if (reload == null) throw new Error("the page has no listener of controllerchange");
         reload();
         return answer;
       });
@@ -225,12 +225,12 @@ test("in a frame of a page of another origin, the page is not isolated: it shows
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("the server of the parent page has no port");
+  if (address == null || typeof address === "string") throw new Error("the server of the parent page has no port");
   const parent = `http://127.0.0.1:${String(address.port)}/`;
   const documents = loads(page, (request) => request.url().startsWith(site.origin));
   await page.goto(parent);
   const inner = page.frames().find((candidate) => candidate.url().startsWith(site.origin));
-  if (inner === undefined) throw new Error("the page has no frame of the site");
+  if (inner == null) throw new Error("the page has no frame of the site");
   await isolationError(inner);
   expect(await isolated(inner)).toBe(false);
   expect(documents.count).toBe(1);
@@ -272,7 +272,7 @@ test("while videos with an embed clip and an m.Image play, each request of the p
   await plays(page);
   await test.step("a range request for a media file through the worker gives 206 and the asked bytes", async () => {
     const file = "media/embed-clip/clips/demo.mp4";
-    expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+    expect(await page.evaluate(() => navigator.serviceWorker.controller != null)).toBe(true);
     const answer = await page.evaluate(async (path) => {
       const response = await fetch(new URL(path, document.baseURI), { headers: { Range: "bytes=100-199" } });
       return {

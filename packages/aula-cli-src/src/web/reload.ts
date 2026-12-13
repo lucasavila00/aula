@@ -23,7 +23,7 @@ export function watcher(
   reload: (paths: readonly string[]) => void,
 ): Watcher {
   /** The quiet time that the last change started. */
-  let quiet: AbortSignal | null = null;
+  let quiet: AbortSignal | null | undefined = null;
   /** The paths that changed since the last reload. */
   let paths = new Set<string>();
   const watched = new Map<string, { close(): void }>();

@@ -32,7 +32,7 @@ function sampledFrames(frames: number): number[] {
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const [outArg] = process.argv.slice(2);
 {
-  if (outArg === undefined) throw new Error("usage: node scene-hashes.ts <out folder>");
+  if (outArg == null) throw new Error("usage: node scene-hashes.ts <out folder>");
   await loadEngine();
   await initG2p();
   await loadTex();
@@ -50,7 +50,7 @@ const [outArg] = process.argv.slice(2);
     for (const [index, cues] of script.entries()) {
       const drawn = renderChapter(project, index, { host: h, narration: estimateNarration(cues, "en") });
       const scene = drawn.value?.scene;
-      if (scene === undefined) throw new Error(`${folder} chapter ${String(index)} did not draw`);
+      if (scene == null) throw new Error(`${folder} chapter ${String(index)} did not draw`);
       const file = `${path.basename(folder)}-${String(index)}.scene`;
       await fs.writeFile(path.join(outArg, file), scene);
       using one = sampler.load(scene);

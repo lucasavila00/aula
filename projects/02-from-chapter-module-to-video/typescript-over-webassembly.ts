@@ -159,7 +159,7 @@ export default AulaChapter({
           s.play(...[panel, call, circle, handle, thread].map((x) => m.FadeOut(x)));
           const column = timelineColumn(["say", "show"], { width: 1.6, top: [-4.4, 0.4] });
           const [sayTile, showTile] = column.tiles;
-          if (sayTile === undefined || showTile === undefined) return;
+          if (sayTile == null || showTile == null) return;
           const sayGroup = m.VGroup(sayTile.body, ...(sayTile.words ? [sayTile.words] : []));
           showBody = showTile.body;
           // The move function stays on the TypeScript side, in its socket: only the tiles and their tags cross.
@@ -202,7 +202,7 @@ export default AulaChapter({
             return { cell, slot, digit };
           });
           const first = rows[0];
-          if (first === undefined) return;
+          if (first == null) return;
           slotY = first.slot.getCenter()[1];
           slotRight = first.slot.right();
           table = m.VGroup(...rows.flatMap((r) => [r.cell, r.slot, r.digit]));

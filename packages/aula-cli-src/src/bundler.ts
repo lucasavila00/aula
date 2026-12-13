@@ -29,9 +29,9 @@ type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
 /** Creates a lazy Node `Bundler` backed by `esbuild-wasm` (`load` imports it; a test passes a
  * fake). */
 export function createNodeBundler(load: () => Promise<Esbuild> = () => import("esbuild-wasm")): NodeBundler {
-  let loaded: Promise<Esbuild> | null = null;
+  let loaded: Promise<Esbuild> | null | undefined = null;
   const stop = async (): Promise<void> => {
-    if (loaded === null) return;
+    if (loaded == null) return;
     const esbuild = await loaded;
     loaded = null;
     await esbuild.stop();
@@ -59,7 +59,7 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
   const root = path.resolve(folder);
   const resolve = (virtualPath: string): string => diskPath(capabilities, root, virtualPath);
 
-  const kind = async (full: string): Promise<"file" | "folder" | null> => {
+  const kind = async (full: string): Promise<"file" | "folder" | null | undefined> => {
     if (!capabilities.fs.existsSync(full)) return null;
     const stat = await capabilities.fs.stat(full);
     return stat.isFile() ? "file" : stat.isDirectory() ? "folder" : null;
@@ -77,8 +77,8 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
   };
 
   /** The real folder of the root, after links: `real` names the real folders from it. */
-  let realRoot: Promise<string> | undefined;
-  const real = async (sub: string): Promise<string | null> => {
+  let realRoot: Promise<string> | undefined | null;
+  const real = async (sub: string): Promise<string | null | undefined> => {
     const full = resolve(sub);
     if ((await kind(full)) !== "folder") return null;
     const relative = path.relative(

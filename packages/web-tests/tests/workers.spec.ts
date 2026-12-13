@@ -21,7 +21,7 @@ const ASSETS = join(PROJECTS_SITE, "assets");
 function poolWorker(): string {
   const page = readFileSync(join(ASSETS, "../index.html"), "utf8");
   const id = /src="\.\/assets\/([\da-f]{8})\/index\.js"/.exec(page)?.[1];
-  if (id === undefined) throw new Error("index.html has no entry script in assets/<id>/");
+  if (id == null) throw new Error("index.html has no entry script in assets/<id>/");
   return `/assets/${id}/pool-worker.js`;
 }
 
@@ -32,9 +32,14 @@ test("the worker of the pool reads a task posted when it starts", async ({ page 
     async (url) =>
       new Promise((resolve) => {
         const made = new Worker(url, { type: "module" });
-        made.addEventListener("message", (event: MessageEvent<{ kind: string; id?: number; message?: string }>) => {
-          if (event.data.kind === "fail" && event.data.id === 1) resolve(event.data.message);
-        });
+        made.addEventListener(
+          "message",
+          (
+            event: MessageEvent<{ kind: string; id?: number | null | undefined; message?: string | null | undefined }>,
+          ) => {
+            if (event.data.kind === "fail" && event.data.id === 1) resolve(event.data.message);
+          },
+        );
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
         made.postMessage({ kind: "task", id: 1, module: "none", name: "nothing", arg: null });
         setTimeout(() => {
@@ -56,7 +61,7 @@ test("the page keeps aula-voice's weight file in Cache Storage, and a new load d
   baseURL,
   viewport,
 }) => {
-  if (baseURL === undefined) throw new Error("the project has no baseURL");
+  if (baseURL == null) throw new Error("the project has no baseURL");
   await using profile = await profileContext(playwright, browserName, { baseURL, viewport, serviceWorkers: "block" });
   const page = await profile.context.newPage();
   await fakeNarrator(page, idleNarrators);

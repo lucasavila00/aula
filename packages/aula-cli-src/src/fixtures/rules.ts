@@ -26,7 +26,7 @@ export const clock: Rule = {
       report({ message: `the move runs ${move.seconds.toFixed(1)} s, ${move.manim.toFixed(1)} s in Manim` });
     },
     timedChapter(chapter, report) {
-      if (chapter.pace !== undefined) report({ message: `the chapter speaks ${String(chapter.pace.words)} words` });
+      if (chapter.pace != null) report({ message: `the chapter speaks ${String(chapter.pace.words)} words` });
       chapter.timed.forEach((p, i) => {
         const says = [...p.says].map((s) => s.toFixed(1)).join(" ");
         report({

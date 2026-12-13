@@ -1,76 +1,300 @@
-// The `aula/no-useless-type-alias` rule of ./lint-plugin.ts, driven with plain fake AST nodes:
-// the rule's visitors are called in traversal order (the export of a file first when it wraps
-// a declaration, `Program:exit` last) and the reported problems are collected. No oxlint
-// runtime and no mocks: the fake context is a plain object with a `report` that records.
+// The nullish rules of `./lint-plugin.ts` (#1466): strict comparisons to `null` or
+// `undefined` are reported (the loose `== null` / `!= null` match both), and a nullish type
+// must carry both spellings: a union with exactly one of them, and an optional declaration
+// whose type carries neither, are reported; an optional method signature always is. The
+// `no-useless-type-alias` rule (#1472) is driven the same way, in traversal order with
+// `Program:exit` last. The visitors get plain fake nodes in the shapes oxlint hands them.
 import { expect, test } from "vitest";
 
 import plugin from "./lint-plugin.ts";
 
-const rule = plugin.rules["no-useless-type-alias"];
+interface FakeNode {
+  type: string;
+  value: unknown;
+  name?: string | null | undefined;
+  operator?: string | null | undefined;
+  optional?: boolean | null | undefined;
+  left?: FakeNode | null | undefined;
+  right?: FakeNode | null | undefined;
+  types?: readonly FakeNode[] | null | undefined;
+  typeAnnotation?: FakeNode | null | undefined;
+  elementType?: FakeNode | null | undefined;
+  body?: FakeNode | readonly FakeNode[] | null | undefined;
+  declaration?: FakeNode | null | undefined;
+  expression?: FakeNode | null | undefined;
+  extends?: readonly FakeNode[] | null | undefined;
+  id?: FakeNode | null | undefined;
+  local?: FakeNode | null | undefined;
+  source?: FakeNode | null | undefined;
+  specifiers?: readonly FakeNode[] | null | undefined;
+  typeArguments?: FakeNode | null | undefined;
+  typeName?: FakeNode | null | undefined;
+  typeParameters?: FakeNode | null | undefined;
+}
 
-const identifier = (name: string) => ({ type: "Identifier", name });
+const id = (name: string): FakeNode => ({ type: "Identifier", value: undefined, name });
+const literal = (value: unknown): FakeNode => ({ type: "Literal", value });
+const keyword = (type: string): FakeNode => ({ type, value: undefined });
+const stringType: FakeNode = keyword("TSStringKeyword");
+const nullType: FakeNode = keyword("TSNullKeyword");
+const undefinedType: FakeNode = keyword("TSUndefinedKeyword");
+const union = (...types: readonly FakeNode[]): FakeNode => ({ type: "TSUnionType", value: undefined, types });
+const annotation = (inner: FakeNode): FakeNode => ({
+  type: "TSTypeAnnotation",
+  value: undefined,
+  typeAnnotation: inner,
+});
+const paren = (inner: FakeNode): FakeNode => ({
+  type: "TSParenthesizedType",
+  value: undefined,
+  typeAnnotation: inner,
+});
+const comparison = (operator: string, left: FakeNode, right: FakeNode): FakeNode => ({
+  type: "BinaryExpression",
+  value: undefined,
+  operator,
+  left,
+  right,
+});
+
+/** The messages `no-strict-nullish-comparison` reports for `node`. */
+function strictMessages(node: FakeNode): string[] {
+  const messages: string[] = [];
+  const visitors = plugin.rules["no-strict-nullish-comparison"].create({
+    cwd: "",
+    filename: "x.ts",
+    options: [],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  visitors.BinaryExpression(node);
+  return messages;
+}
+
+/** The visitors of `no-incomplete-nullish-types` and the messages they report into. */
+function incomplete() {
+  const messages: string[] = [];
+  const visitors = plugin.rules["no-incomplete-nullish-types"].create({
+    cwd: "",
+    filename: "x.ts",
+    options: [],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  return { messages, visitors };
+}
+
+test("strict comparisons to null or undefined are reported, on either side", () => {
+  expect(strictMessages(comparison("===", id("x"), literal(null)))).toHaveLength(1);
+  expect(strictMessages(comparison("===", literal(null), id("x")))[0]).toContain("`== null`");
+  expect(strictMessages(comparison("!==", id("x"), id("undefined")))[0]).toContain("`!= null`");
+  expect(strictMessages(comparison("===", id("x"), id("undefined")))).toHaveLength(1);
+});
+
+test("loose comparisons and comparisons to other values are not reported", () => {
+  expect(strictMessages(comparison("==", id("x"), literal(null)))).toEqual([]);
+  expect(strictMessages(comparison("!=", id("x"), id("undefined")))).toEqual([]);
+  expect(strictMessages(comparison("===", id("x"), literal(0)))).toEqual([]);
+  expect(strictMessages(comparison("===", id("x"), literal("")))).toEqual([]);
+  expect(strictMessages(comparison("===", id("x"), id("other")))).toEqual([]);
+  expect(strictMessages(comparison("===", id("x"), id("y")))).toEqual([]);
+});
+
+test("a union with exactly one of null and undefined is reported; with both or neither it is not", () => {
+  for (const types of [union(stringType, nullType), union(stringType, undefinedType), union(nullType, stringType)]) {
+    const { messages, visitors } = incomplete();
+    visitors.TSUnionType(types);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("both `null` and `undefined`");
+  }
+  for (const types of [
+    union(stringType, nullType, undefinedType),
+    union(stringType, keyword("TSNumberKeyword")),
+    union(nullType, undefinedType),
+  ]) {
+    const { messages, visitors } = incomplete();
+    visitors.TSUnionType(types);
+    expect(messages).toEqual([]);
+  }
+});
+
+test("parenthesised union members still count as null and undefined", () => {
+  const { messages, visitors } = incomplete();
+  visitors.TSUnionType(union(stringType, paren(nullType), paren(undefinedType)));
+  expect(messages).toEqual([]);
+});
+
+test("an optional property whose type carries neither null nor undefined is reported", () => {
+  const bare: FakeNode = {
+    type: "TSPropertySignature",
+    value: undefined,
+    optional: true,
+    typeAnnotation: annotation(stringType),
+  };
+  const { messages, visitors } = incomplete();
+  visitors.TSPropertySignature(bare);
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toContain("must include `null | undefined`");
+
+  const withBoth: FakeNode = {
+    type: "TSPropertySignature",
+    value: undefined,
+    optional: true,
+    typeAnnotation: annotation(union(stringType, nullType, undefinedType)),
+  };
+  const second = incomplete();
+  second.visitors.TSPropertySignature(withBoth);
+  expect(second.messages).toEqual([]);
+
+  const required: FakeNode = { ...bare, optional: false };
+  const third = incomplete();
+  third.visitors.TSPropertySignature(required);
+  expect(third.messages).toEqual([]);
+});
+
+test("an optional property with one nullish spelling passes the optional check (the union check reports it)", () => {
+  const prop: FakeNode = {
+    type: "TSPropertySignature",
+    value: undefined,
+    optional: true,
+    typeAnnotation: annotation(union(stringType, nullType)),
+  };
+  const { messages, visitors } = incomplete();
+  visitors.TSPropertySignature(prop);
+  expect(messages).toEqual([]);
+  visitors.TSUnionType(union(stringType, nullType));
+  expect(messages).toHaveLength(1);
+});
+
+test("every optional declaration form is checked: identifier, class field, tuple member, optional type", () => {
+  const forms: readonly ((visit: ReturnType<typeof incomplete>["visitors"]) => void)[] = [
+    (v) =>
+      v.Identifier({
+        type: "Identifier",
+        value: undefined,
+        name: "x",
+        optional: true,
+        typeAnnotation: annotation(stringType),
+      }),
+    (v) =>
+      v.PropertyDefinition({
+        type: "PropertyDefinition",
+        value: undefined,
+        optional: true,
+        typeAnnotation: annotation(stringType),
+      }),
+    (v) =>
+      v.TSNamedTupleMember({ type: "TSNamedTupleMember", value: undefined, optional: true, elementType: stringType }),
+    (v) => v.TSOptionalType({ type: "TSOptionalType", value: undefined, typeAnnotation: stringType }),
+  ];
+  for (const form of forms) {
+    const { messages, visitors } = incomplete();
+    form(visitors);
+    expect(messages).toHaveLength(1);
+  }
+  // An optional identifier with no annotation at all is not this rule's business.
+  const { messages, visitors } = incomplete();
+  visitors.Identifier({ type: "Identifier", value: undefined, name: "x", optional: true });
+  visitors.Identifier({ type: "Identifier", value: undefined, name: "x" });
+  expect(messages).toEqual([]);
+});
+
+test("an optional method signature is always reported; a required one is not", () => {
+  const { messages, visitors } = incomplete();
+  visitors.TSMethodSignature({ type: "TSMethodSignature", value: undefined, optional: true });
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toContain("function-valued property");
+  visitors.TSMethodSignature({ type: "TSMethodSignature", value: undefined });
+  expect(messages).toHaveLength(1);
+});
 
 /** A fake `type <name> = ...` declaration; by default the one-to-one form `type <name> = Orig`. */
 function alias(
   name: string,
-  options: { generic?: boolean; parameterized?: boolean; qualified?: boolean; structured?: boolean } = {},
-) {
+  options: {
+    generic?: boolean | null | undefined;
+    parameterized?: boolean | null | undefined;
+    qualified?: boolean | null | undefined;
+    structured?: boolean | null | undefined;
+  } = {},
+): FakeNode {
   return {
     type: "TSTypeAliasDeclaration",
-    id: identifier(name),
+    value: undefined,
+    id: id(name),
     typeAnnotation: options.structured
-      ? { type: "TSUnionType" }
+      ? { type: "TSUnionType", value: undefined, types: [] }
       : {
           type: "TSTypeReference",
-          typeName: options.qualified ? { type: "TSQualifiedName" } : identifier("Orig"),
-          ...(options.parameterized ? { typeArguments: {} } : {}),
+          value: undefined,
+          typeName: options.qualified ? { type: "TSQualifiedName", value: undefined } : id("Orig"),
+          ...(options.parameterized
+            ? { typeArguments: { type: "TSTypeParameterInstantiation", value: undefined } }
+            : {}),
         },
-    ...(options.generic ? { typeParameters: {} } : {}),
+    ...(options.generic ? { typeParameters: { type: "TSTypeParameterDeclaration", value: undefined } } : {}),
   };
 }
 
 /** A fake `interface <name> extends Orig ...`; by default empty, extending only `Orig`. */
 function iface(
   name: string,
-  options: { generic?: boolean; genericHeritage?: boolean; members?: boolean; parents?: number } = {},
-) {
-  const heritage = (parent: string) => ({
+  options: {
+    generic?: boolean | null | undefined;
+    genericHeritage?: boolean | null | undefined;
+    members?: boolean | null | undefined;
+    parents?: number | null | undefined;
+  } = {},
+): FakeNode {
+  const heritage = (parent: string): FakeNode => ({
     type: "TSInterfaceHeritage",
-    expression: identifier(parent),
-    ...(options.genericHeritage && parent === "Orig" ? { typeArguments: {} } : {}),
+    value: undefined,
+    expression: id(parent),
+    ...(options.genericHeritage && parent === "Orig"
+      ? { typeArguments: { type: "TSTypeParameterInstantiation", value: undefined } }
+      : {}),
   });
   return {
     type: "TSInterfaceDeclaration",
-    id: identifier(name),
+    value: undefined,
+    id: id(name),
     extends: ["Orig", "Other"].slice(0, options.parents ?? 1).map(heritage),
-    body: { type: "TSInterfaceBody", body: options.members ? [{ type: "TSPropertySignature" }] : [] },
-    ...(options.generic ? { typeParameters: {} } : {}),
+    body: {
+      type: "TSInterfaceBody",
+      value: undefined,
+      body: options.members ? [{ type: "TSPropertySignature", value: undefined }] : [],
+    },
+    ...(options.generic ? { typeParameters: { type: "TSTypeParameterDeclaration", value: undefined } } : {}),
   };
 }
 
 /** A fake `export <declaration>`. */
-const inlineExport = (declaration: { type: string }) => ({
+const inlineExport = (declaration: FakeNode): FakeNode => ({
   type: "ExportNamedDeclaration",
+  value: undefined,
   declaration,
   specifiers: [],
   source: null,
 });
 
 /** A fake `export { <local> as <exported> }`, with a `from` source when `source` is given. */
-function exportList(local: string, exported: string = local, source: { type: string } | null = null) {
+function exportList(local: string, exported: string = local, source: FakeNode | null | undefined = null): FakeNode {
   return {
     type: "ExportNamedDeclaration",
-    specifiers: [{ type: "ExportSpecifier", local: identifier(local), exported: identifier(exported) }],
+    value: undefined,
+    specifiers: [{ type: "ExportSpecifier", value: undefined, local: id(local) }],
     source,
   };
 }
 
 const FILE = "/repo/packages/aula-core/src/engine.ts";
 
-/** The problems the rule reports for the fake nodes `nodes` of `filename`, in traversal order. */
-function run(filename: string, nodes: readonly { type: string }[]) {
+/** The problems `no-useless-type-alias` reports for the fake nodes `nodes` of `filename`. */
+function aliasRun(filename: string, nodes: readonly FakeNode[]) {
   const reported: { name: string; message: string }[] = [];
-  const visitors = rule.create({
+  const visitors = plugin.rules["no-useless-type-alias"].create({
     cwd: "/repo",
     filename,
     options: [],
@@ -92,17 +316,17 @@ function run(filename: string, nodes: readonly { type: string }[]) {
         break;
     }
   }
-  visitors["Program:exit"]();
+  visitors["Program:exit"]?.();
   return reported;
 }
 
 /** The names reported for one declaration node, in `filename` (the engine by default). */
-function declared(node: { type: string }, filename: string = FILE) {
-  return run(filename, [node]).map(({ name }) => name);
+function declared(node: FakeNode, filename: string = FILE) {
+  return aliasRun(filename, [node]).map(({ name }) => name);
 }
 
 test("a one-to-one alias is reported, with the advice to use the original name", () => {
-  const reported = run(FILE, [alias("Internal")]);
+  const reported = aliasRun(FILE, [alias("Internal")]);
   expect(reported.map(({ name }) => name)).toEqual(["Internal"]);
   expect(reported[0]?.message).toBe("Avoid one-to-one type aliases. Use the original type name directly.");
 });
@@ -116,23 +340,23 @@ test("an alias with type parameters, a parameterized target, a qualified name or
 
 test("an exported alias is not reported, inline or by a list at the bottom, under its own or another name", () => {
   const inline = alias("Inline");
-  expect(run(FILE, [inlineExport(inline), inline])).toEqual([]);
+  expect(aliasRun(FILE, [inlineExport(inline), inline])).toEqual([]);
   const listed = alias("Listed");
-  expect(run(FILE, [listed, exportList("Listed")])).toEqual([]);
+  expect(aliasRun(FILE, [listed, exportList("Listed")])).toEqual([]);
   const renamed = alias("Internal");
-  expect(run(FILE, [renamed, exportList("Internal", "Public")])).toEqual([]);
+  expect(aliasRun(FILE, [renamed, exportList("Internal", "Public")])).toEqual([]);
 });
 
 test("a re-export from another module does not exempt a declaration of this file with the same name", () => {
   const local = alias("Shared");
-  expect(run(FILE, [local, exportList("Shared", "Shared", identifier("elsewhere"))]).map(({ name }) => name)).toEqual([
+  expect(aliasRun(FILE, [local, exportList("Shared", "Shared", id("elsewhere"))]).map(({ name }) => name)).toEqual([
     "Shared",
   ]);
 });
 
 test("an empty interface extending one plain name is reported; its forms with meaning are not", () => {
   expect(declared(iface("Empty"))).toEqual(["Empty"]);
-  expect(run(FILE, [iface("Exported"), exportList("Exported")])).toEqual([]);
+  expect(aliasRun(FILE, [iface("Exported"), exportList("Exported")])).toEqual([]);
   expect(declared(iface("WithMembers", { members: true }))).toEqual([]);
   expect(declared(iface("Generic", { generic: true }))).toEqual([]);
   expect(declared(iface("GenericHeritage", { genericHeritage: true }))).toEqual([]);

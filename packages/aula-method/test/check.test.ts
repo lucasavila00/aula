@@ -11,10 +11,10 @@ type CheckJson = {
 
 /** True when `value` looks like the JSON of `aula check --json`. */
 function isCheckJson(value: unknown): value is CheckJson {
-  if (value === null || typeof value !== "object") return false;
+  if (value == null || typeof value !== "object") return false;
   if (!("findings" in value) || !Array.isArray(value.findings)) return false;
   return value.findings.every((f: unknown) => {
-    if (f === null || typeof f !== "object" || !("code" in f)) return false;
+    if (f == null || typeof f !== "object" || !("code" in f)) return false;
     return typeof f.code === "string";
   });
 }

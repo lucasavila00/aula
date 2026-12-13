@@ -45,15 +45,15 @@ function stepLine(e: Span, depth: number): string {
   const parsed = Parsers.StepArgs.safeParse(e.raw);
   const args = parsed.success ? parsed.data.args : {};
   const where: string[] = [];
-  if (args.src_func !== undefined) where.push(`${args.src_file ?? ""} ${args.src_func}`);
+  if (args.src_func != null) where.push(`${args.src_file ?? ""} ${args.src_func}`);
   const data = args.data ?? {};
-  if (data.url !== undefined && data.url !== "")
+  if (data.url != null && data.url !== "")
     where.push(
-      `${data.functionName === undefined || data.functionName === "" ? "(anonymous)" : data.functionName} ${data.url}:${String(data.lineNumber)}:${String(data.columnNumber)}`,
+      `${data.functionName == null || data.functionName === "" ? "(anonymous)" : data.functionName} ${data.url}:${String(data.lineNumber)}:${String(data.columnNumber)}`,
     );
-  if (data.type !== undefined) where.push(data.type);
+  if (data.type != null) where.push(data.type);
   const source = where.length > 0 ? ` (${where.join(", ")})` : "";
-  const cpu = e.tdur === undefined ? "" : `, ${ms(e.tdur)} ms CPU`;
+  const cpu = e.tdur == null ? "" : `, ${ms(e.tdur)} ms CPU`;
   return `${"  ".repeat(depth)}${e.name}${source}: ${ms(e.dur)} ms${cpu}`;
 }
 
@@ -88,22 +88,22 @@ export function mainThreadTasks(
       event.pid === pid &&
       Parsers.ThreadName.parse(raw).args.name === "CrRendererMain",
   )?.event;
-  if (main === undefined) throw new Error("The trace has no main thread of the page");
+  if (main == null) throw new Error("The trace has no main thread of the page");
   const spans: Span[] = [];
   for (const { event, raw } of events)
-    if (event.ph === "X" && event.pid === main.pid && event.tid === main.tid && event.dur !== undefined)
+    if (event.ph === "X" && event.pid === main.pid && event.tid === main.tid && event.dur != null)
       spans.push({ ...event, dur: event.dur, raw });
   spans.sort((a, b) => a.ts - b.ts || b.dur - a.dur);
   // The top-level tasks: a RunTask in a RunTask (a nested run loop) is part of the outer one.
   const runs: Span[] = [];
   for (const e of spans) {
     const last = runs.at(-1);
-    if (e.name === "RunTask" && (last === undefined || e.ts >= last.ts + last.dur)) runs.push(e);
+    if (e.name === "RunTask" && (last == null || e.ts >= last.ts + last.dur)) runs.push(e);
   }
   if (runs.length === 0) throw new Error("The trace has no task of the page's main thread");
   // Chromium gives no CPU time for some very short tasks (a few microseconds). Such a task counts
   // its wall time as its CPU time.
-  if (!runs.some((e) => e.tdur !== undefined)) throw new Error("The trace has no CPU time of the tasks");
+  if (!runs.some((e) => e.tdur != null)) throw new Error("The trace has no CPU time of the tasks");
   const tasks: Task[] = [];
   for (const run of runs) {
     const cpu = (run.tdur ?? run.dur) / 1000;

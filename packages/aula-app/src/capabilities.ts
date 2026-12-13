@@ -29,10 +29,10 @@ export interface FilesLike {
   bundle(): Promise<BundleResult>;
   /** The bytes of `path` (a clip of an `embed` or a picture of `m.Image`), or null when there is
    * no such file. */
-  bytes(path: string): Promise<Uint8Array | null>;
+  bytes(path: string): Promise<Uint8Array | null | undefined>;
   /** The site's title and its videos, from the site bundle, so the list shows before the engine
    * loads; null when the bundle has diagnostics, and the build worker lists them. */
-  listing(): Promise<{ title: string; videos: Video[] } | null>;
+  listing(): Promise<{ title: string; videos: Video[] } | null | undefined>;
   /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;
 }
@@ -40,7 +40,7 @@ export interface FilesLike {
 /** The module of an entry that provides `files`. */
 export interface FilesModule {
   /** The workspace's source; null while there is none. */
-  files(): FilesLike | null;
+  files(): FilesLike | null | undefined;
 }
 
 /** Sound on one audio clock (Web Audio). */

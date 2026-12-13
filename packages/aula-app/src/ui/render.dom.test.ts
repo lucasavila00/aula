@@ -31,7 +31,7 @@ const captioned = (captions: KeptCaptions): UiState => choosing({ captions: view
 
 /** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
  * recommended"). */
-const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState => {
+const onMaeve = (picked: Voice | null | undefined, change: Partial<UiState> = {}): UiState => {
   const theme = {
     narrator: "phonon/maeve",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
@@ -41,7 +41,7 @@ const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState =
     background: "#F6F1E7",
   } as const;
   return choosing(
-    { narrator: picked === null ? VIDEO : viewer(picked) },
+    { narrator: picked == null ? VIDEO : viewer(picked) },
     {
       videoValues: { ...start().videoValues, narrator: "phonon/maeve" },
       video: { name: "voice-phonon", theme },

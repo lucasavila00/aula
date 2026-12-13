@@ -50,7 +50,7 @@ export function assetModule(file: string): string {
 export function isAsset(value: unknown): value is Asset {
   return (
     typeof value === "object" &&
-    value !== null &&
+    value != null &&
     Reflect.get(value, Symbol.for(MARK)) === true &&
     typeof Reflect.get(value, "file") === "string"
   );
@@ -109,7 +109,7 @@ export function unknownFile(specifier: string): ImportProblem {
 
 /** The place of the import of `specifier` in the module text `source`: the first line that has
  * the specifier in quotes (line and column from 1), or undefined. */
-export function importAt(source: string, specifier: string): { line: number; col: number } | undefined {
+export function importAt(source: string, specifier: string): { line: number; col: number } | undefined | null {
   for (const [index, line] of source.split("\n").entries()) {
     const col = Math.max(line.indexOf(`"${specifier}"`), line.indexOf(`'${specifier}'`));
     if (col >= 0) return { line: index + 1, col: col + 1 };
@@ -122,11 +122,11 @@ export function importAt(source: string, specifier: string): { line: number; col
 export function importError(
   problem: ImportProblem,
   importer: string,
-  source: string | undefined,
+  source: string | undefined | null,
   specifier: string,
 ): AulaError {
   const { code, message, hint } = problem;
-  const place = source === undefined ? undefined : importAt(source, specifier);
+  const place = source == null ? undefined : importAt(source, specifier);
   return new AulaError({ severity: "error", code, message, hint, stack: [], related: [] }, undefined, {
     file: importer,
     line: place?.line ?? 1,
@@ -152,8 +152,8 @@ export type AssetUse = keyof typeof USES;
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {
   frames(error: Error): readonly Frame[];
-  name(file: string): string | undefined;
-  media?(path: string): MediaSource | undefined;
+  name(file: string): string | undefined | null;
+  media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }
 
 /** A resolved file: its path from the root of the run, its size and its bytes. */
@@ -164,7 +164,7 @@ export interface ResolvedAsset {
   readonly size: number;
   read(): Uint8Array;
   /** An error of this file (its content, or its kind for the use), at the line of the use. */
-  fail(code: string, message: string, hint?: string): Diagnostic;
+  fail(code: string, message: string, hint?: string | null | undefined): Diagnostic;
 }
 
 /** Where a file is used: the host, and the places that the errors name. */
@@ -174,7 +174,7 @@ export interface AssetPlace {
   related: readonly { label: string; location: Location }[];
   /** The file of the run when no frame of a use is a file of the user (a use in aula's own
    * code): the chapter file, or the project file for the title card. */
-  fallback: Frame | undefined;
+  fallback: Frame | undefined | null;
 }
 
 /** The files of aula's own modules: a frame in them is never the line of a use. */
@@ -186,12 +186,12 @@ export function ownModule(mark: Error): void {
 }
 
 /** The first frame of `call` in a file of the user, with its name. */
-function frameOf(host: AssetHost, call: Error): { frame: Frame; name: string } | undefined {
+function frameOf(host: AssetHost, call: Error): { frame: Frame; name: string } | undefined | null {
   const own = new Set(OWN.map((mark) => host.frames(mark)[0]?.file));
   for (const frame of host.frames(call)) {
     if (own.has(frame.file)) continue;
     const name = host.name(frame.file);
-    if (name !== undefined) return { frame, name };
+    if (name != null) return { frame, name };
   }
   return undefined;
 }
@@ -208,7 +208,7 @@ export function notAsset(use: string, value: unknown): { message: string; hint: 
   const path = typeof value === "string" && value.trim() !== "" ? value : "pictures/shot.png";
   const specifier = path.startsWith(".") ? path : `./${path}`;
   const what =
-    typeof value === "string" ? `the string ${JSON.stringify(value)}` : value === null ? "null" : typeof value;
+    typeof value === "string" ? `the string ${JSON.stringify(value)}` : value == null ? "null" : typeof value;
   return {
     message: `${use}: give an imported file, not ${what}`,
     hint: `import the file at the top of the module, and give its default export: import file from ${JSON.stringify(specifier)}`,
@@ -226,20 +226,20 @@ export function resolveAsset(
   const { host } = place;
   const from = frameOf(host, used);
   const fallback = place.fallback;
-  const location: Location | undefined =
-    from !== undefined
+  const location: Location | undefined | null =
+    from != null
       ? { file: from.name, line: from.frame.line, col: from.frame.col }
-      : fallback === undefined
+      : fallback == null
         ? undefined
         : { file: host.name(fallback.file) ?? fallback.file, line: fallback.line, col: fallback.col };
-  const fail = (code: string, message: string, hint?: string): Diagnostic => ({
+  const fail = (code: string, message: string, hint?: string | null | undefined): Diagnostic => ({
     severity: "error",
     code,
     message,
-    ...(location === undefined ? {} : { location }),
+    ...(location == null ? {} : { location }),
     stack: [],
     related: [...place.related],
-    ...(hint === undefined ? {} : { hint }),
+    ...(hint == null ? {} : { hint }),
   });
   if (!isAsset(value)) {
     const { message, hint } = notAsset(use, value);
@@ -252,7 +252,7 @@ export function resolveAsset(
     return fail("asset-kind", `${use}: ${quoted} is not ${spec.what}`, `give ${use} ${spec.what}`);
   }
   const source = host.media?.(path);
-  if (source === undefined) {
+  if (source == null) {
     return fail("asset-missing", `${use}: no file ${quoted}`, "add the file, or correct the path of its import");
   }
   return { path, size: source.size, read: () => source.read(), fail };

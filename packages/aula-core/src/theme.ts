@@ -24,7 +24,7 @@ export interface ColorPair {
 /** A colour of a part of a theme: a pair, or the colour of one mode (`{ dark: "#8AB4F8" }`, merged
  * over the other mode of the parts before it). In a part that forces a mode (`mode: "light"`), a
  * plain colour is the colour of that mode. */
-export type ColorPart = Color | { readonly light?: Color; readonly dark?: Color };
+export type ColorPart = Color | { readonly light?: Color | null | undefined; readonly dark?: Color | null | undefined };
 
 /** The house style of a video: what the engine draws (`picture`), what the narrator speaks
  * (`narration`), and the captions (`captions`) and the page (`page`) of the player. `m.theme` is
@@ -156,7 +156,10 @@ type Group = Exclude<keyof Theme, "mode" | "ruleSet">;
 /** A part of a theme: each group and each field is optional, and each colour is a `ColorPart`. A
  * kit exports one, and a series and a video give one (`AulaSeries({ theme })`,
  * `AulaVideo({ theme })`). */
-export type ThemePart = { readonly mode?: Theme["mode"]; readonly ruleSet?: RuleSet } & {
+export type ThemePart = {
+  readonly mode?: Theme["mode"] | null | undefined;
+  readonly ruleSet?: RuleSet | null | undefined;
+} & {
   readonly [G in Group]?: { readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : Theme[G][F] };
 };
 
@@ -201,7 +204,7 @@ export const theme: Theme = {
 type FieldCheck = (at: string, value: unknown, call: Error) => void;
 
 /** True for an object that is not an array. */
-const isObject = (v: unknown): v is object => typeof v === "object" && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
 
 const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
@@ -326,8 +329,8 @@ const fonts: FieldCheck = (at, value, call) => {
       const { message, hint } = notAsset(`${here}.file`, file);
       fault(message, hint);
     }
-    if (w !== undefined) weight(`${here}.weight`, w, call);
-    if (style !== undefined && style !== "normal" && style !== "italic") {
+    if (w != null) weight(`${here}.weight`, w, call);
+    if (style != null && style !== "normal" && style !== "italic") {
       fault(`${here}: style must be "normal" or "italic"`, usage);
     }
   }
@@ -449,7 +452,7 @@ const ruleSet: FieldCheck = (at, value) => {
  * its field (`undefined` too: a part leaves out a field that it does not give). `field` names
  * the part in the messages (`"theme"` for a `theme`, `"base"` for a `base`). */
 export function checkThemePart(name: string, part: unknown, call: Error, field = "theme"): void {
-  if (part === undefined) return;
+  if (part == null) return;
   const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/aula" } }`;
   if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);
   const mode: unknown = Reflect.get(part, "mode");
@@ -464,7 +467,7 @@ export function checkThemePart(name: string, part: unknown, call: Error, field =
       continue;
     }
     const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
-    if (fieldChecks === undefined) {
+    if (fieldChecks == null) {
       fault(
         `${name}: a theme has no group ${group}`,
         `give only mode, ruleSet and the groups ${Object.keys(table).join(", ")}`,
@@ -473,7 +476,7 @@ export function checkThemePart(name: string, part: unknown, call: Error, field =
     if (!isObject(fields)) fault(`${name}: ${field}.${group} must be an object of fields`, usage);
     for (const [fieldName, value] of Object.entries(fields)) {
       const check = Object.hasOwn(fieldChecks, fieldName) ? fieldChecks[fieldName] : undefined;
-      if (check === undefined) {
+      if (check == null) {
         fault(
           `${name}: ${field}.${group} has no field ${fieldName}`,
           `give only the fields ${Object.keys(fieldChecks).join(", ")}`,
@@ -488,20 +491,25 @@ export function checkThemePart(name: string, part: unknown, call: Error, field =
 const faceOf = (font: FontFile): string =>
   JSON.stringify([
     font.family.toLowerCase(),
-    font.weight === undefined ? null : weightNumber("fonts", font.weight),
+    font.weight == null ? null : weightNumber("fonts", font.weight),
     font.style ?? "normal",
   ]);
 
 /** The font files of `later` added to `earlier`: for one face, the file of `later` wins. */
-function addFonts(earlier: readonly FontFile[] | undefined, later: readonly FontFile[]): readonly FontFile[] {
+function addFonts(earlier: readonly FontFile[] | undefined | null, later: readonly FontFile[]): readonly FontFile[] {
   const faces = new Set(later.map(faceOf));
   return [...(earlier ?? []).filter((font) => !faces.has(faceOf(font))), ...later];
 }
 
 /** The page colour `value` of a part that forces the mode `mode`, as the modes that it gives: a
  * plain colour is the colour of the forced mode (the check allows it only with one). */
-const modesOf = (value: ColorPart, mode: Theme["mode"] | undefined): Partial<ColorPair> =>
-  typeof value === "string" ? { [mode === "light" ? "light" : "dark"]: value } : value;
+const modesOf = (value: ColorPart, mode: Theme["mode"] | undefined | null): Partial<ColorPair> => {
+  if (typeof value === "string") return { [mode === "light" ? "light" : "dark"]: value };
+  const pair: Partial<ColorPair> = {};
+  if (value.light != null) pair.light = value.light;
+  if (value.dark != null) pair.dark = value.dark;
+  return pair;
+};
 
 /** The parts laid over each other, in order: for each field, the last part that gives it wins.
  * Each mode of a page colour is a field of its own: `{ dark: "#8AB4F8" }` keeps the light colour
@@ -517,32 +525,32 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   const call = new Error("m.mergeTheme");
   const merged: Record<string, Record<string, unknown>> = {};
-  let mode: Theme["mode"] | undefined;
+  let mode: Theme["mode"] | undefined | null;
   const byId = new Map<string, Rule>();
   let given = false;
-  let files: readonly FontFile[] | undefined;
-  let words: Lexicon | undefined;
-  let accent: Partial<ColorPair> | undefined;
+  let files: readonly FontFile[] | undefined | null;
+  let words: Lexicon | undefined | null;
+  let accent: Partial<ColorPair> | undefined | null;
   for (const part of parts) {
     checkThemePart("m.mergeTheme", part, call);
     const { mode: forced, ruleSet: rules, ...groups } = part;
-    if (forced !== undefined) mode = forced;
-    if (rules !== undefined) {
+    if (forced != null) mode = forced;
+    if (rules != null) {
       given = true;
       for (const rule of rules) byId.set(rule.id, rule);
     }
     for (const [group, fields] of Object.entries(groups)) {
       Object.assign((merged[group] ??= {}), fields);
     }
-    if (part.page?.accent !== undefined) accent = { ...accent, ...modesOf(part.page.accent, forced) };
-    if (part.picture?.fonts !== undefined) files = addFonts(files, part.picture.fonts);
-    if (part.narration?.lexicon !== undefined) words = { ...words, ...part.narration.lexicon };
+    if (part.page?.accent != null) accent = { ...accent, ...modesOf(part.page.accent, forced) };
+    if (part.picture?.fonts != null) files = addFonts(files, part.picture.fonts);
+    if (part.narration?.lexicon != null) words = { ...words, ...part.narration.lexicon };
   }
-  if (files !== undefined) Object.assign((merged["picture"] ??= {}), { fonts: files });
-  if (words !== undefined) Object.assign((merged["narration"] ??= {}), { lexicon: words });
-  if (accent !== undefined) Object.assign((merged["page"] ??= {}), { accent });
+  if (files != null) Object.assign((merged["picture"] ??= {}), { fonts: files });
+  if (words != null) Object.assign((merged["narration"] ??= {}), { lexicon: words });
+  if (accent != null) Object.assign((merged["page"] ??= {}), { accent });
   const withRules = given ? { ruleSet: [...byId.values()], ...merged } : merged;
-  return mode === undefined ? withRules : { mode, ...withRules };
+  return mode == null ? withRules : { mode, ...withRules };
 }
 
 /** `complete`, the theme of a video that its narrator speaks: with a non-commercial voice (#1438),
@@ -552,6 +560,6 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
 export function withVoiceNotice(complete: Theme): Theme {
   if (!nonCommercial(complete.narration.narrator)) return complete;
   const own = noticeText(complete.picture.notice);
-  const text = own === undefined ? VOICE_NOTICE : `${VOICE_NOTICE} · ${own}`;
+  const text = own == null ? VOICE_NOTICE : `${VOICE_NOTICE} · ${own}`;
   return { ...complete, picture: { ...complete.picture, notice: text } };
 }

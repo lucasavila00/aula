@@ -16,15 +16,15 @@ const SLABS = ["_d1", "_d2", "_d3", "_d4"];
 /** A keyed list: `[key, mobject]` pairs. */
 type Keyed = [string, m.Mobject][];
 
-const get = (items: Keyed, key: string): m.Mobject | null => {
+const get = (items: Keyed, key: string): m.Mobject | null | undefined => {
   const found = items.find(([name]) => name === key);
-  return found === undefined ? null : found[1];
+  return found == null ? null : found[1];
 };
 
 /** The mobject of `key`, which the chapter knows is in `items`. */
 const need = (items: Keyed, key: string): m.Mobject => {
   const found = get(items, key);
-  if (found === null) {
+  if (found == null) {
     throw new Error(`${key} is not in the list`);
   }
   return found;
@@ -149,7 +149,7 @@ export default AulaChapter({
     ): [m.Animation[], m.Mobject[]] => {
       const carriers = keys
         .flatMap((key) => [get(people, key), get(crowds, key), get(tied, key)])
-        .filter((mob) => mob !== null);
+        .filter((mob) => mob != null);
       const [blocks, anims] = target.withdraw(keys, { assets, liabilities }, m.mul(m.RIGHT, 3.2), carriers);
       const children = blocks.submobjects;
       keys.forEach((key, i) => {
