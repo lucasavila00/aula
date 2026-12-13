@@ -223,8 +223,7 @@ export class Transport {
         // A play at another position: the gain falls at the old position first. The segments of
         // the fall keep the id of the command before: the page has no segment of this play until
         // it plays at its place.
-        const { at: jumpAt, limit, id: jumpId } = message;
-        this.jump = { at: jumpAt, limit, id: jumpId };
+        this.jump = message;
       }
       return;
     }

@@ -30,6 +30,7 @@ import {
   VIEWS,
 } from "@beff/aula-video";
 
+import { pick } from "@beff/aula-core/pick";
 import type { Shell, SideFocus } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
@@ -289,22 +290,12 @@ function Playlist({
   currentRef: { current: HTMLElement | null | undefined };
 }) {
   const shell = useShell();
-  const { site, videos, chosen } = useSelector(
-    shell.side,
-    (side) => {
-      const { site: selectedSite, videos: selectedVideos, chosen: selectedChosen } = side;
-      return { site: selectedSite, videos: selectedVideos, chosen: selectedChosen };
-    },
-    { compare: shallow },
-  );
-  const { playlist, manyVideos } = useSelector(
-    shell.ui,
-    (ui) => {
-      const { playlist: selectedPlaylist, manyVideos: selectedManyVideos } = ui;
-      return { playlist: selectedPlaylist, manyVideos: selectedManyVideos };
-    },
-    { compare: shallow },
-  );
+  const { site, videos, chosen } = useSelector(shell.side, (side) => pick(side, ["site", "videos", "chosen"]), {
+    compare: shallow,
+  });
+  const { playlist, manyVideos } = useSelector(shell.ui, (ui) => pick(ui, ["playlist", "manyVideos"]), {
+    compare: shallow,
+  });
   // The list opens on the current video.
   useLayoutEffect(() => {
     if (playlist) reveal(listRef.current, currentRef.current);
@@ -625,7 +616,7 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, Ref<HTMLButtonElement>> 
  * two columns of the wide layout (`columns`), where the side column is as high as the viewport, is
  * it a panel with its own scroll. */
 function ArticleChapters(props: { video: string; titles: readonly string[] }) {
-  const { titles, video } = props;
+  const { titles } = props;
   const shell = useShell();
   return (
     <div
@@ -637,7 +628,7 @@ function ArticleChapters(props: { video: string; titles: readonly string[] }) {
           <li key={at}>
             <Link
               to={routeOf("article")}
-              params={{ video }}
+              params={pick(props, ["video"])}
               hash={`c${String(at)}`}
               activeOptions={SECTION}
               className={ROW}
@@ -656,7 +647,7 @@ function ArticleChapters(props: { video: string; titles: readonly string[] }) {
  * its timeline, the title card first), each a link to its chapter slide (`#c<n>` of the
  * slides page), which the fragment follows by replace as the carousel moves. */
 function SlideChapters(props: { video: string; titles: readonly string[] }) {
-  const { titles, video } = props;
+  const { titles } = props;
   const shell = useShell();
   return (
     <div
@@ -668,7 +659,7 @@ function SlideChapters(props: { video: string; titles: readonly string[] }) {
           <li key={at}>
             <Link
               to={routeOf("slides")}
-              params={{ video }}
+              params={pick(props, ["video"])}
               hash={`c${String(at)}`}
               activeOptions={SECTION}
               className={ROW}
@@ -708,22 +699,7 @@ export function Side() {
   const shell = useShell();
   const { videos, chosen, focus, chapters, notice } = useSelector(
     shell.side,
-    (side) => {
-      const {
-        videos: selectedVideos,
-        chosen: selectedChosen,
-        focus: selectedFocus,
-        chapters: selectedChapters,
-        notice: selectedNotice,
-      } = side;
-      return {
-        videos: selectedVideos,
-        chosen: selectedChosen,
-        focus: selectedFocus,
-        chapters: selectedChapters,
-        notice: selectedNotice,
-      };
-    },
+    (side) => pick(side, ["videos", "chosen", "focus", "chapters", "notice"]),
     { compare: shallow },
   );
   const shown = shownView(useMatches({ select: (matches) => matches.at(-1) }));

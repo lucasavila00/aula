@@ -18,11 +18,10 @@ export const load = (...args: Parameters<typeof tts.TtsModel.load>): Model => tt
 
 /** The options of the component for `c`: the default voice. The engine has no speed option. */
 export function options(c: Call = {}): Parameters<Model["speak"]>[1] {
-  const { voice } = c;
-  return {
-    ...(voice == null ? {} : { voice }),
-    ...(c.durations == null ? {} : { durations: Uint32Array.from(c.durations) }),
-  };
+  const given: Parameters<Model["speak"]>[1] = {};
+  if (c.durations != null) given.durations = Uint32Array.from(c.durations);
+  if (c.voice != null) given.voice = c.voice;
+  return given;
 }
 
 /** SHA-256 of the output of the optimized build on the fixed inputs of test/adversarial.test.ts.

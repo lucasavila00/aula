@@ -7,6 +7,7 @@
 // worker, which gives it to the page.
 
 import type { NarrationLanguage, Voice } from "@beff/aula-core";
+import { pick } from "@beff/aula-core/pick";
 import { type TextCue, VOICES } from "@beff/aula-narration";
 import { DroppedCue, type VoiceLike } from "@beff/aula-video";
 
@@ -66,8 +67,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       const answer = await ask(cue, voice);
       if (answer.kind === "dropped") throw new DroppedCue(voice);
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);
-      const { samples, sampleRate, words, sentences } = answer;
-      return { samples, sampleRate, words, sentences };
+      return pick(answer, ["samples", "sampleRate", "words", "sentences"]);
     },
   };
 }

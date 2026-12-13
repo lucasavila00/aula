@@ -20,6 +20,8 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Suspense, use, useEffect, useRef } from "react";
 
+import { pick } from "@beff/aula-core/pick";
+
 import { useShell } from "./context.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
@@ -39,20 +41,7 @@ export function Article() {
   const hash = useRouterState({ select: (state) => state.location.hash });
   const { chapters, paragraphs, chosen, notice } = useSelector(
     shell.side,
-    (side) => {
-      const {
-        chapters: selectedChapters,
-        paragraphs: selectedParagraphs,
-        chosen: selectedChosen,
-        notice: selectedNotice,
-      } = side;
-      return {
-        chapters: selectedChapters,
-        paragraphs: selectedParagraphs,
-        chosen: selectedChosen,
-        notice: selectedNotice,
-      };
-    },
+    (side) => pick(side, ["chapters", "paragraphs", "chosen", "notice"]),
     { compare: shallow },
   );
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the

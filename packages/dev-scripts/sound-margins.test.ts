@@ -18,6 +18,7 @@ import * as fs from "node:fs/promises";
 import { Capabilities } from "@beff/diy";
 import { initG2p } from "@beff/aula-core/run";
 import { LEAD_MARGIN, TRAIL_MARGIN } from "@beff/aula-core/text";
+import { pick } from "../aula-core/src/pick.ts";
 import { expect, test } from "vitest";
 
 import {
@@ -151,13 +152,12 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
     const again = await fresh.speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
     expect(again.words).toEqual(speech.words);
-    const { spoken } = again;
     expect(timing).toEqual({
       samples: again.samples.length,
       sampleRate: RATE,
       words: again.words,
       sentences: again.sentences,
-      ...(spoken == null ? {} : { spoken }),
+      ...(again.spoken == null ? {} : pick(again, ["spoken"])),
     });
   },
 );

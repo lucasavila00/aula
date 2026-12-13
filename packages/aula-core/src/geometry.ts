@@ -1933,7 +1933,7 @@ export function LabeledPolygram(
   const { label, precision: precisionValue = 0.01, labelConfig: _l, boxConfig: _b, frameConfig: _f, ...style } = o;
   const precision = precisionValue ?? 0.01;
   const m = Polygram(...groups, style);
-  const l = Label(label, labelOptions(o));
+  const l = Label(label, o);
   l.moveTo(polylabel(groups, precision));
   return m.add(l);
 }

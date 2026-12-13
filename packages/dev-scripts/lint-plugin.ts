@@ -311,8 +311,8 @@ function patternBindings(pattern: Node | null | undefined, source: string, into:
   for (const property of pattern.properties ?? []) {
     if (property.type !== "Property" || property.kind !== "init" || property.computed || property.method) continue;
     const keyName = staticKeyName(property.key);
-    const local = property.value;
-    if (keyName == null || local == null || local.type !== "Identifier" || typeof local.name !== "string") continue;
+    const local: unknown = property.value;
+    if (keyName == null || !isNode(local) || local.type !== "Identifier" || typeof local.name !== "string") continue;
     into.set(local.name, { source, prop: keyName });
   }
 }

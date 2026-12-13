@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript } from "@beff/aula-core/text";
+import { pick } from "../aula-core/src/pick.ts";
 import { recommendedVoice, resolveVideos } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
@@ -49,16 +50,13 @@ const hash = (samples: Float32Array): string =>
 
 /** The clock of a speech: its length, its rate, its word times, the starts of its sentences and its
  * spoken words. */
-const clockOf = (speech: Speech): Timing => {
-  const { spoken } = speech;
-  return {
-    samples: speech.samples.length,
-    sampleRate: speech.sampleRate,
-    sentences: speech.sentences,
-    words: speech.words,
-    ...(spoken == null ? {} : { spoken }),
-  };
-};
+const clockOf = (speech: Speech): Timing => ({
+  samples: speech.samples.length,
+  sampleRate: speech.sampleRate,
+  sentences: speech.sentences,
+  words: speech.words,
+  ...(speech.spoken == null ? {} : pick(speech, ["spoken"])),
+});
 
 test("the clock of each cue of examples/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   const narrator = aulaVoice(capabilities, options, "en");

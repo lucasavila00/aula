@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
+import { pick } from "@beff/aula-core/pick";
 import { MUSIC_LIBRARY, MUSIC_MIX, type Speech } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
@@ -68,7 +69,7 @@ async function build() {
     const state: BuildState | null | undefined = last;
     const drawn = state?.chapters[1];
     if (!drawn?.sound || drawn.stale) throw new Error("chapter 1 has no sound");
-    return { cues: drawn.cues, sound: drawn.sound };
+    return { cues: drawn.cues.map((c) => pick(c, ["at", "length"])), sound: drawn.sound };
   };
   const tune = (tuning: Tuning) => {
     built.tune(tuning, { chapter: 1, seconds: 0 });

@@ -34,6 +34,7 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { useEffect, useRef, useState } from "react";
 
+import { pick } from "@beff/aula-core/pick";
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "@beff/aula-video";
 
 import { type ChapterSlidesMeta, slideChapterKey } from "../build/protocol.ts";
@@ -94,10 +95,7 @@ export function Slides() {
   const revision = useSelector(shell.slides.revision, (now) => now);
   const { chapters, paragraphs, chosen } = useSelector(
     shell.side,
-    (side) => {
-      const { chapters: selectedChapters, paragraphs: selectedParagraphs, chosen: selectedChosen } = side;
-      return { chapters: selectedChapters, paragraphs: selectedParagraphs, chosen: selectedChosen };
-    },
+    (side) => pick(side, ["chapters", "paragraphs", "chosen"]),
     { compare: shallow },
   );
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;

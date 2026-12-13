@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
+import { pick } from "../aula-core/src/pick.ts";
 import { loadTex } from "../aula-core/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { plainFrames } from "../aula-app/src/crash.ts";
@@ -260,8 +261,7 @@ await fs.mkdir(profiles, { recursive: true });
 
 // The spawned commands run on the root its `aula.json` declares, with `--video` for this
 // video, as `aula` requires (#1427); with no declared root, on the folder given, as before.
-const { fs: fsCapability } = effects;
-const benchCaps = Capabilities.create<FsCapability>({ fs: fsCapability });
+const benchCaps = Capabilities.create<FsCapability>(effects);
 const projectFolder = path.resolve(root, project);
 const declared = await declaredRoot(benchCaps, root, projectFolder);
 const at =
@@ -290,8 +290,6 @@ const narrations: Record<string, { seconds: number; audioSeconds: number }> = {
   [NARRATOR]: await narrate(chapter.cues),
 };
 
-const { seconds } = check;
-const { chapters, steps, cpu: buildCpu } = built;
 const numbers = {
   project,
   machine: {
@@ -301,8 +299,8 @@ const numbers = {
     cpu: os.cpus()[0]?.model,
   },
   node: process.version,
-  check: { seconds },
-  scene: { chapters, steps, cpu: buildCpu },
+  check: pick(check, ["seconds"]),
+  scene: pick(built, ["chapters", "steps", "cpu"]),
   preview: previews,
   narration: { chapter: chapter.name, ...narrations },
 };

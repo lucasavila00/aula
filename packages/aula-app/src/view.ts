@@ -12,6 +12,7 @@
 
 import { createStore } from "@tanstack/store";
 
+import { pick } from "@beff/aula-core/pick";
 import { sceneInfo } from "@beff/aula-core/sampler";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
@@ -91,10 +92,8 @@ export function waitText(wait: Wait, strings: UiStrings): string {
       ? fill(waits.speakTitleCard, { count: part })
       : fill(waits.speakChapter, { chapter: wait.chapter, count: part });
   }
-  if (wait.kind === "draw") {
-    const { chapter } = wait;
-    return chapter === 0 ? waits.drawTitleCard : fill(waits.drawChapter, { chapter });
-  }
+  if (wait.kind === "draw")
+    return wait.chapter === 0 ? waits.drawTitleCard : fill(waits.drawChapter, pick(wait, ["chapter"]));
   return fill(waits.narration, { count: count(wait, waits.sentences) });
 }
 
@@ -651,8 +650,7 @@ export class Page implements View {
         } else if (failure.message !== "") {
           reason = failure.message;
         } else {
-          const { code } = failure;
-          reason = fill(this.strings.clip.browserError, { code });
+          reason = fill(this.strings.clip.browserError, pick(failure, ["code"]));
         }
         this.failClip(state, reason);
       });

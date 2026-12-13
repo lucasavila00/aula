@@ -17,6 +17,7 @@
 // The `stills` task paints the stills of a chapter of an article (#1265, still.ts) on canvases of
 // its own, with the same sampler module: the page has one.
 
+import { pick } from "@beff/aula-core/pick";
 import { loadSampler, sceneInfo, type SamplerModule, type SceneSampler } from "@beff/aula-core/sampler";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
@@ -162,8 +163,7 @@ async function makeTexture(): Promise<TextureMade | null | undefined> {
     chapter.made += 1;
     painted = null;
     draw();
-    const { index, id, made } = chapter;
-    return { index, id, made };
+    return pick(chapter, ["index", "id", "made"]);
   }
   return null;
 }
@@ -214,14 +214,12 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
     case "remove":
       drop(message.index);
       break;
-    case "show": {
+    case "show":
       // The page asks for one frame at a time, the last that it wants (client.ts): when the worker
       // is late, the frames between are skipped, and the picture follows the audio clock.
-      const { index, frame, camera } = message;
-      wanted = { index, frame, camera };
+      wanted = message;
       draw();
       return null;
-    }
     case "texture":
       return makeTexture();
     case "clear":
@@ -439,12 +437,11 @@ export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame
       }
       return { frame: slideShown?.frame ?? -1 };
     case "show": {
-      const { frame } = message;
       if (slidePicture?.key !== message.key) {
         // The chapter's sampler loads here, from the transferred bytes, as it did when the
         // page posted them (#1324): the bytes arrived from the build worker on the port.
         const chapter = await chapterBytes(message.key);
-        if (chapter == null || chapter.scene.byteLength === 0) return { frame };
+        if (chapter == null || chapter.scene.byteLength === 0) return pick(message, ["frame"]);
         await loadSlidePicture(message.key, chapter.scene);
       }
       if (message.textKey !== slideText?.key) {
@@ -460,7 +457,7 @@ export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame
       }
       slideShown = message;
       paintSlide(message, module);
-      return { frame };
+      return pick(message, ["frame"]);
     }
     case "forget":
       forgetSlides();

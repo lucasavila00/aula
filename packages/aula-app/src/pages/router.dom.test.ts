@@ -1,6 +1,8 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, test } from "vitest";
 
+import { pick } from "@beff/aula-core/pick";
+
 import { appPages, VIEWS, type Video } from "@beff/aula-video";
 import { type LoadedText, openPage, shown as showSync, type TestPage } from "../fixtures/page.ts";
 import { placeOf, type ScrollPlatform, siteRouter } from "./router.ts";
@@ -287,8 +289,7 @@ test("each page of the app on a site (`appPages`, the paths that aula site write
   ].map((video) => ({ ...video, views: [...video.views] }));
   for (const page of appPages(videos)) {
     const router = await at(`${ROOT.pathname}${page.path}`);
-    const { video, view } = page;
-    expect([page.path, placeOf(router)]).toEqual([page.path, { video, view }]);
+    expect([page.path, placeOf(router)]).toEqual([page.path, pick(page, ["video", "view"])]);
   }
   for (const video of videos)
     for (const view of VIEWS) {
