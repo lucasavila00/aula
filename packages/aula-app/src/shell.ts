@@ -9,14 +9,13 @@
 import type { Readable } from "@tanstack/store";
 
 import type { Voice } from "@beff/aula-core";
-import type { Subtitle, TimelineChapter, Video } from "@beff/aula-video";
+import type { Subtitle, TimelineChapter, Video, UiStrings } from "@beff/aula-video";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Transcribed } from "./player.ts";
 import type { Slides } from "./slides.ts";
 import type { Stills } from "./stills.ts";
 import type { FocusTarget, UiEvent, UiState } from "./ui/state.ts";
-import type { UiStrings } from "@beff/aula-video";
 
 /** The targets of the focus that are in the side column: React moves the focus there after it
  * shows the new state. */

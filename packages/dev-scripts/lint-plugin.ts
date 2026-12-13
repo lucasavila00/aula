@@ -36,6 +36,10 @@
 // `x?: T | null | undefined`. An optional method signature is always reported: it cannot
 // carry `null | undefined`, so write it as an optional function-valued property
 // (`foo?: ((args) => Ret) | null | undefined`).
+//
+// `aula/no-inline-iife`: an inline IIFE (`(() => ...)()`, `(function () {...})()`) hides the
+// helper it calls at its use site: declare a named helper function and call it there instead.
+// An IIFE inside a JSX expression container is not reported.
 
 interface Node {
   type: string;
@@ -57,6 +61,7 @@ interface Node {
   extends?: readonly Node[] | null | undefined;
   id?: Node | null | undefined;
   local?: Node | null | undefined;
+  parent?: Node | null | undefined;
   source?: Node | null | undefined;
   specifiers?: readonly Node[] | null | undefined;
   typeArguments?: Node | null | undefined;
@@ -90,6 +95,18 @@ function nothing(node: Node | null | undefined): boolean {
   if (node.type === "Identifier") return node.name === "undefined";
   if (node.type === "Literal") return true;
   return node.type === "UnaryExpression" && node.operator === "void";
+}
+
+const IIFE = "do not inline an IIFE: declare a named helper function and call it";
+
+/** True when an ancestor of `node` is a JSX expression container. */
+function inJsx(node: Node): boolean {
+  let current = node.parent;
+  while (current != null) {
+    if (current.type === "JSXExpressionContainer") return true;
+    current = current.parent;
+  }
+  return false;
 }
 
 /** True when `node` is a function that drops the error that it gets: its body is empty, or it
@@ -273,6 +290,16 @@ export default {
           },
         };
       },
+    },
+    "no-inline-iife": {
+      create: (context: Context) => ({
+        CallExpression: (node: Node) => {
+          const callee = node.callee;
+          if (callee?.type !== "ArrowFunctionExpression" && callee?.type !== "FunctionExpression") return;
+          if (inJsx(node)) return;
+          context.report({ node, message: IIFE });
+        },
+      }),
     },
     "no-strict-nullish-comparison": {
       create: (context: Context) => ({

@@ -1,9 +1,14 @@
-// The nullish rules of `./lint-plugin.ts` (#1466): strict comparisons to `null` or
+// The two nullish rules of `./lint-plugin.ts` (#1466): strict comparisons to `null` or
 // `undefined` are reported (the loose `== null` / `!= null` match both), and a nullish type
 // must carry both spellings: a union with exactly one of them, and an optional declaration
 // whose type carries neither, are reported; an optional method signature always is. The
-// `no-useless-type-alias` rule (#1472) is driven the same way, in traversal order with
-// `Program:exit` last. The visitors get plain fake nodes in the shapes oxlint hands them.
+// visitors get plain fake nodes in the shapes oxlint hands them.
+//
+// The `aula/no-inline-iife` rule: a call whose callee is an inline arrow or function expression
+// is reported, except inside a JSX expression container.
+//
+// The `aula/no-useless-type-alias` rule (#1472) is driven the same way, in traversal order with
+// `Program:exit` last.
 import { expect, test } from "vitest";
 
 import plugin from "./lint-plugin.ts";
@@ -19,6 +24,17 @@ interface FakeNode {
   types?: readonly FakeNode[] | null | undefined;
   typeAnnotation?: FakeNode | null | undefined;
   elementType?: FakeNode | null | undefined;
+  parent?: FakeNode | null | undefined;
+  callee?:
+    | {
+        type: string;
+        name?: string | null | undefined;
+        object?: FakeNode | null | undefined;
+        property?: FakeNode | null | undefined;
+      }
+    | null
+    | undefined;
+  arguments?: readonly FakeNode[] | null | undefined;
   body?: FakeNode | readonly FakeNode[] | null | undefined;
   declaration?: FakeNode | null | undefined;
   expression?: FakeNode | null | undefined;
@@ -210,6 +226,80 @@ test("an optional method signature is always reported; a required one is not", (
   expect(messages).toHaveLength(1);
 });
 
+/** The message of `aula/no-inline-iife`. */
+const IIFE_MESSAGE = "do not inline an IIFE: declare a named helper function and call it";
+
+/** A call whose callee is an inline function of type `calleeType`, under `parent`. */
+function inlineCall(calleeType: string, parent: FakeNode | null | undefined = null): FakeNode {
+  return { type: "CallExpression", value: undefined, callee: { type: calleeType }, parent };
+}
+
+/** The messages `no-inline-iife` reports for the call `node`. */
+function iifeMessages(node: FakeNode): string[] {
+  const messages: string[] = [];
+  const visitors = plugin.rules["no-inline-iife"].create({
+    cwd: "",
+    filename: "x.ts",
+    options: [],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  visitors.CallExpression(node);
+  return messages;
+}
+
+test("an inline arrow IIFE is reported", () => {
+  expect(iifeMessages(inlineCall("ArrowFunctionExpression"))).toEqual([IIFE_MESSAGE]);
+});
+
+test("an inline function-expression IIFE is reported", () => {
+  expect(iifeMessages(inlineCall("FunctionExpression"))).toEqual([IIFE_MESSAGE]);
+});
+
+test("an inline IIFE with arguments is reported", () => {
+  const node: FakeNode = {
+    type: "CallExpression",
+    value: undefined,
+    callee: { type: "ArrowFunctionExpression" },
+    arguments: [literal(1)],
+    parent: null,
+  };
+  expect(iifeMessages(node)).toEqual([IIFE_MESSAGE]);
+});
+
+test("a call of a named function is not reported", () => {
+  const node: FakeNode = { type: "CallExpression", value: undefined, callee: { type: "Identifier", name: "helper" } };
+  expect(iifeMessages(node)).toEqual([]);
+});
+
+test("a member call is not reported", () => {
+  const node: FakeNode = {
+    type: "CallExpression",
+    value: undefined,
+    callee: { type: "MemberExpression", object: id("helpers"), property: id("run") },
+  };
+  expect(iifeMessages(node)).toEqual([]);
+});
+
+test("an inline IIFE in a JSX expression container is not reported", () => {
+  const container: FakeNode = {
+    type: "JSXExpressionContainer",
+    value: undefined,
+    parent: { type: "JSXElement", value: undefined },
+  };
+  expect(iifeMessages(inlineCall("ArrowFunctionExpression", container))).toEqual([]);
+});
+
+test("an inline IIFE under a JSX expression container is not reported", () => {
+  const container: FakeNode = {
+    type: "JSXExpressionContainer",
+    value: undefined,
+    parent: { type: "JSXElement", value: undefined },
+  };
+  const binary: FakeNode = { type: "BinaryExpression", value: undefined, parent: container };
+  expect(iifeMessages(inlineCall("FunctionExpression", binary))).toEqual([]);
+});
 /** A fake `type <name> = ...` declaration; by default the one-to-one form `type <name> = Orig`. */
 function alias(
   name: string,

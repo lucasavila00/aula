@@ -12,7 +12,7 @@ import { uiStrings } from "@beff/aula-video";
 import { markup } from "../markup.ts";
 import { mountPages } from "../pages/mount.tsx";
 import type { Player } from "../player.ts";
-import { appRouter, type SiteRouter, siteRouter } from "../pages/router.ts";
+import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../pages/router.ts";
 import type { SettingStore } from "../settings.ts";
 import type { Outside } from "../ui/edge.ts";
 import type { ToSlide } from "../render/protocol.ts";
@@ -95,11 +95,12 @@ export async function openPage(
   given?: Outside | null | undefined,
   heldChapters: number[] = [],
   language: string = "en",
+  platform?: ScrollPlatform | null | undefined,
 ): Promise<TestPage> {
   document.body.innerHTML = markup(uiStrings(language));
   const page = new Page(document, given ?? outside, undefined, uiStrings(language));
   page.wire(fakePlayer, () => undefined);
-  const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }));
+  const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }), platform);
   await router.load();
   // The view of the URL shows, as the app shows it (app.ts).
   const app = appRouter(router);
