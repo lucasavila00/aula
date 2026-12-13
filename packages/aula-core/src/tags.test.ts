@@ -104,10 +104,10 @@ test("a value with other fields but no tag is not recognized", () => {
 
 test("an entry of videos that is not a video or a series is an error at its index", () => {
   expect(() =>
-    // @ts-expect-error An entry of videos is a video or a series.
     AulaSeries({
       id: "s",
       title: "S",
+      // @ts-expect-error An entry of videos is a video or a series.
       videos: [video("a", [chapter("one")]), video("b", [chapter("one")]), { id: "c", title: "C" }],
     }),
   ).toThrow(
