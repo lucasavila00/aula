@@ -25,7 +25,13 @@ const NARRATION_TESTS = [
   "packages/dev-scripts/phonon.test.ts",
   "packages/dev-scripts/sound-margins.test.ts",
 ];
-const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**"];
+const EXCLUDE = [
+  "**/node_modules/**",
+  "packages/web-tests/**",
+  "**/dist/**",
+  "**/.claude/**",
+  "packages/aula-cli-src/web/app/**",
+];
 
 export default defineConfig({
   // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in

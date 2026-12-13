@@ -198,7 +198,12 @@ export default defineConfig({
       },
     ],
   },
-  ignorePatterns: ["**/generated/**", "crates/**"],
+  ignorePatterns: [
+    "**/generated/**",
+    "crates/**",
+    "**/.claude/**",
+    "packages/aula-cli-src/web/app/**",
+  ],
   overrides: [
     REACT,
     {
