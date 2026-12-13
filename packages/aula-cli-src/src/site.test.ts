@@ -759,7 +759,7 @@ test(
     const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder);
     for (const { video } of seriesVideos(kitLogo).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
-        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues) });
+        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       });
     }

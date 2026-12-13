@@ -127,7 +127,10 @@ test("timeline gives each item with its line, its second and the notes of each p
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
   const items = engineTimeline(
-    estimateNarration(narrationScript({ titleParts: [{ text: "Timeline" }], theme: defaultTheme }, [text])[1] ?? []),
+    estimateNarration(
+      narrationScript({ titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" }, [text])[1] ?? [],
+      "en",
+    ),
     text,
   );
   expect(
@@ -215,7 +218,7 @@ test("a say keeps the written text and the spoken text", () => {
     ["No change.", "No change."],
   ]);
   const cue = narrationScript(
-    { titleParts: [{ text: "Timeline" }], theme: defaultTheme },
+    { titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" },
     text === undefined ? [] : [text],
   )[1]?.[1];
   expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");

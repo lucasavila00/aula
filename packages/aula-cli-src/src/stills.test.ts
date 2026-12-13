@@ -70,7 +70,8 @@ test("the still of a move is just before the next move", () => {
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const estimate = estimateNarration(
-    narrationScript({ titleParts: project.titleParts, theme: m.theme }, [text])[1] ?? [],
+    narrationScript({ titleParts: project.titleParts, theme: m.theme, language: project.language }, [text])[1] ?? [],
+    "en",
   );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn === undefined) throw new Error("the chapter did not draw");
@@ -259,7 +260,7 @@ test(
     if (text === undefined) throw new Error("the bank chapter did not read");
     const script = project.script();
     if (script._tag === "Left") throw new Error("the bank script did not read");
-    const run = project.render(1, estimateNarration(script.right.script[1] ?? []));
+    const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"));
     if (run._tag === "Left") throw new Error("the bank chapter did not draw");
     const cues = paragraphFrames(run.right.narration, text);
     // Paragraph 1 has three moves; the next move is the fourth, the first of paragraph 2.
@@ -306,7 +307,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   });
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [text])[1] ?? []);
+  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { narration });
   if (drawn.value === undefined) throw new Error("the chapter did not draw");
   await using outFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-"));

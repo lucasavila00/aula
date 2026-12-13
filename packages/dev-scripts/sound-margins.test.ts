@@ -32,7 +32,7 @@ import { phonemize } from "../aula-narration/src/narrator.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
 import { type FsCapability, narratorParts, narrators } from "../aula-narration/src/node.ts";
 import { soundSpan } from "../aula-narration/src/pace.ts";
-import { phononModel } from "../aula-narration/src/phonon.ts";
+import { phononLanguage, phononModel } from "../aula-narration/src/phonon.ts";
 import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
@@ -79,7 +79,7 @@ async function rawSound(
   const parts = narratorParts(capabilities, options);
   if (voice === "aula/aula") {
     await initG2p();
-    const real = await aulaVoiceModel(await parts.aulaVoice("en-GB"));
+    const real = await aulaVoiceModel(await parts.aulaVoice("en"));
     return async (text) => {
       const calls: Float32Array[] = [];
       const model: AulaVoiceModel = {
@@ -90,7 +90,7 @@ async function rawSound(
         },
         durations: (...args) => real.durations(...args),
       };
-      await speakAulaVoice({ model, phonemize }, text.split(" "), { sentences: [0], sentencePause: 0 });
+      await speakAulaVoice({ model, phonemize, language: "en" }, text.split(" "), { sentences: [0], sentencePause: 0 });
       const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));
       let at = 0;
       for (const call of calls) {
@@ -103,7 +103,7 @@ async function rawSound(
   const entry = VOICES[voice];
   const [weights, tokenizer, config, file] = entry.files;
   if (!weights || !tokenizer || !config || !file) throw new Error(`the voice ${voice} has no files`);
-  const model = phononModel([weights, tokenizer, config], {
+  const model = phononModel([weights, tokenizer, config], phononLanguage(entry.language), {
     runtime: () => parts.phonon(),
     file: (pinned) => parts.file(pinned),
   });
@@ -116,7 +116,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     const raw = await rawSound(voice);
-    const narrator = narrators(capabilities, options).of(voice);
+    const narrator = narrators(capabilities, options).of(voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     const trail = Math.round(TRAIL_MARGIN * RATE);
     for (const sentence of SENTENCES) {
@@ -146,7 +146,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
     const words = "He has a plan. Shapes move.".split(" ");
     const text = { plain: words, sentences: [0, 4], sentencePause: 1 };
     const speech = await narrator.speak(words, text);
-    const fresh = narrators(capabilities, options).of(voice);
+    const fresh = narrators(capabilities, options).of(voice, "en");
     const timing = await fresh.time(words, text);
     const again = await fresh.speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
@@ -165,7 +165,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: a wait at the first word of a later sentence comes before the margin of that sentence",
   { timeout: 600_000 },
   async (voice) => {
-    const narrator = narrators(capabilities, options).of(voice);
+    const narrator = narrators(capabilities, options).of(voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     for (const second of SENTENCES) {
       const words = ["It", "runs.", ...second.split(" ")];

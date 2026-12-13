@@ -86,8 +86,9 @@ function realPipelineNarrator(timed: string[]): Narrator {
     durations: (ids: readonly number[]) => durations(ids),
   };
   const base = speechNarrator(
-    (words, text) => speakAulaVoice({ model, phonemize: testPhonemize }, words, text),
-    (capabilities, words, text) => predictAulaVoice(capabilities, { model, phonemize: testPhonemize }, words, text),
+    (words, text) => speakAulaVoice({ model, phonemize: testPhonemize, language: "en" }, words, text),
+    (capabilities, words, text) =>
+      predictAulaVoice(capabilities, { model, phonemize: testPhonemize, language: "en" }, words, text),
   );
   return {
     speak: (words, text) => base.speak(words, text),

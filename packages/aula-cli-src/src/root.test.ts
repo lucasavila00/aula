@@ -117,7 +117,7 @@ test("a folder with no aula.json above it runs as before", async () => {
   ).resolves.toBeUndefined();
 });
 
-test("the pt-BR root passes, and a language other than pt-BR is bad-aula-json naming aula.json", async () => {
+test("the pt-BR root passes, and a language other than en and pt-BR is bad-aula-json naming aula.json", async () => {
   // The declared pt-BR root itself passes (#1429).
   await expect(
     refuseNotRoot(
@@ -140,7 +140,7 @@ test("the pt-BR root passes, and a language other than pt-BR is bad-aula-json na
       expect.objectContaining({
         severity: "error",
         code: "bad-aula-json",
-        message: `aula.json: "language" must be "pt-BR" or left out for English; it is ${language}`,
+        message: `aula.json: (language) expected one of "en", "pt-BR", received: ${language}`,
       }),
     ]);
   }
@@ -152,13 +152,16 @@ test("the pt-BR root passes, and a language other than pt-BR is bad-aula-json na
 test("a malformed aula.json stops the command with bad-aula-json", async () => {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-"));
   const base = temp.path;
-  await writeFile(path.join(base, "aula.json"), `{"entry": "./index.ts", "theme": "./theme.ts", "extra": 1}`);
+  await writeFile(
+    path.join(base, "aula.json"),
+    `{"entry": "./index.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`,
+  );
   await mkdir(path.join(base, "vid"));
   expect(await refused(base, "check", "vid", ["vid"])).toEqual([
     expect.objectContaining({
       severity: "error",
       code: "bad-aula-json",
-      message: `aula.json: unexpected field "extra"`,
+      message: `aula.json: (extra) extra property. Allowed: "entry", "language", "theme", received: 1`,
     }),
   ]);
 });

@@ -13,8 +13,10 @@
 
 import path from "node:path";
 
+import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
+import type { NarrationLanguage } from "@beff/aula-core";
 import type { FsCapability } from "@beff/aula-narration/node";
 
 import { error, Problems } from "./diagnostics.ts";
@@ -51,19 +53,19 @@ export interface DeclaredRoot {
   /** The `theme` field as a package specifier (#1444), when it does not start with `./` or
    * `../`; undefined for a relative path. The bundle imports this specifier as written. */
   themeSpecifier: string | undefined;
-  /** The language of the narration (`"pt-BR"`), or undefined for English: the optional
-   * `language` field of `aula.json` (#1429). Every video of the root has this language. */
-  language: "pt-BR" | undefined;
+  /** The language of the narration: the required `language` field of `aula.json` (#1429,
+   * #1449). Every video of the root has this language. */
+  language: NarrationLanguage;
 }
 
 /** The `bad-aula-json` error of an `aula.json` that is not
- * `{"entry": "<module>", "theme": "<module>", "language"?: "pt-BR"}`. */
+ * `{"entry": "<module>", "theme": "<module>", "language": "en" | "pt-BR"}`. */
 function badAULAJson(shown: string, reason: string): Problems {
   return new Problems([
     error(`${shown}: ${reason}`, {
       code: "bad-aula-json",
       location: { file: shown, line: 1, col: 0 },
-      hint: `aula.json has the fields {"entry": "./index.ts", "theme": "./theme.ts"} and the optional "language": "pt-BR"`,
+      hint: `aula.json has the fields {"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en" or "pt-BR"`,
     }),
   ]);
 }
@@ -82,7 +84,7 @@ function unresolvedTheme(shown: string, folderShown: string, specifier: string):
 
 /** The declared root of the `aula.json` at `file` in `folder`, named from `root` (the working
  * directory). Throws `bad-aula-json` when the file is not exactly the fields `entry` and
- * `theme` (both strings) and the optional `language` (`"pt-BR"` only), and `bad-entry` when a
+ * `theme` (both strings) and `language` (`"en"` or `"pt-BR"`), and `bad-entry` when a
  * `theme` specifier does not resolve. */
 async function declared(
   capabilities: Capabilities<FsCapability>,
@@ -96,31 +98,8 @@ async function declared(
   if (read._tag === "Left") throw badAULAJson(shown, "cannot be read");
   const json = await attempt(Promise.resolve().then(() => JSON.parse(read.right) as unknown));
   if (json._tag === "Left") throw badAULAJson(shown, "invalid JSON");
-  const value = json.right;
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw badAULAJson(shown, `expected {"entry": "<module>", "theme": "<module>"}`);
-  }
-  const extra = Object.keys(value).find((key) => key !== "entry" && key !== "theme" && key !== "language");
-  if (extra !== undefined) throw badAULAJson(shown, `unexpected field "${extra}"`);
-  const language: unknown = Reflect.get(value, "language");
-  if (language !== undefined && language !== "pt-BR") {
-    throw badAULAJson(shown, `"language" must be "pt-BR" or left out for English; it is ${JSON.stringify(language)}`);
-  }
-  const parsed = Parsers.AulaJson.safeParse(value);
-  if (!parsed.success) {
-    const entry: unknown = Reflect.get(value, "entry");
-    const theme: unknown = Reflect.get(value, "theme");
-    throw badAULAJson(
-      shown,
-      entry === undefined
-        ? `missing "entry"`
-        : typeof entry !== "string"
-          ? `"entry" must be a string`
-          : theme === undefined
-            ? `missing "theme"`
-            : `"theme" must be a string`,
-    );
-  }
+  const parsed = Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true });
+  if (!parsed.success) throw badAULAJson(shown, printErrors(parsed.errors));
   const themeWritten = parsed.data.theme;
   const themeSpecifier = isThemeSpecifier(themeWritten) ? themeWritten : undefined;
   let theme: string;

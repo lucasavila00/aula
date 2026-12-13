@@ -28,7 +28,7 @@ function runMove(move: (s: m.Scene) => void): void {
     theme: m.mergeTheme(theme, { picture: { card: move } }),
     chapters: [],
   });
-  const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
+  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const render = renderChapter(project, 0, { narration });
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
 }

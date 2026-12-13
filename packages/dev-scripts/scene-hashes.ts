@@ -48,7 +48,7 @@ const [outArg] = process.argv.slice(2);
     const h = host(capabilities, ROOT);
     const script = narrationScript(project, texts(project, h));
     for (const [index, cues] of script.entries()) {
-      const drawn = renderChapter(project, index, { host: h, narration: estimateNarration(cues) });
+      const drawn = renderChapter(project, index, { host: h, narration: estimateNarration(cues, "en") });
       const scene = drawn.value?.scene;
       if (scene === undefined) throw new Error(`${folder} chapter ${String(index)} did not draw`);
       const file = `${path.basename(folder)}-${String(index)}.scene`;

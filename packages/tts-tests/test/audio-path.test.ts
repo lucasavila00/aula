@@ -44,13 +44,17 @@ test(
   "the narration goes from the model to the mixer with only the cut, the fades and the gain",
   { timeout: 120_000 },
   async () => {
-    const avw = await aulaVoiceWeightFile(capabilities, {
-      fetch: noDownload,
-      sleep: () => Promise.resolve(),
-      cache: ASSETS,
-      downloadTried: () => undefined,
-      downloading: () => undefined,
-    });
+    const avw = await aulaVoiceWeightFile(
+      capabilities,
+      {
+        fetch: noDownload,
+        sleep: () => Promise.resolve(),
+        cache: ASSETS,
+        downloadTried: () => undefined,
+        downloading: () => undefined,
+      },
+      "en",
+    );
     const model = load(avw);
     const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
     const batches = await batchesOf(phonemize, TEXT, MAX_TOKENS);
@@ -93,6 +97,7 @@ test(
           durations: (call, voice) => model.durations(Uint32Array.from(call), { voice }),
         },
         phonemize,
+        language: "en",
       },
       TEXT.split(" "),
       { sentences: [0], sentencePause: 0.5 },

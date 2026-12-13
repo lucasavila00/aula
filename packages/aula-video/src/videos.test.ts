@@ -109,7 +109,7 @@ function setup(
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
     narrator: "aula/aula",
-    language: "en-GB",
+    language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
@@ -306,7 +306,7 @@ const heard = (state: BuildState, index: number): boolean[] => {
 
 /** The engine's estimate of chapter `i`, in samples at 10 a second. */
 const estimate = (i: number): number => {
-  const e = estimateNarration(SCRIPT[i] ?? []);
+  const e = estimateNarration(SCRIPT[i] ?? [], "en");
   return Math.round((e.endFrame * 10) / e.sampleRate);
 };
 
@@ -323,7 +323,7 @@ describe("the app's build", () => {
     // the mode that the video forces, and the colours of the page.
     expect(state("demo").theme).toEqual({
       narrator: "aula/aula",
-      language: "en-GB",
+      language: "en",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "dark",
@@ -461,7 +461,7 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     // Chapter 3 has no drawing yet (and is the last chapter): the middle of "B one." by the estimate.
-    const estimated = estimateNarration(SCRIPT[3] ?? []);
+    const estimated = estimateNarration(SCRIPT[3] ?? [], "en");
     const middle = estimated.cues[1];
     if (!middle) throw new Error("no estimate of B one.");
     seek("demo", { chapter: 3, seconds: (middle.startFrame + middle.endFrame) / 2 / estimated.sampleRate });
@@ -1073,7 +1073,7 @@ function longVideo(chapters: number, cues = 2): { script: ScriptCue[][]; clocks:
 function clocksOf(script: ScriptCue[][]): Record<string, number> {
   const clocks: Record<string, number> = {};
   for (const chapter of script) {
-    const estimated = estimateNarration(chapter);
+    const estimated = estimateNarration(chapter, "en");
     chapter.forEach((each, i) => {
       const narrated = estimated.cues[i];
       if (narrated)
@@ -1221,7 +1221,7 @@ describe("the video on demand", () => {
     const { watch, seek, asked } = setup({ video, workers: 4 });
     watch("demo");
     // The middle of cue 1 of chapter 10 by the estimate, before the first load ends.
-    const estimated = estimateNarration(video.script[10] ?? []);
+    const estimated = estimateNarration(video.script[10] ?? [], "en");
     const second = estimated.cues[1];
     if (!second) throw new Error("no estimate");
     seek("demo", { chapter: 10, seconds: (second.startFrame + second.endFrame) / 2 / estimated.sampleRate });
@@ -1308,7 +1308,7 @@ describe("the video on demand", () => {
     const video = { script, clocks: clocksOf(script) };
     const { watch, seek, asked, events, drained } = setup({ video, workers: 4 });
     watch("demo");
-    const estimated = estimateNarration(video.script[1] ?? []);
+    const estimated = estimateNarration(video.script[1] ?? [], "en");
     const at = estimated.cues[18];
     if (!at) throw new Error("no estimate");
     // In cue 18 of chapter 1: chapter 2 starts more than 180 s after, and it is the next chapter.

@@ -49,7 +49,7 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice, worke
       sentencePause,
       language,
     }: { words: readonly string[] } & TextCue & {
-        language?: NarrationLanguage;
+        language: NarrationLanguage;
       },
     voice: Voice,
   ): Promise<NarratorAnswer> =>

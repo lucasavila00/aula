@@ -58,7 +58,7 @@ const clockOf = (speech: Speech): Timing => ({
 });
 
 test("the clock of each cue of examples/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
-  const narrator = aulaVoice(capabilities, options);
+  const narrator = aulaVoice(capabilities, options, "en");
   // The videos of examples/index.ts, drafts too.
   const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
   const found = seriesVideos(root).videos.map((video) => video.video);

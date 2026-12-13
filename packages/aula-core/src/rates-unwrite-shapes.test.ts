@@ -41,7 +41,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });
-  const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
+  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, after, errors };

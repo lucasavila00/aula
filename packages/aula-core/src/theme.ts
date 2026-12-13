@@ -4,13 +4,13 @@
 // check of a part.
 import { isAsset, notAsset } from "./asset.ts";
 import { card } from "./card.ts";
-import { type Card, type Color, type Notice, type Weight, weightNumber } from "./engine.ts";
+import { type Card, type Color, type Notice, noticeText, type Weight, weightNumber } from "./engine.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { Lexicon } from "./lexicon.ts";
 import { PAGE_TOKENS } from "./page-tokens.ts";
 import type { Rule, RuleSet } from "./rules.ts";
 import type { FontFile } from "./video.ts";
-import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
+import { DEFAULT_VOICE, isVoice, nonCommercial, VOICE_NOTICE, type Voice, voices } from "./voices.ts";
 
 /** A mode of the page (#1214): light or dark. */
 export type Mode = "light" | "dark";
@@ -543,4 +543,15 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   if (accent !== undefined) Object.assign((merged["page"] ??= {}), { accent });
   const withRules = given ? { ruleSet: [...byId.values()], ...merged } : merged;
   return mode === undefined ? withRules : { mode, ...withRules };
+}
+
+/** `complete`, the theme of a video that `voice` speaks (its narrator by default): with a non-commercial voice
+ * (#1438), its notice is `VOICE_NOTICE`, after the notice of the video when it has one. Every
+ * complete theme of a video passes here, so no theme part, `false` included, removes it. */
+export function withVoiceNotice(complete: Theme, voice: Voice = complete.narration.narrator): Theme {
+  if (!nonCommercial(voice)) return complete;
+  const own = noticeText(complete.picture.notice);
+  if (own?.includes(VOICE_NOTICE) === true) return complete;
+  const text = own === undefined ? VOICE_NOTICE : `${own} · ${VOICE_NOTICE}`;
+  return { ...complete, picture: { ...complete.picture, notice: text } };
 }

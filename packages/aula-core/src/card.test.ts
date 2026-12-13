@@ -84,7 +84,7 @@ function frames(played: Card): Seen[] {
     if (read.value === undefined) throw new Error(`chapter ${i} did not read`);
     return read.value;
   });
-  const narration = estimateNarration(narrationScript(project, texts)[3] ?? []);
+  const narration = estimateNarration(narrationScript(project, texts)[3] ?? [], "en");
   const drawn = renderChapter(project, 3, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return seen;

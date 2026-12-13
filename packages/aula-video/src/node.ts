@@ -346,7 +346,7 @@ export async function loadIndex(
     propertyOf(themeLoaded.right, "default"),
   );
   const themed = withRootTheme(exported, part);
-  return declared.language === undefined ? themed : withRootLanguage(themed, declared.language);
+  return withRootLanguage(themed, declared.language);
 }
 
 /** Imports the `index.ts` of `folder` (`loadIndex`), whose default export must be one video. */

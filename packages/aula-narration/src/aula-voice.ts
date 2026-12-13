@@ -160,7 +160,7 @@ const VOICE = 0;
 
 // The language of the narrator's speech is not a constant here (#1429): it is the `language`
 // of the root's `aula.json`, resolved onto the video (`AulaVideo.language` of @beff/aula-core:
-// `"en-GB"` without the field, `"pt-BR"` with it). `aula export` writes it (mapped to ISO
+// `"en"` or `"pt-BR"`). `aula export` writes it (mapped to ISO
 // 639-2) on the subtitle track of the MP4, and the narrator of a video speaks with the model
 // and the phonemizer of its language (`AulaVoiceParts.language`).
 
@@ -180,13 +180,13 @@ export interface AulaVoiceModel {
 }
 
 /** What the pipeline needs: the model and the phonemizer (misaki for English, eSpeak NG pt-br
- * for `"pt-BR"`), of one language. `language` is the language of the speech (`"en-GB"` by
+ * for `"pt-BR"`), of one language. `language` is the language of the speech (`"en"` by
  * default): a pt-BR pipeline gives no English cue phonemes for the notes of `aula check`
  * (eSpeak NG reads every Portuguese word; there is no dictionary to miss). */
 export interface AulaVoiceParts {
   model: AulaVoiceModel;
   phonemize: Phonemize;
-  language?: NarrationLanguage;
+  language: NarrationLanguage;
 }
 
 /** The G2P of `words` as one value for the notes of `aula check`: one pass for the cue, one alone

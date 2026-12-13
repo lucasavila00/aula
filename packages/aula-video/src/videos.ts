@@ -89,9 +89,9 @@
 // build drops the keys that the script no longer has.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Either } from "@beff/aula-core/errors";
+import { type Either, fault } from "@beff/aula-core/errors";
 import { FPS } from "@beff/aula-core/run";
-import { DEFAULT_LANGUAGE, DEFAULT_VOICE, type Music, type NarrationLanguage, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, type Music, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula-core/text";
 import {
   type ChapterTimeline,
@@ -300,7 +300,8 @@ class Build {
   voice: Voice = DEFAULT_VOICE;
   /** The language of the loaded video (#1429): the root's `aula.json` language. */
   language(): NarrationLanguage {
-    return this.project?.language ?? DEFAULT_LANGUAGE;
+    if (this.project === null) return fault("the language of a video that has not loaded", "report it");
+    return this.project.language;
   }
   /** The workers of the voice (`VoiceLike.workers`), set at each load. */
   workers = 1;

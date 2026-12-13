@@ -43,7 +43,10 @@ for (const chapter of errors.chapters) {
       : renderChapter(alone, 1, {
           host: h,
           narration: estimateNarration(
-            narrationScript({ titleParts: alone.titleParts, theme: m.theme }, [read.value])[1] ?? [],
+            narrationScript({ titleParts: alone.titleParts, theme: m.theme, language: alone.language }, [
+              read.value,
+            ])[1] ?? [],
+            "en",
           ),
           lint: true,
         });

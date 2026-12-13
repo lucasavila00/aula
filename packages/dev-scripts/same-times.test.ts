@@ -68,12 +68,13 @@ const TEXTS_PT: string[] = [
 ];
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
-  const cli = aulaVoice(capabilities, options);
+  const cli = aulaVoice(capabilities, options, "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's parts read it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const parts = {
     model: await aulaVoiceModel(new Uint8Array(readFileSync(weights))),
     phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
+    language: "en" as const,
   };
   const clocks = [];
   for (const text of TEXTS) {
@@ -106,6 +107,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   const partsPt = {
     model: await aulaVoiceModel(new Uint8Array(readFileSync(weightsPt))),
     phonemize: portuguesePhonemizer(new Set(KOKORO_VOCAB.keys())),
+    language: "pt-BR" as const,
   };
   for (const text of TEXTS_PT) {
     const words = wordsOf(text);

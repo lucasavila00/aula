@@ -3,8 +3,10 @@
 // modules afresh from the files (@beff/aula-bundle), imports the bundle with the caller's
 // `ModulesLike`, and runs the chapters on the engine with the same functions as the CLI.
 
+import { printErrors } from "@beff/client";
+
 import * as Engine from "@beff/aula-core";
-import type { Either } from "@beff/aula-core/errors";
+import { type Either, fault } from "@beff/aula-core/errors";
 import {
   chapterNames,
   definedAt,
@@ -40,6 +42,7 @@ import {
 } from "@beff/aula-bundle";
 import { error, Problems, wrongArgument } from "./diagnostics.ts";
 import { paragraphText } from "./markdown.ts";
+import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
 import { slideTextFontSize, slideTextScene } from "./slides.ts";
 import type { Pauses, PlayerTheme, Video } from "./video-types.ts";
@@ -174,39 +177,21 @@ export interface DeclaredModules {
   themeWritten: string;
   entryPath: string;
   themePath: string;
-  /** The `language` field of `aula.json`, when the root gives one (#1429). */
-  language?: "pt-BR";
+  /** The `language` field of `aula.json` (#1429, #1449). */
+  language: Engine.NarrationLanguage;
 }
 
 /** The declared modules of a bundled module's exports (`__aulaJson`), or undefined when the
  * bundle has none (built without an `aula.json`). */
 export function declaredModulesOf(exports: unknown): DeclaredModules | undefined {
   const value: unknown = propertyOf(exports, "__aulaJson");
-  if (typeof value !== "object" || value === null) return undefined;
-  const field = (name: string): string | undefined => {
-    const given: unknown = Reflect.get(value, name);
-    return typeof given === "string" ? given : undefined;
-  };
-  const file = field("file");
-  const entryWritten = field("entry");
-  const themeWritten = field("theme");
-  const entryPath = field("entryPath");
-  const themePath = field("themePath");
-  const language = field("language");
-  return file === undefined ||
-    entryWritten === undefined ||
-    themeWritten === undefined ||
-    entryPath === undefined ||
-    themePath === undefined
-    ? undefined
-    : {
-        file,
-        entryWritten,
-        themeWritten,
-        entryPath,
-        themePath,
-        ...(language === "pt-BR" ? { language } : {}),
-      };
+  if (value === undefined) return undefined;
+  const parsed = Parsers.BundledAulaJson.safeParse(value);
+  if (!parsed.success) {
+    return fault(`the bundle's __aulaJson does not have its format: ${printErrors(parsed.errors)}`, "report it");
+  }
+  const { entry, theme, ...rest } = parsed.data;
+  return { ...rest, entryWritten: entry, themeWritten: theme };
 }
 
 /** True for a validated theme part (the narrowing/classification after `checkThemePart`). */
@@ -297,7 +282,7 @@ export async function loadBuiltVideos(
       };
     }
     entry = Engine.withRootTheme(exported, part.right);
-    if (declared.language !== undefined) entry = Engine.withRootLanguage(entry, declared.language);
+    entry = Engine.withRootLanguage(entry, declared.language);
   }
   const listed = runUserCode(() => Engine.seriesVideos(entry));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };
@@ -429,7 +414,10 @@ export function localProject(
       const chapters = read.right.map((run) => run.value);
       const { theme } = definition;
       const narration = pauses === undefined ? theme.narration : { ...theme.narration, ...pauses };
-      const script = narrationScript({ titleParts: definition.titleParts, theme: { narration } }, chapters);
+      const script = narrationScript(
+        { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
+        chapters,
+      );
       return { _tag: "Right", right: { script } };
     },
     walk: (index) => {

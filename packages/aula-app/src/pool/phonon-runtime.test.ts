@@ -28,7 +28,7 @@ test("a thread pool that does not start: the error of the cue names the voice an
   });
   const words = ["It", "runs."];
   await expect(
-    narrators.of("phonon/zoey").speak(words, { plain: words, sentences: [0], sentencePause: 1 }),
+    narrators.of("phonon/zoey", "en").speak(words, { plain: words, sentences: [0], sentencePause: 1 }),
   ).rejects.toMatchObject({
     message: expect.stringMatching(/^phonon\/zoey: runtime load failed: thread pool start failed: called `Result/),
     cause: { message: expect.stringMatching(/^thread pool start failed:/), cause: first },
@@ -43,7 +43,7 @@ test("a worker that gets no compiled module from the page: the error of the cue 
   });
   const words = ["It", "runs."];
   await expect(
-    narrators.of("phonon/zoey").speak(words, { plain: words, sentences: [0], sentencePause: 1 }),
+    narrators.of("phonon/zoey", "en").speak(words, { plain: words, sentences: [0], sentencePause: 1 }),
   ).rejects.toThrow(
     /^phonon\/zoey: runtime load failed: wasm load failed: the page shared no compiled module phonon-wasm$/,
   );

@@ -53,7 +53,7 @@ beforeAll(() => {
   if (read.value === undefined) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const good = drawn.value?.scene;
   if (good === undefined) throw new Error("chapter 1 did not draw");

@@ -137,7 +137,7 @@ function scene(t: ThemePart): Uint8Array {
   const p = project(() => m.Text("Hamburg"), SERIF, t);
   const read = readChapter(p, 1, { host });
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(p, [read.value])[1] ?? []);
+  const narration = estimateNarration(narrationScript(p, [read.value])[1] ?? [], "en");
   const run = renderChapter(p, 1, { host, narration });
   if (run.value === undefined) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
   return new Uint8Array(run.value.scene);

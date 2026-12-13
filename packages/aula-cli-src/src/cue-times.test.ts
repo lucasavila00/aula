@@ -94,7 +94,7 @@ test("a changed word times only its cue", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const time = async (cues: string[][]): Promise<string[]> => {
     const timed: string[] = [];
-    const narrator = narrators(folder.path, timed).of("aula/aula");
+    const narrator = narrators(folder.path, timed).of("aula/aula", "en");
     for (const words of cues) await narrator.tryTime(storage, words, textOf(words));
     return timed;
   };
@@ -115,7 +115,7 @@ test("the predicted clock of a cue is kept apart from the clock of its sound", a
   const words = ["A", "square."];
   const first: string[] = [];
   const firstPredicted: string[] = [];
-  const narrator = narrators(folder.path, first, firstPredicted).of("aula/aula");
+  const narrator = narrators(folder.path, first, firstPredicted).of("aula/aula", "en");
   const clock = await narrator.tryTime(storage, words, textOf(words));
   const predicted = await narrator.predict(storage, words, textOf(words));
   expect(first).toEqual(["A square."]);
@@ -124,7 +124,7 @@ test("the predicted clock of a cue is kept apart from the clock of its sound", a
   // once, and the clock of the sound is another entry.
   const second: string[] = [];
   const secondPredicted: string[] = [];
-  const other = narrators(folder.path, second, secondPredicted).of("phonon/maeve");
+  const other = narrators(folder.path, second, secondPredicted).of("phonon/maeve", "en");
   expect(await other.predict(storage, words, textOf(words))).toEqual(predicted);
   expect(second).toEqual([]);
   expect(secondPredicted).toEqual([]);
@@ -135,12 +135,14 @@ test("the predicted clock of a cue is kept apart from the clock of its sound", a
 test("a damaged entry fails with its path", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
-  await narrators(folder.path, []).of("aula/aula").tryTime(storage, words, textOf(words));
+  await narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words));
   const [entry] = await fs.readdir(folder.path);
   if (entry === undefined) throw new Error("no entry was kept");
   const file = path.join(folder.path, entry);
   await fs.writeFile(file, '{"_tag": "Ri');
-  await expect(narrators(folder.path, []).of("aula/aula").tryTime(storage, words, textOf(words))).rejects.toThrow(file);
+  await expect(narrators(folder.path, []).of("aula/aula", "en").tryTime(storage, words, textOf(words))).rejects.toThrow(
+    file,
+  );
 });
 
 test("concurrent writes of one key leave a valid entry", async () => {
@@ -149,12 +151,12 @@ test("concurrent writes of one key leave a valid entry", async () => {
   const timed: string[] = [];
   const results = await Promise.all(
     Array.from({ length: 8 }, () =>
-      narrators(folder.path, timed).of("aula/aula").tryTime(storage, words, textOf(words)),
+      narrators(folder.path, timed).of("aula/aula", "en").tryTime(storage, words, textOf(words)),
     ),
   );
   expect(await fs.readdir(folder.path)).toHaveLength(1);
   const again: string[] = [];
-  const kept = await narrators(folder.path, again).of("aula/aula").tryTime(storage, words, textOf(words));
+  const kept = await narrators(folder.path, again).of("aula/aula", "en").tryTime(storage, words, textOf(words));
   expect(again).toEqual([]);
   expect(kept).toEqual(results[0]);
 });
@@ -194,8 +196,8 @@ test("tryTime of phonon/hugh then of aula/aula on the same cue calls the inner n
   const calls = { count: 0 };
   const kept = keepingCueTimes(countingNarrators(calls), timeEachCue);
   const words = ["A", "square."];
-  const phonon = await kept.of("phonon/hugh").tryTime(storage, words, textOf(words));
-  const aula = await kept.of("aula/aula").tryTime(storage, words, textOf(words));
+  const phonon = await kept.of("phonon/hugh", "en").tryTime(storage, words, textOf(words));
+  const aula = await kept.of("aula/aula", "en").tryTime(storage, words, textOf(words));
   expect(calls.count).toBe(1);
   expect(phonon).toEqual({ _tag: "Right", right: phononTiming });
   expect(aula).toEqual({ _tag: "Right", right: aulaTiming });
@@ -206,13 +208,13 @@ test("warm kept cue times serve the aula clock from the Phonon entry", async () 
   const words = ["A", "square."];
   const firstCalls = { count: 0 };
   const first = keepingCueTimes(countingNarrators(firstCalls), keptCueTimes(files, folder.path, "1.0.0"));
-  await first.of("phonon/hugh").tryTime(storage, words, textOf(words));
-  await first.of("aula/aula").tryTime(storage, words, textOf(words));
+  await first.of("phonon/hugh", "en").tryTime(storage, words, textOf(words));
+  await first.of("aula/aula", "en").tryTime(storage, words, textOf(words));
   expect(firstCalls.count).toBe(1);
   const warmCalls = { count: 0 };
   const warm = keepingCueTimes(countingNarrators(warmCalls), keptCueTimes(files, folder.path, "1.0.0"));
-  const phonon = await warm.of("phonon/hugh").tryTime(storage, words, textOf(words));
-  const aula = await warm.of("aula/aula").tryTime(storage, words, textOf(words));
+  const phonon = await warm.of("phonon/hugh", "en").tryTime(storage, words, textOf(words));
+  const aula = await warm.of("aula/aula", "en").tryTime(storage, words, textOf(words));
   expect(warmCalls.count).toBe(0);
   expect(phonon).toEqual({ _tag: "Right", right: phononTiming });
   expect(aula).toEqual({ _tag: "Right", right: aulaTiming });

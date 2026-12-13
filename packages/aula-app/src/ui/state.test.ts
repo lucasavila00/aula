@@ -124,7 +124,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       mix: VIDEO,
       mode: VIDEO,
     },
-    language: "en-GB",
+    language: "en",
     videoValues: {
       narrator: "aula/aula",
       captions: { on: true, size: "medium" },

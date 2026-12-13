@@ -78,7 +78,7 @@ async function exampleVideo(folder: string, id: string): Promise<AulaVideo> {
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
  * narration. */
 function pictures(project: AulaVideo, index: number): string[] {
-  const narration = estimateNarration(narrationScript(project, texts(project, disk))[index] ?? []);
+  const narration = estimateNarration(narrationScript(project, texts(project, disk))[index] ?? [], "en");
   const drawn = renderChapter(project, index, { host: disk, narration });
   if (drawn.value === undefined) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return sceneInfo(drawn.value.scene).pictures.map((p) => sha(p.bytes));

@@ -2,7 +2,7 @@
 // speak with, and the stems of their music beds. `aula site --copy-assets` copies them into the
 // site (`SITE_ASSETS`).
 
-import { DEFAULT_LANGUAGE, DEFAULT_VOICE, type Music, type NarrationLanguage, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, type Music, type NarrationLanguage, type Voice } from "@beff/aula-core";
 
 import { assetPath, assetUrl } from "./assets.ts";
 import { MUSIC_HOST, pickBed } from "./music.ts";
@@ -16,12 +16,12 @@ export function projectFiles(
   projects: readonly {
     readonly music: Music;
     readonly narrator: Voice;
-    readonly language?: NarrationLanguage;
+    readonly language: NarrationLanguage;
   }[],
 ): PinnedFile[] {
   const files = new Map<string, PinnedFile>();
   for (const project of projects) {
-    const language = project.language ?? DEFAULT_LANGUAGE;
+    const { language } = project;
     for (const file of voiceFiles(DEFAULT_VOICE, language)) files.set(file.path, file);
     for (const file of voiceFiles(project.narrator, language)) files.set(file.path, file);
   }
