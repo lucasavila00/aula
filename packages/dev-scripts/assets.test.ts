@@ -32,6 +32,7 @@ import {
   AULA_VOICE_FILES,
   AULA_VOICE_FILES_ES,
   AULA_VOICE_FILES_PT,
+  AULA_VOICE_HOST_ES,
   AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE,
   AULA_VOICE_RELEASE_PT,
@@ -175,16 +176,14 @@ test("the files are the pinned files, at <cache>/<sha256>/<file>, from the relea
     sha256: AULA_VOICE_FILES_PT.model.sha256,
   });
   expect(assets[7]?.url).toBe(`${AULA_VOICE_HOST_PT}${AULA_VOICE_WEIGHTS_PT.sha256}/aula-voice.avw`);
-  // The es-419 release (#1418), its weight file from the release that the Pages site serves.
+  // The es-419 release (#1418), beside the others.
   expect(assets.slice(8, 12).map(({ file }) => file)).toEqual([
     `/cache/${AULA_VOICE_FILES_ES.model.sha256}/model.safetensors`,
     `/cache/${AULA_VOICE_FILES_ES.config.sha256}/config.json`,
     `/cache/${AULA_VOICE_ONNX_ES.sha256}/model.onnx`,
     `/cache/${AULA_VOICE_WEIGHTS_ES.sha256}/aula-voice.avw`,
   ]);
-  expect(assets[11]?.url).toBe(
-    "https://github.com/lucasavila00/aula-voice/releases/download/models-avw-dd1f1037/aula-voice.avw",
-  );
+  expect(assets[11]?.url).toBe(`${AULA_VOICE_HOST_ES}${AULA_VOICE_WEIGHTS_ES.sha256}/aula-voice.avw`);
   // The Phonon voices of the tests (#934): the model and the voice file of each, from their host.
   const phonon = [
     ...VOICES[PHONON_TEST_VOICE].files,
