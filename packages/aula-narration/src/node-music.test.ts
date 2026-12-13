@@ -29,7 +29,13 @@ test("a stem downloads from the host of the stems one time, and then comes from 
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   const urls: string[] = [];
-  const options = { fetch: fetcher(BYTES, urls), cache, downloading: () => undefined };
+  const options = {
+    fetch: fetcher(BYTES, urls),
+    cache,
+    sleep: () => Promise.resolve(),
+    downloading: () => undefined,
+    downloadTried: () => undefined,
+  };
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
   expect(urls).toEqual([`https://lucasavila00.github.io/aula-ost/stems/${FILE.sha256}/pulse-0.wav`]);
@@ -46,7 +52,13 @@ test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   const wrong = new TextEncoder().encode("other bytes of a stem");
-  const options = { fetch: fetcher(wrong, []), cache, downloading: () => undefined };
+  const options = {
+    fetch: fetcher(wrong, []),
+    cache,
+    sleep: () => Promise.resolve(),
+    downloading: () => undefined,
+    downloadTried: () => undefined,
+  };
   await expect(musicStemFiles(capabilities, options, [FILE])).rejects.toThrow("has the wrong SHA-256");
   expect(existsSync(cachedAsset(cache, FILE))).toBe(false);
 });
@@ -58,7 +70,13 @@ test("a compressed download is checked by its SHA-256, not by its Content-Length
   // the bytes of the file.
   const fetch = (): Promise<Response> =>
     Promise.resolve(new Response(BYTES, { headers: { "Content-Encoding": "gzip", "Content-Length": "7" } }));
-  const options = { fetch, cache, downloading: () => undefined };
+  const options = {
+    fetch,
+    cache,
+    sleep: () => Promise.resolve(),
+    downloading: () => undefined,
+    downloadTried: () => undefined,
+  };
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
 });
 
@@ -69,7 +87,13 @@ test("a stem that cannot be moved in place is an error, and leaves no temporary 
   const failing = Capabilities.create<FsCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync, rename: () => Promise.reject(new Error("the disk is full")) },
   });
-  const options = { fetch: fetcher(BYTES, []), cache, downloading: () => undefined };
+  const options = {
+    fetch: fetcher(BYTES, []),
+    cache,
+    sleep: () => Promise.resolve(),
+    downloading: () => undefined,
+    downloadTried: () => undefined,
+  };
   await expect(musicStemFiles(failing, options, [FILE])).rejects.toThrow("the disk is full");
   expect(await fs.readdir(path.dirname(cachedAsset(cache, FILE)))).toEqual([]);
 });

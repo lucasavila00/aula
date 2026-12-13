@@ -36,7 +36,13 @@ import { phononModel } from "../aula-narration/src/phonon.ts";
 import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
+const options = {
+  fetch: noDownload,
+  sleep: () => Promise.resolve(),
+  cache: ASSETS,
+  downloading: () => undefined,
+  downloadTried: () => undefined,
+};
 
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."];

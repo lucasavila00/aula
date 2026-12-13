@@ -30,7 +30,13 @@ import { host, loadVideo } from "../aula-video/src/node.ts";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
+const options = {
+  fetch: noDownload,
+  sleep: () => Promise.resolve(),
+  cache: ASSETS,
+  downloading: () => undefined,
+  downloadTried: () => undefined,
+};
 
 /** The project folders of projects/. */
 const projects = (): string[] =>

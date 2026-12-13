@@ -121,7 +121,9 @@ test(
   async () => {
     const avw = await aulaVoiceWeightFile(capabilities, {
       fetch: noDownload,
+      sleep: () => Promise.resolve(),
       cache: ASSETS,
+      downloadTried: () => undefined,
       downloading: () => undefined,
     });
     // The conversion is deterministic: the raw files of the release give the hosted file's bytes.
@@ -140,7 +142,13 @@ test(
       );
     const concurrent = await Promise.all(
       Array.from({ length: 6 }, () =>
-        aulaVoiceWeightFile(capabilities, { fetch: localFetch, cache: cold, downloading: () => undefined }),
+        aulaVoiceWeightFile(capabilities, {
+          fetch: localFetch,
+          sleep: () => Promise.resolve(),
+          cache: cold,
+          downloadTried: () => undefined,
+          downloading: () => undefined,
+        }),
       ),
     );
     for (const built of concurrent) expect(hex(built)).toBe(AULA_VOICE_WEIGHTS.sha256);

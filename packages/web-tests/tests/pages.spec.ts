@@ -30,6 +30,10 @@ declare global {
     /** Each start of the sound of the page: the time (`performance.now()`) when the page hears
      * of it, and when it starts to play. */
     soundStarts: { scheduled: number; plays: number }[];
+    /** Each segment of the clock of the player's worklet: from audio time `time` of `context`,
+     * the position is `at`, moving `speed` video seconds in each second, or stopped. The page
+     * gets them on the port of the node, with no animation frame in between. */
+    soundSegments: { at: number; time: number; moving: boolean; speed: number; context: BaseAudioContext }[];
     /** The names of the workers that a test page made. */
     workerUrls?: string[];
   }
@@ -177,16 +181,26 @@ test.beforeAll(async ({ browser }) => {
     };
     window.speakTimes = { asked: [], answered: [] };
     window.soundStarts = [];
+    window.soundSegments = [];
     // Each start of the sound: a segment of the clock of the player's worklet where the position
-    // moves, from audio time `time`.
+    // moves, from audio time `time`. Every segment goes to `soundSegments`: a stopped one holds
+    // the position where the sound holds.
     class Watched extends AudioWorkletNode {
       constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
         super(context, name, options);
         if (name !== "aula-player") return;
         this.port.addEventListener(
           "message",
-          (event: MessageEvent<{ kind: string; moving?: boolean; time: number }>) => {
-            if (event.data.kind !== "segment" || !event.data.moving) return;
+          (event: MessageEvent<{ kind: string; moving?: boolean; time: number; at?: number; speed?: number }>) => {
+            if (event.data.kind !== "segment") return;
+            window.soundSegments.push({
+              at: event.data.at ?? 0,
+              time: event.data.time,
+              moving: event.data.moving ?? false,
+              speed: event.data.speed ?? 1,
+              context,
+            });
+            if (!event.data.moving) return;
             const scheduled = window.performance.now();
             window.fakeAudio.starts++;
             window.soundStarts.push({
@@ -527,11 +541,27 @@ test("one click plays a video while it narrates, stops where the narration is la
  * and a sound of that video may start after the count taken before the click. Wait until the
  * click shows on the first video rendered at 0, and its position has moved past 1: the
  * callers pause it there, and `playing` alone is not that place (it also shows while the
- * sound holds at the position it reached, waiting for the build). The position is the
- * condition, so the wait stops on it alone and the limit of the test is the only guard.
- * Poll from the test, as `presented()` of view-moves.spec.ts does: a loop on animation
- * frames in the page waits on the frames themselves, which under the load of the build
- * WebKit may stop producing while reads over the protocol still return. */
+ * sound holds at the position it reached, waiting for the build). The callers still check
+ * the seek bar itself past 1 before they pause, so this wait only has to know that the
+ * sound of this click carries the position past 1. The position is the condition, so the
+ * wait stops on it alone and the limit of the test is the only guard.
+ *
+ * The position comes from the segments of the worklet's clock (`soundSegments`), not from
+ * the seek bar: the bar's value is written by the animation-frame render, at most once a
+ * second, and under the load of the build in WebKit the frames lag the sound by seconds
+ * (and may stop for a while), so the bar can still read 0 when the sound is past 1. A
+ * segment arrives on the port with no frame in between, and a stopped segment holds the
+ * position where the sound holds, so a hold at or before 1 does not pass. Only segments
+ * after the count before the click count, and the position is of the last of them: the
+ * pause of the video before the click stops at the seek start, before 1.
+ *
+ * The check runs in the page on a timer, as one evaluate: not on animation frames, which
+ * the load may stop producing, and not as a loop of evaluates from the test, each with
+ * its trace snapshot. In the failing trace (CI run 49101893704) that loop made 40
+ * evaluates in about a second with the position still 0, and the next evaluate never
+ * returned (its snapshot before it did): the page saturated by the build burst stops
+ * answering a flooded driver, while a timer check between the tasks of the burst still
+ * runs, and needs no round trip to do it. */
 const playFromTheStart = async (): Promise<void> => {
   await page.evaluate(() => {
     const bar = document.querySelector<HTMLInputElement>(".seek");
@@ -540,23 +570,44 @@ const playFromTheStart = async (): Promise<void> => {
     bar.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await videosTab(page);
-  const sounds = await page.evaluate(() => window.soundStarts.length);
+  const before = await page.evaluate(() => ({
+    sounds: window.soundStarts.length,
+    segments: window.soundSegments.length,
+  }));
   await videos().first().click();
-  let reset = false;
-  for (;;) {
-    const state = await page.evaluate((before) => {
-      const seek = document.querySelector<HTMLInputElement>(".seek");
-      return {
-        chosen:
-          document.querySelector("nav ol button[aria-current=true]") === document.querySelectorAll("nav ol button")[0],
-        playing: document.querySelector("main")?.dataset["playback"] === "playing",
-        sounds: window.soundStarts.length > before,
-        seek: Number(seek?.value ?? 0),
-      };
-    }, sounds);
-    if (state.chosen && state.seek <= 1) reset = true;
-    if (reset && state.chosen && state.playing && state.sounds && state.seek > 1) break;
-  }
+  await page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        let reset = false;
+        const check = (): void => {
+          const chosen =
+            document.querySelector("nav ol button[aria-current=true]") ===
+            document.querySelectorAll("nav ol button")[0];
+          const seek = document.querySelector<HTMLInputElement>(".seek");
+          if (chosen && Number(seek?.value ?? 0) <= 1) reset = true;
+          if (reset) {
+            const segments = window.soundSegments.slice(count.segments);
+            const last = segments.at(-1);
+            const position = last
+              ? last.at + (last.moving ? Math.max(0, last.context.currentTime - last.time) * last.speed : 0)
+              : 0;
+            if (
+              chosen &&
+              document.querySelector("main")?.dataset["playback"] === "playing" &&
+              window.soundStarts.length > count.sounds &&
+              segments.some((segment) => segment.moving) &&
+              position > 1
+            ) {
+              resolve();
+              return;
+            }
+          }
+          setTimeout(check, 100);
+        };
+        check();
+      }),
+    before,
+  );
 };
 
 /** Plays the first video from 0:00, pauses it, hides the page (the system interrupts the audio), shows
