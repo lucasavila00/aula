@@ -4,6 +4,7 @@
 // series (`AulaSeries`: its videos and nested series, in order).
 
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -12,20 +13,103 @@ import type { Capabilities } from "@beff/diy";
 import { isAulaVideo, isAulaSeries, withRootTheme, type AulaVideo, type AulaSeries } from "@beff/aula-core";
 import { type Host, importUserModule, initG2p, loadEngine, loadTex, propertyOf, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
-import { INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage } from "@beff/aula-bundle";
+import { INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage, Parsers } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
 import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
+import { attempt } from "./pool.ts";
 import { themePartOf } from "./workspace.ts";
 
 /** The file operations of the tools (@beff/aula-narration defines them, so the core packages and
  * the CLI take the same capability). */
 export type { FsCapability };
 
-import { declaredRoot, missingModuleError, type DeclaredRoot } from "./root.ts";
-export { declaredRoot, missingModuleError, type DeclaredRoot };
+import {
+  declaredRoot as coreDeclaredRoot,
+  missingModuleError,
+  type DeclaredRoot,
+  type ResolveSpecifier,
+} from "./root.ts";
+export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
+
+/** A bare specifier's package name and subpath: `@a/b/c` is `@a/b` and `./c` (as the bundler reads it). */
+function packageOf(specifier: string): { name: string; subpath: string } {
+  const parts = specifier.split("/");
+  const size = specifier.startsWith("@") ? 2 : 1;
+  const rest = parts.slice(size).join("/");
+  return { name: parts.slice(0, size).join("/"), subpath: rest === "" ? "." : `./${rest}` };
+}
+
+/** The file of `subpath` (`.` or `./x`) in a package.json's `exports`, with the bundler's
+ * conditions (`browser`, `import`, `default`): the same module in `aula check` and in a bundle. */
+function exportTarget(exports: unknown, subpath: string): string | null {
+  if (typeof exports === "string") return subpath === "." ? exports : null;
+  if (typeof exports !== "object" || exports === null) return null;
+  const keys = Object.keys(exports);
+  if (keys.some((key) => key.startsWith("."))) {
+    return subpath in exports ? exportTarget(Reflect.get(exports, subpath), ".") : null;
+  }
+  for (const key of ["browser", "import", "default"]) {
+    if (key in exports) return exportTarget(Reflect.get(exports, key), ".");
+  }
+  return null;
+}
+
+/** The module of a `theme` specifier (#1444) that Node's `require.resolve` refused (an
+ * `exports` with only an `import` condition, which an ES module load accepts): in the
+ * `node_modules` folders from `folder` up to the filesystem root, as the bundler finds it
+ * (`@beff/aula-bundle`'s `resolvePackage`), read through the file capability. */
+function exportsFallback(
+  capabilities: Capabilities<FsCapability>,
+  folder: string,
+  specifier: string,
+): string | undefined {
+  const { name, subpath } = packageOf(specifier);
+  for (let dir = path.resolve(folder); ;) {
+    const pkgFolder = path.join(dir, "node_modules", ...name.split("/"));
+    const manifestFile = path.join(pkgFolder, "package.json");
+    if (capabilities.fs.existsSync(manifestFile)) {
+      // A manifest that is not JSON throws here, as the bundler's reading does: the caller
+      // (`declared`) takes it as a specifier that resolves nothing.
+      const parsed = Parsers.PackageJson.safeParse(
+        JSON.parse(capabilities.fs.readFileSync(manifestFile, "utf8")) as unknown,
+      );
+      if (parsed.success) {
+        const { exports, module, main } = parsed.data;
+        const target = exportTarget(exports, subpath) ?? (subpath === "." ? (module ?? main ?? "index.js") : subpath);
+        return path.resolve(pkgFolder, target);
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+/** The resolver of a `theme` specifier (#1444) of the host of Node: Node resolution anchored
+ * at the folder of `aula.json` (`createRequire` of that file, its `exports` field included),
+ * with the bundler's `exports` reading as the fallback for an import-only `exports`. */
+function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): ResolveSpecifier {
+  return async (folder, specifier) => {
+    const required = await attempt(
+      Promise.resolve().then(() => createRequire(path.join(folder, "aula.json")).resolve(specifier)),
+    );
+    return required._tag === "Right" ? required.right : exportsFallback(capabilities, folder, specifier);
+  };
+}
+
+/** The root that an `aula.json` declares for `folder` (see `./root.ts`): a `theme` package
+ * specifier resolves with the host resolver above unless `resolveSpecifier` gives another. */
+export async function declaredRoot(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  folder: string,
+  resolveSpecifier?: ResolveSpecifier,
+): Promise<DeclaredRoot | null> {
+  return coreDeclaredRoot(capabilities, root, folder, resolveSpecifier ?? nodeResolveSpecifier(capabilities));
+}
 
 /** Absolute paths that mark engine frames (never a chapter place). In the workspace these are
  * the `@beff/aula-core` / `@beff/aula` package folders; in the published CLI bundle the engine
@@ -188,7 +272,8 @@ function declaresError(
 /** Imports the module of `folder` (an absolute path) with `load`, and with it every module
  * that it imports. Its default export is a video or a series. The module is the `entry` of
  * the folder's `aula.json` when the folder is the root it declares (#1435), with the theme of
- * that file laid under its theme parts (#1433); otherwise it is the folder's `index.ts`, as
+ * that file (a relative path, or a package specifier resolved from its folder, #1444) laid
+ * under its theme parts (#1433); otherwise it is the folder's `index.ts`, as
  * before. A missing module or a wrong export throws Problems (naming the `aula.json` in the
  * first case); when `only` names chapters and another chapter module fails during import,
  * throws Problems naming that chapter; any other import error goes up as it is, and the
@@ -200,8 +285,9 @@ export async function loadIndex(
   folder: string,
   only: readonly string[] = [],
   glue: readonly string[] = [],
+  resolveSpecifier?: ResolveSpecifier,
 ): Promise<AulaVideo | AulaSeries> {
-  const declared = await declaredRoot(capabilities, root, folder);
+  const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
   const atRoot = declared !== null && declared.folder === path.resolve(folder);
   const shown = (at: string): string => path.relative(root, at) || at;
   const file = atRoot ? declared.entry : path.join(folder, INDEX);
@@ -245,7 +331,11 @@ export async function loadIndex(
     throw declaresError(root, declared, "theme", themeLoaded.left, host(capabilities, root, glue));
   }
   const part = await themePartOf(
-    { file: shown(declared.file), written: declared.themeWritten, module: shown(declared.theme) },
+    {
+      file: shown(declared.file),
+      written: declared.themeWritten,
+      module: declared.themeSpecifier ?? shown(declared.theme),
+    },
     propertyOf(themeLoaded.right, "default"),
   );
   return withRootTheme(exported, part);
@@ -259,10 +349,11 @@ export async function loadVideo(
   folder: string,
   only: readonly string[] = [],
   glue: readonly string[] = [],
+  resolveSpecifier?: ResolveSpecifier,
 ): Promise<AulaVideo> {
-  const exported = await loadIndex(capabilities, load, root, folder, only, glue);
+  const exported = await loadIndex(capabilities, load, root, folder, only, glue, resolveSpecifier);
   if (isAulaVideo(exported)) return exported;
-  const declared = await declaredRoot(capabilities, root, folder);
+  const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
   const file =
     declared !== null && declared.folder === path.resolve(folder) ? declared.entry : path.join(folder, INDEX);
   throw wrongArgument(`${path.relative(root, file)} is a series, not one video`, "give the folder of one video");

@@ -5,7 +5,8 @@
 import parse from "../generated/parser.js";
 
 /** The `aula.json` beside a root folder (#1435, #1433): its two fields, the entry module and
- * the theme module, paths relative to the file. */
+ * the theme module, paths relative to the file; `theme` also takes a package specifier
+ * (#1444), resolved like an import from the folder of the file. */
 export interface AulaJson {
   entry: string;
   theme: string;

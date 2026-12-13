@@ -164,7 +164,8 @@ export interface LoadedWorkspace {
 
 /** The `aula.json` a bundle was built from (#1435, #1433), as the synthetic bundle entry
  * exports it: the file's display path, the `entry` and `theme` fields as written, and the
- * display paths of both modules (from the root of the bundle). */
+ * display paths of both modules (from the root of the bundle; a `theme` package specifier
+ * (#1444) stands as written). */
 export interface DeclaredModules {
   file: string;
   entryWritten: string;
