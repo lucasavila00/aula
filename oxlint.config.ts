@@ -174,6 +174,7 @@ export default defineConfig({
         destructuredArrayIgnorePattern: "^_",
       },
     ],
+    "no-shadow": "error",
     "aula/no-swallow": "error",
     "aula/no-catch": [
       "error",
