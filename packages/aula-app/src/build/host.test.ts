@@ -8,6 +8,7 @@ import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import { buildHost } from "./host.ts";
 import type { NarratorAnswer } from "../narrator/protocol.ts";
+import type { SlideChapterBytes } from "../render/protocol.ts";
 import type { FilesAnswer, FromBuild, ToBuild } from "./protocol.ts";
 
 const BUNDLE: WorkspaceBundle = {
@@ -252,7 +253,7 @@ describe("buildHost", () => {
       timeline: () => [paragraph(), say`A dot appears.`, paragraph(), say`It stays.`],
     });
     const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
-    const sent: import("../render/protocol.ts").SlideChapterBytes[] = [];
+    const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
     const send = buildHost({
       post: (message) => {

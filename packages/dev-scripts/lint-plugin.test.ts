@@ -10,6 +10,10 @@
 //
 // The `aula/no-useless-type-alias` rule (#1472) is driven the same way, in traversal order with
 // `Program:exit` last.
+//
+// `aula/no-inline-import-type`: an inline import type member expression (`import("./y").T`) is
+// reported, wherever it appears; a bare import type (`import("./y")`, no qualifier) is not this
+// pattern.
 import { expect, test } from "vitest";
 
 import plugin from "./lint-plugin.ts";
@@ -47,6 +51,7 @@ interface FakeNode {
   typeArguments?: FakeNode | null | undefined;
   typeName?: FakeNode | null | undefined;
   typeParameters?: FakeNode | null | undefined;
+  qualifier?: FakeNode | null | undefined;
 }
 
 const id = (name: string): FakeNode => ({ type: "Identifier", value: undefined, name });
@@ -499,4 +504,44 @@ test("the index file of a package is not reported, and a fixture index file is",
   expect(declared(alias("InFixture"), "/repo/packages/aula-cli-src/src/fixtures/notes/index.ts")).toEqual([
     "InFixture",
   ]);
+});
+
+const INLINE_MESSAGE =
+  "use a module-level import type instead of an inline import type member expression: import the type at the top and name it there";
+
+/** The messages `aula/no-inline-import-type` reports for one `TSImportType` node shape. */
+function inlineMessages(node: FakeNode): string[] {
+  const messages: string[] = [];
+  const visitors = plugin.rules["no-inline-import-type"].create({
+    cwd: "",
+    filename: "x.ts",
+    options: [],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  visitors.TSImportType(node);
+  return messages;
+}
+
+test("an inline import type with a qualifier is reported", () => {
+  expect(inlineMessages({ type: "TSImportType", value: undefined, qualifier: id("T") })).toEqual([INLINE_MESSAGE]);
+});
+
+test("an inline import type with a qualified name is reported", () => {
+  expect(
+    inlineMessages({
+      type: "TSImportType",
+      value: undefined,
+      qualifier: { type: "TSQualifiedName", value: undefined, left: id("T"), right: id("U") },
+    }),
+  ).toEqual([INLINE_MESSAGE]);
+});
+
+test("a bare import type, with a null qualifier, is not reported", () => {
+  expect(inlineMessages({ type: "TSImportType", value: undefined, qualifier: null })).toEqual([]);
+});
+
+test("an import type with no qualifier is not reported", () => {
+  expect(inlineMessages({ type: "TSImportType", value: undefined })).toEqual([]);
 });
