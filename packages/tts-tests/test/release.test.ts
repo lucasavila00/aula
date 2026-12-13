@@ -40,9 +40,12 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import {
   AULA_VOICE_FILES,
+  AULA_VOICE_FILES_ES,
   AULA_VOICE_FILES_PT,
+  AULA_VOICE_RELEASE_ES,
   AULA_VOICE_RELEASE_PT,
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
   AULA_VOICE_RELEASE,
   aulaVoiceUrl,
@@ -52,6 +55,7 @@ import {
   MAX_TOKENS,
   type ModelFile,
   portuguesePhonemizer,
+  spanishPhonemizer,
   studentWeightFile,
   tokenize,
 } from "@beff/aula-narration";
@@ -60,7 +64,13 @@ import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
 import { difference, sha256 } from "../src/fixtures.ts";
-import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_PT, ASSETS, noDownload } from "../../dev-scripts/assets.ts";
+import {
+  AULA_VOICE_ONNX,
+  AULA_VOICE_ONNX_ES,
+  AULA_VOICE_ONNX_PT,
+  ASSETS,
+  noDownload,
+} from "../../dev-scripts/assets.ts";
 import { load, options } from "../src/narrator.ts";
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
@@ -79,6 +89,15 @@ const CUES_PT: string[] = [
   "Em 2024, o fundo cobria R$ 250 mil por depositante!",
   "Por que a jogada espera? Ela começa na primeira palavra da sua fala, e não antes.",
   "A narração lê cada palavra com a voz da sua língua. O coração da manhã guarda cada arquivo com carinho, e o filho caminha pela terra e sonha com o ferro do carro. São 1.024 arquivos, e a versão 3,5 ocupa 8 GB no disco. O pacote custa R$ 20, e o arquivo package.json lista cada dependência do projeto.",
+];
+
+/** The same cues in Latin American Spanish (#1418), with numbers, an amount and a file name; the
+ * last one is longer than one model call. */
+const CUES_ES: string[] = [
+  "Un pedido, tres capas.",
+  "En 2024, el fondo cubría US$ 250 mil por depositante.",
+  "¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!",
+  "La narración lee cada palabra con la voz de su idioma. El corazón de la mañana guarda cada archivo con cariño, y el niño camina por la calle y sueña con el perro del cerro. Son 1.024 archivos, y la versión 3,5 ocupa 8 GB en el disco. El paquete cuesta $ 20, y el archivo package.json lista cada dependencia del proyecto.",
 ];
 
 /** The samples of one frame of the model (its hop). */
@@ -153,6 +172,16 @@ test(
         phonemize: portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
+      },
+      {
+        name: "es-419",
+        files: AULA_VOICE_FILES_ES,
+        weights: AULA_VOICE_WEIGHTS_ES,
+        language: "es-419" as const,
+        cues: CUES_ES,
+        phonemize: spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
+        onnxFile: AULA_VOICE_ONNX_ES,
+        release: AULA_VOICE_RELEASE_ES,
       },
     ];
     for (const kase of cases) {

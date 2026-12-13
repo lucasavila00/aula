@@ -71,6 +71,8 @@ test("the runtime language is the voice tag's primary subtag, with `en` as the t
   expect(phononLanguage("en-GB")).toBe("en");
   expect(phononLanguage("en-US")).toBe("en");
   expect(phononLanguage("pt-BR")).toBe("pt");
+  expect(phononLanguage("es-MX")).toBe("es");
+  expect(phononLanguage("es-ES")).toBe("es");
   // Past the type, a regional tag of a registered subtag needs no new branch, and a subtag with
   // no row takes the terminal.
   type VoiceLanguage = Parameters<typeof phononLanguage>[0];

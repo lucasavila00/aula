@@ -5,8 +5,8 @@
 // shows the pictures and plays the samples of `aula export` only while this is true.
 //
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
-// same-times.test.ts) on each cue of each project of examples/ and of the pt-BR root
-// (`examples/language-pt-br/`, #1429). For each chapter, the narration on
+// same-times.test.ts) on each cue of each project of examples/ and of the pt-BR and es-419 roots
+// (`examples/language-pt-br/`, #1429; `examples/language-es/`, #1418). For each chapter, the narration on
 // the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`).
 // It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
 // release files there). It runs the model. `pnpm test` runs it with the narration tests, after
@@ -97,48 +97,54 @@ test("the clock of each cue of examples/ is the clock of its speech", { timeout:
   }
   console.log(`clock-is-speech: ${String(cues)} cues of ${String(found.length)} projects`);
 
-  // The same on the pt-BR root (#1429): the pt-BR narrator's clock is its speech's clock, and
-  // a fresh narrator gives the same samples of a cue (the same samples on two runs).
-  const ptNarrator = aulaVoice(capabilities, options, "pt-BR");
-  const ptFresh = aulaVoice(capabilities, options, "pt-BR");
-  const ptRoot = await loadIndex(
-    capabilities,
-    (url) => import(url),
-    ROOT,
-    path.join(ROOT, "examples/language-pt-br"),
-    [],
-    [],
-    undefined,
-  );
-  const ptProjects = resolveVideos(ptRoot.entry, inputsOf(ptRoot, recommendedVoice, undefined)).videos;
-  expect(ptProjects).toHaveLength(1);
-  for (const project of ptProjects) {
-    expect(project.language).toBe("pt-BR");
-    const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
-    let ptCues = 0;
-    for (const [index, chapter] of script.entries()) {
-      const timings: Timing[] = [];
-      const speeches: Speech[] = [];
-      for (const cue of chapter) {
-        const timing = await ptNarrator.time(cue.words, cue);
-        const speech = await ptNarrator.speak(cue.words, cue);
-        const { cue: _cuePhonemes, ...clock } = timing;
-        expect({ cue: cue.text, clock: clockOf(speech) }).toEqual({ cue: cue.text, clock });
-        // A fresh narrator, a second run: the same samples and word times.
-        const again = await ptFresh.speak(cue.words, cue);
-        expect(hash(again.samples)).toBe(hash(speech.samples));
-        expect(again.words).toEqual(speech.words);
-        timings.push(timing);
-        speeches.push(speech);
-        ptCues++;
+  // The same on each other language's root (pt-BR #1429, es-419 #1418): the narrator's clock of
+  // the language is its speech's clock, and a fresh narrator gives the same samples of a cue (the
+  // same samples on two runs).
+  for (const [language, folder] of [
+    ["pt-BR", "examples/language-pt-br"],
+    ["es-419", "examples/language-es"],
+  ] as const) {
+    const localNarrator = aulaVoice(capabilities, options, language);
+    const localFresh = aulaVoice(capabilities, options, language);
+    const localRoot = await loadIndex(
+      capabilities,
+      (url) => import(url),
+      ROOT,
+      path.join(ROOT, folder),
+      [],
+      [],
+      undefined,
+    );
+    const localProjects = resolveVideos(localRoot.entry, inputsOf(localRoot, recommendedVoice, undefined)).videos;
+    expect(localProjects).toHaveLength(1);
+    for (const project of localProjects) {
+      expect(project.language).toBe(language);
+      const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
+      let localCues = 0;
+      for (const [index, chapter] of script.entries()) {
+        const timings: Timing[] = [];
+        const speeches: Speech[] = [];
+        for (const cue of chapter) {
+          const timing = await localNarrator.time(cue.words, cue);
+          const speech = await localNarrator.speak(cue.words, cue);
+          const { cue: _cuePhonemes, ...clock } = timing;
+          expect({ cue: cue.text, clock: clockOf(speech) }).toEqual({ cue: cue.text, clock });
+          // A fresh narrator, a second run: the same samples and word times.
+          const again = await localFresh.speak(cue.words, cue);
+          expect(hash(again.samples)).toBe(hash(speech.samples));
+          expect(again.words).toEqual(speech.words);
+          timings.push(timing);
+          speeches.push(speech);
+          localCues++;
+        }
+        const place = `${project.id}, chapter ${String(index)}`;
+        expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
+          place,
+          narration: joinChapter(chapter, speeches).narration,
+        });
       }
-      const place = `${project.id}, chapter ${String(index)}`;
-      expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
-        place,
-        narration: joinChapter(chapter, speeches).narration,
-      });
+      console.log(`clock-is-speech ${language}: ${String(localCues)} cues of ${project.id}`);
+      expect(localCues).toBeGreaterThan(0);
     }
-    console.log(`clock-is-speech pt-BR: ${String(ptCues)} cues of ${project.id}`);
-    expect(ptCues).toBeGreaterThan(0);
   }
 });

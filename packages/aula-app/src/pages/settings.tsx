@@ -504,6 +504,8 @@ const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> =
   "en-gb": (strings) => strings.menu.british,
   "en-us": (strings) => strings.menu.american,
   "pt-br": (strings) => strings.menu.brazilian,
+  "es-mx": (strings) => strings.menu.spanishLatinAmerica,
+  "es-es": (strings) => strings.menu.spanishSpain,
 };
 
 /** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
@@ -511,8 +513,8 @@ const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> =
  * of `@beff/aula-core`), with its heading above. aula-voice speaks every language (#1429) and is
  * listed once, in the first group (its own declared locale is the first of English; for a language
  * whose voices are another locale it joins that first group). A language whose locales have no
- * heading row (today `"es-419"`) falls back to the default language's groups, as `uiStrings` falls
- * back to the English catalog. No branch on a language tag: a new group is a registry row and a
+ * heading row falls back to the default language's groups, as `uiStrings` falls back to the
+ * English catalog. No branch on a language tag: a new group is a registry row and a
  * heading row. */
 interface VoiceGroup {
   language: string;

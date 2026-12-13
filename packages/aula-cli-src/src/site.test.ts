@@ -11,6 +11,7 @@ import { afterAll, expect, test } from "vitest";
 import { noIndexMessage, PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import {
   AULA_VOICE_HOST,
+  AULA_VOICE_HOST_ES,
   AULA_VOICE_HOST_PT,
   AULA_VOICE_WEIGHTS,
   assetPath,
@@ -199,6 +200,7 @@ test(
     expect(hostsOf(html)).toEqual({
       voice: AULA_VOICE_HOST,
       voicePt: AULA_VOICE_HOST_PT,
+      voiceEs: AULA_VOICE_HOST_ES,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
       language: "en",
@@ -642,6 +644,7 @@ test(
       expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
         voice: SITE_ASSETS,
         voicePt: SITE_ASSETS,
+        voiceEs: SITE_ASSETS,
         music: SITE_ASSETS,
         phonon: SITE_ASSETS,
         language: "en",
@@ -655,6 +658,7 @@ test(
     expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
       voice: AULA_VOICE_HOST,
       voicePt: AULA_VOICE_HOST_PT,
+      voiceEs: AULA_VOICE_HOST_ES,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
       language: "en",
@@ -916,7 +920,7 @@ test("inside: a file named ..x is inside its folder, and .. is outside", () => {
   expect(within("/root/sub", "/root")).toBeNull();
 });
 
-test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portuguese; English titles unchanged", () => {
+test("a pt-BR and an es-419 page (#1459, #1418): the lang, the hosts language and the splash in their language; English titles unchanged", () => {
   const hosts = JSON.stringify({
     voice: "https://voice.example/",
     music: "https://music.example/",
@@ -958,8 +962,7 @@ test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portu
   expect(page).not.toContain("The app did not load.");
   expect(page).toContain("Esta página não está isolada entre origens, então as vozes não podem funcionar.");
   expect(page).not.toContain("cross-origin isolated, so the voices");
-  // A language with no catalog yet (#1418's "es-419"): declared as it is, with the English
-  // splash and text by fallback — never a crash or a blank (#1459).
+  // An es-419 page (#1418): its lang, its hosts language and its splash in Spanish.
   const spanish = pageInLanguage(html, "es-419");
   expect(spanish).toContain('<html lang="es-419"');
   expect(hostsOf(spanish)).toEqual({
@@ -968,8 +971,9 @@ test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portu
     phonon: "https://phonon.example/",
     language: "es-419",
   });
-  expect(spanish).toContain("Loading aula…");
-  expect(spanish).toContain(">App<");
+  expect(spanish).toContain("Cargando aula…");
+  expect(spanish).toContain(">Aplicación<");
+  expect(spanish).not.toContain("Loading aula…");
   // The served title of another view, in the language of its root (#1459).
   const titled = videoHtml(
     html,

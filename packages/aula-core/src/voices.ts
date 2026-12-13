@@ -17,7 +17,7 @@ export type Provider = "aula" | "phonon";
  * `VOICE_NOTICE`. */
 export interface NarratorInfo {
   provider: Provider;
-  language: "en-gb" | "en-us" | "pt-br" | "es-419";
+  language: "en-gb" | "en-us" | "pt-br" | "es-mx" | "es-es";
   name: string;
   gender: "female" | "male";
   description: string;
@@ -63,7 +63,7 @@ export interface NarrationLanguageInfo {
 export const NARRATION_LANGUAGES: Readonly<Record<NarrationLanguage, NarrationLanguageInfo>> = {
   en: { voiceLanguages: ["en-gb", "en-us"], ambiguousList: true },
   "pt-BR": { voiceLanguages: ["pt-br"], ambiguousList: false },
-  "es-419": { voiceLanguages: ["es-419"], ambiguousList: false },
+  "es-419": { voiceLanguages: ["es-mx", "es-es"], ambiguousList: false },
 };
 
 /** The terminal language of every registry fallback (the `uiStrings` pattern of
@@ -88,8 +88,8 @@ export function narrationLanguageInfo(language: NarrationLanguage): NarrationLan
 
 /** True when `voice` speaks `language` (#1429, #1438, #1418): `aula/aula` is a voice of every
  * language (the language gives its model); each Phonon voice speaks the language of its catalogue
- * locale (`narrationLanguageInfo(language).voiceLanguages`). No Phonon voice speaks `"es-419"` yet,
- * so none satisfies it. An absent or undeclared language resolves to the default language's row
+ * locale (`narrationLanguageInfo(language).voiceLanguages`): the `es-mx` and `es-es` voices speak
+ * `"es-419"` (#1440). An absent or undeclared language resolves to the default language's row
  * (`narrationLanguageInfo`), as it did when this was a fallthrough branch. */
 export function speaks(voice: Voice, language: NarrationLanguage): boolean {
   const info: NarratorInfo = NARRATORS[voice];

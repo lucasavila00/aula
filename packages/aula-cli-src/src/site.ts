@@ -172,6 +172,7 @@ function siteHosts(html: string): string {
   const local = JSON.stringify({
     voice: SITE_ASSETS,
     ...(hosts.voicePt == null ? {} : { voicePt: SITE_ASSETS }),
+    ...(hosts.voiceEs == null ? {} : { voiceEs: SITE_ASSETS }),
     music: SITE_ASSETS,
     phonon: SITE_ASSETS,
     language: hosts.language,

@@ -11,7 +11,10 @@ import { HOSTS_ID } from "@beff/aula-narration";
 
 import { voiceScript } from "./early.ts";
 
-const BY_LANGUAGE = { "pt-BR": { path: "ptsha/aula-voice.avw", hostKey: "voicePt" } };
+const BY_LANGUAGE = {
+  "pt-BR": { path: "ptsha/aula-voice.avw", hostKey: "voicePt" },
+  "es-419": { path: "essha/aula-voice.avw", hostKey: "voiceEs" },
+};
 const SCRIPT = voiceScript("ensha/aula-voice.avw", BY_LANGUAGE);
 
 /** The fake page of a run: an isolated window (so the download starts at once) and the request. */
@@ -60,6 +63,11 @@ test("a pt-BR page downloads the pt-BR file from the pt-BR host", async () => {
   expect(url).toBe("https://pt.example/voice/ptsha/aula-voice.avw");
 });
 
+test("an es-419 page downloads the es-419 file from the es-419 host", async () => {
+  const url = await fetchedUrl(SCRIPT, { ...BASE, voiceEs: "https://es.example/voice/", language: "es-419" });
+  expect(url).toBe("https://es.example/voice/essha/aula-voice.avw");
+});
+
 test("a pt-BR page with no pt-BR host downloads the pt-BR file from the default host", async () => {
   const url = await fetchedUrl(SCRIPT, { ...BASE, language: "pt-BR" });
   expect(url).toBe("https://en.example/voice/ptsha/aula-voice.avw");
@@ -71,7 +79,7 @@ test("an English page downloads the default file from the default host", async (
 });
 
 test("a language with no row of its own takes the default file and host", async () => {
-  for (const language of ["es-419", "fr"]) {
+  for (const language of ["fr", "de"]) {
     const url = await fetchedUrl(SCRIPT, { ...BASE, voicePt: "https://pt.example/voice/", language });
     expect(url).toBe("https://en.example/voice/ensha/aula-voice.avw");
   }

@@ -83,40 +83,51 @@ test(
     // The estimate has no margins: it is the sound and the pauses between sentences of each cue.
     expect(Math.abs(estimated / (measured - margins) - 1)).toBeLessThanOrEqual(0.02);
 
-    // The pt-BR rate (#1429), measured the same way on the paragraphs of
-    // `examples/language-pt-br/`: the estimate of a pt-BR cue speaks at
-    // `PT_CHARS_PER_SECOND` of crates/aula-wasm/src/text.rs.
-    const ptNarrator = aulaVoice(capabilities, options, "pt-BR");
-    const ptProject = await loadVideo(
-      capabilities,
-      (url) => import(url),
-      ROOT,
-      path.join(ROOT, "examples/language-pt-br"),
-      [],
-      [],
-      undefined,
-    );
-    expect(ptProject.language).toBe("pt-BR");
-    const ptScript = narrationScript(ptProject, texts(ptProject, host(capabilities, ROOT, [])));
-    let ptMeasured = 0;
-    let ptMargins = 0;
-    let ptEstimated = 0;
-    let ptParagraphs = 0;
-    for (const cue of ptScript.flat()) {
-      if (cue.kind !== "paragraph") continue;
-      const timing = await ptNarrator.time(cue.words, cue);
-      ptMeasured += timing.samples / timing.sampleRate;
-      ptMargins += LEAD_MARGIN + TRAIL_MARGIN;
-      const estimate = estimateNarration([cue], "pt-BR");
-      const [one] = estimate.cues;
-      if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
-      ptEstimated += (one.endFrame - one.startFrame) / estimate.sampleRate;
-      ptParagraphs++;
+    // The rate of each other language, measured the same way on the paragraphs of its example
+    // root: the estimate of a pt-BR cue speaks at `PT_CHARS_PER_SECOND` (#1429) and of an es-419
+    // cue at `ES_CHARS_PER_SECOND` (#1418), both in crates/aula-wasm/src/text.rs.
+    for (const [language, folder] of [
+      ["pt-BR", "examples/language-pt-br"],
+      ["es-419", "examples/language-es"],
+    ] as const) {
+      const localNarrator = aulaVoice(capabilities, options, language);
+      const localProject = await loadVideo(
+        capabilities,
+        (url) => import(url),
+        ROOT,
+        path.join(ROOT, folder),
+        [],
+        [],
+        undefined,
+      );
+      expect(localProject.language).toBe(language);
+      const localScript = narrationScript(localProject, texts(localProject, host(capabilities, ROOT, [])));
+      let localCharacters = 0;
+      let localMeasured = 0;
+      let localPauses = 0;
+      let localMargins = 0;
+      let localEstimated = 0;
+      let localParagraphs = 0;
+      for (const cue of localScript.flat()) {
+        if (cue.kind !== "paragraph") continue;
+        const timing = await localNarrator.time(cue.words, cue);
+        localMeasured += timing.samples / timing.sampleRate;
+        localPauses += (cue.sentences.length - 1) * cue.sentencePause;
+        localMargins += LEAD_MARGIN + TRAIL_MARGIN;
+        const estimate = estimateNarration([cue], language);
+        const [one] = estimate.cues;
+        if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
+        localEstimated += (one.endFrame - one.startFrame) / estimate.sampleRate;
+        // oxlint-disable-next-line typescript/no-misused-spread -- the estimate counts code points (Rust's `chars().count()`)
+        localCharacters += [...cue.text].length;
+        localParagraphs++;
+      }
+      const localRate = localCharacters / (localMeasured - localPauses - localMargins);
+      console.log(
+        `estimate-rate ${language}: ${String(localParagraphs)} paragraphs, ${String(localCharacters)} characters in ${localMeasured.toFixed(2)} s, ${localPauses.toFixed(1)} s of them pauses between sentences and ${localMargins.toFixed(2)} s margins: ${localRate.toFixed(2)} characters a second of sound; the estimate gives ${localEstimated.toFixed(1)} s`,
+      );
+      expect(localParagraphs).toBeGreaterThan(0);
+      expect(Math.abs(localEstimated / (localMeasured - localMargins) - 1)).toBeLessThanOrEqual(0.02);
     }
-    console.log(
-      `estimate-rate pt-BR: ${String(ptParagraphs)} paragraphs, ${ptMeasured.toFixed(1)} s measured, the estimate gives ${ptEstimated.toFixed(1)} s`,
-    );
-    expect(ptParagraphs).toBeGreaterThan(0);
-    expect(Math.abs(ptEstimated / (ptMeasured - ptMargins) - 1)).toBeLessThanOrEqual(0.02);
   },
 );

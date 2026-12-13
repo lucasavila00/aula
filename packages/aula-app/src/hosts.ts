@@ -7,7 +7,7 @@
 // The JSON of that element comes from an earlier build of the page, so it is data this build did
 // not write: it is parsed with `Parsers.Hosts` of @beff/aula-bundle, and a failure is one error of
 // its failures. A missing or wrong-typed family (and a missing or wrong-typed `language`, required
-// declared data) is that error; an absent optional `voicePt` stays absent.
+// declared data) is that error; an absent optional `voicePt` or `voiceEs` stays absent.
 
 import { Parsers } from "@beff/aula-bundle";
 import { printErrors } from "@beff/client";
@@ -27,12 +27,13 @@ export function pageHosts(document: {
     throw new Error(`the page's hosts (#${HOSTS_ID}): ${printErrors(parsed.errors)}`);
   }
   const resolve = (value: string): string => new URL(value, document.baseURI).href;
-  const { voice, voicePt, music, phonon, language } = parsed.data;
+  const { voice, voicePt, voiceEs, music, phonon, language } = parsed.data;
   return {
     voice: resolve(voice),
     music: resolve(music),
     phonon: resolve(phonon),
     ...(voicePt == null ? {} : { voicePt: resolve(voicePt) }),
+    ...(voiceEs == null ? {} : { voiceEs: resolve(voiceEs) }),
     language,
   };
 }

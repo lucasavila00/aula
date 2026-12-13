@@ -29,6 +29,8 @@ export interface Hosts {
   voice: string;
   /** The host of the pt-BR aula-voice weights (#1429), beside the English one. */
   voicePt?: string | null | undefined;
+  /** The host of the es-419 aula-voice weights (#1418), beside the English one. */
+  voiceEs?: string | null | undefined;
   music: string;
   /** The files of the Phonon voices (#934). */
   phonon: string;
@@ -47,7 +49,10 @@ export const HOSTS_ID = "aula-hosts";
  * from the default `voice` host, by tag: the one data table a language's host is looked up in
  * (the app's weight download, and the early script the build writes, which embeds this table as
  * data instead of branching on a tag). A language with no row uses `voice`. */
-export const VOICE_HOST_FIELDS: Readonly<Record<string, "voice" | "voicePt">> = { "pt-BR": "voicePt" };
+export const VOICE_HOST_FIELDS: Readonly<Record<string, "voice" | "voicePt" | "voiceEs">> = {
+  "pt-BR": "voicePt",
+  "es-419": "voiceEs",
+};
 
 /** The host of the aula-voice weights of `language` in `hosts`: its field's host
  * (`VOICE_HOST_FIELDS`, when the page gives one), else the default `voice` host. */

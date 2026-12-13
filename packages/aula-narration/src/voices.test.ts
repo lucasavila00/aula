@@ -38,7 +38,7 @@ test("each voice is 24 kHz, with a language, a license and pinned files", () => 
   for (const voice of voices) {
     const entry = VOICES[voice];
     expect(entry.sampleRate).toBe(24_000);
-    expect(["en-GB", "en-US", "pt-BR"]).toContain(entry.language);
+    expect(["en-GB", "en-US", "pt-BR", "es-MX", "es-ES"]).toContain(entry.language);
     expect(entry.card.license).not.toBe("");
     expect(entry.card.source).toMatch(/^https:\/\//);
     expect(entry.files.length).toBeGreaterThan(0);
@@ -73,6 +73,25 @@ test("aula/aula speaking pt-BR has the pt-BR weights, its host and its own key",
   expect(voiceFiles("aula/aula", "en")[0]?.sha256).toBe(VOICES["aula/aula"].files[0]?.sha256);
 });
 
+test("the Spanish Phonon voices run Phonon 40M es, CC BY-NC 4.0, and speak only es-419 (#1440)", () => {
+  const spanish = voices.filter((voice) => VOICES[voice].language.startsWith("es-"));
+  expect(spanish).toHaveLength(25);
+  expect(spanish.filter((voice) => VOICES[voice].language === "es-MX")).toHaveLength(12);
+  expect(spanish.filter((voice) => VOICES[voice].language === "es-ES")).toHaveLength(13);
+  expect(spanish).toContain("phonon/rebeca");
+  expect(spanish).toContain("phonon/lucia-sol");
+  for (const voice of spanish) {
+    expect(VOICES[voice].card.name.startsWith("Phonon 40M, voice ")).toBe(true);
+    expect(VOICES[voice].card.source).toBe("https://huggingface.co/gradium/phonon-40m-es");
+    expect(VOICES[voice].card.license).toBe("CC-BY-NC-4.0");
+    expect(VOICES[voice].files[0]?.sha256).toBe("b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c");
+    expect(nonCommercial(voice)).toBe(true);
+    expect(speaks(voice, "es-419")).toBe(true);
+    expect(speaks(voice, "en")).toBe(false);
+    expect(speaks(voice, "pt-BR")).toBe(false);
+  }
+});
+
 test("the pt-BR Phonon voices run Phonon 40M pt, CC BY-NC 4.0, and speak only pt-BR (#1438)", () => {
   const portuguese = voices.filter((voice) => VOICES[voice].language === "pt-BR");
   expect(portuguese).toHaveLength(12);
@@ -88,7 +107,7 @@ test("the pt-BR Phonon voices run Phonon 40M pt, CC BY-NC 4.0, and speak only pt
     expect(speaks(voice, "en")).toBe(false);
   }
   // English does not change: every English voice is Apache-2.0 and speaks only English.
-  for (const voice of voices.filter((each) => VOICES[each].language !== "pt-BR")) {
+  for (const voice of voices.filter((each) => VOICES[each].language.startsWith("en") || each === "aula/aula")) {
     expect(nonCommercial(voice)).toBe(false);
     expect(VOICES[voice].card.license).toBe("Apache-2.0");
     expect(speaks(voice, "en")).toBe(true);

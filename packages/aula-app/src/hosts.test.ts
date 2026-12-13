@@ -120,12 +120,13 @@ test("present optional families resolve as hosts, and the language passes throug
   const hosts = pageHosts(
     page(
       "https://example.org/site/",
-      JSON.stringify({ voice: "a/", voicePt: "p/", music: "b/", phonon: "c/", language: "pt-BR" }),
+      JSON.stringify({ voice: "a/", voicePt: "p/", voiceEs: "e/", music: "b/", phonon: "c/", language: "pt-BR" }),
     ),
   );
   expect(hosts).toEqual({
     voice: "https://example.org/site/a/",
     voicePt: "https://example.org/site/p/",
+    voiceEs: "https://example.org/site/e/",
     music: "https://example.org/site/b/",
     phonon: "https://example.org/site/c/",
     language: "pt-BR",

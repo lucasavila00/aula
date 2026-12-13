@@ -522,18 +522,19 @@ test("a pt-BR video lists aula-voice and the Phonon 40M voices, each marked non-
   expect(voiceRow("Davi (male, non-commercial)").dataset["voice"]).toBe("phonon/davi");
 });
 
-test("an es-419 video lists the default language's groups: no voice speaks es-419 yet", async () => {
+test("an es-419 video lists aula-voice and the Phonon 40M es voices, Latin America first, each marked non-commercial (#1440)", async () => {
   const { page } = await settingsPage(memory());
   shown(() => {
     page.send({ type: "video", name: "es", theme: { ...maeveTheme, narrator: "aula/aula", language: "es-419" } });
   });
   const list = dialog("voices").querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
-  // The generic fallback: a language whose locales have no heading row shows the default
-  // language's groups, as its page text falls back to the English catalog.
-  expect([...list.querySelectorAll("section")].map(heading)).toEqual(["British English", "American English"]);
+  expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Spanish (Latin America)", "Spanish (Spain)"]);
+  expect(voiceRows()).toHaveLength(27);
   expect(voiceRow("aula-voice (female)").dataset["voice"]).toBe("aula/aula");
-  expect(voiceRows().some((row) => row.dataset["voice"] === "phonon/debora")).toBe(false);
+  expect(voiceRow("Rebeca (female, non-commercial)").dataset["voice"]).toBe("phonon/rebeca");
+  expect(voiceRow("Borja (male, non-commercial)").dataset["voice"]).toBe("phonon/borja");
+  expect(voiceRows().some((row) => row.dataset["voice"] === "phonon/maeve")).toBe(false);
 });
 
 test("the row of the setting is the current one", async () => {

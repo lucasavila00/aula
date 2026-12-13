@@ -24,11 +24,14 @@ import type { Either } from "@beff/aula-core/errors";
 
 import {
   AULA_VOICE_FILES,
+  AULA_VOICE_FILES_ES,
   AULA_VOICE_FILES_PT,
   AULA_VOICE_HOST,
   AULA_VOICE_HOST_PT,
+  AULA_VOICE_RELEASE_ES,
   AULA_VOICE_RELEASE_PT,
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
   assetUrl,
   aulaVoiceUrl,
@@ -58,6 +61,19 @@ export const AULA_VOICE_ONNX_PT: ModelFile = {
   bytes: 34_576_910,
   sha256: "979c10773352395359ddaa0206ca4dc132913b30f7bd0e9f3cb30180797a054a",
 };
+
+/** The es-419 release's ONNX export (#1418, `AULA_VOICE_RELEASE_ES`): the reference of the
+ * engine in tts-tests/test/release.test.ts for es-419. */
+export const AULA_VOICE_ONNX_ES: ModelFile = {
+  path: "model.onnx",
+  bytes: 34_576_910,
+  sha256: "dd9d95a5f72a9a69f042f42eda23e647deedc2ae5eebdffad3f7c8db12742e5c",
+};
+
+/** The release of aula-voice that holds the es-419 weight file (`AULA_VOICE_WEIGHTS_ES`): the
+ * Pages site of `AULA_VOICE_HOST_ES` serves the same bytes from it. The tests take the file from
+ * the release, so they do not depend on the Pages site. */
+export const AULA_VOICE_WEIGHTS_RELEASE_ES = "models-avw-dd1f1037";
 
 /** One pinned file: where it comes from, where it is kept, its size and its SHA-256. */
 export interface Asset {
@@ -94,6 +110,11 @@ export function testAssets(cache: string): Asset[] {
       asset(aulaVoiceUrl(file, AULA_VOICE_RELEASE_PT), file),
     ),
     asset(assetUrl(AULA_VOICE_HOST_PT, AULA_VOICE_WEIGHTS_PT), AULA_VOICE_WEIGHTS_PT),
+    // The es-419 release (#1418): its raw files, its ONNX export and its weight file.
+    ...[AULA_VOICE_FILES_ES.model, AULA_VOICE_FILES_ES.config, AULA_VOICE_ONNX_ES].map((file) =>
+      asset(aulaVoiceUrl(file, AULA_VOICE_RELEASE_ES), file),
+    ),
+    asset(aulaVoiceUrl(AULA_VOICE_WEIGHTS_ES, AULA_VOICE_WEIGHTS_RELEASE_ES), AULA_VOICE_WEIGHTS_ES),
     // The Phonon voices of the tests (#934): the model and the voice file of each.
     ...[
       ...VOICES[PHONON_TEST_VOICE].files,

@@ -17,10 +17,12 @@ import { expect, test } from "vitest";
 
 import {
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
   britishPhonemizer,
   KOKORO_VOCAB,
   portuguesePhonemizer,
+  spanishPhonemizer,
   speakAulaVoice,
   timingOf,
 } from "../aula-narration/src/index.ts";
@@ -54,7 +56,6 @@ const options = {
   downloadTried: () => undefined,
 };
 const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.path);
-const weightsPt = path.join(ASSETS, AULA_VOICE_WEIGHTS_PT.sha256, AULA_VOICE_WEIGHTS_PT.path);
 
 /** Texts in Brazilian Portuguese (#1429), with the forms of its rules. */
 const TEXTS_PT: string[] = [
@@ -65,6 +66,17 @@ const TEXTS_PT: string[] = [
   "São 1.024 arquivos e a versão 3,5 ocupa 8 GB no disco.",
   "O pacote custa R$ 20 e o plano inteiro custa R$ 3,5 milhões.",
   "A narração lê cada palavra com a voz da sua língua. O filho caminha pela terra e sonha com o ferro do carro. O arquivo package.json lista cada dependência do projeto com o seu nome e a sua versão exata.",
+];
+
+/** Texts in Latin American Spanish (#1418), with the forms of its rules, `¿` and `¡`. */
+const TEXTS_ES: string[] = [
+  "Un video en español latinoamericano.",
+  "El sonido del idioma.",
+  "¿Por qué el backend tarda 50 ms en responder?",
+  "¡La lluvia cae sobre el cerro y el niño corre a la calle!",
+  "Son 1.024 archivos y la versión 3,5 ocupa 8 GB en el disco.",
+  "El paquete cuesta US$ 20 y el plan entero cuesta $ 3,5 millones.",
+  "La narración lee cada palabra con la voz de su idioma. En 2024, el corazón de la mañana guarda cada archivo con cariño. El archivo package.json lista cada dependencia del proyecto con su nombre y su versión exacta.",
 ];
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
@@ -100,29 +112,46 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   }
   expect(clocks).toMatchSnapshot();
 
-  // The same for pt-BR (#1429): the CLI's pt-BR narrator and the browser's parts (the pt-BR
-  // model and `portuguesePhonemizer`) give the same word times.
-  const cliPt = aulaVoice(capabilities, options, "pt-BR");
-  await cliPt.time(["Aquecer", "a", "voz."], { plain: ["Aquecer", "a", "voz."], sentences: [0], sentencePause: 1 });
-  const partsPt = {
-    model: await aulaVoiceModel(new Uint8Array(readFileSync(weightsPt))),
-    phonemize: portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
-    language: "pt-BR" as const,
-  };
-  for (const text of TEXTS_PT) {
-    const words = wordsOf(text);
-    const cue = { plain: words, sentences: [0], sentencePause: 1 };
-    const a = await cliPt.time(words, cue);
-    const spoken = await speakAulaVoice(partsPt, words, cue);
-    if (spoken._tag === "Left") throw new Error("no speech");
-    expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
-    let last = 0;
-    for (const word of a.words ?? []) {
-      expect(word.start).toBeGreaterThanOrEqual(last);
-      expect(word.end).toBeGreaterThanOrEqual(word.start);
-      last = word.start;
+  // The same for each other language (pt-BR #1429, es-419 #1418): the CLI's narrator of the
+  // language and the browser's parts (its model and its phonemizer) give the same word times.
+  for (const { language, weightFile, phonemizer, warm, localTexts } of [
+    {
+      language: "pt-BR" as const,
+      weightFile: AULA_VOICE_WEIGHTS_PT,
+      phonemizer: portuguesePhonemizer,
+      warm: ["Aquecer", "a", "voz."],
+      localTexts: TEXTS_PT,
+    },
+    {
+      language: "es-419" as const,
+      weightFile: AULA_VOICE_WEIGHTS_ES,
+      phonemizer: spanishPhonemizer,
+      warm: ["Calentar", "la", "voz."],
+      localTexts: TEXTS_ES,
+    },
+  ]) {
+    const localCli = aulaVoice(capabilities, options, language);
+    await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
+    const localParts = {
+      model: await aulaVoiceModel(new Uint8Array(readFileSync(path.join(ASSETS, weightFile.sha256, weightFile.path)))),
+      phonemize: phonemizer(new Set(KOKORO_VOCAB.keys()), {}),
+      language,
+    };
+    for (const text of localTexts) {
+      const words = wordsOf(text);
+      const cue = { plain: words, sentences: [0], sentencePause: 1 };
+      const a = await localCli.time(words, cue);
+      const spoken = await speakAulaVoice(localParts, words, cue);
+      if (spoken._tag === "Left") throw new Error("no speech");
+      expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
+      let last = 0;
+      for (const word of a.words ?? []) {
+        expect(word.start).toBeGreaterThanOrEqual(last);
+        expect(word.end).toBeGreaterThanOrEqual(word.start);
+        last = word.start;
+      }
+      expect(last).toBeLessThanOrEqual(a.samples / a.sampleRate);
     }
-    expect(last).toBeLessThanOrEqual(a.samples / a.sampleRate);
+    console.log(`same-times ${language}: ${String(localTexts.length)} texts`);
   }
-  console.log(`same-times pt-BR: ${String(TEXTS_PT.length)} texts`);
 });

@@ -62,4 +62,11 @@ mod tests {
         assert_eq!(split("It ends. aula starts."), [0, 2]);
         assert_eq!(split(""), Vec::<usize>::new());
     }
+
+    #[test]
+    fn spanish_opening_marks_stay_with_the_first_word() {
+        // `¿` and `¡` are part of the first word of their sentence (#1418).
+        assert_eq!(split("Hola. ¿Por qué tarda? ¡La lluvia cae! Fin."), [0, 1, 4, 7]);
+        assert_eq!(split("¿Sí? ¡No!"), [0, 1]);
+    }
 }

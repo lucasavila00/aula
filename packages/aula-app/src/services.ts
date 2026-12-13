@@ -281,8 +281,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
       // The weights of the language of the root (#1429): the page's hosts element names it, and
-      // the narration tables give its file (`aulaVoiceOf`, with the default language's file as
-      // the fallback for a language with no pin of its own) and its host (`voiceHostOf`).
+      // the narration tables give its file (`aulaVoiceOf`) and its host (`voiceHostOf`).
       const weights = aulaVoiceOf(hosts.language).file;
       const url = assetUrl(voiceHostOf(hosts, hosts.language), weights);
       const response = await request;
