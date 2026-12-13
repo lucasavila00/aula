@@ -11,6 +11,10 @@
 // does nothing hides the error: `.catch(() => undefined)`, `.catch(() => {})`,
 // `.catch(() => null)`, and the same handler as the second argument of `.then`. Handle the error,
 // or let it go up to the top-level handler. oxlint's `no-empty` rejects an empty `catch {}`.
+//
+// `aula/no-inline-import-type`: an inline import type member expression (`import("./y").T`)
+// hides the dependency of the file on `./y` at its use site. Name the type with a top-level
+// `import type` and use the name. A bare `import("./y")`, with no qualifier, is not this pattern.
 
 interface Node {
   type: string;
@@ -20,6 +24,9 @@ interface Node {
   body?: Node | readonly Node[];
   arguments?: readonly Node[];
   callee?: { type: string; object?: Node; property?: Node };
+  qualifier?: Node | null;
+  left?: Node | null;
+  right?: Node | null;
 }
 
 interface Context {
@@ -41,6 +48,9 @@ function allowed(context: Context): readonly string[] {
 
 const SWALLOW =
   "do not swallow an error: handle it, or let it go up to the top-level handler (docs/agents/development.md#errors)";
+
+const INLINE_IMPORT_TYPE =
+  "use a module-level import type instead of an inline import type member expression: import the type at the top and name it there";
 
 /** True when `node` carries nothing: no node, `undefined`, `void x` or a literal (`null` too). */
 function nothing(node: Node | null | undefined): boolean {
@@ -109,6 +119,14 @@ export default {
           const args = node.arguments ?? [];
           const handler = property?.name === "catch" ? args[0] : property?.name === "then" ? args[1] : undefined;
           if (property !== undefined && swallows(handler)) context.report({ node: property, message: SWALLOW });
+        },
+      }),
+    },
+    "no-inline-import-type": {
+      create: (context: Context) => ({
+        TSImportType: (node: Node) => {
+          if (node.qualifier == null) return;
+          context.report({ node, message: INLINE_IMPORT_TYPE });
         },
       }),
     },
