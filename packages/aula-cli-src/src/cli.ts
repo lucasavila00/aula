@@ -189,10 +189,10 @@ async function main(argv: readonly string[]): Promise<number> {
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
     // The server watches the folders of the files that the page reads, and serves aula-voice's
-    // weight file from the model cache.
+    // English weight file from the model cache (the pt-BR one comes from its host).
     const web = Capabilities.create<HostedFilesCapability | MusicFilesCapability | WatchCapability | WeightsCapability>(
       {
-        weights: aulaVoiceWeights(base, fetch, cache),
+        weights: aulaVoiceWeights(base, fetch, cache, "en"),
         musicFiles: musicStemBytes(base, fetch, cache),
         hostedFiles: hostedFileBytes(base, fetch, cache),
         watch: (folder, changed) => {

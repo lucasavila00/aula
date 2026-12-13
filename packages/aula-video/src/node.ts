@@ -20,15 +20,8 @@ import {
 } from "@beff/aula-core";
 import { type Host, importUserModule, initG2p, loadEngine, loadTex, propertyOf, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
-import {
-  beffErrorText,
-  exportTarget,
-  INDEX,
-  NOT_INDEX_HINT,
-  noIndexMessage,
-  notIndexMessage,
-  Parsers,
-} from "@beff/aula-bundle";
+import { printErrors } from "@beff/client";
+import { exportTarget, INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage, Parsers } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
 import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
 import { attempt } from "./pool.ts";
@@ -82,7 +75,7 @@ function exportsFallback(
         if (exports !== undefined) {
           const parsedExports = Parsers.PackageExports.safeParse(exports);
           if (!parsedExports.success) {
-            throw new Error(`${manifestFile}: exports: ${beffErrorText(parsedExports.errors)}`);
+            throw new Error(`${manifestFile}: exports: ${printErrors(parsedExports.errors)}`);
           }
           target = exportTarget(parsedExports.data, subpath);
         }
@@ -353,7 +346,7 @@ export async function loadIndex(
     propertyOf(themeLoaded.right, "default"),
   );
   const themed = withRootTheme(exported, part);
-  return declared.language === undefined ? themed : withRootLanguage(themed, declared.language);
+  return withRootLanguage(themed, declared.language);
 }
 
 /** Imports the `index.ts` of `folder` (`loadIndex`), whose default export must be one video. */

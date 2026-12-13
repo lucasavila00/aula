@@ -21,7 +21,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { DEFAULT_LANGUAGE, type Lexicon, type NarrationLanguage, type Voice } from "@beff/aula-core";
+import { type Lexicon, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { type Either, fault, inStep } from "@beff/aula-core/errors";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
@@ -231,7 +231,7 @@ function hostedFile(
  * `aula tokens <folder>` tests a reading with it (#1131). */
 export function textTokens(
   lexicon: Lexicon = {},
-  language: NarrationLanguage = DEFAULT_LANGUAGE,
+  language: NarrationLanguage,
 ): (text: string) => Promise<TokenBatch[]> {
   const phonemize =
     language === "pt-BR"
@@ -246,7 +246,7 @@ export function textTokens(
 function aulaVoiceWeights(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
-  language: NarrationLanguage = DEFAULT_LANGUAGE,
+  language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
   return language === "pt-BR"
     ? hostedFile(capabilities, options, AULA_VOICE_HOST_PT, AULA_VOICE_WEIGHTS_PT)
@@ -258,7 +258,7 @@ function aulaVoiceWeights(
 export async function aulaVoiceWeightFile(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
-  language: NarrationLanguage = DEFAULT_LANGUAGE,
+  language: NarrationLanguage,
 ): Promise<Uint8Array> {
   return bytesOf(await aulaVoiceWeights(capabilities, options, language));
 }
@@ -308,7 +308,7 @@ export function narratorParts(capabilities: Capabilities<FsCapability>, options:
 export function voiceFileChecks(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
-): (voice: Voice, language?: NarrationLanguage) => Promise<Either<VoiceDownload, void>> {
+): (voice: Voice, language: NarrationLanguage) => Promise<Either<VoiceDownload, void>> {
   const checked = new Map<string, Promise<Either<VoiceDownload, void>>>();
   const check = (
     key: string,
@@ -322,7 +322,7 @@ export function voiceFileChecks(
     checked.set(key, kept);
     return kept;
   };
-  return async (voice, language = DEFAULT_LANGUAGE) => {
+  return async (voice, language) => {
     const weights = language === "pt-BR" ? AULA_VOICE_WEIGHTS_PT : AULA_VOICE_WEIGHTS;
     const checks = [
       check(cachedAsset(options.cache, weights), () => aulaVoiceWeights(capabilities, options, language)),
@@ -343,7 +343,7 @@ export function voiceFiles(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
   voice: Voice,
-  language: NarrationLanguage = DEFAULT_LANGUAGE,
+  language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
   return voiceFileChecks(capabilities, options)(voice, language);
 }
@@ -382,7 +382,7 @@ export function narrators(capabilities: Capabilities<FsCapability>, options: Aul
 export function aulaVoice(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
-  language: NarrationLanguage = DEFAULT_LANGUAGE,
+  language: NarrationLanguage,
 ): Narrator {
   return narrators(capabilities, options).of("aula/aula", language);
 }
@@ -435,7 +435,7 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
   const aulaClocks = new Map<string, Promise<Either<NoSpokenKind, Timing>>>();
   return {
     ...given,
-    of: (voice, language = DEFAULT_LANGUAGE) => {
+    of: (voice, language) => {
       const narrator = given.of(voice, language);
       return {
         ...narrator,

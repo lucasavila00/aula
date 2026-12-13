@@ -6,29 +6,28 @@ import parse from "../generated/parser.js";
 
 /** The `aula.json` beside a root folder (#1435, #1433): its fields, the entry module and the
  * theme module, paths relative to the file; `theme` also takes a package specifier (#1444),
- * resolved like an import from the folder of the file; and the optional language of the
- * narration (#1429, `"pt-BR"`; absent is English). */
+ * resolved like an import from the folder of the file; and the language of the narration
+ * (#1429, #1449: required, `"en"` or `"pt-BR"`). */
 export interface AulaJson {
   entry: string;
   theme: string;
-  language?: "pt-BR";
+  language: "en" | "pt-BR";
 }
 
-/** The `__aulaJson` export that the synthetic entry of a bundle (`aula-entry.ts`, written by
- * the CLI's `entryTree`) carries from its `aula.json`: the file's display path, the `entry`
- * and `theme` fields as written, the display paths of both modules, and the optional
- * language of the root. A bundle may also be prebuilt or served, so its record is parsed
- * here, not read by hand. */
-export interface BundleAulaJson {
+/** The `aula.json` a bundle was built from, as its synthetic entry exports it
+ * (`__aulaJson`, workspace-load.ts): the file's display path, the `entry` and `theme` fields as
+ * written, the display paths of both modules, and the language. A bundle may also be prebuilt
+ * or served, so its record is parsed here, not read by hand. */
+export interface BundledAulaJson {
   file: string;
   entry: string;
   theme: string;
   entryPath: string;
   themePath: string;
-  language?: "pt-BR";
+  language: "en" | "pt-BR";
 }
 
 export const Parsers = parse.buildParsers<{
   AulaJson: AulaJson;
-  BundleAulaJson: BundleAulaJson;
+  BundledAulaJson: BundledAulaJson;
 }>();

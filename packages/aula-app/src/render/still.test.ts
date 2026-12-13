@@ -109,7 +109,7 @@ function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
   if (read.value === undefined) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const good = drawn.value?.scene;
   if (good === undefined) throw new Error("chapter 1 did not draw");
@@ -164,7 +164,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   const scene = drawn.value?.scene;
@@ -205,7 +205,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
   if (scene === undefined) throw new Error("chapter 1 did not draw");
@@ -275,7 +275,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? []),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
   if (scene === undefined) throw new Error("chapter 1 did not draw");

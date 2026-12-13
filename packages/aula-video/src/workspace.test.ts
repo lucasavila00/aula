@@ -164,6 +164,7 @@ describe("declaredModulesOf", () => {
     theme: "./theme.ts",
     entryPath: "main.ts",
     themePath: "theme.ts",
+    language: "en",
   };
 
   test("none without __aulaJson, and the record as written with one", () => {
@@ -174,9 +175,8 @@ describe("declaredModulesOf", () => {
       themeWritten: "./theme.ts",
       entryPath: "main.ts",
       themePath: "theme.ts",
+      language: "en",
     });
-    // A null language is the parser's optional field absent, as a missing one.
-    expect(declaredModulesOf({ __aulaJson: { ...record, language: null } })).not.toHaveProperty("language");
     expect(declaredModulesOf({ __aulaJson: { ...record, language: "pt-BR" } })).toEqual({
       file: "aula.json",
       entryWritten: "./main.ts",
@@ -189,47 +189,48 @@ describe("declaredModulesOf", () => {
 
   test("a record that does not parse throws, naming __aulaJson and each failure", () => {
     expect(() => declaredModulesOf({ __aulaJson: { ...record, entryPath: 3 } })).toThrow(
-      "__aulaJson: entryPath: expected string",
+      "the bundle's __aulaJson does not have its format: (entryPath) expected string, received: 3",
     );
     expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
-      "__aulaJson: entryPath: expected string; file: expected string; theme: expected string; themePath: expected string",
+      "the bundle's __aulaJson does not have its format:",
+    );
+    expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
+      "(file) expected string, received: undefined",
+    );
+    expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
+      '(language) expected one of "en", "pt-BR", received: undefined',
     );
     expect(() => declaredModulesOf({ __aulaJson: { ...record, language: "en-GB" } })).toThrow(
-      `__aulaJson: language: expected "pt-BR"`,
+      '(language) expected one of "en", "pt-BR", received: "en-GB"',
     );
-    expect(() => declaredModulesOf({ __aulaJson: "aula.json" })).toThrow("__aulaJson: expected object");
+    expect(() => declaredModulesOf({ __aulaJson: "aula.json" })).toThrow(
+      'the bundle\'s __aulaJson does not have its format: expected object, received: "aula.json"',
+    );
   });
 
-  test("loadBuiltVideos is a bad-aula-json diagnostic naming the bundle module", async () => {
+  test("loadBuiltVideos throws the bundle's __aulaJson fault", async () => {
     const bundle: WorkspaceBundle = {
       name: "course",
       code: "",
       map: '{"version":3,"sources":[],"mappings":""}',
     };
-    const loaded = await loadBuiltVideos(
-      bundle,
-      workspaceHost(() => []),
-      {
-        load: () =>
-          Promise.resolve({
-            url: "blob:bundle",
-            exports: {
-              default: AulaVideo({ id: "intro", music: false, title: say`Intro`, chapters: [] }),
-              __aulaJson: { ...record, themePath: 3 },
-            },
-          }),
-      },
-      PROVIDED_IMPORTS,
-    );
-    expect(loaded).toMatchObject({
-      _tag: "Left",
-      left: [
+    await expect(
+      loadBuiltVideos(
+        bundle,
+        workspaceHost(() => []),
         {
-          code: "bad-aula-json",
-          message: "blob:bundle: __aulaJson: themePath: expected string",
+          load: () =>
+            Promise.resolve({
+              url: "blob:bundle",
+              exports: {
+                default: AulaVideo({ id: "intro", music: false, title: say`Intro`, chapters: [] }),
+                __aulaJson: { ...record, themePath: 3 },
+              },
+            }),
         },
-      ],
-    });
+        PROVIDED_IMPORTS,
+      ),
+    ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
   });
 });
 
@@ -240,7 +241,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   sections: [],
   music: false,
   narrator: "aula/aula",
-  language: "en-GB",
+  language: "en",
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   mode: "viewer",

@@ -577,7 +577,7 @@ test("an older site bundle that gives no videos is an error naming it, before th
     "old-one/index.html": "old page",
   });
   await expect(site(capabilities([]), { folder: root, out, base: null })).rejects.toThrow(
-    /bundle\.json: right: expected object; videos: expected array/,
+    /bundle\.json: Failed to decode one of \(\(right\) expected object \| \(videos\) expected array\)/,
   );
   expect(existsSync(path.join(out, "old-one/index.html"))).toBe(true);
 });
@@ -775,7 +775,7 @@ test(
     const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder);
     for (const { video } of seriesVideos(kitLogo).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
-        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues) });
+        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       });
     }

@@ -19,7 +19,7 @@ export interface SpeakRequest {
   /** The voice that speaks the cue. */
   voice: Voice;
   /** The language of the video of the cue (#1429). */
-  language?: NarrationLanguage | undefined;
+  language: NarrationLanguage;
   /** The text of the cue (`plain`, `sentences` and `sentencePause`). */
   text: TextCue;
 }

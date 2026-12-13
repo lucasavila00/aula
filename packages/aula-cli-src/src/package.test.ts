@@ -36,7 +36,7 @@ test("sharedFiles reads the list the build wrote, and none in a checkout", async
 test("a shared.json that is not a record of strings throws naming it", async () => {
   await using temp = await base(new Map([["web/shared.json", JSON.stringify({ "web/a.js": 3 })]]));
   await expect(sharedFiles(capabilities, pathToFileURL(`${temp.path}/`))).rejects.toThrow(
-    "web/shared.json: web/a.js: expected string",
+    "web/shared.json: (web/a.js) expected string, received: 3",
   );
 });
 
@@ -50,6 +50,6 @@ test("cliVersion reads the version of the package.json next to the root, else of
 test("a package.json with no string version throws naming it", async () => {
   await using temp = await base(new Map([["package.json", JSON.stringify({ version: 3 })]]));
   await expect(cliVersion(capabilities, pathToFileURL(`${temp.path}/src/`))).rejects.toThrow(
-    /package\.json: version: expected string/,
+    /package\.json: \(version\) expected string, received: 3/,
   );
 });

@@ -42,7 +42,8 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { isAssetFile } from "@beff/aula-core/asset";
 import { loadEngine } from "@beff/aula-core/run";
-import { beffErrorText, type Hosts, Parsers, type WorkspaceBundle } from "@beff/aula-bundle";
+import { printErrors } from "@beff/client";
+import { type Hosts, Parsers, type WorkspaceBundle } from "@beff/aula-bundle";
 import {
   escapeHtml,
   listedVideo,
@@ -161,7 +162,7 @@ function hostsOf(html: string): Hosts {
   const found = HOSTS.exec(html);
   if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
   const parsed = Parsers.Hosts.safeParse(JSON.parse(found[2] ?? ""));
-  if (!parsed.success) return fault(`the hosts of the site page: ${beffErrorText(parsed.errors)}`);
+  if (!parsed.success) return fault(`the hosts of the site page: ${printErrors(parsed.errors)}`);
   return parsed.data;
 }
 
@@ -384,7 +385,7 @@ async function olderVideos(capabilities: Capabilities<FsCapability>, out: string
   if (bundle === null) return [];
   const file = path.join(out, bundle);
   const parsed = Parsers.OlderSiteBundle.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));
-  if (!parsed.success) return fault(`${file}: ${beffErrorText(parsed.errors)}`);
+  if (!parsed.success) return fault(`${file}: ${printErrors(parsed.errors)}`);
   const videos = "right" in parsed.data ? parsed.data.right.videos : parsed.data.videos;
   return videos.map((video) => video.id).filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
 }

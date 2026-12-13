@@ -3,8 +3,10 @@
 // modules afresh from the files (@beff/aula-bundle), imports the bundle with the caller's
 // `ModulesLike`, and runs the chapters on the engine with the same functions as the CLI.
 
+import { printErrors } from "@beff/client";
+
 import * as Engine from "@beff/aula-core";
-import type { Either } from "@beff/aula-core/errors";
+import { type Either, fault } from "@beff/aula-core/errors";
 import {
   chapterNames,
   definedAt,
@@ -27,7 +29,6 @@ import {
   type ScriptCue,
 } from "@beff/aula-core/text";
 import {
-  beffErrorText,
   type Bundle,
   type Bundler,
   bundleWorkspace,
@@ -176,8 +177,8 @@ export interface DeclaredModules {
   themeWritten: string;
   entryPath: string;
   themePath: string;
-  /** The `language` field of `aula.json`, when the root gives one (#1429). */
-  language?: "pt-BR";
+  /** The `language` field of `aula.json` (#1429, #1449). */
+  language: Engine.NarrationLanguage;
 }
 
 /** The declared modules of a bundled module's exports (`__aulaJson`), or undefined when the
@@ -187,18 +188,12 @@ export interface DeclaredModules {
 export function declaredModulesOf(exports: unknown): DeclaredModules | undefined {
   const value: unknown = propertyOf(exports, "__aulaJson");
   if (value === undefined) return undefined;
-  const parsed = Parsers.BundleAulaJson.safeParse(value);
-  if (!parsed.success) throw new Error(`__aulaJson: ${beffErrorText(parsed.errors)}`);
-  const { file, entry, theme, entryPath, themePath, language } = parsed.data;
-  return {
-    file,
-    entryWritten: entry,
-    themeWritten: theme,
-    entryPath,
-    themePath,
-    // The parser's optional field reads a null `language` as absent; only "pt-BR" stands.
-    ...(language === "pt-BR" ? { language } : {}),
-  };
+  const parsed = Parsers.BundledAulaJson.safeParse(value);
+  if (!parsed.success) {
+    return fault(`the bundle's __aulaJson does not have its format: ${printErrors(parsed.errors)}`, "report it");
+  }
+  const { entry, theme, ...rest } = parsed.data;
+  return { ...rest, entryWritten: entry, themeWritten: theme };
 }
 
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
@@ -248,19 +243,7 @@ export async function loadBuiltVideos(
   const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, INDEX, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
-  const declaredRun = await attempt(Promise.resolve().then(() => declaredModulesOf(loaded.right.exports)));
-  if (declaredRun._tag === "Left") {
-    return {
-      _tag: "Left",
-      left: [
-        error(`${loaded.right.url}: ${declaredRun.left.message}`, {
-          code: "bad-aula-json",
-          location: { file: INDEX, line: 1, col: 0 },
-        }),
-      ],
-    };
-  }
-  const declared = declaredRun.right;
+  const declared = declaredModulesOf(loaded.right.exports);
   if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported)) {
     return {
       _tag: "Left",
@@ -297,7 +280,7 @@ export async function loadBuiltVideos(
       };
     }
     entry = Engine.withRootTheme(exported, part.right);
-    if (declared.language !== undefined) entry = Engine.withRootLanguage(entry, declared.language);
+    entry = Engine.withRootLanguage(entry, declared.language);
   }
   const listed = runUserCode(() => Engine.seriesVideos(entry));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };
@@ -429,7 +412,10 @@ export function localProject(
       const chapters = read.right.map((run) => run.value);
       const { theme } = definition;
       const narration = pauses === undefined ? theme.narration : { ...theme.narration, ...pauses };
-      const script = narrationScript({ titleParts: definition.titleParts, theme: { narration } }, chapters);
+      const script = narrationScript(
+        { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
+        chapters,
+      );
       return { _tag: "Right", right: { script } };
     },
     walk: (index) => {

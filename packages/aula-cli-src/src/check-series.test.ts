@@ -130,7 +130,10 @@ async function kitSpecifierRoot() {
   // the entry natively, without the CLI's module hooks that remap it in `aula check`).
   await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
   await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
-  await fs.writeFile(path.join(root, "aula.json"), JSON.stringify({ entry: "./index.ts", theme: "my-kit/theme" }));
+  await fs.writeFile(
+    path.join(root, "aula.json"),
+    JSON.stringify({ entry: "./index.ts", theme: "my-kit/theme", language: "en" }),
+  );
   await fs.writeFile(
     path.join(root, "index.ts"),
     [

@@ -34,7 +34,7 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
       downloading.push(file);
     },
   });
-  const [phonon, aula] = await Promise.all([voices.files("phonon/hugh"), voices.files("aula/aula")]);
+  const [phonon, aula] = await Promise.all([voices.files("phonon/hugh", "en"), voices.files("aula/aula", "en")]);
   expect([phonon._tag, aula._tag]).toEqual(["Left", "Left"]);
   expect(fetched(urls, "aula-voice.avw")).toBe(1);
   expect(downloading.filter((file) => file === "aula-voice.avw")).toHaveLength(1);
@@ -53,7 +53,7 @@ test("two Phonon voices fetch the three shared model files once each", async () 
     downloadTried: () => undefined,
     downloading: () => undefined,
   });
-  await Promise.all([voices.files("phonon/hugh"), voices.files("phonon/maeve")]);
+  await Promise.all([voices.files("phonon/hugh", "en"), voices.files("phonon/maeve", "en")]);
   for (const file of ["model.q8.gguf", "tokenizer.json", "config.json"]) {
     expect(fetched(urls, file)).toBe(1);
   }

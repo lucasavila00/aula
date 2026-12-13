@@ -32,7 +32,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
     theme: m.mergeTheme(theme, { picture: { card } }),
     chapters: [],
   });
-  const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
+  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return lines;

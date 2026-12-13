@@ -3,7 +3,7 @@
 // download, and the line that names a download.
 
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_LANGUAGE, DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
 import {
   AULA_VOICE_WEIGHTS,
@@ -81,13 +81,14 @@ export function createNarrators(
   return narrators(capabilities, options(capabilities, fetch, cache));
 }
 
-/** aula-voice on aula-tts, with its weight file in the asset cache. */
+/** aula-voice of `language` on aula-tts, with its weight file in the asset cache. */
 export function createAulaVoice(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
+  language: NarrationLanguage,
 ): Narrator {
-  return createNarrators(capabilities, fetch, cache).of("aula/aula");
+  return createNarrators(capabilities, fetch, cache).of("aula/aula", language);
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -152,7 +153,7 @@ export function pooledNarrators(
     };
     return keepingCueTimes(
       {
-        of: (voice, language = DEFAULT_LANGUAGE) => ({
+        of: (voice, language) => ({
           speak: (words, text) => run(SPEAK, voice, language, words, text),
           time: (words, text) => run(TIME, voice, language, words, text),
           tryTime: (_storage, words, text) => run(TRY_TIME, voice, language, words, text),
@@ -179,13 +180,14 @@ export function pooledNarrators(
   };
 }
 
-/** aula-voice's weight file in the asset cache: the first call downloads it. */
+/** aula-voice's weight file of `language` in the asset cache: the first call downloads it. */
 export function aulaVoiceWeights(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
+  language: NarrationLanguage,
 ): () => Promise<Uint8Array> {
-  return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache));
+  return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache), language);
 }
 
 /** The samples of stem files of the music library, in the asset cache: the first call downloads them. */

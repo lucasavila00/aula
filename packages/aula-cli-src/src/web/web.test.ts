@@ -374,7 +374,7 @@ describe("aula web examples", () => {
       >({
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
-        weights: aulaVoiceWeights(base, noDownload, CACHE),
+        weights: aulaVoiceWeights(base, noDownload, CACHE, "en"),
         musicFiles: musicStemBytes(base, noDownload, CACHE),
         hostedFiles: hostedFileBytes(base, noDownload, CACHE),
       }),

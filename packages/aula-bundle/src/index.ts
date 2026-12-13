@@ -24,11 +24,13 @@ import {
 } from "@beff/aula-core/asset";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
-import { beffErrorText, type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
+import { printErrors } from "@beff/client";
+
+import { type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
 import { BROWSER_TARGETS } from "./browsers.ts";
 
 export type { Hosts, OlderSiteBundle, OlderVideo, PackageExports, PackageJson } from "./parsers.ts";
-export { beffErrorText, Parsers } from "./parsers.ts";
+export { Parsers } from "./parsers.ts";
 
 /** The files of a folder, by paths from it (`/`-separated, no leading `/`). */
 export interface Tree {
@@ -291,7 +293,7 @@ async function packageModule(tree: Tree, folder: string, subpath: string): Promi
   let target: string | null = null;
   if (found.exports !== undefined) {
     const parsed = Parsers.PackageExports.safeParse(found.exports);
-    if (!parsed.success) throw new Error(`${file}: exports: ${beffErrorText(parsed.errors)}`);
+    if (!parsed.success) throw new Error(`${file}: exports: ${printErrors(parsed.errors)}`);
     target = exportTarget(parsed.data, subpath);
   }
   if (target === null) {

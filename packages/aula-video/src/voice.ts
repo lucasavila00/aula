@@ -3,7 +3,7 @@
 // the voice is aula-voice. A voice that is not in the table is `voice-unknown` where it was given, and a
 // file of the voice that cannot be had is `voice-download`.
 
-import { isVoice, NARRATORS, type AulaVideo, type Voice, voices } from "@beff/aula-core";
+import { type AulaVideo, isVoice, speaks, type Voice, voices } from "@beff/aula-core";
 import { definedAt, type Host } from "@beff/aula-core/run";
 import type { Narrator, Narrators } from "@beff/aula-narration";
 
@@ -34,13 +34,13 @@ export async function projectNarrator(
   voice: Voice,
   host: Host,
 ): Promise<Narrator> {
-  // A voice speaks only its language (#1429): `aula/aula` is a voice of every language; the
-  // Phonon voices speak English, so a pt-BR video cannot take one.
-  if (project.language === "pt-BR" && NARRATORS[voice].provider === "phonon") {
+  // A voice speaks only its language (#1429, #1438): `aula/aula` is a voice of every language;
+  // each Phonon voice speaks the language of its model.
+  if (!speaks(voice, project.language)) {
     throw new Problems([
-      error(`--voice ${voice} cannot speak a pt-BR video`, {
+      error(`--voice ${voice} cannot speak a ${project.language} video`, {
         code: "voice-language",
-        hint: `give a voice of pt-BR: ${voices.filter((each) => NARRATORS[each].provider === "aula").join(", ")}`,
+        hint: `give a voice of ${project.language}: ${voices.filter((each) => speaks(each, project.language)).join(", ")}`,
       }),
     ]);
   }
@@ -72,12 +72,10 @@ export interface VoiceChoice {
 /** The voice that speaks a video whose project recommends `recommended`, with the setting
  * `choice`: the picked voice, else the recommended one. No other voice ever speaks in its place:
  * a page that cannot run a voice, or a voice that fails to load, is an error (#1315). A picked
- * Phonon voice cannot speak a pt-BR video (#1429: its voices speak English), so the recommended
- * voice speaks it. */
-export function effectiveVoice(recommended: Voice, choice: VoiceChoice, language?: AulaVideo["language"]): Voice {
+ * voice that does not speak the language of the video (#1429, #1438) is not a choice for it, so
+ * the recommended voice speaks it. */
+export function effectiveVoice(recommended: Voice, choice: VoiceChoice, language: AulaVideo["language"]): Voice {
   const picked = choice.picked;
-  if (picked !== undefined && picked !== null && language === "pt-BR" && NARRATORS[picked].provider === "phonon") {
-    return recommended;
-  }
+  if (picked !== undefined && picked !== null && !speaks(picked, language)) return recommended;
   return picked ?? recommended;
 }

@@ -1,4 +1,4 @@
-import { type Voice, voices as allVoices } from "@beff/aula-core";
+import { speaks, type Voice, voices as allVoices } from "@beff/aula-core";
 import type { VoiceChoice } from "@beff/aula-video";
 import { afterEach, expect, test } from "vitest";
 
@@ -495,13 +495,28 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   expect(description?.textContent).toMatch(/^A sparky, attentive British English/);
   expect(maeve.dataset["voice"]).toBe("phonon/maeve");
   expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
-  // Each voice of the table has its row, after "Use recommended".
+  // Each voice of English has its row, after "Use recommended" (#1438: the pt-BR voices are not).
+  const english = allVoices.filter((voice) => speaks(voice, "en"));
   expect(
     voiceRows()
       .slice(1)
       .map((row) => row.dataset["voice"]),
-  ).toEqual(expect.arrayContaining([...allVoices]));
-  expect(voiceRows()).toHaveLength(allVoices.length + 1);
+  ).toEqual(expect.arrayContaining([...english]));
+  expect(voiceRows()).toHaveLength(english.length + 1);
+});
+
+test("a pt-BR video lists aula-voice and the Phonon 40M voices, each marked non-commercial (#1438)", async () => {
+  const { page } = await settingsPage();
+  shown(() => {
+    page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/aula", language: "pt-BR" } });
+  });
+  const list = dialog("voices").querySelector(".voices-list");
+  if (list === null) throw new Error("the dialog has no list");
+  expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Brazilian Portuguese"]);
+  expect(voiceRows()).toHaveLength(14);
+  expect(voiceRow("aula-voice (female)").dataset["voice"]).toBe("aula/aula");
+  expect(voiceRow("Débora (female, non-commercial)").dataset["voice"]).toBe("phonon/debora");
+  expect(voiceRow("Davi (male, non-commercial)").dataset["voice"]).toBe("phonon/davi");
 });
 
 test("the row of the setting is the current one", async () => {

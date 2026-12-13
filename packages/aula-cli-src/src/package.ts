@@ -1,8 +1,8 @@
 // The folder of the package's files: the package folder in a checkout (this file is in src/), and
 // dist/ in the npm package (the bundle is in dist/src/, and dist/ has copies of the files).
 
+import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
-import { beffErrorText } from "@beff/aula-bundle";
 
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
@@ -24,7 +24,7 @@ export async function sharedFiles(
   const list = new URL(SHARED, root);
   if (!capabilities.fs.existsSync(list)) return {};
   const parsed = Parsers.SharedFiles.safeParse(JSON.parse(await capabilities.fs.readFile(list, "utf8")));
-  if (!parsed.success) throw new Error(`${SHARED}: ${beffErrorText(parsed.errors)}`);
+  if (!parsed.success) throw new Error(`${SHARED}: ${printErrors(parsed.errors)}`);
   return parsed.data;
 }
 
@@ -42,6 +42,6 @@ export async function cliVersion(capabilities: Capabilities<FsCapability>, root:
   const published = new URL("../package.json", root);
   const file = capabilities.fs.existsSync(published) ? published : new URL("../aula-cli/package.json", root);
   const parsed = Parsers.CliPackageJson.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));
-  if (!parsed.success) throw new Error(`${file.pathname}: ${beffErrorText(parsed.errors)}`);
+  if (!parsed.success) throw new Error(`${file.pathname}: ${printErrors(parsed.errors)}`);
   return parsed.data.version;
 }

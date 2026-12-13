@@ -1,4 +1,5 @@
-// The narrator of the Phonon voices (#934, ADR 03): Phonon 31M of Gradium on its runtime
+// The narrator of the Phonon voices (#934, ADR 03): Phonon 31M (English) and Phonon 40M pt
+// (Brazilian Portuguese, #1438) of Gradium on its runtime
 // `phonon-tts` (the raw `Model` of its WebAssembly build), with no platform in it. The CLI's
 // workers (node.ts) and the player's workers give the runtime and the bytes of the files.
 //
@@ -27,9 +28,9 @@ import type { PinnedFile } from "./voices.ts";
 export type PhononRuntime = Pick<typeof Raw, "Model">;
 
 /** The fixed inputs of the runtime (#934): constants of the family, not settings. They are the
- * defaults of the runtime; the seed makes its noise the same on each run. */
+ * defaults of the runtime; the seed makes its noise the same on each run. The language of the
+ * runtime (its reading of numbers, amounts and dates) is the language of the model's voices. */
 const QUANT = "q8";
-const LANGUAGE = "en";
 const REWRITES = "default";
 const TEMPERATURE = 0.3;
 const SEED = 4_242_424_242_424_242n;
@@ -59,10 +60,17 @@ export interface PhononModel {
   sound(voice: number, text: string, name: string): Promise<Float32Array>;
 }
 
-/** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`).
- * Nothing loads before the first voice. The steps: `runtime load`, `file <name> download`, `model
- * load`, `voice add` and `speech`. */
-export function phononModel(files: readonly PinnedFile[], parts: PhononParts): PhononModel {
+/** The language of the runtime for the voices of a language: `pt` for pt-BR, `en` for English. */
+export type PhononLanguage = "en" | "pt";
+
+/** The language of the runtime for a voice whose speech is `language`. */
+export const phononLanguage = (language: "en-GB" | "en-US" | "pt-BR"): PhononLanguage =>
+  language === "pt-BR" ? "pt" : "en";
+
+/** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`), read
+ * in `language`. Nothing loads before the first voice. The steps: `runtime load`, `file <name>
+ * download`, `model load`, `voice add` and `speech`. */
+export function phononModel(files: readonly PinnedFile[], language: PhononLanguage, parts: PhononParts): PhononModel {
   const [weights, tokenizer, config] = files;
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
   const download = (name: string, file: PinnedFile): Promise<Uint8Array> =>
@@ -74,7 +82,7 @@ export function phononModel(files: readonly PinnedFile[], parts: PhononParts): P
       const runtime = await step(name, "runtime load", () => parts.runtime());
       const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
       if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
-      return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, LANGUAGE, REWRITES, [], "cpu"));
+      return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
     })());
   const voices = new Map<string, Promise<number>>();
   /** The model makes one sound at a time: each call waits for the one before it. */

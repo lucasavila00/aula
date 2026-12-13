@@ -3,7 +3,7 @@
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Theme } from "./theme.ts";
-import { DEFAULT_LANGUAGE, type NarrationLanguage } from "./voices.ts";
+import { type NarrationLanguage } from "./voices.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
   Narration,
@@ -86,11 +86,11 @@ export function narrationScript(
   project: {
     readonly titleParts: readonly SayPart[];
     readonly theme: { readonly narration: Theme["narration"] };
-    readonly language?: NarrationLanguage;
+    readonly language: NarrationLanguage;
   },
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
-  setNarrationLanguage(project.language ?? DEFAULT_LANGUAGE);
+  setNarrationLanguage(project.language);
   const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
   return engine.narrationScript(
     [...project.titleParts],
@@ -144,12 +144,9 @@ export function videoPace(chapters: readonly Pace[]): Pace {
   return engine.videoPace([...chapters]);
 }
 
-/** The narration of a chapter estimated from its script cues, at the rate of `language`
- * (`"en-GB"` by default): characters a second of that language's aula-voice. */
-export function estimateNarration(
-  cues: readonly ScriptCue[],
-  language: NarrationLanguage = DEFAULT_LANGUAGE,
-): Narration {
+/** The narration of a chapter estimated from its script cues, at the rate of `language`:
+ * characters a second of that language's aula-voice. */
+export function estimateNarration(cues: readonly ScriptCue[], language: NarrationLanguage): Narration {
   setNarrationLanguage(language);
   return engine.estimateNarration([...cues]);
 }

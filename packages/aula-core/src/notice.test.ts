@@ -142,7 +142,7 @@ function drawnScene(project: AulaVideo, index: number): Uint8Array {
           if (read.value === undefined) throw new Error(`chapter ${index} did not read`);
           return narrationScript(project, [read.value])[index] ?? [];
         })();
-  const drawn = renderChapter(project, index, { narration: estimateNarration(cues) });
+  const drawn = renderChapter(project, index, { narration: estimateNarration(cues, "en") });
   if (!drawn.ok || drawn.value?.scene === undefined) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   }

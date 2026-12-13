@@ -87,7 +87,12 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve" = "aula/aula"): Pr
   });
   await using pool = nodePool(capabilities, 1);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
-  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS, voice, text });
+  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), {
+    words: WORDS,
+    voice,
+    language: "en",
+    text,
+  });
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),

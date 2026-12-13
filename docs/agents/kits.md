@@ -282,7 +282,7 @@ The theme is the house style of a video: what aula draws (`picture`), what the n
 The theme of a root is not a field of `AulaVideo` or `AulaSeries`: it is the default export of the theme module its `aula.json` names (#1433), a `m.ThemePart` laid over `m.theme` and under the `theme` parts. A root gives it one time for all its videos, in files beside its entry module:
 
 ```json
-{ "entry": "./index.ts", "theme": "./theme.ts" }
+{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }
 ```
 
 ```ts
@@ -295,7 +295,7 @@ export default method();
 The theme module may also be a package (#1444): a `theme` value that does not start with `./` or `../` is a package specifier, resolved like an import from the folder of `aula.json` (the `exports` field included), so several roots can share one kit's theme with no forwarding `theme.ts` in each:
 
 ```json
-{ "entry": "./index.ts", "theme": "my-kit/theme" }
+{ "entry": "./index.ts", "theme": "my-kit/theme", "language": "en" }
 ```
 
 The kit exposes its theme as the default export of that subpath (for example `"exports": { "./theme": "./theme.ts" }`, its default export a `m.ThemePart`, as `method()` gives). A specifier that does not resolve, or whose default export is not a theme part, is a `bad-entry` error naming the specifier. A value that starts with `./` or `../` stays a path, as above.
