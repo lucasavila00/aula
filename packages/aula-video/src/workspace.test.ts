@@ -18,7 +18,7 @@ import {
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
   name: () => Promise.resolve("course"),
-  read: (path) => Promise.resolve(files[path] ?? null),
+  read: (path) => Promise.resolve(files[path]),
   list: () => Promise.resolve([]),
 });
 

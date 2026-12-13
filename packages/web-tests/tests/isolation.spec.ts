@@ -70,7 +70,7 @@ async function weightFetches(page: Page): Promise<() => Promise<number>> {
         if (new URL(raw, document.baseURI).href === url) {
           sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) ?? "0") + 1));
         }
-        return original(input, init ?? undefined);
+        return original(input, init == null ? undefined : init);
       };
     },
     { url: HOSTED_WEIGHTS, key: FETCHES },
@@ -154,7 +154,7 @@ test("the load again of the first visit shows no error screen, also when it stop
       options?: boolean | AddEventListenerOptions | null | undefined,
     ): void => {
       if (type !== "controllerchange" || typeof listener !== "function") {
-        add(type, listener, options ?? undefined);
+        add(type, listener, options == null ? undefined : options);
         return;
       }
       reload = () => {
@@ -165,15 +165,15 @@ test("the load again of the first visit shows no error screen, also when it stop
         () => {
           change.resolve();
         },
-        options ?? undefined,
+        options == null ? undefined : options,
       );
     };
     const original = window.fetch.bind(window);
     window.fetch = (input: RequestInfo | URL, init?: RequestInit | null | undefined): Promise<Response> => {
       const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
-      if (!/\/bundle-[0-9a-f]+\.json$/.test(url)) return original(input, init ?? undefined);
+      if (!/\/bundle-[0-9a-f]+\.json$/.test(url)) return original(input, init == null ? undefined : init);
       return change.promise.then(() => {
-        const answer = original(input, init ?? undefined);
+        const answer = original(input, init == null ? undefined : init);
         if (reload == null) throw new Error("the page has no listener of controllerchange");
         reload();
         return answer;

@@ -129,7 +129,7 @@ export type ViewLabel = (view: ViewName) => string;
 export function title(state: Workspace, labelOf: ViewLabel): string | null | undefined {
   if (state.kind !== "open" || state.site == null || state.list.kind !== "listed") return null;
   const { url } = state;
-  const video = state.list.videos.find((one) => one.id === url) ?? null;
+  const video = state.list.videos.find((one) => one.id === url);
   return viewTitle(state.site, video, state.view, labelOf(state.view));
 }
 
@@ -195,7 +195,7 @@ export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel
         return { state: { ...start(url, event.view), site: state.site }, effects: shown };
       }
       const videos = state.list.kind === "listed" ? state.list.videos : [];
-      const target = videos.some((video) => video.id === url) ? url : (videos[0]?.id ?? null);
+      const target = videos.some((video) => video.id === url) ? url : videos[0]?.id;
       const same = target == null || (state.chosen.kind === "chosen" && state.chosen.name === target);
       const chosen: Chosen = same ? state.chosen : { kind: "chosen", name: target, play: false };
       const after: Open = { ...state, chosen, url, view: event.view };

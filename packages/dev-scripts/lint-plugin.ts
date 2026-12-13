@@ -12,6 +12,16 @@
 // `.catch(() => null)`, and the same handler as the second argument of `.then`. Handle the error,
 // or let it go up to the top-level handler. oxlint's `no-empty` rejects an empty `catch {}`.
 //
+// `aula/no-useless-type-alias`: a type alias with no type parameters whose type is one plain
+// type name (`type X = Y`), and an empty interface that extends one plain type name
+// (`interface X extends Y {}`), add no meaning to `Y`: use `Y` directly. Aliases and interfaces
+// with type parameters, a parameterized target, a qualified name (`type X = Ns.Y`) or members of
+// their own are not reported. Two exemptions, because there the name itself is the point: an
+// exported alias or interface (its name is the API of its module — in `m`, `Mobject` is the
+// Manim name for what the class `MobjectClass` makes), and the index file of a package
+// (`packages/<pkg>/src/**/index.ts`, outside fixtures), whose names are gathered as the
+// package's public surface.
+//
 // `aula/no-strict-nullish-comparison` (#1466, ported from q's `no-strict-nullish-comparison`):
 // `null` and `undefined` are the same absent value, so a strict comparison to either one
 // (`=== null`, `!== undefined`, ...) is a mistake: it picks a spelling of absent. Use `== null`
@@ -38,6 +48,9 @@
 // and the public methods of an exported class of the surface. Private helpers in the same
 // files, and exported functions outside the surface, are not exempt.
 
+// `aula/no-nullish-coalesce-noop` (#1471, ported from q's `no-nullish-coalesce-noop`):
+// `x ?? null` and `x ?? undefined` change nothing, because `null` and `undefined` are the
+// same absent value (#1466): keep `x`. A fallback that carries a real value is not this rule.
 //
 // `aula/no-inline-iife`: an inline IIFE (`(() => ...)()`, `(function () {...})()`) hides the
 // helper it calls at its use site: declare a named helper function and call it there instead.
@@ -80,6 +93,9 @@ interface Node {
   expression?: Node | null | undefined;
   object?: Node | null | undefined;
   property?: Node | null | undefined;
+  extends?: readonly Node[] | null | undefined;
+  typeArguments?: Node | null | undefined;
+  typeParameters?: Node | null | undefined;
 }
 
 interface Context {
@@ -135,6 +151,32 @@ function swallows(node: Node | null | undefined): boolean {
   return statements.length === 1 && only.type === "ReturnStatement" && nothing(only.argument);
 }
 
+const ALIAS = "Avoid one-to-one type aliases. Use the original type name directly.";
+
+/** True when `node` carries type parameters or type arguments. */
+function hasTypeParameters(node: Node | null | undefined): boolean {
+  return node?.typeParameters != null || node?.typeArguments != null;
+}
+
+/** True when `heritage` is a plain type name with no type arguments (`extends Y`). */
+function isPlainIdentifierHeritage(heritage: Node): boolean {
+  return heritage.expression?.type === "Identifier" && !hasTypeParameters(heritage);
+}
+
+/** The file of `context` from the workspace root, when it is under it. */
+function fromRoot(context: Context): string {
+  return context.filename.startsWith(`${context.cwd}/`)
+    ? context.filename.slice(context.cwd.length + 1)
+    : context.filename;
+}
+
+/** True for the index file of a package, outside fixtures: fixture index files are chapters
+ * and projects of their own, not a package entry. */
+function isPackageIndexFile(context: Context): boolean {
+  const file = fromRoot(context);
+  return /^packages\/[^/]+\/src\/(?:[^/]+\/)*index\.tsx?$/.test(file) && !file.includes("/fixtures/");
+}
+
 const STRICT_EQUALITY = "Use `== null` when checking for null or undefined: they are the same absent value.";
 const STRICT_INEQUALITY = "Use `!= null` when checking for null or undefined: they are the same absent value.";
 const INCOMPLETE_UNION =
@@ -143,6 +185,8 @@ const OPTIONAL_WITHOUT_NULLISH =
   "An optional declaration must include `null | undefined` in its type: absent is `null` and `undefined` alike.";
 const OPTIONAL_METHOD =
   "An optional method signature cannot include `null | undefined`: use an optional function-valued property type instead.";
+const COALESCE_NOOP =
+  "Remove the nullish coalescing to `null` or `undefined`: it changes nothing, because they are the same absent value; keep the left value.";
 
 /** True when `node` spells absent on one side of a comparison: the `null` literal or `undefined`. */
 function nullishOperand(node: Node | null | undefined): boolean {
@@ -379,7 +423,7 @@ function functionAliasName(node: Node): string | null | undefined {
   return null;
 }
 
-export default {
+const plugin = {
   meta: { name: "aula" },
   rules: {
     "no-catch": {
@@ -393,10 +437,7 @@ export default {
         ],
       },
       create: (context: Context) => {
-        const file = context.filename.startsWith(`${context.cwd}/`)
-          ? context.filename.slice(context.cwd.length + 1)
-          : context.filename;
-        if (allowed(context).includes(file)) return {};
+        if (allowed(context).includes(fromRoot(context))) return {};
         return {
           CatchClause: (node: Node) => {
             context.report({ node, message: MESSAGE });
@@ -427,6 +468,68 @@ export default {
           if (property != null && swallows(handler)) context.report({ node: property, message: SWALLOW });
         },
       }),
+    },
+    "no-useless-type-alias": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Disallow one-to-one TypeScript type aliases and empty interface aliases.",
+        },
+        schema: [],
+      },
+      create: (context: Context) => {
+        if (isPackageIndexFile(context)) return {};
+        // Exported names are collected for the whole file and the candidates are reported at
+        // its end, so an alias exported by a list at the bottom (`export { X }`) is exempt too.
+        const candidates: Node[] = [];
+        const exported = new Set<string>();
+        const noteExported = (node: Node | null | undefined): void => {
+          if (node?.name != null) exported.add(node.name);
+        };
+        return {
+          ExportNamedDeclaration: (node: Node) => {
+            noteExported(node.declaration?.id);
+            // A list with a source (`export { X } from "..."`) exports that module's name, not
+            // a declaration of this file.
+            if (node.source == null) {
+              for (const specifier of node.specifiers ?? []) noteExported(specifier.local);
+            }
+          },
+          TSTypeAliasDeclaration: (node: Node) => {
+            const typeAnnotation = node.typeAnnotation;
+            if (
+              node.typeParameters != null ||
+              typeAnnotation?.type !== "TSTypeReference" ||
+              hasTypeParameters(typeAnnotation) ||
+              typeAnnotation.typeName?.type !== "Identifier"
+            ) {
+              return;
+            }
+            candidates.push(node);
+          },
+          TSInterfaceDeclaration: (node: Node) => {
+            const [heritage] = node.extends ?? [];
+            const body = node.body;
+            const members = body != null && "type" in body ? body.body : undefined;
+            if (
+              node.typeParameters != null ||
+              !Array.isArray(members) ||
+              members.length !== 0 ||
+              (node.extends?.length ?? 0) !== 1 ||
+              heritage == null ||
+              !isPlainIdentifierHeritage(heritage)
+            ) {
+              return;
+            }
+            candidates.push(node);
+          },
+          "Program:exit": () => {
+            for (const node of candidates) {
+              if (!exported.has(node.id?.name ?? "")) context.report({ node, message: ALIAS });
+            }
+          },
+        };
+      },
     },
     "no-inline-iife": {
       create: (context: Context) => ({
@@ -623,5 +726,14 @@ export default {
         };
       },
     },
+    "no-nullish-coalesce-noop": {
+      create: (context: Context) => ({
+        LogicalExpression: (node: Node) => {
+          if (node.operator !== "??" || !nullishOperand(node.right)) return;
+          context.report({ node, message: COALESCE_NOOP });
+        },
+      }),
+    },
   },
 };
+export default plugin;

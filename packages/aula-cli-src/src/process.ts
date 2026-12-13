@@ -30,8 +30,14 @@ export async function run(
   const { feed } = options;
   const child =
     feed == null
-      ? capabilities.spawn(command, args, { cwd: options.cwd ?? undefined, stdio: ["ignore", "pipe", "pipe"] })
-      : capabilities.spawn(command, args, { cwd: options.cwd ?? undefined, stdio: ["pipe", "pipe", "pipe"] });
+      ? capabilities.spawn(command, args, {
+          cwd: options.cwd == null ? undefined : options.cwd,
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+      : capabilities.spawn(command, args, {
+          cwd: options.cwd == null ? undefined : options.cwd,
+          stdio: ["pipe", "pipe", "pipe"],
+        });
   let stdout = "";
   let stderr = "";
   child.stdout.setEncoding("utf8");

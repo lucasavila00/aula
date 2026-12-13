@@ -91,7 +91,7 @@ export function buildClient(
       for (const old of trees.keys()) if (old < tree - 4) trees.delete(old);
       trees.set(tree, files());
     }
-    return trees.get(tree) ?? null;
+    return trees.get(tree);
   };
 
   const answer = async (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {

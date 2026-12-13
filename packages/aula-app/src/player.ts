@@ -261,7 +261,7 @@ interface Loaded {
 /** The caption text of chapter-local second `seconds`, or null. */
 const captionAt = (chapter: Loaded, seconds: number): string | null | undefined => {
   const hit = chapter.source.captions.find((c) => c.start <= seconds && seconds < c.end);
-  return hit?.text ?? null;
+  return hit?.text;
 };
 
 /** True when the timed `captions` have the text and the words of `texts`. */
@@ -702,7 +702,7 @@ export function createPlayer(
 
   return {
     choose: (name, wanted) => {
-      const pending = video?.expected ?? null;
+      const pending = video?.expected;
       const current: Video = {
         name,
         chapters: [],

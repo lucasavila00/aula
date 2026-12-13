@@ -45,9 +45,12 @@ function findings(
 
 /** The findings of one play that fades `objects` in. */
 const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>[1] | null | undefined): string[] =>
-  findings((s) => {
-    s.play(...objects().map((o) => m.FadeIn(o)));
-  }, options ?? undefined);
+  findings(
+    (s) => {
+      s.play(...objects().map((o) => m.FadeIn(o)));
+    },
+    options == null ? undefined : options,
+  );
 
 const label = (text: string, fontSize: number): m.Mobject => m.Text(text, { fontSize });
 

@@ -906,11 +906,11 @@ export class Page implements View {
    * in the DOM. */
   private indicate(moment: Moment | null | undefined): void {
     const wait = moment?.loading ? moment.wait : null;
-    const chapter = (wait ? ("chapter" in wait ? wait.chapter : moment?.chapter) : null) ?? null;
+    const chapter = wait ? ("chapter" in wait ? wait.chapter : moment?.chapter) : null;
     if (chapter !== this.side.state.busy) this.publish({ busy: chapter });
-    const error = moment?.error ?? null;
+    const error = moment?.error;
     this.writes.text(this.busy, error ?? (wait ? waitText(wait, this.strings) : ""));
-    this.writes.attribute(this.busy, "data-wait", error == null ? (wait?.kind ?? null) : "failed");
+    this.writes.attribute(this.busy, "data-wait", error == null ? wait?.kind : "failed");
     this.writes.hidden(this.voiceCancel, error != null || (wait?.kind !== "voice" && wait?.kind !== "start"));
     // The center buttons hide while the indicator shows (app.css).
     this.writes.attribute(this.box, "data-loading", error != null || wait ? "true" : null);
@@ -977,7 +977,7 @@ export class Page implements View {
    * parts apart with a space). */
   private paintReady(moment: Moment | null | undefined): void {
     const ready = moment?.ready ?? [];
-    const making = moment?.making ?? null;
+    const making = moment?.making;
     const duration = moment?.duration ?? 0;
     const share = (seconds: number): number => (duration > 0 ? (100 * seconds) / duration : 0);
     if (this.readyShown?.parts !== ready || this.readyShown.duration !== duration) {

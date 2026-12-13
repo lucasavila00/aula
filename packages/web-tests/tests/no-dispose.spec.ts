@@ -20,7 +20,7 @@ const VIDEO = "Equity Formula";
 function withoutDisposeSymbols(): void {
   const real = Symbol;
   const copy = function Symbol(description?: string | number | null | undefined): symbol {
-    return real(description ?? undefined);
+    return real(description == null ? undefined : description);
   };
   for (const key of Reflect.ownKeys(real)) {
     if (key === "dispose" || key === "asyncDispose" || key === "prototype") continue;

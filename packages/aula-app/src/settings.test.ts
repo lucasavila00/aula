@@ -22,7 +22,10 @@ const memory = (entries: Record<string, string>): SettingStore & { entries: Map<
   const map = new Map(Object.entries(entries));
   return {
     entries: map,
-    getItem: (key) => map.get(key) ?? null,
+    getItem: (key) => {
+      const value = map.get(key);
+      return value == null ? null : value;
+    },
     setItem: (key, value) => {
       map.set(key, value);
     },

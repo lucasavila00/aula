@@ -17,7 +17,7 @@ import { INDEX } from "../../../aula-bundle/src/index.ts";
 
 /** A checkout in memory. */
 const tree = (files: Record<string, string>, folders: Record<string, string[]>): Tree => ({
-  read: (path) => Promise.resolve(files[path] ?? null),
+  read: (path) => Promise.resolve(files[path]),
   list: (folder) => Promise.resolve(folders[folder] ?? []),
 });
 

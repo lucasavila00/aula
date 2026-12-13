@@ -884,7 +884,11 @@ export function DrawBorderThenFill(
   const { strokeWidth, strokeColor, ...rest } = opts;
   const a = engineAnimation(
     DrawBorderThenFillAnimation,
-    engine.drawBorderThenFill(raw(vmobject), strokeWidth ?? undefined, strokeColor ?? undefined),
+    engine.drawBorderThenFill(
+      raw(vmobject),
+      strokeWidth == null ? undefined : strokeWidth,
+      strokeColor == null ? undefined : strokeColor,
+    ),
     vmobject,
     rest,
     { rate: doubleSmooth, introducer: true },
@@ -1261,24 +1265,45 @@ function grow(
 
 /** Grows the mobject from `point` (Manim `GrowFromPoint`). */
 export function GrowFromPoint(mobject: Mobject, point: Point, opts: GrowOptions = {}): TransformAnimation {
-  return grow(engine.growFromPoint(raw(mobject), point, opts.pointColor ?? undefined), mobject, point, opts);
+  return grow(
+    engine.growFromPoint(raw(mobject), point, opts.pointColor == null ? undefined : opts.pointColor),
+    mobject,
+    point,
+    opts,
+  );
 }
 /** Grows the mobject from its center (Manim `GrowFromCenter`). */
 export function GrowFromCenter(mobject: Mobject, opts: GrowOptions = {}): TransformAnimation {
-  return grow(engine.growFromCenter(raw(mobject), opts.pointColor ?? undefined), mobject, mobject.getCenter(), opts);
+  return grow(
+    engine.growFromCenter(raw(mobject), opts.pointColor == null ? undefined : opts.pointColor),
+    mobject,
+    mobject.getCenter(),
+    opts,
+  );
 }
 /** Grows the mobject from the critical point in direction `edge` (Manim `GrowFromEdge`). */
 export function GrowFromEdge(mobject: Mobject, edge: Point, opts: GrowOptions = {}): TransformAnimation {
   const point = mobject.getCriticalPoint(edge);
-  return grow(engine.growFromEdge(raw(mobject), edge, opts.pointColor ?? undefined), mobject, point, opts);
+  return grow(
+    engine.growFromEdge(raw(mobject), edge, opts.pointColor == null ? undefined : opts.pointColor),
+    mobject,
+    point,
+    opts,
+  );
 }
 /** Grows an arrow from its start (Manim `GrowArrow`). */
 export function GrowArrow(arrow: Mobject, opts: GrowOptions = {}): TransformAnimation {
   const point = arrow.getStart();
-  return grow(engine.growArrow(raw(arrow), opts.pointColor ?? undefined), arrow, point, opts, () => {
-    const s = arrow.copy().scale(0, { aboutPoint: point });
-    return opts.pointColor == null ? s : s.setColor(opts.pointColor);
-  });
+  return grow(
+    engine.growArrow(raw(arrow), opts.pointColor == null ? undefined : opts.pointColor),
+    arrow,
+    point,
+    opts,
+    () => {
+      const s = arrow.copy().scale(0, { aboutPoint: point });
+      return opts.pointColor == null ? s : s.setColor(opts.pointColor);
+    },
+  );
 }
 /** Manim's `spiral_path(angle)`: each point turns by `(alpha - 1) * angle` about its start. */
 function spiralPath(angle: number): PathFunc {

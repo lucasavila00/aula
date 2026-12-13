@@ -44,7 +44,7 @@ function heldHost(status: (url: string) => number) {
     const found = STEMS.find((s) => url.endsWith(`${s.file.sha256}/${s.file.path}`));
     const { promise, resolve } = Promise.withResolvers<Response>();
     held.push(() => {
-      resolve(new Response(found?.bytes ?? null, { status: found ? status(url) : 404 }));
+      resolve(new Response(found?.bytes, { status: found ? status(url) : 404 }));
     });
     return promise;
   };
