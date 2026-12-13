@@ -152,13 +152,15 @@ const seriesFolder = await temp();
 afterAll(async () => {
   await seriesFolder[Symbol.asyncDispose]();
 });
+/** Builds the site of examples/series and gives its folder, lines and result. */
+async function buildSeriesSite(): Promise<{ out: string; lines: string[]; ok: boolean }> {
+  const out = seriesFolder.path;
+  const lines: string[] = [];
+  const ok = await site(capabilities(lines), { ...site0, out });
+  return { out, lines, ok };
+}
 function builtSeries(): Promise<{ out: string; lines: string[]; ok: boolean }> {
-  seriesSite ??= (async () => {
-    const out = seriesFolder.path;
-    const lines: string[] = [];
-    const ok = await site(capabilities(lines), { ...site0, out });
-    return { out, lines, ok };
-  })();
+  seriesSite ??= buildSeriesSite();
   return seriesSite;
 }
 

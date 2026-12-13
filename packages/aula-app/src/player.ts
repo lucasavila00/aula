@@ -115,17 +115,21 @@ import { FPS } from "@beff/aula-core/run";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import type {
-  BuildCapability,
-  BuildState,
-  BuiltChapter,
-  CaptionText,
-  Place,
-  Subtitle,
-  TimelineChapter,
+import {
+  type BuildCapability,
+  type BuildState,
+  type BuiltChapter,
+  type CaptionText,
+  type Place,
+  type Subtitle,
+  type TimelineChapter,
+  NOT_LISTED_CODE,
+  readyEnd,
+  readyParts,
+  type Span,
+  uiStrings,
+  type UiStrings,
 } from "@beff/aula-video";
-import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-video";
-import { uiStrings, type UiStrings } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";

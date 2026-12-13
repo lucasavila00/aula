@@ -26,6 +26,10 @@ import {
   type TimelineChapter,
   type Video,
   type ViewName,
+  fill,
+  plural,
+  uiStrings,
+  type UiStrings,
 } from "@beff/aula-video";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
@@ -33,7 +37,6 @@ import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import { type Shell, SIDE_START, type SideFocus, type SideState, transcriptBlocks } from "./shell.ts";
-import { fill, plural, uiStrings, type UiStrings } from "@beff/aula-video";
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { find, listen, uiDom } from "./ui/render.ts";

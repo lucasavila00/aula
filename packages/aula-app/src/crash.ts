@@ -9,9 +9,7 @@
 // on in a broken state.
 
 import type { StackFrame } from "@beff/aula-core/run";
-import { bundleFrames } from "@beff/aula-video";
-
-import { fill, uiStrings, type UiStrings } from "@beff/aula-video";
+import { bundleFrames, fill, uiStrings, type UiStrings } from "@beff/aula-video";
 
 /** The frames of an error in the browser, each at its place in its script, as the browser gives
  * it. The app maps no frame through a source map. */
