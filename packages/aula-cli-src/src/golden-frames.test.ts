@@ -60,7 +60,7 @@ interface Golden {
 
 const isGolden = (value: unknown): value is Golden =>
   typeof value === "object" &&
-  value !== null &&
+  value != null &&
   "name" in value &&
   typeof value.name === "string" &&
   "example" in value &&
@@ -92,7 +92,7 @@ async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
     cues.map((cue) => clock(cue.words)),
   );
   const drawn = renderChapter(project, chapter, { host: disk, narration });
-  if (drawn.value === undefined) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
+  if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return drawn.value.scene;
 }
 

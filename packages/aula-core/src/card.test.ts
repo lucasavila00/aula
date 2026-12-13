@@ -52,7 +52,7 @@ function frames(played: Card): Seen[] {
     s.addUpdater(() => {
       const [big, number] = chrome;
       const title = big?.submobjects[0];
-      if (title === undefined || number === undefined) return;
+      if (title == null || number == null) return;
       const opacity = number.getFamily().at(-1)?.getFillOpacity() ?? 0;
       if (opacity > 0) seen.push({ gap: number.getLeft()[0] - title.getRight()[0], opacity });
     });
@@ -84,7 +84,7 @@ function frames(played: Card): Seen[] {
   );
   const texts = [1, 2, 3, 4].map((i) => {
     const read = readChapter(project, i);
-    if (read.value === undefined) throw new Error(`chapter ${i} did not read`);
+    if (read.value == null) throw new Error(`chapter ${i} did not read`);
     return read.value;
   });
   const narration = estimateNarration(narrationScript(project, texts)[3] ?? [], "en");
@@ -117,7 +117,7 @@ const before: Card = (s: m.Scene, heading: Heading) => {
   s.add(big);
   const small = dockedHeading(heading.title, number, heading.theme);
   const [title, tag] = [big.submobjects[0], small.submobjects[1]];
-  if (title === undefined || tag === undefined) throw new Error("the card has no heading");
+  if (title == null || tag == null) throw new Error("the card has no heading");
   heading.chrome(big, tag);
   s.play(m.Transform(title, small.submobjects[0] ?? small), m.FadeIn(tag, { rateFunc: secondHalf }), {
     runTime: 0.7,

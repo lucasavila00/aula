@@ -15,7 +15,7 @@ import { isItem, ITEMS, type Panel, setting } from "../ui/state.ts";
 // state are in src/ui/state.test.ts; the kept settings across pages, with the same assertions on
 // the rows, are in src/ui/ui.dom.test.ts.
 
-let current: TestPage | null = null;
+let current: TestPage | null | undefined = null;
 afterEach(() => {
   current?.root.unmount();
   current = null;
@@ -103,28 +103,28 @@ const onMaeve = (page: TestPage["page"]): void => {
 /** The item `id` of the menu; a missing one fails the test. */
 const item = (id: string): HTMLElement => {
   const found = document.querySelector<HTMLElement>(`[data-item="${id}"]`);
-  if (found === null) throw new Error(`the menu has no [data-item="${id}"]`);
+  if (found == null) throw new Error(`the menu has no [data-item="${id}"]`);
   return found;
 };
 
 /** The panel `panel` of the menu. */
 const panel = (id: Panel): HTMLElement => {
   const found = document.querySelector<HTMLElement>(`[data-panel=${id}]`);
-  if (found === null) throw new Error(`the menu has no panel ${id}`);
+  if (found == null) throw new Error(`the menu has no panel ${id}`);
   return found;
 };
 
 /** The menu element. */
 const menu = (): HTMLElement => {
   const found = document.querySelector<HTMLElement>(".settings-menu");
-  if (found === null) throw new Error("the page has no settings menu");
+  if (found == null) throw new Error("the page has no settings menu");
   return found;
 };
 
 /** The settings button of the bar. */
 const settingsButton = (): HTMLElement => {
   const found = document.querySelector<HTMLElement>(".settings-button");
-  if (found === null) throw new Error("the page has no settings button");
+  if (found == null) throw new Error("the page has no settings button");
   return found;
 };
 
@@ -151,7 +151,7 @@ const press = (target: HTMLElement, key: string): boolean => {
 /** The dialogs of the page, by their class. */
 const dialog = (name: "voices" | "info"): HTMLDialogElement => {
   const found = document.querySelector<HTMLDialogElement>(`dialog.${name}`);
-  if (found === null) throw new Error(`the page has no dialog ${name}`);
+  if (found == null) throw new Error(`the page has no dialog ${name}`);
   return found;
 };
 
@@ -166,13 +166,13 @@ const voiceRow = (name: string): HTMLElement => {
 };
 
 /** The names of the rows with `aria-current`. */
-const currentVoices = (): (string | null)[] =>
+const currentVoices = (): (string | null | undefined)[] =>
   voiceRows()
     .filter((button) => button.getAttribute("aria-current") === "true")
     .map((button) => button.getAttribute("aria-label"));
 
 /** The heading of the section `section` of the dialog. */
-const heading = (section: Element | undefined): string | null | undefined =>
+const heading = (section: Element | undefined | null): string | null | undefined =>
   section && document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent;
 
 /** A download of a pick that the test ends goes to the UI through its promise, a few microtasks. */
@@ -308,7 +308,7 @@ test("each row that opens a submenu is described by the note at the top of its s
     expect(element.getAttribute("data-open")).toBe(id);
     expect(element.getAttribute("aria-describedby")).toBe(`settings-note-${id}`);
     const noted = document.getElementById(`settings-note-${id}`);
-    if (noted === null) throw new Error(`the page has no #settings-note-${id}`);
+    if (noted == null) throw new Error(`the page has no #settings-note-${id}`);
     expect(noted.textContent).toBe(MENU_ROWS[id].note);
     expect(noted.textContent?.trim()).not.toBe("");
     expect(noted.getAttribute("aria-hidden")).toBe("true");
@@ -321,7 +321,7 @@ test("each row that opens a submenu is described by the note at the top of its s
 
 test("the open menu is described by the note of the panel that shows (#1266); the main panel has none", async () => {
   const { page } = await settingsPage();
-  const showing = (panelId: Panel): string | null => {
+  const showing = (panelId: Panel): string | null | undefined => {
     shown(() => {
       if (page.ui.state.menu.open) page.send({ type: "settings click" });
       page.send({ type: "settings click" });
@@ -483,7 +483,7 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   const { page } = await settingsPage();
   onMaeve(page);
   const list = dialog("voices").querySelector(".voices-list");
-  if (list === null) throw new Error("the dialog has no list");
+  if (list == null) throw new Error("the dialog has no list");
   expect(voiceRows()[0]?.getAttribute("aria-label")).toBe("Use recommended (Maeve)");
   const sections = [...list.querySelectorAll("section")];
   expect(sections.map(heading)).toEqual(["British English", "American English"]);
@@ -511,7 +511,7 @@ test("a pt-BR video lists aula-voice and the Phonon 40M voices, each marked non-
     page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/aula", language: "pt-BR" } });
   });
   const list = dialog("voices").querySelector(".voices-list");
-  if (list === null) throw new Error("the dialog has no list");
+  if (list == null) throw new Error("the dialog has no list");
   expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Brazilian Portuguese"]);
   expect(voiceRows()).toHaveLength(14);
   expect(voiceRow("aula-voice (female)").dataset["voice"]).toBe("aula/aula");

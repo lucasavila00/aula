@@ -87,33 +87,40 @@ export function fit(
   ours: ArrayLike<number>,
   reference: ArrayLike<number>,
   rate: number,
-  { search = 0, from = 0, to = reference.length }: { search?: number; from?: number; to?: number } = {},
+  {
+    search = 0,
+    from = 0,
+    to = reference.length,
+  }: { search?: number | null | undefined; from?: number | null | undefined; to?: number | null | undefined } = {},
 ): Fit {
-  const n = to - from;
+  const span = search ?? 0;
+  const start = from ?? 0;
+  const end = to ?? reference.length;
+  const n = end - start;
   let offset = 0;
   let best = -Infinity;
-  for (let lag = -search; lag <= search; lag++) {
-    const c = dot(ours, from + lag, reference, from, n);
+  for (let lag = -span; lag <= span; lag++) {
+    const c = dot(ours, start + lag, reference, start, n);
     if (c > best) {
       best = c;
       offset = lag;
     }
   }
-  const energy = dot(reference, from, reference, from, n);
-  const gain = dot(ours, from + offset, reference, from, n) / energy;
+  const energy = dot(reference, start, reference, start, n);
+  const gain = dot(ours, start + offset, reference, start, n) / energy;
   const residual = new Float64Array(n);
   let peak = 0;
   let refPeak = 0;
   for (let i = 0; i < n; i++) {
-    const r = reference[from + i] ?? 0;
-    residual[i] = (ours[from + i + offset] ?? 0) - gain * r;
+    const r = reference[start + i] ?? 0;
+    residual[i] = (ours[start + i + offset] ?? 0) - gain * r;
     peak = Math.max(peak, Math.abs(residual[i] ?? 0));
     refPeak = Math.max(refPeak, Math.abs(gain * r));
   }
   const error = residual.reduce((s, e) => s + e * e, 0);
   const bandHz = 1000;
   const refTotal = bandPower(
-    Float64Array.from({ length: n }, (_, i) => gain * (reference[from + i] ?? 0)),
+    Float64Array.from({ length: n }, (_, i) => gain * (reference[start + i] ?? 0)),
     rate,
     bandHz,
   ).reduce((s, p) => s + p, 0);

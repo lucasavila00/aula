@@ -53,13 +53,13 @@ export function webAudio(
   let level = 1;
   /** The last time that `heard` gave: the heard time does not go back. */
   let heard = 0;
-  let made: { context: AudioContext; gain: GainNode } | null = null;
+  let made: { context: AudioContext; gain: GainNode } | null | undefined = null;
   const listeners: (() => void)[] = [];
   const hearers: ((message: FromProcessor) => void)[] = [];
   /** The listeners of `made`, until the context exists. */
   const makers: ((rate: number) => void)[] = [];
   /** The node of the player, when its module loaded. Until then, the messages wait in `queue`. */
-  let node: AudioWorkletNode | null = null;
+  let node: AudioWorkletNode | null | undefined = null;
   const queue: { message: ToProcessor; transfer: ArrayBuffer[] }[] = [];
   /** The state of the context at its last change that the page saw. */
   let seen = "";
@@ -77,7 +77,7 @@ export function webAudio(
       waits.push(() => resolve("changed"));
     });
   /** One shared wait so play and the document unlock do not start two resume loops. */
-  let gate: Promise<void> | null = null;
+  let gate: Promise<void> | null | undefined = null;
   /** Loads the worklet's module, then makes the node and sends it the messages that wait. */
   const load = async (context: AudioContext, audioWorklet: AudioWorklet, gain: GainNode): Promise<void> => {
     await audioWorklet.addModule(worklet.url);
@@ -99,7 +99,7 @@ export function webAudio(
     const context = contextOf(create);
     // The DOM types say that `audioWorklet` is always there; a page that is not secure (http to
     // another host than localhost) has none.
-    const audioWorklet: AudioWorklet | undefined = context.audioWorklet;
+    const audioWorklet: AudioWorklet | undefined | null = context.audioWorklet;
     if (!audioWorklet) throw new Error("The sound needs a secure page: open the page over https, or on localhost.");
     const gain = context.createGain();
     gain.gain.value = level;
@@ -125,7 +125,7 @@ export function webAudio(
     unlock.start();
     // One browser resume tied to this click. Keep awaiting it until it settles. A new call after
     // an await is outside the gesture and does not start Safari's clock.
-    let attempt: Promise<Attempt> | null = null;
+    let attempt: Promise<Attempt> | null | undefined = null;
     const start = (): Promise<Attempt> => {
       if (!attempt) {
         attempt = context.resume().then(
@@ -211,7 +211,7 @@ export function webAudio(
       const stamp = "getOutputTimestamp" in context ? context.getOutputTimestamp() : null;
       const latency = ("outputLatency" in context ? context.outputLatency : 0) + context.baseLatency;
       const at =
-        stamp?.contextTime !== undefined && stamp.performanceTime !== undefined && stamp.performanceTime > 0
+        stamp?.contextTime != null && stamp.performanceTime != null && stamp.performanceTime > 0
           ? stamp.contextTime + (clock() - stamp.performanceTime) / 1000
           : now - latency;
       // Never after the clock (a clock that stopped does not run on), never back, and never more

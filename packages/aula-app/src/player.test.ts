@@ -31,27 +31,27 @@ interface CueSpec {
   length: number;
   spoken: boolean;
   /** The sentences of its text: 1 by default. */
-  sentences?: number;
-  version?: number;
+  sentences?: number | null | undefined;
+  version?: number | null | undefined;
 }
 /** A drawn chapter: its length in seconds, its cues, and the version of its picture. Its audio is
  * one buffer (the engine's mix): a new one for each new set of spoken cues and versions. */
 interface Part {
   length: number;
   cues: CueSpec[];
-  picture?: number;
+  picture?: number | null | undefined;
   /** Seconds of audio after the end of the chapter (the crossfade of the music). */
-  tail?: number;
+  tail?: number | null | undefined;
   /** False while the stems of the music load: the chapter has no audio. */
-  audio?: boolean;
+  audio?: boolean | null | undefined;
   /** The clips of its `embed` items: start and length in seconds, and the file. */
-  clips?: { at: number; seconds: number; path: string }[];
+  clips?: { at: number; seconds: number; path: string }[] | null | undefined;
   /** The level of its music, under the cues and in its tail. */
-  music?: number;
+  music?: number | null | undefined;
   /** A drawing of the voice before a change: its picture, with no audio. */
-  stale?: boolean;
+  stale?: boolean | null | undefined;
   /** Its captions, in chapter-local seconds. */
-  captions?: Subtitle[];
+  captions?: Subtitle[] | null | undefined;
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -102,7 +102,7 @@ const failure = (message: string): Diagnostic => ({ severity: "error", message, 
 
 /** A fake build, a fake audio clock and a view that records what it shows. */
 function setup() {
-  let watcher: BuildWatcher | null = null;
+  let watcher: BuildWatcher | null | undefined = null;
   /** The build's chapter objects: a chapter that did not change is the same object, and so are
    * its samples and its scene. */
   const built = new Map<string, BuiltChapter>();
@@ -110,8 +110,8 @@ function setup() {
   const scenes = new Map<string, Uint8Array<ArrayBuffer>>();
   /** Chapter `index` drawn as `part`, with its sound at `speed`: the fake stretch of the build
    * takes every `speed`-th sample of the sound at 1× (each cue has one level). */
-  const chapterOf = (index: number, part: Part | null, speed = 1): BuiltChapter | undefined => {
-    if (part === null) return undefined;
+  const chapterOf = (index: number, part: Part | null | undefined, speed = 1): BuiltChapter | undefined | null => {
+    if (part == null) return undefined;
     const key = JSON.stringify([index, part, speed]);
     const old = built.get(key);
     if (old) return old;
@@ -172,7 +172,7 @@ function setup() {
   /** The build's state: each chapter's length, and the chapter when it is drawn (null: not yet). */
   const timeline = (
     lengths: number[],
-    parts: (Part | null)[],
+    parts: (Part | null | undefined)[],
     building = true,
     stems: BuildState["stems"] = null,
     speed = 1,
@@ -201,11 +201,11 @@ function setup() {
       paragraphs: lengths.map(() => []),
     };
   };
-  const shown: (number | null)[] = [];
+  const shown: (number | null | undefined)[] = [];
   /** The frame and the camera frame of each `show`. */
   const frames: number[] = [];
   const cameras: number[] = [];
-  const clips: (Clip | null)[] = [];
+  const clips: (Clip | null | undefined)[] = [];
   const loads: number[] = [];
   const removed: number[] = [];
   /** The chapters of each `transcript` call, a line for the title of each, then its blocks as
@@ -332,7 +332,7 @@ function setup() {
       bars.push({ starts: chapters.map((chapter) => chapter.start), duration });
     },
     fail: (message, diagnostics) => {
-      if (diagnostics === undefined) throw new Error(message);
+      if (diagnostics == null) throw new Error(message);
       fails.push(message);
       errors.push(...diagnostics.map((d) => d.message));
     },
@@ -347,7 +347,7 @@ function setup() {
       transcripts.push(
         chapters.flatMap(({ title, start, texts, blocks }) => [
           `# ${title} @${String(start)}`,
-          ...(blocks === null
+          ...(blocks == null
             ? texts.map((t) => `untimed ${t.text}`)
             : blocks.map(
                 (b) =>
@@ -444,7 +444,7 @@ const texts = (text: string): CaptionText[] => [
 describe("the player", () => {
   test("the transcript is every chapter with its title, its start and the text of its blocks; a drawn chapter has its blocks and their words in video seconds, else no times", () => {
     const { player, publish, timeline, transcripts } = setup();
-    const state = (parts: (Part | null)[]): BuildState => ({
+    const state = (parts: (Part | null | undefined)[]): BuildState => ({
       ...timeline([4, 4], parts),
       texts: [texts("A"), texts("B")],
     });
@@ -1215,7 +1215,7 @@ describe("the player with cues", () => {
         if (moment) frames.push(moment);
       }
     };
-    const hugh = (parts: (Part | null)[], speeches: BuildState["speeches"]): BuildState => ({
+    const hugh = (parts: (Part | null | undefined)[], speeches: BuildState["speeches"]): BuildState => ({
       ...timeline([4, 4, 4], parts),
       voice: "phonon/hugh",
       speeches,

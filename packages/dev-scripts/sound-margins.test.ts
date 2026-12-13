@@ -156,7 +156,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
       sampleRate: RATE,
       words: again.words,
       sentences: again.sentences,
-      ...(again.spoken === undefined ? {} : { spoken: again.spoken }),
+      ...(again.spoken == null ? {} : { spoken: again.spoken }),
     });
   },
 );

@@ -13,13 +13,13 @@ import { expect, test } from "vitest";
 interface Entry {
   name: string;
   ce: string;
-  module?: string;
+  module?: string | null | undefined;
   kind: string;
   signature: string;
-  options?: string[];
-  members?: Entry[];
-  bases?: string[];
-  attributes?: string[];
+  options?: string[] | null | undefined;
+  members?: Entry[] | null | undefined;
+  bases?: string[] | null | undefined;
+  attributes?: string[] | null | undefined;
 }
 
 const here = new URL(".", import.meta.url);
@@ -32,7 +32,7 @@ function outOfScope(): Set<string> {
   const keys = new Set<string>();
   for (const line of section.split("\n")) {
     const first = /^\| (.+?) \| .+ \|$/.exec(line)?.[1];
-    if (first === undefined || first === "CE names" || first.startsWith("---")) continue;
+    if (first == null || first === "CE names" || first.startsWith("---")) continue;
     for (const k of first.matchAll(/`([^`]+)`/g)) keys.add(k[1] ?? "");
   }
   return keys;
@@ -48,9 +48,9 @@ const program = ts.createProgram([new URL("manim.ts", here).pathname], {
 });
 const checker = program.getTypeChecker();
 const file = program.getSourceFile(new URL("manim.ts", here).pathname);
-const moduleSymbol = file === undefined ? undefined : checker.getSymbolAtLocation(file);
+const moduleSymbol = file == null ? undefined : checker.getSymbolAtLocation(file);
 const exported = new Map(
-  (moduleSymbol === undefined ? [] : checker.getExportsOfModule(moduleSymbol)).map((s) => [s.name, s]),
+  (moduleSymbol == null ? [] : checker.getExportsOfModule(moduleSymbol)).map((s) => [s.name, s]),
 );
 
 function typeOf(symbol: ts.Symbol): ts.Type {
@@ -81,7 +81,7 @@ function hasOption(t: ts.Type, name: string, index: number): boolean {
   return signatures(t).some((sig) =>
     reserved.has(name)
       ? sig.parameters.length > index
-      : sig.parameters.some((p) => p.name === name || optionTypes(p).some((x) => x.getProperty(name) !== undefined)),
+      : sig.parameters.some((p) => p.name === name || optionTypes(p).some((x) => x.getProperty(name) != null)),
   );
 }
 
@@ -90,9 +90,9 @@ function instances(t: ts.Type): ts.Type[] {
   return signatures(t).map((sig) => sig.getReturnType());
 }
 
-function propertyType(owner: ts.Type, name: string): ts.Type | undefined {
+function propertyType(owner: ts.Type, name: string): ts.Type | undefined | null {
   const p = owner.getProperty(name);
-  return p === undefined ? undefined : checker.getTypeOfSymbol(p);
+  return p == null ? undefined : checker.getTypeOfSymbol(p);
 }
 
 /** The CE names that are neither in `m` nor out of scope, in the order of manim-ce.json. */
@@ -100,9 +100,9 @@ function missing(): string[] {
   const skip = outOfScope();
   const out: string[] = [];
   for (const e of list.names) {
-    if (skip.has(e.name) || (e.module !== undefined && skip.has(e.module))) continue;
+    if (skip.has(e.name) || (e.module != null && skip.has(e.module))) continue;
     const symbol = exported.get(e.name);
-    if (symbol === undefined) {
+    if (symbol == null) {
       out.push(e.name);
       continue;
     }
@@ -114,8 +114,8 @@ function missing(): string[] {
     for (const member of e.members ?? []) {
       const key = `${e.name}.${member.name}`;
       if (skip.has(key)) continue;
-      const mt = owners.map((o) => propertyType(o, member.name)).find((x) => x !== undefined);
-      if (mt === undefined) {
+      const mt = owners.map((o) => propertyType(o, member.name)).find((x) => x != null);
+      if (mt == null) {
         out.push(key);
         continue;
       }
@@ -139,7 +139,7 @@ test("every out-of-scope key names a CE name", () => {
   const keys = new Set<string>();
   for (const e of list.names) {
     keys.add(e.name);
-    if (e.module !== undefined) keys.add(e.module);
+    if (e.module != null) keys.add(e.module);
     for (const o of e.options ?? []) keys.add(`${e.name}(${o})`);
     for (const member of e.members ?? []) {
       keys.add(`${e.name}.${member.name}`);
@@ -159,7 +159,7 @@ function aulaOnly(): Set<string> {
   const keys = new Set<string>();
   for (const line of section.split("\n")) {
     const first = /^\| (.+?) \| .+ \|$/.exec(line)?.[1];
-    if (first === undefined || first === "aula names" || first.startsWith("---")) continue;
+    if (first == null || first === "aula names" || first.startsWith("---")) continue;
     for (const k of first.matchAll(/`([^`]+)`/g)) keys.add(k[1] ?? "");
   }
   return keys;
@@ -171,7 +171,7 @@ const byName = new Map(list.names.map((e) => [e.name, e]));
 function ceMembers(name: string, seen = new Set<string>()): Set<string> {
   const out = new Set<string>();
   const e = byName.get(name);
-  if (e === undefined || seen.has(name)) return out;
+  if (e == null || seen.has(name)) return out;
   seen.add(name);
   for (const member of e.members ?? []) out.add(member.name);
   for (const a of e.attributes ?? []) out.add(a);
@@ -187,16 +187,16 @@ function publicProperties(t: ts.Type): string[] {
     .filter((p) => !p.name.startsWith("__") && !p.name.startsWith("#"))
     .filter((p) => {
       const d = p.valueDeclaration ?? p.declarations?.[0];
-      const flags = d === undefined ? 0 : ts.getCombinedModifierFlags(d);
+      const flags = d == null ? 0 : ts.getCombinedModifierFlags(d);
       return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) === 0;
     })
     .map((p) => p.name);
 }
 
 /** The instance type of the value export `name` of `m`. */
-function instanceOf(name: string): ts.Type | undefined {
+function instanceOf(name: string): ts.Type | undefined | null {
   const symbol = exported.get(name);
-  return symbol === undefined ? undefined : instances(typeOf(symbol))[0];
+  return symbol == null ? undefined : instances(typeOf(symbol))[0];
 }
 
 /** The names of `m`, of a mobject and of `s` that are not CE names. Each is the list of the
@@ -210,22 +210,22 @@ function notManim(): string[][] {
       .filter((n) => byName.has(n))
       .flatMap((n) => {
         const symbol = exported.get(n);
-        return symbol === undefined ? [] : instances(typeOf(symbol)).map((t) => t.getSymbol());
+        return symbol == null ? [] : instances(typeOf(symbol)).map((t) => t.getSymbol());
       }),
   );
   for (const [name, symbol] of exported) {
     const s = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
     if (!(s.flags & ts.SymbolFlags.Value) || byName.has(name)) continue;
     const own = s.flags & ts.SymbolFlags.Class ? instanceOf(name)?.getSymbol() : undefined;
-    if (own === undefined || !made.has(own)) out.push([name]);
+    if (own == null || !made.has(own)) out.push([name]);
   }
   const mobject = instanceOf("Mobject");
-  if (mobject === undefined) return [["Mobject"]];
+  if (mobject == null) return [["Mobject"]];
   // The CE classes of `m` that make a mobject. A member of one is a Manim name of a mobject:
   // every aula mobject is also a VMobject, with its methods.
   const classes = [...exported.keys()].filter((n) => {
     const t = instanceOf(n);
-    return byName.get(n)?.kind === "class" && t !== undefined && checker.isTypeAssignableTo(t, mobject);
+    return byName.get(n)?.kind === "class" && t != null && checker.isTypeAssignableTo(t, mobject);
   });
   const ce = new Set(classes.flatMap((n) => [...ceMembers(n)]));
   const base = new Set(publicProperties(mobject));
@@ -233,7 +233,7 @@ function notManim(): string[][] {
   const holders = new Map<string, string[]>();
   for (const name of classes) {
     const t = instanceOf(name);
-    if (t === undefined || name === "Mobject") continue;
+    if (t == null || name === "Mobject") continue;
     for (const p of publicProperties(t)) {
       if (!base.has(p) && !ce.has(p)) holders.set(p, [...(holders.get(p) ?? []), `${name}.${p}`]);
     }
@@ -241,7 +241,7 @@ function notManim(): string[][] {
   out.push(...holders.values());
   const scene = instanceOf("Scene");
   const ceScene = ceMembers("Scene");
-  for (const p of scene === undefined ? [] : publicProperties(scene)) if (!ceScene.has(p)) out.push([`Scene.${p}`]);
+  for (const p of scene == null ? [] : publicProperties(scene)) if (!ceScene.has(p)) out.push([`Scene.${p}`]);
   return out;
 }
 

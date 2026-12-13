@@ -58,7 +58,7 @@ export interface Host {
   frames(error: Error): StackFrame[];
   /** The name of a frame's file in diagnostics (a path from the workspace root), or undefined
    * for a frame that is not a workspace file. */
-  name(file: string): string | undefined;
+  name(file: string): string | undefined | null;
   /** True when `path`, from the working directory (as the paths in diagnostics are), is a
    * file. The rules of the theme get it (`ChapterFacts.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
@@ -66,7 +66,7 @@ export interface Host {
   /** The file at `path` (from the root of the run, as `name` gives the paths, with
    * `node_modules/<name>/…` for a file of a package outside the root), or undefined when there is none: a picture,
    * a clip or a font (`resolveAsset`). A host with no files gives none. */
-  media?(path: string): MediaSource | undefined;
+  media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }
 
 // The frames of this module are never the line of a use of a file.
@@ -112,7 +112,7 @@ export function framePath(at: string): string {
 
 /** One line of a stack, as a frame: V8 (`at f (url:1:2)`) or SpiderMonkey/JavaScriptCore
  * (`f@url:1:2`), with `file:` URLs as paths. Null for a line that is not a frame. */
-export function parseFrame(raw: string): StackFrame | null {
+export function parseFrame(raw: string): StackFrame | null | undefined {
   const text = raw.trim();
   let fn = "";
   let at: string;
@@ -130,7 +130,7 @@ export function parseFrame(raw: string): StackFrame | null {
     at = text.slice(sign + 1);
   }
   const m = /^(.*):(\d+):(\d+)$/.exec(at);
-  if (m?.[1] === undefined || m[2] === undefined || m[3] === undefined) return null;
+  if (m?.[1] == null || m[2] == null || m[3] == null) return null;
   return {
     function: fn.replace(/^(async |new )/, ""),
     file: framePath(m[1]),
@@ -144,7 +144,7 @@ export function v8Frames(made: Error): StackFrame[] {
   const out: StackFrame[] = [];
   for (const raw of (made.stack ?? "").split("\n")) {
     const frame = parseFrame(raw);
-    if (frame !== null) out.push(frame);
+    if (frame != null) out.push(frame);
   }
   return out;
 }
@@ -160,36 +160,48 @@ export function definedAt(definition: { readonly call: Error }, host: Host = NOD
 
 /** The location of a syntax error in an imported module: V8 and Node's TypeScript parser start
  * the stack with `file:line` (either a `file:` URL or an absolute path). */
-function syntaxLocation(stack: string): { file: string; line: number } | undefined {
+function syntaxLocation(stack: string): { file: string; line: number } | undefined | null {
   const first = stack.split("\n")[0] ?? "";
   const m = /^((?:file:|\/)\S+?):(\d+)(?::\d+)?$/.exec(first);
-  if (m?.[1] === undefined || m[2] === undefined) return undefined;
+  if (m?.[1] == null || m[2] == null) return undefined;
   return { file: framePath(m[1]), line: Number(m[2]) };
 }
 
 /** The value of `key` of `e`, when `e` is an object; undefined otherwise. */
 export function propertyOf(e: unknown, key: string): unknown {
-  return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
+  return typeof e === "object" && e != null ? Reflect.get(e, key) : undefined;
 }
 
-function stringOf(e: unknown, key: string): string | undefined {
+function stringOf(e: unknown, key: string): string | undefined | null {
   const v = propertyOf(e, key);
   return typeof v === "string" ? v : undefined;
 }
 
 /** An error diagnostic with its stable `code`: the text shows it as `error[<code>]:`, and
  * docs/agents/cli.md#finding-codes lists each code. */
-export function error(message: string, more: { code: string; location?: Location; hint?: string }): Diagnostic {
-  return { severity: "error", message, ...more, stack: [], related: [] };
+export function error(
+  message: string,
+  more: { code: string; location?: Location | null | undefined; hint?: string | null | undefined },
+): Diagnostic {
+  const { location, hint, ...rest } = more;
+  return {
+    severity: "error",
+    message,
+    ...rest,
+    ...(location == null ? {} : { location }),
+    ...(hint == null ? {} : { hint }),
+    stack: [],
+    related: [],
+  };
 }
 
 function isDiagnostic(v: unknown): v is Diagnostic {
-  return typeof v === "object" && v !== null && "message" in v && "severity" in v;
+  return typeof v === "object" && v != null && "message" in v && "severity" in v;
 }
 
 /** The engine's own diagnostic of a thrown value: a AulaError's, or the error of a WIT `result`
  * (jco throws it as a ComponentError). */
-function engineDiagnostic(thrown: unknown): Diagnostic | undefined {
+function engineDiagnostic(thrown: unknown): Diagnostic | undefined | null {
   if (thrown instanceof AulaError) return thrown.diagnostic;
   if (isComponentError(thrown) && isDiagnostic(thrown.payload)) return thrown.payload;
   return undefined;
@@ -208,30 +220,30 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
   }
   const stack = thrown.stack ?? "";
   const named = (file: string): string => host.name(file) ?? file;
-  const all = host.frames(thrown).filter((f) => host.name(f.file) !== undefined);
+  const all = host.frames(thrown).filter((f) => host.name(f.file) != null);
   const primary = all.findIndex((f) => f.file === chapterFile);
   const own = engineDiagnostic(thrown);
   // An error of a define call with no place of its own is at the caller of that call.
   // An error that a module loader found is at its place (`AulaError.at`).
   const defined =
-    thrown instanceof AulaError ? (thrown.call !== undefined ? host.frames(thrown.call)[1] : thrown.at) : undefined;
-  const at = primary >= 0 ? all[primary] : own !== undefined ? defined : all[0];
+    thrown instanceof AulaError ? (thrown.call != null ? host.frames(thrown.call)[1] : thrown.at) : undefined;
+  const at = primary >= 0 ? all[primary] : own != null ? defined : all[0];
   const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
     function: f.function,
     location: { file: named(f.file), line: f.line, col: f.col },
   }));
-  let location: Location | undefined =
-    at === undefined ? undefined : { file: named(at.file), line: at.line, col: at.col };
+  let location: Location | undefined | null =
+    at == null ? undefined : { file: named(at.file), line: at.line, col: at.col };
   let message = thrown.message;
   let hint = stringOf(thrown, "hint");
   let code = "thrown";
   const related: { label: string; location: Location }[] = [];
-  if (own !== undefined) {
+  if (own != null) {
     message = own.message;
     hint = own.hint;
     code = own.code ?? "engine-error";
-    if (own.location !== undefined) {
-      if (location !== undefined && (own.location.line !== location.line || own.location.file !== location.file)) {
+    if (own.location != null) {
+      if (location != null && (own.location.line !== location.line || own.location.file !== location.file)) {
         related.push({ label: "called at", location });
       }
       location = own.location;
@@ -241,7 +253,7 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
     if (thrown.name === "SyntaxError") {
       code = "syntax-error";
       const where = syntaxLocation(stack);
-      if (where !== undefined) location = { file: named(where.file), line: where.line, col: 0 };
+      if (where != null) location = { file: named(where.file), line: where.line, col: 0 };
       if (/does not provide an export named/.test(message)) {
         hint = TSC;
       } else {
@@ -270,9 +282,9 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
     severity: "error",
     code,
     message,
-    ...(location === undefined ? {} : { location }),
+    ...(location == null ? {} : { location }),
     stack: kit,
-    ...(hint === undefined ? {} : { hint }),
+    ...(hint == null ? {} : { hint }),
     related,
   };
 }
@@ -282,7 +294,7 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
 export interface ChapterResult<T> {
   ok: boolean;
   diagnostics: Diagnostic[];
-  value?: T | undefined;
+  value?: T | undefined | null;
 }
 
 /** True for an error diagnostic. */
@@ -312,7 +324,7 @@ function chapterOf(project: Pick<ResolvedVideo, "title" | "chapters">, index: nu
 export interface ReadOptions {
   /** How aula reads the stack frames and names their files (default: V8 frames, each file
    * named by its path). */
-  host?: Host | undefined;
+  host?: Host | undefined | null;
 }
 
 /** The place of the define call of `definition` as diagnostics name it. */
@@ -376,7 +388,7 @@ function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; pro
     }
     return {
       family: font.family,
-      ...(font.weight === undefined ? {} : { weight: weightNumber("AulaVideo", font.weight) }),
+      ...(font.weight == null ? {} : { weight: weightNumber("AulaVideo", font.weight) }),
       italic: font.style === "italic",
       path: isUnresolved(found) ? written : found.path,
       bytes,
@@ -482,7 +494,7 @@ export function projectSlot(
     source: frame.file,
     file: host.name(frame.file) ?? frame.file,
     frames: (e) => host.frames(e),
-    lexicon: chapter === undefined ? [] : lexiconEntries(project.theme.narration.lexicon),
+    lexicon: chapter == null ? [] : lexiconEntries(project.theme.narration.lexicon),
     asset: (file, used, use) => resolveAsset(place, file, used, use),
     assetName: (file) => assetName(host, file),
   };
@@ -591,13 +603,13 @@ export interface RenderOptions extends ReadOptions {
   narration: Narration;
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */
-  lint?: boolean | undefined;
+  lint?: boolean | undefined | null;
   /** Leave out the linear keys of the scene that the sampler interpolates to within a small
    * error (default `true`). Only the test of that rule turns it off. */
-  prune?: boolean | undefined;
+  prune?: boolean | undefined | null;
   /** Record every look and every key, and no description of an animation (default `false`).
    * Only the tests that compare the frames against this recording turn it on. */
-  oracle?: boolean | undefined;
+  oracle?: boolean | undefined | null;
 }
 
 /** Draws chapter `index` (0 is the title card) of `project` on its narration: its scene, its

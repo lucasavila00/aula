@@ -10,7 +10,7 @@ const hex = (digest: ArrayBuffer): string =>
 
 /** Checks that `bytes`, the file at `url`, has the SHA-256 `sha256`: a Left says why not. */
 export async function checkAsset(
-  subtle: Pick<SubtleCrypto, "digest"> | undefined,
+  subtle: Pick<SubtleCrypto, "digest"> | undefined | null,
   url: string,
   bytes: Uint8Array<ArrayBuffer>,
   sha256: string,

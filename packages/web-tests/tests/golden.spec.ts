@@ -37,13 +37,13 @@ interface Golden {
   shows: string;
   /** The picture files (`m.Image`) that the chapter has: the render worker makes their textures
    * before it draws them. */
-  pictures?: number;
+  pictures?: number | null | undefined;
 }
 
 const GOLDEN = new URL("../../aula-cli-src/src/fixtures/golden-frames/", import.meta.url);
 const isGolden = (value: unknown): value is Golden =>
   typeof value === "object" &&
-  value !== null &&
+  value != null &&
   "name" in value &&
   typeof value.name === "string" &&
   "example" in value &&
@@ -191,7 +191,7 @@ for (const [example, frames] of EXAMPLES) {
         test.setTimeout(4 * 60_000);
         await showFrame(page, golden.chapter, golden.frame);
         const canvas = page.locator(".stage > canvas.frame");
-        if (golden.pictures !== undefined) {
+        if (golden.pictures != null) {
           const ready = async (): Promise<number> => {
             const marks = (await canvas.getAttribute("data-textures")) ?? "";
             const mark = marks.split(" ").find((m) => m.startsWith(`${String(golden.chapter)}:`));

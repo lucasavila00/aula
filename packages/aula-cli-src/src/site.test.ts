@@ -48,7 +48,7 @@ function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesC
 async function alternateOf(folder: string, page: string): Promise<string> {
   const html = await fs.readFile(path.join(folder, page), "utf8");
   const href = /<link rel="alternate" type="text\/markdown" href="([^"]+)"/.exec(html)?.[1];
-  if (href === undefined) throw new Error(`the page ${page} has no alternate link`);
+  if (href == null) throw new Error(`the page ${page} has no alternate link`);
   return href;
 }
 
@@ -80,7 +80,7 @@ async function write(root: string, files: Record<string, string>): Promise<void>
 async function bundleFile(out: string): Promise<string> {
   const names = (await fs.readdir(out)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name));
   const [name] = names;
-  if (name === undefined || names.length !== 1) {
+  if (name == null || names.length !== 1) {
     throw new Error(`the site in ${out} has no single bundle-<id>.json: ${names.join(", ")}`);
   }
   return name;
@@ -90,7 +90,7 @@ async function bundleFile(out: string): Promise<string> {
  * (#504), from which the entry script names the site bundle (`bundle-<id>.json`, #1314). */
 function entryId(html: string): string {
   const src = /<script type="module"[^>]*src="[^"]*assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
-  if (src === undefined) throw new Error("the page has no entry chunk under assets/<id>/");
+  if (src == null) throw new Error("the page has no entry chunk under assets/<id>/");
   return src;
 }
 
@@ -115,7 +115,11 @@ const music = (id: string, seed: string): string =>
 
 /** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
  * when `article` is given as false (and `page.slides: false` when `slides` is given as false). */
-const chapterProject = (id: string, article?: boolean, slides?: boolean): string =>
+const chapterProject = (
+  id: string,
+  article?: boolean | null | undefined,
+  slides?: boolean | null | undefined,
+): string =>
   [
     'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
     "const chapter = AulaChapter({",
@@ -123,9 +127,9 @@ const chapterProject = (id: string, article?: boolean, slides?: boolean): string
     "  timeline: () => [paragraph(), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
     `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${
-      article === undefined && slides === undefined
+      article == null && slides == null
         ? ""
-        : ` theme: { page: {${article === undefined ? "" : ` article: ${String(article)},`}${slides === undefined ? "" : ` slides: ${String(slides)},`} } },`
+        : ` theme: { page: {${article == null ? "" : ` article: ${String(article)},`}${slides == null ? "" : ` slides: ${String(slides)},`} } },`
     } chapters: [chapter] });`,
     "",
   ].join("\n");
@@ -143,7 +147,7 @@ const site0 = { folder: SERIES, base: null };
 
 /** The site of examples/series with no base path, built one time for the two tests that read
  * it: its folder, the lines it printed, and the result of `site`. The tests do not change it. */
-let seriesSite: Promise<{ out: string; lines: string[]; ok: boolean }> | undefined;
+let seriesSite: Promise<{ out: string; lines: string[]; ok: boolean }> | undefined | null;
 const seriesFolder = await temp();
 afterAll(async () => {
   await seriesFolder[Symbol.asyncDispose]();
@@ -877,9 +881,9 @@ test("each file of the built page, and each kind of media file, has a content ty
   const page = fileURLToPath(new URL("../web/site/", import.meta.url));
   const files = (await fs.readdir(page, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
   expect(files.length).toBeGreaterThan(0);
-  expect(files.map((entry) => entry.name).filter((name) => contentType(name) === undefined)).toEqual([]);
+  expect(files.map((entry) => entry.name).filter((name) => contentType(name) == null)).toEqual([]);
   const media = [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"];
-  expect(media.filter((name) => contentType(name) === undefined)).toEqual([]);
+  expect(media.filter((name) => contentType(name) == null)).toEqual([]);
   expect(contentType("index.html")).toBe("text/html; charset=utf-8");
   expect(contentType("a/b.ts")).toBeUndefined();
   expect(contentType("a/b.MP4")).toBe("video/mp4");

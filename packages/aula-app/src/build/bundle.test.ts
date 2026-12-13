@@ -210,7 +210,7 @@ describe("the import of a file (#1127)", () => {
     const out = await bundled(t, "video/index.ts");
     expect(out.inputs.toSorted()).toEqual(["video/index.ts", "video/pictures/logo.svg"]);
     const module: unknown = await import(`data:text/javascript,${encodeURIComponent(out.code)}`);
-    const logo: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+    const logo: unknown = typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
     expect(isAsset(logo)).toBe(true);
     expect(logo).toEqual(fileAsset("video/pictures/logo.svg"));
   });

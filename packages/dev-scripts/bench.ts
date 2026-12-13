@@ -69,11 +69,11 @@ const since = (start: number): number => (performance.now() - start) / 1000;
  * CLI's pid. */
 async function aula(
   args: string[],
-  profile: string | null = null,
+  profile: string | null | undefined = null,
 ): Promise<{ seconds: number; lines: [string, number][]; pid: number }> {
   log.out(`\n== aula ${args.join(" ")}`);
   const env = { ...process.env };
-  if (profile !== null) {
+  if (profile != null) {
     await fs.mkdir(profile, { recursive: true });
     env["NODE_OPTIONS"] = `${env["NODE_OPTIONS"] ?? ""} --cpu-prof --cpu-prof-dir=${profile}`.trim();
   }
@@ -84,14 +84,14 @@ async function aula(
     log.out(line);
     lines.push([line, since(start)]);
   }
-  const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+  const code = await new Promise<number | null | undefined>((resolve) => child.on("close", resolve));
   if (code !== 0) throw new Error(`aula ${args.join(" ")} failed (exit ${String(code)})`);
   return { seconds: since(start), lines, pid: child.pid ?? 0 };
 }
 
 /** A `.cpuprofile` file holds one `Profiler.Profile`. */
 function isProfile(value: unknown): value is Profiler.Profile {
-  return typeof value === "object" && value !== null && "nodes" in value && Array.isArray(value.nodes);
+  return typeof value === "object" && value != null && "nodes" in value && Array.isArray(value.nodes);
 }
 
 /** CPU seconds: busy (not idle), and in WebAssembly code. */
@@ -107,7 +107,7 @@ function cpuOf(profile: Profiler.Profile): Cpu {
   (profile.samples ?? []).forEach((id, i) => {
     const frame = frames.get(id);
     const us = profile.timeDeltas?.[i] ?? 0;
-    if (frame === undefined || frame.functionName === "(idle)" || frame.functionName === "(program)") return;
+    if (frame == null || frame.functionName === "(idle)" || frame.functionName === "(program)") return;
     busy += us;
     if (frame.url.startsWith("wasm://")) wasm += us;
   });
@@ -189,7 +189,7 @@ async function sceneBuild(
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [project] = loaded.right.projects;
-  if (project === undefined) throw new Error(`${folder} has no index.ts`);
+  if (project == null) throw new Error(`${folder} has no index.ts`);
   start = performance.now();
   const script = project.script();
   if (script._tag === "Left") throw failure(script.left);
@@ -210,7 +210,7 @@ async function sceneBuild(
   start = performance.now();
   for (let index = 0; index < project.chapters; index++) {
     const meta = metas[index];
-    if (meta === undefined) throw new Error(`chapter ${String(index)} has no narration`);
+    if (meta == null) throw new Error(`chapter ${String(index)} has no narration`);
     const drawn = project.render(index, meta);
     if (drawn._tag === "Left") throw failure(drawn.left);
     log.out(`[${String(index + 1)}/${String(project.chapters)}] built: ${since(start).toFixed(1)} s`);
@@ -264,7 +264,7 @@ const benchCaps = Capabilities.create<FsCapability>({ fs: effects.fs });
 const projectFolder = path.resolve(root, project);
 const declared = await declaredRoot(benchCaps, root, projectFolder);
 const at =
-  declared === null || declared.folder === projectFolder
+  declared == null || declared.folder === projectFolder
     ? [project]
     : [declared.folder, "--video", (await loadVideo(benchCaps, root, projectFolder)).id];
 

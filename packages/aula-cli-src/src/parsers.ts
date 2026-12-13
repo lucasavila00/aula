@@ -7,7 +7,7 @@ import parse from "../generated/parser.js";
 
 /** One input line of `aula tokens`: a text, and an optional id that the output line repeats. */
 export interface TokensLine {
-  id?: string;
+  id?: string | null | undefined;
   text: string;
 }
 

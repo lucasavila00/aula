@@ -48,7 +48,7 @@ function draw(timeline: () => TimelineItem[]) {
     }),
   );
   const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
+  if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
   return { project, narration, run: renderChapter(project, 1, { narration }), moves };
 }
@@ -63,8 +63,8 @@ function partEnds(scene: Uint8Array): number[] {
   // The circle: of the layers that an animation draws, the one that shows last.
   const circle = sceneLayers(scene)
     .filter((l) => l.segments.some((s) => animated(s.kind)))
-    .reduce<SceneLayer | undefined>((last, l) => (last === undefined || l.start > last.start ? l : last), undefined);
-  if (circle === undefined) throw new Error("no layer grows");
+    .reduce<SceneLayer | undefined | null>((last, l) => (last == null || l.start > last.start ? l : last), undefined);
+  if (circle == null) throw new Error("no layer grows");
   const grows = circle.segments.findIndex((s) => animated(s.kind));
   const last = circle.segments[grows + 1]?.from ?? 0;
   return [circle.start / FPS, (last + 1) / FPS];
@@ -72,12 +72,12 @@ function partEnds(scene: Uint8Array): number[] {
 
 /** The ends of the parts of a move with two plays on its say (20 words, 6 s on the fake
  * narration), the second of its start, and the draw. `item` makes the show of the move. */
-function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: number) {
+function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: number | null | undefined) {
   let start = 0;
   const move = (s: m.Scene) => {
     start = s.time;
     s.play(m.FadeIn(m.Square()));
-    s.play(m.GrowFromCenter(m.Circle().shift([2, 0])), runTime === undefined ? {} : { runTime });
+    s.play(m.GrowFromCenter(m.Circle().shift([2, 0])), runTime == null ? {} : { runTime });
   };
   const drawn = draw(() => [
     paragraph(),
@@ -197,7 +197,7 @@ test("the clock of a move gives its seconds and its Manim length (slow-move of @
 });
 
 /** The first finding of `check` on a chapter with `move` as its one move. */
-function first(move: (s: m.Scene) => void): string | undefined {
+function first(move: (s: m.Scene) => void): string | null | undefined {
   const project = resolvedVideo(
     AulaVideo({
       id: "sync",
@@ -494,7 +494,7 @@ test("a rope with alwaysRedraw fades in the second part of a move with no diagno
 });
 
 test("an object that the make function of alwaysRedraw made is freed after its frame", () => {
-  let made: m.Mobject | undefined;
+  let made: m.Mobject | undefined | null;
   const { run } = draw(() => {
     const ring = m.alwaysRedraw(() => {
       made = m.Circle();
@@ -506,7 +506,7 @@ test("an object that the make function of alwaysRedraw made is freed after its f
       show`the ring and an old frame``25%`((s) => {
         s.add(ring);
         s.wait();
-        if (made !== undefined) s.add(made);
+        if (made != null) s.add(made);
       }),
     ];
   });

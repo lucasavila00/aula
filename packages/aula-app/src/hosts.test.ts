@@ -4,10 +4,10 @@ import { expect, test } from "vitest";
 import { pageHosts } from "./hosts.ts";
 
 /** A page at `baseURI` whose hosts element has the text `text` (null: the page has no such element). */
-const page = (baseURI: string, text: string | null) => {
+const page = (baseURI: string, text: string | null | undefined) => {
   const document = {
     baseURI,
-    getElementById: (id: string) => (id === HOSTS_ID && text !== null ? { textContent: text } : null),
+    getElementById: (id: string) => (id === HOSTS_ID && text != null ? { textContent: text } : null),
   };
   return document;
 };
@@ -62,13 +62,19 @@ test("the hosts are parsed with `Parsers.Hosts`: a missing, wrong-typed or wrong
   // The optional families, wrong-typed: an error, not a silent omission (= English / no pt-BR host).
   expect(() =>
     pageHosts(page(at, JSON.stringify({ voice: "a/", voicePt: 5, music: "b/", phonon: "c/", language: "en" }))),
-  ).toThrow(`the page's hosts (#${HOSTS_ID}): (voicePt) expected string, received: 5`);
+  ).toThrow(
+    `the page's hosts (#${HOSTS_ID}): (voicePt) Failed to decode one of (expected nullish value | expected string), received: 5`,
+  );
   expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: 7 })))).toThrow(
     `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es-419", "pt-BR"..., received: 7`,
   );
-  // The language of the root is required declared data: a page without it does not parse.
+  // The language of the root is required declared data: a page without it — or with it null, which
+  // for an optional family would mean absent — does not parse.
   expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/" })))).toThrow(
     `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es-419", "pt-BR"..., received: undefined`,
+  );
+  expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: null })))).toThrow(
+    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es-419", "pt-BR"..., received: null`,
   );
   // The hosts are not an object at all.
   expect(() => pageHosts(page(at, "[]"))).toThrow(`the page's hosts (#${HOSTS_ID}): expected object, received: Array`);
@@ -85,6 +91,29 @@ test("an absent `voicePt` stays absent; the declared `language` passes through",
     language: "en",
   });
   expect("voicePt" in hosts).toBe(false);
+  // For an optional family, null is absent (#1492): it parses, and stays absent.
+  const nullVoicePt = pageHosts(
+    page(
+      "https://example.org/site/",
+      JSON.stringify({ voice: "a/", voicePt: null, music: "b/", phonon: "c/", language: "en" }),
+    ),
+  );
+  expect("voicePt" in nullVoicePt).toBe(false);
+  expect(nullVoicePt.language).toBe("en");
+});
+
+// #1466: `null` and absent are the same absent value in the hosts JSON: an optional family
+// given as `null` parses and stays absent, exactly like an omitted one. The required
+// `language` is the exception (#1459 follow-up): null there is a parse error, pinned above.
+test("an optional family given as null stays absent, like an omitted one", () => {
+  const at = "https://example.org/site/";
+  const withNulls = JSON.stringify({ voice: "a/", voicePt: null, music: "b/", phonon: "c/", language: "en" });
+  const hosts = pageHosts(page(at, withNulls));
+  expect(hosts).toEqual(
+    pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: "en" }))),
+  );
+  expect("voicePt" in hosts).toBe(false);
+  expect(hosts.language).toBe("en");
 });
 
 test("present optional families resolve as hosts, and the language passes through", () => {

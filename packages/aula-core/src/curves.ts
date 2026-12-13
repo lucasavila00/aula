@@ -13,7 +13,7 @@ export function svgPathPoints(d: string): Point[] {
   let start: Point = [0, 0];
   let command = "";
   /** The second handle of the last `C` or `S` curve, for `S`. */
-  let handle: Point | undefined;
+  let handle: Point | undefined | null;
   let i = 0;
   const num = (): number => Number(tokens[i++]);
   const at = (x: number, y: number, relative: boolean): Point => (relative ? [pen[0] + x, pen[1] + y] : [x, y]);
@@ -63,7 +63,7 @@ export function svgPathPoints(d: string): Point[] {
       }
       case "s": {
         // The first handle is the last handle of the curve before, mirrored about the pen.
-        const a: Point = previous === undefined ? pen : [2 * pen[0] - previous[0], 2 * pen[1] - previous[1]];
+        const a: Point = previous == null ? pen : [2 * pen[0] - previous[0], 2 * pen[1] - previous[1]];
         const b = at(num(), num(), relative);
         const c = at(num(), num(), relative);
         out.push(pen, a, b, c);

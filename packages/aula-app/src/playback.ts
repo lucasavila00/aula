@@ -127,7 +127,7 @@ export interface Facts {
   failed: boolean;
   /** The files that the video needs before its first sound and that are not all loaded: the
    * stems of its music; null when every one is loaded. */
-  stems: Progress | null;
+  stems: Progress | null | undefined;
   /** Where the ready part from video second `from` ends (player.ts: `readyEnd`). */
   ready(from: number): number;
   /** What a wait at video second `at` waits for: the first step that blocks the sound there
@@ -187,7 +187,7 @@ interface Stopped {
   asked: Asked;
   sounded: boolean;
   /** The audio time when a wait before it started. */
-  since?: number;
+  since?: number | null | undefined;
 }
 
 /** True when `BUFFER` seconds after video second `at` are ready, or the rest of the video. */
@@ -205,8 +205,7 @@ const settle = (stop: Stopped, facts: Facts): State => {
   if (facts.last && at >= facts.duration) return { kind: "ended", at, asked };
   if (!facts.clock) return { kind: "held", at, asked, sounded };
   const since = stop.since ?? facts.now;
-  if (facts.stems !== null && !facts.failed)
-    return { kind: "loading", at, asked, sounded, since, wait: facts.wait(at) };
+  if (facts.stems != null && !facts.failed) return { kind: "loading", at, asked, sounded, since, wait: facts.wait(at) };
   if (enough(at, facts)) return { kind: "playing", at, asked };
   if (facts.failed) return { kind: "failed", at, asked, sounded };
   return { kind: "waiting", at, asked, sounded, since, wait: facts.wait(at) };
@@ -322,7 +321,7 @@ export interface Look {
   /** True when the page shows the loading indicator: a wait longer than `DELAY`. */
   loading: boolean;
   /** What the player waits for while `waiting`; else null. The indicator names it. */
-  wait: Wait | null;
+  wait: Wait | null | undefined;
   /** True while playback waits on a build that failed (the state `failed`): the indicator shows
    * the error in place of a wait. */
   failed: boolean;

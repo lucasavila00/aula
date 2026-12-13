@@ -8,18 +8,18 @@ import parse from "../generated/parser.js";
  * workspace packages, and its version when the CLI compares it to the project's. The
  * `exports` value is read by `PackageExports` below, at the places that resolve it. */
 export interface PackageJson {
-  name?: string;
-  version?: string;
-  exports?: unknown;
-  module?: string;
-  main?: string;
-  workspaces?: string[];
+  name?: string | null | undefined;
+  version?: string | null | undefined;
+  exports?: unknown | null | undefined;
+  module?: string | null | undefined;
+  main?: string | null | undefined;
+  workspaces?: string[] | null | undefined;
 }
 
 /** The `exports` field of a package.json: a target, a list of fallbacks, or a map of
  * subpaths (`"."`, `"./x"`) and conditions (`browser`, `import`, `default`, …) to either;
  * null blocks a subpath or a condition. */
-export type PackageExports = string | null | PackageExports[] | { [key: string]: PackageExports };
+export type PackageExports = string | null | PackageExports[] | { [key: string]: PackageExports } | undefined;
 
 /** The hosts of a built page (`Hosts` of @beff/aula-narration, as the page build writes
  * them): the base URL of each family of hosted files, the pt-BR voice host when the build has
@@ -27,7 +27,7 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  * from `aula.json`, whose `language` is required, so a page whose hosts lack it does not parse. */
 export interface Hosts {
   voice: string;
-  voicePt?: string;
+  voicePt?: string | null | undefined;
   music: string;
   phonon: string;
   language: "en" | "pt-BR" | "es-419";

@@ -9,7 +9,7 @@ import { musicSameBed, musicSameSeed } from "./series.ts";
 
 const at = (line: number): Location => ({ file: "index.ts", line, col: 1 });
 
-const video = (id: string, line: number, music?: { seed: string; bed: string }): VideoFacts => ({
+const video = (id: string, line: number, music?: { seed: string; bed: string } | null | undefined): VideoFacts => ({
   id,
   place: at(line),
   music,

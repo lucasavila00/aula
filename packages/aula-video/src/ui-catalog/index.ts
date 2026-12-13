@@ -22,11 +22,11 @@ import { PORTUGUESE_CATALOG } from "./pt-BR.ts";
 /** The forms of a pluralized string, by CLDR plural category: `other` always, the rest as the
  * language needs them (English and Portuguese: `one` and `other`). */
 export interface Plural {
-  zero?: string;
-  one?: string;
-  two?: string;
-  few?: string;
-  many?: string;
+  zero?: string | null | undefined;
+  one?: string | null | undefined;
+  two?: string | null | undefined;
+  few?: string | null | undefined;
+  many?: string | null | undefined;
   other: string;
 }
 
@@ -68,18 +68,19 @@ export const UI_CATALOGS: Readonly<Record<string, UiCatalog>> = {
  * case-insensitive). An unregistered language (`"es-419"` today) resolves to English. */
 function registeredTag(language: string): string {
   const tags = Object.keys(UI_CATALOGS);
-  const find = (tag: string): string | undefined => tags.find((known) => known.toLowerCase() === tag.toLowerCase());
+  const find = (tag: string): string | undefined | null =>
+    tags.find((known) => known.toLowerCase() === tag.toLowerCase());
   const exact = find(language);
-  if (exact !== undefined) return exact;
+  if (exact != null) return exact;
   const base = find(language.split("-")[0] ?? "");
-  if (base !== undefined) return base;
+  if (base != null) return base;
   // The resolver's terminal: a tag with no catalog shows the English reference catalog. This is
   // fallback mechanics, not an assumed page language — callers pass the declared tag, required.
   return "en";
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === "object" && value != null && !Array.isArray(value);
 
 /** `override` merged over `base`, leaf by leaf: a leaf (or plural form) the override lacks
  * keeps the base (English) text. */
@@ -105,7 +106,7 @@ const mergeRecords = (base: Record<string, unknown>, override: Record<string, un
   for (const [key, baseValue] of Object.entries(base)) {
     const over = override[key];
     merged[key] =
-      isRecord(baseValue) && isRecord(over) ? mergeRecords(baseValue, over) : over !== undefined ? over : baseValue;
+      isRecord(baseValue) && isRecord(over) ? mergeRecords(baseValue, over) : over != null ? over : baseValue;
   }
   return merged;
 };
@@ -123,7 +124,7 @@ export function uiStrings(language: string): UiStrings {
 export function fill(template: string, params: Readonly<Record<string, string | number>>): string {
   return template.replace(/\{(\w+)\}/g, (_found, key: string) => {
     const value = params[key];
-    if (value === undefined) throw new Error(`missing {${key}} for "${template}"`);
+    if (value == null) throw new Error(`missing {${key}} for "${template}"`);
     return String(value);
   });
 }

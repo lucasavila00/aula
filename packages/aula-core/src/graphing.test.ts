@@ -14,7 +14,7 @@ test("NumberLine: scales, ticks, numbers, labels and a tip shape", () => {
   expect({
     ticks: line.getTickRange(),
     tick: rp(line.getTick(2).getCenter()),
-    tip: line.tip === undefined ? undefined : rp(line.tip.getCenter()),
+    tip: line.tip == null ? undefined : rp(line.tip.getCenter()),
     numbers: line.numbers.length,
     labels: line.labels?.length,
     n2p: rp(log.n2p(100)),

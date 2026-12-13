@@ -36,7 +36,7 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 /** The version of `@beff/aula` from its package.json, for the web app footer. */
 function aulaPackageVersion(): string {
   const raw: unknown = JSON.parse(readFileSync(here("../aula/package.json"), "utf8"));
-  if (typeof raw !== "object" || raw === null) throw new Error("packages/aula/package.json is not an object");
+  if (typeof raw !== "object" || raw == null) throw new Error("packages/aula/package.json is not an object");
   const version: unknown = Reflect.get(raw, "version");
   if (typeof version !== "string") throw new Error("packages/aula/package.json has no string version");
   return version;
@@ -185,7 +185,7 @@ function buildFolder(): Plugin {
       },
     },
     async writeBundle(output) {
-      if (output.dir === undefined) this.error("the build has no output folder");
+      if (output.dir == null) this.error("the build has no output folder");
       await fs.rename(join(output.dir, "assets", FOLDER), join(output.dir, "assets", id));
     },
   };

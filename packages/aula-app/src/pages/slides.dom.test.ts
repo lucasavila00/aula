@@ -8,7 +8,7 @@ import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/pag
 // paint (fixtures/page.ts); the painted frame itself is checked in render/still.test.ts and
 // the sampler tests, and in the browser in web-tests.
 
-let open: TestPage | null = null;
+let open: TestPage | null | undefined = null;
 afterEach(() => {
   open?.root.unmount();
   open = null;
@@ -85,9 +85,9 @@ const placeInSide = <T extends HTMLElement>(element: T): T => {
 };
 
 /** An `input` of `type` (no `type` attribute when omitted) holding text, in the side column. */
-const injectedInput = (type?: string): HTMLInputElement => {
+const injectedInput = (type?: string | null | undefined): HTMLInputElement => {
   const element = document.createElement("input");
-  if (type !== undefined) element.setAttribute("type", type);
+  if (type != null) element.setAttribute("type", type);
   element.value = "ab";
   return placeInSide(element);
 };
@@ -197,7 +197,7 @@ test("a click on a progress dot goes to its slide by replace", async () => {
   expect(section().querySelector(".slide-dot[data-state='current']")?.getAttribute("data-slide")).toBe("c2p1");
   // After the click the focus is on the dot: Left and Right step the slides from there, with
   // no other click (#1355).
-  if (dot === undefined) throw new Error("the c2p1 dot is not there");
+  if (dot == null) throw new Error("the c2p1 dot is not there");
   focusAfterClick(dot);
   expect(pressOn(dot, "ArrowLeft")).toBe(false);
   await settled("c2");
@@ -222,7 +222,7 @@ test("the arrow keys walk the slides wherever the focus is, Home and End only ou
   await settled("c2");
   // With the focus in the Next button, Right steps from there (#1355).
   const next = section().querySelector<HTMLButtonElement>(".next-slide");
-  if (next === null) throw new Error("the Next button is not there");
+  if (next == null) throw new Error("the Next button is not there");
   focusAfterClick(next);
   expect(pressOn(next, "ArrowRight")).toBe(false);
   await settled("c2p1");
@@ -232,7 +232,7 @@ test("the arrow keys walk the slides wherever the focus is, Home and End only ou
   await settled("c2");
   // Home and End keep their rule (#1355): with the focus in a button they do not walk the slides.
   const nextAgain = section().querySelector<HTMLButtonElement>(".next-slide");
-  if (nextAgain === null) throw new Error("the Next button is not there");
+  if (nextAgain == null) throw new Error("the Next button is not there");
   focusAfterClick(nextAgain);
   expect(pressOn(nextAgain, "Home")).toBe(true);
   expect(section().getAttribute("data-settled")).toBe("c2");
@@ -260,7 +260,7 @@ test("after a click on Next, a progress dot, Previous and a Chapters-list link, 
   await settled("c0");
   // Click Next (›): the focus lands on the button, and Right and Left step from there.
   const next = section().querySelector<HTMLButtonElement>(".next-slide");
-  if (next === null) throw new Error("the Next button is not there");
+  if (next == null) throw new Error("the Next button is not there");
   shown(() => {
     next.click();
   });
@@ -274,7 +274,7 @@ test("after a click on Next, a progress dot, Previous and a Chapters-list link, 
   const dot = [...section().querySelectorAll<HTMLButtonElement>(".slide-dot")].find(
     (one) => one.getAttribute("data-slide") === "c2p1",
   );
-  if (dot === undefined) throw new Error("the c2p1 dot is not there");
+  if (dot == null) throw new Error("the c2p1 dot is not there");
   shown(() => {
     dot.click();
   });
@@ -286,7 +286,7 @@ test("after a click on Next, a progress dot, Previous and a Chapters-list link, 
   await settled("c2p1");
   // Click Previous: Right and Left step from the button.
   const previous = section().querySelector<HTMLButtonElement>(".previous-slide");
-  if (previous === null) throw new Error("the Previous button is not there");
+  if (previous == null) throw new Error("the Previous button is not there");
   shown(() => {
     previous.click();
   });
@@ -300,7 +300,7 @@ test("after a click on Next, a progress dot, Previous and a Chapters-list link, 
   const chapterLink = [...document.querySelectorAll<HTMLAnchorElement>(".slide-chapters ol.chapters a")].find(
     (one) => one.getAttribute("href") === "/site/intro/slides/#c1",
   );
-  if (chapterLink === undefined) throw new Error("the c1 chapter link is not there");
+  if (chapterLink == null) throw new Error("the c1 chapter link is not there");
   shown(() => {
     chapterLink.click();
   });
@@ -451,7 +451,7 @@ test("a chapter slide is its card frame with the chrome, and the Chapters list l
 const busyText = (): string => document.querySelector(".slides-frame .busy")?.textContent ?? "";
 
 /** The slide of the current progress dot. */
-const currentDot = (): string | null =>
+const currentDot = (): string | null | undefined =>
   document.querySelector(".slide-dot[data-state='current']")?.getAttribute("data-slide") ?? null;
 
 /** Clicks Next, in the same flush the viewer would see. */

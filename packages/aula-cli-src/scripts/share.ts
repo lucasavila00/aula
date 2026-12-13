@@ -30,7 +30,7 @@ export function shareCopies(root: string): Record<string, string> {
     for (const file of files(join(root, folder))) {
       const sha256 = createHash("sha256").update(readFileSync(file)).digest("hex");
       const kept = first.get(sha256);
-      if (kept === undefined) first.set(sha256, path(file));
+      if (kept == null) first.set(sha256, path(file));
       else if (folder === "web") {
         shared[path(file)] = kept;
         rmSync(file);

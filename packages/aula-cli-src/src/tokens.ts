@@ -36,13 +36,19 @@ export function spanishTokens(lexicon: Lexicon = {}): (text: string) => Promise<
 }
 
 /** `--language pt-BR` reads no video. A folder with that flag is an argument error. */
-export function refusePortugueseFolder(folder: string | undefined, language: string | number | undefined): void {
-  if (language === "pt-BR" && folder !== undefined)
+export function refusePortugueseFolder(
+  folder: string | undefined | null,
+  language: string | number | undefined | null,
+): void {
+  if (language === "pt-BR" && folder != null)
     throw wrongArgument("aula tokens --language pt-BR takes no folder", "run `aula tokens --help`");
 }
 
 /** `--language es-419` reads no video. A folder with that flag is an argument error. */
-export function refuseSpanishFolder(folder: string | undefined, language: string | number | undefined): void {
-  if (language === "es-419" && folder !== undefined)
+export function refuseSpanishFolder(
+  folder: string | undefined | null,
+  language: string | number | undefined | null,
+): void {
+  if (language === "es-419" && folder != null)
     throw wrongArgument("aula tokens --language es-419 takes no folder", "run `aula tokens --help`");
 }

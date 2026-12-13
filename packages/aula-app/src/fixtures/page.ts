@@ -93,7 +93,7 @@ const ROOT = new URL("https://host.example/site/");
 export async function openPage(
   path: string,
   loaded: Record<string, LoadedText>,
-  given: Outside | undefined,
+  given: Outside | undefined | null,
   heldChapters: number[],
   language: NarrationLanguage,
 ): Promise<TestPage> {

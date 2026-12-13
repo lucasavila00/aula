@@ -50,7 +50,7 @@ const after = (state: UiState, ...events: UiEvent[]): { state: UiState; effects:
 const focus = (target: ItemId | "settings"): Effect[] => [{ kind: "focus", target }];
 
 /** A key of the open menu, with the focus on `at`. */
-const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | null): UiEvent => ({
+const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | null | undefined): UiEvent => ({
   type: "menu key",
   key: name,
   at,
@@ -90,8 +90,8 @@ const kept = (narrator: Choice<Voice> = VIDEO, speed: Choice<Speed> = VIDEO): Ui
 
 /** The fields of the theme of a video that recommends `narrator`, with the default captions; null
  * for a video that the build has not loaded. */
-const themeOf = (narrator: Voice | null): VideoTheme | null =>
-  narrator === null
+const themeOf = (narrator: Voice | null | undefined): VideoTheme | null | undefined =>
+  narrator == null
     ? null
     : {
         narrator,
@@ -104,12 +104,16 @@ const themeOf = (narrator: Voice | null): VideoTheme | null =>
 
 /** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
  * narrator `narrator`. */
-const onMaeve = (narrator?: Choice<Voice>): UiState =>
-  after(start("en"), kept(narrator), { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") }).state;
+const onMaeve = (narrator?: Choice<Voice> | null | undefined): UiState =>
+  after(start("en"), kept(narrator ?? undefined), {
+    type: "video",
+    name: "voice-phonon",
+    theme: themeOf("phonon/maeve"),
+  }).state;
 
 /** The id of the pick that downloads in `state`. */
 const pickId = (state: UiState): number => {
-  if (state.picking === null) throw new Error("no pick downloads");
+  if (state.picking == null) throw new Error("no pick downloads");
   return state.picking.id;
 };
 
@@ -798,7 +802,7 @@ class Clock {
   state: UiState;
   now = 0;
   /** The end of the timer that runs, or null. */
-  private end: number | null = null;
+  private end: number | null | undefined = null;
   /** The effects of each event, other than the timer. */
   readonly effects: Effect[] = [];
 
@@ -812,7 +816,7 @@ class Clock {
     this.state = next.state;
     for (const effect of next.effects) {
       if (effect.kind === "awake timer") {
-        if (this.end !== null) throw new Error("a second timer started while one runs");
+        if (this.end != null) throw new Error("a second timer started while one runs");
         this.end = this.now + effect.ms;
       } else this.effects.push(effect);
     }
@@ -821,7 +825,7 @@ class Clock {
 
   /** Moves the time to `ms`, and ends the timer on its way. */
   to(ms: number): this {
-    while (this.end !== null && this.end <= ms) {
+    while (this.end != null && this.end <= ms) {
       this.now = this.end;
       this.end = null;
       this.send({ type: "awake end", at: this.now });
@@ -1147,7 +1151,7 @@ test("the colours of the page follow the theme of the video: the accent of its m
   const loaded = after(start("en"), kept());
   expect(pageColors(loaded.state)).toBeNull();
   const base = themeOf("aula/aula");
-  if (base === null) throw new Error("no theme");
+  if (base == null) throw new Error("no theme");
   const paper: VideoTheme = {
     ...base,
     page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },

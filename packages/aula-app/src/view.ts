@@ -103,14 +103,14 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number,
 }
 
 /** True when the caption block `b` is the block `old`: the same times, text and word starts. */
-const sameBlock = (b: Subtitle, old: Subtitle | undefined): boolean =>
+const sameBlock = (b: Subtitle, old: Subtitle | undefined | null): boolean =>
   b.start === old?.start &&
   b.end === old.end &&
   b.text === old.text &&
   b.words.every((w, j) => w.start === old.words[j]?.start);
 
 /** True when `chapter` has the title and the text of the blocks of `old`; the times may differ. */
-const sameText = (chapter: Transcribed, old: Transcribed | undefined): boolean =>
+const sameText = (chapter: Transcribed, old: Transcribed | undefined | null): boolean =>
   chapter.title === old?.title &&
   chapter.texts.length === old.texts.length &&
   chapter.texts.every(
@@ -121,10 +121,10 @@ const sameText = (chapter: Transcribed, old: Transcribed | undefined): boolean =
   );
 
 /** True when `chapter` is `old`: the same title, start, text and times. */
-const sameChapter = (chapter: Transcribed, old: Transcribed | undefined): boolean => {
+const sameChapter = (chapter: Transcribed, old: Transcribed | undefined | null): boolean => {
   if (!sameText(chapter, old) || chapter.start !== old?.start) return false;
   const [blocks, before] = [chapter.blocks, old.blocks];
-  if (blocks === null || before === null) return blocks === before;
+  if (blocks == null || before == null) return blocks === before;
   return blocks.length === before.length && blocks.every((b, j) => sameBlock(b, before[j]));
 };
 
@@ -140,7 +140,7 @@ export function placeLabel(
   strings: UiStrings,
 ): string {
   const chapter = chapters[chapterAt(chapters, at)]?.title;
-  return [clock(at), chapter, placeState(moment, at, strings)].filter((word) => word !== undefined).join(" · ");
+  return [clock(at), chapter, placeState(moment, at, strings)].filter((word) => word != null).join(" · ");
 }
 
 /** A part of the video as text, in seconds: "start-end". */
@@ -195,7 +195,7 @@ export class Page implements View {
   /** True while a finger is down on the seek bar. */
   private touching = false;
   /** The player of the controls (`wire` sets it). */
-  private player: Player | null = null;
+  private player: Player | null | undefined = null;
   /** The text of the label of the seek bar, and its width: the page measures it only when the
    * text changes. */
   private tipWidth = { text: "", width: 0 };
@@ -205,10 +205,10 @@ export class Page implements View {
   readonly ui: Ui;
   /** The voice that speaks the video, in the build tag of the Info dialog (pages/settings.tsx):
    * null before its first build. */
-  readonly voiceInUse = createStore<Voice | null>(null);
+  readonly voiceInUse = createStore<Voice | null | undefined>(null);
   /** The last request to move the focus in the player: React puts it after the new state shows
    * (pages/settings.tsx), as it does the targets of the side column. */
-  readonly playerFocus = createStore<{ target: FocusTarget; id: number } | null>(null);
+  readonly playerFocus = createStore<{ target: FocusTarget; id: number } | null | undefined>(null);
   /** The number of the last request to move the focus in the player. */
   private playerFocusId = 0;
   /** The chapters of the transcript, and all their caption blocks in video seconds, in order (null
@@ -220,7 +220,7 @@ export class Page implements View {
   /** The paragraphs that the side column shows now (#1283): a call with the same ones shows
    * nothing again. */
   private shownParagraphs: readonly string[][] = [];
-  private blocks: readonly (Subtitle | null)[] = [];
+  private blocks: readonly (Subtitle | null | undefined)[] = [];
   /** The number of the last request to move the focus into the side column. */
   private focusId = 0;
   /** The block at the position on the last frame, or -1, and its word at the position, or -1. */
@@ -228,10 +228,10 @@ export class Page implements View {
   private word = -1;
   /** The block whose words the caption line shows as spans (the mark of the spoken word, #1198),
    * and their spans; null when the caption line shows plain text. */
-  private captionBlock: Subtitle | null = null;
+  private captionBlock: Subtitle | null | undefined = null;
   private captionSpans: HTMLSpanElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
-  private captionText: string | null = null;
+  private captionText: string | null | undefined = null;
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
    * only through it. */
   private readonly writes = new Writes();
@@ -240,17 +240,17 @@ export class Page implements View {
   /** The share of the seek bar that shows as played, from 0 to 1. */
   private share = 0;
   /** The ready parts and the length that the seek bar shows. */
-  private readyShown: { parts: readonly Span[]; duration: number } | null = null;
+  private readyShown: { parts: readonly Span[]; duration: number } | null | undefined = null;
   /** The video second under the pointer on the seek bar, or null: the tooltip shows it. */
-  private hover: number | null = null;
+  private hover: number | null | undefined = null;
   /** The moment of the last frame: the tooltip reads it. */
-  private moment: Moment | null = null;
+  private moment: Moment | null | undefined = null;
   /** The position and the playback state of the last frame, and the time text that shows. */
   private last = { now: 0, playback: "", time: "" };
   /** The canvas of the pictures, which the render worker paints. */
   readonly canvas: HTMLCanvasElement;
   /** The render worker, once the canvas is its own. */
-  private renderer: RenderLike | null = null;
+  private renderer: RenderLike | null | undefined = null;
   /** The id of the last scene given to the render worker. */
   private scenes = 0;
   /** The loaded chapters, and the id of the scene of each. */
@@ -259,23 +259,23 @@ export class Page implements View {
    * too. */
   private textures = new Map<number, number>();
   /** The chapter and the frame shown last. */
-  private shown: number | null = null;
+  private shown: number | null | undefined = null;
   private frame = -1;
   private camera = -1;
 
   /** The name of the video chosen last: it stays highlighted when the list changes. */
-  private selected: string | null = null;
+  private selected: string | null | undefined = null;
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
   /** The clip of the `embed` item that shows now. */
-  private clip: ShownClip | null = null;
+  private clip: ShownClip | null | undefined = null;
   /** True while the error that shows is a clip's (`failClip`): the clip files changed (`forgetClips`)
    * clears it, so a clip that reads again after an edit does not leave its old error standing. */
   private shownClipError = false;
   /** The blob URL of each clip file that was read. */
-  private urls = new Map<string, Promise<string | null>>();
+  private urls = new Map<string, Promise<string | null | undefined>>();
   /** Reads the bytes of a workspace file for the clips (`reads` sets it). */
-  private bytes: (path: string) => Promise<Uint8Array | null> = () => Promise.resolve(null);
+  private bytes: (path: string) => Promise<Uint8Array | null | undefined> = () => Promise.resolve(null);
   /** The output volume of the page, from 0 to 1. */
   private level = 1;
   /** Sets the output volume of the sound (`wire` sets it). */
@@ -357,7 +357,7 @@ export class Page implements View {
   constructor(
     document: Document,
     outside: Outside,
-    renderer: (() => RenderLike) | undefined,
+    renderer: (() => RenderLike) | undefined | null,
     strings: UiStrings,
     language: NarrationLanguage,
   ) {
@@ -452,7 +452,7 @@ export class Page implements View {
     }).observe(this.stage);
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["id"];
-      if (name === undefined) return;
+      if (name == null) return;
       this.onViewerChoice(name);
     });
   }
@@ -464,13 +464,13 @@ export class Page implements View {
       // wait to be made (`data-textures-ready` on the canvas, below): after a change of size
       // the worker makes textures again, and paints between them, so a picture of the stage is
       // settled only when none wait and the canvas has the size of the stage.
-      if (texture !== null && this.loaded.get(texture.index) === texture.id) {
+      if (texture != null && this.loaded.get(texture.index) === texture.id) {
         this.textures.set(texture.index, texture.made);
         this.mark();
       }
       if (more) {
-        if (this.canvas.dataset["texturesReady"] !== undefined) delete this.canvas.dataset["texturesReady"];
-      } else if (this.canvas.dataset["texturesReady"] === undefined) {
+        if (this.canvas.dataset["texturesReady"] != null) delete this.canvas.dataset["texturesReady"];
+      } else if (this.canvas.dataset["texturesReady"] == null) {
         this.canvas.dataset["texturesReady"] = "true";
       }
     });
@@ -544,16 +544,16 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
   }
 
-  show(index: number | null, frame: number, camera: number): void {
+  show(index: number | null | undefined, frame: number, camera: number): void {
     if (this.box.hidden) return;
-    const shown = index !== null && this.loaded.has(index) ? index : null;
+    const shown = index != null && this.loaded.has(index) ? index : null;
     // The frame of the scene (60 a second) nearest to the clock, as the export draws it, and the
     // frame of the camera nearest to its time (#1247): the camera is drawn as at 1×.
-    const whole = shown === null ? 0 : Math.round(frame);
-    const view = shown === null ? 0 : Math.round(camera);
+    const whole = shown == null ? 0 : Math.round(frame);
+    const view = shown == null ? 0 : Math.round(camera);
     if (shown !== this.shown) {
-      this.canvas.hidden = shown === null;
-      if (shown === null) delete this.canvas.dataset["index"];
+      this.canvas.hidden = shown == null;
+      if (shown == null) delete this.canvas.dataset["index"];
       else this.canvas.dataset["index"] = String(shown);
     }
     if (shown !== this.shown || whole !== this.frame || view !== this.camera) {
@@ -562,11 +562,11 @@ export class Page implements View {
       this.frame = whole;
       this.camera = view;
     }
-    if (shown !== null) this.onSettled();
+    if (shown != null) this.onSettled();
   }
 
   /** Gives the page the bytes of the workspace's files (for the clips). */
-  reads(bytes: (path: string) => Promise<Uint8Array | null>): void {
+  reads(bytes: (path: string) => Promise<Uint8Array | null | undefined>): void {
     this.bytes = bytes;
   }
 
@@ -583,7 +583,7 @@ export class Page implements View {
   /** The blob URL of the clip file `path`, or null when there is no such file. A null is not kept:
    * the cache entry goes when it resolves, so a later clip of the same path reads the file again
    * (an edit that brings the file goes through `forgetClips`, which clears the cache either way). */
-  private url(path: string): Promise<string | null> {
+  private url(path: string): Promise<string | null | undefined> {
     let found = this.urls.get(path);
     if (!found) {
       found = this.bytes(path).then((bytes) => {
@@ -600,8 +600,8 @@ export class Page implements View {
 
   /** The notice of the video that the build loaded (`theme.picture.notice`, null for none): the
    * side column shows it, and the clips of the video stop above its band. */
-  notice(text: string | null): void {
-    this.noticeBand = text === null ? 0 : NOTICE_BAND_SHARE;
+  notice(text: string | null | undefined): void {
+    this.noticeBand = text == null ? 0 : NOTICE_BAND_SHARE;
     if (text !== this.side.state.notice) this.publish({ notice: text });
   }
 
@@ -616,7 +616,7 @@ export class Page implements View {
     this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }));
   }
 
-  embed(clip: Clip | null): void {
+  embed(clip: Clip | null | undefined): void {
     if (!clip) {
       this.clip?.element.remove();
       this.clip = null;
@@ -641,7 +641,7 @@ export class Page implements View {
         const failure = media.error;
         if (failure?.code === 1) return;
         const reason =
-          failure === null
+          failure == null
             ? this.strings.clip.loadFailed
             : failure.message !== ""
               ? failure.message
@@ -650,7 +650,7 @@ export class Page implements View {
       });
       const pictures: HTMLElement[] = [];
       if (clip.kind === "video") pictures.push(media);
-      else if (clip.image !== undefined) {
+      else if (clip.image != null) {
         const picture = this.document.createElement("img");
         void this.url(clip.image).then((found) => {
           if (found) picture.src = found;
@@ -799,7 +799,7 @@ export class Page implements View {
    * captions show), and its word at `now`: the last one whose start is at or before it (#1198).
    * The transcript scrolls to a new block. */
   private paintBlock(now: number): void {
-    const index = this.blocks.findIndex((b) => b !== null && b.start <= now && now < b.end);
+    const index = this.blocks.findIndex((b) => b != null && b.start <= now && now < b.end);
     const word = this.blocks[index]?.words.findLastIndex((w) => w.start <= now) ?? -1;
     if (index === this.block && word === this.word) return;
     this.block = index;
@@ -827,7 +827,7 @@ export class Page implements View {
   }
 
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */
-  private shareAt(x: number): number | null {
+  private shareAt(x: number): number | null | undefined {
     const box = this.seekBar.getBoundingClientRect();
     return box.width > 0 ? Math.min(Math.max((x - box.left) / box.width, 0), 1) : null;
   }
@@ -876,7 +876,7 @@ export class Page implements View {
         this.writes.attribute(mark, "aria-current", at === this.word ? "true" : null);
       return;
     }
-    if (this.captionBlock !== null) {
+    if (this.captionBlock != null) {
       // The spans go: the text that `writes` kept for the line may be this text, so it is set here.
       this.captionBlock = null;
       this.captionSpans = [];
@@ -886,7 +886,7 @@ export class Page implements View {
   }
 
   /** The active caption text for this frame, or null. */
-  caption(text: string | null): void {
+  caption(text: string | null | undefined): void {
     this.captionText = text;
     this.paintCaption();
   }
@@ -898,16 +898,16 @@ export class Page implements View {
    * "Cancel" shows while a voice loads. The status line says it to a screen reader. The page keeps
    * no flag of its own: each call sets every mark from `moment`, and changes only what is different
    * in the DOM. */
-  private indicate(moment: Moment | null): void {
+  private indicate(moment: Moment | null | undefined): void {
     const wait = moment?.loading ? moment.wait : null;
     const chapter = (wait ? ("chapter" in wait ? wait.chapter : moment?.chapter) : null) ?? null;
     if (chapter !== this.side.state.busy) this.publish({ busy: chapter });
     const error = moment?.error ?? null;
     this.writes.text(this.busy, error ?? (wait ? waitText(wait, this.strings) : ""));
-    this.writes.attribute(this.busy, "data-wait", error === null ? (wait?.kind ?? null) : "failed");
-    this.writes.hidden(this.voiceCancel, error !== null || (wait?.kind !== "voice" && wait?.kind !== "start"));
+    this.writes.attribute(this.busy, "data-wait", error == null ? (wait?.kind ?? null) : "failed");
+    this.writes.hidden(this.voiceCancel, error != null || (wait?.kind !== "voice" && wait?.kind !== "start"));
     // The center buttons hide while the indicator shows (app.css).
-    this.writes.attribute(this.box, "data-loading", error !== null || wait ? "true" : null);
+    this.writes.attribute(this.box, "data-loading", error != null || wait ? "true" : null);
   }
 
   /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page
@@ -937,11 +937,11 @@ export class Page implements View {
     this.writes.attribute(this.playButton, "aria-label", press);
     this.writes.attribute(this.centerPlay, "aria-label", press);
     // The controls can hide while the video plays: the UI state changes only when that changes.
-    const playing = playback === "playing" && !moment.waiting && moment.error === null;
+    const playing = playback === "playing" && !moment.waiting && moment.error == null;
     if (playing !== this.ui.state.controls.playing) this.send({ type: "playing", playing });
     this.paintCurrent(moment.chapter);
     this.paintBlock(now);
-    this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] === undefined);
+    this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] == null);
     this.caption(moment.caption);
   }
 
@@ -969,7 +969,7 @@ export class Page implements View {
    * part that is being made a clip of its stripes, so a change needs no layout: the bar changes
    * while the video plays. Each one keeps its parts in seconds in `data-span` ("start-end", the
    * parts apart with a space). */
-  private paintReady(moment: Moment | null): void {
+  private paintReady(moment: Moment | null | undefined): void {
     const ready = moment?.ready ?? [];
     const making = moment?.making ?? null;
     const duration = moment?.duration ?? 0;
@@ -1002,7 +1002,7 @@ export class Page implements View {
   private paintTip(): void {
     const moment = this.moment;
     const at = this.hover;
-    if (at === null || !moment || moment.duration <= 0) {
+    if (at == null || !moment || moment.duration <= 0) {
       this.writes.hidden(this.tip, true);
       return;
     }
@@ -1017,7 +1017,7 @@ export class Page implements View {
 
   /** The pointer is over the share `share` of the seek bar, from 0 to 1, or not on it (null): the
    * label shows that place. */
-  hoverAt(share: number | null): void {
+  hoverAt(share: number | null | undefined): void {
     this.hover = share;
     this.paintTip();
   }
@@ -1029,7 +1029,7 @@ export class Page implements View {
       this.listed.findIndex((video) => video.id === this.selected),
       (position, title) => fill(this.strings.next.label, { position, title }),
     );
-    if (next === null) {
+    if (next == null) {
       this.nextButton.removeAttribute("data-id");
       this.writes.hidden(this.nextButton, true);
       return;

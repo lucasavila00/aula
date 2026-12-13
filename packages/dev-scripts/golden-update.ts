@@ -46,14 +46,14 @@ const args = process.argv.slice(2);
 const runAt = args.indexOf("--run");
 const given = runAt === -1 ? undefined : args[runAt + 1];
 
-if (given === undefined) {
+if (given == null) {
   console.log("The export's golden frames:");
   run("pnpm", ["exec", "vitest", "run", "packages/aula-cli-src/src/golden-frames.test.ts"], { AULA_GOLDEN: "update" });
 }
 
 if (!args.includes("--export")) {
   let id = given;
-  if (id === undefined) {
+  if (id == null) {
     const branch = read("git", ["branch", "--show-current"]);
     const remote = read("git", ["ls-remote", "origin", `refs/heads/${branch}`]).split(/\s/)[0];
     if (remote !== read("git", ["rev-parse", "HEAD"])) {
@@ -62,7 +62,7 @@ if (!args.includes("--export")) {
     // `gh workflow run` prints the URL of the run that it starts.
     const url = read("gh", ["workflow", "run", "golden.yml", "--ref", branch]);
     id = /\/actions\/runs\/(\d+)/.exec(url)?.[1];
-    if (id === undefined) throw new Error(`no run in the answer of gh workflow run: ${url}`);
+    if (id == null) throw new Error(`no run in the answer of gh workflow run: ${url}`);
     console.log(`The player's baselines: ${url}`);
     waitForRun(id);
     run("gh", ["run", "watch", id, "--exit-status", "--interval", "60"]);

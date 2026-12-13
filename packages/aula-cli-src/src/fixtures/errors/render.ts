@@ -41,7 +41,7 @@ for (const chapter of errors.chapters) {
   );
   const read = readChapter(alone, 1, { host: h });
   const result =
-    read.value === undefined
+    read.value == null
       ? read
       : renderChapter(alone, 1, {
           host: h,

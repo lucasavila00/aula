@@ -39,7 +39,7 @@ function site(bundle: SiteBundleJson | string = RIGHT) {
     (url) => {
       asked.push(url);
       const body = served[url];
-      return body === undefined ? Promise.reject(new Error(`404 ${url}`)) : Promise.resolve(text.encode(body));
+      return body == null ? Promise.reject(new Error(`404 ${url}`)) : Promise.resolve(text.encode(body));
     },
     (url, message) => {
       expect(url).toBe("changes");
@@ -206,7 +206,7 @@ test("a malformed bundle is stale, naming the parser's failure path", async () =
         _tag: "Right",
         right: { ...BUNDLE, includeDrafts: "yes", title: "Videos", videos: [], media: [] },
       }),
-      '(right.includeDrafts) expected boolean, received: "yes"',
+      '(right.includeDrafts) Failed to decode one of (expected nullish value | expected boolean), received: "yes"',
     ],
     // A `Left` whose diagnostic has no stack list (was `left`).
     [
@@ -232,6 +232,41 @@ test("`includeDrafts` absent stays absent, and present passes through the bundle
 
   const present = site(JSON.stringify({ _tag: "Right", right: { ...RIGHT.right, includeDrafts: true } }));
   expect(await present.files.bundle()).toEqual({ _tag: "Right", right: { ...BUNDLE, includeDrafts: true } });
+});
+
+// #1466: `null` and absent are the same absent value in the bundle JSON: `includeDrafts`
+// given as `null` parses like an omitted one, and a diagnostic whose optional fields are
+// `null` passes like one that omits them (no stale-bundle reload for either).
+test("`includeDrafts` as null is absent, and null diagnostic fields parse like absent ones", async () => {
+  const withNull = site(JSON.stringify({ _tag: "Right", right: { ...RIGHT.right, includeDrafts: null } }));
+  expect(await withNull.files.bundle()).toEqual({ _tag: "Right", right: { ...BUNDLE, includeDrafts: null } });
+  expect(await withNull.files.listing()).toEqual({ title: "Videos", videos: VIDEOS });
+
+  const left = site(
+    JSON.stringify({
+      _tag: "Left",
+      left: [
+        {
+          severity: "error",
+          code: null,
+          message: "bad",
+          location: null,
+          source: null,
+          stack: [],
+          hint: null,
+          related: [],
+        },
+      ],
+    }),
+  );
+  const bundle = await left.files.bundle();
+  expect(bundle._tag).toBe("Left");
+  // The null spellings of absent fields read absent after the decode, like omitted ones.
+  const diagnostic = bundle._tag === "Left" ? bundle.left[0] : undefined;
+  expect(diagnostic?.location ?? "absent").toBe("absent");
+  expect(diagnostic?.hint ?? "absent").toBe("absent");
+  expect(diagnostic?.code ?? "absent").toBe("absent");
+  expect(await left.files.listing()).toBeNull();
 });
 
 test("a Left with full diagnostics passes; fields the parser does not know are dropped", async () => {

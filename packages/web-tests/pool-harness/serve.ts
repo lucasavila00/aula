@@ -31,13 +31,13 @@ async function bundles(): Promise<Map<string, string>> {
       external: ["node:*"],
     });
     const [file] = result.outputFiles;
-    if (file === undefined) throw new Error(`esbuild gave no file for ${name}.ts`);
+    if (file == null) throw new Error(`esbuild gave no file for ${name}.ts`);
     out.set(`${name}.js`, file.text);
   }
   return out;
 }
 
-let built: Promise<Map<string, string>> | null = null;
+let built: Promise<Map<string, string>> | null | undefined = null;
 
 /** The headers of cross-origin isolation, as `aula web` sends them: the thread build of Phonon
  * needs an isolated page (#934). */
@@ -58,7 +58,7 @@ export async function serveHarness(page: Page): Promise<void> {
       return;
     }
     const code = files.get(name);
-    if (code !== undefined) {
+    if (code != null) {
       await route.fulfill({ headers: ISOLATED, contentType: "text/javascript", body: code });
       return;
     }
@@ -67,7 +67,7 @@ export async function serveHarness(page: Page): Promise<void> {
       : name.startsWith("phonon/") && name.endsWith(".wasm")
         ? PHONON + name.slice("phonon/".length)
         : undefined;
-    if (file !== undefined) {
+    if (file != null) {
       const body = await readFile(file);
       await route.fulfill({
         headers: ISOLATED,

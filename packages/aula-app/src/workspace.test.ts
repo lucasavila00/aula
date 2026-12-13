@@ -22,7 +22,7 @@ const CRASH: Crash = { message: "boom", place: null, stack: [] };
 const SITE = "The site";
 const EN_LABELS = (view: ViewName): string => uiStrings("en").views[view];
 
-const listed = (videos: readonly Video[], site: string | null = SITE): WorkspaceEvent => ({
+const listed = (videos: readonly Video[], site: string | null | undefined = SITE): WorkspaceEvent => ({
   type: "listed",
   result: { _tag: "Right", right: videos },
   site,

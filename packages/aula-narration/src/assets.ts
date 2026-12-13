@@ -28,7 +28,7 @@ export const SITE_ASSETS = "aula-assets/";
 export interface Hosts {
   voice: string;
   /** The host of the pt-BR aula-voice weights (#1429), beside the English one. */
-  voicePt?: string;
+  voicePt?: string | null | undefined;
   music: string;
   /** The files of the Phonon voices (#934). */
   phonon: string;

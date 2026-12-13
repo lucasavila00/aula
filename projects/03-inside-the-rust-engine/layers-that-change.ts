@@ -138,9 +138,7 @@ export default AulaChapter({
           m.LaggedStart(
             ...outlines.map((o, i) => {
               const f = frames[i];
-              return f === null || f === undefined
-                ? m.FadeIn(o)
-                : m.AnimationGroup(m.FadeIn(o), m.FadeIn(f.box), m.FadeIn(f.bar));
+              return f == null ? m.FadeIn(o) : m.AnimationGroup(m.FadeIn(o), m.FadeIn(f.box), m.FadeIn(f.bar));
             }),
             { lagRatio: 0.25 },
           ),
@@ -180,7 +178,7 @@ export default AulaChapter({
           const moved = [4, 5, 6, 7].map((i) => {
             const f = frames[i];
             const to = contents(i, { dx: i === 4 ? 0.16 : 0.32, bright: true, bend: 0 });
-            return f === null || f === undefined ? [] : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
+            return f == null ? [] : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
           });
           s.play(...moved.flat());
           s.play(m.LaggedStart(...slideDots.map((d) => m.GrowFromCenter(d)), { lagRatio: 0.1 }));
@@ -192,7 +190,7 @@ export default AulaChapter({
           const bent = [6, 7].map((i) => {
             const f = frames[i];
             const to = contents(i, { dx: 0.32, bright: true, bend: i === 6 ? 0.08 : 0.18 });
-            return f === null || f === undefined ? [] : [f.box.animate.become(to.box)];
+            return f == null ? [] : [f.box.animate.become(to.box)];
           });
           s.play(...bent.flat());
           s.play(m.LaggedStart(...bendIcons.map((b) => m.FadeIn(b, { scale: 0.5 })), { lagRatio: 0.4 }));

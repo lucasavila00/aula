@@ -73,9 +73,9 @@ import { resolveRootProjects } from "./workspace-load.ts";
 export interface SiteOptions {
   folder: string;
   out: string;
-  base: string | null;
-  includeDrafts?: boolean;
-  copyAssets?: boolean;
+  base: string | null | undefined;
+  includeDrafts?: boolean | null | undefined;
+  copyAssets?: boolean | null | undefined;
 }
 
 /** A path of a site (`index.html`, `media/a/b.png`), to a function that reads its bytes. */
@@ -92,7 +92,7 @@ export type Resolved = Either<
  * (`site`: from the site's `aula-assets/`), and whether the site has copies of them
  * (`--copy-assets`). */
 export interface SiteFilesOptions {
-  base: string | null;
+  base: string | null | undefined;
   hosts: "public" | "site";
   copyAssets: boolean;
 }
@@ -133,24 +133,24 @@ const BUNDLE_FILE = /^bundle-[0-9a-f]+\.json$/;
  * (`assets/<id>/index.js`), the name the entry script makes from its own folder (#1314). */
 function bundleName(page: readonly { file: string }[]): string {
   const entry = page.find((one) => /^assets\/[^/]+\/index\.js$/.test(one.file));
-  if (entry === undefined) {
+  if (entry == null) {
     return fault("the site page has no entry chunk", "run `pnpm --filter aula-web-pages build`");
   }
   const id = entry.file.split("/")[1];
-  if (id === undefined || id === "") return fault("the site page has no entry chunk");
+  if (id == null || id === "") return fault("the site page has no entry chunk");
   return `bundle-${id}.json`;
 }
 
 /** `html` with the title `title` and, with a base path, `<base href>`. */
-function setTitle(html: string, title: string, base: string | null): string {
+function setTitle(html: string, title: string, base: string | null | undefined): string {
   const titled = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
-  if (base === null) return titled;
+  if (base == null) return titled;
   return titled.replace("<head>", () => `<head>\n    <base href="${escapeHtml(base)}" />`);
 }
 
 /** `index.html` of the page, with the site's title (`pageTitle`, as the app sets it for the list)
  * and, with a base path, `<base href>`. */
-export const pageHtml = (html: string, siteTitle: string, base: string | null): string =>
+export const pageHtml = (html: string, siteTitle: string, base: string | null | undefined): string =>
   setTitle(html, pageTitle(siteTitle, null), base);
 
 /** The element of the page's hosts (`HOSTS_ID`): its JSON is the base URL of each family of hosted
@@ -174,7 +174,7 @@ function siteHosts(html: string): string {
   const hosts = hostsOf(html);
   const local = JSON.stringify({
     voice: SITE_ASSETS,
-    ...(hosts.voicePt === undefined ? {} : { voicePt: SITE_ASSETS }),
+    ...(hosts.voicePt == null ? {} : { voicePt: SITE_ASSETS }),
     music: SITE_ASSETS,
     phonon: SITE_ASSETS,
     language: hosts.language,
@@ -215,10 +215,10 @@ export function pageInLanguage(html: string, language: string): string {
 
 /** The Open Graph tags of a video page: its title and, when it has one, the text of its first
  * paragraph. */
-const openGraph = (title: string, description: string | null): string =>
+const openGraph = (title: string, description: string | null | undefined): string =>
   [
     `<meta property="og:title" content="${escapeHtml(title)}" />`,
-    ...(description === null ? [] : [`<meta property="og:description" content="${escapeHtml(description)}" />`]),
+    ...(description == null ? [] : [`<meta property="og:description" content="${escapeHtml(description)}" />`]),
   ]
     .map((tag) => `\n    ${tag}`)
     .join("");
@@ -233,14 +233,14 @@ const openGraph = (title: string, description: string | null): string =>
 export function videoHtml(
   html: string,
   siteTitle: string,
-  video: { title: string; description: string | null; markdown?: string | null },
-  base: string | null,
+  video: { title: string; description: string | null | undefined; markdown?: string | null | undefined },
+  base: string | null | undefined,
   view: ViewName = "video",
   labelFor: (view: ViewName) => string,
 ): string {
   const title = viewTitle(siteTitle, video, view, labelFor(view));
   const alternate =
-    video.markdown === undefined || video.markdown === null
+    video.markdown == null
       ? ""
       : `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(video.markdown)}" />`;
   return setTitle(html, title, base ?? rootOf(view)).replace(
@@ -256,7 +256,7 @@ const pageOf = (id: string, view: ViewName): string => `${id}/${viewOf(view).pat
 const rootOf = (view: ViewName): string => "../".repeat(pageOf("video", view).split("/").length - 1);
 
 /** The text of the first paragraph of `project`, or null when it has none. */
-function firstParagraph(project: LocalVideo): string | null {
+function firstParagraph(project: LocalVideo): string | null | undefined {
   const script = project.script();
   if (script._tag === "Left") return null;
   for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
@@ -326,7 +326,7 @@ export async function siteFiles(
   // root that rewrite is the identity, the template's declared language). A site with errors
   // has no project to read it from: the built page stands as the template declares it.
   const language = resolved._tag === "Right" ? resolved.right.projects[0]?.language : undefined;
-  const withLang = language === undefined ? index : pageInLanguage(index, language);
+  const withLang = language == null ? index : pageInLanguage(index, language);
   const built = options.hosts === "site" ? siteHosts(withLang) : withLang;
   // A site with errors has no title: the page shows the errors.
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";
@@ -360,7 +360,7 @@ export async function siteFiles(
         description,
         markdown: !project.page.article
           ? null
-          : options.base === null
+          : options.base == null
             ? markdownHref(project.id, { video: project.id, view: view.name })
             : `${options.base}${markdownHref(project.id)}`,
       };
@@ -404,7 +404,7 @@ export async function siteFiles(
 
 /** The name of the site bundle that an older run wrote in `out`, or null: its `bundle-<id>.json`
  * (#1314), or its `bundle.json` from before (#1314), which the run also removes. */
-async function olderBundle(capabilities: Capabilities<FsCapability>, out: string): Promise<string | null> {
+async function olderBundle(capabilities: Capabilities<FsCapability>, out: string): Promise<string | null | undefined> {
   if (!capabilities.fs.existsSync(out)) return null;
   if (capabilities.fs.existsSync(path.join(out, "bundle.json"))) return "bundle.json";
   const entries = await capabilities.fs.readdir(out, { withFileTypes: true });
@@ -420,7 +420,7 @@ async function olderBundle(capabilities: Capabilities<FsCapability>, out: string
  * A bundle that is there but gives no videos is an error naming it, never an empty list. */
 async function olderVideos(capabilities: Capabilities<FsCapability>, out: string): Promise<string[]> {
   const bundle = await olderBundle(capabilities, out);
-  if (bundle === null) return [];
+  if (bundle == null) return [];
   const file = path.join(out, bundle);
   const parsed = Parsers.OlderSiteBundle.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));
   if (!parsed.success) return fault(`${file}: ${printErrors(parsed.errors)}`);
@@ -436,21 +436,23 @@ async function removeEmpty(capabilities: Capabilities<FsCapability>, folder: str
 
 /** `inner` from `outer` (`.` for the folder itself), or null when `inner` is not in `outer`:
  * a file named `..x` is in it. The one inside-folder check of `aula site` and `aula web`. */
-export function within(outer: string, inner: string): string | null {
+export function within(outer: string, inner: string): string | null | undefined {
   const relative = path.relative(outer, inner);
   if (relative === "") return ".";
   return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? null : relative;
 }
 
 /** True when `inner` is `outer` or a file or folder inside it (a file named `..x` is inside). */
-export const inside = (outer: string, inner: string): boolean => within(outer, inner) !== null;
+export const inside = (outer: string, inner: string): boolean => within(outer, inner) != null;
 
 /** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. */
 export async function site(
   capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
-  const { folder, out, base, includeDrafts = false, copyAssets = false } = options;
+  const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;
+  const includeDrafts = includeDraftsValue ?? false;
+  const copyAssets = copyAssetsValue ?? false;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an index.ts");
   }

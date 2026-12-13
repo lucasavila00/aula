@@ -133,7 +133,7 @@ function placements(stage: Stage): Placement[] {
     const b = bx(o.box);
     if (!isText(o) && !overlap(b, frameBox)) continue;
     const [key, what] = isText(o) ? [o.content, quote(o.content)] : [String(o.id), `a ${o.kind}`];
-    if (stage.noticeBand !== undefined && bottom(b) < stage.noticeBand.high[1] + stage.margin[1]) {
+    if (stage.noticeBand != null && bottom(b) < stage.noticeBand.high[1] + stage.margin[1]) {
       out.push({ where: "notice", key, message: `in the notice band: ${what}` });
       continue;
     }
@@ -278,8 +278,8 @@ export const layoutContrast: Rule<{ minContrast: number }> = {
     return {
       play(stage, out) {
         for (const t of shownTexts(stage)) {
-          const low = t.contrast.find((ratio) => ratio !== undefined && ratio < minContrast);
-          if (low !== undefined)
+          const low = t.contrast.find((ratio) => ratio != null && ratio < minContrast);
+          if (low != null)
             report(
               `contrast|${t.content}`,
               out,
@@ -299,7 +299,7 @@ export const sharedObjectPlay: Rule = {
   create: () => ({
     play(stage, report) {
       const shared = stage.shared;
-      if (shared === undefined) return;
+      if (shared == null) return;
       const [first, second] = shared;
       report({
         message: `animations ${String(first)} and ${String(second)} of this play change the same object: animation ${String(second)} wins for it, and the change of animation ${String(first)} is lost there`,

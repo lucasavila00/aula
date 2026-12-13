@@ -167,7 +167,7 @@ test("a submenu's note describes its row, shows in the sheet at 360 px, and take
   await expect(note).toBeVisible();
   await expect(note).toHaveText(text);
   const box = await note.boundingBox();
-  if (box === null) throw new Error("the note has no box");
+  if (box == null) throw new Error("the note has no box");
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(360);
   // The focus is on the checked item of the submenu, not on the note.
@@ -179,7 +179,7 @@ test("a submenu's note describes its row, shows in the sheet at 360 px, and take
 });
 
 /** The mode of the page and its background colour. */
-const pageMode = (target: Page): Promise<{ mode: string | null; background: string; scheme: string }> =>
+const pageMode = (target: Page): Promise<{ mode: string | null | undefined; background: string; scheme: string }> =>
   target.evaluate(() => {
     const root = document.documentElement;
     const style = getComputedStyle(root);
@@ -240,7 +240,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
 test("the splash shows in the viewer's mode before the app's script runs", async () => {
   await page.route("**/*.js", (route) => route.abort());
   await page.emulateMedia({ colorScheme: "dark" });
-  const splash = (): Promise<{ mode: string | null; background: string }> =>
+  const splash = (): Promise<{ mode: string | null | undefined; background: string }> =>
     page.evaluate(() => ({
       mode: document.documentElement.getAttribute("data-mode"),
       background: getComputedStyle(document.getElementById("splash") ?? document.body).backgroundColor,
