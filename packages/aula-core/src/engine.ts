@@ -51,12 +51,12 @@ import {
   type Complex,
   type LineJointType,
 } from "./utils.ts";
+import { register } from "./host.ts";
+import { texGlyphs } from "./tex.ts";
 
 /** The role of a text: which theme font it gets when it gives no `font` (`"body"`, `"heading"`,
  * `"mono"`). */
 export type { TextRole } from "./generated/interfaces/aula-engine-engine.js";
-import { register } from "./host.ts";
-import { texGlyphs } from "./tex.ts";
 
 export type { Color, Diagnostic, Location, Point };
 
