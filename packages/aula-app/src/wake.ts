@@ -31,7 +31,7 @@ export type WakeCapability = Capability<"wake", WakeLike>;
 /** The browser globals that the wake lock uses. `wakeLock` is undefined in a browser with no
  * Screen Wake Lock API. */
 export interface WakeHost {
-  navigator: { readonly wakeLock?: WakeLock };
+  navigator: { readonly wakeLock?: WakeLock | null | undefined };
   document: Pick<Document, "visibilityState" | "addEventListener">;
 }
 
@@ -45,7 +45,7 @@ const release = (sentinel: WakeLockSentinel): void => {
 export function screenWake({ navigator, document }: WakeHost): WakeLike {
   let wanted = false;
   /** The lock that the page holds now. */
-  let lock: WakeLockSentinel | null = null;
+  let lock: WakeLockSentinel | null | undefined = null;
   /** True while a request is on its way. */
   let asking = false;
 
@@ -53,7 +53,7 @@ export function screenWake({ navigator, document }: WakeHost): WakeLike {
    * for. */
   const ask = (): void => {
     const api = navigator.wakeLock;
-    if (!wanted || lock !== null || asking || api === undefined || document.visibilityState !== "visible") return;
+    if (!wanted || lock != null || asking || api == null || document.visibilityState !== "visible") return;
     asking = true;
     // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a refused lock is no error for the viewer: playback continues (#931)
     api.request("screen").then(

@@ -49,21 +49,21 @@ export interface Platform {
   /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. `hardwareConcurrency`
    * sets the size of the worker pool. */
   navigator: {
-    readonly wakeLock?: WakeLock;
-    readonly hardwareConcurrency?: number;
-    readonly deviceMemory?: number;
+    readonly wakeLock?: WakeLock | null | undefined;
+    readonly hardwareConcurrency?: number | null | undefined;
+    readonly deviceMemory?: number | null | undefined;
     /** The browser, for the bug report of the error screen. */
     readonly userAgent: string;
     /** The clipboard: the error screen copies its bug report there. A page that is not a secure
      * context has none. */
-    readonly clipboard?: { writeText(text: string): Promise<void> };
+    readonly clipboard?: { writeText(text: string): Promise<void> } | null | undefined;
   };
   requestAnimationFrame(callback: (time: number) => void): number;
-  AudioContext: new (options?: AudioContextOptions) => AudioContext;
+  AudioContext: new (options?: AudioContextOptions | null | undefined) => AudioContext;
   AudioWorkletNode: new (
     context: BaseAudioContext,
     name: string,
-    options?: AudioWorkletNodeOptions,
+    options?: AudioWorkletNodeOptions | null | undefined,
   ) => AudioWorkletNode;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
   addEventListener: Window["addEventListener"];
@@ -76,13 +76,13 @@ export interface Platform {
   crossOriginIsolated: boolean;
   /** The request for aula-voice's weight file, which the inline script in the page's head started
    * at the first byte of the HTML (`voiceScript`, src/narrator/early.ts, written by vite.ts). */
-  aulaVoice?: Promise<Response>;
+  aulaVoice?: Promise<Response> | null | undefined;
   /** The page's Cache Storage and SubtleCrypto (src/asset-cache.ts): undefined when the page is
    * not a secure context. */
-  caches?: CacheStorage;
+  caches?: CacheStorage | null | undefined;
   /** The network: the files of a Phonon voice (#934). */
   fetch(url: string): Promise<Response>;
-  crypto: { readonly subtle?: SubtleCrypto };
+  crypto: { readonly subtle?: SubtleCrypto | null | undefined };
   /** The player's settings are kept here (src/settings.ts, #1024). An error of the storage goes up. */
   localStorage: SettingStore;
   /** The URLs of the pictures of the stills of an article (#1265). */
@@ -91,7 +91,7 @@ export interface Platform {
 
 declare global {
   interface Window {
-    aulaVoice?: Promise<Response>;
+    aulaVoice?: Promise<Response> | null | undefined;
   }
 }
 
@@ -130,7 +130,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
    * the slide port task takes it: the build worker's end goes with `open`. The page holds the
    * port one moment, between making the channel and giving each end away, and carries no
    * chapter bytes itself. */
-  let slidePortToRender: MessagePort | null = null;
+  let slidePortToRender: MessagePort | null | undefined = null;
   const store = { caches: platform.caches, subtle: platform.crypto.subtle };
   /** Bytes for the workers: shared on an isolated page, else copied to each worker that asks. */
   const share = (bytes: Uint8Array<ArrayBuffer>): ArrayBuffer | SharedArrayBuffer => {
@@ -140,7 +140,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     return shared.buffer;
   };
   /** Shows the load of a voice: the app gives it with the narrator. */
-  let showLoad: Parameters<typeof voiceLoads>[0] | null = null;
+  let showLoad: Parameters<typeof voiceLoads>[0] | null | undefined = null;
   const loads = voiceLoads((load) => {
     showLoad?.(load);
   });
@@ -208,7 +208,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
    * port itself. */
   const installSlidePort = (): void => {
     const port = slidePortToRender;
-    if (port === null) return;
+    if (port == null) return;
     slidePortToRender = null;
     void pool.run(SLIDE_PORT, { port }, { affinity: "render" });
   };

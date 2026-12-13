@@ -193,9 +193,9 @@ test("Unwrite: Write backwards, the last part first; reverse: false starts at th
   const runs = [true, false].map((reverse) => {
     let onStage = false;
     // The text is made in the run of the chapter, at the first look.
-    let made: { text: m.Mobject; full: number[] } | undefined;
+    let made: { text: m.Mobject; full: number[] } | undefined | null;
     const text = () => {
-      if (made === undefined) {
+      if (made == null) {
         const t = m.Text("abcde");
         made = { text: t, full: t.submobjects.map((g) => g.getPoints().length) };
       }
@@ -233,9 +233,7 @@ test("TransformMatchingShapes: parts with the same shape morph, at any place and
   match.interpolate(1);
   expect(
     [square, rectangle, circle].map((p) =>
-      p === undefined
-        ? ""
-        : `${p.width.toFixed(2)} x ${p.height.toFixed(2)}, opacity ${p.getStrokeOpacity().toFixed(2)}`,
+      p == null ? "" : `${p.width.toFixed(2)} x ${p.height.toFixed(2)}, opacity ${p.getStrokeOpacity().toFixed(2)}`,
     ),
   ).toMatchInlineSnapshot(`
     [

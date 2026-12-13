@@ -236,7 +236,7 @@ export default AulaChapter({
           ...cues.map((c, i) => {
             const dx = (SPREAD[i] ?? 0) - (PACKED[i] ?? 0);
             const n = names[i];
-            return n === undefined ? c.animate.shift([dx, 0]) : m.VGroup(c, n).animate.shift([dx, 0]);
+            return n == null ? c.animate.shift([dx, 0]) : m.VGroup(c, n).animate.shift([dx, 0]);
           }),
         );
       }),

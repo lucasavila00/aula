@@ -7,7 +7,7 @@ import { appRouter } from "./router.ts";
 // The React part of the page (#1281) in each view: the side column, the same components in the
 // player and in the article, and the article itself.
 
-let open: TestPage | null = null;
+let open: TestPage | null | undefined = null;
 afterEach(() => {
   open?.root.unmount();
   open = null;
@@ -43,7 +43,7 @@ async function article(): Promise<TestPage> {
 }
 
 /** The text and the URL of each link of `root` that matches `selector`, and its mark. */
-const links = (selector: string): (string | null)[][] =>
+const links = (selector: string): (string | null | undefined)[][] =>
   [...document.querySelectorAll(selector)].map((a) => [
     a.textContent,
     a.getAttribute("href"),
@@ -52,7 +52,7 @@ const links = (selector: string): (string | null)[][] =>
 
 /** `rows` (from `links`) with each href resolved against `at`, the URL of the page: a link is
  * right when the URL it lands on is, from whatever route the page shows. */
-const resolvedLinks = (rows: (string | null)[][], at: string): (string | null)[][] =>
+const resolvedLinks = (rows: (string | null | undefined)[][], at: string): (string | null | undefined)[][] =>
   rows.map((row) => [row[0] ?? null, row[1] == null ? null : new URL(row[1], at).pathname, row[2] ?? null]);
 
 /** The first class of each child of the side column, in their order. */

@@ -19,8 +19,8 @@ const VIDEO = "Equity Formula";
  * function into the page and into the worker: it uses nothing from this module. */
 function withoutDisposeSymbols(): void {
   const real = Symbol;
-  const copy = function Symbol(description?: string | number): symbol {
-    return real(description);
+  const copy = function Symbol(description?: string | number | null | undefined): symbol {
+    return real(description ?? undefined);
   };
   for (const key of Reflect.ownKeys(real)) {
     if (key === "dispose" || key === "asyncDispose" || key === "prototype") continue;

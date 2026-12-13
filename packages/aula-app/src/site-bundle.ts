@@ -60,7 +60,7 @@ export function siteFiles(
   events: (url: string, message: () => void) => void,
   bundle: string,
 ): FilesLike {
-  let loaded: Promise<{ json: SiteBundleJson; media: Set<string> }> | undefined;
+  let loaded: Promise<{ json: SiteBundleJson; media: Set<string> }> | undefined | null;
   const load = (): Promise<{ json: SiteBundleJson; media: Set<string> }> => {
     loaded ??= download(bundle).then((bytes) => {
       const json = decode(bytes);

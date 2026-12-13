@@ -186,7 +186,7 @@ export async function resolveRootProjects(
   inputs: string[];
 }> {
   const declared = await declaredRoot(capabilities, root, root);
-  const atRoot = declared !== null && declared.folder === path.resolve(root);
+  const atRoot = declared != null && declared.folder === path.resolve(root);
   if (atRoot) {
     if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
     if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
@@ -203,7 +203,7 @@ export async function resolveRootProjects(
   const bundle = includeDrafts ? { ...bundled.right.bundle, includeDrafts: true } : bundled.right.bundle;
   // The files of the folder, by their paths in the bundle: a file of a package out of the folder
   // is where the tree finds the package.
-  const media = (file: string): MediaSource | undefined => {
+  const media = (file: string): MediaSource | undefined | null => {
     const at = tree.diskPath(file);
     if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
     return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };

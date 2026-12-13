@@ -17,8 +17,8 @@ export const ASSET_CACHE = "aula-assets";
 
 /** What the page uses to keep and check the files: undefined when the page does not have it. */
 export interface AssetStore {
-  caches: CacheStorage | undefined;
-  subtle: Pick<SubtleCrypto, "digest"> | undefined;
+  caches: CacheStorage | undefined | null;
+  subtle: Pick<SubtleCrypto, "digest"> | undefined | null;
 }
 
 /** The response for `url`: its kept copy, or the network (`fetcher`). */

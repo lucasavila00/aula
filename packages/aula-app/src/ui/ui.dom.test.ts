@@ -106,8 +106,8 @@ const fakeEdge = (settings: SettingStore) => {
 type Fake = ReturnType<typeof fakeEdge>;
 
 /** The full screen API of a document, as a plain fake: `element` is in full screen. */
-const fullscreenOf = (fake: Fake, element: Element | null): FullscreenDocument => ({
-  fullscreenElement: element,
+const fullscreenOf = (fake: Fake, element: Element | null | undefined): FullscreenDocument => ({
+  fullscreenElement: element ?? null,
   exitFullscreen: () => {
     fake.screen.push("exit");
     return Promise.resolve();
@@ -125,7 +125,7 @@ beforeEach(() => {
 });
 
 /** The React root of the settings menu and its dialogs on the page `open` made (the last one). */
-let mounted: Root | null = null;
+let mounted: Root | null | undefined = null;
 
 /** Unmounts the settings menu and its dialogs. */
 const unmountDialogs = (): void => {
@@ -151,11 +151,11 @@ const mountDialogs = (shell: Shell): void => {
 
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
  * edge is the browser's on happy-dom, with the fakes. `full` is the element in full screen. */
-const open = (fake: Fake, full: Element | null = null): Ui => {
+const open = (fake: Fake, full: Element | null | undefined = null): Ui => {
   unmountDialogs();
   document.body.innerHTML = MARKUP;
   const dom = uiDom(document.body);
-  const playerFocus = createStore<{ target: FocusTarget; id: number } | null>(null);
+  const playerFocus = createStore<{ target: FocusTarget; id: number } | null | undefined>(null);
   let playerFocusId = 0;
   // happy-dom has no full screen API.
   Object.defineProperty(dom.player, "requestFullscreen", {
@@ -203,7 +203,7 @@ const open = (fake: Fake, full: Element | null = null): Ui => {
     player: dom.player,
     strings: uiStrings("en"),
     buildTag: { tag: "test-tag", commit: "" },
-    playingVoice: createStore<Voice | null>(null),
+    playingVoice: createStore<Voice | null | undefined>(null),
     playerFocus,
     side: createStore(SIDE_START),
     ui: ui.store,
@@ -239,7 +239,7 @@ const menuItem = (id: string): HTMLElement =>
 const rowValue = (): string | null | undefined =>
   document.body.querySelector("[data-open=captions] .value")?.textContent;
 /** The caption line on the picture. */
-const captionLine = (): Element | null => document.body.querySelector(".stage .caption");
+const captionLine = (): Element | null | undefined => document.body.querySelector(".stage .caption");
 /** The value of the row `id` of the menu, and its choice (the video's or the viewer's). */
 const menuRow = (id: string): { value: string | null | undefined; choice: string | null | undefined } => ({
   value: document.body.querySelector(`[data-open=${id}] .value`)?.textContent,
@@ -694,7 +694,7 @@ test("the keyboard alone opens the settings menu, turns the captions off there a
 const menuName = (): string | null | undefined =>
   document.body.querySelector(".settings-menu")?.getAttribute("aria-label");
 /** True when the panel `name` of the settings menu is hidden. */
-const panelHidden = (name: string): boolean | undefined =>
+const panelHidden = (name: string): boolean | undefined | null =>
   document.body.querySelector<HTMLElement>(`[data-panel=${name}]`)?.hidden;
 
 test("Left goes back to the row of the submenu; Up on the settings button opens the menu on its last row; a click out of the menu closes it", () => {

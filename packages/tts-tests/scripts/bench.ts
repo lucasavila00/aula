@@ -15,7 +15,7 @@ import * as ort from "onnxruntime-web";
 import { load, options, type Call } from "../src/narrator.ts";
 
 const [onnxPath, weightsPath, cuesPath] = process.argv.slice(2);
-if (onnxPath === undefined || weightsPath === undefined || cuesPath === undefined) {
+if (onnxPath == null || weightsPath == null || cuesPath == null) {
   throw new Error("usage: bench.ts <model.onnx> <weights.avw> <cues.json>");
 }
 ort.env.wasm.numThreads = 1;
@@ -35,7 +35,7 @@ function numbers(value: unknown, what: string): number[] {
   return value.map(Number);
 }
 function field(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null) return undefined;
+  if (typeof value !== "object" || value == null) return undefined;
   const entries: [string, unknown][] = Object.entries(value);
   return entries.find(([k]) => k === key)?.[1];
 }

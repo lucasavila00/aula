@@ -58,7 +58,7 @@ export function binarySearch(
   lowerBound: number,
   upperBound: number,
   tolerance = 1e-4,
-): number | undefined {
+): number | undefined | null {
   let lh = lowerBound;
   let rh = upperBound;
   let mh = (lh + rh) / 2;
@@ -116,8 +116,8 @@ export function bezier(points: readonly Point[]): (t: number) => Point {
 export function partialBezierPoints(points: readonly Point[], a: number, b: number): Point[] {
   const last = points.at(-1);
   const first = points[0];
-  if (a === 1 && last !== undefined) return points.map(() => last);
-  if (b === 0 && first !== undefined) return points.map(() => first);
+  if (a === 1 && last != null) return points.map(() => last);
+  if (b === 0 && first != null) return points.map(() => first);
   const arr = [...points];
   const n = arr.length;
   if (a !== 0) {
@@ -230,7 +230,7 @@ export function matchInterpolate(
 export function isClosed(points: readonly Point[]): boolean {
   const start = points[0];
   const end = points.at(-1);
-  if (start === undefined || end === undefined) return false;
+  if (start == null || end == null) return false;
   return [0, 1].every((i) => Math.abs((end[i] ?? 0) - (start[i] ?? 0)) <= 1e-8 + 1e-5 * Math.abs(start[i] ?? 0));
 }
 
@@ -384,7 +384,7 @@ export function angleBetweenVectors(v1: Point, v2: Point): number {
   return 2 * Math.atan2(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(a[0] + b[0], a[1] + b[1]));
 }
 /** `vect` with length 1; a zero vector gives `fallBack`, or `[0, 0]`. */
-export function normalize(vect: Point, fallBack?: Point): Point {
+export function normalize(vect: Point, fallBack?: Point | null | undefined): Point {
   const n = Math.hypot(vect[0], vect[1]);
   return n > 0 ? [vect[0] / n, vect[1] / n] : (fallBack ?? [0, 0]);
 }
@@ -394,8 +394,13 @@ export function compassDirections(n = 4, startVect: Point = RIGHT): Point[] {
 }
 /** The vertices of a regular `n`-gon and its start angle: `[vertices, startAngle]`. The start
  * angle is 0 for an even `n` and `TAU / 4` for an odd `n` by default. */
-export function regularVertices(n: number, opts: { radius?: number; startAngle?: number } = {}): [Point[], number] {
-  const { radius = 1, startAngle = n % 2 === 0 ? 0 : TAU / 4 } = opts;
+export function regularVertices(
+  n: number,
+  opts: { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
+): [Point[], number] {
+  const { radius: radiusValue = 1, startAngle: startAngleValue = n % 2 === 0 ? 0 : TAU / 4 } = opts;
+  const radius = radiusValue ?? 1;
+  const startAngle = startAngleValue ?? (n % 2 === 0 ? 0 : TAU / 4);
   return [compassDirections(n, rotateVector([radius, 0], startAngle)), startAngle];
 }
 /** A complex number: `[re, im]`. */

@@ -113,7 +113,7 @@ function builtin(name: RateName): RateFunc {
 /** The engine's form of `f`: a built-in name, or a JS function in the callback table. */
 export function rawRate(f: RateFunc): RawRate {
   const name = rateNames.get(f);
-  return name === undefined ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
+  return name == null ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
 }
 
 /** `f` on 0..1; 0 below and 1 above (Manim's `unit_interval`). */
@@ -286,7 +286,7 @@ function isPoint(v: unknown): v is Point {
 }
 
 /** An argument error with Manim's name of the function. */
-export function wrong(label: string, message: string, hint?: string): never {
+export function wrong(label: string, message: string, hint?: string | null | undefined): never {
   return fault(`${label}: ${message}`, hint);
 }
 
@@ -389,7 +389,7 @@ function subpathsOf(controls: readonly Point[]): Point[][] {
   for (const c of curvesOf(controls)) {
     const last = out.at(-1);
     const end = last?.at(-1);
-    if (last !== undefined && end !== undefined && c[0] !== undefined && norm(sub(end, c[0])) < 1e-6) last.push(...c);
+    if (last != null && end != null && c[0] != null && norm(sub(end, c[0])) < 1e-6) last.push(...c);
     else out.push([...c]);
   }
   return out;
@@ -403,7 +403,11 @@ function nthSubpath(list: readonly Point[][], n: number): Point[] {
 }
 
 /** The count of rows or columns of `arrangeInGrid`: given, or from the alignments or sizes. */
-function gridSize(n?: number, alignments?: string, sizes?: readonly unknown[]): number | undefined {
+function gridSize(
+  n?: number | null | undefined,
+  alignments?: string | null | undefined,
+  sizes?: readonly unknown[] | null | undefined,
+): number | undefined | null {
   return n ?? alignments?.length ?? sizes?.length;
 }
 
@@ -413,11 +417,11 @@ const pendingOf = new WeakMap<object, Point[]>();
 
 /** The fill and stroke of `setStyle` and `getStyle` (Manim's keyword arguments). */
 export interface StyleSettings {
-  fillColor?: Color;
-  fillOpacity?: number;
-  strokeColor?: Color;
-  strokeWidth?: number;
-  strokeOpacity?: number;
+  fillColor?: Color | null | undefined;
+  fillOpacity?: number | null | undefined;
+  strokeColor?: Color | null | undefined;
+  strokeWidth?: number | null | undefined;
+  strokeOpacity?: number | null | undefined;
 }
 
 /** `#RRGGBB` to channels 0..1. */
@@ -456,64 +460,64 @@ function pointMobject(location: Point): Mobject {
 }
 
 /** The point about which `applyPointsFunctionAboutPoint` and its callers work. */
-function aboutOf(m: Mobject, aboutPoint: Point | undefined, aboutEdge: Point | undefined): Point {
+function aboutOf(m: Mobject, aboutPoint: Point | undefined | null, aboutEdge: Point | undefined | null): Point {
   return aboutPoint ?? m.getCriticalPoint(aboutEdge ?? ORIGIN);
 }
 
 /** The point options of the methods that change points (Manim `about_point`, `about_edge`). */
 export interface AboutOptions {
-  aboutPoint?: Point;
-  aboutEdge?: Point;
+  aboutPoint?: Point | null | undefined;
+  aboutEdge?: Point | null | undefined;
 }
 
 /** The options of `arrangeInGrid` (Manim's keyword arguments). */
 export interface GridOptions {
-  rows?: number;
-  cols?: number;
+  rows?: number | null | undefined;
+  cols?: number | null | undefined;
   /** The gap between cells, or `[horizontal, vertical]`. */
-  buff?: number | readonly [number, number];
-  cellAlignment?: Point;
+  buff?: number | readonly [number, number] | null | undefined;
+  cellAlignment?: Point | null | undefined;
   /** One character for each row, top to bottom: `u` up, `c` centre, `d` down. */
-  rowAlignments?: string;
+  rowAlignments?: string | null | undefined;
   /** One character for each column, left to right: `l` left, `c` centre, `r` right. */
-  colAlignments?: string;
+  colAlignments?: string | null | undefined;
   /** A height for each row, top to bottom; undefined fits the row. */
-  rowHeights?: readonly (number | undefined)[];
+  rowHeights?: readonly (number | undefined | null)[] | null | undefined;
   /** A width for each column, left to right; undefined fits the column. */
-  colWidths?: readonly (number | undefined)[];
+  colWidths?: readonly (number | undefined | null)[] | null | undefined;
   /** The fill order: "rd" (the default), "dr", "ld", "dl", "ru", "ur", "lu" or "ul". */
-  flowOrder?: "rd" | "dr" | "ld" | "dl" | "ru" | "ur" | "lu" | "ul";
+  flowOrder?: "rd" | "dr" | "ld" | "dl" | "ru" | "ur" | "lu" | "ul" | null | undefined;
 }
 
 /** The radial gradient options (Manim `set_colors_by_radial_gradient`). */
 export interface RadialGradientOptions {
-  center?: Point;
-  radius?: number;
-  innerColor?: Color;
-  outerColor?: Color;
+  center?: Point | null | undefined;
+  radius?: number | null | undefined;
+  innerColor?: Color | null | undefined;
+  outerColor?: Color | null | undefined;
 }
 
 /** The options of `addBackgroundRectangle` (Manim's keyword arguments). */
 export interface BackgroundRectangleOptions {
-  color?: Color;
-  opacity?: number;
-  buff?: number;
+  color?: Color | null | undefined;
+  opacity?: number | null | undefined;
+  buff?: number | null | undefined;
 }
 
 /** The attributes that `set` changes (Manim `set(**kwargs)`). */
 export interface MobjectAttributes {
-  width?: number;
-  height?: number;
-  name?: string;
-  zIndex?: number;
-  target?: Mobject;
+  width?: number | null | undefined;
+  height?: number | null | undefined;
+  name?: string | null | undefined;
+  zIndex?: number | null | undefined;
+  target?: Mobject | null | undefined;
 }
 
 /** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of a
  * live wrapper is not used by another node. */
 const wrappers = new Map<number, WeakRef<Mobject>>();
 const collected = new FinalizationRegistry<number>((id) => {
-  if (wrappers.get(id)?.deref() === undefined) wrappers.delete(id);
+  if (wrappers.get(id)?.deref() == null) wrappers.delete(id);
 });
 
 /** The wrapper of the node of `handle`: the one that exists, or a new Mobject. An unused
@@ -534,7 +538,7 @@ function wrapListed(handle: RawMobject): Mobject {
 }
 
 /** The wrappers that the make function of the `alwaysRedraw` that runs made, or undefined. */
-let redrawing: Mobject[] | undefined;
+let redrawing: Mobject[] | undefined | null;
 
 /** Runs `make` (the make function of `alwaysRedraw`), hands its result to the engine, and frees
  * each wrapper that `make` made: it leaves `wrappers`, and its handle is dropped. A chapter
@@ -596,21 +600,21 @@ const boundMethods = new WeakMap<Mobject, Map<string, BoundMethod>>();
 /** True when `key` is a method of the class of `target` (not a getter, not the constructor). */
 function isMethod(target: object, key: string): boolean {
   if (key === "constructor") return false;
-  for (let o: object | null = Object.getPrototypeOf(target); o !== null; o = Object.getPrototypeOf(o)) {
+  for (let o: object | null | undefined = Object.getPrototypeOf(target); o != null; o = Object.getPrototypeOf(o)) {
     const d = Object.getOwnPropertyDescriptor(o, key);
-    if (d !== undefined) return typeof d.value === "function";
+    if (d != null) return typeof d.value === "function";
   }
   return false;
 }
 
 function bound(self: Mobject, key: string, f: (...args: never[]) => unknown): BoundMethod {
   let methods = boundMethods.get(self);
-  if (methods === undefined) {
+  if (methods == null) {
     methods = new Map();
     boundMethods.set(self, methods);
   }
   const known = methods.get(key);
-  if (known !== undefined && known[METHOD_FUNC] === f) return known;
+  if (known != null && known[METHOD_FUNC] === f) return known;
   const method = Object.assign((...args: never[]): unknown => Reflect.apply(f, self, args), {
     [METHOD_SELF]: self,
     [METHOD_FUNC]: f,
@@ -769,7 +773,7 @@ class MobjectClass {
 
   // measuring
   /** `[[minX, minY], [maxX, maxY]]`, or undefined without points. */
-  bounds(): [Point, Point] | undefined {
+  bounds(): [Point, Point] | undefined | null {
     return raw(this).bounds();
   }
   getCriticalPoint(direction: Point): Point {
@@ -804,9 +808,17 @@ class MobjectClass {
   }
   /** The min (`key` < 0), the middle (0) or the max (> 0) of coordinate `dim` of `points`
    * (default: the boundary points) (Manim `get_extremum_along_dim`). */
-  getExtremumAlongDim(opts: { points?: readonly Point[]; dim?: number; key?: number } = {}): number {
-    const { points: given, dim = 0, key = 0 } = opts;
-    if (given === undefined) {
+  getExtremumAlongDim(
+    opts: {
+      points?: readonly Point[] | null | undefined;
+      dim?: number | null | undefined;
+      key?: number | null | undefined;
+    } = {},
+  ): number {
+    const { points: given, dim: dimValue = 0, key: keyValue = 0 } = opts;
+    const dim = dimValue ?? 0;
+    const key = keyValue ?? 0;
+    if (given == null) {
       const c = this.getCriticalPoint(dim === 0 ? [key, 0] : [0, key]);
       return c[dim === 0 ? 0 : 1];
     }
@@ -910,7 +922,7 @@ class MobjectClass {
   }
   /** Sets `zIndex` of the family, or of this node only (Manim `set_z_index`). A higher value is
    * drawn on top; equal values keep the order of the stage. */
-  setZIndex(zIndexValue: number, opts: { family?: boolean } = {}): this {
+  setZIndex(zIndexValue: number, opts: { family?: boolean | null | undefined } = {}): this {
     raw(this).setZIndex(zIndexValue, opts.family ?? true);
     return this;
   }
@@ -1017,9 +1029,7 @@ class MobjectClass {
    * default) or the critical point `aboutEdge` (Manim `apply_function`). */
   applyFunction(func: (p: Point) => Point, opts: AboutOptions = {}): this {
     const about =
-      opts.aboutPoint === undefined && opts.aboutEdge === undefined
-        ? ORIGIN
-        : aboutOf(this, opts.aboutPoint, opts.aboutEdge);
+      opts.aboutPoint == null && opts.aboutEdge == null ? ORIGIN : aboutOf(this, opts.aboutPoint, opts.aboutEdge);
     const factor = this.preFunctionHandleToAnchorScaleFactor;
     this.scaleHandleToAnchorDistances(factor);
     const id = register((p: Point) => add(func(sub(p, about)), about));
@@ -1078,11 +1088,11 @@ class MobjectClass {
   }
   /** The own points of each family member take those of `mobject`'s family, member by member;
    * the style stays (Manim `match_points`). */
-  matchPoints(mobject: Mobject, _opts: { copySubmobjects?: boolean } = {}): this {
+  matchPoints(mobject: Mobject, _opts: { copySubmobjects?: boolean | null | undefined } = {}): this {
     const theirs = mobject.getFamily();
     this.getFamily().forEach((m, i) => {
       const other = theirs[i];
-      if (other !== undefined) m.setPoints(other.getPoints());
+      if (other != null) m.setPoints(other.getPoints());
     });
     return this;
   }
@@ -1092,21 +1102,21 @@ class MobjectClass {
   }
   /** Scales about `aboutPoint` or the critical point `aboutEdge` (the center by default). With
    * `scaleStroke`, the stroke widths scale too. */
-  scale(scaleFactor: number, opts: AboutOptions & { scaleStroke?: boolean } = {}): this {
+  scale(scaleFactor: number, opts: AboutOptions & { scaleStroke?: boolean | null | undefined } = {}): this {
     const o = opts;
     if (o.scaleStroke === true) {
       for (const m of this.getFamily())
         m.setStroke({ width: Math.abs(scaleFactor) * m.getStrokeWidth(), family: false });
     }
-    if (o.aboutPoint !== undefined) raw(this).scaleAbout(scaleFactor, o.aboutPoint ?? ORIGIN);
-    else if (o.aboutEdge !== undefined) raw(this).scaleAboutEdge(scaleFactor, o.aboutEdge ?? ORIGIN);
+    if (o.aboutPoint != null) raw(this).scaleAbout(scaleFactor, o.aboutPoint ?? ORIGIN);
+    else if (o.aboutEdge != null) raw(this).scaleAboutEdge(scaleFactor, o.aboutEdge ?? ORIGIN);
     else raw(this).scale(scaleFactor);
     return this;
   }
   /** Stretches axis `dim` (0 x, 1 y) by `factor` about `aboutPoint` or the critical point
    * `aboutEdge` (the center by default). */
   stretch(factor: number, dim: number, opts: AboutOptions = {}): this {
-    if (opts.aboutPoint !== undefined) return this.stretchAboutPoint(factor, dim, opts.aboutPoint);
+    if (opts.aboutPoint != null) return this.stretchAboutPoint(factor, dim, opts.aboutPoint);
     raw(this).stretch(factor, dim, opts.aboutEdge ?? ORIGIN);
     return this;
   }
@@ -1119,8 +1129,9 @@ class MobjectClass {
   }
   /** Scales (or with `stretch`, stretches) so that the size along `dim` is `length` (Manim
    * `rescale_to_fit`). A mobject with no size there does not change. */
-  rescaleToFit(length: number, dim: number, opts: AboutOptions & { stretch?: boolean } = {}): this {
-    const { stretch = false, ...about } = opts;
+  rescaleToFit(length: number, dim: number, opts: AboutOptions & { stretch?: boolean | null | undefined } = {}): this {
+    const { stretch: stretchValue = false, ...about } = opts;
+    const stretch = stretchValue ?? false;
     const old = this.lengthOverDim(dim);
     if (old === 0) return this;
     return stretch ? this.stretch(length / old, dim, about) : this.scale(length / old, about);
@@ -1132,11 +1143,11 @@ class MobjectClass {
     for (const c of this.submobjects) c.scale(1 / factor);
     return this;
   }
-  stretchToFitHeight(height: number, opts: { aboutEdge?: Point } = {}): this {
+  stretchToFitHeight(height: number, opts: { aboutEdge?: Point | null | undefined } = {}): this {
     raw(this).stretchToFitHeight(height, opts.aboutEdge ?? ORIGIN);
     return this;
   }
-  stretchToFitWidth(width: number, opts: { aboutEdge?: Point } = {}): this {
+  stretchToFitWidth(width: number, opts: { aboutEdge?: Point | null | undefined } = {}): this {
     raw(this).stretchToFitWidth(width, opts.aboutEdge ?? ORIGIN);
     return this;
   }
@@ -1151,7 +1162,7 @@ class MobjectClass {
   /** Rotates counter-clockwise by `angle` about `aboutPoint` or the critical point
    * `aboutEdge` (the center by default). */
   rotate(angle: number, opts: AboutOptions = {}): this {
-    if (opts.aboutPoint === undefined && opts.aboutEdge === undefined) raw(this).rotate(angle);
+    if (opts.aboutPoint == null && opts.aboutEdge == null) raw(this).rotate(angle);
     else raw(this).rotateAbout(angle, aboutOf(this, opts.aboutPoint, opts.aboutEdge));
     return this;
   }
@@ -1172,8 +1183,13 @@ class MobjectClass {
   }
   /** Moves the critical point `alignedEdge` of the mobject onto the point, or onto the same
    * critical point of the mobject. `coorMask` `[1, 0]` moves along x only. */
-  moveTo(pointOrMobject: Point | Mobject, opts: { alignedEdge?: Point; coorMask?: Point } = {}): this {
-    const { alignedEdge = ORIGIN, coorMask = [1, 1] } = opts;
+  moveTo(
+    pointOrMobject: Point | Mobject,
+    opts: { alignedEdge?: Point | null | undefined; coorMask?: Point | null | undefined } = {},
+  ): this {
+    const { alignedEdge: alignedEdgeValue = ORIGIN, coorMask: coorMaskValue = [1, 1] } = opts;
+    const alignedEdge = alignedEdgeValue ?? ORIGIN;
+    const coorMask = coorMaskValue ?? [1, 1];
     const target = pointOrMobject instanceof Mobject ? pointOrMobject.getCriticalPoint(alignedEdge) : pointOrMobject;
     const here = this.getCriticalPoint(alignedEdge);
     return this.shift([(target[0] - here[0]) * coorMask[0], (target[1] - here[1]) * coorMask[1]]);
@@ -1186,30 +1202,32 @@ class MobjectClass {
     mobjectOrPoint: Mobject | Point,
     direction: Point = RIGHT,
     opts: {
-      buff?: number;
-      alignedEdge?: Point;
-      submobjectToAlign?: Mobject;
-      indexOfSubmobjectToAlign?: number;
-      coorMask?: Point;
+      buff?: number | null | undefined;
+      alignedEdge?: Point | null | undefined;
+      submobjectToAlign?: Mobject | null | undefined;
+      indexOfSubmobjectToAlign?: number | null | undefined;
+      coorMask?: Point | null | undefined;
     } = {},
   ): this {
     const {
-      buff = MED_SMALL_BUFF,
-      alignedEdge = ORIGIN,
+      buff: buffValue = MED_SMALL_BUFF,
+      alignedEdge: alignedEdgeValue = ORIGIN,
       submobjectToAlign,
       indexOfSubmobjectToAlign,
-      coorMask = [1, 1],
+      coorMask: coorMaskValue = [1, 1],
     } = opts;
+    const buff = buffValue ?? MED_SMALL_BUFF;
+    const alignedEdge = alignedEdgeValue ?? ORIGIN;
+    const coorMask = coorMaskValue ?? [1, 1];
     const child = (m: Mobject, i: number): Mobject =>
       m.submobjects.at(i) ?? wrong("nextTo", `the Mobject has no submobject ${String(i)}`);
     let target: Point;
     if (mobjectOrPoint instanceof Mobject) {
       const aligner =
-        indexOfSubmobjectToAlign === undefined ? mobjectOrPoint : child(mobjectOrPoint, indexOfSubmobjectToAlign);
+        indexOfSubmobjectToAlign == null ? mobjectOrPoint : child(mobjectOrPoint, indexOfSubmobjectToAlign);
       target = aligner.getCriticalPoint(add(alignedEdge, direction));
     } else target = mobjectOrPoint;
-    const own =
-      submobjectToAlign ?? (indexOfSubmobjectToAlign === undefined ? this : child(this, indexOfSubmobjectToAlign));
+    const own = submobjectToAlign ?? (indexOfSubmobjectToAlign == null ? this : child(this, indexOfSubmobjectToAlign));
     const here = own.getCriticalPoint(sub(alignedEdge, direction));
     const v = add(sub(target, here), mul(direction, buff));
     return this.shift([v[0] * coorMask[0], v[1] * coorMask[1]]);
@@ -1228,8 +1246,9 @@ class MobjectClass {
   }
   /** Moves the mobject inside the frame where an edge is past it, `buff` from the edge
    * (Manim `shift_onto_screen`). */
-  shiftOntoScreen(opts: { buff?: number } = {}): this {
-    const { buff = MED_LARGE_BUFF } = opts;
+  shiftOntoScreen(opts: { buff?: number | null | undefined } = {}): this {
+    const { buff: buffValue = MED_LARGE_BUFF } = opts;
+    const buff = buffValue ?? MED_LARGE_BUFF;
     for (const v of [UP, DOWN, LEFT, RIGHT]) {
       const dim = v[0] === 0 ? 1 : 0;
       const max = (dim === 0 ? FRAME_WIDTH / 2 : FRAME_HEIGHT / 2) - buff;
@@ -1238,11 +1257,11 @@ class MobjectClass {
     }
     return this;
   }
-  toCorner(corner: Point = DL, opts: { buff?: number } = {}): this {
+  toCorner(corner: Point = DL, opts: { buff?: number | null | undefined } = {}): this {
     raw(this).toCorner(corner, opts.buff ?? MED_LARGE_BUFF);
     return this;
   }
-  toEdge(edge: Point = LEFT, opts: { buff?: number } = {}): this {
+  toEdge(edge: Point = LEFT, opts: { buff?: number | null | undefined } = {}): this {
     raw(this).toEdge(edge, opts.buff ?? MED_LARGE_BUFF);
     return this;
   }
@@ -1253,27 +1272,44 @@ class MobjectClass {
     else raw(this).alignToPoint(mobjectOrPoint, direction);
     return this;
   }
-  replace(mobject: Mobject, opts: { dimToMatch?: number; stretch?: boolean } = {}): this {
+  replace(
+    mobject: Mobject,
+    opts: { dimToMatch?: number | null | undefined; stretch?: boolean | null | undefined } = {},
+  ): this {
     raw(this).replace(raw(mobject), opts.dimToMatch ?? 0, opts.stretch ?? false);
     return this;
   }
   /** `replace(mobject)`, then a margin of `buff` along `dimToMatch` (Manim `surround`). */
-  surround(mobject: Mobject, opts: { dimToMatch?: number; stretch?: boolean; buff?: number } = {}): this {
-    const { dimToMatch = 0, stretch = false, buff = MED_SMALL_BUFF } = opts;
+  surround(
+    mobject: Mobject,
+    opts: {
+      dimToMatch?: number | null | undefined;
+      stretch?: boolean | null | undefined;
+      buff?: number | null | undefined;
+    } = {},
+  ): this {
+    const { dimToMatch: dimToMatchValue = 0, stretch: stretchValue = false, buff: buffValue = MED_SMALL_BUFF } = opts;
+    const dimToMatch = dimToMatchValue ?? 0;
+    const stretch = stretchValue ?? false;
+    const buff = buffValue ?? MED_SMALL_BUFF;
     this.replace(mobject, { dimToMatch, stretch });
     const length = mobject.lengthOverDim(dimToMatch);
     return length === 0 ? this : this.scale((length + buff) / length);
   }
   /** Scales so that the size along `dim` is that of `mobject` (Manim `match_dim_size`). */
-  matchDimSize(mobject: Mobject, dim: number, opts: AboutOptions & { stretch?: boolean } = {}): this {
+  matchDimSize(
+    mobject: Mobject,
+    dim: number,
+    opts: AboutOptions & { stretch?: boolean | null | undefined } = {},
+  ): this {
     return this.rescaleToFit(mobject.lengthOverDim(dim), dim, opts);
   }
   /** Scales to the width of `mobject` (Manim `match_width`). */
-  matchWidth(mobject: Mobject, opts: AboutOptions & { stretch?: boolean } = {}): this {
+  matchWidth(mobject: Mobject, opts: AboutOptions & { stretch?: boolean | null | undefined } = {}): this {
     return this.matchDimSize(mobject, 0, opts);
   }
   /** Scales to the height of `mobject` (Manim `match_height`). */
-  matchHeight(mobject: Mobject, opts: AboutOptions & { stretch?: boolean } = {}): this {
+  matchHeight(mobject: Mobject, opts: AboutOptions & { stretch?: boolean | null | undefined } = {}): this {
     return this.matchDimSize(mobject, 1, opts);
   }
   /** Moves along `dim` to the coordinate of `mobject`'s critical point `direction` (Manim
@@ -1302,8 +1338,22 @@ class MobjectClass {
   }
   /** Puts each submobject next to the one before it in `direction`. `center` (true) then
    * moves the group to the origin; `alignedEdge` lines up the edges of the submobjects. */
-  arrange(direction: Point = RIGHT, opts: { buff?: number; center?: boolean; alignedEdge?: Point } = {}): this {
-    const { buff = MED_SMALL_BUFF, center = true, alignedEdge = ORIGIN } = opts;
+  arrange(
+    direction: Point = RIGHT,
+    opts: {
+      buff?: number | null | undefined;
+      center?: boolean | null | undefined;
+      alignedEdge?: Point | null | undefined;
+    } = {},
+  ): this {
+    const {
+      buff: buffValue = MED_SMALL_BUFF,
+      center: centerValue = true,
+      alignedEdge: alignedEdgeValue = ORIGIN,
+    } = opts;
+    const buff = buffValue ?? MED_SMALL_BUFF;
+    const center = centerValue ?? true;
+    const alignedEdge = alignedEdgeValue ?? ORIGIN;
     raw(this).arrange(direction, buff, center, alignedEdge);
     return this;
   }
@@ -1311,14 +1361,23 @@ class MobjectClass {
    * `arrange_in_grid`). With no `rows` and `cols`, the grid is about square; with one of them,
    * the other fits all the submobjects. */
   arrangeInGrid(opts: GridOptions = {}): this {
-    const { buff = MED_SMALL_BUFF, cellAlignment = ORIGIN, rowAlignments, colAlignments, flowOrder = "rd" } = opts;
-    const mobs: (Mobject | undefined)[] = this.submobjects;
+    const {
+      buff: buffValue = MED_SMALL_BUFF,
+      cellAlignment: cellAlignmentValue = ORIGIN,
+      rowAlignments,
+      colAlignments,
+      flowOrder: flowOrderValue = "rd",
+    } = opts;
+    const buff = buffValue ?? MED_SMALL_BUFF;
+    const cellAlignment = cellAlignmentValue ?? ORIGIN;
+    const flowOrder = flowOrderValue ?? "rd";
+    const mobs: (Mobject | undefined | null)[] = this.submobjects;
     const start = this.getCenter();
     let cols = gridSize(opts.cols, colAlignments, opts.colWidths);
     let rows = gridSize(opts.rows, rowAlignments, opts.rowHeights);
-    if (rows === undefined && cols === undefined) cols = Math.ceil(Math.sqrt(mobs.length));
-    if (rows === undefined) rows = Math.ceil(mobs.length / (cols ?? 1));
-    if (cols === undefined) cols = Math.ceil(mobs.length / rows);
+    if (rows == null && cols == null) cols = Math.ceil(Math.sqrt(mobs.length));
+    if (rows == null) rows = Math.ceil(mobs.length / (cols ?? 1));
+    if (cols == null) cols = Math.ceil(mobs.length / rows);
     const [r, c] = [rows, cols];
     if (r * c < mobs.length) {
       return wrong(
@@ -1328,14 +1387,13 @@ class MobjectClass {
     }
     const [buffX, buffY] = typeof buff === "number" ? [buff, buff] : buff;
     const alignments = (
-      a: string | undefined,
+      a: string | undefined | null,
       n: number,
       map: Record<string, Point>,
       name: string,
       keep: Point,
     ): Point[] => {
-      if (a === undefined)
-        return Array.from({ length: n }, () => [cellAlignment[0] * keep[0], cellAlignment[1] * keep[1]]);
+      if (a == null) return Array.from({ length: n }, () => [cellAlignment[0] * keep[0], cellAlignment[1] * keep[1]]);
       if (a.length !== n)
         wrong("arrangeInGrid", `${name}Alignments has ${String(a.length)} characters for ${String(n)} ${name}s`);
       return a
@@ -1365,17 +1423,17 @@ class MobjectClass {
       Math.max(0, ...grid.map((cells) => cells[j]?.width ?? 0)),
     );
     const sizes = (
-      given: readonly (number | undefined)[] | undefined,
+      given: readonly (number | undefined | null)[] | undefined | null,
       n: number,
       measured: number[],
       name: string,
     ): number[] => {
-      const list = given === undefined || given.length === 0 ? Array.from({ length: n }, () => undefined) : [...given];
+      const list = given == null || given.length === 0 ? Array.from({ length: n }, () => undefined) : [...given];
       if (list.length !== n) wrong("arrangeInGrid", `${name} has ${String(list.length)} values for ${String(n)}`);
       return list.map((v, k) => v ?? measured[k] ?? 0);
     };
     const heights = sizes(
-      opts.rowHeights === undefined ? undefined : opts.rowHeights.toReversed(),
+      opts.rowHeights == null ? undefined : opts.rowHeights.toReversed(),
       r,
       measuredHeights,
       "rowHeights",
@@ -1388,7 +1446,7 @@ class MobjectClass {
         const mob = grid[i]?.[j];
         const w = widths[j] ?? 0;
         const h = heights[i] ?? 0;
-        if (mob !== undefined) {
+        if (mob != null) {
           const align = add(rowAlign[i] ?? ORIGIN, colAlign[j] ?? ORIGIN);
           const cell: Point = [x + ((align[0] + 1) * w) / 2, y + ((align[1] + 1) * h) / 2];
           mob.moveTo(cell, { alignedEdge: align });
@@ -1400,7 +1458,10 @@ class MobjectClass {
     return this.moveTo(start);
   }
   /** Sorts the children by `pointToNumFunc` of their centers, or by `submobFunc` (Manim `sort`). */
-  sort(pointToNumFunc: (p: Point) => number = (p) => p[0], opts: { submobFunc?: (m: Mobject) => number } = {}): this {
+  sort(
+    pointToNumFunc: (p: Point) => number = (p) => p[0],
+    opts: { submobFunc?: ((m: Mobject) => number) | null | undefined } = {},
+  ): this {
     const key = opts.submobFunc ?? ((m: Mobject) => pointToNumFunc(m.getCenter()));
     const keyed = this.submobjects.map((m) => ({ m, k: key(m) }));
     keyed.sort((a, b) => a.k - b.k);
@@ -1411,7 +1472,7 @@ class MobjectClass {
     return this;
   }
   /** Puts the children in a random order, the same in each run (Manim `shuffle`). */
-  shuffle(opts: { recursive?: boolean } = {}): this {
+  shuffle(opts: { recursive?: boolean | null | undefined } = {}): this {
     if (opts.recursive === true) for (const c of this.submobjects) c.shuffle({ recursive: true });
     const list = this.submobjects;
     for (let i = list.length - 1; i > 0; i--) {
@@ -1422,7 +1483,7 @@ class MobjectClass {
     return this;
   }
   /** Reverses the order of the children (Manim `invert`). */
-  invert(opts: { recursive?: boolean } = {}): this {
+  invert(opts: { recursive?: boolean | null | undefined } = {}): this {
     if (opts.recursive === true) for (const c of this.submobjects) c.invert({ recursive: true });
     setSubmobjects(this, this.submobjects.toReversed());
     return this;
@@ -1443,43 +1504,54 @@ class MobjectClass {
   // style
   /** `setFill(color, { opacity })`; `setFill({ opacity })` keeps the colour. */
   setFill(
-    color?: Color | { opacity?: number; family?: boolean },
-    opts: { opacity?: number; family?: boolean } = {},
+    color?: Color | { opacity?: number | null | undefined; family?: boolean | null | undefined } | null | undefined,
+    opts: { opacity?: number | null | undefined; family?: boolean | null | undefined } = {},
   ): this {
     const c = typeof color === "string" ? color : undefined;
-    const o = typeof color === "object" ? color : opts;
-    raw(this).setFill(c, o.opacity, o.family ?? true);
+    const o = typeof color === "object" && color != null ? color : opts;
+    raw(this).setFill(c, o.opacity ?? undefined, o.family ?? true);
     return this;
   }
   /** `setStroke(color, { width, opacity })`; `setStroke({ width })` keeps the colour. */
   setStroke(
-    color?: Color | { width?: number; opacity?: number; family?: boolean },
-    opts: { width?: number; opacity?: number; family?: boolean } = {},
+    color?:
+      | Color
+      | { width?: number | null | undefined; opacity?: number | null | undefined; family?: boolean | null | undefined }
+      | null
+      | undefined,
+    opts: {
+      width?: number | null | undefined;
+      opacity?: number | null | undefined;
+      family?: boolean | null | undefined;
+    } = {},
   ): this {
     const c = typeof color === "string" ? color : undefined;
-    const o = typeof color === "object" ? color : opts;
-    raw(this).setStroke(c, o.width, o.opacity, o.family ?? true);
+    const o = typeof color === "object" && color != null ? color : opts;
+    raw(this).setStroke(c, o.width ?? undefined, o.opacity ?? undefined, o.family ?? true);
     return this;
   }
   /** Sets the fill and stroke colour of the family, or of this node only with `family: false`.
    * `alpha` has no effect, as in Manim. */
-  setColor(color: Color = PURE_YELLOW, opts: { alpha?: number; family?: boolean } = {}): this {
+  setColor(
+    color: Color = PURE_YELLOW,
+    opts: { alpha?: number | null | undefined; family?: boolean | null | undefined } = {},
+  ): this {
     raw(this).setColor(color, opts.family ?? true);
     return this;
   }
   /** Sets both opacities of the family, or of this node only (Manim `set_opacity`). */
-  setOpacity(opacity: number, opts: { family?: boolean } = {}): this {
+  setOpacity(opacity: number, opts: { family?: boolean | null | undefined } = {}): this {
     raw(this).setOpacity(opacity, opts.family ?? true);
     return this;
   }
   /** Multiplies both opacities by `1 - darkness`, of the family or of this node only. */
-  fade(darkness = 0.5, opts: { family?: boolean } = {}): this {
+  fade(darkness = 0.5, opts: { family?: boolean | null | undefined } = {}): this {
     raw(this).fade(darkness, opts.family ?? true);
     return this;
   }
   /** Mixes the colour of each member with points `alpha` of the way to `color` (Manim
    * `fade_to`). */
-  fadeTo(color: Color, alpha: number, opts: { family?: boolean } = {}): this {
+  fadeTo(color: Color, alpha: number, opts: { family?: boolean | null | undefined } = {}): this {
     if (this.hasPoints()) this.setColor(mixColor(this.getColor(), color, alpha), { family: false });
     if (opts.family ?? true) for (const c of this.submobjects) c.fadeTo(color, alpha);
     return this;
@@ -1519,7 +1591,16 @@ class MobjectClass {
   }
   /** As `setColorsByRadialGradient` (Manim `set_submobject_colors_by_radial_gradient`). */
   setSubmobjectColorsByRadialGradient(opts: RadialGradientOptions = {}): this {
-    const { center = this.getCenter(), radius = 1, innerColor = WHITE, outerColor = BLACK } = opts;
+    const {
+      center: centerValue = this.getCenter(),
+      radius: radiusValue = 1,
+      innerColor: innerColorValue = WHITE,
+      outerColor: outerColorValue = BLACK,
+    } = opts;
+    const center = centerValue ?? this.getCenter();
+    const radius = radiusValue ?? 1;
+    const innerColor = innerColorValue ?? WHITE;
+    const outerColor = outerColorValue ?? BLACK;
     for (const m of this.familyMembersWithPoints()) {
       const t = Math.min(norm(sub(m.getCenter(), center)) / radius, 1);
       m.setColor(mixColor(innerColor, outerColor, t), { family: false });
@@ -1528,7 +1609,10 @@ class MobjectClass {
   }
   /** Adds a `BackgroundRectangle` as the first child (Manim `add_background_rectangle`). */
   addBackgroundRectangle(opts: BackgroundRectangleOptions = {}): this {
-    const { color = BLACK, opacity = 0.75, buff = 0 } = opts;
+    const { color: colorValue = BLACK, opacity: opacityValue = 0.75, buff: buffValue = 0 } = opts;
+    const color = colorValue ?? BLACK;
+    const opacity = opacityValue ?? 0.75;
+    const buff = buffValue ?? 0;
     // m.BackgroundRectangle(this, { color, fillOpacity: opacity, buff }); geometry.ts imports this file.
     const rect = styled(wrap(engine.backgroundRectangle(raw(this), color, opacity, buff)), {
       strokeWidth: 0,
@@ -1588,20 +1672,20 @@ class MobjectClass {
   }
   /** Makes this family and `mobject`'s family the same shape, with the same number of points
    * in each member, for `interpolate` (Manim `align_data`). */
-  alignData(mobject: Mobject, opts: { skipPointAlignment?: boolean } = {}): this {
+  alignData(mobject: Mobject, opts: { skipPointAlignment?: boolean | null | undefined } = {}): this {
     this.nullPointAlign(mobject);
     this.alignSubmobjects(mobject);
     if (opts.skipPointAlignment !== true) this.alignPoints(mobject);
     const theirs = mobject.submobjects;
     this.submobjects.forEach((m, i) => {
       const other = theirs[i];
-      if (other !== undefined) m.alignData(other, opts);
+      if (other != null) m.alignData(other, opts);
     });
     return this;
   }
   /** An invisible mobject with one point at `center` (the center by default) (Manim
    * `get_point_mobject`). */
-  getPointMobject(center?: Point): Mobject {
+  getPointMobject(center?: Point | null | undefined): Mobject {
     return pointMobject(center ?? this.getCenter());
   }
   /** Gives both own paths the same number of curves, subpath by subpath (Manim
@@ -1709,9 +1793,23 @@ class MobjectClass {
    * here (Manim `become`). */
   become(
     mobject: Mobject,
-    opts: { matchHeight?: boolean; matchWidth?: boolean; matchCenter?: boolean; stretch?: boolean } = {},
+    opts: {
+      matchHeight?: boolean | null | undefined;
+      matchWidth?: boolean | null | undefined;
+      matchCenter?: boolean | null | undefined;
+      stretch?: boolean | null | undefined;
+    } = {},
   ): this {
-    const { matchHeight = false, matchWidth = false, matchCenter = false, stretch = false } = opts;
+    const {
+      matchHeight: matchHeightValue = false,
+      matchWidth: matchWidthValue = false,
+      matchCenter: matchCenterValue = false,
+      stretch: stretchValue = false,
+    } = opts;
+    const matchHeight = matchHeightValue ?? false;
+    const matchWidth = matchWidthValue ?? false;
+    const matchCenter = matchCenterValue ?? false;
+    const stretch = stretchValue ?? false;
     let source = mobject;
     if (stretch || matchHeight || matchWidth || matchCenter) {
       source = mobject.copy();
@@ -1734,7 +1832,7 @@ class MobjectClass {
   /** The target of `generateTarget` (Manim `target`). Reading it without a target is an error. */
   get target(): Mobject {
     const t = raw(this).target();
-    if (t === undefined) {
+    if (t == null) {
       return wrong("target", "the Mobject has no target", "call mob.generateTarget() first");
     }
     return wrap(t);
@@ -1866,13 +1964,13 @@ class MobjectClass {
     if (this.hasNewPathStarted()) return this.addLineTo(anchor);
     const own = this.getPoints();
     const [lastH2, lastA2] = [own.at(-2), own.at(-1)];
-    if (lastH2 === undefined || lastA2 === undefined) {
+    if (lastH2 == null || lastA2 == null) {
       return wrong("addSmoothCurveTo", "the Mobject has no points", "call startNewPath(point) first");
     }
     const tangent = sub(lastA2, lastH2);
     const handle1 = add(lastA2, tangent);
     let handle2 = points.length === 2 ? points[0] : undefined;
-    if (handle2 === undefined) {
+    if (handle2 == null) {
       // A half turn of the tangent about the line to the anchor: its mirror image.
       const to = sub(anchor, lastA2);
       const n = norm(to);
@@ -1898,9 +1996,9 @@ class MobjectClass {
     const own = this.getPoints();
     const first = own[0];
     const last = own.at(-1);
-    if (first !== undefined && last !== undefined && this.considerPointsEquals(first, last)) return this;
+    if (first != null && last != null && this.considerPointsEquals(first, last)) return this;
     const start = this.getSubpaths().at(-1)?.[0];
-    return start === undefined ? this : this.addLineTo(start);
+    return start == null ? this : this.addLineTo(start);
   }
   /** Adds straight lines from the last point through `points` (Manim
    * `add_points_as_corners`). */
@@ -2023,7 +2121,7 @@ class MobjectClass {
       const start = points[4 * i] ?? ORIGIN;
       const previous = out.at(-1);
       const end = points[4 * i - 1];
-      if (previous !== undefined && end !== undefined && this.considerPointsEquals(end, start)) {
+      if (previous != null && end != null && this.considerPointsEquals(end, start)) {
         previous[1] = 4 * i + 4;
       } else out.push([4 * i, 4 * i + 4]);
     }
@@ -2067,9 +2165,11 @@ class MobjectClass {
     return Array.from({ length: this.getNumCurves() }, (_v, i) => this.getNthCurveFunction(i));
   }
   /** `[function, length]` of each own curve (Manim `get_curve_functions_with_lengths`). */
-  getCurveFunctionsWithLengths(opts: { samplePoints?: number } = {}): [(t: number) => Point, number][] {
+  getCurveFunctionsWithLengths(
+    opts: { samplePoints?: number | null | undefined } = {},
+  ): [(t: number) => Point, number][] {
     return Array.from({ length: this.getNumCurves() }, (_v, i) =>
-      this.getNthCurveFunctionWithLength(i, opts.samplePoints),
+      this.getNthCurveFunctionWithLength(i, opts.samplePoints ?? undefined),
     );
   }
   /** `[startAnchors, firstHandles, secondHandles, endAnchors]` (Manim
@@ -2093,9 +2193,9 @@ class MobjectClass {
     return a1.flatMap((a, i) => [a, a2[i] ?? a]);
   }
   /** The length of the own path (Manim `get_arc_length`). */
-  getArcLength(samplePointsPerCurve?: number): number {
+  getArcLength(samplePointsPerCurve?: number | null | undefined): number {
     return Array.from({ length: this.getNumCurves() }, (_v, i) =>
-      this.getNthCurveLength(i, samplePointsPerCurve),
+      this.getNthCurveLength(i, samplePointsPerCurve ?? undefined),
     ).reduce((a, b) => a + b, 0);
   }
   /** Adds `n` curves to the own path: the curves are cut into pieces (Manim
@@ -2103,8 +2203,8 @@ class MobjectClass {
   insertNCurves(n: number): this {
     const own = this.getPoints();
     const started = own.length % 4 === 1 ? own.at(-1) : undefined;
-    this.setPoints(this.insertNCurvesToPointList(n, started === undefined ? own : own.slice(0, -1)));
-    return started === undefined ? this : this.appendPoints([started]);
+    this.setPoints(this.insertNCurvesToPointList(n, started == null ? own : own.slice(0, -1)));
+    return started == null ? this : this.appendPoints([started]);
   }
   /** `points` with `n` more curves (Manim `insert_n_curves_to_point_list`). */
   insertNCurvesToPointList(n: number, points: readonly Point[]): Point[] {
@@ -2138,15 +2238,16 @@ class MobjectClass {
 
   // VMobject: the style
   /** Sets the fill and the stroke, of the family or of this node only (Manim `set_style`). */
-  setStyle(opts: StyleSettings & { family?: boolean } = {}): this {
-    const { fillColor, fillOpacity, strokeColor, strokeWidth, strokeOpacity, family = true } = opts;
-    raw(this).setFill(fillColor, fillOpacity, family);
-    raw(this).setStroke(strokeColor, strokeWidth, strokeOpacity, family);
+  setStyle(opts: StyleSettings & { family?: boolean | null | undefined } = {}): this {
+    const { fillColor, fillOpacity, strokeColor, strokeWidth, strokeOpacity, family: familyValue = true } = opts;
+    const family = familyValue ?? true;
+    raw(this).setFill(fillColor ?? undefined, fillOpacity ?? undefined, family);
+    raw(this).setStroke(strokeColor ?? undefined, strokeWidth ?? undefined, strokeOpacity ?? undefined, family);
     return this;
   }
   /** The fill and the stroke (Manim `get_style`). `simple` has no effect: a mobject has one
    * colour and one opacity each. */
-  getStyle(_opts: { simple?: boolean } = {}): StyleSettings {
+  getStyle(_opts: { simple?: boolean | null | undefined } = {}): StyleSettings {
     return {
       fillColor: this.getFillColor(),
       fillOpacity: this.getFillOpacity(),
@@ -2157,7 +2258,7 @@ class MobjectClass {
   }
   /** Takes the style of `vmobject`, and with `family`, the children take the styles of its
    * children, paired evenly (Manim `match_style`). */
-  matchStyle(vmobject: Mobject, opts: { family?: boolean } = {}): this {
+  matchStyle(vmobject: Mobject, opts: { family?: boolean | null | undefined } = {}): this {
     this.setStyle({ ...vmobject.getStyle({ simple: true }), family: false });
     raw(this).setCapStyle(raw(vmobject).capStyle(), false);
     raw(this).setJointType(raw(vmobject).jointType(), false);
@@ -2169,7 +2270,7 @@ class MobjectClass {
     for (let i = 0; i < length; i++) {
       const a = own[Math.floor((i * own.length) / length)];
       const b = theirs[Math.floor((i * theirs.length) / length)];
-      if (a !== undefined && b !== undefined) a.matchStyle(b);
+      if (a != null && b != null) a.matchStyle(b);
     }
     return this;
   }
@@ -2203,9 +2304,13 @@ class MobjectClass {
   }
   /** Sets the fill (`"fill_rgbas"`) or the stroke (`"stroke_rgbas"`) of the family (Manim
    * `update_rgbas_array`). */
-  updateRgbasArray(arrayName: "fill_rgbas" | "stroke_rgbas", color?: Color, opacity?: number): this {
-    if (arrayName === "fill_rgbas") raw(this).setFill(color, opacity, true);
-    else raw(this).setStroke(color, undefined, opacity, true);
+  updateRgbasArray(
+    arrayName: "fill_rgbas" | "stroke_rgbas",
+    color?: Color | null | undefined,
+    opacity?: number | null | undefined,
+  ): this {
+    if (arrayName === "fill_rgbas") raw(this).setFill(color ?? undefined, opacity ?? undefined, true);
+    else raw(this).setStroke(color ?? undefined, undefined, opacity ?? undefined, true);
     return this;
   }
   /** `[fill colour]` (Manim `get_fill_colors`: one colour each here). */
@@ -2227,7 +2332,13 @@ class MobjectClass {
   /** Adds a filled triangle tip in the stroke colour (Manim `add_tip`). The path is
    * shortened to end at the base of the tip. A tip at the end makes the Mobject an arrow
    * for the arrow checks. */
-  addTip(opts: { tipLength?: number; tipWidth?: number; atStart?: boolean } = {}): this {
+  addTip(
+    opts: {
+      tipLength?: number | null | undefined;
+      tipWidth?: number | null | undefined;
+      atStart?: boolean | null | undefined;
+    } = {},
+  ): this {
     const tipLength = opts.tipLength ?? 0.35;
     raw(this).addTip(tipLength, opts.tipWidth ?? tipLength, opts.atStart ?? false);
     return this;
@@ -2252,7 +2363,11 @@ class MobjectClass {
    * part, together with the animations. An updater with no `dt` runs on the clock of the move. */
   addUpdater(
     updateFunction: (m: this, dt: number) => void,
-    opts: { index?: number; callUpdater?: boolean; clock?: "move" } = {},
+    opts: {
+      index?: number | null | undefined;
+      callUpdater?: boolean | null | undefined;
+      clock?: "move" | null | undefined;
+    } = {},
   ): this {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the updater is called with this node
     const f = updateFunction as (m: Mobject, dt: number) => void;
@@ -2264,7 +2379,7 @@ class MobjectClass {
       }),
       real: f.length >= 2 && opts.clock !== "move",
     };
-    if (opts.index === undefined || opts.index >= list.length) {
+    if (opts.index == null || opts.index >= list.length) {
       raw(this).addUpdater(entry.id, false, entry.real);
       list.push(entry);
     } else {
@@ -2297,7 +2412,7 @@ class MobjectClass {
     return this;
   }
   /** Removes the updaters of the family, or of this node only (Manim `clear_updaters`). */
-  clearUpdaters(opts: { recursive?: boolean } = {}): this {
+  clearUpdaters(opts: { recursive?: boolean | null | undefined } = {}): this {
     const recursive = opts.recursive ?? true;
     raw(this).clearUpdaters(recursive);
     for (const m of recursive ? this.getFamily() : [this]) updatersOf.delete(m);
@@ -2327,17 +2442,17 @@ class MobjectClass {
     return this;
   }
   /** Runs the updaters of the family, or of this node only (Manim `update`). */
-  update(dt = 0, opts: { recursive?: boolean } = {}): this {
+  update(dt = 0, opts: { recursive?: boolean | null | undefined } = {}): this {
     raw(this).update(dt, opts.recursive ?? true);
     return this;
   }
   /** Pauses the updaters of the family, or of this node only (Manim `suspend_updating`). */
-  suspendUpdating(opts: { recursive?: boolean } = {}): this {
+  suspendUpdating(opts: { recursive?: boolean | null | undefined } = {}): this {
     raw(this).suspendUpdating(opts.recursive ?? true);
     return this;
   }
   /** Resumes the updaters and runs them once (Manim `resume_updating`). */
-  resumeUpdating(opts: { recursive?: boolean } = {}): this {
+  resumeUpdating(opts: { recursive?: boolean | null | undefined } = {}): this {
     raw(this).resumeUpdating(opts.recursive ?? true);
     return this;
   }
@@ -2378,22 +2493,22 @@ class MobjectClass {
 /** The options every animation takes (Manim's `Animation` keyword arguments). */
 export interface AnimationOptions {
   /** The rate function: `smooth` unless the animation has another default. */
-  rateFunc?: RateFunc;
+  rateFunc?: RateFunc | null | undefined;
   /** Staggers the family members: each starts when the one before it is this fraction done. */
-  lagRatio?: number;
+  lagRatio?: number | null | undefined;
   /** Seconds (Manim `run_time`): 1 by default, the length of its animations for a group. The
    * `runTime` of `s.play` replaces it. */
-  runTime?: number;
+  runTime?: number | null | undefined;
   /** Runs the rate function backwards: `rateFunc(1 - t)`. */
-  reverseRateFunction?: boolean;
+  reverseRateFunction?: boolean | null | undefined;
   /** The name of the animation (Manim shows it while it renders). */
-  name?: string;
+  name?: string | null | undefined;
   /** Removes the mobject from the stage at the end. */
-  remover?: boolean;
+  remover?: boolean | null | undefined;
   /** Pauses the updaters of the mobject while the animation plays. */
-  suspendMobjectUpdating?: boolean;
+  suspendMobjectUpdating?: boolean | null | undefined;
   /** Marks an animation that brings its mobject onto the stage (Manim `introducer`). */
-  introducer?: boolean;
+  introducer?: boolean | null | undefined;
 }
 
 /** What an engine animation is made with, before its Animation exists. */
@@ -2416,7 +2531,7 @@ export function isDriven(a: Animation): boolean {
 }
 
 /** The engine animation of the next Animation that is made (see `engineAnimation`). */
-let made: EngineMade | undefined;
+let made: EngineMade | undefined | null;
 
 /** The families with points of `mobjects`, member by member (Manim
  * `get_all_families_zipped`): the zip stops at the shortest family. */
@@ -2424,7 +2539,7 @@ function familiesZipped(list: readonly Mobject[]): Mobject[][] {
   const families = list.map((m) => m.getFamily().filter((f) => f.hasPoints()));
   const out: Mobject[][] = [];
   for (let i = 0; families.length > 0 && families.every((f) => i < f.length); i++) {
-    out.push(families.map((f) => f[i]).filter((x): x is Mobject => x !== undefined));
+    out.push(families.map((f) => f[i]).filter((x): x is Mobject => x != null));
   }
   return out;
 }
@@ -2443,10 +2558,10 @@ function familiesZipped(list: readonly Mobject[]): Mobject[][] {
 export class Animation {
   readonly [ANIMATION]: RawAnimation;
   /** The animated mobject (Manim `mobject`), or undefined (`Wait`, a group). */
-  mobject: Mobject | undefined;
+  mobject: Mobject | undefined | null;
   /** The copy that `begin` keeps (Manim `starting_mobject`). */
-  startingMobject: Mobject | undefined;
-  name: string | undefined;
+  startingMobject: Mobject | undefined | null;
+  name: string | undefined | null;
   lagRatio: number;
   reverseRateFunction: boolean;
   #suspend: boolean;
@@ -2457,7 +2572,8 @@ export class Animation {
   /** True for an animation that runs in JavaScript (`begin`, `interpolate`, `finish` here). */
   readonly #driven: boolean;
 
-  constructor(mobject?: Mobject, opts: AnimationOptions = {}) {
+  constructor(mobject?: Mobject | null | undefined, opts: AnimationOptions | null | undefined = {}) {
+    opts ??= {};
     const engineMade = made;
     made = undefined;
     this.mobject = mobject;
@@ -2469,11 +2585,11 @@ export class Animation {
     this.#introducer = opts.introducer ?? engineMade?.introducer ?? false;
     this.lagRatio = opts.lagRatio ?? engineMade?.lagRatio ?? 0;
     this.rateFunc = opts.rateFunc ?? engineMade?.rate ?? smooth;
-    if (engineMade === undefined) {
+    if (engineMade == null) {
       this.#driven = true;
       drivenAnimations.add(this);
       this[ANIMATION] = engine.driven(
-        mobject === undefined ? undefined : raw(mobject),
+        mobject == null ? undefined : raw(mobject),
         register(() => {
           this.begin();
         }),
@@ -2491,11 +2607,11 @@ export class Animation {
     this.#driven = false;
     this[ANIMATION] = engineMade.handle;
     const h = this[ANIMATION];
-    if (opts.rateFunc !== undefined || this.reverseRateFunction) h.setRateFunc(rawRate(this.#engineRate()));
-    if (opts.lagRatio !== undefined) h.setLagRatio(opts.lagRatio);
+    if (opts.rateFunc != null || this.reverseRateFunction) h.setRateFunc(rawRate(this.#engineRate()));
+    if (opts.lagRatio != null) h.setLagRatio(opts.lagRatio);
     if (opts.remover === true) h.setRemover();
-    if (opts.runTime !== undefined) h.setRunTime(opts.runTime);
-    if (opts.suspendMobjectUpdating !== undefined) h.setSuspendUpdating(opts.suspendMobjectUpdating);
+    if (opts.runTime != null) h.setRunTime(opts.runTime);
+    if (opts.suspendMobjectUpdating != null) h.setSuspendUpdating(opts.suspendMobjectUpdating);
   }
 
   /** The rate function that the engine runs: `rateFunc`, backwards with `reverseRateFunction`. */
@@ -2543,15 +2659,15 @@ export class Animation {
   /** Removes the mobject from `scene` when the animation is a remover (Manim
    * `clean_up_from_scene`). The engine does this at the end of a play. */
   cleanUpFromScene(scene: Scene): void {
-    if (this.isRemover() && this.mobject !== undefined) scene.remove(this.mobject);
+    if (this.isRemover() && this.mobject != null) scene.remove(this.mobject);
   }
   /** A copy of the mobject, which `begin` keeps (Manim `create_starting_mobject`). */
-  createStartingMobject(): Mobject | undefined {
+  createStartingMobject(): Mobject | undefined | null {
     return this.mobject?.copy();
   }
   /** The mobjects of the animation (Manim `get_all_mobjects`). */
   getAllMobjects(): Mobject[] {
-    return [this.mobject, this.startingMobject].filter((x): x is Mobject => x !== undefined);
+    return [this.mobject, this.startingMobject].filter((x): x is Mobject => x != null);
   }
   /** The family members with points of each of `getAllMobjects()`, zipped (Manim
    * `get_all_families_zipped`). */
@@ -2581,7 +2697,7 @@ export class Animation {
     const families = this.getAllFamiliesZipped();
     families.forEach((members, i) => {
       const [submobject, starting, ...rest] = members;
-      if (submobject === undefined || starting === undefined) return;
+      if (submobject == null || starting == null) return;
       const subAlpha = this.getSubAlpha(alpha, i, families.length);
       // Manim passes the extra members (an outline, a target copy) before alpha.
       const step: unknown = Reflect.get(this, "interpolateSubmobject");
@@ -2640,10 +2756,10 @@ export class Animation {
 
 /** The options of `m.Mobject(opts)` (Manim's keyword arguments). */
 export interface MobjectOptions {
-  color?: Color;
-  name?: string;
-  target?: Mobject;
-  zIndex?: number;
+  color?: Color | null | undefined;
+  name?: string | null | undefined;
+  target?: Mobject | null | undefined;
+  zIndex?: number | null | undefined;
 }
 
 /** One node of the picture tree (Manim `Mobject`). */
@@ -2653,34 +2769,39 @@ export type Mobject = MobjectClass;
  * is true for every node. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy adds the call of Manim's `Mobject()` to the class
 export const Mobject = new Proxy(MobjectClass, {
-  apply(target, _this, args: [MobjectOptions?]) {
+  apply(target, _this, args: [(MobjectOptions | null | undefined)?]) {
     const o = args[0] ?? {};
     const mob = new target(engine.vGroup([]));
-    if (o.color !== undefined) mob.setColor(o.color);
-    if (o.name !== undefined) mob.name = o.name;
-    if (o.target !== undefined) mob.target = o.target;
-    if (o.zIndex !== undefined) mob.setZIndex(o.zIndex);
+    if (o.color != null) mob.setColor(o.color);
+    if (o.name != null) mob.name = o.name;
+    if (o.target != null) mob.target = o.target;
+    if (o.zIndex != null) mob.setZIndex(o.zIndex);
     return mob;
   },
-}) as typeof MobjectClass & ((opts?: MobjectOptions) => Mobject);
+}) as typeof MobjectClass & ((opts?: MobjectOptions | null | undefined) => Mobject);
 // Manim's class name, for `printFamily` and the messages.
 Object.defineProperty(MobjectClass, "name", { value: "Mobject" });
 
 /** The options of an engine animation that are not Manim's keyword arguments of its call. */
 export interface EngineDefaults {
-  rate?: RateFunc;
-  lagRatio?: number;
-  introducer?: boolean;
-  remover?: boolean;
+  rate?: RateFunc | null | undefined;
+  lagRatio?: number | null | undefined;
+  introducer?: boolean | null | undefined;
+  remover?: boolean | null | undefined;
 }
 
 /** An engine animation as an Animation (or a subclass `Cls`): `opts` are the caller's options,
  * `defaults` the defaults of the engine animation. */
 export function engineAnimation<T extends Animation>(
-  Cls: new (mobject?: Mobject, opts?: AnimationOptions) => T,
+  Cls: new (mobject?: Mobject | null | undefined, opts?: AnimationOptions | null | undefined) => T,
   handle: RawAnimation,
-  mobject: Mobject | undefined,
-  opts: AnimationOptions & { pathArc?: number; shift?: Point; scale?: number; pathFunc?: PathFunc } = {},
+  mobject: Mobject | undefined | null,
+  opts: AnimationOptions & {
+    pathArc?: number | null | undefined;
+    shift?: Point | null | undefined;
+    scale?: number | null | undefined;
+    pathFunc?: PathFunc | null | undefined;
+  } = {},
   defaults: EngineDefaults = {},
 ): T {
   made = {
@@ -2691,10 +2812,10 @@ export function engineAnimation<T extends Animation>(
     remover: defaults.remover ?? false,
   };
   const a = new Cls(mobject, opts);
-  if (opts.shift !== undefined) handle.setShift(opts.shift);
-  if (opts.scale !== undefined) handle.setScale(opts.scale);
-  if (opts.pathArc !== undefined) handle.setPathArc(opts.pathArc);
-  if (opts.pathFunc !== undefined) {
+  if (opts.shift != null) handle.setShift(opts.shift);
+  if (opts.scale != null) handle.setScale(opts.scale);
+  if (opts.pathArc != null) handle.setPathArc(opts.pathArc);
+  if (opts.pathFunc != null) {
     const f = opts.pathFunc;
     handle.setPathFunc(register((starts: Point[], ends: Point[], t: number) => f(starts, ends, t)));
   }
@@ -2723,19 +2844,19 @@ export type UpdaterBuilder = {
  * Animation to a copy of `mob` that the chained Mobject methods change. */
 export type AnimationBuilder = Animation &
   BuilderMethods &
-  ((opts: AnimationOptions & { pathArc?: number }) => AnimationBuilder);
+  ((opts: AnimationOptions & { pathArc?: number | null | undefined }) => AnimationBuilder);
 
 /** Sets the options of a made animation, as the options of its call would. */
-function configure(a: Animation, o: AnimationOptions & { pathArc?: number }): void {
+function configure(a: Animation, o: AnimationOptions & { pathArc?: number | null | undefined }): void {
   const h = a[ANIMATION];
-  if (o.reverseRateFunction !== undefined) a.reverseRateFunction = o.reverseRateFunction;
-  if (o.rateFunc !== undefined || o.reverseRateFunction === true) a.setRateFunc(o.rateFunc ?? a.rateFunc);
-  if (o.lagRatio !== undefined) a.setLagRatio(o.lagRatio);
+  if (o.reverseRateFunction != null) a.reverseRateFunction = o.reverseRateFunction;
+  if (o.rateFunc != null || o.reverseRateFunction === true) a.setRateFunc(o.rateFunc ?? a.rateFunc);
+  if (o.lagRatio != null) a.setLagRatio(o.lagRatio);
   if (o.remover === true) h.setRemover();
-  if (o.runTime !== undefined) h.setRunTime(o.runTime);
-  if (o.pathArc !== undefined) h.setPathArc(o.pathArc);
-  if (o.suspendMobjectUpdating !== undefined) h.setSuspendUpdating(o.suspendMobjectUpdating);
-  if (o.name !== undefined) a.name = o.name;
+  if (o.runTime != null) h.setRunTime(o.runTime);
+  if (o.pathArc != null) h.setPathArc(o.pathArc);
+  if (o.suspendMobjectUpdating != null) h.setSuspendUpdating(o.suspendMobjectUpdating);
+  if (o.name != null) a.name = o.name;
 }
 
 function builder(m: Mobject): AnimationBuilder {
@@ -2789,12 +2910,12 @@ function animationOf(label: string, v: Animation, at: string): RawAnimation {
 
 function isOptions(v: unknown): v is Record<string, unknown> {
   return (
-    typeof v === "object" && v !== null && !Array.isArray(v) && !(v instanceof Mobject) && !(v instanceof Animation)
+    typeof v === "object" && v != null && !Array.isArray(v) && !(v instanceof Mobject) && !(v instanceof Animation)
   );
 }
 
 /** Rest arguments `T` with an optional options object `O` last. */
-export function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined] {
+export function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined | null] {
   const last = args.at(-1);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an options object is the last argument only
   return isOptions(last) ? [args.slice(0, -1) as T[], last as O] : [[...args] as T[], undefined];
@@ -2885,19 +3006,24 @@ export function ValueTracker(value = 0): ValueTracker {
 /** The style options of every shape (Manim's VMobject keyword arguments). `color` sets the
  * fill and stroke colours; `fillColor` and `strokeColor` then replace one of them. */
 export interface StyleOptions {
-  color?: Color;
-  fillColor?: Color;
-  fillOpacity?: number;
-  strokeColor?: Color;
-  strokeWidth?: number;
-  strokeOpacity?: number;
+  color?: Color | null | undefined;
+  fillColor?: Color | null | undefined;
+  fillOpacity?: number | null | undefined;
+  strokeColor?: Color | null | undefined;
+  strokeWidth?: number | null | undefined;
+  strokeOpacity?: number | null | undefined;
 }
 
 /** `m` with the style options applied, in Manim's order. */
 export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
-  if (style.color !== undefined) raw(m).setColor(style.color, true);
-  raw(m).setFill(style.fillColor, style.fillOpacity, true);
-  raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity, true);
+  if (style.color != null) raw(m).setColor(style.color, true);
+  raw(m).setFill(style.fillColor ?? undefined, style.fillOpacity ?? undefined, true);
+  raw(m).setStroke(
+    style.strokeColor ?? undefined,
+    style.strokeWidth ?? undefined,
+    style.strokeOpacity ?? undefined,
+    true,
+  );
   return m;
 }
 
@@ -2958,64 +3084,64 @@ export interface FaceOptions {
    * (the theme's `monoFont`). The default is the theme's font of the text's `role`. The case of the name is not significant.
    * A family that does not exist, or a weight or an italic that it has no file for, is an error
    * at the call. */
-  font?: string | undefined;
+  font?: string | undefined | null;
   /** The role of the text: the font and the weight that it gets when it gives none. `"body"`
    * is the theme's `bodyFont` and `bodyWeight`, `"heading"` its `headingFont` and
    * `headingWeight` (the cards and the docked heading use it), and `"mono"` its `monoFont` and
    * `monoWeight` (as `m.Code`). In `m.theme` they are the house font, and JetBrains Mono for
    * `"mono"`. */
-  role?: TextRole;
+  role?: TextRole | null | undefined;
   /** The weight; the default is the weight of the role. */
-  weight?: Weight | undefined;
-  slant?: Slant;
+  weight?: Weight | undefined | null;
+  slant?: Slant | null | undefined;
 }
 
 /** The request to the font resolver of a text of `label` with these options. */
 export function faceStyle(label: string, o: FaceOptions, role: TextRole): FaceStyle {
   return {
-    ...(o.font === undefined ? {} : { font: o.font }),
+    ...(o.font == null ? {} : { font: o.font }),
     role: o.role ?? role,
-    ...(o.weight === undefined ? {} : { weight: weightNumber(label, o.weight) }),
+    ...(o.weight == null ? {} : { weight: weightNumber(label, o.weight) }),
     slant: slantOf(o.slant ?? NORMAL),
   };
 }
 
 /** The options of Text and MarkupText (Manim's keyword arguments). */
 export interface TextOptions extends FaceOptions {
-  fontSize?: number;
-  color?: Color;
-  fillOpacity?: number;
-  strokeWidth?: number;
+  fontSize?: number | null | undefined;
+  color?: Color | null | undefined;
+  fillOpacity?: number | null | undefined;
+  strokeWidth?: number | null | undefined;
   /** Manim's `line_spacing`: -1 (the default) is the font's spacing; another value puts the
    * baselines `(1 + lineSpacing) / 1.3` times as far apart. */
-  lineSpacing?: number;
+  lineSpacing?: number | null | undefined;
   /** A colour for each occurrence of a substring, or for a slice `"[start:end]"` of the
    * text (spaces count). A later key wins where two overlap. */
-  t2c?: Readonly<Record<string, Color>>;
+  t2c?: Readonly<Record<string, Color>> | null | undefined;
   /** A slant for each key, as `t2c`. */
-  t2s?: Readonly<Record<string, Slant>>;
+  t2s?: Readonly<Record<string, Slant>> | null | undefined;
   /** A weight for each key, as `t2c`. */
-  t2w?: Readonly<Record<string, Weight>>;
+  t2w?: Readonly<Record<string, Weight>> | null | undefined;
   /** A colour gradient for each key, as `t2c`. */
-  t2g?: Readonly<Record<string, readonly Color[]>>;
+  t2g?: Readonly<Record<string, readonly Color[]>> | null | undefined;
   /** Colours spread over the characters, first to last. */
-  gradient?: readonly Color[];
+  gradient?: readonly Color[] | null | undefined;
   /** The number of spaces for each tab. */
-  tabWidth?: number;
+  tabWidth?: number | null | undefined;
   /** Scales the text to this height. */
-  height?: number;
+  height?: number | null | undefined;
   /** Scales the text to this width. */
-  width?: number;
+  width?: number | null | undefined;
 }
 
 /** Manim's `_find_indexes`: the [start, end) character ranges of `key` in `text`. */
 function textRanges(key: string, text: string): [number, number][] {
   const chars = Array.from(text);
   const slice = /^\[(-?\d*):(-?\d*)\]$/.exec(key);
-  if (slice !== null) {
+  if (slice != null) {
     const n = chars.length;
-    const at = (x: string | undefined, d: number): number => {
-      const v = x === undefined || x === "" ? d : Number(x);
+    const at = (x: string | undefined | null, d: number): number => {
+      const v = x == null || x === "" ? d : Number(x);
       return Math.min(Math.max(v < 0 ? n + v : v, 0), n);
     };
     const [a, b] = [at(slice[1], 0), at(slice[2], n)];
@@ -3060,7 +3186,7 @@ function glyphIndexes(text: string): number[] {
 function textGradients(
   mob: Mobject,
   text: string,
-  gradient: readonly Color[] | undefined,
+  gradient: readonly Color[] | undefined | null,
   t2g: Readonly<Record<string, readonly Color[]>>,
 ): void {
   const glyphs = mob.submobjects;
@@ -3069,7 +3195,7 @@ function textGradients(
     const ids = index.slice(from, to).filter((i) => i >= 0);
     gradientColors(colors, ids.length).forEach((c, k) => glyphs[ids[k] ?? -1]?.setColor(c));
   };
-  if (gradient !== undefined) paint(0, index.length, gradient);
+  if (gradient != null) paint(0, index.length, gradient);
   for (const [key, colors] of Object.entries(t2g)) {
     for (const [a, b] of textRanges(key, text)) paint(a, b, colors);
   }
@@ -3079,20 +3205,30 @@ function textGradients(
  * glyphs, one for each character that is not whitespace. */
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const {
-    fontSize = 48,
-    color = ink(),
-    fillOpacity = 1,
-    strokeWidth = 0,
-    lineSpacing = -1,
-    t2c = {},
-    t2s = {},
-    t2w = {},
-    t2g = {},
+    fontSize: fontSizeValue = 48,
+    color: colorValue = ink(),
+    fillOpacity: fillOpacityValue = 1,
+    strokeWidth: strokeWidthValue = 0,
+    lineSpacing: lineSpacingValue = -1,
+    t2c: t2cValue = {},
+    t2s: t2sValue = {},
+    t2w: t2wValue = {},
+    t2g: t2gValue = {},
     gradient,
-    tabWidth = 4,
+    tabWidth: tabWidthValue = 4,
     height,
     width,
   } = opts;
+  const fontSize = fontSizeValue ?? 48;
+  const color = colorValue ?? ink();
+  const fillOpacity = fillOpacityValue ?? 1;
+  const strokeWidth = strokeWidthValue ?? 0;
+  const lineSpacing = lineSpacingValue ?? -1;
+  const t2c = t2cValue ?? {};
+  const t2s = t2sValue ?? {};
+  const t2w = t2wValue ?? {};
+  const t2g = t2gValue ?? {};
+  const tabWidth = tabWidthValue ?? 4;
   const content = text.replaceAll("\t", " ".repeat(tabWidth));
   const mob = wrap(
     engine.text(content, {
@@ -3108,17 +3244,17 @@ export function Text(text: string, opts: TextOptions = {}): Mobject {
   textGradients(mob, content, gradient, t2g);
   if (fillOpacity !== 1) mob.setFill({ opacity: fillOpacity });
   if (strokeWidth !== 0) mob.setStroke({ width: strokeWidth });
-  if (height !== undefined) mob.scaleToFitHeight(height);
-  if (width !== undefined) mob.scaleToFitWidth(width);
+  if (height != null) mob.scaleToFitHeight(height);
+  if (width != null) mob.scaleToFitWidth(width);
   return mob;
 }
 
 /** The options of Image. */
 export interface ImageOptions {
   /** The height in scene units (default 2, or what `width` gives). */
-  height?: number;
+  height?: number | null | undefined;
   /** The width in scene units. */
-  width?: number;
+  width?: number | null | undefined;
 }
 
 /** A picture from a file of the video or of a kit, an object of the scene like a shape: it
@@ -3131,7 +3267,7 @@ export interface ImageOptions {
 export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const used = new Error("m.Image");
   const { height, width } = opts;
-  if (placing === undefined) {
+  if (placing == null) {
     fault(
       `m.Image(${JSON.stringify(isAsset(file) ? file.file : file)}): called outside a chapter`,
       "make the picture in the timeline, in a move or in a card, which run in a chapter",
@@ -3144,29 +3280,29 @@ export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
     throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.path)} ${probed}`));
   }
   const mob = wrap(engine.image(found.path, probed.mime, probed.width, probed.height, probed.bytes));
-  if (height !== undefined) mob.scaleToFitHeight(height);
-  if (width !== undefined) mob.scaleToFitWidth(width);
+  if (height != null) mob.scaleToFitHeight(height);
+  if (width != null) mob.scaleToFitWidth(width);
   return mob;
 }
 
 /** The background panel of Code (Manim's `background_config`). Colours default to the
  * formatter style's panel. */
 export interface CodeBackgroundConfig {
-  buff?: number;
-  fillColor?: Color;
-  fillOpacity?: number;
-  strokeColor?: Color;
-  strokeWidth?: number;
-  cornerRadius?: number;
+  buff?: number | null | undefined;
+  fillColor?: Color | null | undefined;
+  fillOpacity?: number | null | undefined;
+  strokeColor?: Color | null | undefined;
+  strokeWidth?: number | null | undefined;
+  cornerRadius?: number | null | undefined;
 }
 
 /** The text of Code (Manim's `paragraph_config`). */
 /** The text options of a code block: its size, its spacing, and its face (the mono role unless
  * it names another family or role). */
 export interface CodeParagraphConfig extends FaceOptions {
-  fontSize?: number;
+  fontSize?: number | null | undefined;
   /** Extra space between lines, in ems: 0.5 puts the baselines 1.5 ems apart. */
-  lineSpacing?: number;
+  lineSpacing?: number | null | undefined;
 }
 
 /** The options of Code (Manim's keyword arguments). */
@@ -3175,15 +3311,15 @@ export interface CodeOptions {
   codeString: string;
   /** A language name or file extension: typescript (ts), javascript (js), json, rust (rs),
    * python (py) or bash (sh, shell). Omitted: plain text. */
-  language?: string;
+  language?: string | null | undefined;
   /** The colour theme: "dark" (the default) or "light". */
-  formatterStyle?: "dark" | "light";
-  tabWidth?: number;
-  addLineNumbers?: boolean;
-  lineNumbersFrom?: number;
-  background?: "rectangle" | "window";
-  backgroundConfig?: CodeBackgroundConfig;
-  paragraphConfig?: CodeParagraphConfig;
+  formatterStyle?: "dark" | "light" | null | undefined;
+  tabWidth?: number | null | undefined;
+  addLineNumbers?: boolean | null | undefined;
+  lineNumbersFrom?: number | null | undefined;
+  background?: "rectangle" | "window" | null | undefined;
+  backgroundConfig?: CodeBackgroundConfig | null | undefined;
+  paragraphConfig?: CodeParagraphConfig | null | undefined;
 }
 
 /** Source code with syntax highlighting: Manim's `Code`. Its submobjects are the background,
@@ -3195,7 +3331,7 @@ export class CodeMobject extends Mobject {
     return this.#part(-1);
   }
   /** The line numbers, one submobject for each line, or undefined without them. */
-  get lineNumbers(): Mobject | undefined {
+  get lineNumbers(): Mobject | undefined | null {
     return this.submobjects.length === 3 ? this.#part(1) : undefined;
   }
   /** The panel (with the window buttons as its submobjects). */
@@ -3225,16 +3361,16 @@ export function Code(opts: CodeOptions): CodeMobject {
   const from = opts.lineNumbersFrom ?? 1;
   if (!Number.isSafeInteger(from)) wrong("Code", `lineNumbersFrom must be an integer; got ${String(from)}`);
   const block = engine.code(opts.codeString, {
-    ...(opts.language === undefined ? {} : { language: opts.language }),
+    ...(opts.language == null ? {} : { language: opts.language }),
     formatterStyle: style,
     tabWidth: opts.tabWidth ?? 4,
     addLineNumbers: opts.addLineNumbers ?? true,
     lineNumbersFrom: BigInt(from),
     background: opts.background ?? "rectangle",
     buff: bg.buff ?? 0.3,
-    ...(bg.fillColor === undefined ? {} : { fillColor: bg.fillColor }),
+    ...(bg.fillColor == null ? {} : { fillColor: bg.fillColor }),
     fillOpacity: bg.fillOpacity ?? 1,
-    ...(bg.strokeColor === undefined ? {} : { strokeColor: bg.strokeColor }),
+    ...(bg.strokeColor == null ? {} : { strokeColor: bg.strokeColor }),
     strokeWidth: bg.strokeWidth ?? 1,
     cornerRadius: bg.cornerRadius ?? 0.2,
     fontSize: text.fontSize ?? 24,
@@ -3246,14 +3382,14 @@ export function Code(opts: CodeOptions): CodeMobject {
 
 /** The options of MathTex and Tex (Manim's keyword arguments). */
 export interface TexOptions {
-  fontSize?: number;
-  color?: Color;
+  fontSize?: number | null | undefined;
+  color?: Color | null | undefined;
   /** Put between the arguments: " " for MathTex, "" for Tex. */
-  argSeparator?: string;
+  argSeparator?: string | null | undefined;
   /** Each occurrence becomes a group of its own, inside its part. */
-  substringsToIsolate?: readonly string[];
+  substringsToIsolate?: readonly string[] | null | undefined;
   /** Each key becomes a group of its own, inside its part, in the colour. */
-  texToColorMap?: Readonly<Record<string, Color>>;
+  texToColorMap?: Readonly<Record<string, Color>> | null | undefined;
 }
 
 /** An isolated substring: its LaTeX and the group that holds its glyphs (Manim's
@@ -3271,12 +3407,12 @@ interface TexPart {
 
 /** Manim's `_locate_first_match`: the first match in `s` of the substrings, the longest one at
  * the same place. */
-function firstMatch(isolate: readonly string[], s: string): { at: number; tex: string } | undefined {
-  let best: { at: number; tex: string } | undefined;
+function firstMatch(isolate: readonly string[], s: string): { at: number; tex: string } | undefined | null {
+  let best: { at: number; tex: string } | undefined | null;
   for (const x of isolate) {
     const at = s.indexOf(x);
     if (at < 0) continue;
-    if (best === undefined || at < best.at || (at === best.at && x.length > best.tex.length)) best = { at, tex: x };
+    if (best == null || at < best.at || (at === best.at && x.length > best.tex.length)) best = { at, tex: x };
   }
   return best;
 }
@@ -3293,7 +3429,7 @@ function texParts(strings: readonly string[], isolate: readonly string[]): TexPa
     .map((tex) => {
       const runs: TexPart["runs"] = [];
       let rest = tex;
-      for (let m = firstMatch(substrings, rest); m !== undefined; m = firstMatch(substrings, rest)) {
+      for (let m = firstMatch(substrings, rest); m != null; m = firstMatch(substrings, rest)) {
         if (m.at > 0) runs.push({ tex: rest.slice(0, m.at), isolated: false });
         runs.push({ tex: m.tex, isolated: m.tex !== tex });
         rest = rest.slice(m.at + m.tex.length);
@@ -3313,7 +3449,7 @@ export function withIsolatedOf<T extends MathTexMobject>(to: T, from: MathTexMob
   const copied = to.getFamily();
   const glyph = (g: Mobject): Mobject[] => {
     const c = copied[family.indexOf(g)];
-    return c === undefined ? [] : [c];
+    return c == null ? [] : [c];
   };
   writeIsolated(
     to,
@@ -3357,8 +3493,8 @@ export class MathTexMobject extends Mobject {
   }
   /** Sets the opacity of the parts and isolated substrings that match `tex`; with
    * `remainingOpacity`, the rest takes that opacity first (Manim `set_opacity_by_tex`). */
-  setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number): this {
-    if (remainingOpacity !== undefined) this.setOpacity(remainingOpacity);
+  setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number | null | undefined): this {
+    if (remainingOpacity != null) this.setOpacity(remainingOpacity);
     for (const part of partsByTex(this, tex)) part.setOpacity(opacity);
     return this;
   }
@@ -3382,7 +3518,7 @@ export class MathTexMobject extends Mobject {
   }
   /** The first part or isolated substring whose LaTeX is `tex`, or undefined (Manim
    * `get_part_by_tex`, which gives `None`). */
-  getPartByTex(tex: string): Mobject | undefined {
+  getPartByTex(tex: string): Mobject | undefined | null {
     return partsByTex(this, tex)[0];
   }
   /** Colours every part and isolated substring whose LaTeX is `tex` (Manim `set_color_by_tex`). */
@@ -3422,12 +3558,17 @@ export type Tex = MathTexMobject;
 function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexOptions): MathTexMobject {
   const text = name === "Tex";
   const {
-    fontSize = 48,
-    color = ink(),
-    argSeparator = text ? "" : " ",
-    substringsToIsolate = [],
-    texToColorMap = {},
+    fontSize: fontSizeValue = 48,
+    color: colorValue = ink(),
+    argSeparator: argSeparatorValue = text ? "" : " ",
+    substringsToIsolate: substringsToIsolateValue = [],
+    texToColorMap: texToColorMapValue = {},
   } = opts;
+  const fontSize = fontSizeValue ?? 48;
+  const color = colorValue ?? ink();
+  const argSeparator = argSeparatorValue ?? (text ? "" : " ");
+  const substringsToIsolate = substringsToIsolateValue ?? [];
+  const texToColorMap = texToColorMapValue ?? {};
   if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
   const parts = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
   const runs = parts.flatMap((p, i) =>
@@ -3485,14 +3626,14 @@ export type Mobjects = Mobject | readonly Mobjects[];
 
 /** The options of `m.VMobject` (Manim's keyword arguments). */
 export interface VMobjectOptions extends StyleOptions {
-  jointType?: LineJointType;
-  capStyle?: CapStyleType;
-  closeNewPoints?: boolean;
-  preFunctionHandleToAnchorScaleFactor?: number;
-  makeSmoothAfterApplyingFunctions?: boolean;
-  toleranceForPointEquality?: number;
+  jointType?: LineJointType | null | undefined;
+  capStyle?: CapStyleType | null | undefined;
+  closeNewPoints?: boolean | null | undefined;
+  preFunctionHandleToAnchorScaleFactor?: number | null | undefined;
+  makeSmoothAfterApplyingFunctions?: boolean | null | undefined;
+  toleranceForPointEquality?: number | null | undefined;
   /** 4: a curve is a cubic Bézier curve. Another value is an error. */
-  nPointsPerCubicCurve?: number;
+  nPointsPerCubicCurve?: number | null | undefined;
 }
 
 /** A Mobject with no points: build its path with `startNewPath`, `addLineTo`,
@@ -3501,19 +3642,24 @@ export function VMobject(opts: VMobjectOptions = {}): Mobject {
   const {
     jointType,
     capStyle,
-    closeNewPoints = false,
-    preFunctionHandleToAnchorScaleFactor = 0.01,
-    makeSmoothAfterApplyingFunctions = false,
-    toleranceForPointEquality = 1e-6,
-    nPointsPerCubicCurve = 4,
+    closeNewPoints: closeNewPointsValue = false,
+    preFunctionHandleToAnchorScaleFactor: preFunctionHandleToAnchorScaleFactorValue = 0.01,
+    makeSmoothAfterApplyingFunctions: makeSmoothAfterApplyingFunctionsValue = false,
+    toleranceForPointEquality: toleranceForPointEqualityValue = 1e-6,
+    nPointsPerCubicCurve: nPointsPerCubicCurveValue = 4,
     ...style
   } = opts;
+  const closeNewPoints = closeNewPointsValue ?? false;
+  const preFunctionHandleToAnchorScaleFactor = preFunctionHandleToAnchorScaleFactorValue ?? 0.01;
+  const makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctionsValue ?? false;
+  const toleranceForPointEquality = toleranceForPointEqualityValue ?? 1e-6;
+  const nPointsPerCubicCurve = nPointsPerCubicCurveValue ?? 4;
   if (nPointsPerCubicCurve !== 4) {
     wrong("VMobject", `nPointsPerCubicCurve must be 4; got ${String(nPointsPerCubicCurve)}`, "aula draws cubic curves");
   }
   const mob = shape(() => engine.polyline([]), style);
-  if (jointType !== undefined) mob.jointType = jointType;
-  if (capStyle !== undefined) mob.setCapStyle(capStyle);
+  if (jointType != null) mob.jointType = jointType;
+  if (capStyle != null) mob.setCapStyle(capStyle);
   mob.closeNewPoints = closeNewPoints;
   mob.preFunctionHandleToAnchorScaleFactor = preFunctionHandleToAnchorScaleFactor;
   mob.makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctions;
@@ -3541,7 +3687,7 @@ export function flatPoints(items: readonly Points[]): Point[] {
  * `m.VMobject().setPointsAsCorners(points)` (Manim). */
 export function polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polyline(flatPoints(items)), style);
+  return shape(() => engine.polyline(flatPoints(items)), style ?? undefined);
 }
 export function CubicBezier(
   startAnchor: Point,
@@ -3554,20 +3700,29 @@ export function CubicBezier(
 }
 /** The options of DashedVMobject (Manim's keyword arguments). */
 export interface DashedVMobjectOptions {
-  numDashes?: number;
+  numDashes?: number | null | undefined;
   /** The share of the length that the dashes cover. */
-  dashedRatio?: number;
+  dashedRatio?: number | null | undefined;
   /** Moves the dashes along the path, in periods (dash and gap). */
-  dashOffset?: number;
+  dashOffset?: number | null | undefined;
   /** As in Manim, the style of `vmobject` replaces it. */
-  color?: Color;
+  color?: Color | null | undefined;
   /** True: the dashes have the same length. False: proportions count curves. */
-  equalLengths?: boolean;
+  equalLengths?: boolean | null | undefined;
 }
 
 /** `vmobject` as dashes (Manim `DashedVMobject`), in the style of `vmobject`. */
 export function DashedVMobject(vmobject: Mobject, opts: DashedVMobjectOptions = {}): Mobject {
-  const { numDashes = 15, dashedRatio = 0.5, dashOffset = 0, equalLengths = true } = opts;
+  const {
+    numDashes: numDashesValue = 15,
+    dashedRatio: dashedRatioValue = 0.5,
+    dashOffset: dashOffsetValue = 0,
+    equalLengths: equalLengthsValue = true,
+  } = opts;
+  const numDashes = numDashesValue ?? 15;
+  const dashedRatio = dashedRatioValue ?? 0.5;
+  const dashOffset = dashOffsetValue ?? 0;
+  const equalLengths = equalLengthsValue ?? true;
   if (!Number.isSafeInteger(numDashes) || numDashes < 0) {
     wrong("DashedVMobject", `numDashes must be a whole number; got ${String(numDashes)}`);
   }
@@ -3577,21 +3732,21 @@ export function DashedVMobject(vmobject: Mobject, opts: DashedVMobjectOptions = 
 /** The options of DecimalNumber and Integer. The face options are those of `Text`: the body
  * role unless the number names another family or role. */
 export interface DecimalNumberOptions extends FaceOptions {
-  numDecimalPlaces?: number;
+  numDecimalPlaces?: number | null | undefined;
   /** A `+` before positive numbers and zero. */
-  includeSign?: boolean;
+  includeSign?: boolean | null | undefined;
   /** Commas between groups of three digits (default true). */
-  groupWithCommas?: boolean;
+  groupWithCommas?: boolean | null | undefined;
   /** Plain text after the number, such as `"%"` or `" kg"`. */
-  unit?: string;
+  unit?: string | null | undefined;
   /** The edge that stays in place when the value changes (default `m.LEFT`). */
-  edgeToFix?: Point;
-  fontSize?: number;
-  color?: Color;
+  edgeToFix?: Point | null | undefined;
+  fontSize?: number | null | undefined;
+  color?: Color | null | undefined;
   /** The stroke width of the glyphs (default 0). */
-  strokeWidth?: number;
+  strokeWidth?: number | null | undefined;
   /** The fill opacity of the glyphs (default 1). */
-  fillOpacity?: number;
+  fillOpacity?: number | null | undefined;
 }
 
 /** A number that `setValue` changes: Manim's `DecimalNumber`. Its submobjects are the glyphs. */
@@ -3638,7 +3793,7 @@ function numberSettings(label: string, o: DecimalNumberOptions, places: number):
     numDecimalPlaces: p,
     includeSign: o.includeSign ?? false,
     groupWithCommas: o.groupWithCommas ?? true,
-    ...(o.unit === undefined ? {} : { unit: o.unit }),
+    ...(o.unit == null ? {} : { unit: o.unit }),
     edgeToFix: o.edgeToFix ?? LEFT,
     fontSize: o.fontSize ?? 48,
     color: o.color ?? ink(),
@@ -3654,8 +3809,8 @@ export function DecimalNumber(number = 0, opts: DecimalNumberOptions = {}): Deci
 
 /** The stroke width and fill opacity of a number's glyphs; `setValue` keeps them. */
 function numberStyle<T extends Mobject>(n: T, o: DecimalNumberOptions): T {
-  if (o.strokeWidth !== undefined && o.strokeWidth !== 0) n.setStroke({ width: o.strokeWidth });
-  if (o.fillOpacity !== undefined && o.fillOpacity !== 1) n.setFill({ opacity: o.fillOpacity });
+  if (o.strokeWidth != null && o.strokeWidth !== 0) n.setStroke({ width: o.strokeWidth });
+  if (o.fillOpacity != null && o.fillOpacity !== 1) n.setFill({ opacity: o.fillOpacity });
   return n;
 }
 /** A whole number (Manim `Integer`): `DecimalNumber` with no decimal places. */
@@ -3705,16 +3860,16 @@ type TimelineItemData =
       readonly note: string;
       /** The file: an imported file, as the call got it. */
       readonly path: Asset;
-      readonly image: Asset | undefined;
+      readonly image: Asset | undefined | null;
     }
   | {
       readonly kind: "show";
       readonly call: Call;
       readonly note: string;
-      readonly move: ((s: Scene) => void) | undefined;
+      readonly move: ((s: Scene) => void) | undefined | null;
       /** The timing text after the note: a share of its `say` (`25%`) or seconds (`3s`). The
        * engine reads it, and stops at the item when it is not a timing or when there is none. */
-      readonly timing: string | undefined;
+      readonly timing: string | undefined | null;
     };
 
 /** One item of a chapter timeline: `paragraph(…)`, ``say`text` `` or ``show`note``25%`(move)``. */
@@ -3821,7 +3976,7 @@ export function AulaChapter(fields: AulaChapterFields): AulaChapter {
  * the tag stays in a copy of the value (a spread, `structuredClone`), and a second copy of the
  * engine has the same strings. */
 export function hasTag(v: unknown, tag: string): boolean {
-  return typeof v === "object" && v !== null && Reflect.get(v, "_tag") === tag;
+  return typeof v === "object" && v != null && Reflect.get(v, "_tag") === tag;
 }
 
 /** True for an `AulaChapter`: an object with the tag `"AulaChapter"`. */
@@ -3870,7 +4025,7 @@ export function checkId(name: string, id: unknown, call: Error): void {
       severity: "error",
       code: "id-invalid",
       message:
-        id === undefined
+        id == null
           ? `${name}: the id is required`
           : `${name}: the id ${JSON.stringify(id)} is not lowercase letters and digits, in words joined by one "-"`,
       hint: 'give an id of lowercase letters and digits, in words joined by one "-", for example id: "bank-funding"',
@@ -3886,14 +4041,14 @@ export function checkId(name: string, id: unknown, call: Error): void {
 export function checkUnique(
   name: string,
   field: string,
-  items: readonly ({ id: string; title: string } | undefined)[],
+  items: readonly ({ id: string; title: string } | undefined | null)[],
   call: Error,
 ): void {
   const seen = new Map<string, string>();
   for (const entry of items) {
-    if (entry === undefined) continue;
+    if (entry == null) continue;
     const first = seen.get(entry.id);
-    if (first !== undefined) {
+    if (first != null) {
       throw new AulaError(
         {
           severity: "error",
@@ -3942,7 +4097,7 @@ export interface ParagraphOptions {
    * the card docks: there it starts as early as it can. Only the start moves: the length of
    * the move, the word times and the narration stay the same. The default is 0: each move
    * starts on its first word. */
-  lead?: number;
+  lead?: number | null | undefined;
 }
 
 /** Starts a paragraph: one narration cue. `notes` is plain data that `aula timeline` prints
@@ -3977,13 +4132,13 @@ export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
   const problem = readingProblem(reading);
-  if (problem !== undefined) fault(`pronounce: the reading of ${JSON.stringify(written)}: ${problem}`, usage);
+  if (problem != null) fault(`pronounce: the reading of ${JSON.stringify(written)}: ${problem}`, usage);
   return { [PRONOUNCE]: true, written, reading };
 }
 
 /** True for a value that `pronounce` made. */
 function isPronounce(v: unknown): v is Pronounce {
-  return typeof v === "object" && v !== null && PRONOUNCE in v;
+  return typeof v === "object" && v != null && PRONOUNCE in v;
 }
 
 /** The parts of an item tag's text: each piece of the template, and the written word and the
@@ -3994,7 +4149,7 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
   }
   const parts: SayPart[] = [];
   strings.forEach((text, i) => {
-    if (text === undefined) {
+    if (text == null) {
       fault(`${name}: the text has an invalid escape`, "escape only a backtick, a backslash and ${ with a backslash");
     }
     if (/[\r\n]/.test(text)) {
@@ -4010,7 +4165,7 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
       );
     }
     const reading = rawReading(value.reading);
-    parts.push({ text: value.written, ...(reading !== undefined && { reading }) });
+    parts.push({ text: value.written, ...(reading != null && { reading }) });
   });
   return parts;
 }
@@ -4035,7 +4190,7 @@ export interface SayTimelineItem extends TimelineItem {
 
 /** True for a value that `say` made. */
 function isSay(v: unknown): v is SayTimelineItem {
-  return typeof v === "object" && v !== null && SAY in v;
+  return typeof v === "object" && v != null && SAY in v;
 }
 
 /** ``say`text` ``: the next words of the narration. A `${…}` can only be
@@ -4060,7 +4215,7 @@ export function show(strings: TemplateStringsArray): Untimed {
   const note = tagText("show", strings);
   const { call } = item("show", (c) => ({ kind: "show", call: c, note, move: undefined, timing: undefined }))[ITEM];
   /** The item with `timing`: none when the second template is missing (the engine stops there). */
-  const timed = (timing: string | undefined): OpenMove => {
+  const timed = (timing: string | undefined | null): OpenMove => {
     const close = (move: (s: Scene) => void): TimelineItem => {
       if (typeof move !== "function")
         fault("show: give the move function after the timing", "show`note``25%`((s) => { … })");
@@ -4085,7 +4240,7 @@ function timingText(strings: TemplateStringsArray): string {
 export interface EmbedOptions {
   /** The picture that stays on screen while a sound plays: an imported PNG or JPEG file. Without
    * it, the picture before the clip stays. */
-  readonly image?: Asset;
+  readonly image?: Asset | null | undefined;
 }
 
 /** ``embed`note`(file)``: a prepared clip that plays between two `say` items, while the narration
@@ -4097,7 +4252,9 @@ export interface EmbedOptions {
  * no move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the
  * line of the `embed` for a file that is too big (50 MB), with a format that aula does not play or
  * a header with no length. */
-export function embed(strings: TemplateStringsArray): (file: Asset, options?: EmbedOptions) => TimelineItem {
+export function embed(
+  strings: TemplateStringsArray,
+): (file: Asset, options?: EmbedOptions | null | undefined) => TimelineItem {
   const note = tagText("embed", strings);
   const usage =
     'import tone from "./samples/tone.wav"; import shot from "./samples/tone.png"; embed`note`(tone, { image: shot })';
@@ -4107,14 +4264,13 @@ export function embed(strings: TemplateStringsArray): (file: Asset, options?: Em
       fault(message, hint);
     }
     const given: unknown = options;
-    if (given !== undefined && (typeof given !== "object" || given === null)) {
+    if (given != null && (typeof given !== "object" || given == null)) {
       fault("embed: the options are an object", usage);
     }
-    const unknown = given === undefined ? undefined : Object.keys(given).find((k) => k !== "image");
-    if (unknown !== undefined)
-      fault(`embed: the options have ${JSON.stringify(unknown)}; the only option is image`, usage);
+    const unknown = given == null ? undefined : Object.keys(given).find((k) => k !== "image");
+    if (unknown != null) fault(`embed: the options have ${JSON.stringify(unknown)}; the only option is image`, usage);
     const image: unknown = options?.image;
-    if (image !== undefined && !isAsset(image)) {
+    if (image != null && !isAsset(image)) {
       const { message, hint } = notAsset("embed image", image);
       fault(message, hint);
     }
@@ -4154,14 +4310,14 @@ const NOTICE_BAND = 0.4;
 export const NOTICE_BAND_SHARE = NOTICE_BAND / FRAME_HEIGHT;
 
 /** The text of `notice`, or undefined for no notice. */
-export function noticeText(notice: Notice): string | undefined {
+export function noticeText(notice: Notice): string | undefined | null {
   if (notice === false) return undefined;
   return typeof notice === "string" ? notice : notice.text;
 }
 
 /** The height of the notice band of a video with the theme `theme`, in frame units: 0 for a
  * theme with no notice. */
-export const noticeBand = (theme: Theme): number => (noticeText(theme.picture.notice) === undefined ? 0 : NOTICE_BAND);
+export const noticeBand = (theme: Theme): number => (noticeText(theme.picture.notice) == null ? 0 : NOTICE_BAND);
 
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
@@ -4174,14 +4330,19 @@ export class Scene {
   readonly #raw: RawChapter;
   readonly #slot: ChapterSlot;
   /** The place of every call, when the scene is not a chapter's (the card). */
-  readonly #at: Location | undefined;
+  readonly #at: Location | undefined | null;
   readonly #warnings: Diagnostic[] = [];
   /** The scene updaters and their callback ids (Manim `Scene.updaters`). */
   readonly #updaters: { func: (dt: number) => void; id: number }[] = [];
   /** The rules of the order pass: their `play` hooks after each animation. */
-  readonly #rules: OrderRules | undefined;
+  readonly #rules: OrderRules | undefined | null;
 
-  constructor(handle: RawChapter, slot: ChapterSlot, at?: Location, rules?: OrderRules) {
+  constructor(
+    handle: RawChapter,
+    slot: ChapterSlot,
+    at?: Location | null | undefined,
+    rules?: OrderRules | null | undefined,
+  ) {
     this.#raw = handle;
     this.#slot = slot;
     this.#at = at;
@@ -4204,16 +4365,32 @@ export class Scene {
    * part of the move, and `runTime` (or its longest animation) is its Manim length: the parts
    * split the length of the move in proportion to their Manim lengths. `runTime` replaces the
    * run time of every animation; outside a move (the card), it is seconds. */
-  play(...args: (Animations | { runTime?: number; rateFunc?: RateFunc; lagRatio?: number })[]): void {
+  play(
+    ...args: (
+      | Animations
+      | {
+          runTime?: number | null | undefined;
+          rateFunc?: RateFunc | null | undefined;
+          lagRatio?: number | null | undefined;
+        }
+    )[]
+  ): void {
     const at = this.#place();
-    const [items, o = {}] = split<Animations, { runTime?: number; rateFunc?: RateFunc; lagRatio?: number }>(args);
+    const [items, o = {}] = split<
+      Animations,
+      {
+        runTime?: number | null | undefined;
+        rateFunc?: RateFunc | null | undefined;
+        lagRatio?: number | null | undefined;
+      }
+    >(args);
     for (const a of animationList(items)) {
-      if (o.rateFunc !== undefined) a.setRateFunc(o.rateFunc);
-      if (o.lagRatio !== undefined) a.setLagRatio(o.lagRatio);
+      if (o?.rateFunc != null) a.setRateFunc(o.rateFunc);
+      if (o?.lagRatio != null) a.setLagRatio(o.lagRatio);
     }
     const list = animations("s.play", items);
     this.#part();
-    this.#raw.play(at, list, o.runTime);
+    this.#raw.play(at, list, o?.runTime ?? undefined);
     this.#rules?.play(at);
   }
   add(...items: Mobjects[]): void {
@@ -4239,16 +4416,16 @@ export class Scene {
   /** Holds the picture (Manim `self.wait`) for `duration` seconds, 1 by default. In a move, it is
    * one part of the move, and `duration` is its Manim length. `frozenFrame` has no effect: the
    * updaters run on every frame. */
-  wait(duration?: number, _opts: { frozenFrame?: boolean } = {}): void {
+  wait(duration?: number | null | undefined, _opts: { frozenFrame?: boolean | null | undefined } = {}): void {
     const at = this.#place();
     this.#part();
-    this.#raw.wait(at, duration);
+    this.#raw.wait(at, duration ?? undefined);
   }
   /** `wait(duration)` (Manim `pause`). */
-  pause(duration?: number): void {
+  pause(duration?: number | null | undefined): void {
     const at = this.#place();
     this.#part();
-    this.#raw.wait(at, duration);
+    this.#raw.wait(at, duration ?? undefined);
   }
   /** The objects on the stage, without the docked heading, that no other object on the stage
    * holds (Manim `get_top_level_mobjects`). */
@@ -4321,7 +4498,7 @@ export class Scene {
   }
   /** Fades everything except the docked heading and `keep` (a new canvas). In a move, the fade
    * is one part of the move. */
-  fadeAll(opts: { keep?: Mobjects } = {}): void {
+  fadeAll(opts: { keep?: Mobjects | null | undefined } = {}): void {
     const at = this.#place();
     const keep = mobjects([opts.keep ?? []]);
     this.#part();
@@ -4332,7 +4509,7 @@ export class Scene {
    * calling line or at `at`, for what only the code of the component knows. `aula check` reports
    * it. Assert on `code` in tests, never on `message`. A style rule is a rule of the theme
    * (`theme.ruleSet`), not a call of `warn`. */
-  warn(code: string, message: string, at?: Location): void {
+  warn(code: string, message: string, at?: Location | null | undefined): void {
     const location = at ?? this.#place();
     this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });
   }
@@ -4381,11 +4558,11 @@ function clipFile(
   slot: ChapterSlot,
   call: Call,
   file: Asset,
-  image: Asset | undefined,
-): { path: string; image: string | undefined; file: Result<ClipFile, string>; problems: Diagnostic[] } {
+  image: Asset | undefined | null,
+): { path: string; image: string | undefined | null; file: Result<ClipFile, string>; problems: Diagnostic[] } {
   const failed = (d: Diagnostic) => ({
     path: slot.assetName(file),
-    image: image === undefined ? undefined : slot.assetName(image),
+    image: image == null ? undefined : slot.assetName(image),
     file: { tag: "ok", val: { kind: "sound", seconds: 0 } } as const,
     problems: [d],
   });
@@ -4407,8 +4584,8 @@ function clipFile(
       ),
     );
   }
-  let picture: string | undefined;
-  if (image !== undefined) {
+  let picture: string | undefined | null;
+  if (image != null) {
     if (probed.kind === "video") {
       return failed(
         main.fail("asset-kind", `embed: ${quoted} is a video, which has its own picture: leave out { image }`),
@@ -4438,7 +4615,7 @@ function clipFile(
 ownModule(new Error("engine.ts"));
 
 /** The chapter that runs: where `m.Image` finds its file. */
-let placing: ChapterSlot | undefined;
+let placing: ChapterSlot | undefined | null;
 
 /** `slot` is the chapter that runs until the scope ends (`using`); then the chapter before it is
  * again, also after an error. */
@@ -4470,9 +4647,9 @@ function write(
   chapter: AulaChapter,
   items: readonly TimelineItemData[],
   slot: ChapterSlot,
-  scene?: Scene,
-  card?: () => void,
-  paragraphEnd?: (index: number) => void,
+  scene?: Scene | null | undefined,
+  card?: (() => void) | null | undefined,
+  paragraphEnd?: ((index: number) => void) | null | undefined,
 ): Diagnostic[] {
   using chapterSlot = placed(slot);
   const problems: Diagnostic[] = [];
@@ -4484,7 +4661,7 @@ function write(
     placeIn(chapter.headingCall, slot),
     [...chapter.headingParts],
     chapter.metaphor,
-    camera === undefined || typeof camera === "string" ? camera : JSON.stringify(camera),
+    (camera == null || typeof camera === "string" ? camera : JSON.stringify(camera)) ?? undefined,
   );
   card?.();
   let paragraphs = 0;
@@ -4499,12 +4676,12 @@ function write(
     } else if (r.kind === "embed") {
       const clip = clipFile(slot, r.call, r.path, r.image);
       problems.push(...clip.problems);
-      handle.embed(at, r.note, clip.path, clip.image, clip.file);
-    } else if (r.move === undefined) {
-      handle.open(at, r.note, r.timing);
+      handle.embed(at, r.note ?? undefined, clip.path ?? undefined, clip.image ?? undefined, clip.file ?? undefined);
+    } else if (r.move == null) {
+      handle.open(at, r.note ?? undefined, r.timing ?? undefined);
     } else {
-      handle.show(at, r.note, r.timing);
-      if (scene !== undefined) {
+      handle.show(at, r.note ?? undefined, r.timing ?? undefined);
+      if (scene != null) {
         using move = inMove();
         r.move(scene);
       }
@@ -4525,10 +4702,10 @@ function paragraphFacts(
   items: readonly TimelineItemData[],
   text: RawChapterText,
   index: number,
-): ParagraphFacts | undefined {
+): ParagraphFacts | undefined | null {
   const p = text.paragraphs[index];
   const r = items.filter((each) => each.kind === "paragraph")[index];
-  if (p === undefined || r?.kind !== "paragraph") return undefined;
+  if (p == null || r?.kind !== "paragraph") return undefined;
   return { ...p, index, notes: r.notes };
 }
 
@@ -4542,7 +4719,7 @@ function playCard(
   slot: ChapterSlot,
   at: Location,
   heading: Pick<Heading, "title" | "chapter" | "count" | "theme">,
-  rules?: OrderRules,
+  rules?: OrderRules | null | undefined,
 ): Scene {
   const scene = new Scene(handle, slot, at, rules);
   const [start, end] = handle.headingCue();
@@ -4551,7 +4728,7 @@ function playCard(
   const { picture } = heading.theme;
   const text = noticeText(picture.notice);
   const notice =
-    text === undefined
+    text == null
       ? []
       : [
           Text(text, { fontSize: picture.numberSize, color: picture.docked })
@@ -4612,7 +4789,7 @@ export function checkTimeline(
   const scene = new Scene(handle, slot, undefined, rules);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   const facts = chapterFacts(text, slot, exists);
-  let cardScene: Scene | undefined;
+  let cardScene: Scene | undefined | null;
   const files = write(
     handle,
     chapter,
@@ -4624,7 +4801,7 @@ export function checkTimeline(
     },
     (index) => {
       const p = paragraphFacts(items, text, index);
-      if (p !== undefined) rules.paragraph(p, facts);
+      if (p != null) rules.paragraph(p, facts);
     },
   );
   handle.finish();
@@ -4697,7 +4874,7 @@ export interface ChapterRun {
   narration: Narration;
   /** The pace of the chapter on the narrator's clock (#811): undefined for the title card and
    * for a narration that the narrator did not count (an estimate). */
-  pace: Pace | undefined;
+  pace: Pace | undefined | null;
 }
 
 /** The engine's findings, without `slide-empty` (#1262) when the theme turns the slides off
@@ -4710,7 +4887,7 @@ function finished(
   handle: RawChapter,
   theme: Pick<Theme, "page" | "ruleSet">,
   files: readonly Diagnostic[] = [],
-  chapter?: ChapterFacts,
+  chapter?: ChapterFacts | null | undefined,
 ): ChapterRun {
   handle.finish();
   const pace = handle.pace();
@@ -4720,7 +4897,7 @@ function finished(
       : timedFindings(
           theme.ruleSet,
           handle.timedMoves(),
-          chapter === undefined ? undefined : { ...chapter, pace, timed: handle.timedParagraphs() },
+          chapter == null ? undefined : { ...chapter, pace, timed: handle.timedParagraphs() },
         );
   return {
     diagnostics: [...files, ...handle.problems(), ...reportOf(handle, theme.page.slides), ...timed],

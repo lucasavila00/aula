@@ -19,7 +19,7 @@ export interface WordNote {
   /** The number of times that the narration has the word. */
   uses: number;
   /** Where the first use is: the heading or the paragraph (`file:line`), or null for the title. */
-  place: string | null;
+  place: string | null | undefined;
 }
 
 /** The unclear words of each cue of a narration script: one list per chapter, one list per cue.
@@ -29,9 +29,12 @@ export type ScriptUnclear = readonly (readonly (readonly UnclearWord[])[])[];
 /** The unclear words of every cue in `script` for chapters `only` (all when null). One pass over
  * the script: the caller passes the result to `wordNotes` so the notes do not call `unclearWords`
  * again. */
-export function scriptUnclear(script: readonly ScriptCue[][], only: readonly number[] | null): UnclearWord[][][] {
+export function scriptUnclear(
+  script: readonly ScriptCue[][],
+  only: readonly number[] | null | undefined,
+): UnclearWord[][][] {
   return script.map((cues, index) => {
-    if (only !== null && !only.includes(index)) return cues.map(() => []);
+    if (only != null && !only.includes(index)) return cues.map(() => []);
     return cues.map((cue) => unclearWords(cue.words));
   });
 }
@@ -46,19 +49,19 @@ export function scriptUnclear(script: readonly ScriptCue[][], only: readonly num
  * `unclearWords` again. */
 export function wordNotes(
   script: readonly ScriptCue[][],
-  only: readonly number[] | null,
-  unclear: ScriptUnclear | null = null,
+  only: readonly number[] | null | undefined,
+  unclear: ScriptUnclear | null | undefined = null,
 ): WordNote[] {
   const lists = unclear ?? scriptUnclear(script, only);
   const notes = new Map<string, WordNote>();
   script.forEach((cues, index) => {
-    if (only !== null && !only.includes(index)) return;
+    if (only != null && !only.includes(index)) return;
     cues.forEach((cue, cueIndex) => {
       for (const { word, kind, reading } of lists[index]?.[cueIndex] ?? []) {
         const lower = word.slice(0, 1).toLowerCase() + word.slice(1);
         const key = `${kind} ${lower}`;
         const note = notes.get(key);
-        if (note === undefined) notes.set(key, { word, kind, reading, uses: 1, place: cue.place ?? null });
+        if (note == null) notes.set(key, { word, kind, reading, uses: 1, place: cue.place ?? null });
         else {
           note.uses += 1;
           if (word === lower) note.word = word;
@@ -80,20 +83,20 @@ const MARKS = /^[^\p{L}\p{N}]+|(?:['’]s)?[^\p{L}\p{N}]*$/gu;
  * first use, naming the provider with no reading. A reading with phonemes and no say (#1132)
  * gets a note for `phonon`, which reads text; a reading with a say and no phonemes for `aula`
  * gets a note for `aula`. The voices of that provider say that word as written. */
-export function providerNotes(script: readonly ScriptCue[][], only: readonly number[] | null): WordNote[] {
+export function providerNotes(script: readonly ScriptCue[][], only: readonly number[] | null | undefined): WordNote[] {
   const notes = new Map<string, WordNote>();
   script.forEach((cues, index) => {
-    if (only !== null && !only.includes(index)) return;
+    if (only != null && !only.includes(index)) return;
     for (const cue of cues) {
       cue.words.forEach((spoken, i) => {
         const readers = cue.readers[i];
-        if (readers === undefined || !(readers.aula || readers.phonon)) return;
+        if (readers == null || !(readers.aula || readers.phonon)) return;
         const word = INLINE.exec(spoken)?.[1] ?? spoken.replace(MARKS, "");
         for (const provider of ["aula", "phonon"] as const) {
           if (readers[provider]) continue;
           const key = `${provider} ${word}`;
           const note = notes.get(key);
-          if (note === undefined)
+          if (note == null)
             notes.set(key, { word, kind: "provider", reading: provider, uses: 1, place: cue.place ?? null });
           else note.uses += 1;
         }

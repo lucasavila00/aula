@@ -120,9 +120,9 @@ const raw = async (file: ModelFile): Promise<Uint8Array> =>
   new Uint8Array(await fs.readFile(cachedAsset(ASSETS, file)));
 
 /** The release's ONNX export, kept in the asset cache. */
-async function onnx(file: ModelFile, release?: string): Promise<Uint8Array> {
+async function onnx(file: ModelFile, release?: string | null | undefined): Promise<Uint8Array> {
   const at = cachedAsset(ASSETS, file);
-  if (!existsSync(at)) await noDownload(aulaVoiceUrl(file, release));
+  if (!existsSync(at)) await noDownload(aulaVoiceUrl(file, release ?? undefined));
   const bytes = await raw(file);
   expect(hex(bytes)).toBe(file.sha256);
   return bytes;

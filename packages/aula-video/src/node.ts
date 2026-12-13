@@ -62,7 +62,7 @@ function exportsFallback(
   capabilities: Capabilities<FsCapability>,
   folder: string,
   specifier: string,
-): string | undefined {
+): string | undefined | null {
   const { name, subpath } = packageOf(specifier);
   for (let dir = path.resolve(folder); ;) {
     const pkgFolder = path.join(dir, "node_modules", ...name.split("/"));
@@ -75,21 +75,21 @@ function exportsFallback(
       );
       if (parsed.success) {
         const { exports, module, main } = parsed.data;
-        let target: string | null = null;
-        if (exports !== undefined) {
+        let target: string | null | undefined = null;
+        if (exports != null) {
           const parsedExports = Parsers.PackageExports.safeParse(exports);
           if (!parsedExports.success) {
             throw new Error(`${manifestFile}: exports: ${printErrors(parsedExports.errors)}`);
           }
           target = exportTarget(parsedExports.data, subpath);
         }
-        if (target === null) {
+        if (target == null) {
           if (subpath === ".") {
-            if (module !== undefined) target = module;
-            else if (main !== undefined) target = main;
+            if (module != null) target = module;
+            else if (main != null) target = main;
           } else target = subpath;
         }
-        if (target === null) throw new Error(`${manifestFile} gives no target for "${subpath}"`);
+        if (target == null) throw new Error(`${manifestFile} gives no target for "${subpath}"`);
         return path.resolve(pkgFolder, target);
       }
     }
@@ -117,8 +117,8 @@ export async function declaredRoot(
   capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
-  resolveSpecifier?: ResolveSpecifier,
-): Promise<DeclaredRoot | null> {
+  resolveSpecifier?: ResolveSpecifier | null | undefined,
+): Promise<DeclaredRoot | null | undefined> {
   return coreDeclaredRoot(capabilities, root, folder, resolveSpecifier ?? nodeResolveSpecifier(capabilities));
 }
 
@@ -143,7 +143,7 @@ const GLUE = gluePaths();
 const PACKAGES = new Map<string, string>();
 
 /** The package in `node_modules` that holds the absolute path `file`: its name and its folder. */
-function installedPackage(file: string): { name: string; folder: string } | undefined {
+function installedPackage(file: string): { name: string; folder: string } | undefined | null {
   const at = file.lastIndexOf(`${path.sep}node_modules${path.sep}`);
   if (at < 0) return undefined;
   const after = file.slice(at + "/node_modules/".length).split(path.sep);
@@ -158,10 +158,10 @@ function installedPackage(file: string): { name: string; folder: string } | unde
  * found (else in the first `node_modules` from `root` up that has it). */
 export function diskPath(capabilities: Capabilities<FsCapability>, root: string, file: string): string {
   const match = /^node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/.exec(file);
-  if (match?.[1] === undefined) return path.resolve(root, file);
+  if (match?.[1] == null) return path.resolve(root, file);
   const rest = match[2] ?? "";
   const known = PACKAGES.get(match[1]);
-  if (known !== undefined) return path.join(known, rest);
+  if (known != null) return path.join(known, rest);
   for (let dir = path.resolve(root); ;) {
     const folder = path.join(dir, "node_modules", match[1]);
     if (capabilities.fs.existsSync(folder)) return path.join(folder, rest);
@@ -178,10 +178,10 @@ export function diskPath(capabilities: Capabilities<FsCapability>, root: string,
  * path). It reads the file system for `exists` and `media`. */
 export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[] = []): Host {
   const all = [...GLUE, ...glue];
-  const name = (file: string): string | undefined => {
+  const name = (file: string): string | undefined | null => {
     if (!file.startsWith("/") || all.some((g) => file.startsWith(g))) return undefined;
     const installed = installedPackage(file);
-    if (installed === undefined) return path.relative(root, file);
+    if (installed == null) return path.relative(root, file);
     if (installed.name.startsWith("@beff/aula")) return undefined;
     PACKAGES.set(installed.name, installed.folder);
     return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
@@ -193,8 +193,8 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
     media: (file) => {
       const full = diskPath(capabilities, root, file);
       const stat = capabilities.fs.statSync(full, { throwIfNoEntry: false });
-      if (stat === undefined || !stat.isFile()) return undefined;
-      let bytes: Uint8Array | undefined;
+      if (stat == null || !stat.isFile()) return undefined;
+      let bytes: Uint8Array | undefined | null;
       return { size: stat.size, read: () => (bytes ??= capabilities.fs.readFileSync(full)) };
     },
   };
@@ -210,12 +210,12 @@ function listedChapters(
   const source = capabilities.fs.readFileSync(projectFile, "utf8");
   const imports = new Map<string, string>();
   for (const match of source.matchAll(/^\s*import\s+([A-Za-z_$][\w$]*)\s+from\s+["'](\.[^"']+)["']/gm)) {
-    if (match[1] !== undefined && match[2] !== undefined) {
+    if (match[1] != null && match[2] != null) {
       imports.set(match[1], path.resolve(folder, match[2]));
     }
   }
   const list = /chapters\s*:\s*\[([^\]]*)\]/s.exec(source)?.[1];
-  if (list === undefined) return [];
+  if (list == null) return [];
   const ids = list
     .replace(/\/\/.*$/gm, "")
     .split(",")
@@ -223,11 +223,11 @@ function listedChapters(
     .filter((part) => /^[A-Za-z_$][\w$]*$/.test(part));
   return ids.flatMap((id) => {
     const chapterFile = imports.get(id);
-    if (chapterFile === undefined) return [];
+    if (chapterFile == null) return [];
     const body = capabilities.fs.existsSync(chapterFile) ? capabilities.fs.readFileSync(chapterFile, "utf8") : "";
     const found = /\bid\s*:\s*(?:"([^"]+)"|'([^']+)')/.exec(body);
     const given = found?.[1] ?? found?.[2];
-    if (given === undefined) return [];
+    if (given == null) return [];
     return [{ file: chapterFile, name: given }];
   });
 }
@@ -242,7 +242,7 @@ function stoppedByOtherChapter(
   only: readonly string[],
   glue: readonly string[],
   thrown: unknown,
-): Problems | undefined {
+): Problems | undefined | null {
   if (only.length === 0) return undefined;
   const chapters = listedChapters(capabilities, folder, projectFile);
   if (chapters.length === 0) return undefined;
@@ -250,14 +250,14 @@ function stoppedByOtherChapter(
   const isWanted = (entry: { name: string }): boolean => wanted.includes(entry.name);
   const diagnostics = diagnosticsOf(thrown, host(capabilities, root, glue));
   const [first] = diagnostics;
-  if (first === undefined) return undefined;
+  if (first == null) return undefined;
   const files = [
-    ...(first.location === undefined ? [] : [path.resolve(root, first.location.file)]),
+    ...(first.location == null ? [] : [path.resolve(root, first.location.file)]),
     ...(thrown instanceof Error ? v8Frames(thrown).map((frame) => frame.file) : []),
   ];
   const byFile = new Map(chapters.map((entry) => [entry.file, entry]));
-  const hit = files.map((candidate) => byFile.get(candidate)).find((entry) => entry !== undefined);
-  if (hit === undefined || isWanted(hit)) return undefined;
+  const hit = files.map((candidate) => byFile.get(candidate)).find((entry) => entry != null);
+  if (hit == null || isWanted(hit)) return undefined;
   return new Problems(
     diagnostics.map((d, i) => (i === 0 ? { ...d, message: `stopped by an error in ${hit.name}: ${d.message}` } : d)),
   );
@@ -274,7 +274,7 @@ function declaresError(
 ): Problems {
   const diagnostics = diagnosticsOf(thrown, theHost);
   const [first, ...rest] = diagnostics;
-  if (first === undefined) return new Problems(diagnostics);
+  if (first == null) return new Problems(diagnostics);
   const shown = path.relative(root, declared.file) || declared.file;
   const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
   return new Problems([{ ...first, message: `${shown} declares ${kind} "${written}": ${first.message}` }, ...rest]);
@@ -290,7 +290,11 @@ export interface LoadedEntry<T extends AulaVideo | AulaSeries = AulaVideo | Aula
 }
 
 /** The inputs of a run of `loaded`: its root's, the run's voice `voice` and the run's `notice`. */
-export function inputsOf(loaded: LoadedEntry, voice: VideoInputs["voice"], notice: string | undefined): VideoInputs {
+export function inputsOf(
+  loaded: LoadedEntry,
+  voice: VideoInputs["voice"],
+  notice: string | undefined | null,
+): VideoInputs {
   return { rootTheme: loaded.rootTheme, language: loaded.language, voice, notice };
 }
 
@@ -310,10 +314,10 @@ export async function loadIndex(
   folder: string,
   only: readonly string[] = [],
   glue: readonly string[] = [],
-  resolveSpecifier?: ResolveSpecifier,
+  resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<LoadedEntry> {
   const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
-  const atRoot = declared !== null && declared.folder === path.resolve(folder);
+  const atRoot = declared != null && declared.folder === path.resolve(folder);
   const shown = (at: string): string => path.relative(root, at) || at;
   const file = atRoot ? declared.entry : path.join(folder, INDEX);
   if (!capabilities.fs.existsSync(file)) {
@@ -326,7 +330,7 @@ export async function loadIndex(
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") {
     const stopped = stoppedByOtherChapter(capabilities, root, folder, file, only, glue, loaded.left);
-    if (stopped !== undefined) throw stopped;
+    if (stopped != null) throw stopped;
     throw atRoot ? declaresError(root, declared, "entry", loaded.left, host(capabilities, root, glue)) : loaded.left;
   }
   const module: unknown = loaded.right;
@@ -375,14 +379,13 @@ export async function loadVideo(
   folder: string,
   only: readonly string[] = [],
   glue: readonly string[] = [],
-  resolveSpecifier?: ResolveSpecifier,
+  resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<ResolvedVideo> {
   const loaded = await loadIndex(capabilities, load, root, folder, only, glue, resolveSpecifier);
   const { entry } = loaded;
   if (isAulaVideo(entry)) return resolveVideo(entry, inputsOf(loaded, recommendedVoice, undefined));
   const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
-  const file =
-    declared !== null && declared.folder === path.resolve(folder) ? declared.entry : path.join(folder, INDEX);
+  const file = declared != null && declared.folder === path.resolve(folder) ? declared.entry : path.join(folder, INDEX);
   throw wrongArgument(`${path.relative(root, file)} is a series, not one video`, "give the folder of one video");
 }
 
@@ -393,12 +396,12 @@ export async function withSource(
   root: string,
   d: Diagnostic,
 ): Promise<Diagnostic> {
-  if (d.source !== undefined || d.location === undefined) return d;
+  if (d.source != null || d.location == null) return d;
   const file = diskPath(capabilities, root, d.location.file);
   if (!capabilities.fs.existsSync(file)) return d;
   const text = await capabilities.fs.readFile(file, "utf8");
   const lines = text.split("\n");
   if (lines.at(-1) === "") lines.pop();
   const line = lines[d.location.line - 1];
-  return line === undefined || d.location.line < 1 ? d : { ...d, source: line.replace(/\r$/, "") };
+  return line == null || d.location.line < 1 ? d : { ...d, source: line.replace(/\r$/, "") };
 }

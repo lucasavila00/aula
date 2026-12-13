@@ -26,12 +26,12 @@ export type Vertex = string | number;
 export type Edge = readonly [Vertex, Vertex];
 
 /** The style of a vertex: the options of `vertexType` (by default those of `m.Dot`). */
-export type VertexConfig = StyleOptions & { radius?: number; label?: Mobject };
+export type VertexConfig = StyleOptions & { radius?: number | null | undefined; label?: Mobject | null | undefined };
 /** The style of an edge, with `tipConfig` for DiGraph (the options of `addTip`). */
 export type EdgeConfig = StyleOptions & {
-  buff?: number;
-  pathArc?: number;
-  tipConfig?: { tipLength?: number; tipWidth?: number };
+  buff?: number | null | undefined;
+  pathArc?: number | null | undefined;
+  tipConfig?: { tipLength?: number | null | undefined; tipWidth?: number | null | undefined } | null | undefined;
 };
 
 /** A layout name of Manim (from networkx). */
@@ -49,27 +49,27 @@ export type LayoutName =
 /** The options of a layout (Manim `layout_config`, networkx's keyword arguments). */
 export interface LayoutConfig {
   /** `"shell"`: the vertices of each shell. */
-  nlist?: readonly (readonly Vertex[])[];
+  nlist?: readonly (readonly Vertex[])[] | null | undefined;
   /** `"shell"`: the turn between shells. */
-  rotate?: number;
+  rotate?: number | null | undefined;
   /** `"spiral"`: the distance between turns. */
-  resolution?: number;
+  resolution?: number | null | undefined;
   /** `"tree"`: `"down"` (the default) or `"up"`. */
-  orientation?: "up" | "down";
+  orientation?: "up" | "down" | null | undefined;
   /** `"tree"`: the space between vertices, `[x, y]`. */
-  vertexSpacing?: readonly [number, number];
+  vertexSpacing?: readonly [number, number] | null | undefined;
   /** `"partite"`: the vertex sets. */
-  partitions?: readonly (readonly Vertex[])[];
+  partitions?: readonly (readonly Vertex[])[] | null | undefined;
   /** `"tree"`: the root. */
-  rootVertex?: Vertex;
+  rootVertex?: Vertex | null | undefined;
   /** `"spring"`: the number of steps. */
-  iterations?: number;
+  iterations?: number | null | undefined;
 }
 
 /** The options of `addEdges`. */
 export interface AddEdgesOptions {
-  edgeType?: (start: Point, end: Point, config: EdgeConfig) => Mobject;
-  edgeConfig?: EdgeConfig & Readonly<Record<string, unknown>>;
+  edgeType?: ((start: Point, end: Point, config: EdgeConfig) => Mobject) | null | undefined;
+  edgeConfig?: (EdgeConfig & Readonly<Record<string, unknown>>) | null | undefined;
 }
 
 /** A layout function: the position of each vertex. */
@@ -83,32 +83,32 @@ export type Layout = LayoutName | ReadonlyMap<Vertex, Point> | Readonly<Record<s
 
 /** The options of `changeLayout`. */
 export interface LayoutOptions {
-  layout?: Layout;
-  layoutScale?: number;
+  layout?: Layout | null | undefined;
+  layoutScale?: number | null | undefined;
   /** Options of the layout, such as `nlist` (shell), `resolution` (spiral), `vertexSpacing`
    * and `orientation` (tree). */
-  layoutConfig?: LayoutConfig;
+  layoutConfig?: LayoutConfig | null | undefined;
   /** The vertex sets of the `"partite"` layout. */
-  partitions?: readonly (readonly Vertex[])[];
+  partitions?: readonly (readonly Vertex[])[] | null | undefined;
   /** The root of the `"tree"` layout. */
-  rootVertex?: Vertex;
+  rootVertex?: Vertex | null | undefined;
 }
 
 /** The options of Graph and DiGraph (Manim's keyword arguments). */
 export interface GraphOptions extends LayoutOptions {
   /** True: a `MathTex` of each name. An object: the label of each vertex. */
-  labels?: boolean | Readonly<Record<string, Mobject>>;
-  labelFillColor?: Color;
+  labels?: boolean | Readonly<Record<string, Mobject>> | null | undefined;
+  labelFillColor?: Color | null | undefined;
   /** Makes a vertex from its config (default: `m.Dot`, or a labelled dot with a label). */
-  vertexType?: (config: VertexConfig) => Mobject;
+  vertexType?: ((config: VertexConfig) => Mobject) | null | undefined;
   /** The config of every vertex; a key that is a vertex name gives the config of that vertex. */
-  vertexConfig?: VertexConfig & Readonly<Record<string, unknown>>;
+  vertexConfig?: (VertexConfig & Readonly<Record<string, unknown>>) | null | undefined;
   /** Mobjects to use as vertices, by name. */
-  vertexMobjects?: Readonly<Record<string, Mobject>>;
+  vertexMobjects?: Readonly<Record<string, Mobject>> | null | undefined;
   /** Makes an edge (default: `m.Line`). */
-  edgeType?: (start: Point, end: Point, config: EdgeConfig) => Mobject;
+  edgeType?: ((start: Point, end: Point, config: EdgeConfig) => Mobject) | null | undefined;
   /** The config of every edge; a key `"u,v"` gives the config of that edge. */
-  edgeConfig?: EdgeConfig & Readonly<Record<string, unknown>>;
+  edgeConfig?: (EdgeConfig & Readonly<Record<string, unknown>>) | null | undefined;
 }
 
 const edgeKey = (u: Vertex, v: Vertex): string => `${String(u)},${String(v)}`;
@@ -116,9 +116,9 @@ const edgeKey = (u: Vertex, v: Vertex): string => `${String(u)},${String(v)}`;
 /** A dot with a label in its centre (Manim `LabeledDot`), black on white. */
 function labeledDot(config: VertexConfig): Mobject {
   const { label, radius, ...style } = config;
-  const size = label === undefined ? 0 : Math.max(label.width, label.height);
+  const size = label == null ? 0 : Math.max(label.width, label.height);
   const dot = Dot(ORIGIN, { radius: radius ?? 0.1 + size / 2, ...style });
-  if (label !== undefined) dot.add(label.moveTo(dot.getCenter()));
+  if (label != null) dot.add(label.moveTo(dot.getCenter()));
   return dot;
 }
 
@@ -157,7 +157,7 @@ function distances(vs: readonly Vertex[], es: readonly Edge[]): number[][] {
   const next = vs.map(() => [] as number[]);
   for (const [u, v] of es) {
     const [a, b] = [index.get(u), index.get(v)];
-    if (a === undefined || b === undefined) continue;
+    if (a == null || b == null) continue;
     next[a]?.push(b);
     next[b]?.push(a);
   }
@@ -255,7 +255,7 @@ function at(x: number[][], i: number, j: number): number {
 /** Sets `x[i][j]`. */
 function set(x: number[][], i: number, j: number, value: number): void {
   const row = x[i];
-  if (row !== undefined) row[j] = value;
+  if (row != null) row[j] = value;
 }
 
 /** The eigenvectors of a symmetric matrix (Jacobi), sorted by eigenvalue. */
@@ -306,7 +306,7 @@ function spectral(vs: readonly Vertex[], es: readonly Edge[], scale: number): Ma
   const l = vs.map(() => vs.map(() => 0));
   for (const [u, v] of es) {
     const [a, b] = [index.get(u), index.get(v)];
-    if (a === undefined || b === undefined || a === b) continue;
+    if (a == null || b == null || a === b) continue;
     for (const [i, j, w] of [
       [a, b, -1],
       [b, a, -1],
@@ -314,7 +314,7 @@ function spectral(vs: readonly Vertex[], es: readonly Edge[], scale: number): Ma
       [b, b, 1],
     ] as const) {
       const row = l[i];
-      if (row !== undefined) row[j] = (row[j] ?? 0) + w;
+      if (row != null) row[j] = (row[j] ?? 0) + w;
     }
   }
   const e = eigenvectors(l);
@@ -349,9 +349,9 @@ function spiral(vs: readonly Vertex[], scale: number, config: LayoutConfig): Map
 function partite(
   vs: readonly Vertex[],
   scale: number,
-  partitions: readonly (readonly Vertex[])[] | undefined,
+  partitions: readonly (readonly Vertex[])[] | undefined | null,
 ): Map<Vertex, Point> {
-  if (partitions === undefined || partitions.length === 0) {
+  if (partitions == null || partitions.length === 0) {
     return wrong("Graph", 'the "partite" layout needs the partitions', "give partitions: [[...], [...]]");
   }
   const rest = vs.filter((v) => !partitions.some((p) => p.includes(v)));
@@ -368,10 +368,10 @@ function tree(
   vs: readonly Vertex[],
   es: readonly Edge[],
   scale: number,
-  root: Vertex | undefined,
+  root: Vertex | undefined | null,
   config: LayoutConfig,
 ): Map<Vertex, Point> {
-  if (root === undefined) return wrong("Graph", 'the "tree" layout needs the root vertex', "give rootVertex");
+  if (root == null) return wrong("Graph", 'the "tree" layout needs the root vertex', "give rootVertex");
   if (es.length !== vs.length - 1) return wrong("Graph", 'the "tree" layout needs a tree');
   const neighbours = new Map<Vertex, Vertex[]>(vs.map((v) => [v, []]));
   for (const [u, v] of es) {
@@ -435,7 +435,7 @@ function tree(
   const [width, height] = [xMax - xMin, yMax - yMin];
   const spacing = config.vertexSpacing;
   const sf: Point =
-    spacing !== undefined
+    spacing != null
       ? [spacing[0], spacing[1]]
       : width > 0 || height > 0
         ? [(2 * scale) / Math.max(width, height), (2 * scale) / Math.max(width, height)]
@@ -449,7 +449,16 @@ function positionsOf(p: ReadonlyMap<Vertex, Point> | Readonly<Record<string, Poi
 
 /** The position of each vertex in `layout` (Manim `_determine_graph_layout`). */
 function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: LayoutOptions): Map<Vertex, Point> {
-  const { layout = "spring", layoutScale = 2, layoutConfig = {}, partitions, rootVertex } = o;
+  const {
+    layout: layoutValue = "spring",
+    layoutScale: layoutScaleValue = 2,
+    layoutConfig: layoutConfigValue = {},
+    partitions,
+    rootVertex,
+  } = o;
+  const layout = layoutValue ?? "spring";
+  const layoutScale = layoutScaleValue ?? 2;
+  const layoutConfig = layoutConfigValue ?? {};
   if (typeof layout === "function") return positionsOf(layout(vs, es, { scale: layoutScale, ...layoutConfig }));
   if (typeof layout !== "string") return positionsOf(layout);
   switch (layout) {
@@ -506,17 +515,17 @@ export class GraphMobject extends Mobject {
     const names = new Set(vertices.map(String));
     this.#defaultVertexConfig = Object.fromEntries(Object.entries(o.vertexConfig ?? {}).filter(([k]) => !names.has(k)));
     this.#defaultEdgeConfig = Object.fromEntries(Object.entries(o.edgeConfig ?? {}).filter(([k]) => !k.includes(",")));
-    if (o.edgeType !== undefined) this.#edgeType = o.edgeType;
+    if (o.edgeType != null) this.#edgeType = o.edgeType;
     this.addVertices(...vertices, {
-      ...(o.labels === undefined ? {} : { labels: o.labels }),
+      ...(o.labels == null ? {} : { labels: o.labels }),
       labelFillColor: o.labelFillColor ?? BLACK,
-      ...(o.vertexType === undefined ? {} : { vertexType: o.vertexType }),
-      ...(o.vertexConfig === undefined ? {} : { vertexConfig: o.vertexConfig }),
-      ...(o.vertexMobjects === undefined ? {} : { vertexMobjects: o.vertexMobjects }),
+      ...(o.vertexType == null ? {} : { vertexType: o.vertexType }),
+      ...(o.vertexConfig == null ? {} : { vertexConfig: o.vertexConfig }),
+      ...(o.vertexMobjects == null ? {} : { vertexMobjects: o.vertexMobjects }),
     });
     const pos = layoutOf(vertices, edges, o);
     for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
-    this.addEdges(...edges, o.edgeConfig === undefined ? {} : { edgeConfig: o.edgeConfig });
+    this.addEdges(...edges, o.edgeConfig == null ? {} : { edgeConfig: o.edgeConfig });
     this.addUpdater((g) => g.updateEdges());
   }
 
@@ -554,12 +563,12 @@ export class GraphMobject extends Mobject {
     ...args: (
       | Vertex
       | {
-          positions?: Readonly<Record<string, Point>>;
-          labels?: boolean | Readonly<Record<string, Mobject>>;
-          labelFillColor?: Color;
-          vertexType?: (config: VertexConfig) => Mobject;
-          vertexConfig?: VertexConfig & Readonly<Record<string, unknown>>;
-          vertexMobjects?: Readonly<Record<string, Mobject>>;
+          positions?: Readonly<Record<string, Point>> | null | undefined;
+          labels?: boolean | Readonly<Record<string, Mobject>> | null | undefined;
+          labelFillColor?: Color | null | undefined;
+          vertexType?: ((config: VertexConfig) => Mobject) | null | undefined;
+          vertexConfig?: (VertexConfig & Readonly<Record<string, unknown>>) | null | undefined;
+          vertexMobjects?: Readonly<Record<string, Mobject>> | null | undefined;
         }
     )[]
   ): Mobject[] {
@@ -578,9 +587,9 @@ export class GraphMobject extends Mobject {
       const config = {
         ...this.#defaultVertexConfig,
         ...vertexConfigOf(o.vertexConfig, v),
-        ...(label === undefined ? {} : { label }),
+        ...(label == null ? {} : { label }),
       };
-      const make = o.vertexType ?? (label === undefined ? (c: VertexConfig) => Dot(ORIGIN, c) : labeledDot);
+      const make = o.vertexType ?? (label == null ? (c: VertexConfig) => Dot(ORIGIN, c) : labeledDot);
       const mob = (o.vertexMobjects?.[String(v)] ?? make(config)).moveTo(o.positions?.[String(v)] ?? center);
       this.vertices.set(v, mob);
       this.add(mob);
@@ -608,7 +617,7 @@ export class GraphMobject extends Mobject {
     const added: Mobject[] = [];
     const missing = [...new Set(edges.flat())].filter((v) => !this.vertices.has(v));
     added.push(...this.addVertices(...missing));
-    if (o?.edgeType !== undefined) this.#edgeType = o.edgeType;
+    if (o?.edgeType != null) this.#edgeType = o.edgeType;
     for (const [u, v] of edges) {
       const key = edgeKey(u, v);
       const config = { ...this.#defaultEdgeConfig, ...edgeConfigOf(o?.edgeConfig, key) };
@@ -642,16 +651,19 @@ export class GraphMobject extends Mobject {
 }
 
 function vertexConfigOf(
-  config: (VertexConfig & Readonly<Record<string, unknown>>) | undefined,
+  config: (VertexConfig & Readonly<Record<string, unknown>>) | undefined | null,
   v: Vertex,
 ): VertexConfig {
   const own = config?.[String(v)];
-  return typeof own === "object" && own !== null ? own : {};
+  return typeof own === "object" && own != null ? own : {};
 }
 
-function edgeConfigOf(config: (EdgeConfig & Readonly<Record<string, unknown>>) | undefined, key: string): EdgeConfig {
+function edgeConfigOf(
+  config: (EdgeConfig & Readonly<Record<string, unknown>>) | undefined | null,
+  key: string,
+): EdgeConfig {
   const own = config?.[key];
-  return typeof own === "object" && own !== null ? own : {};
+  return typeof own === "object" && own != null ? own : {};
 }
 
 /** Manim's `Graph(vertices, edges, opts)`: dots joined by lines, in the `"spring"` layout by

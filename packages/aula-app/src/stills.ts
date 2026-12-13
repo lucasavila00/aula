@@ -21,7 +21,7 @@ interface StillImage {
 /** What the stills need of the app: the build, the render task, and URLs of blobs. */
 export interface StillsEnv {
   /** The stills of chapter `chapter` of the video `name` (build/client.ts). */
-  ask(name: string, chapter: number): Promise<ChapterStills | null>;
+  ask(name: string, chapter: number): Promise<ChapterStills | null | undefined>;
   /** The PNG of each frame of `frames` of `scene` (render-task.ts). */
   paint(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
   /** A URL of `blob` for an `img`, until it is dropped, once its picture is decoded: an `img`
@@ -37,7 +37,7 @@ export interface Stills {
   /** The still of paragraph `paragraph` of chapter `chapter` (0: the first after the title card)
    * of the video `name`, with the files of `revision`; null when the chapter is not drawn. The
    * same request gives the same promise, until the files change. */
-  still(name: string, chapter: number, paragraph: number, revision: number): Promise<StillImage | null>;
+  still(name: string, chapter: number, paragraph: number, revision: number): Promise<StillImage | null | undefined>;
   /** The files changed: the kept stills go, and `revision` grows. */
   forget(): void;
 }
@@ -45,11 +45,11 @@ export interface Stills {
 export function articleStills(env: StillsEnv): Stills {
   const revision = createStore(0);
   /** The stills of each chapter, and the still of each paragraph, by revision, video and chapter. */
-  const chapters = new Map<string, Promise<StillImage[] | null>>();
-  const paragraphs = new Map<string, Promise<StillImage | null>>();
-  const chapterOf = async (name: string, chapter: number): Promise<StillImage[] | null> => {
+  const chapters = new Map<string, Promise<StillImage[] | null | undefined>>();
+  const paragraphs = new Map<string, Promise<StillImage | null | undefined>>();
+  const chapterOf = async (name: string, chapter: number): Promise<StillImage[] | null | undefined> => {
     const found = await env.ask(name, chapter);
-    if (found === null) return null;
+    if (found == null) return null;
     const blobs = await env.paint(found.scene, found.frames);
     const urls = await Promise.all(blobs.map((blob) => env.url(blob)));
     return urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" }));
@@ -59,10 +59,10 @@ export function articleStills(env: StillsEnv): Stills {
     still: (name, chapter, paragraph, at) => {
       const key = JSON.stringify([at, name, chapter, paragraph]);
       const kept = paragraphs.get(key);
-      if (kept !== undefined) return kept;
+      if (kept != null) return kept;
       const of = JSON.stringify([at, name, chapter]);
       let images = chapters.get(of);
-      if (images === undefined) {
+      if (images == null) {
         images = chapterOf(name, chapter);
         chapters.set(of, images);
       }

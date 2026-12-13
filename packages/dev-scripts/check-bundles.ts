@@ -41,5 +41,5 @@ const result = spawnSync(
   ],
   { cwd: import.meta.dirname, stdio: "inherit" },
 );
-if (result.error !== undefined) throw result.error;
+if (result.error != null) throw result.error;
 process.exitCode = result.status ?? 1;

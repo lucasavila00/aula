@@ -226,7 +226,7 @@ test("NumberLine maps numbers to points and back", () => {
       0.5,
     ]
   `);
-  expect([line.ticks.submobjects.length, line.numbers.submobjects.map((n) => n.text()), line.tip !== undefined])
+  expect([line.ticks.submobjects.length, line.numbers.submobjects.map((n) => n.text()), line.tip != null])
     .toMatchInlineSnapshot(`
       [
         5,

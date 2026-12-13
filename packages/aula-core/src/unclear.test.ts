@@ -39,7 +39,7 @@ const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title = say
   );
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
-  const script = narrationScript(project, read.value === undefined ? [] : [read.value]);
+  const script = narrationScript(project, read.value == null ? [] : [read.value]);
   return script.flat().map((cue) => unclearWords(cue.words));
 };
 

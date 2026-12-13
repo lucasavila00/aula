@@ -16,7 +16,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 declare global {
   interface Window {
     /** The fake narrator: it answers the requests of the build on `port`. */
-    aulaNarrator?: (port: MessagePort, real: MessagePort) => void;
+    aulaNarrator?: ((port: MessagePort, real: MessagePort) => void) | null | undefined;
   }
 }
 
@@ -24,13 +24,18 @@ declare global {
 export function narratorSwap(): void {
   Object.defineProperty(window, "Worker", {
     value: new Proxy(Worker, {
-      construct: (real, args: [URL | string, WorkerOptions?]) => {
+      construct: (real, args: [URL | string, (WorkerOptions | null | undefined)?]) => {
         const worker: Worker = Reflect.construct(real, args);
         if (args[1]?.name !== "aula-pool") return worker;
         const post = worker.postMessage.bind(worker);
         Object.defineProperty(worker, "postMessage", {
           value: (
-            message: { kind?: string; module?: string; name?: string; arg?: { narrator?: MessagePort } },
+            message: {
+              kind?: string | null | undefined;
+              module?: string | null | undefined;
+              name?: string | null | undefined;
+              arg?: { narrator?: MessagePort | null | undefined } | null | undefined;
+            },
             transfer: Transferable[] = [],
           ) => {
             const narrator = message.arg?.narrator;

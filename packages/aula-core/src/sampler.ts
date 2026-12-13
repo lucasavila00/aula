@@ -251,10 +251,10 @@ export class SceneSampler implements Disposable {
    * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text
    * scene centres its text; the sampler moves it into the band. With `text` null, the frame
    * of this scene alone, unscaled and without a band. */
-  slide(k: number, camera: number, chrome: boolean, text: SceneSampler | null): FrameCommands {
+  slide(k: number, camera: number, chrome: boolean, text: SceneSampler | null | undefined): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
-    f.length = e.slide(this.#handle, text === null ? 0xffffffff : text.#handle, k, camera, chrome ? 1 : 0);
+    f.length = e.slide(this.#handle, text == null ? 0xffffffff : text.#handle, k, camera, chrome ? 1 : 0);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);
@@ -285,7 +285,7 @@ export class SceneSampler implements Disposable {
   /** The plan of the texture of each picture for an output of `scale` pixels for each pixel of
    * the scene: the largest size of the picture on screen in the chapter, at most 8192 pixels a
    * side; null for a picture that never shows (crates/aula-texture, as the export). */
-  plan(scale: number): (TexturePlan | null)[] {
+  plan(scale: number): (TexturePlan | null | undefined)[] {
     const e = this.#exports;
     const count = e.plan(this.#handle, scale);
     return Array.from({ length: count }, (_, i) => {
@@ -422,7 +422,7 @@ export function sceneLayers(bytes: Uint8Array): SceneLayer[] {
     const kind = view.getUint32(s + 8, true);
     const data = view.getUint32(s + 12, true);
     const paintAt = PAINT_AT[kind];
-    const paint = paintAt === undefined ? [] : Array.from({ length: 9 }, (_, k) => float(data + paintAt + k));
+    const paint = paintAt == null ? [] : Array.from({ length: 9 }, (_, k) => float(data + paintAt + k));
     const tracks: SceneKey[][] = [];
     if (kind === KIND.RAW) {
       for (let t = 0; t < 9; t++) {

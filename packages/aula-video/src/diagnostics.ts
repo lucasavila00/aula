@@ -30,8 +30,8 @@ export class Problems extends Error {
 /** The error of a wrong argument, such as an unknown project or chapter name: the message
  * says the fix, and `hint` is only for a message that does not list the valid choices. It has no
  * location and no frames, because aula's own code is not at fault. */
-export function wrongArgument(message: string, hint?: string): Problems {
-  return new Problems([error(message, { code: "wrong-argument", ...(hint === undefined ? {} : { hint }) })]);
+export function wrongArgument(message: string, hint?: string | null | undefined): Problems {
+  return new Problems([error(message, { code: "wrong-argument", ...(hint == null ? {} : { hint }) })]);
 }
 
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic
