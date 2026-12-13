@@ -243,7 +243,7 @@ async function reachable(page: Page, control: Locator, touch: boolean): Promise<
   const hit = await control.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const at = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-    return at !== null && element.contains(at);
+    return at != null && element.contains(at);
   });
   expect(hit, `${control.toString()} takes the pointer`).toBe(true);
 }

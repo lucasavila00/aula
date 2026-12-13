@@ -26,7 +26,10 @@ import { attempt } from "./pool.ts";
 /** Resolves a package specifier of a `theme` field (#1444) like an import from `folder` (the
  * folder of `aula.json`): the absolute path of its module, or undefined when it does not
  * resolve. The host of Node gives one (`./node`); a test gives a plain fake. */
-export type ResolveSpecifier = (folder: string, specifier: string) => string | undefined | Promise<string | undefined>;
+export type ResolveSpecifier = (
+  folder: string,
+  specifier: string,
+) => string | undefined | Promise<string | undefined | null> | null;
 
 /** True when the `theme` value `written` is a package specifier (#1444): it does not start
  * with `./` or `../`, so it is resolved like an import, never as a path. */
@@ -52,7 +55,7 @@ export interface DeclaredRoot {
   themeWritten: string;
   /** The `theme` field as a package specifier (#1444), when it does not start with `./` or
    * `../`; undefined for a relative path. The bundle imports this specifier as written. */
-  themeSpecifier: string | undefined;
+  themeSpecifier: string | undefined | null;
   /** The language of the narration: the required `language` field of `aula.json` (#1429,
    * #1449, #1418). Every video of the root has this language. */
   language: NarrationLanguage;
@@ -91,7 +94,7 @@ async function declared(
   root: string,
   folder: string,
   file: string,
-  resolveSpecifier?: ResolveSpecifier,
+  resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<DeclaredRoot> {
   const shown = path.relative(root, file) || file;
   const read = await attempt(Promise.resolve().then(() => capabilities.fs.readFileSync(file, "utf8")));
@@ -103,16 +106,16 @@ async function declared(
   const themeWritten = parsed.data.theme;
   const themeSpecifier = isThemeSpecifier(themeWritten) ? themeWritten : undefined;
   let theme: string;
-  if (themeSpecifier === undefined) {
+  if (themeSpecifier == null) {
     theme = path.resolve(folder, themeWritten);
   } else {
     // A resolver that fails resolves nothing: the specifier is named, not its failure.
-    let resolved: string | undefined;
-    if (resolveSpecifier !== undefined) {
+    let resolved: string | undefined | null;
+    if (resolveSpecifier != null) {
       const tried = await attempt(Promise.resolve().then(() => resolveSpecifier(folder, themeSpecifier)));
       if (tried._tag === "Right") resolved = tried.right;
     }
-    if (resolved === undefined) {
+    if (resolved == null) {
       throw unresolvedTheme(shown, path.relative(root, folder) || ".", themeSpecifier);
     }
     theme = path.isAbsolute(resolved) ? resolved : path.resolve(folder, resolved);
@@ -137,9 +140,7 @@ export function missingModuleError(root: string, found: DeclaredRoot, kind: "ent
   const written = kind === "entry" ? found.entryWritten : found.themeWritten;
   const module = kind === "entry" ? found.entry : found.theme;
   const missing =
-    kind === "theme" && found.themeSpecifier !== undefined
-      ? `but it does not exist`
-      : `but ${shown(module)} does not exist`;
+    kind === "theme" && found.themeSpecifier != null ? `but it does not exist` : `but ${shown(module)} does not exist`;
   return new Problems([
     error(`${shown(found.file)} declares ${kind} "${written}", ${missing}`, {
       code: "bad-entry",
@@ -159,8 +160,8 @@ export async function declaredRoot(
   capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
-  resolveSpecifier?: ResolveSpecifier,
-): Promise<DeclaredRoot | null> {
+  resolveSpecifier?: ResolveSpecifier | null | undefined,
+): Promise<DeclaredRoot | null | undefined> {
   for (let dir = path.resolve(folder); ;) {
     const file = path.join(dir, "aula.json");
     if (capabilities.fs.existsSync(file)) return await declared(capabilities, root, dir, file, resolveSpecifier);

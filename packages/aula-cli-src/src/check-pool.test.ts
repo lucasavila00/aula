@@ -115,7 +115,7 @@ const FAKE_WORKERS = 256;
 /** A pool on the core of the pool, with fake workers. A worker answers each task with
  * `answer(task)` at once, or holds it (`undefined`) until `release`. `sent` has every task that a
  * worker got, `held` the tasks that wait for `release`. */
-function fakePool(answer: (request: TaskRequest) => Reply | undefined): {
+function fakePool(answer: (request: TaskRequest) => Reply | undefined | null): {
   pool: Pool;
   sent: TaskRequest[];
   held: () => number;
@@ -134,7 +134,7 @@ function fakePool(answer: (request: TaskRequest) => Reply | undefined): {
           }
           sent.push(message);
           const reply = answer(message);
-          if (reply === undefined) held.push({ request: message, listener });
+          if (reply == null) held.push({ request: message, listener });
           else queueMicrotask(() => answerTask(listener, message, reply));
         },
         kill() {
@@ -210,7 +210,7 @@ test("a series: a cue that fails fails only its video", { timeout: 60_000 }, asy
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   const failing = first.cues.find((cue) => !second.cues.includes(cue));
-  if (failing === undefined) throw new Error("the first video has no cue of its own");
+  if (failing == null) throw new Error("the first video has no cue of its own");
   const fake = fakePool((request) =>
     cueKey(request) === failing ? { kind: "fail", message: "the cue failed" } : cueReply(request),
   );

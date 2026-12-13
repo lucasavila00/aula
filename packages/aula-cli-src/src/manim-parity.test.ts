@@ -25,18 +25,18 @@ import {
 const script = fileURLToPath(new URL("./manim_parity.py", import.meta.url));
 
 function isReport(value: unknown): value is ParityReport {
-  if (typeof value !== "object" || value === null) return false;
+  if (typeof value !== "object" || value == null) return false;
   return "stills" in value && "anims" in value && "boxes" in value && "rates" in value && "helpers" in value;
 }
 
-function manimReport(pixels: string | undefined): ParityReport {
+function manimReport(pixels: string | undefined | null): ParityReport {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "aula-manim-"));
   const json = path.join(dir.path, "manim.json");
   const python = process.env["AULA_MANIM_PYTHON"] ?? "python3";
   const args = ["run", "--python", python, script, json];
-  if (pixels !== undefined) args.push(pixels);
+  if (pixels != null) args.push(pixels);
   const env = { ...process.env };
-  if (env["DEVELOPER_DIR"] === undefined && process.platform === "darwin") {
+  if (env["DEVELOPER_DIR"] == null && process.platform === "darwin") {
     env["DEVELOPER_DIR"] = "/Applications/Xcode.app/Contents/Developer";
   }
   const run = spawnSync("uv", args, { env, encoding: "utf8" });
@@ -59,7 +59,7 @@ test.skipIf(process.env["AULA_MANIM_PARITY"] !== "1")(
     const found: string[] = [];
     for (const [name, png] of Object.entries(aula)) {
       const file = files.find((item) => item.startsWith(`${name}_`));
-      if (file === undefined) {
+      if (file == null) {
         found.push(`${name}: no Manim PNG`);
         continue;
       }

@@ -31,9 +31,9 @@ class FakeContainer implements IsolationContainer {
   constructor(registration: IsolationRegistration | null | undefined) {
     this.registration = registration;
   }
-  register(url: string): Promise<IsolationRegistration | undefined> {
+  register(url: string): Promise<IsolationRegistration | undefined | null> {
     this.registered.push(url);
-    return this.registration === null ? Promise.reject(new Error("refused")) : Promise.resolve(this.registration);
+    return this.registration == null ? Promise.reject(new Error("refused")) : Promise.resolve(this.registration);
   }
   addEventListener(_type: "controllerchange", listener: () => void): void {
     this.listeners.push(listener);
@@ -47,7 +47,10 @@ class FakeContainer implements IsolationContainer {
 /** A page with `container`, and what it did: its loads again, its downloads and its failures. Its
  * document's baseURI is the site root, as a real video page's `<base href="../">` pins it there,
  * so `isolation.js` registers at the site root. */
-function fakePage(container: FakeContainer | undefined, options: { isolated?: boolean; frame?: boolean } = {}) {
+function fakePage(
+  container: FakeContainer | undefined | null,
+  options: { isolated?: boolean | null | undefined; frame?: boolean | null | undefined } = {},
+) {
   const storage = new Map<string, string>();
   const done = { reloads: 0, downloads: 0, failed: 0 };
   const attributes = new Map<string, string>();
@@ -57,7 +60,7 @@ function fakePage(container: FakeContainer | undefined, options: { isolated?: bo
     isSecureContext: true,
     top: options.frame === true ? {} : self,
     self,
-    navigator: container === undefined ? {} : { serviceWorker: container },
+    navigator: container == null ? {} : { serviceWorker: container },
     sessionStorage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => {

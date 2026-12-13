@@ -38,13 +38,13 @@ export interface PredictClock {
   predict(
     capabilities: Capabilities<RunStorageCapability>,
     words: readonly string[],
-    text?: TextCue,
+    text?: TextCue | null | undefined,
   ): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
 }
 
 /** The location of a script cue's `place` (`file:line`), when it has one. */
-function cueLocation(place: string | undefined): Location | undefined {
-  if (place === undefined) return undefined;
+function cueLocation(place: string | undefined | null): Location | undefined | null {
+  if (place == null) return undefined;
   const colon = place.lastIndexOf(":");
   const line = Number(place.slice(colon + 1));
   return colon > 0 && Number.isInteger(line) ? { file: place.slice(0, colon), line, col: 0 } : undefined;
@@ -56,7 +56,7 @@ function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): D
   const location = cueLocation(cue.place);
   return error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
     code: "cue-no-spoken",
-    ...(location === undefined ? {} : { location }),
+    ...(location == null ? {} : { location }),
     hint: `give the ${cue.kind} words that the narrator can say`,
   });
 }
@@ -65,7 +65,7 @@ function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): D
 type TimeCue = (
   storage: Capabilities<RunStorageCapability>,
   cue: ScriptCue,
-) => Promise<Either<"no-phonemes" | "no-spoken", Timing> | null>;
+) => Promise<Either<"no-phonemes" | "no-spoken", Timing> | null | undefined>;
 
 /** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
  * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.
@@ -74,19 +74,19 @@ type TimeCue = (
 async function timeCues(
   timeCue: TimeCue,
   chapters: readonly ScriptCue[][],
-  only: readonly number[] | null,
+  only: readonly number[] | null | undefined,
   names: readonly string[],
 ): Promise<{ timings: Map<number, Timing[]>; unspoken: Map<number, Diagnostic[]> }> {
   const storage = runStorageCapabilities(processRunStorage);
   const cues = [...chapters.entries()]
-    .filter(([index]) => only === null || only.includes(index))
+    .filter(([index]) => only == null || only.includes(index))
     .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
   const timed = await inScriptOrder(cues, ({ cue }) => timeCue(storage, cue));
   const timings = new Map<number, Timing[]>();
   const unspoken = new Map<number, Diagnostic[]>();
   for (const [i, { index, cue }] of cues.entries()) {
     const time = timed[i];
-    if (time === null || time === undefined || time._tag === "Left") {
+    if (time == null || time._tag === "Left") {
       unspoken.set(index, [...(unspoken.get(index) ?? []), cueNoSpoken(cue, index, names)]);
       continue;
     }
@@ -109,15 +109,15 @@ const predictOf =
 export async function clock(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
-  only: readonly number[] | null = null,
+  only: readonly number[] | null | undefined = null,
   names: readonly string[] = [],
 ): Promise<ReadonlyMap<number, Narration>> {
   const { timings, unspoken } = await timeCues(predictOf(source), chapters, only, names);
   const first = [...unspoken.values()].flat()[0];
-  if (first !== undefined) throw new Problems([first]);
+  if (first != null) throw new Problems([first]);
   const narrations = new Map<number, Narration>();
   for (const [index, cues] of chapters.entries()) {
-    if (only !== null && !only.includes(index)) continue;
+    if (only != null && !only.includes(index)) continue;
     narrations.set(index, timeChapter(cues, timings.get(index) ?? []));
   }
   return narrations;
@@ -138,7 +138,7 @@ export interface Clocked {
  * no `cue` (a fake narrator in a test), fall back to `unclearWords`. */
 function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWord[] {
   const cue = timing.cue;
-  if (cue === undefined) return unclearWords(words);
+  if (cue == null) return unclearWords(words);
   return unclearWordsFrom(words, cue.unknowns, cue.alonePhonemes);
 }
 
@@ -146,7 +146,7 @@ function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWor
 async function clockedWith(
   time: TimeCue,
   chapters: readonly ScriptCue[][],
-  only: readonly number[] | null,
+  only: readonly number[] | null | undefined,
   names: readonly string[],
 ): Promise<Clocked> {
   const { timings, unspoken } = await timeCues(time, chapters, only, names);
@@ -154,12 +154,12 @@ async function clockedWith(
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
   if (unspoken.size > 0) return { narrations, unclear, unspoken };
   for (const [index, cues] of chapters.entries()) {
-    if (only !== null && !only.includes(index)) continue;
+    if (only != null && !only.includes(index)) continue;
     const chapterTimings = timings.get(index) ?? [];
     narrations.set(index, timeChapter(cues, chapterTimings));
     unclear[index] = cues.map((cue, i) => {
       const timing = chapterTimings[i];
-      return timing === undefined ? [] : unclearFromTiming(cue.words, timing);
+      return timing == null ? [] : unclearFromTiming(cue.words, timing);
     });
   }
   return { narrations, unclear, unspoken };
@@ -173,7 +173,7 @@ async function clockedWith(
 export async function clockPredicted(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
-  only: readonly number[] | null = null,
+  only: readonly number[] | null | undefined = null,
   names: readonly string[] = [],
 ): Promise<Clocked> {
   return clockedWith(predictOf(source), chapters, only, names);
@@ -182,7 +182,7 @@ export async function clockPredicted(
 /** The narration of chapter `index`. */
 export function narrationAt(narrations: ReadonlyMap<number, Narration>, index: number): Narration {
   const narration = narrations.get(index);
-  if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
+  if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
   return narration;
 }
 
@@ -226,7 +226,7 @@ export interface CheckedAndTimed<T> {
   /** The narration script of every chapter (a chapter that did not load is empty). */
   cues: ScriptCue[][];
   /** The result of the clock, or null when the order pass has an error. */
-  timed: T | null;
+  timed: T | null | undefined;
 }
 
 /** `check` on one project: reads every chapter (its text and text problems) and checks the text
@@ -243,7 +243,7 @@ export interface CheckedAndTimed<T> {
 export async function checkTimed<T>(
   project: ResolvedVideo,
   host: Host,
-  only: readonly number[] | null,
+  only: readonly number[] | null | undefined,
   pause: Pause,
   time: (cues: ScriptCue[][]) => Promise<T>,
 ): Promise<CheckedAndTimed<T>> {
@@ -255,7 +255,7 @@ export async function checkTimed<T>(
   }
   const unloaded = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
-    if (r.value === undefined) unloaded.set(i + 1, r.diagnostics);
+    if (r.value == null) unloaded.set(i + 1, r.diagnostics);
   });
   const all = reads.map((r) => r.value ?? EMPTY);
   // The diagnostics of each chapter that loaded: its read, then the problems of its text. Call
@@ -263,7 +263,7 @@ export async function checkTimed<T>(
   const own = new Map<number, Diagnostic[]>();
   const textRules = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
-    if (r.value !== undefined) {
+    if (r.value != null) {
       const checked = textProblems(r.value);
       textRules.set(i + 1, checked);
       own.set(i + 1, [...r.diagnostics, ...checked]);
@@ -271,8 +271,8 @@ export async function checkTimed<T>(
   });
   const cues = narrationScript(project, all);
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
-  const inScope = (index: number): boolean => only === null || only.includes(index);
-  let timing: Promise<Either<unknown, T>> | undefined;
+  const inScope = (index: number): boolean => only == null || only.includes(index);
+  let timing: Promise<Either<unknown, T>> | undefined | null;
   if (![...own].some(([index, d]) => inScope(index) && d.some(isError))) {
     // The narrator never gets a text with an error of the read (a paragraph that is too long).
     timing = settled(time(cues));
@@ -281,7 +281,7 @@ export async function checkTimed<T>(
       // The check runs the timeline again: its diagnostics take the place of the read's.
       const run = checkChapter(project, index, { host });
       const text = all[index - 1];
-      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : (textRules.get(index) ?? []))]);
+      own.set(index, [...run.diagnostics, ...(index === 0 || text == null ? [] : (textRules.get(index) ?? []))]);
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
@@ -306,7 +306,7 @@ export async function checkTimed<T>(
     chapters: new Map(byChapter.filter(([index]) => inScope(index))),
     unloaded: new Set(unloaded.keys()),
   };
-  if (timing === undefined || errors > 0) return { checked, cues, timed: null };
+  if (timing == null || errors > 0) return { checked, cues, timed: null };
   const timed = await timing;
   if (timed._tag === "Left") throw timed.left;
   return { checked, cues, timed: timed.right };
@@ -316,14 +316,14 @@ export async function checkTimed<T>(
 export async function checkProject(
   project: ResolvedVideo,
   host: Host,
-  only: readonly number[] | null,
+  only: readonly number[] | null | undefined,
   pause: Pause,
 ): Promise<Checked> {
   return (await checkTimed(project, host, only, pause, () => Promise.resolve(null))).checked;
 }
 
 /** The chapter indexes of the chapter names `only`: null (every chapter) when none is given. */
-export function chapterIndexes(project: ResolvedVideo, only: readonly string[]): number[] | null {
+export function chapterIndexes(project: ResolvedVideo, only: readonly string[]): number[] | null | undefined {
   const names = chapterNames(project);
   return only.length === 0 ? null : only.map((name) => chapterIndex(names, name));
 }

@@ -31,7 +31,7 @@ export function chapterIndex(names: readonly string[], name: string): number {
 
 /** The storyboard header: `# <title>`, then the project's storyboard. */
 export function header(project: ResolvedVideo): string {
-  const body = project.storyboard.trim();
+  const body = (project.storyboard ?? "").trim();
   return body === "" ? `# ${project.title}\n` : `# ${project.title}\n\n${body}\n`;
 }
 
@@ -51,7 +51,7 @@ export function chapterText(project: ResolvedVideo, host: Host, index: number): 
  * `line`. Throws when the line is in no paragraph, with the lines where the paragraphs start. */
 export function paragraphCue(text: ChapterText, name: string, line: number): number {
   const p = paragraphAt(text, line);
-  if (p !== undefined) return p + 1;
+  if (p != null) return p + 1;
   const starts = text.paragraphs.flatMap((q) => (q.place ? [String(q.place.line)] : []));
   const list = starts.length > 1 ? `${starts.slice(0, -1).join(", ")} and ${starts.at(-1) ?? ""}` : starts.join("");
   throw wrongArgument(`line ${String(line)} of ${name} is in no paragraph; the paragraphs start at lines ${list}`);

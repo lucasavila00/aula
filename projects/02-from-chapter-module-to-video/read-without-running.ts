@@ -17,7 +17,7 @@ const CORE: m.Point = [-1.2, 1.0];
 
 /** One tile of the timeline column with its word lines and its socket, without its plug. */
 const tileGroup = (t: kit.aula.Tile): m.Mobject =>
-  m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x !== undefined));
+  m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x != null));
 
 /** A tile slides into the engine box and is gone. */
 const intoEngine = (g: m.Mobject): m.Animation => g.animate.moveTo(CORE).scale(0.15).setOpacity(0);
@@ -81,7 +81,7 @@ export default AulaChapter({
       top: [-5.0, 2.1],
     });
     const tiles = column.tiles.map(tileGroup);
-    const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
+    const plugs = column.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
     const pile: m.Point[] = [
       [-3.05, 0.3],
       [-2.95, 0.58],

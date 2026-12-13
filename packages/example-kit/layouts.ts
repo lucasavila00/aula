@@ -63,7 +63,7 @@ export function box(text: string, color: m.Color, width: number, height: number,
 export interface ChipOptions {
   width: number;
   /** The label. `null`: none. */
-  label: string | null;
+  label: string | null | undefined;
   /** The font size of the label. */
   size: number;
   /** The fill opacity. */
@@ -86,7 +86,7 @@ export function chip(height: number, color: m.Color, given: Partial<ChipOptions>
     .setStroke(color, { width: 2.0, opacity: 1.0 })
     .setFill(color, { opacity: o.opacity });
   const group = m.VGroup(rect);
-  if (o.label !== null) {
+  if (o.label != null) {
     group.add(m.Text(o.label, { fontSize: o.size, color: INK }).moveTo(rect));
   }
   return group;
@@ -108,9 +108,9 @@ export interface LadderOptions {
   /** The font size of the labels. */
   size: number;
   /** The caption above. `null`: none. */
-  top: string | null;
+  top: string | null | undefined;
   /** The caption below. `null`: none. */
-  bottom: string | null;
+  bottom: string | null | undefined;
   /** Show the names. */
   labels: boolean;
 }
@@ -147,10 +147,10 @@ export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Par
     )
     .arrange(m.DOWN, { buff: o.buff });
   const group = m.VGroup(rungs);
-  if (o.top !== null) {
+  if (o.top != null) {
     group.add(m.Text(o.top, { fontSize: 16.0, color: DIM }).nextTo(rungs, m.UP, { buff: 0.12 }));
   }
-  if (o.bottom !== null) {
+  if (o.bottom != null) {
     group.add(m.Text(o.bottom, { fontSize: 16.0, color: DIM }).nextTo(rungs, m.DOWN, { buff: 0.12 }));
   }
   const rung = (i: number): m.Mobject => group.submobjects[0]!.submobjects[i]!;

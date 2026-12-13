@@ -12,7 +12,7 @@ function groups(
   const out = new Map<string, (VideoFacts & { music: NonNullable<VideoFacts["music"]> })[]>();
   for (const video of videos) {
     const music = video.music;
-    if (music === undefined) continue;
+    if (music == null) continue;
     const k = key(music);
     out.set(k, [...(out.get(k) ?? []), { ...video, music }]);
   }

@@ -40,20 +40,23 @@ export interface StressCase {
   /** The sizes ×1, ×2, ×4. */
   readonly sizes: readonly [number, number, number];
   /** The lengths ×1, ×2, ×4 in seconds, for a case with a length. */
-  readonly lengths?: readonly [number, number, number];
+  readonly lengths?: readonly [number, number, number] | null | undefined;
   /** The order of the growth of the memory (and of the scene bytes) along n and along t. */
-  readonly order: { readonly n: number; readonly t?: number };
+  readonly order: { readonly n: number; readonly t?: number | null | undefined };
   /** The most scene bytes of a chapter at each point. */
   readonly sceneBudget: number;
   /** (b) cases: the point just above the limit, and the start of the error of the limit. */
-  readonly limit?: {
-    readonly name: string;
-    readonly n: number;
-    readonly t: number;
-    readonly message: string;
-    /** The project of the point above the limit, when it is not `build`. */
-    readonly build?: (n: number, t: number) => Built;
-  };
+  readonly limit?:
+    | {
+        readonly name: string;
+        readonly n: number;
+        readonly t: number;
+        readonly message: string;
+        /** The project of the point above the limit, when it is not `build`. */
+        readonly build?: ((n: number, t: number) => Built) | null | undefined;
+      }
+    | null
+    | undefined;
   readonly build: (n: number, t: number) => Built;
 }
 
@@ -85,7 +88,7 @@ export const host: Host = {
   exists: () => true,
   media: (file) => {
     const found = /(?:^|\/)((?:clips|samples)\/[^/]+)$/.exec(file);
-    if (found?.[1] === undefined) return undefined;
+    if (found?.[1] == null) return undefined;
     const at = path.join(CLIPS, found[1]);
     return { size: statSync(at).size, read: () => new Uint8Array(readFileSync(at)) };
   },
@@ -521,7 +524,7 @@ export const CASES: readonly StressCase[] = [
         chainOfDots.forEach((dot, i) => {
           const before = chainOfDots[i - 1];
           dot.addUpdater((d) =>
-            before === undefined
+            before == null
               ? d.moveTo([x.getValue(), 0])
               : d.moveTo(m.add(before.getCenter(), [10 / n, Math.sin(i * 0.3) * 0.05])),
           );
@@ -689,7 +692,7 @@ export const baseline = (): Built =>
   one(say`Baseline`, [], () => [paragraph(), say`Nothing moves.`, show`nothing changes``25%`(() => undefined)]);
 
 /** The case named `name`. */
-export const caseNamed = (name: string): StressCase | undefined => CASES.find((c) => c.name === name);
+export const caseNamed = (name: string): StressCase | undefined | null => CASES.find((c) => c.name === name);
 
 /** The narration of chapter `text` of `built`: the cue of each paragraph of `built.timed` lasts
  * `t` seconds (when `t` is above 0), each other cue 0.3 s for each word. The words are spread
@@ -705,12 +708,13 @@ function narrate(built: Built, text: ChapterText, t: number): Narration {
 }
 
 /** The first error of `all`. */
-const firstError = (all: readonly Diagnostic[]): Diagnostic | undefined => all.find((d) => d.severity === "error");
+const firstError = (all: readonly Diagnostic[]): Diagnostic | undefined | null =>
+  all.find((d) => d.severity === "error");
 
 /** The drawing of all chapters of a point. */
 export interface Drawn {
   /** The first error, when a chapter did not read or draw. */
-  readonly error?: Diagnostic | undefined;
+  readonly error?: Diagnostic | undefined | null;
   /** The scene bytes of each chapter that was drawn. */
   readonly scenes: readonly number[];
   /** The seconds of `renderChapter`, all chapters. */
@@ -730,12 +734,12 @@ export function draw(
   let seconds = 0;
   for (let index = 1; index <= built.project.chapters.length; index++) {
     const read = readChapter(built.project, index, { host });
-    if (read.value === undefined || !read.ok) return { error: firstError(read.diagnostics), scenes, seconds };
+    if (read.value == null || !read.ok) return { error: firstError(read.diagnostics), scenes, seconds };
     const narration = narrate(built, read.value, t);
     const start = now();
     const run = renderChapter(built.project, index, { narration, host });
     seconds += (now() - start) / 1000;
-    if (run.value === undefined || !run.ok) return { error: firstError(run.diagnostics), scenes, seconds };
+    if (run.value == null || !run.ok) return { error: firstError(run.diagnostics), scenes, seconds };
     scenes.push(run.value.scene.length);
     scene(run.value.scene);
   }

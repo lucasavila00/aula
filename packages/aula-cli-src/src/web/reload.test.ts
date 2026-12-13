@@ -10,7 +10,7 @@ function setup() {
   let timers: { seconds: number; controller: AbortController }[] = [];
   const folders: string[] = [];
   const closed: string[] = [];
-  let listener: ((path: string) => void) | null = null;
+  let listener: ((path: string) => void) | null | undefined = null;
   const capabilities = Capabilities.create<ClockCapability | WatchCapability>({
     clock: {
       now: () => 0,

@@ -54,7 +54,7 @@ function recordSpeech(): void {
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
       real.postMessage(event.data);
     });
-    real.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array }>) => {
+    real.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array | null | undefined }>) => {
       // A speech has its samples (transferred); an error has none.
       const { samples } = event.data;
       build.postMessage(event.data, samples ? [samples.buffer] : []);

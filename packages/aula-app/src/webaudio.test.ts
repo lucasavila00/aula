@@ -21,12 +21,12 @@ interface FakeGain {
 }
 
 interface FakeSource {
-  buffer: { duration: number; copyToChannel(source: Float32Array, channel: number): void } | null;
-  started: { when: number; offset: number } | null;
-  stopped: number | null;
+  buffer: { duration: number; copyToChannel(source: Float32Array, channel: number): void } | null | undefined;
+  started: { when: number; offset: number } | null | undefined;
+  stopped: number | null | undefined;
   connect<T>(destination: T): T;
-  start(when?: number, offset?: number): void;
-  stop(when?: number): void;
+  start(when?: number | null | undefined, offset?: number | null | undefined): void;
+  stop(when?: number | null | undefined): void;
 }
 
 function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = true) {
@@ -46,7 +46,7 @@ function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = tr
     baseLatency: 0.01,
     outputLatency: 0.04,
     /** The output timestamp of the fake: null until the test sets it. */
-    stamp: null as AudioTimestamp | null,
+    stamp: null as AudioTimestamp | null | undefined,
     getOutputTimestamp(): AudioTimestamp {
       return this.stamp ?? { contextTime: 0, performanceTime: 0 };
     },
@@ -59,7 +59,11 @@ function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = tr
             }),
         }
       : undefined,
-    addEventListener: (type: string, listener: () => void, options?: { once?: boolean }) => {
+    addEventListener: (
+      type: string,
+      listener: () => void,
+      options?: { once?: boolean | null | undefined } | null | undefined,
+    ) => {
       if (type !== "statechange") return;
       const run = (): void => {
         if (options?.once) listeners.delete(run);
@@ -106,8 +110,8 @@ function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = tr
         started: null,
         stopped: null,
         connect: (destination) => destination,
-        start: (when = 0, offset = 0) => {
-          source.started = { when, offset };
+        start: (when: number | null | undefined = 0, offset: number | null | undefined = 0) => {
+          source.started = { when: when ?? 0, offset: offset ?? 0 };
         },
         stop: (when = 0) => {
           source.stopped = when;

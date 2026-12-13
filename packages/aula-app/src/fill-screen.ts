@@ -10,7 +10,7 @@
 export interface LockWindow {
   innerWidth: number;
   innerHeight: number;
-  screen: { orientation: { type: string; lock?: (orientation: "landscape") => Promise<void> } };
+  screen: { orientation: { type: string; lock?: ((orientation: "landscape") => Promise<void>) | null | undefined } };
 }
 
 /** Asks for a landscape lock when the viewport of `window` is higher than it is wide. True when

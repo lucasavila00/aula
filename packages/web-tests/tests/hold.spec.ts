@@ -117,8 +117,8 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
     class Recorded extends AudioContext {
       tap: GainNode;
-      constructor(options?: AudioContextOptions) {
-        super(options);
+      constructor(options?: AudioContextOptions | null | undefined) {
+        super(options ?? undefined);
         window.playedRate = this.sampleRate;
         window.audioClock = () => this.currentTime;
         this.tap = this.createGain();
@@ -142,8 +142,8 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     Object.defineProperty(window, "AudioContext", { value: Recorded });
     // The messages of the player's worklet: the commands of the page and the stalls.
     class Watched extends AudioWorkletNode {
-      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
-        super(context, name, options);
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
+        super(context, name, options ?? undefined);
         if (name !== "aula-player") return;
         const post = this.port.postMessage.bind(this.port);
         Object.defineProperty(this.port, "postMessage", {
@@ -217,15 +217,15 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
   await page.waitForFunction(
     (until) => {
       const last = window.played.at(-1);
-      return last !== undefined && last.time + last.samples.length / window.playedRate >= until;
+      return last != null && last.time + last.samples.length / window.playedRate >= until;
     },
     busy.began + busy.clock + 1,
   );
   const found = await page.evaluate(
     ({ step, gap }) => {
       const rate = window.playedRate;
-      let previous: number | null = null;
-      let next: number | null = null;
+      let previous: number | null | undefined = null;
+      let next: number | null | undefined = null;
       let holes = 0;
       let quiet = 0;
       let loudest = 0;
@@ -233,7 +233,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
       const steps: { at: number; step: number }[] = [];
       const gaps: { at: number; seconds: number }[] = [];
       for (const { time, samples } of window.played) {
-        if (next !== null && Math.abs(time - next) > 0.5 / rate) {
+        if (next != null && Math.abs(time - next) > 0.5 / rate) {
           holes++;
           previous = null;
           quiet = 0;
@@ -241,7 +241,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
         next = time + samples.length / rate;
         samples.forEach((sample, i) => {
           const at = time + i / rate;
-          if (previous !== null && Math.abs(sample - previous) > step)
+          if (previous != null && Math.abs(sample - previous) > step)
             steps.push({ at, step: Math.abs(sample - previous) });
           // The music never is exact silence: a run of zeros after the first sound is a gap or a
           // hold.

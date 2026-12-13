@@ -292,7 +292,7 @@ export default AulaChapter({
           m.LaggedStart(...srcPages.map((p) => m.FadeIn(p)), { lagRatio: 0.3 }),
         );
         const first = srcPages[0];
-        if (first !== undefined)
+        if (first != null)
           s.play(first.animate.moveTo([gate1.group.getCenter()[0] + 0.7, TY + 0.1]), green(gate1.lamp));
       }),
       say`It reads the extracts as well, word for word, with nothing added.`,
@@ -327,8 +327,8 @@ export default AulaChapter({
         s.play(
           c3.script.animate.shift([1.3, 0]),
           c3.notes.animate.shift([1.3, 0]),
-          ...(c3.gates[1] === undefined ? [] : [green(c3.gates[1].lamp)]),
-          ...(c3.gates[2] === undefined ? [] : [green(c3.gates[2].lamp)]),
+          ...(c3.gates[1] == null ? [] : [green(c3.gates[1].lamp)]),
+          ...(c3.gates[2] == null ? [] : [green(c3.gates[2].lamp)]),
         );
       }),
       say`One text review reads the finished words against the sources and the rules.`,

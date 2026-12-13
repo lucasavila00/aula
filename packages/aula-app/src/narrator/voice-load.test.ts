@@ -5,7 +5,7 @@ import { VOICES } from "@beff/aula-narration";
 import { type VoiceLoad, voiceLoads } from "./voice-load.ts";
 
 test("the load of a Phonon voice shows from its first cue to its first answer, with its bytes", () => {
-  const shown: (VoiceLoad | null)[] = [];
+  const shown: (VoiceLoad | null | undefined)[] = [];
   const loads = voiceLoads((load) => shown.push(load));
   const [weights] = VOICES["phonon/maeve"].files;
   if (!weights) throw new Error("no file");
@@ -25,7 +25,7 @@ test("the load of a Phonon voice shows from its first cue to its first answer, w
 });
 
 test("a pick shows the load before the first cue: the download, then the start until the first answer", () => {
-  const shown: (VoiceLoad | null)[] = [];
+  const shown: (VoiceLoad | null | undefined)[] = [];
   const loads = voiceLoads((load) => shown.push(load));
   const files = VOICES["phonon/hugh"].files;
   const total = files.reduce((sum, file) => sum + file.bytes, 0);
@@ -46,7 +46,7 @@ test("a pick shows the load before the first cue: the download, then the start u
 });
 
 test("Cancel hides the load, and the files that arrive after it show nothing", () => {
-  const shown: (VoiceLoad | null)[] = [];
+  const shown: (VoiceLoad | null | undefined)[] = [];
   const loads = voiceLoads((load) => shown.push(load));
   const [weights] = VOICES["phonon/maeve"].files;
   if (!weights) throw new Error("no file");

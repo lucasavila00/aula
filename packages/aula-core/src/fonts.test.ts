@@ -59,7 +59,7 @@ const host: Host = {
   exists: () => true,
   media: (file) => {
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
-    return found === undefined ? undefined : { size: found[1].length, read: () => found[1] };
+    return found == null ? undefined : { size: found[1].length, read: () => found[1] };
   },
 };
 
@@ -114,7 +114,7 @@ const measure = (t: Mobject): Measured => ({ width: t.width, glyphs: t.submobjec
 
 /** The measures of the text that `make` gives while the chapter runs, read in the run. */
 function made(make: () => Mobject, fonts: readonly FontFile[] = SERIF): Measured {
-  let measured: Measured | undefined;
+  let measured: Measured | undefined | null;
   const found = check(
     project(() => {
       const text = make();
@@ -123,7 +123,7 @@ function made(make: () => Mobject, fonts: readonly FontFile[] = SERIF): Measured
     }, fonts),
   );
   expect(found.filter((d) => d.startsWith("error"))).toEqual([]);
-  if (measured === undefined) throw new Error("the timeline did not run");
+  if (measured == null) throw new Error("the timeline did not run");
   return measured;
 }
 
@@ -132,17 +132,17 @@ const span = (t: Mobject): number => (t.submobjects.at(-1)?.getLeft()[0] ?? 0) -
 
 /** The `span` of texts in `family` whose first and last glyph are "i", with three of one other
  * character between them. */
-const spans = (family?: string): number[] =>
+const spans = (family?: string | null | undefined): number[] =>
   ["i", "W", "m", "."].map((c) => span(m.Text(`i${c.repeat(3)}i`, { font: family, fontSize: 48 })));
 
 /** The bytes of the scene of chapter 1 of a project with the theme `t`. */
 function scene(t: ThemePart): Uint8Array {
   const p = project(() => m.Text("Hamburg"), SERIF, t);
   const read = readChapter(p, 1, { host });
-  if (read.value === undefined) throw new Error("the chapter did not read");
+  if (read.value == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(p, [read.value])[1] ?? [], "en");
   const run = renderChapter(p, 1, { host, narration });
-  if (run.value === undefined) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
+  if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
   return new Uint8Array(run.value.scene);
 }
 
@@ -211,7 +211,7 @@ describe("the font of a text", () => {
     // A line of 60 "i" fits in the safe area in the house font, and not in Monospace at the same
     // size: the facts of the stage that the rules read have the glyphs of the font.
     const line = "i".repeat(60);
-    const width = (family?: string): number => {
+    const width = (family?: string | null | undefined): number => {
       const seen: number[] = [];
       const measured: Rule = {
         id: "measure",

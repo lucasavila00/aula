@@ -39,11 +39,11 @@ const TIMEOUT_SECONDS = 180;
  * baseline). */
 interface Measured {
   readonly outcome: Outcome;
-  readonly memory?: number;
-  readonly scene?: number;
-  readonly seconds?: number;
-  readonly stills?: number;
-  readonly rss?: number;
+  readonly memory?: number | null | undefined;
+  readonly scene?: number | null | undefined;
+  readonly seconds?: number | null | undefined;
+  readonly stills?: number | null | undefined;
+  readonly rss?: number | null | undefined;
 }
 
 /** A wasm trap or a stack overflow, from the text of an error. */
@@ -63,7 +63,7 @@ const expectedOf = (c: StressCase) => ({
   order: c.order,
   sceneBudget: c.sceneBudget,
   limit: c.limit?.message,
-  above: c.limit === undefined ? undefined : { n: c.limit.n, t: c.limit.t },
+  above: c.limit == null ? undefined : { n: c.limit.n, t: c.limit.t },
 });
 
 /** Runs one point in this process and writes its JSON line. */
@@ -74,8 +74,8 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
   const c = caseNamed(name);
   let built: Built;
   if (name === "baseline") built = baseline();
-  else if (c === undefined) throw new Error(`no stress case ${name}`);
-  else built = above && c.limit?.build !== undefined ? c.limit.build(n, t) : c.build(n, t);
+  else if (c == null) throw new Error(`no stress case ${name}`);
+  else built = above && c.limit?.build != null ? c.limit.build(n, t) : c.build(n, t);
   let stills = 0;
   const drawn = draw(
     built,
@@ -93,7 +93,7 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
     },
   );
   const outcome: Outcome =
-    drawn.error === undefined ? { kind: "ok" } : outcomeOf(drawn.error.code ?? "", drawn.error.message);
+    drawn.error == null ? { kind: "ok" } : outcomeOf(drawn.error.code ?? "", drawn.error.message);
   const measured: Measured = {
     outcome,
     memory: engineMemoryBytes(),
@@ -134,7 +134,7 @@ function spawnPoint(name: string, place: Place): Promise<Measured> {
           .split("\n")
           .find((l) => TRAP.test(l)) ?? lastLines(stderr);
       const kind = TRAP.test(stderr) ? "trap" : "exit";
-      const why = signal === null ? `exit code ${String(code)}` : `signal ${signal}`;
+      const why = signal == null ? `exit code ${String(code)}` : `signal ${signal}`;
       resolve({ outcome: { kind, message: kind === "trap" ? message : `${why}: ${message}` } });
     });
   });
@@ -150,11 +150,11 @@ interface CaseResult {
   readonly verdict: Verdict;
 }
 
-const cell = (value: number | undefined, format: (v: number) => string): string =>
-  value === undefined ? "-" : format(value);
+const cell = (value: number | undefined | null, format: (v: number) => string): string =>
+  value == null ? "-" : format(value);
 const seconds = (s: number): string => `${s.toFixed(2)} s`;
-const order = (o: { value: number; judged: boolean } | undefined): string =>
-  o === undefined ? "-" : `${o.value.toFixed(2)}${o.judged ? "" : " (small)"}`;
+const order = (o: { value: number; judged: boolean } | undefined | null): string =>
+  o == null ? "-" : `${o.value.toFixed(2)}${o.judged ? "" : " (small)"}`;
 
 /** The Markdown table of the run. */
 function table(baselineBytes: number, results: readonly CaseResult[]): string {
@@ -167,8 +167,8 @@ function table(baselineBytes: number, results: readonly CaseResult[]): string {
   for (const r of results) {
     const c = caseNamed(r.name);
     for (const p of r.points) {
-      const failure = c === undefined ? undefined : pointFailure(p, expectedOf(c));
-      const result = `${p.above ? "above limit: " : ""}${describe(p.outcome)}${failure === undefined ? "" : " **FAIL**"}`;
+      const failure = c == null ? undefined : pointFailure(p, expectedOf(c));
+      const result = `${p.above ? "above limit: " : ""}${describe(p.outcome)}${failure == null ? "" : " **FAIL**"}`;
       lines.push(
         `| ${r.name} | ${String(p.n)} | ${String(p.t)} | ${result.replaceAll("|", "\\|").replaceAll("\n", " ")} | ${cell(p.memory, mib)} | ${cell(p.scene, mib)} | ${cell(p.seconds, seconds)} | ${cell(p.stills, seconds)} | ${cell(p.rss, mib)} |`,
       );
@@ -190,7 +190,7 @@ function table(baselineBytes: number, results: readonly CaseResult[]): string {
 
 /** Runs the cases named `names` (all with none), and writes the table and the data. */
 async function run(names: readonly string[]): Promise<boolean> {
-  const unknown = names.filter((name) => caseNamed(name) === undefined);
+  const unknown = names.filter((name) => caseNamed(name) == null);
   if (unknown.length > 0) {
     throw new Error(`no stress case ${unknown.join(", ")}: the cases are ${CASES.map((c) => c.name).join(", ")}`);
   }
@@ -207,7 +207,7 @@ async function run(names: readonly string[]): Promise<boolean> {
       const p: Point = {
         ...place,
         ...measured,
-        ...(measured.memory === undefined ? {} : { memory: Math.max(0, measured.memory - baselineBytes) }),
+        ...(measured.memory == null ? {} : { memory: Math.max(0, measured.memory - baselineBytes) }),
       };
       points.push(p);
       console.log(`${c.name} (${String(p.n)}, ${String(p.t)})${p.above ? " above" : ""}: ${describe(p.outcome)}`);
@@ -223,18 +223,18 @@ async function run(names: readonly string[]): Promise<boolean> {
   );
   console.log(`\n${markdown}`);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
-  if (summary !== undefined) await fs.appendFile(summary, `## Stress\n\n${markdown}`);
+  if (summary != null) await fs.appendFile(summary, `## Stress\n\n${markdown}`);
   return results.every((r) => r.verdict.causes.length === 0);
 }
 
 const [first, ...rest] = process.argv.slice(2);
 if (first === "point") {
   const [name, n, t, above] = rest;
-  if (name === undefined || n === undefined || t === undefined) {
+  if (name == null || n == null || t == null) {
     throw new Error("usage: stress.ts point <case> <n> <t> [above]");
   }
   await point(name, Number(n), Number(t), above === "above");
 } else {
-  const passed = await run(first === undefined ? [] : [first, ...rest]);
+  const passed = await run(first == null ? [] : [first, ...rest]);
   process.exitCode = passed ? 0 : 1;
 }

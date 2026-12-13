@@ -70,7 +70,7 @@ function fail(name: Formula, message: string): never {
 /** Manim: at font size 48 one em (10 TeX points) is half a unit. MathJax uses 1000 units per em. */
 const UNITS_PER_EM_PER_SIZE = 1 / 96;
 
-let converter: ((latex: string) => unknown) | undefined;
+let converter: ((latex: string) => unknown) | undefined | null;
 
 /** The font family that MathJax gives the text parts: the mark of text that the engine draws. */
 const TEXT_FAMILY = "aula";
@@ -92,7 +92,7 @@ const shapes = new Map<string, ShapedText>();
 function shaped(name: Formula, text: string, face: FaceStyle): ShapedText {
   const key = JSON.stringify([String(engine.fontsId()), face, text]);
   const known = shapes.get(key);
-  if (known !== undefined) return known;
+  if (known != null) return known;
   const s = engine.shapeText(text, face);
   if (s.missing.length > 0) {
     fail(
@@ -106,13 +106,13 @@ function shaped(name: Formula, text: string, face: FaceStyle): ShapedText {
 
 /** The message of the first `merror` node under `node`: MathJax draws LaTeX that does not parse
  * as an `merror` node with the message in `data-mjx-error`. */
-function errorOf(node: LiteNode): string | undefined {
+function errorOf(node: LiteNode): string | undefined | null {
   if (!(node instanceof LiteElement)) return undefined;
   const message = attribute(node, "data-mjx-error");
-  if (message !== undefined) return message;
+  if (message != null) return message;
   for (const child of node.children) {
     const found = errorOf(child);
-    if (found !== undefined) return found;
+    if (found != null) return found;
   }
   return undefined;
 }
@@ -123,13 +123,13 @@ let converting: Formula = "MathTex";
 /** The root of the SVG of `latex`, or the message of MathJax when it does not parse. */
 function parse(latex: string, name: Formula): Either<string, LiteElement> {
   converting = name;
-  if (converter === undefined) {
+  if (converter == null) {
     const adaptor = liteAdaptor();
     RegisterHTMLHandler(adaptor);
     const tex = new TeX({ packages: [...PACKAGES] });
     const svg = new SVG({ fontCache: "none", mtextFont: TEXT_FAMILY });
     // The size of a text part: the engine's, from the font resolver.
-    const measure = (text: string, _variant: string, font?: [string, boolean, boolean]): object => {
+    const measure = (text: string, _variant: string, font?: [string, boolean, boolean] | null | undefined): object => {
       const [family = TEXT_FAMILY, italic = false, bold = false] = font ?? [];
       const s = shaped(converting, text, textFace(family, bold, italic));
       return { w: s.width, h: s.height, d: s.depth };
@@ -141,7 +141,7 @@ function parse(latex: string, name: Formula): Either<string, LiteElement> {
   const node = converter(latex);
   if (!(node instanceof LiteElement)) return { _tag: "Left", left: "MathJax returned no SVG" };
   const message = errorOf(node);
-  return message === undefined ? { _tag: "Right", right: node } : { _tag: "Left", left: message };
+  return message == null ? { _tag: "Right", right: node } : { _tag: "Left", left: message };
 }
 
 function compose(a: Affine, b: Affine): Affine {
@@ -182,7 +182,7 @@ function transformOf(formula: Formula, text: string): Affine {
   return m;
 }
 
-function attribute(e: LiteElement, name: string): string | undefined {
+function attribute(e: LiteElement, name: string): string | undefined | null {
   const v: unknown = e.attributes[name];
   return typeof v === "string" ? v : typeof v === "number" ? String(v) : undefined;
 }
@@ -200,7 +200,7 @@ function rect(x: number, y: number, w: number, h: number): string {
 function collect(name: Formula, root: LiteElement, count: number, m: Affine): Glyph[][] {
   const parts: Glyph[][] = Array.from({ length: count }, () => []);
   let last = 0;
-  const glyph = (part: number | undefined, d: string, at: Affine): void => {
+  const glyph = (part: number | undefined | null, d: string, at: Affine): void => {
     const i = part ?? last;
     last = i;
     parts[i]?.push({ d, transform: at });
@@ -210,21 +210,27 @@ function collect(name: Formula, root: LiteElement, count: number, m: Affine): Gl
   type Style = { family: string; bold: boolean; italic: boolean };
   const styleOf = (node: LiteElement, outer: Style): Style => {
     const css = attribute(node, "style");
-    if (css === undefined) return outer;
-    const get = (key: string): string | undefined => new RegExp(`${key}\\s*:\\s*([^;]+)`).exec(css)?.[1]?.trim();
+    if (css == null) return outer;
+    const get = (key: string): string | undefined | null => new RegExp(`${key}\\s*:\\s*([^;]+)`).exec(css)?.[1]?.trim();
     return {
       family: get("font-family") ?? outer.family,
       bold: (get("font-weight") ?? (outer.bold ? "bold" : "")) === "bold",
       italic: (get("font-style") ?? (outer.italic ? "italic" : "")) === "italic",
     };
   };
-  const walk = (node: LiteNode, outer: Affine, part: number | undefined, nested: boolean, style: Style): void => {
+  const walk = (
+    node: LiteNode,
+    outer: Affine,
+    part: number | undefined | null,
+    nested: boolean,
+    style: Style,
+  ): void => {
     if (!(node instanceof LiteElement)) return;
     const nodeStyle = styleOf(node, style);
     const own = /\baula-(\d+)\b/.exec(attribute(node, "class") ?? "");
-    const p = own === null ? part : Number(own[1]);
+    const p = own == null ? part : Number(own[1]);
     const t = attribute(node, "transform");
-    let at = t === undefined ? outer : compose(outer, transformOf(name, t));
+    let at = t == null ? outer : compose(outer, transformOf(name, t));
     switch (node.kind) {
       case "mjx-container":
       case "g":
@@ -323,7 +329,7 @@ export function texGlyphs(
   // The text parts depend on the fonts of the project that runs.
   const key = JSON.stringify([name, parts, separators, fontSize, String(engine.fontsId())]);
   const known = cache.get(key);
-  if (known !== undefined) return known;
+  if (known != null) return known;
   const after = (i: number): string => separators[i] ?? "";
   const root = parse(parts.map((p, i) => `\\class{aula-${String(i)}}{${body(p, name)}}${after(i)}`).join(""), name);
   if (root._tag === "Left") {

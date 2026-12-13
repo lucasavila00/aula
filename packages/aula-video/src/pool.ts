@@ -70,7 +70,7 @@ export interface TaskRef<A, R> {
   readonly module: string;
   readonly name: string;
   /** Only for the types of the argument and the result: never set. */
-  readonly types?: (arg: A) => R;
+  readonly types?: ((arg: A) => R) | null | undefined;
 }
 
 /** The task of the function `F` (`typeof module.name`), exported as `name` by the module at
@@ -85,10 +85,10 @@ export function taskRef<F extends (capabilities: never, arg: never) => unknown>(
 /** Options of one task. */
 export interface RunOptions {
   /** Stops the task: it fails with the reason of the signal. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | null | undefined;
   /** The tasks of one affinity run on one worker of their own, in order, and that worker runs no
    * other task. */
-  affinity?: string;
+  affinity?: string | null | undefined;
 }
 
 /** The pool of a process. Only the main process has one (`PoolCapability`).
@@ -97,12 +97,12 @@ export interface RunOptions {
 export interface Pool extends AsyncDisposable {
   readonly [POOL]: true;
   /** Runs `task` with `arg` on the next free worker: its result, or its error. */
-  run<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions): Promise<R>;
+  run<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions | null | undefined): Promise<R>;
   /** Starts workers now, up to `count` (and the size), before the tasks of the command, so that
    * their load overlaps the other work of the command. With `prepare`, each started worker runs
    * it first (a task with no argument that loads the parts of a kind of task); its result and its
    * error are dropped: the real tasks give the error. */
-  warm(count: number, prepare?: TaskRef<undefined, unknown>): void;
+  warm(count: number, prepare?: TaskRef<undefined, unknown> | null | undefined): void;
   /** Stops every worker. A task that is not done fails. Then the pool runs no task. It ends when
    * every worker ended. */
   close(): Promise<void>;
@@ -138,7 +138,7 @@ export type WorkerMessage =
       readonly kind: "fail";
       readonly id: number;
       readonly message: string;
-      readonly stack?: string;
+      readonly stack?: string | null | undefined;
       readonly memory: number;
     };
 
@@ -146,8 +146,8 @@ export type WorkerMessage =
 export type WorkerEnd =
   | {
       readonly type: "exit";
-      readonly code: number | null;
-      readonly signal: string | null;
+      readonly code: number | null | undefined;
+      readonly signal: string | null | undefined;
       readonly stderr: readonly string[];
     }
   | { readonly type: "spawn-error"; readonly message: string }
@@ -182,7 +182,7 @@ export interface PoolOptions {
   /** The cores that `size` was sized from, where the caller knows them: when the first worker
    * starts, the pool writes one line to `log` with `size` and `cores` (`poolStarted`). With no
    * `cores`, it writes no line. */
-  cores?: number | undefined;
+  cores?: number | undefined | null;
   /** A worker whose memory is at or above this after a task is stopped. */
   recycleAt: number;
   /** True in a worker: `run` throws `task-in-task`. */
@@ -191,12 +191,15 @@ export interface PoolOptions {
   log: (line: string) => void;
   /** The free memory now (`free`, read before workers start) and the memory of one worker, in
    * bytes (`memoryHolds`). With no `memory`, only `size` limits the workers. */
-  memory?: {
-    readonly free: () => number;
-    readonly worker: number;
-    /** Calls `then` after `seconds`, unless it is disposed first: the ticks of the wait for memory. */
-    readonly after: (seconds: number, then: () => void) => Disposable;
-  };
+  memory?:
+    | {
+        readonly free: () => number;
+        readonly worker: number;
+        /** Calls `then` after `seconds`, unless it is disposed first: the ticks of the wait for memory. */
+        readonly after: (seconds: number, then: () => void) => Disposable;
+      }
+    | null
+    | undefined;
 }
 
 /** The size of a pool: one worker for each core (on 2 cores × 2 threads, 4 workers were 1.15×
@@ -264,7 +267,7 @@ export function transferables(value: unknown): object[] {
   const found = new Set<object>();
   const seen = new Set<object>();
   const walk = (item: unknown): void => {
-    if (typeof item !== "object" || item === null || seen.has(item)) return;
+    if (typeof item !== "object" || item == null || seen.has(item)) return;
     seen.add(item);
     if (item instanceof ArrayBuffer) {
       found.add(item);
@@ -277,7 +280,7 @@ export function transferables(value: unknown): object[] {
       return;
     }
     const proto: unknown = Object.getPrototypeOf(item);
-    for (let up: unknown = proto; typeof up === "object" && up !== null; up = Object.getPrototypeOf(up)) {
+    for (let up: unknown = proto; typeof up === "object" && up != null; up = Object.getPrototypeOf(up)) {
       const ctor: unknown = Reflect.get(up, "constructor");
       const name = typeof ctor === "function" ? Reflect.get(ctor, "name") : undefined;
       if (name === "MessagePort" || name === "OffscreenCanvas" || name === "ImageBitmap") {
@@ -289,7 +292,7 @@ export function transferables(value: unknown): object[] {
       for (const each of item) walk(each);
       return;
     }
-    if (proto !== Object.prototype && proto !== null) return;
+    if (proto !== Object.prototype && proto != null) return;
     for (const each of Object.values(item)) walk(each);
   };
   walk(value);
@@ -352,18 +355,18 @@ export interface Effects {
   /** The worker can take a task. */
   readonly free: boolean;
   /** The task that the worker ran fails with this error: its answer will not come. */
-  readonly lose: { readonly job: number; readonly message: string } | undefined;
+  readonly lose: { readonly job: number; readonly message: string } | undefined | null;
   /** Stop the worker: a `shutdown` message to an idle worker, else kill it. */
-  readonly stop: "shutdown" | "kill" | undefined;
+  readonly stop: "shutdown" | "kill" | undefined | null;
   /** The pool fails with this error. */
-  readonly fail: string | undefined;
+  readonly fail: string | undefined | null;
 }
 
 /** Why a worker ended, in words. */
 const ended = (end: WorkerEnd): string => {
   if (end.type === "spawn-error") return `cannot run it: ${end.message}`;
   if (end.type === "error") return end.message;
-  return end.signal !== null ? `signal ${end.signal}` : `exit ${String(end.code)}`;
+  return end.signal != null ? `signal ${end.signal}` : `exit ${String(end.code)}`;
 };
 
 /** The state of a worker after `event`. */
@@ -411,9 +414,9 @@ interface Job {
   readonly request: TaskRequest;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
-  readonly signal: AbortSignal | undefined;
+  readonly signal: AbortSignal | undefined | null;
   readonly abort: () => void;
-  readonly affinity: string | undefined;
+  readonly affinity: string | undefined | null;
 }
 
 /** One worker and its state. */
@@ -423,7 +426,7 @@ interface Slot {
   readonly done: Promise<void>;
   readonly end: () => void;
   /** The affinity of the worker: it runs only the tasks of this affinity. */
-  readonly affinity: string | undefined;
+  readonly affinity: string | undefined | null;
   /** The modules of the tasks that the worker ran: their parts are loaded. */
   readonly modules: Set<string>;
 }
@@ -433,19 +436,19 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   const { size, cores, recycleAt, inWorker, log, memory } = options;
   /** The free memory now and the workers that it holds now. */
   const room = (): { free: number; workers: number } => {
-    if (memory === undefined) return { free: Number.POSITIVE_INFINITY, workers: Number.POSITIVE_INFINITY };
+    if (memory == null) return { free: Number.POSITIVE_INFINITY, workers: Number.POSITIVE_INFINITY };
     const free = memory.free();
     return { free, workers: memoryHolds(free, memory.worker) };
   };
   /** Whether the line of the size was written: it goes out with the first worker that starts. */
   let announced = false;
   const announce = (): void => {
-    if (announced || cores === undefined) return;
+    if (announced || cores == null) return;
     announced = true;
     log(poolStarted(size, cores));
   };
   /** The wait for memory (tasks, no worker, no room): its seconds, and its next tick. */
-  let wait: { elapsed: number; tick: Disposable | undefined } | undefined;
+  let wait: { elapsed: number; tick: Disposable | undefined | null } | undefined | null;
   const stopWait = (): void => {
     wait?.tick?.[Symbol.dispose]();
     wait = undefined;
@@ -453,10 +456,10 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   /** One step of the wait for memory: a line and the next tick, or the failure after
    * `MEMORY_WAIT` seconds. Nothing when a tick is already due. */
   const waitForMemory = (free: number): void => {
-    if (memory === undefined) return;
+    if (memory == null) return;
     wait ??= { elapsed: 0, tick: undefined };
     const current = wait;
-    if (current.tick !== undefined) return;
+    if (current.tick != null) return;
     if (current.elapsed >= MEMORY_WAIT) {
       stopWait();
       fail(noMemory(free, memory.worker));
@@ -498,15 +501,15 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     if (pool.kind !== "open") return;
     for (;;) {
       // The first task that waits for an idle worker of its affinity (or of none).
-      let slot: Slot | undefined;
+      let slot: Slot | undefined | null;
       const index = queue.findIndex((job) => {
         const idle = [...live].filter((s) => s.state.kind === "idle" && s.affinity === job.affinity);
         // A worker that has the parts of this kind of task, else any idle worker.
         slot = idle.find((s) => s.modules.has(job.request.module)) ?? idle[0];
-        return slot !== undefined;
+        return slot != null;
       });
       const [job] = index < 0 ? [] : queue.splice(index, 1);
-      if (job === undefined || slot === undefined) break;
+      if (job == null || slot == null) break;
       slot.modules.add(job.request.module);
       running.set(job.id, job);
       dispatch(slot, { type: "send", job: job.id });
@@ -514,19 +517,19 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     }
     // The workers of no affinity grow by need (`workersToStart`); an affinity worker is not counted.
     const { shared, starting } = counted();
-    const waiting = queue.filter((job) => job.affinity === undefined).length;
+    const waiting = queue.filter((job) => job.affinity == null).length;
     const now = waiting > 0 ? room() : undefined;
     // Tasks, no worker, and no room for one: the pool waits for memory.
-    if (now !== undefined && shared === 0 && now.workers === 0) waitForMemory(now.free);
+    if (now != null && shared === 0 && now.workers === 0) waitForMemory(now.free);
     else stopWait();
-    if (now !== undefined && pool.kind === "open") {
+    if (now != null && pool.kind === "open") {
       const count = workersToStart({ waiting, starting, live: shared, size, room: now.workers });
       for (let i = 0; i < count; i++) start(undefined);
     }
     // An affinity with a task that waits and no worker: its worker starts.
     for (const job of queue) {
       const { affinity } = job;
-      if (affinity === undefined) continue;
+      if (affinity == null) continue;
       if ([...live].some((slot) => slot.affinity === affinity && slot.state.kind !== "retiring")) continue;
       start(affinity);
     }
@@ -537,7 +540,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     let starting = 0;
     let shared = 0;
     for (const slot of live) {
-      if (slot.affinity !== undefined) continue;
+      if (slot.affinity != null) continue;
       shared += 1;
       if (slot.state.kind === "warming") starting += 1;
     }
@@ -554,17 +557,17 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
       slot.end();
     }
     const effect = effects(pool, before, after);
-    if (effect.lose !== undefined) {
+    if (effect.lose != null) {
       const job = running.get(effect.lose.job);
       running.delete(effect.lose.job);
-      if (job !== undefined) {
+      if (job != null) {
         settle(job);
         job.reject(pool.kind === "failed" ? new PoolFailure(pool.reason) : new Error(effect.lose.message));
       }
     }
     if (effect.stop === "shutdown") slot.link.send({ kind: "shutdown" });
     else if (effect.stop === "kill") slot.link.kill();
-    if (effect.fail !== undefined) fail(effect.fail);
+    if (effect.fail != null) fail(effect.fail);
     // A worker is free, or one ended: the waiting tasks go on.
     if (effect.free || after.kind === "dead") pump();
   };
@@ -576,13 +579,13 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     failQueue();
   };
 
-  const start = (affinity: string | undefined): void => {
+  const start = (affinity: string | undefined | null): void => {
     announce();
     const { promise: done, resolve: end } = Promise.withResolvers<void>();
-    let slot: Slot | undefined;
+    let slot: Slot | undefined | null;
     const pending: Array<(s: Slot) => void> = [];
     const later = (act: (s: Slot) => void): void => {
-      if (slot === undefined) pending.push(act);
+      if (slot == null) pending.push(act);
       else act(slot);
     };
     const link = transport.start({
@@ -593,7 +596,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
             return;
           }
           const job = running.get(message.id);
-          if (s.state.kind !== "running" || s.state.job !== message.id || job === undefined) {
+          if (s.state.kind !== "running" || s.state.job !== message.id || job == null) {
             // A worker that the pool stops can still answer the task that the pool gave up.
             if (s.state.kind !== "retiring") log(`worker: unexpected ${message.kind} message`);
             return;
@@ -603,11 +606,11 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
           if (message.kind === "result") job.resolve(message.value);
           else {
             const error = new Error(message.message);
-            if (message.stack !== undefined) error.stack = message.stack;
+            if (message.stack != null) error.stack = message.stack;
             job.reject(error);
           }
           // The worker of an affinity keeps its state: it is never recycled.
-          const limit = s.affinity === undefined ? recycleAt : Number.POSITIVE_INFINITY;
+          const limit = s.affinity == null ? recycleAt : Number.POSITIVE_INFINITY;
           dispatch(s, { type: "answer", job: message.id, memory: message.memory, recycleAt: limit });
         }),
       bad: (text) => log(`worker: bad message: ${text}`),
@@ -652,7 +655,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
           if (running.get(id) === job) {
             running.delete(id);
             const slot = [...live].find((s) => s.state.kind === "running" && s.state.job === id);
-            if (slot !== undefined) dispatch(slot, { type: "retire" });
+            if (slot != null) dispatch(slot, { type: "retire" });
           }
           settle(job);
           reject(error);
@@ -682,7 +685,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
       const { shared: before, starting } = counted();
       const more = Math.min(Math.min(count, size) - before, memoryAllows(room().workers, starting));
       for (let i = 0; i < more; i++) start(undefined);
-      if (prepare !== undefined) {
+      if (prepare != null) {
         for (let i = 0; i < more; i++) {
           const id = nextJob++;
           queue.push({
@@ -725,7 +728,7 @@ export function serveTasks(
     const { id, module, name, arg } = message;
     try {
       let loading = modules.get(module);
-      if (loading === undefined) {
+      if (loading == null) {
         loading = load(module);
         modules.set(module, loading);
       }
@@ -739,7 +742,7 @@ export function serveTasks(
         kind: "fail",
         id,
         message: e.message,
-        ...(e.stack === undefined ? {} : { stack: e.stack }),
+        ...(e.stack == null ? {} : { stack: e.stack }),
         memory: memory(),
       });
     }

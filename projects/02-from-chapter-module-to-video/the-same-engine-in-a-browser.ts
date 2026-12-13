@@ -69,7 +69,7 @@ const moduleTile = (center: m.Point): m.Mobject =>
 
 /** Every part of a timeline column: the tiles, the word lines, the sockets and the plugs. */
 const columnParts = (column: ReturnType<typeof timelineColumn>): m.Mobject[] =>
-  column.tiles.flatMap((t) => [t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x !== undefined));
+  column.tiles.flatMap((t) => [t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x != null));
 
 /** A small engine box with no name, for the recap. */
 const smallEngine = (center: m.Point): m.Mobject =>
@@ -171,7 +171,7 @@ export default AulaChapter({
     const recapSeg = segment(-0.8, 2.4, recapLineY);
     const tickX = [-0.7, -0.2, 0.4, 1.0, 1.5, 2.1];
     const ticks = tickX.map((x) => tick(x, recapLineY));
-    const recapPlugs = recap.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
+    const recapPlugs = recap.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
     // The Node box of chapter 1, with no name: the recap adds no labels.
     const nodeBox = box("", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     nodeBox.frame.moveTo([4.4, 1.0]);
@@ -189,7 +189,7 @@ export default AulaChapter({
       show`three arrows run from the server to the browser, one after the other: files, changes and model``25%`((s) => {
         feeds.forEach((a, i) => {
           const name = feedNames[i];
-          if (name === undefined) return;
+          if (name == null) return;
           s.play(m.GrowArrow(a), m.FadeIn(name));
           if (i < 2) s.wait();
         });
@@ -264,7 +264,7 @@ export default AulaChapter({
       show`one chapter tile in the timeline column changes; its segment on the time line empties and fills again, and the play head stays where it was``45%`(
         (s) => {
           const seg = segs[1];
-          if (changed?.words === undefined || seg === undefined) return;
+          if (changed?.words == null || seg == null) return;
           s.play(m.FadeIn(saveName), m.FadeOut(canvas), m.Transform(changed.words, newWords));
           s.play(m.FadeOut(seg));
           s.wait();
