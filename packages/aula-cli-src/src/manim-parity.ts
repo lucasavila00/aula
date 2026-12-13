@@ -809,10 +809,6 @@ export function aulaPixels(): Record<string, Uint8Array> {
   return out;
 }
 
-function failed(value: unknown): value is Failed {
-  return typeof value === "object" && value !== null && "error" in value;
-}
-
 function delta(a: number, b: number): number {
   return Math.abs(a - b);
 }
@@ -890,8 +886,8 @@ function stillMisses(aula: ParityReport, manim: ParityReport): string[] {
       out.push(`${name}: aula has no still`);
       continue;
     }
-    if (failed(ours) || failed(theirs)) {
-      out.push(`${name}: ${failed(ours) ? ours.error : ""} ${failed(theirs) ? theirs.error : ""}`.trim());
+    if ("error" in ours || "error" in theirs) {
+      out.push(`${name}: ${"error" in ours ? ours.error : ""} ${"error" in theirs ? theirs.error : ""}`.trim());
       continue;
     }
     if (name === "ConvexHull") {
@@ -921,7 +917,7 @@ function animMisses(aula: ParityReport, manim: ParityReport): string[] {
   const out: string[] = [];
   for (const [name, theirs] of Object.entries(manim.anims)) {
     const ours = aula.anims[name];
-    if (ours === undefined || failed(ours) || failed(theirs)) {
+    if (ours === undefined || "error" in ours || "error" in theirs) {
       out.push(`${name}: missing animation`);
       continue;
     }
@@ -957,7 +953,7 @@ function boxMisses(aula: ParityReport, manim: ParityReport): string[] {
   const out: string[] = [];
   for (const [name, theirs] of Object.entries(manim.boxes)) {
     const ours = aula.boxes[name];
-    if (ours === undefined || failed(ours) || failed(theirs)) {
+    if (ours === undefined || "error" in ours || "error" in theirs) {
       out.push(`${name}: missing box`);
       continue;
     }

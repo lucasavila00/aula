@@ -51,9 +51,14 @@ const capabilities = Capabilities.extend(
 );
 
 const port = parentPort ?? fault("pool-worker.ts runs only as a worker thread of the pool");
-const engine: unknown =
-  typeof workerData === "object" && workerData !== null ? Reflect.get(workerData, "engine") : undefined;
-if (typeof engine === "object" && engine !== null) useEngineModules(Object.fromEntries(Object.entries(engine)));
+/** The `workerData` that `nodePool` starts this worker with, written by the main thread of
+ * this process in the same run: read as its type, with no check. Its `engine` is the
+ * compiled core modules, or absent when the main thread had not loaded them. */
+interface PoolWorkerData {
+  readonly engine?: Readonly<Record<string, unknown>>;
+}
+const data: PoolWorkerData | undefined = workerData;
+if (data?.engine !== undefined) useEngineModules(data.engine);
 
 /** The buffers that a result posts by transfer: the `ArrayBuffer`s the shared walker finds. */
 const post = (message: WorkerMessage): void =>

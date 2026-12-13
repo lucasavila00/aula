@@ -202,6 +202,41 @@ test("the host resolver resolves a specifier by its exports, an import-only expo
   expect((await declaredRoot(capabilities, imported.path, imported.path))?.theme).toBe(
     path.join(imported.path, "node_modules/kit-import/theme.mjs"),
   );
+
+  // An `exports` target that is a list: the bundler's reading takes its target.
+  await using listed = await base(
+    new Map<string, string>([
+      ["aula.json", `{"entry": "./main.ts", "theme": "kit-list/theme", "language": "en"}`],
+      [
+        "node_modules/kit-list/package.json",
+        `{"name": "kit-list", "exports": {"./theme": {"import": ["./theme.mjs"]}}}`,
+      ],
+      ["node_modules/kit-list/theme.mjs", ""],
+    ]),
+  );
+  expect((await declaredRoot(capabilities, listed.path, listed.path))?.theme).toBe(
+    path.join(listed.path, "node_modules/kit-list/theme.mjs"),
+  );
+});
+
+test("a theme package that gives no target is bad-entry, naming the specifier", async () => {
+  await using temp = await base(
+    new Map<string, string>([
+      ["aula.json", `{"entry": "./main.ts", "theme": "kit-empty", "language": "en"}`],
+      ["node_modules/kit-empty/package.json", `{"name": "kit-empty", "exports": {"./other": "./other.ts"}}`],
+      ["node_modules/kit-empty/other.ts", ""],
+    ]),
+  );
+  const repo = temp.path;
+  const result = await attempt(declaredRoot(capabilities, repo, repo));
+  if (result._tag === "Right") throw new Error("declaredRoot did not throw");
+  if (!(result.left instanceof Problems)) throw result.left;
+  expect(result.left.diagnostics).toEqual([
+    expect.objectContaining({
+      code: "bad-entry",
+      message: `aula.json declares theme "kit-empty", but it cannot be resolved from .`,
+    }),
+  ]);
 });
 
 /** The `bad-aula-json` diagnostics of the `aula.json` of `text` in a temporary base. */
@@ -229,8 +264,18 @@ test("a malformed aula.json is bad-aula-json, with the error of its format, befo
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts"}`)).toBe(
     'aula.json: (language) expected one of "en", "pt-BR", received: undefined',
   );
+  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "es"}`)).toBe(
+    'aula.json: (language) expected one of "en", "pt-BR", received: "es"',
+  );
+  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": null}`)).toBe(
+    'aula.json: (language) expected one of "en", "pt-BR", received: null',
+  );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`)).toBe(
     'aula.json: (extra) extra property. Allowed: "entry", "language", "theme", received: 1',
+  );
+  // The field of #1427 is gone: `root` is an extra property now.
+  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "root": "."}`)).toBe(
+    'aula.json: (root) extra property. Allowed: "entry", "language", "theme", received: "."',
   );
 });
 
