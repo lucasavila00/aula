@@ -74,7 +74,7 @@ export default AulaChapter({
     start.group.setOpacity(0.25);
     // The ghost copy's word would be illegible at this opacity: the box alone is the copy.
     start.text.setOpacity(0);
-    const target = picture([4.3, 0.8]);
+    const target = picture([4.3, 0.8], 1);
     const startName = label("start", kit.DIM, 20).nextTo(start.box, m.UP, { buff: 0.15 });
     const targetName = label("target", kit.DIM, 20).nextTo(target.box, m.UP, { buff: 0.15 });
     const POINTS = 8;

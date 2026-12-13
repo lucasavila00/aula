@@ -9,8 +9,7 @@ import * as palette from "./palette.ts";
 const LABEL = 22;
 
 /** A label in the house font. */
-export const label = (text: string, color: m.Color = palette.INK, size = LABEL): m.Mobject =>
-  m.Text(text, { fontSize: size, color });
+export const label = (text: string, color: m.Color, size: number): m.Mobject => m.Text(text, { fontSize: size, color });
 
 /** A rounded box with a faint fill of its colour, and its name above it (none when `name` is ""). */
 export function box(
@@ -33,11 +32,11 @@ export function box(
 }
 
 /** The violet engine box. */
-export const engineBox = (width = 2.6, height = 2.2): ReturnType<typeof box> =>
+export const engineBox = (width: number, height: number): ReturnType<typeof box> =>
   box("engine", palette.VIOLET, { width, height, fill: 0.16 });
 
 /** A small grey file-and-line tag, such as `chapter.ts:12`. */
-export function tag(text: string, size = 16): m.Mobject {
+export function tag(text: string, size: number): m.Mobject {
   const words = label(text, palette.INK, size);
   const frame = m
     .RoundedRectangle({ width: words.width + 0.24, height: words.height + 0.16, cornerRadius: 0.06 })
@@ -157,9 +156,9 @@ export const segment = (x0: number, x1: number, y: number, height: number): m.Mo
     .moveTo([(x0 + x1) / 2, y + height / 2]);
 
 /** A white word tick at `x` on a time line at height `y`. */
-export const tick = (x: number, y: number, height = 0.22): m.Mobject =>
+export const tick = (x: number, y: number, height: number): m.Mobject =>
   m.Line([x, y - 0.06], [x, y + height]).setStroke(palette.INK, { width: 2.5 });
 
 /** An arrow in a colour. */
-export const arrow = (from: m.Point, to: m.Point, color: m.Color = palette.DIM): m.Mobject =>
+export const arrow = (from: m.Point, to: m.Point, color: m.Color): m.Mobject =>
   m.Arrow(from, to, { buff: 0.08 }).setColor(color);

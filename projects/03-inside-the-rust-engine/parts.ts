@@ -6,8 +6,7 @@ import { m } from "@beff/aula";
 import { kit } from "example-kit";
 
 /** A label in the house font. */
-export const label = (text: string, color: m.Color, size: number): m.Mobject =>
-  m.Text(text, { fontSize: size, color });
+export const label = (text: string, color: m.Color, size: number): m.Mobject => m.Text(text, { fontSize: size, color });
 
 /** An arrow in a colour. */
 export const arrow = (from: m.Point, to: m.Point, color: m.Color): m.Mobject =>

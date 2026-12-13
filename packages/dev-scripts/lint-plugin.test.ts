@@ -76,11 +76,7 @@ interface FakeNode {
   key?: FakeNode | null | undefined;
   kind?: string | null | undefined;
   accessibility?: string | null | undefined;
-  declarations?: readonly FakeNode[] | null | undefined;
   exported?: FakeNode | null | undefined;
-  init?: FakeNode | null | undefined;
-  object?: FakeNode | null | undefined;
-  property?: FakeNode | null | undefined;
   properties?: readonly FakeNode[] | null | undefined;
   elements?: readonly (FakeNode | null | undefined)[] | null | undefined;
 }
@@ -798,16 +794,16 @@ test("the constructor and public methods of an exported class of the surface kee
   const classNode = fake("ClassDeclaration", { id: id("Circle") });
   const classBody = fake("ClassBody", {});
   classBody.parent = classNode;
-  const member = (key: string, kind: string, accessibility: string | null | undefined): FakeNode => {
+  const classMember = (key: string, kind: string, accessibility: string | null | undefined): FakeNode => {
     const fn = fake("FunctionExpression", { params: [defaultedParam("a")] });
     const holder = fake("MethodDefinition", { key: id(key), kind, accessibility });
     fn.parent = holder;
     holder.parent = classBody;
     return fn;
   };
-  const ctor = member("constructor", "constructor", null);
-  const shift = member("shift", "method", null);
-  const hidden = member("hidden", "method", "private");
+  const ctor = classMember("constructor", "constructor", null);
+  const shift = classMember("shift", "method", null);
+  const hidden = classMember("hidden", "method", "private");
   const declaration = fake("ExportNamedDeclaration", { declaration: classNode });
   classNode.parent = declaration;
   const program = [declaration];
