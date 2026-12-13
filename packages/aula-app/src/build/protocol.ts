@@ -31,8 +31,8 @@ export type FilesQuestion = { kind: "bundle" } | { kind: "bytes"; path: string }
 
 /** The answer to a `FilesQuestion`, by its kind. The bundle is null when the page has no files. */
 export type FilesAnswer =
-  | { kind: "bundle"; result: Either<Diagnostic[], WorkspaceBundle> | null }
-  | { kind: "bytes"; bytes: Uint8Array | null };
+  | { kind: "bundle"; result: Either<Diagnostic[], WorkspaceBundle> | null | undefined }
+  | { kind: "bytes"; bytes: Uint8Array | null | undefined };
 
 /** Page to build worker. */
 export type ToBuild =
@@ -99,7 +99,7 @@ export interface ChapterSlidesMeta {
   windows: [number, number][];
   alts: string[];
   embeds: boolean[];
-  textKeys: (string | null)[];
+  textKeys: (string | null | undefined)[];
 }
 
 /** The state of a build without its chapters (they come apart, only when they change) and without
@@ -111,10 +111,10 @@ type StateMessage = Omit<BuildState, "chapters" | "warnings" | "errors"> & { err
  * is new. The page keeps the rest. */
 export interface ChapterMessage extends Omit<BuiltChapter, "scene" | "sound"> {
   /** The bytes of a new scene (transferred); null: the page keeps the scene that it has. */
-  scene: Uint8Array<ArrayBuffer> | null;
+  scene: Uint8Array<ArrayBuffer> | null | undefined;
   /** The new audio of the chapter (transferred); "kept": the page keeps the audio that it has;
    * undefined: no audio yet. */
-  sound: Float32Array<ArrayBuffer> | "kept" | undefined;
+  sound: Float32Array<ArrayBuffer> | "kept" | undefined | null;
 }
 
 /** The steps of a project load that the worker tells the page. */
@@ -131,7 +131,7 @@ export type FromBuild =
       watch: number;
       state: StateMessage;
       count: number;
-      chapters: [number, ChapterMessage | undefined][];
+      chapters: [number, ChapterMessage | undefined | null][];
     }
   | { kind: "files"; id: number; tree: number; question: FilesQuestion }
   /** A step of the load of a project: the engine is ready, the project's code
@@ -139,9 +139,9 @@ export type FromBuild =
   | { kind: "stage"; stage: LoadStage }
   /** The stills of the request `id` (transferred): null when the chapter has no paragraph, or its
    * script or its drawing has errors (the player shows them). */
-  | { kind: "stilled"; id: number; stills: ChapterStills | null }
+  | { kind: "stilled"; id: number; stills: ChapterStills | null | undefined }
   /** The slides of the request `id`: only what the page shows (`ChapterSlidesMeta`); the
    * chapter's scene and text scenes went straight from the build worker to the render worker
    * (#1324). Null when the chapter has no text, or its script or its drawing has errors (the
    * player shows them). */
-  | { kind: "slided"; id: number; slides: ChapterSlidesMeta | null };
+  | { kind: "slided"; id: number; slides: ChapterSlidesMeta | null | undefined };

@@ -1,0 +1,5 @@
+---
+"@beff/aula": minor
+---
+
+One nullish value (#1466): `null` and `undefined` mean the same absent value everywhere in the engine's types. A type that allows absent now allows both spellings (`T | null | undefined`, and `x?: T | null | undefined` for an optional field), checks against absent are `== null` / `!= null`, and an optional method signature is an optional function-valued property (`foo?: ((args) => Ret) | null | undefined`), which the old method form cannot carry. This is a minor change for a 0.x package: values that were accepted still are, but an implementation of an engine interface must now accept `null` where it accepted only `undefined`, and declare an optional method as a property. The music bed of a build (`musicBed`) used the two spellings for two states — no music, and stems still loading — so it is now a tagged union (`none` / `loading` / `ready`); the title card's chapter text in `previewJobs` likewise reads its state from the chapter index. Well-formed videos behave as before.

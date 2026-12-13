@@ -60,7 +60,7 @@ function fake(answers: Either<string, Uint8Array>[]) {
     get: (url) => {
       urls.push(url);
       const answer = answers[Math.min(urls.length, answers.length) - 1];
-      if (answer === undefined) throw new Error("no answer");
+      if (answer == null) throw new Error("no answer");
       return Promise.resolve(answer);
     },
     sleep: (ms) => {

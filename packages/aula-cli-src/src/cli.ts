@@ -199,7 +199,7 @@ async function main(argv: readonly string[]): Promise<number> {
         watch: (folder, changed) => {
           // A folder that is not there is not watched.
           if (!existsSync(folder)) return { close: () => undefined };
-          const watcher = watch(folder, (_event, file) => changed(file === null ? folder : join(folder, file)));
+          const watcher = watch(folder, (_event, file) => changed(file == null ? folder : join(folder, file)));
           // The folder went away: any of its modules may have changed.
           watcher.on("error", () => changed(folder));
           return watcher;
@@ -249,8 +249,8 @@ async function main(argv: readonly string[]): Promise<number> {
     if (language === "es-419") {
       return (await tokens(capabilities, spanishTokens(), readLines())) ? 0 : 1;
     }
-    if (folder !== undefined) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
-    const video = folder === undefined ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);
+    if (folder != null) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
+    const video = folder == null ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);
     // A pt-BR folder reads Portuguese and an es-419 folder Spanish, each with its lexicon (#1429,
     // #1418); another folder, English.
     const read =
@@ -278,14 +278,14 @@ async function pickVideo(args: Args, command: string, root: string, only: readon
   const { inputsOf } = await import("@beff/aula-video/node");
   const loaded = await loadIndex(capabilities, cwd, root, only);
   const given = voiceOption(args.values);
-  const voice = given === undefined ? recommendedVoice : () => given;
+  const voice = given == null ? recommendedVoice : () => given;
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
   return oneVideo(videos, {
     command,
     folder: relative(cwd, root) || ".",
     series: isAulaSeries(loaded.entry),
-    video: video === undefined ? undefined : String(video),
+    video: video == null ? undefined : String(video),
     includeDrafts: args.flags.has("--include-drafts"),
   });
 }

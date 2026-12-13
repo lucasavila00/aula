@@ -16,8 +16,11 @@ export interface IsolationPage {
   readonly isSecureContext: boolean;
   readonly top: unknown;
   readonly self: unknown;
-  readonly navigator: { readonly serviceWorker?: IsolationContainer };
-  readonly sessionStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
+  readonly navigator: { readonly serviceWorker?: IsolationContainer | null | undefined };
+  readonly sessionStorage: {
+    getItem(key: string): string | null | undefined;
+    setItem(key: string, value: string): void;
+  };
   readonly document: {
     readonly baseURI: string;
     readonly documentElement: { setAttribute(name: string, value: string): void };
@@ -48,14 +51,14 @@ export interface IsolationContainer {
   readonly controller: unknown;
   /** A registration, or nothing where a tool blocks service workers (Playwright's
    * `serviceWorkers: "block"` gives a `register` that resolves with nothing). */
-  register(url: string): Promise<IsolationRegistration | undefined>;
+  register(url: string): Promise<IsolationRegistration | undefined | null>;
   addEventListener(type: "controllerchange", listener: () => void): void;
 }
 
 /** The parts of `ServiceWorkerRegistration` that `registerIsolation` uses. */
 export interface IsolationRegistration {
-  readonly installing: IsolationWorker | null;
-  readonly waiting: IsolationWorker | null;
+  readonly installing: IsolationWorker | null | undefined;
+  readonly waiting: IsolationWorker | null | undefined;
 }
 
 /** The parts of `ServiceWorker` that `registerIsolation` uses. */
@@ -86,11 +89,11 @@ export function registerIsolation(page: IsolationPage, download: () => void, fai
     download();
     return;
   }
-  if (!page.isSecureContext || container === undefined || page.top !== page.self) {
+  if (!page.isSecureContext || container == null || page.top !== page.self) {
     failed();
     return;
   }
-  if (page.sessionStorage.getItem(FLAG) !== null) {
+  if (page.sessionStorage.getItem(FLAG) != null) {
     failed();
     return;
   }
@@ -108,7 +111,7 @@ export function registerIsolation(page: IsolationPage, download: () => void, fai
   container.register(new URL("isolation.js", page.document.baseURI).href).then(
     (registration) => {
       const worker = registration?.installing ?? registration?.waiting ?? null;
-      if (worker === null) {
+      if (worker == null) {
         failed();
         return;
       }

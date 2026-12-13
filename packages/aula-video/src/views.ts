@@ -24,7 +24,7 @@ export interface ViewSpec {
    * with `/`. */
   readonly path: string;
   /** The field of `theme.page` that turns it on; null: always on. */
-  readonly flag: PageFlag | null;
+  readonly flag: PageFlag | null | undefined;
 }
 
 /** The views, in the order of the switch. */
@@ -47,7 +47,7 @@ export function viewLabel(view: ViewName, label: string = viewOf(view).label): s
 /** The view `name`. */
 export function viewOf(name: ViewName): (typeof VIEWS)[number] {
   const view = VIEWS.find((one) => one.name === name);
-  if (view === undefined) throw new Error(`no view ${name}`);
+  if (view == null) throw new Error(`no view ${name}`);
   return view;
 }
 
@@ -55,7 +55,7 @@ export function viewOf(name: ViewName): (typeof VIEWS)[number] {
  * that the theme leaves on. `aula site` writes the app page at the path of each, and the switch
  * links to each. */
 export const viewsOf = (page: Theme["page"]): ViewName[] =>
-  VIEWS.filter((view) => view.flag === null || page[view.flag]).map((view) => view.name);
+  VIEWS.filter((view) => view.flag == null || page[view.flag]).map((view) => view.name);
 
 /** The path of the view `view` of the video `video`, from the site root. */
 export const viewHref = (video: string, view: ViewName): string => `${encodeURIComponent(video)}/${viewOf(view).path}`;
@@ -64,7 +64,7 @@ export const viewHref = (video: string, view: ViewName): string => `${encodeURIC
  * shows. */
 export interface AppPage {
   path: string;
-  video: string | null;
+  video: string | null | undefined;
   view: ViewName;
 }
 
@@ -89,9 +89,12 @@ export const escapeHtml = (text: string): string =>
  * basepath) prefixes the form from the root, as the view links do. The file is written when its
  * theme leaves the article on. The view switch has a link to it, the `MD` segment (#1263), when
  * the video has its article: it is not a view. */
-export const markdownHref = (video: string, from: Pick<AppPage, "video" | "view"> | null = null): string => {
+export const markdownHref = (
+  video: string,
+  from: Pick<AppPage, "video" | "view"> | null | undefined = null,
+): string => {
   const target = [encodeURIComponent(video), "index.md"];
-  if (from === null || from.video === null) return target.join("/");
+  if (from == null || from.video == null) return target.join("/");
   const here = [
     encodeURIComponent(from.video),
     ...viewOf(from.view)
@@ -112,11 +115,11 @@ export const markdownHref = (video: string, from: Pick<AppPage, "video" | "view"
  * language of its root, #1459; the English label of the view by default). */
 export function viewTitle(
   site: string,
-  video: Pick<Video, "title"> | null,
+  video: Pick<Video, "title"> | null | undefined,
   view: ViewName,
   label: string = viewOf(view).label,
 ): string {
-  if (view === "video" || video === null) return pageTitle(site, video);
+  if (view === "video" || video == null) return pageTitle(site, video);
   return `${video.title} · ${viewLabel(view, label)}`;
 }
 
@@ -125,7 +128,7 @@ export const chapterNumber = (index: number): string => `${String(index)}.`;
 
 /** The name of the row of the chapter `index`: its number, its start (in the player) and its
  * title. */
-export const chapterLabel = (index: number, title: string, at: string | null): string =>
+export const chapterLabel = (index: number, title: string, at: string | null | undefined): string =>
   [chapterNumber(index), at ?? "", title].filter((part) => part !== "").join(" ");
 
 /** Formats the place of a video in a list ("Video 3 of 5"), as the caller resolved it in the
@@ -144,7 +147,7 @@ export function titleOf(
   place: PlaceLabel = (at, total) => `Video ${at} of ${total}`,
 ): { title: string; meta: string } {
   const video = videos[index];
-  if (video === undefined) return { title: "", meta: "" };
+  if (video == null) return { title: "", meta: "" };
   const many = videos.length > 1;
   const at = String(index + 1);
   const meta = video.sections.map((section) => section.title);
@@ -158,7 +161,7 @@ export function nextOf(
   videos: readonly Video[],
   index: number,
   label: NextLabel = (position, title) => `Next: ${position}. ${title}`,
-): { video: Video; label: string } | null {
+): { video: Video; label: string } | null | undefined {
   const video = index < 0 ? undefined : videos[index + 1];
-  return video === undefined ? null : { video, label: label(String(index + 2), video.title) };
+  return video == null ? null : { video, label: label(String(index + 2), video.title) };
 }

@@ -23,7 +23,7 @@ export interface SiteBundle extends WorkspaceBundle {
 export type SiteBundleJson = Either<Diagnostic[], SiteBundle>;
 
 /** The title of a page of a site: the title of its video, or the site's title for the list. */
-export const pageTitle = (site: string, video: Pick<Video, "title"> | null): string => video?.title ?? site;
+export const pageTitle = (site: string, video: Pick<Video, "title"> | null | undefined): string => video?.title ?? site;
 
 /** The media type of each kind of file of a site, by its extension: the one table of
  * `aula site`/`aula web` (the server's content type) and of the web app (the type of a clip's
@@ -56,7 +56,7 @@ const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
 
 /** The media type of the file at `file` (by its extension), or undefined when the table has
  * no type for its extension. */
-export function contentType(file: string): string | undefined {
+export function contentType(file: string): string | undefined | null {
   const name = file.slice(Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")) + 1);
   const dot = name.lastIndexOf(".");
   return dot > 0 ? CONTENT_TYPES.get(name.slice(dot).toLowerCase()) : undefined;

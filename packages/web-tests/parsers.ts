@@ -17,14 +17,14 @@ export interface TraceEvent {
   tid: number;
   ts: number;
   /** The wall time of a complete event. */
-  dur?: number;
+  dur?: number | null | undefined;
   /** The CPU time of a complete event: the time that its thread ran. */
-  tdur?: number;
+  tdur?: number | null | undefined;
 }
 
 /** The event TracingStartedInBrowser: the frames of the traced page. */
 export interface TracingStarted {
-  args: { data: { frames: { processId: number; isOutermostMainFrame?: boolean }[] } };
+  args: { data: { frames: { processId: number; isOutermostMainFrame?: boolean | null | undefined }[] } };
 }
 
 /** A metadata event thread_name: the name of a thread. */
@@ -36,17 +36,20 @@ export interface ThreadName {
 export interface StepArgs {
   args: {
     /** The source of a task (ThreadControllerImpl::RunTask). */
-    src_file?: string;
-    src_func?: string;
-    data?: {
-      /** The script of a function call. */
-      url?: string;
-      functionName?: string;
-      lineNumber?: number;
-      columnNumber?: number;
-      /** The type of an event (EventDispatch). */
-      type?: string;
-    };
+    src_file?: string | null | undefined;
+    src_func?: string | null | undefined;
+    data?:
+      | {
+          /** The script of a function call. */
+          url?: string | null | undefined;
+          functionName?: string | null | undefined;
+          lineNumber?: number | null | undefined;
+          columnNumber?: number | null | undefined;
+          /** The type of an event (EventDispatch). */
+          type?: string | null | undefined;
+        }
+      | null
+      | undefined;
   };
 }
 

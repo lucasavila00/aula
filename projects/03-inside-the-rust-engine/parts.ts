@@ -68,10 +68,13 @@ export const edge = (parent: m.Mobject, child: m.Mobject): m.Mobject =>
   m.Line([parent.getCenter()[0], parent.bottom()], [child.getCenter()[0], child.top()]).setStroke(GREY, { width: 2 });
 
 /** A code panel with a short excerpt of a real file. With no language, the code is plain text. */
-export function code(codeString: string, opts: { language?: string; size?: number } = {}): m.CodeMobject {
+export function code(
+  codeString: string,
+  opts: { language?: string | null | undefined; size?: number | null | undefined } = {},
+): m.CodeMobject {
   return m.Code({
     codeString,
-    ...(opts.language === undefined ? {} : { language: opts.language }),
+    ...(opts.language == null ? {} : { language: opts.language }),
     background: "rectangle",
     addLineNumbers: false,
     paragraphConfig: { fontSize: opts.size ?? 20 },

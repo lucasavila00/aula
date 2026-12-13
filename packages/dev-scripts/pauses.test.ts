@@ -78,7 +78,7 @@ async function paragraphs() {
   });
   const project = resolvedVideo(AulaVideo({ id: "banks", music: false, title: say`Banks`, chapters: [chapter] }));
   const read = readChapter(project, 1, { host });
-  if (read.value === undefined) throw new Error("the chapter did not read");
+  if (read.value == null) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between
   // paragraphs.
   return (narrationScript(project, [read.value])[1] ?? []).slice(1);

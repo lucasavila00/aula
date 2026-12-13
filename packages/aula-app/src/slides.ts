@@ -15,7 +15,7 @@ import type { ToSlide } from "./render/protocol.ts";
 export interface SlidesEnv {
   /** What the slides page shows of timeline chapter `chapter` of the video `name`, under
    * `key` in the render worker (build/client.ts). */
-  ask(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null>;
+  ask(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
   /** Gives `message` to the slide task (render/protocol.ts): it paints the slide frame and
    * says which frame it painted. */
   paint(message: ToSlide): Promise<{ frame: number }>;
@@ -31,7 +31,7 @@ export interface Slides {
   /** What the page shows of timeline chapter `chapter` (0: the title card) of the video
    * `name`, with the files of `revision`: the same request gives the same promise, until the
    * files change. */
-  chapter(name: string, chapter: number, revision: number): Promise<ChapterSlidesMeta | null>;
+  chapter(name: string, chapter: number, revision: number): Promise<ChapterSlidesMeta | null | undefined>;
   /** Paints one slide frame on the slides canvas, live. */
   show(message: ToSlide): Promise<{ frame: number }>;
   /** The next animation frame: its time, in milliseconds (#1350). */
@@ -42,13 +42,13 @@ export interface Slides {
 
 export function videoSlides(env: SlidesEnv): Slides {
   const revision = createStore(0);
-  const chapters = new Map<string, Promise<ChapterSlidesMeta | null>>();
+  const chapters = new Map<string, Promise<ChapterSlidesMeta | null | undefined>>();
   return {
     revision,
     chapter: (name, chapter, at) => {
       const key = slideChapterKey(at, name, chapter);
       let found = chapters.get(key);
-      if (found === undefined) {
+      if (found == null) {
         found = env.ask(name, chapter, key);
         chapters.set(key, found);
       }

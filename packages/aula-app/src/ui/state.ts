@@ -116,22 +116,22 @@ export interface UiState {
   info: boolean;
   /** The player's own context menu (a right-click or a long press on the player), at its point
    * in the player, in CSS pixels; null when it is closed. */
-  context: { x: number; y: number } | null;
+  context: { x: number; y: number } | null | undefined;
   /** The video that the build watches, and the fields of its theme that give the video's value of
    * a setting: null before the build loads it. */
-  video: { name: string; theme: VideoTheme | null } | null;
+  video: { name: string; theme: VideoTheme | null | undefined } | null | undefined;
   /** The theme of the last video that the build loaded: the page takes its mode and its colours
    * from it (#1157), and keeps them while the next video loads. Null before the first load: the
    * page has the colours of `PAGE_TOKENS` (@beff/aula-core/page-tokens, #1270). */
-  look: VideoTheme | null;
+  look: VideoTheme | null | undefined;
   /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog
    * of the voices, or with the "Cancel" of a load. Their banner does not show. */
   answered: readonly string[];
   /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
    * choice that it gives when its files are here. */
-  picking: { id: number; voice: Voice; picked: Choice<Voice> } | null;
+  picking: { id: number; voice: Voice; picked: Choice<Voice> } | null | undefined;
   /** The toast: its id, and its text. */
-  toast: { id: number; text: string } | null;
+  toast: { id: number; text: string } | null | undefined;
   /** The last id of a pick or a toast: the result of an old pick, or the end of an old toast,
    * changes nothing. */
   ids: number;
@@ -238,8 +238,18 @@ const PANELS: Record<Panel, readonly ItemId[]> = {
 /** A number field: its setting, its lowest value (null: none), and its number in a value of the
  * setting. */
 type Field =
-  | { setting: "pauses"; min: number | null; get(value: Pauses): number; set(value: Pauses, n: number): Pauses }
-  | { setting: "mix"; min: number | null; get(value: MusicMix): number; set(value: MusicMix, n: number): MusicMix };
+  | {
+      setting: "pauses";
+      min: number | null | undefined;
+      get(value: Pauses): number;
+      set(value: Pauses, n: number): Pauses;
+    }
+  | {
+      setting: "mix";
+      min: number | null | undefined;
+      get(value: MusicMix): number;
+      set(value: MusicMix, n: number): MusicMix;
+    };
 
 /** A field of a pause, in seconds: 0 or more. */
 const pause = (key: keyof Pauses): Field => ({
@@ -334,7 +344,7 @@ export type UiEvent =
   // The viewer. An event carries the DOM facts that the rule needs (`at`: the item with the focus).
   | { type: "settings click" }
   | { type: "settings key"; key: "ArrowDown" | "ArrowUp" }
-  | { type: "menu key"; key: MenuKey; at: ItemId | null }
+  | { type: "menu key"; key: MenuKey; at: ItemId | null | undefined }
   | { type: "menu click"; item: ItemId }
   /** The viewer typed `value` in the number field `field`, and left it or pressed Enter. */
   | { type: "field change"; field: FieldId; value: number }
@@ -344,7 +354,7 @@ export type UiEvent =
   | { type: "volume"; value: number }
   | { type: "fullscreen click" }
   /** A voice of the dialog: null is "Use recommended", the video's value. */
-  | { type: "voice click"; picked: Voice | null }
+  | { type: "voice click"; picked: Voice | null | undefined }
   /** Escape, "Close" or the backdrop closed the dialog of the voices. */
   | { type: "dialog closed" }
   /** A right-click or a long press on the player, at the point `x`, `y` of the player. */
@@ -367,7 +377,7 @@ export type UiEvent =
   | { type: "kept"; settings: Choices }
   /** The build watches the video `name`, with the fields `theme` of its theme (null before the
    * build loads it). */
-  | { type: "video"; name: string; theme: VideoTheme | null }
+  | { type: "video"; name: string; theme: VideoTheme | null | undefined }
   /** The files of the pick `id` are here, or did not load. */
   | { type: "prepared"; id: number }
   | { type: "prepare failed"; id: number; message: string }
@@ -438,7 +448,7 @@ export type Effect =
   | { kind: "fullscreen" }
   /** The player waits for the first sound of `voice` at its place (`Player.expect`); null: it
    * waits no more. */
-  | { kind: "expect"; voice: Voice | null }
+  | { kind: "expect"; voice: Voice | null | undefined }
   /** Download the files of `voice`: the result is the event `prepared` or `prepare failed`. */
   | { kind: "prepare"; id: number; voice: Voice }
   /** Stop the download of a pick, and the indicator of the load of a voice. */
@@ -519,7 +529,7 @@ export function controlsShown({ controls, menu, dialog, info, context }: UiState
     menu.open ||
     dialog ||
     info ||
-    context !== null ||
+    context != null ||
     controls.dragging ||
     controls.over ||
     controls.focused ||
@@ -532,7 +542,7 @@ export const setting = <K extends SettingName>(state: UiState, name: K): Setting
   valueOf(state.settings[name], state.videoValues[name]);
 
 /** The mode that a video forces (#1214), or null: the viewer chooses. */
-const forcedMode = (state: UiState): Mode | null => {
+const forcedMode = (state: UiState): Mode | null | undefined => {
   const mode = state.look?.mode ?? "viewer";
   return mode === "viewer" ? null : mode;
 };
@@ -544,8 +554,8 @@ export const pageMode = (state: UiState): Mode => forcedMode(state) ?? setting(s
 /** The colours of the page from the theme of the video (#1157): the accent of the page in its mode
  * (`theme.page.accent`) and the colour of the player box (`theme.picture.background`). Null before
  * the build loads a video: the page keeps the colours of `PAGE_TOKENS` (@beff/aula-core/page-tokens). */
-export const pageColors = (state: UiState): { accent: string; stage: string } | null =>
-  state.look === null ? null : { accent: state.look.page.accent[pageMode(state)], stage: state.look.background };
+export const pageColors = (state: UiState): { accent: string; stage: string } | null | undefined =>
+  state.look == null ? null : { accent: state.look.page.accent[pageMode(state)], stage: state.look.background };
 
 /** The player's setting of the voice for the build, with the narrator `narrator`: the video's
  * value is "Use recommended" (null). */
@@ -565,8 +575,12 @@ export const tuning = (state: UiState): Tuning => {
 
 /** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
  * voices, or null when it hides. It shows until the viewer chooses a voice for the video. */
-export function banner({ video, answered, settings }: UiState): { recommended: Voice; picked: Voice } | null {
-  if (video === null || video.theme === null || answered.includes(video.name)) return null;
+export function banner({
+  video,
+  answered,
+  settings,
+}: UiState): { recommended: Voice; picked: Voice } | null | undefined {
+  if (video == null || video.theme == null || answered.includes(video.name)) return null;
   const recommended = video.theme.narrator;
   const { narrator } = settings;
   if (narrator._tag === "video" || narrator.value === recommended) return null;
@@ -575,7 +589,7 @@ export function banner({ video, answered, settings }: UiState): { recommended: V
 
 /** True when the row `item` of the menu shows: the Narrator row always, the Appearance row when
  * the video does not force a mode. */
-export const rowShown = (state: UiState, item: ItemId): boolean => item !== "mode" || forcedMode(state) === null;
+export const rowShown = (state: UiState, item: ItemId): boolean => item !== "mode" || forcedMode(state) == null;
 
 /** The items of the menu panel that shows, in order; none while the menu is closed. */
 export function items(state: UiState): readonly ItemId[] {
@@ -627,7 +641,7 @@ const change = <K extends Changed>(state: UiState, name: K, choice: Choices[K]):
  * a number, or that is under the lowest value of the field, changes nothing. */
 function fieldChange(state: UiState, id: FieldId, value: number): Step {
   const field = FIELDS[id];
-  if (!Number.isFinite(value) || (field.min !== null && value < field.min)) return same(state);
+  if (!Number.isFinite(value) || (field.min != null && value < field.min)) return same(state);
   return field.setting === "pauses"
     ? change(state, "pauses", viewer(field.set(setting(state, "pauses"), value)))
     : change(state, "mix", viewer(field.set(setting(state, "mix"), value)));
@@ -640,10 +654,10 @@ const captions = (state: UiState, value: KeptCaptions): Step => change(state, "c
 const sound = (state: UiState): Step => ({ state, effects: [{ kind: "volume", level: level(state) }] });
 
 /** The menu open on `panel`, with the focus on the item that `to` picks from its items. */
-const show = (state: UiState, panel: Panel, to: (shown: readonly ItemId[]) => ItemId | undefined): Step => {
+const show = (state: UiState, panel: Panel, to: (shown: readonly ItemId[]) => ItemId | undefined | null): Step => {
   const next: UiState = { ...state, menu: { open: true, panel } };
   const target = to(items(next));
-  return { state: next, effects: target === undefined ? [] : [{ kind: "focus", target }] };
+  return { state: next, effects: target == null ? [] : [{ kind: "focus", target }] };
 };
 
 /** The menu closed; `focus` gives the focus back to the settings button. The next open shows the
@@ -654,8 +668,8 @@ const close = (state: UiState, focus: boolean): Step => ({
 });
 
 /** The first and the last item. */
-const first = (shown: readonly ItemId[]): ItemId | undefined => shown[0];
-const last = (shown: readonly ItemId[]): ItemId | undefined => shown.at(-1);
+const first = (shown: readonly ItemId[]): ItemId | undefined | null => shown[0];
+const last = (shown: readonly ItemId[]): ItemId | undefined | null => shown.at(-1);
 
 /** The item of each submenu that gets the focus when it opens: its checked item (of "Show" for the
  * captions), its first field, or the first row after Back (Advanced). */
@@ -686,7 +700,7 @@ const PARENT: Record<Row, Panel> = {
 };
 
 /** True when `item` is a row with a submenu. */
-const isRow = (item: ItemId | null): item is Row => item !== null && item in PARENT;
+const isRow = (item: ItemId | null | undefined): item is Row => item != null && item in PARENT;
 
 /** The panel of the row of the submenu `row`, with the focus on that row. */
 const back = (state: UiState, row: Row): Step => show(state, PARENT[row], () => row);
@@ -695,10 +709,10 @@ const back = (state: UiState, row: Row): Step => show(state, PARENT[row], () => 
  * the focus, and Up and Down wrap; Right on a row with a submenu opens it; Left goes back to
  * the panel of the submenu's row; Escape closes the menu and gives the focus back to the settings button; Tab
  * closes it. `at` is the item with the focus. */
-function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
+function menuKey(state: UiState, key: MenuKey, at: ItemId | null | undefined): Step {
   if (!state.menu.open) return same(state);
   const { panel } = state.menu;
-  const index = at === null ? -1 : items(state).indexOf(at);
+  const index = at == null ? -1 : items(state).indexOf(at);
   /** The focus on the item `to` of the panel: -1 is the last. */
   const move = (to: number): Step => show(state, panel, (shown) => shown.at(to % shown.length));
   switch (key) {
@@ -731,7 +745,7 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null): Step {
 function menuClick(state: UiState, item: ItemId): Step {
   if (isField(item)) return same(state);
   const speed = isSpeedId(item) ? SPEED_PICKS.get(item) : undefined;
-  if (speed !== undefined) return change(state, "speed", viewer(speed));
+  if (speed != null) return change(state, "speed", viewer(speed));
   switch (item) {
     case "narrator":
       return {
@@ -799,7 +813,7 @@ function menuClick(state: UiState, item: ItemId): Step {
 
 /** The viewer chose a voice for the video that plays: its banner hides. */
 const answer = (state: UiState): UiState =>
-  state.video === null || state.answered.includes(state.video.name)
+  state.video == null || state.answered.includes(state.video.name)
     ? state
     : { ...state, answered: [...state.answered, state.video.name] };
 
@@ -1074,7 +1088,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "field change":
       return fieldChange(state, event.field, event.value);
     case "outside click":
-      if (state.context !== null) return same({ ...state, context: null });
+      if (state.context != null) return same({ ...state, context: null });
       return state.menu.open ? close(state, false) : same(state);
     case "captions click":
       return captions(state, toggled(state));
@@ -1094,7 +1108,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
         effects: [{ kind: "focus", target: "context" }],
       };
     case "context closed":
-      return state.context === null
+      return state.context == null
         ? same(state)
         : { state: { ...state, context: null }, effects: [{ kind: "focus", target: "settings" }] };
     case "info click":
@@ -1104,7 +1118,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
         ? { state: { ...state, info: false }, effects: [{ kind: "focus", target: "settings" }] }
         : same(state);
     case "voice click": {
-      const picked = pick(answer({ ...state, dialog: false }), event.picked === null ? VIDEO : viewer(event.picked));
+      const picked = pick(answer({ ...state, dialog: false }), event.picked == null ? VIDEO : viewer(event.picked));
       return { state: picked.state, effects: [{ kind: "focus", target: "settings" }, ...picked.effects] };
     }
     case "use recommended click":
@@ -1122,7 +1136,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return same({
         ...state,
         language: event.theme?.language ?? state.language,
-        videoValues: event.theme === null ? state.videoValues : videoValues(event.theme, state.videoValues.mode),
+        videoValues: event.theme == null ? state.videoValues : videoValues(event.theme, state.videoValues.mode),
         video: { name: event.name, theme: event.theme },
         look: event.theme ?? state.look,
       });

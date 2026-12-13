@@ -75,7 +75,7 @@ export function phononModel(files: readonly PinnedFile[], language: PhononLangua
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
   const download = (name: string, file: PinnedFile): Promise<Uint8Array> =>
     step(name, `file ${fileName(file)} download`, () => parts.file(file));
-  let loading: Promise<Raw.Model> | null = null;
+  let loading: Promise<Raw.Model> | null | undefined = null;
   /** The model: the voice `name` that loads it first names the steps of its load. */
   const loaded = (name: string): Promise<Raw.Model> =>
     (loading ??= (async () => {
@@ -109,7 +109,7 @@ export function phononModel(files: readonly PinnedFile[], language: PhononLangua
         return await step(name, "speech", async () => {
           model.start_generation(voice, text, TEMPERATURE, SEED);
           const frames: Float32Array[] = [];
-          while (model.next_chunk() !== undefined) {
+          while (model.next_chunk() != null) {
             for (;;) {
               const frame: unknown = await model.generation_step();
               if (!(frame instanceof Float32Array)) break;

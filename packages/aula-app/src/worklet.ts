@@ -178,7 +178,7 @@ export class Transport {
   /** True when the page wants sound (the last command was a play). */
   private want = false;
   /** A play at another position: it waits until the gain is 0. */
-  private jump: { at: number; limit: number; id: number } | null = null;
+  private jump: { at: number; limit: number; id: number } | null | undefined = null;
   /** The last command. */
   private id = 0;
   /** The state of the last segment, and whether the position jumped (or a command came) since. */

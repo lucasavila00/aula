@@ -236,7 +236,7 @@ export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
   };
   if (bytes.length < 44 || text(0) !== "RIFF" || text(8) !== "WAVE") fail("not a WAV file");
   let at = 12;
-  let format: { channels: number; rate: number; bits: number; code: number } | undefined;
+  let format: { channels: number; rate: number; bits: number; code: number } | undefined | null;
   while (at + 8 <= bytes.length) {
     const id = text(at);
     const size = view.getUint32(at + 4, true);
@@ -342,7 +342,7 @@ function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixe
  * the rate of the narration, and the web app for the rate of its audio context (#1110). The
  * sounds that it mixes are at the rate of the narration. Load the engine first. */
 export function chapterMixer(
-  bed: LoadedBed | null,
+  bed: LoadedBed | null | undefined,
   timeline: ChapterTimeline,
   index: number,
   count: number,

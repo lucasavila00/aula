@@ -47,7 +47,7 @@ export type ViewData = { view: "video" } | { view: "article" } | { view: "slides
  * is the view) and its data. */
 const VIEW_PAGES: {
   [V in ViewName]: {
-    component?: () => ReactNode;
+    component?: (() => ReactNode) | null | undefined;
     load(): Promise<Extract<ViewData, { view: V }>>;
   };
 } = {
@@ -94,7 +94,7 @@ function viewRoutes(spec: (typeof VIEWS)[number]) {
     path: folder,
     staticData: { view },
     loader: (): Promise<ViewData> => VIEW_PAGES[view].load(),
-    ...(VIEW_PAGES[view].component === undefined ? {} : { component: VIEW_PAGES[view].component }),
+    ...(VIEW_PAGES[view].component == null ? {} : { component: VIEW_PAGES[view].component }),
   });
   const file = createRoute({
     getParentRoute: () => rootRoute,
@@ -152,13 +152,16 @@ const keyOf = (location: ParsedLocation): string => location.state.__TSR_key ?? 
  * TanStack's. */
 function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void {
   const saved = new Map<string, number>();
-  let chase: {
-    target: number;
-    landed: number | null;
-    expecting: boolean;
-    observer: { observe(target: Element): void; disconnect(): void };
-    off: (() => void)[];
-  } | null = null;
+  let chase:
+    | {
+        target: number;
+        landed: number | null | undefined;
+        expecting: boolean;
+        observer: { observe(target: Element): void; disconnect(): void };
+        off: (() => void)[];
+      }
+    | null
+    | undefined = null;
   const stop = (): void => {
     if (!chase) return;
     chase.observer.disconnect();
@@ -227,7 +230,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
       if (!chase || chase.expecting) return;
       // The first landing is TanStack's own restore (clamped or not); a later one that is
       // not ours is the reader dragging the scrollbar.
-      if (chase.landed === null) chase.landed = platform.scrollY;
+      if (chase.landed == null) chase.landed = platform.scrollY;
       else if (platform.scrollY !== chase.landed) manual();
     };
     listen(
@@ -241,7 +244,11 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
 /** The router of the site at `root` (`siteRoot`). `history` is the browser's by default; the
  * tests give one in memory. `platform` is the entry's window, for keeping a restored scroll
  * in full (`keepRestoredScroll`); a router of a test gets none. */
-export function siteRouter(root: URL, history: RouterHistory = createBrowserHistory(), platform?: ScrollPlatform) {
+export function siteRouter(
+  root: URL,
+  history: RouterHistory = createBrowserHistory(),
+  platform?: ScrollPlatform | null | undefined,
+) {
   const router = createRouter({
     routeTree,
     history,
@@ -263,8 +270,7 @@ export type SiteRouter = ReturnType<typeof siteRouter>;
 export function placeOf(router: SiteRouter): Place {
   const leaf = router.matchRoutes(router.state.location).at(-1);
   const view = leaf?.staticData.view;
-  if (leaf === undefined || view === undefined)
-    throw new Error(`the page has no view at ${router.state.location.href}`);
+  if (leaf == null || view == null) throw new Error(`the page has no view at ${router.state.location.href}`);
   const params: Partial<Record<string, string>> = leaf.params;
   return { video: params["video"] ?? null, view };
 }
@@ -290,6 +296,6 @@ declare module "@tanstack/react-router" {
   }
   interface StaticDataRouteOption {
     /** The view that the route shows. */
-    view?: ViewName;
+    view?: ViewName | null | undefined;
   }
 }

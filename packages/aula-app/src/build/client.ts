@@ -51,12 +51,12 @@ export interface BuildClient {
   tune(tuning: Tuning, place: Place): void;
   /** The stills of chapter `chapter` (0: the first after the title card) of the video `name`, for
    * its article (#1265). */
-  stills(name: string, chapter: number): Promise<ChapterStills | null>;
+  stills(name: string, chapter: number): Promise<ChapterStills | null | undefined>;
   /** What the page shows of the slides of timeline chapter `chapter` (0: the title card) of
    * the video `name`, for its slides page (#1262), under `key` in the render worker: the
    * chapter's scene and text scenes go from the build worker to the render worker direct
    * (#1324), and only this metadata comes back to the page. */
-  slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null>;
+  slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -65,7 +65,7 @@ export interface BuildClient {
  * (null: none). `onStage` gets each step of a project load (the engine, the project). */
 export function buildClient(
   worker: BuildPort,
-  files: () => FilesLike | null,
+  files: () => FilesLike | null | undefined,
   onStage: (stage: LoadStage) => void,
 ): BuildClient {
   const post = (message: ToBuild, transfer: Transferable[] = []): void => {
@@ -74,19 +74,19 @@ export function buildClient(
   let asked = 0;
   const lists = new Map<number, (videos: Either<ShownDiagnostic[], Video[]>) => void>();
   /** The files snapshot bound to each load id, so a load in progress reads one set of files. */
-  const trees = new Map<number, FilesLike | null>();
+  const trees = new Map<number, FilesLike | null | undefined>();
   /** The number of the current watch, and its watcher. */
   let watch = 0;
-  let watcher: BuildWatcher | null = null;
-  let chapters: (BuiltChapter | undefined)[] = [];
+  let watcher: BuildWatcher | null | undefined = null;
+  let chapters: (BuiltChapter | undefined | null)[] = [];
   /** The requests of stills that wait for their answer, by their id. */
   let stilling = 0;
-  const stilled = new Map<number, (stills: ChapterStills | null) => void>();
+  const stilled = new Map<number, (stills: ChapterStills | null | undefined) => void>();
   /** The requests of slides that wait for their answer, by their id. */
   let sliding = 0;
-  const slided = new Map<number, (slides: ChapterSlidesMeta | null) => void>();
+  const slided = new Map<number, (slides: ChapterSlidesMeta | null | undefined) => void>();
 
-  const snapshot = (tree: number): FilesLike | null => {
+  const snapshot = (tree: number): FilesLike | null | undefined => {
     if (!trees.has(tree)) {
       for (const old of trees.keys()) if (old < tree - 4) trees.delete(old);
       trees.set(tree, files());
@@ -198,14 +198,14 @@ export function buildClient(
     },
     stills: (name, chapter) => {
       const id = stilling++;
-      const { promise, resolve } = Promise.withResolvers<ChapterStills | null>();
+      const { promise, resolve } = Promise.withResolvers<ChapterStills | null | undefined>();
       stilled.set(id, resolve);
       post({ kind: "stills", id, name, chapter });
       return promise;
     },
     slides: (name, chapter, key) => {
       const id = sliding++;
-      const { promise, resolve } = Promise.withResolvers<ChapterSlidesMeta | null>();
+      const { promise, resolve } = Promise.withResolvers<ChapterSlidesMeta | null | undefined>();
       slided.set(id, resolve);
       post({ kind: "slides", id, name, chapter, key });
       return promise;

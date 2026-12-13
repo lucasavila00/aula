@@ -236,7 +236,7 @@ describe("buildHost", () => {
     expect(stills.alts).toEqual(["a dot fades in", ""]);
     const frames = sceneInfo(stills.scene).frames;
     const [first, second] = stills.frames;
-    if (first === undefined || second === undefined) throw new Error("no frame of a paragraph");
+    if (first == null || second == null) throw new Error("no frame of a paragraph");
     // The first still is in the scene, before the second, which is its last frame.
     expect(first).toBeGreaterThan(0);
     expect(first).toBeLessThan(second);

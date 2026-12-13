@@ -13,12 +13,10 @@ const ROOT = join(METHOD, "../..");
 function isPackJson(value: unknown): value is { files: { path: string }[] }[] {
   if (!Array.isArray(value)) return false;
   return value.every((entry: unknown) => {
-    if (entry === null || typeof entry !== "object" || !("files" in entry)) return false;
+    if (entry == null || typeof entry !== "object" || !("files" in entry)) return false;
     const files = entry.files;
     if (!Array.isArray(files)) return false;
-    return files.every(
-      (f: unknown) => f !== null && typeof f === "object" && "path" in f && typeof f.path === "string",
-    );
+    return files.every((f: unknown) => f != null && typeof f === "object" && "path" in f && typeof f.path === "string");
   });
 }
 

@@ -56,7 +56,7 @@ export interface Feed {
    * generation. */
   sync(
     timeline: readonly TimelineChapter[],
-    loaded: readonly (BuiltChapter | undefined)[],
+    loaded: readonly (BuiltChapter | undefined | null)[],
     speed: number,
     from: number,
     limit: number,
