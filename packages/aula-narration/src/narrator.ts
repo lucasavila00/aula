@@ -30,9 +30,9 @@ import {
   phononModel,
   phononNarrator,
 } from "./phonon.ts";
+import { type PinnedFile, VOICES } from "./voices.ts";
 
 export type { PhononRuntime } from "./phonon.ts";
-import { type PinnedFile, VOICES } from "./voices.ts";
 
 /** The phonemizer of the narrator and of the token path: misaki, in the engine, with Kokoro's
  * token table. */
