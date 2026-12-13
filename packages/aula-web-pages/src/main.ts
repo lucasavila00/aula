@@ -33,8 +33,9 @@ const files = siteFiles(
   `bundle-${buildId}.json`,
 );
 
-// The router reads the URL of the page; each view reads the loaded video (#1283).
-const router = siteRouter(root);
+// The router reads the URL of the page; each view reads the loaded video (#1283). It keeps a
+// restored scroll in full on this window (`keepRestoredScroll` of aula-app's router.ts).
+const router = siteRouter(root, undefined, window);
 
 const shell = startApp(
   window,
