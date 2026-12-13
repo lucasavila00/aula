@@ -139,74 +139,113 @@ const keyOf = (location: ParsedLocation): string => location.state.__TSR_key ?? 
  * so Back from the player left the reader short of their place in Firefox (52 px in the
  * failing trace, with every size after it final). The router therefore also keeps the window
  * scroll of each entry as it leaves it (keyed as TanStack keys its entries), and when a
- * navigation lands on a saved entry short of its target, it applies the target again as the
- * document grows (a resize observer on the document, and one frame), until the target is
- * reached. A font swap or a still that lands changes the document's size, so the observer
- * sees it grow then too.
+ * navigation lands on a saved entry, it keeps applying the target exactly as far from it as
+ * the scroll is, whenever the document changes size (a resize observer on the document, and
+ * one frame): reaching the target once is not the end of the chase, because a later layout
+ * change can move the scroll again — the browser clamps it to a still shorter maximum, or
+ * anchors it to content that moved as the document grew or shrank — and only a correction
+ * after that last change gives the entry its scroll back in full (#1481: the chase stopped
+ * at the first reach, at a fractional position the pre-layout document allowed, and the
+ * settling layout then moved the scroll and nothing applied the target again). A font swap
+ * or a still that lands changes the document's size, so the observer sees it then too.
  *
  * The reader always wins: a manual scroll — the wheel, a touch, a scrolling key, a pointer
- * on the page, or a scrollbar drag (a scroll that is none of ours) — cancels the chase at
- * once and the place stays where the reader put it. The next navigation cancels it too. A
- * hash target is never chased: the router and the article own the section scroll. Only the
- * window scroll is kept, which is the page's one scroll; boxes with their own scroll keep
- * TanStack's. */
+ * on the page, or a scrollbar drag (a scroll of the page that is none of ours and arrives
+ * with the document's size unchanged) — cancels the chase at once and the place stays where
+ * the reader put it. The next navigation cancels it too. A hash target is never chased: the
+ * router and the article own the section scroll. Only the window scroll is kept, which is
+ * the page's one scroll; boxes with their own scroll keep TanStack's. */
 function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void {
   const saved = new Map<string, number>();
-  let chase:
-    | {
-        target: number;
-        landed: number | null | undefined;
-        expecting: boolean;
-        observer: { observe(target: Element): void; disconnect(): void };
-        off: (() => void)[];
-      }
-    | null
-    | undefined = null;
-  const stop = (): void => {
-    if (!chase) return;
-    chase.observer.disconnect();
-    for (const off of chase.off) off();
-    chase = null;
+  /** The size of the document's scrollable area, as the chase last saw it: a scroll that
+   * arrives with a new size is the layout moving the scroll (the browser anchoring it to
+   * content that moved, or clamping it to the new maximum), not the reader scrolling,
+   * which changes no size. */
+  const documentSize = (): string => {
+    const area = platform.document.documentElement;
+    return `${String(area.scrollWidth)}x${String(area.scrollHeight)}`;
   };
-  const apply = (): void => {
-    if (!chase) return;
-    if (platform.scrollY >= chase.target) {
-      stop();
+  type Chase = {
+    /** The key of the entry being restored (as TanStack keys it). */
+    key: string;
+    target: number;
+    /** Where our last apply landed, read in its frame: the place a scroll that is none of
+     * ours is measured against. */
+    landed: number | null | undefined;
+    /** Applies whose frame has not run yet: their scroll events are ours, and a frame that
+     * belongs to an older apply of the same chase must not clear this early (two applies
+     * in one frame, the resize observer's and the first frame's, queue two frames). */
+    pending: number;
+    /** The document size at the last apply. */
+    size: string;
+    observer: { observe(target: Element): void; disconnect(): void };
+    off: (() => void)[];
+  };
+  let chase: Chase | null | undefined = null;
+  function stopFor(self: Chase): void {
+    if (chase !== self) return;
+    self.observer.disconnect();
+    for (const off of self.off) off();
+    chase = null;
+  }
+  function stop(): void {
+    if (chase) stopFor(chase);
+  }
+  function apply(self: Chase): void {
+    if (chase !== self) return;
+    self.size = documentSize();
+    if (platform.scrollY === self.target) {
+      self.landed = self.target;
       return;
     }
-    chase.expecting = true;
-    platform.scrollTo({ top: chase.target });
+    self.pending += 1;
+    platform.scrollTo({ top: self.target });
     platform.requestAnimationFrame(() => {
-      if (!chase) return;
-      chase.expecting = false;
-      chase.landed = platform.scrollY;
-      if (platform.scrollY >= chase.target) stop();
+      // A frame of a chase a newer navigation replaced reads nothing for the new chase:
+      // it belongs to this one, by the object it closed over.
+      if (chase !== self) return;
+      self.pending -= 1;
+      self.landed = platform.scrollY;
+      self.size = documentSize();
     });
-  };
+  }
   router.subscribe("onBeforeLoad", (event) => {
+    const was = chase;
     stop();
-    if (event.fromLocation) saved.set(keyOf(event.fromLocation), platform.scrollY);
+    if (!event.fromLocation) return;
+    const fromKey = keyOf(event.fromLocation);
+    // A reload of the very entry a chase is restoring (a change of the site's files in
+    // `aula web` invalidates the route) arrives here with the scroll still clamped short
+    // of its target, or anchored away from it: saving that transient place would overwrite
+    // the target, and the new chase would then restore only as far as the transient.
+    if (was && was.key === fromKey && keyOf(event.toLocation) === fromKey) return;
+    saved.set(fromKey, platform.scrollY);
   });
   router.subscribe("onRendered", (event) => {
     stop();
     if (event.toLocation.hash) return;
-    const target = saved.get(keyOf(event.toLocation));
+    const key = keyOf(event.toLocation);
+    const target = saved.get(key);
     if (!target) return;
     const off: (() => void)[] = [];
-    const manual = (): void => stop();
+    let self: Chase;
+    const manual = (): void => stopFor(self);
     const listen = (add: () => void, remove: () => void): void => {
       add();
       off.push(remove);
     };
-    chase = {
+    self = {
+      key,
       target,
       landed: null,
-      expecting: false,
-      observer: new platform.ResizeObserver(() => apply()),
+      pending: 0,
+      size: documentSize(),
+      observer: new platform.ResizeObserver(() => apply(self)),
       off,
     };
-    chase.observer.observe(platform.document.documentElement);
-    if (platform.document.body) chase.observer.observe(platform.document.body);
+    chase = self;
+    self.observer.observe(platform.document.documentElement);
+    if (platform.document.body) self.observer.observe(platform.document.body);
     listen(
       () => platform.addEventListener("wheel", manual, { capture: true, passive: true }),
       () => platform.removeEventListener("wheel", manual, { capture: true }),
@@ -226,18 +265,33 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
       () => platform.addEventListener("keydown", pressed, { capture: true }),
       () => platform.removeEventListener("keydown", pressed, { capture: true }),
     );
-    const scrolled = (): void => {
-      if (!chase || chase.expecting) return;
-      // The first landing is TanStack's own restore (clamped or not); a later one that is
-      // not ours is the reader dragging the scrollbar.
-      if (chase.landed == null) chase.landed = platform.scrollY;
-      else if (platform.scrollY !== chase.landed) manual();
+    const scrolled = (scrolledEvent: Event): void => {
+      if (chase !== self || self.pending > 0) return;
+      // Only the page's own scroll is the reader's: a box with its own scroll (the panel,
+      // the playlist list) also fires its scroll events through this listener, with the
+      // page unmoved, and must not end the chase or pose as its landing.
+      if (scrolledEvent.target !== platform.document) return;
+      // The first landing is TanStack's own restore (clamped or not).
+      if (self.landed == null) {
+        self.landed = platform.scrollY;
+        return;
+      }
+      if (platform.scrollY === self.landed) return;
+      // A scroll that is none of ours, with the document meanwhile grown or shrunk: the
+      // browser moved the scroll as the layout changed under it. Apply the target again
+      // instead of giving the restore up for lost.
+      if (documentSize() !== self.size) {
+        apply(self);
+        return;
+      }
+      // The size is the same: the reader dragged the scrollbar, and their place wins.
+      manual();
     };
     listen(
       () => platform.addEventListener("scroll", scrolled, { capture: true }),
       () => platform.removeEventListener("scroll", scrolled, { capture: true }),
     );
-    platform.requestAnimationFrame(() => apply());
+    platform.requestAnimationFrame(() => apply(self));
   });
 }
 

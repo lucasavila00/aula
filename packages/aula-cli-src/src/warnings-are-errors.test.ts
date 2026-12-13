@@ -4,8 +4,17 @@
 // does not change, and `aula timeline` keeps the warnings as warnings.
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaSeries, AulaVideo, m, paragraph, say, show, type Rule } from "@beff/aula";
-import type { AulaVideo as AulaVideoType } from "@beff/aula";
+import {
+  AulaChapter,
+  AulaSeries,
+  AulaVideo,
+  m,
+  paragraph,
+  say,
+  show,
+  type Rule,
+  type AulaVideo as AulaVideoType,
+} from "@beff/aula";
 import { resolveVideos, type ResolvedVideo } from "@beff/aula-core";
 import { EN, resolvedVideo } from "@beff/aula-core/test-inputs";
 import { Capabilities } from "@beff/diy";
