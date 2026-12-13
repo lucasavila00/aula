@@ -4818,9 +4818,7 @@ export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun
   const handle = engine.Chapter.scene();
   draw(new Scene(handle, slot));
   handle.finish();
-  const trace: unknown = JSON.parse(handle.trace());
-  if (!Array.isArray(trace)) fault("renderScene: the trace is not a list of frames");
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run
-  const leaves = trace as Leaf[][];
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace
+  const leaves = JSON.parse(handle.trace()) as Leaf[][];
   return { scene: handle.sceneBytes(), frames: handle.frames(), trace: leaves };
 }

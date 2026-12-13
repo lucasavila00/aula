@@ -1,6 +1,8 @@
 // The weight file format of the engines ("AVW1", written by avw.ts),
 // for the tests: the names of the tensors and the header. It does not depend on an engine.
 
+import { describeDecodeErrors, Parsers } from "./parsers.ts";
+
 /** The header of a weight file. Each tensor is [name, shape, dtype]. */
 export interface Header {
   kind: "student";
@@ -100,19 +102,17 @@ export function tensorNames(headBlocks = 8): string[] {
   ];
 }
 
-/** A check of the fields that the tests read. */
-function isHeader(value: unknown): value is Header {
-  return (
-    typeof value === "object" && value !== null && "kind" in value && "tensors" in value && Array.isArray(value.tensors)
-  );
-}
-
-/** Reads the header of a weight file; `data` is the byte offset of the first tensor. */
+/** Reads the header of a weight file; `data` is the byte offset of the first tensor. The header
+ * JSON is outside data, so Beff validates it (`parsers.ts`): a malformed header's error is built
+ * from Beff's errors (path and message). */
 export function readHeader(file: ArrayBuffer): { header: Header; data: number } {
   const bytes = new Uint8Array(file);
   if (new TextDecoder().decode(bytes.subarray(0, 4)) !== "AVW1") throw new Error("not an engine weight file");
   const length = new DataView(file).getUint32(4, true);
-  const header: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + length)));
-  if (!isHeader(header)) throw new Error("the header of the weight file is not a header");
-  return { header, data: Math.ceil((8 + length) / 16) * 16 };
+  const json: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + length)));
+  const parsed = Parsers.AvwHeader.safeParse(json);
+  if (!parsed.success) {
+    throw new Error(`the header of the weight file is not a header: ${describeDecodeErrors(parsed.errors)}`);
+  }
+  return { header: parsed.data, data: Math.ceil((8 + length) / 16) * 16 };
 }
