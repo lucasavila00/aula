@@ -1,5 +1,18 @@
 # @beff/aula-method
 
+## 0.31.0
+
+### Minor Changes
+
+- d9fa965: Rename a chapter's `rows` to `timeline` (#1419): `AulaChapter({ rows })` is now `AulaChapter({ timeline })`, with no alias for the old name — a chapter that gives `rows` is an error (`AulaChapter: a chapter has no field rows`), so rename the field in each chapter module. The type `Row` is now `TimelineItem` (`SayRow` is `SayTimelineItem`), the items of a chapter in time order are its timeline, and `aula timeline --json` gives each chapter's `items` instead of `rows`. Finding and error messages say item and timeline instead of row.
+- be961ea: `aula tokens --language pt-BR` gives Kokoro v1.0's token ids for Brazilian Portuguese: eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, with the version left unset, then the same batches and the same token table as the British path. The flag takes no folder. With no `--language`, the tokens stay the British ones. It runs in the engine, with the eSpeak NG component. It needs no Python (#1422).
+
+### Patch Changes
+
+- Updated dependencies [d9fa965]
+- Updated dependencies [be961ea]
+  - @beff/aula@0.31.0
+
 ## 0.30.0
 
 ### Minor Changes
