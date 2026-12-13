@@ -7,7 +7,8 @@ import { type ResolvedVideo, isVoice, speaks, type Voice, voices } from "@beff/a
 import { definedAt, type Host } from "@beff/aula-core/run";
 import type { Narrator, Narrators } from "@beff/aula-narration";
 
-import { error, Problems } from "./diagnostics.ts";
+import { Problems } from "./diagnostics.ts";
+import { error } from "@beff/aula-core/run";
 
 /** The voice of the option `--voice <value>`: `voice-unknown` when `value` is not a voice. */
 export function voiceArgument(value: string): Voice {

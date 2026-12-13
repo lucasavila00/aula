@@ -4,7 +4,7 @@
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { Parsers } from "./parsers.ts";
 
 /** The package folder in a checkout; `dist/` in the npm package. */

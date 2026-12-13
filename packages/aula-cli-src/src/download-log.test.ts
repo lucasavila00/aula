@@ -11,7 +11,8 @@ import { Capabilities } from "@beff/diy";
 import type { StemFile } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import type { LogCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { downloadTriedLine, musicStemBytes } from "./aula-voice.ts";
 

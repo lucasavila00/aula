@@ -4,7 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ERROR, GREY, HOST, INK, box, label, timelineColumn, segment, tick, timeLine } = kit.aula;
+const { box, label, timelineColumn, segment, tick, timeLine } = kit.aula;
+const { EQUITY: CODE, LOSS: ERROR, DIM: GREY, LIAB: HOST, INK } = kit;
 
 const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";

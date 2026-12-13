@@ -22,7 +22,8 @@ import type { Narrators } from "@beff/aula-narration";
 import { paragraphCue } from "./chapters.ts";
 import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
 import { chapterTargets, targetChapters } from "./preview.ts";
-import { type Diagnostic, isError } from "./diagnostics.ts";
+import type { Diagnostic } from "@beff/aula-core/text";
+import { isError } from "@beff/aula-core/run";
 import { providerNotes, type ScriptUnclear, type WordNote, wordNotes } from "./notes.ts";
 import { projectNarrator } from "./voice.ts";
 

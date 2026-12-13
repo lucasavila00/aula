@@ -4,7 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { AUDIO, CODE, ENGINE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } = kit.aula;
+const { arrow, box, code, label, tick, timeLine } = kit.aula;
+const { CASH: AUDIO, EQUITY: CODE, VIOLET: ENGINE, DIM: GREY, LIAB: HOST, INK, ASSET: TEXT } = kit;
 
 const SCRIPT = "packages/aula-narration/src/script.ts";
 const AULA_VOICE = "packages/aula-narration/src/aula-voice.ts";

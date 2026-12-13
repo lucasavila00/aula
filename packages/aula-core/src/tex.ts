@@ -5,8 +5,6 @@
 import { fault } from "./errors.ts";
 import type { Glyph } from "./generated/interfaces/aula-engine-engine.js";
 
-export type { Glyph };
-
 /** The function that draws formulas: its name starts each error. */
 export type Formula = "MathTex" | "Tex";
 

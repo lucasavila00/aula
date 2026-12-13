@@ -1,7 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 
-import { chaptersTab, expect, test, videosTab } from "../test.ts";
+import { chaptersTab, test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { EXAMPLES } from "../examples.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press, twiceSpeed } from "../controls.ts";

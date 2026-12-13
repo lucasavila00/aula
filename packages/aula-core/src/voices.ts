@@ -7,8 +7,6 @@
 
 import { NARRATORS, type Narrator } from "./narrators.ts";
 
-export { NARRATORS, type Narrator };
-
 /** The provider of a voice: the narrator code that runs it, and the first part of its id. */
 export type Provider = "aula" | "phonon";
 

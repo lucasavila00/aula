@@ -118,7 +118,7 @@ import {
 } from "@beff/aula-narration";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
-import { error } from "./diagnostics.ts";
+import { error } from "@beff/aula-core/run";
 import { attempt } from "./pool.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import type {

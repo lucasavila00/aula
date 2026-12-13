@@ -27,10 +27,12 @@ import { ASSET_EXTENSIONS } from "@beff/aula-core/asset";
 import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
-import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import type { HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
-import { contentType, inside, pageHtml, pageInLanguage, site, videoHtml, within } from "./site.ts";
+import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "./site.ts";
+import { contentType } from "@beff/aula-video";
 
 const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
 const SERIES = path.join(EXAMPLES, "series");

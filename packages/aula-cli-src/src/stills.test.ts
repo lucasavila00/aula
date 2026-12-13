@@ -16,7 +16,8 @@ import {
 } from "@beff/aula-core/text";
 
 import { render } from "./generated/aula-render.js";
-import { type FsCapability, type LogCapability } from "./capabilities.ts";
+import type { LogCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { decodePng } from "./png.ts";
 import { testFs, lineLog } from "./fixtures/capabilities.ts";
 import { testRender } from "./fixtures/test-pool.ts";

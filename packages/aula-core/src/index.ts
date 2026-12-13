@@ -42,15 +42,15 @@ export type {
 export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
 export type { Asset } from "./asset.ts";
-export { DEFAULT_VOICE, isVoice, NARRATORS, nonCommercial, speaks, VOICE_NOTICE, voices } from "./voices.ts";
-export type { NarrationLanguage, Narrator, NarratorInfo, Provider, Voice } from "./voices.ts";
+export { DEFAULT_VOICE, isVoice, nonCommercial, speaks, VOICE_NOTICE, voices } from "./voices.ts";
+export type { NarrationLanguage, NarratorInfo, Provider, Voice } from "./voices.ts";
+export { NARRATORS, type Narrator } from "./narrators.ts";
 export type {
   Card,
   AulaChapterFields,
   ChapterRun,
   Heading,
   CameraMode,
-  Notes,
   ParagraphOptions,
   OpenMove,
   Leaf,
@@ -62,24 +62,27 @@ export type {
   SayTimelineItem,
 } from "./engine.ts";
 export type {
-  ArrowFact,
   ChapterFacts,
   Hooks,
+  Notes,
   ObjectFact,
   ParagraphFacts,
-  PictureFact,
-  RegionFact,
-  Rect,
   Report,
   Rule,
   RuleSet,
   Stage,
-  TextFact,
   TimedChapter,
-  TimedMove,
-  TimedParagraph,
   VideoFacts,
 } from "./rules.ts";
+export type {
+  ArrowFact,
+  PictureFact,
+  RegionFact,
+  Rect,
+  TextFact,
+  TimedMove,
+  TimedParagraph,
+} from "./generated/interfaces/aula-engine-engine.js";
 export { seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";

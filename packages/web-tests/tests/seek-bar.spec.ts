@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { BUFFER } from "../../aula-app/src/playback.ts";
-import { expect, test, videosTab } from "../test.ts";
+import { test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 

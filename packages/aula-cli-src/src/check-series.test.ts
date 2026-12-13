@@ -17,10 +17,10 @@ import type {
   ClockCapability,
   CueGroupCapability,
   EnvCapability,
-  FsCapability,
   LogCapability,
   SpawnCapability,
 } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "./commands.ts";
 import { commandHelp, parseArgs, usageLine } from "./args.ts";

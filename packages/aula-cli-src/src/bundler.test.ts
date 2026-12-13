@@ -10,7 +10,7 @@ import { diskPath, host } from "@beff/aula-video/node";
 import { expect, test } from "vitest";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { testFs } from "./fixtures/capabilities.ts";
 
 test("a build error in the scope of a bundler stops esbuild", async () => {

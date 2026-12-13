@@ -7,20 +7,10 @@
 // `theme.ts`, for all its videos.
 import { m, type Rule, type ThemePart } from "@beff/aula";
 
-import {
-  fastChapter,
-  heldPictureSays,
-  heldPictureSpeech,
-  layoutContrast,
-  layoutOverlap,
-  layoutTiny,
-  longParagraph,
-  narrationWaits,
-  pictureTooLarge,
-  rules,
-  slowMove,
-  sparsePictures,
-} from "./rules/index.ts";
+import { rules } from "./rules/index.ts";
+import { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./rules/clock.ts";
+import { heldPictureSays, sparsePictures } from "./rules/story.ts";
+import { layoutContrast, layoutOverlap, layoutTiny, pictureTooLarge } from "./rules/layout.ts";
 
 /** A severity of `method({ rules })`, as in ESLint: `"off"` removes the rule, `"warn"` and
  * `"error"` set its severity (`"warning"` and `"error"` in the findings). */

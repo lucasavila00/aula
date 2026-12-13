@@ -11,7 +11,8 @@ import { EN, resolvedVideo } from "@beff/aula-core/test-inputs";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { ClockCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { theme as errorsTheme } from "./fixtures/errors/theme.ts";

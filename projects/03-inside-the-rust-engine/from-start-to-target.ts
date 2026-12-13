@@ -1,8 +1,9 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
+import { kit } from "example-kit";
 
-import { GREY, INK, VALUE, code, label, picture } from "./parts.ts";
+import { code, label, picture } from "./parts.ts";
 
 const ANIM = "crates/aula-core/src/anim.rs";
 const RATE = "crates/aula-core/src/rate.rs";
@@ -28,10 +29,10 @@ function smooth(t: number): number {
 function progressBar(x0: number, width: number, y: number): { group: m.Mobject; outline: m.Mobject } {
   const outline = m
     .Rectangle({ width, height: 0.32 })
-    .setStroke(VALUE, { width: 2.5 })
+    .setStroke(kit.EQUITY, { width: 2.5 })
     .moveTo([x0 + width / 2, y]);
-  const zero = label("0", INK, 20).nextTo(outline, m.DOWN, { buff: 0.15 }).alignTo(outline, m.LEFT);
-  const one = label("1", INK, 20).nextTo(outline, m.DOWN, { buff: 0.15 }).alignTo(outline, m.RIGHT);
+  const zero = label("0", kit.INK, 20).nextTo(outline, m.DOWN, { buff: 0.15 }).alignTo(outline, m.LEFT);
+  const one = label("1", kit.INK, 20).nextTo(outline, m.DOWN, { buff: 0.15 }).alignTo(outline, m.RIGHT);
   return { group: m.VGroup(outline, zero, one), outline };
 }
 
@@ -40,8 +41,8 @@ function fill(outline: m.Mobject, from: number, to: number): m.Mobject {
   const w = outline.width;
   return m
     .Rectangle({ width: w * (to - from), height: outline.height })
-    .setStroke(VALUE, { width: 0 })
-    .setFill(VALUE, { opacity: 0.75 })
+    .setStroke(kit.EQUITY, { width: 0 })
+    .setFill(kit.EQUITY, { opacity: 0.75 })
     .moveTo([outline.left() + (w * (from + to)) / 2, outline.getCenter()[1]]);
 }
 
@@ -60,13 +61,13 @@ export default AulaChapter({
     const steps = Array.from({ length: STEPS }, (_, i) => fill(bar.outline, i / STEPS, (i + 1) / STEPS));
     const finishTick = m
       .Line([bar.outline.right(), bar.outline.bottom()], [bar.outline.right(), 0.95])
-      .setStroke(INK, { width: 4 });
-    const finishName = label("finish", GREY, 18).nextTo(finishTick, m.UP, { buff: 0.1 });
+      .setStroke(kit.INK, { width: 4 });
+    const finishName = label("finish", kit.DIM, 18).nextTo(finishTick, m.UP, { buff: 0.1 });
     const beginTick = m
       .Line([bar.outline.left(), bar.outline.bottom()], [bar.outline.left(), 0.95])
-      .setStroke(INK, { width: 4 });
-    const beginName = label("begin", GREY, 18).nextTo(beginTick, m.UP, { buff: 0.1 }).alignTo(beginTick, m.LEFT);
-    const frameName = label("frames", GREY, 18).nextTo(bar.outline, m.UP, { buff: 0.2 });
+      .setStroke(kit.INK, { width: 4 });
+    const beginName = label("begin", kit.DIM, 18).nextTo(beginTick, m.UP, { buff: 0.1 }).alignTo(beginTick, m.LEFT);
+    const frameName = label("frames", kit.DIM, 18).nextTo(bar.outline, m.UP, { buff: 0.2 });
 
     // Paragraph 2: the start and target copies and their points.
     const start = picture([-4.3, 0.8]);
@@ -74,12 +75,12 @@ export default AulaChapter({
     // The ghost copy's word would be illegible at this opacity: the box alone is the copy.
     start.text.setOpacity(0);
     const target = picture([4.3, 0.8]);
-    const startName = label("start", GREY, 20).nextTo(start.box, m.UP, { buff: 0.15 });
-    const targetName = label("target", GREY, 20).nextTo(target.box, m.UP, { buff: 0.15 });
+    const startName = label("start", kit.DIM, 20).nextTo(start.box, m.UP, { buff: 0.15 });
+    const targetName = label("target", kit.DIM, 20).nextTo(target.box, m.UP, { buff: 0.15 });
     const POINTS = 8;
     const dotsOf = (box: m.Mobject): m.Mobject[] =>
       Array.from({ length: POINTS }, (_, i) =>
-        m.Dot(box.pointFromProportion(i / POINTS), { radius: 0.06 }).setColor(INK),
+        m.Dot(box.pointFromProportion(i / POINTS), { radius: 0.06 }).setColor(kit.INK),
       );
     const startDots = dotsOf(start.box);
     const targetDots = dotsOf(target.box);
@@ -87,7 +88,7 @@ export default AulaChapter({
       // Each pair bows by its own arc, so pairs on one edge do not overlap.
       m
         .Line(d.getCenter(), (targetDots[i] ?? d).getCenter(), { pathArc: (i - 3.5) * 0.1 })
-        .setStroke(GREY, { width: 1.5, opacity: 0.7 }),
+        .setStroke(kit.DIM, { width: 1.5, opacity: 0.7 }),
     );
     let full: m.Mobject;
 
@@ -95,13 +96,13 @@ export default AulaChapter({
     const G = 2.6;
     const g0: m.Point = [-G / 2, -0.9];
     const at = (t: number, y: number): m.Point => [g0[0] + t * G, g0[1] + y * G];
-    const xAxis = m.Line(at(0, 0), at(1.08, 0)).setStroke(GREY, { width: 2 });
-    const yAxis = m.Line(at(0, 0), at(0, 1.08)).setStroke(GREY, { width: 2 });
-    const xName = label("linear progress", GREY, 18).nextTo(xAxis, m.DOWN, { buff: 0.15 });
-    const diagonal = m.Line(at(0, 0), at(1, 1)).setStroke(GREY, { width: 3 });
+    const xAxis = m.Line(at(0, 0), at(1.08, 0)).setStroke(kit.DIM, { width: 2 });
+    const yAxis = m.Line(at(0, 0), at(0, 1.08)).setStroke(kit.DIM, { width: 2 });
+    const xName = label("linear progress", kit.DIM, 18).nextTo(xAxis, m.DOWN, { buff: 0.15 });
+    const diagonal = m.Line(at(0, 0), at(1, 1)).setStroke(kit.DIM, { width: 3 });
     const samples = Array.from({ length: 41 }, (_, i) => at(i / 40, smooth(i / 40)));
-    const curve = m.VMobject().setPointsSmoothly(samples).setStroke(VALUE, { width: 5 });
-    const runner = m.Dot(at(0, 0), { radius: 0.1 }).setColor(VALUE);
+    const curve = m.VMobject().setPointsSmoothly(samples).setStroke(kit.EQUITY, { width: 5 });
+    const runner = m.Dot(at(0, 0), { radius: 0.1 }).setColor(kit.EQUITY);
 
     return [
       paragraph`an animation is three calls: begin, then interpolate on each frame, then finish.`({ sources: [ANIM] }),
@@ -191,7 +192,7 @@ export default AulaChapter({
           s.play(target.group.animate.moveTo([-4.6, -1.55]));
           s.play(m.Create(yAxis), m.FadeIn(xName));
           s.play(m.Create(diagonal));
-          s.play(m.Create(curve), m.FadeIn(label("smooth", VALUE, 20).moveTo(at(1.25, 0.95))));
+          s.play(m.Create(curve), m.FadeIn(label("smooth", kit.EQUITY, 20).moveTo(at(1.25, 0.95))));
         },
       ),
       say`The default, smooth, starts slow and ends slow, so the box eases in and out.`,

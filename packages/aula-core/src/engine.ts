@@ -54,12 +54,6 @@ import {
 import { register } from "./host.ts";
 import { texGlyphs } from "./tex.ts";
 
-/** The role of a text: which theme font it gets when it gives no `font` (`"body"`, `"heading"`,
- * `"mono"`). */
-export type { TextRole } from "./generated/interfaces/aula-engine-engine.js";
-
-export type { Color, Diagnostic, Location, Point };
-
 // --- constants -------------------------------------------------------------------------
 
 // The engine's constants (`engine.constants()`), as values here: an import of @beff/aula does
@@ -3830,8 +3824,6 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
 // --- chapters --------------------------------------------------------------------------
 
 const ITEM = Symbol("aula.item");
-
-export type { Notes } from "./rules.ts";
 
 /** One frame of a call stack: its function, and its file as the host names it, line and
  * column. */

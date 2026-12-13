@@ -27,8 +27,10 @@ import {
   timeChapter,
 } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
-import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";
-import { type ScriptUnclear } from "./notes.ts";
+import { Problems } from "./diagnostics.ts";
+import { error, isError } from "@beff/aula-core/run";
+import type { Diagnostic } from "@beff/aula-core/text";
+import type { ScriptUnclear } from "./notes.ts";
 
 /** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
  * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with

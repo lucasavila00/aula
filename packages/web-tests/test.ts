@@ -5,8 +5,6 @@ import { type Page, test as base } from "@playwright/test";
 
 import { serveHosts } from "./hosts.ts";
 
-export { expect } from "@playwright/test";
-
 export const test = base.extend({
   context: async ({ context }, use) => {
     await serveHosts(context);

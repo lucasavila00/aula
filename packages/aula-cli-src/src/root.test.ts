@@ -15,7 +15,7 @@ import { Problems } from "@beff/aula-video";
 import { attempt } from "@beff/aula-video/pool";
 
 import { parseArgs, type CommandName } from "./args.ts";
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { refuseNotRoot } from "./run.ts";
 

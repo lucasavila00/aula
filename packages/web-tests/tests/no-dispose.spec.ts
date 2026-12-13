@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
-import { expect, test, videosTab } from "../test.ts";
+import { test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";

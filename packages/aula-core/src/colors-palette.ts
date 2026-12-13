@@ -1,7 +1,7 @@
 // Manim CE's colour constants (manim/utils/color/: manim_colors and the colour modules), with
 // CE's values, as "#RRGGBB" strings. `m.WHITE`, `m.BLACK`, `m.YELLOW` and `m.PURE_YELLOW` are in
 // engine.ts.
-import type { Color } from "./engine.ts";
+import type { Color } from "./generated/interfaces/aula-engine-types.js";
 
 export const GRAY_A: Color = "#DDDDDD";
 export const GREY_A: Color = "#DDDDDD";

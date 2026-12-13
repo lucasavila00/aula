@@ -17,9 +17,7 @@ import {
 } from "@beff/aula-narration";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked, type Pause } from "./check.ts";
-import { error } from "./diagnostics.ts";
-
-export type { Subtitle };
+import { error } from "@beff/aula-core/run";
 
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */

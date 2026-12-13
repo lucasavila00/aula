@@ -84,17 +84,18 @@ import type {
   ClockCapability,
   CueGroupCapability,
   EnvCapability,
-  FsCapability,
   LogCapability,
   MusicCapability,
   NarratorCapability,
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
-import { diagnosticsOf, printDiagnostics } from "./problems.ts";
+import { printDiagnostics } from "./problems.ts";
+import { diagnosticsOf } from "@beff/aula-video";
 import { attempt } from "@beff/aula-video/pool";
 import { tempFolder } from "./temp.ts";
 import { host, loadIndex } from "./video.ts";

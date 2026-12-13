@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { PAGE_STYLE, PAGE_TOKENS, SPLASH_STYLE } from "./markup.ts";
+import { SPLASH_STYLE } from "./markup.ts";
+import { PAGE_STYLE, PAGE_TOKENS } from "@beff/aula-core/page-tokens";
 
 /** The channels of a colour "#rrggbb", from 0 to 255. */
 const channels = (hex: string): number[] => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));

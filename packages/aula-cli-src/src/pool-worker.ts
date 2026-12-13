@@ -19,13 +19,8 @@ import { assetCache } from "@beff/aula-narration/node";
 import { useEngineModules } from "@beff/aula-core/run";
 import { type ParentMessage, serveTasks, transferables, type WorkerMessage } from "@beff/aula-video/pool";
 
-import type {
-  FfmpegCapability,
-  FsCapability,
-  LogCapability,
-  NarratorCapability,
-  SpawnCapability,
-} from "./capabilities.ts";
+import type { FfmpegCapability, LogCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { createNarrators } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";

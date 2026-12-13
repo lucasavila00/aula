@@ -1,7 +1,7 @@
 // Cubic Bézier helpers of the mobject modules: SVG path data, a part of a path, and more
 // curves on a path (Manim's `insert_n_curves`). Control points come four for each curve, as
 // `Mobject.getPoints` gives them. Curve insert and the cubic split live in the Rust engine.
-import type { Point } from "./engine.ts";
+import type { Point } from "./generated/interfaces/aula-engine-types.js";
 import { engine } from "./load.ts";
 
 /** The control points of SVG path data with `M`, `L`, `H`, `V`, `C`, `S` and `Z` (absolute or

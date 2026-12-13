@@ -12,7 +12,8 @@ import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 
-import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
+import type { ClockCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";

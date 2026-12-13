@@ -2,9 +2,10 @@ import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { kit } from "example-kit";
+import { kit, type Tile } from "example-kit";
 
-const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
+const { arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
+const { CASH: AUDIO, LIAB: HOST, ASSET: TEXT } = kit;
 
 const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";
@@ -16,7 +17,7 @@ const TEXTS = "packages/aula-video/src/chapters.ts";
 const CORE: m.Point = [-1.2, 1.0];
 
 /** One tile of the timeline column with its word lines and its socket, without its plug. */
-const tileGroup = (t: kit.aula.Tile): m.Mobject =>
+const tileGroup = (t: Tile): m.Mobject =>
   m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x != null));
 
 /** A tile slides into the engine box and is gone. */

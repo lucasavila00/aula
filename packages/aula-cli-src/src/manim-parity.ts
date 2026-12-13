@@ -14,8 +14,6 @@ import { FPS } from "@beff/aula-core/run";
 import { framePng } from "./frame-png.ts";
 import { type Bitmap, decodePng } from "./png.ts";
 
-export type { Bitmap };
-
 const TRACE = 1e-3;
 const BYTE = 1 / 255;
 const PIXEL = 12;

@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request } from "@playwright/test";
 
-import { chaptersTab, expect, test, videosTab } from "../test.ts";
+import { chaptersTab, test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";

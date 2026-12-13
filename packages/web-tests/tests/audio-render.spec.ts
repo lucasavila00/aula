@@ -1,7 +1,8 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
+import { expect } from "@playwright/test";
 import { EXAMPLES_SITE } from "../sites.ts";
 
 // What the player's sound processor renders in each browser (#1109, #1110): the built module of

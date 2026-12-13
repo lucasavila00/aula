@@ -7,7 +7,7 @@ import type { Capabilities } from "@beff/diy";
 import type { ResolvedVideo } from "@beff/aula-core";
 import type { Host } from "@beff/aula-core/run";
 import { host as nodeHost, type LoadedEntry, loadIndex as index, loadVideo as load } from "@beff/aula-video/node";
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { loadUserModule } from "./load-user.ts";
 
 /** True when `file` exists. */

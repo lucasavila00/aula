@@ -41,7 +41,8 @@ import { recommendedVoice } from "@beff/aula-core";
 import { type Host, loadTex, type MediaSource } from "@beff/aula-core/run";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import type { LogCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { tempFolder } from "./temp.ts";
 
 /** The rules that `@beff/aula-method` exports, by name (`packages/dev-scripts/method-stub.test.ts`

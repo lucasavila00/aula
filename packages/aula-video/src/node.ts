@@ -27,7 +27,8 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import { printErrors } from "@beff/client";
 import { exportTarget, INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage, Parsers } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
-import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
+import { diagnosticsOf, Problems, wrongArgument } from "./diagnostics.ts";
+import { error } from "@beff/aula-core/run";
 import { attempt } from "./pool.ts";
 import { themePartOf } from "./workspace.ts";
 import {

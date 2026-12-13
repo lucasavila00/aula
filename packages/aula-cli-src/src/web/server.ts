@@ -48,15 +48,16 @@ import { Problems } from "@beff/aula-video";
 import { nodeTree } from "../bundler.ts";
 import type {
   ClockCapability,
-  FsCapability,
   LogCapability,
   MusicFilesCapability,
   WatchCapability,
   HostedFilesCapability,
   WeightsCapability,
 } from "../capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { exists } from "../video.ts";
-import { contentType, type Resolved, type SiteFiles, siteFiles, within } from "../site.ts";
+import { type Resolved, type SiteFiles, siteFiles, within } from "../site.ts";
+import { contentType } from "@beff/aula-video";
 import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 

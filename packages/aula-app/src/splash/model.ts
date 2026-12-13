@@ -7,10 +7,6 @@ import { megabytes } from "@beff/aula-core/run";
 
 import { fill, plural, uiStrings, type UiStrings } from "@beff/aula-video";
 
-/** `bytes` in MB: the one function of `@beff/aula-core/run` (1024², one decimal), re-exported
- * for this file's tests; the same number the CLI's messages show (#1270). */
-export { megabytes };
-
 /** The stages of the engine row, in order. `engine`: the engine's WebAssembly loads; `project`:
  * the project's code runs. */
 const ENGINE_PHASES = ["engine", "project", "done"] as const;

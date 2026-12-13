@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 import { readChapter, renderChapter } from "@beff/aula-core";
 import { sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
 import type { ChapterText, Narration } from "@beff/aula-core/text";
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { host, loadVideo } from "./video.ts";
 

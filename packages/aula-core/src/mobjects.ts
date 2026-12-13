@@ -3,11 +3,9 @@
 // FullScreenRectangle, ComplexValueTracker, Variable, printFamily and indexLabels.
 import {
   type AnimationOptions,
-  type Color,
   type DecimalNumberMobject,
   type Mobjects,
   type MobjectAttributes,
-  type Point,
   type StyleOptions,
   Animation,
   BLACK,
@@ -26,6 +24,7 @@ import {
   raw,
   wrong,
 } from "./engine.ts";
+import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { AnimationGroup } from "./animations.ts";
 import { Rectangle } from "./geometry.ts";
 import { engine } from "./load.ts";

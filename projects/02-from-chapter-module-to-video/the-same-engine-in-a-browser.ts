@@ -4,8 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { ENGINE, TEXT, FAINT, GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } =
-  kit.aula;
+const { arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } = kit.aula;
+const { VIOLET: ENGINE, ASSET: TEXT, FAINT, DIM: GREY, LIAB: HOST, INK } = kit;
 
 const SERVER = "packages/aula-cli-src/src/web/server.ts";
 const WEB = "docs/agents/web.md";

@@ -40,7 +40,8 @@ import {
   type Tree,
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
-import { error, Problems, wrongArgument } from "./diagnostics.ts";
+import { Problems, wrongArgument } from "./diagnostics.ts";
+import { error } from "@beff/aula-core/run";
 import { paragraphText } from "./markdown.ts";
 import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";

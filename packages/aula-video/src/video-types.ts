@@ -9,8 +9,6 @@ import type { NarrationLanguage, SeriesSection, Theme, Voice } from "@beff/aula-
 import type { ViewName } from "./views.ts";
 import type { CaptionText, MusicMix, Speech, StemFile, Subtitle } from "@beff/aula-narration";
 
-export type { CaptionText, Subtitle };
-
 /** One video the page lists: a project. */
 export interface Video {
   /** Its id (`AulaVideo({ id })`): its URL. */

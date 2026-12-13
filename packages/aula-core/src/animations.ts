@@ -9,7 +9,6 @@ import {
   type AnimationOptions,
   type Animations,
   type BoundMethod,
-  type Color,
   DecimalNumberMobject,
   DEGREES,
   type EngineDefaults,
@@ -23,7 +22,6 @@ import {
   PI,
   PURE_YELLOW,
   type PathFunc,
-  type Point,
   type RateFunc,
   RIGHT,
   SMALL_BUFF,
@@ -48,6 +46,7 @@ import {
   thereAndBack,
   wrong,
 } from "./engine.ts";
+import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { BLUE_B, BLUE_D, BLUE_E, GREY, GREY_BROWN } from "./colors-palette.ts";
 import { Circle, Dot, Line, Rectangle } from "./geometry.ts";
 import { squishRateFunc, wiggle } from "./rates.ts";

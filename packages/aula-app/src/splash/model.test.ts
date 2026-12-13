@@ -3,17 +3,8 @@ import { expect, test } from "vitest";
 
 import { uiStrings } from "@beff/aula-video";
 
-import {
-  megabytes,
-  progress,
-  rows,
-  START,
-  status,
-  withEngine,
-  withVideos,
-  withVoice,
-  type SplashState,
-} from "./model.ts";
+import { progress, rows, START, status, withEngine, withVideos, withVoice, type SplashState } from "./model.ts";
+import { megabytes } from "@beff/aula-core/run";
 
 const PORTUGUESE = uiStrings("pt-BR");
 

@@ -40,11 +40,6 @@ export function splashMarkup(language: string | undefined | null = "en"): string
 /** The inside of `#splash` of the page the build makes: English, as every page was. */
 export const SPLASH_MARKUP = splashMarkup("en");
 
-/** The page tokens and their CSS (`PAGE_TOKENS`, `PAGE_STYLE` of `@beff/aula-core/page-tokens`,
- * #1270): the one copy, re-exported here for the splash's own tests. The build puts `PAGE_STYLE`
- * in the page before `SPLASH_STYLE` (vite.ts): each page of a site is the same app page. */
-export { PAGE_STYLE, PAGE_TOKENS } from "@beff/aula-core/page-tokens";
-
 /** The CSS of the splash, for a `<style>` in the head (after `PAGE_STYLE`, whose tokens it
  * uses: no colour of its own, in either mode). A waiting row's label is `--aula-page-fg-2`, as
  * its detail always is. */

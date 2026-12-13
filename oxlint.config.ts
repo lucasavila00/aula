@@ -180,6 +180,7 @@ export default defineConfig({
     "no-shadow": "error",
     "import/first": "error",
     "aula/no-swallow": "error",
+    "aula/no-re-export": "error",
     "aula/no-strict-nullish-comparison": "error",
     "aula/no-incomplete-nullish-types": "error",
     "aula/no-catch": [

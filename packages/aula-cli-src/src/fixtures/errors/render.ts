@@ -8,10 +8,12 @@ import { Capabilities } from "@beff/diy";
 
 import { AulaVideo, checkTitle, m, readChapter, renderChapter, say } from "@beff/aula-core";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula-core/text";
-import type { FsCapability, LogCapability } from "../../capabilities.ts";
+import type { LogCapability } from "../../capabilities.ts";
+import type { FsCapability } from "@beff/aula-video/node";
 import { testFs } from "../capabilities.ts";
 import { host, loadVideo } from "../../video.ts";
-import { diagnosticsOf, printDiagnostics } from "../../problems.ts";
+import { printDiagnostics } from "../../problems.ts";
+import { diagnosticsOf } from "@beff/aula-video";
 import { importUserModule, initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
 import badTitle from "./bad-title.ts";
 import errors from "./index.ts";

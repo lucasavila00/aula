@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
-import { expect, test, videosTab } from "../test.ts";
+import { test, videosTab } from "../test.ts";
+import { expect } from "@playwright/test";
 import { HOSTED_WEIGHTS, isHosted, serveHosts } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { EXAMPLES_SITE, ISOLATION_SITE } from "../sites.ts";
