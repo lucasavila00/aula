@@ -55,7 +55,7 @@ async function build() {
     }),
   );
   built.rate(RATE);
-  let last: BuildState | null = null;
+  let last: BuildState | null | undefined = null;
   built.build.watch(local.id, {
     changed: (state) => {
       last = state;
@@ -65,7 +65,7 @@ async function build() {
   const chapter = async () => {
     await built.idle();
     for (let i = 0; i < 100; i++) await Promise.resolve();
-    const state: BuildState | null = last;
+    const state: BuildState | null | undefined = last;
     const drawn = state?.chapters[1];
     if (!drawn?.sound || drawn.stale) throw new Error("chapter 1 has no sound");
     return { cues: drawn.cues.map(({ at, length }) => ({ at, length })), sound: drawn.sound };

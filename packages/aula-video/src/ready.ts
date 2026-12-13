@@ -26,16 +26,16 @@ export interface ReadyChapter {
  * in order. Two parts touch only at a cue with no sound and no length: a start before it waits. */
 export function readyParts(
   chapters: readonly TimelineChapter[],
-  loaded: readonly (ReadyChapter | undefined)[],
+  loaded: readonly (ReadyChapter | undefined | null)[],
   duration: number,
   none = false,
 ): Span[] {
   const parts: Span[] = [];
   if (none) return parts;
   /** The start of the part that is open, or null. */
-  let open: number | null = null;
+  let open: number | null | undefined = null;
   const close = (at: number): void => {
-    if (open !== null && at > open) parts.push({ start: open, end: at });
+    if (open != null && at > open) parts.push({ start: open, end: at });
     open = null;
   };
   for (const [index, chapter] of chapters.entries()) {

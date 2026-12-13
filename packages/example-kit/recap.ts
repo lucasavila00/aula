@@ -3,7 +3,7 @@ import { m } from "@beff/aula";
 
 const size = (mob: m.Mobject): m.Point => {
   const b = mob.bounds();
-  return b === undefined ? [0.0, 0.0] : [b[1][0] - b[0][0], b[1][1] - b[0][1]];
+  return b == null ? [0.0, 0.0] : [b[1][0] - b[0][0], b[1][1] - b[0][1]];
 };
 
 export interface RecapOptions {
@@ -16,7 +16,7 @@ export interface RecapOptions {
   gap: number;
   /** Objects per column: `[2, 1]` is two stacked left and one right, and the widest object
    * of a column sets its width. `null`: one object per column. */
-  columns: number[] | null;
+  columns: number[] | null | undefined;
 }
 
 const RECAP: RecapOptions = {
@@ -31,7 +31,7 @@ const RECAP: RecapOptions = {
 function targets(where: string, items: readonly m.Mobject[], given: Partial<RecapOptions>): m.Mobject[] {
   const o = { ...RECAP, ...given };
   const n = items.length;
-  const columns = o.columns === null ? items.map(() => 1) : o.columns;
+  const columns = o.columns == null ? items.map(() => 1) : o.columns;
   const held = columns.reduce((a, c) => a + c, 0);
   if (held !== n) {
     throw new Error(

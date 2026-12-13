@@ -32,7 +32,7 @@ export async function sharedFiles(
  * the same bytes when the package ships it one time. */
 export function packageFile(shared: Readonly<Record<string, string>>, file: string, root: URL = PACKAGE): URL {
   const kept = shared[file];
-  return new URL(kept === undefined ? file : kept, root);
+  return new URL(kept == null ? file : kept, root);
 }
 
 /** The version of `@beff/aula-cli`: in the npm package, its package.json is next to `dist/`; in a

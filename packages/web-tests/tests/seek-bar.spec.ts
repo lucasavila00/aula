@@ -106,7 +106,12 @@ function spans(selector: string): { start: number; end: number }[] {
 
 /** What the seek bar shows: the ready parts, the part that is being made (or null), the length
  * and the position. */
-const bar = async (): Promise<{ parts: Span[]; making: Span | null; duration: number; position: number }> => {
+const bar = async (): Promise<{
+  parts: Span[];
+  making: Span | null | undefined;
+  duration: number;
+  position: number;
+}> => {
   const [parts, making, seek] = await Promise.all([
     page.evaluate(spans, ".bar .ready"),
     page.evaluate(spans, ".bar .making"),
@@ -157,7 +162,7 @@ const fresh = async (last: boolean): Promise<number> => {
   });
   const after = starts.filter((start) => start > farthest + 0.5);
   const found = last ? after.at(-1) : after[0];
-  if (found === undefined) throw new Error(`no chapter after ${String(farthest)} s: ${JSON.stringify(starts)}`);
+  if (found == null) throw new Error(`no chapter after ${String(farthest)} s: ${JSON.stringify(starts)}`);
   return found + 0.05;
 };
 
@@ -267,7 +272,7 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
   const into = [...parts.map((part) => part.start + 0.1), position + 3].find(
     (at) => Math.abs(at - position) > 1 && readyFrom(parts, at) - at > Math.max(BUFFER, 5),
   );
-  if (into === undefined) throw new Error(`no ready part to seek into: ${JSON.stringify(parts)}`);
+  if (into == null) throw new Error(`no ready part to seek into: ${JSON.stringify(parts)}`);
   await page.evaluate(() => {
     window.sawBusy = [];
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback into the page: it can use nothing outside it

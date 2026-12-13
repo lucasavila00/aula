@@ -12,7 +12,7 @@ export interface Target {
   index: number;
   name: string;
   /** The chapter module line, for `<chapter>:<line>`. */
-  line: number | null;
+  line: number | null | undefined;
 }
 
 /** The targets of `timeline` and `preview`: `<chapter>` or `<chapter>:<line>` (the paragraph that
@@ -23,12 +23,12 @@ export function chapterTargets(project: ResolvedVideo, given: readonly string[])
   return given.map((target) => {
     const m = /^(.*):([0-9]+)$/.exec(target);
     const index = chapterIndex(names, m?.[1] ?? target);
-    return { index, name: names[index] ?? target, line: m?.[2] === undefined ? null : Number(m[2]) };
+    return { index, name: names[index] ?? target, line: m?.[2] == null ? null : Number(m[2]) };
   });
 }
 
 /** The chapters of the targets, or null (every chapter) when no target is given. */
-export const targetChapters = (targets: readonly Target[], given: readonly string[]): number[] | null =>
+export const targetChapters = (targets: readonly Target[], given: readonly string[]): number[] | null | undefined =>
   given.length === 0 ? null : [...new Set(targets.map((t) => t.index))];
 
 /** One drawing job of `preview`. */
@@ -36,19 +36,19 @@ export interface Job extends Target {
   /** The name of its folder: `<chapter>` or `<chapter>-L<line>`. */
   base: string;
   /** Its chapter text; null for the title card. */
-  text: ChapterText | null;
+  text: ChapterText | null | undefined;
   /** The local cue of the paragraph of its line; null for the whole chapter. */
-  cue: number | null;
+  cue: number | null | undefined;
 }
 
 /** The jobs of `targets`, with the chapter texts `chapters` (chapter 1 first). Throws Problems for
  * a line in no paragraph. */
 export function previewJobs(targets: readonly Target[], chapters: readonly ChapterText[]): Job[] {
   return targets.map((t) => {
-    const base = t.line === null ? t.name : `${t.name}-L${String(t.line)}`;
+    const base = t.line == null ? t.name : `${t.name}-L${String(t.line)}`;
     const text = t.index === 0 ? null : chapters[t.index - 1];
-    if (text === undefined) throw new Error(`no text of chapter ${t.name}`);
-    const cue = text === null || t.line === null ? null : paragraphCue(text, t.name, t.line);
+    if (t.index !== 0 && text == null) throw new Error(`no text of chapter ${t.name}`);
+    const cue = text == null || t.line == null ? null : paragraphCue(text, t.name, t.line);
     return { ...t, base, text, cue };
   });
 }
@@ -65,8 +65,8 @@ export function pictureStills(
 ): { window: [number, number]; stills: Still[] } {
   const { text, cue } = job;
   const window: [number, number] =
-    text === null || cue === null ? [0, frames] : paragraphWindow(narration, text, cue, frames, starts);
-  const stills = stillsOf(narration, text, frames, starts, embeds).filter((s) => cue === null || s.cue === cue);
+    text == null || cue == null ? [0, frames] : paragraphWindow(narration, text, cue, frames, starts);
+  const stills = stillsOf(narration, text, frames, starts, embeds).filter((s) => cue == null || s.cue === cue);
   return { window, stills };
 }
 
@@ -76,7 +76,7 @@ export interface TileGroup {
   folder: string;
   cols: number;
   rows: number;
-  tiles: { name: string; frame: number; embed?: TileEmbed }[];
+  tiles: { name: string; frame: number; embed?: TileEmbed | null | undefined }[];
 }
 
 /** One contact sheet of a folder and its tiles: one task of the renderer, so that the sheets of a
@@ -107,15 +107,15 @@ export function picturePages(groups: readonly TileGroup[]): PicturePage[] {
 /** What a still of an `embed` item draws over its frame: the picture of a sound (its path from the
  * root of the run), or the lines of the card of a video. */
 export interface TileEmbed {
-  picture: string | undefined;
+  picture: string | undefined | null;
   lines: string[];
 }
 
 /** What the still of an `embed` item draws: a sound shows its image (or the picture that stays);
  * a video shows a card with its note, its file and its length. */
-export function tileEmbed(still: Still): TileEmbed | undefined {
+export function tileEmbed(still: Still): TileEmbed | undefined | null {
   const clip = still.embed;
-  if (clip === undefined) return undefined;
+  if (clip == null) return undefined;
   if (clip.kind === "sound") return { picture: clip.image, lines: [] };
   return { picture: undefined, lines: [still.note.replace(/^embed: /, ""), `${clip.path} · ${clip.length}`] };
 }
@@ -137,7 +137,7 @@ export function pictureGroups(window: readonly [number, number], stills: readonl
       rows: 3,
       tiles: stills.map((s) => {
         const embed = tileEmbed(s);
-        return embed === undefined ? { name: s.name, frame: s.frame } : { name: s.name, frame: s.frame, embed };
+        return embed == null ? { name: s.name, frame: s.frame } : { name: s.name, frame: s.frame, embed };
       }),
     },
     { folder: "motion", cols: 4, rows: 4, tiles: motion },

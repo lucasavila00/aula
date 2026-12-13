@@ -23,7 +23,7 @@ declare global {
 
 export function clickBrowser(): void {
   class FakeNarrator extends EventTarget {
-    postMessage({ port }: { port?: MessagePort }): void {
+    postMessage({ port }: { port?: MessagePort | null | undefined }): void {
       // The page's second message is the weight file: the fake needs no model.
       if (!port) return;
       port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
@@ -103,12 +103,15 @@ export function clickBrowser(): void {
   // Each start of the sound: a segment of the clock of the player's worklet where the position
   // moves.
   class Watched extends AudioWorkletNode {
-    constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
-      super(context, name, options);
+    constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
+      super(context, name, options ?? undefined);
       if (name !== "aula-player") return;
-      this.port.addEventListener("message", (event: MessageEvent<{ kind: string; moving?: boolean }>) => {
-        if (event.data.kind === "segment" && event.data.moving) window.videoSounds++;
-      });
+      this.port.addEventListener(
+        "message",
+        (event: MessageEvent<{ kind: string; moving?: boolean | null | undefined }>) => {
+          if (event.data.kind === "segment" && event.data.moving) window.videoSounds++;
+        },
+      );
     }
   }
   Object.defineProperty(window, "AudioWorkletNode", { value: Watched });

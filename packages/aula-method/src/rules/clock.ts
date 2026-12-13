@@ -44,7 +44,7 @@ export const longParagraph: Rule<{ maxWords: number }> = {
     timedChapter(chapter, report) {
       chapter.timed.forEach((p, i) => {
         const words = p.spokenWords;
-        if (words === undefined || words <= maxWords) return;
+        if (words == null || words <= maxWords) return;
         report({
           message: `this paragraph speaks ${String(words)} words (${p.seconds.toFixed(0)} s) with no pause`,
           at: chapter.paragraphs[i]?.place,
@@ -66,7 +66,7 @@ export const heldPictureSpeech: Rule<{ seconds: number }> = {
     timedChapter(chapter, report) {
       chapter.paragraphs.forEach((p, i) => {
         const timed = chapter.timed[i];
-        if (timed === undefined || !timed.wordTimes) return;
+        if (timed == null || !timed.wordTimes) return;
         const pictures = p.says
           .map((_, k) => k)
           .filter((k) => p.moves.some((m) => m.say === k) || p.embeds.some((e) => e.say === k));
@@ -95,7 +95,7 @@ export const fastChapter: Rule<{ maxWordsAMinute: number }> = {
   create: ({ maxWordsAMinute }) => ({
     timedChapter(chapter, report) {
       const pace = chapter.pace;
-      if (pace === undefined || pace.seconds <= 0) return;
+      if (pace == null || pace.seconds <= 0) return;
       const rate = pace.wordsAMinute;
       if (Math.round(rate) <= maxWordsAMinute) return;
       report({

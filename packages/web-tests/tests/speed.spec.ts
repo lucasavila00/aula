@@ -64,8 +64,8 @@ function toneAndRecorder(hertz: number): void {
   const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
   class Recorded extends AudioContext {
     tap: GainNode;
-    constructor(options?: AudioContextOptions) {
-      super(options);
+    constructor(options?: AudioContextOptions | null | undefined) {
+      super(options ?? undefined);
       window.playedRate = this.sampleRate;
       window.audioClock = () => this.currentTime;
       this.tap = this.createGain();
@@ -104,13 +104,13 @@ const pitches = (page: Page, from: number, to: number): Promise<number[]> =>
       }
       // The runs of sound: a word, between two runs of 5 ms of silence.
       const runs: [number, number][] = [];
-      let begin: number | null = null;
+      let begin: number | null | undefined = null;
       let quiet = 0;
       samples.forEach((sample, i) => {
         if (Math.abs(sample) > 1e-4) {
           begin ??= i;
           quiet = 0;
-        } else if (begin !== null && ++quiet > 0.005 * rate) {
+        } else if (begin != null && ++quiet > 0.005 * rate) {
           runs.push([begin, i - quiet]);
           begin = null;
         }
@@ -205,7 +205,7 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
     // The tone of each word keeps its pitch.
     await page.waitForFunction((until) => {
       const last = window.played.at(-1);
-      return last !== undefined && last.time >= until;
+      return last != null && last.time >= until;
     }, after.clock);
     const words = await pitches(page, before.clock, after.clock);
     expect(words.length).toBeGreaterThan(5);

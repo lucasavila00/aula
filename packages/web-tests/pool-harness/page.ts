@@ -40,7 +40,7 @@ const PHONON_FILES = {
 
 /** A pool of `size` workers of `url`, and the workers that it started, the crashes, and the
  * compiles of each build of Phonon by the page. */
-function pool(url: string, size: number, weights?: string, files: Record<string, string> = {}) {
+function pool(url: string, size: number, weights?: string | null | undefined, files: Record<string, string> = {}) {
   const started: Worker[] = [];
   const crashes: string[] = [];
   const compiles: Record<string, number> = {};
@@ -55,7 +55,7 @@ function pool(url: string, size: number, weights?: string, files: Record<string,
       engine: compileEngineModules,
       g2p: () => g2pData(false),
       weights: async () => {
-        if (weights === undefined) throw new Error("no weight file in this test");
+        if (weights == null) throw new Error("no weight file in this test");
         const response = await fetch(weights);
         return response.arrayBuffer();
       },

@@ -72,21 +72,21 @@ export class VDictMobject extends Mobject {
         continue;
       }
       const value = this.submobDict.get(k);
-      if (value === undefined) wrong("VDict.remove", `the key ${JSON.stringify(k)} is not in the VDict`);
+      if (value == null) wrong("VDict.remove", `the key ${JSON.stringify(k)} is not in the VDict`);
       super.remove(value);
       this.submobDict.delete(k);
     }
     return this;
   }
   /** The submobject of `key`, or undefined (Manim `vdict[key]`). */
-  get(key: VDictKey): Mobject | undefined {
+  get(key: VDictKey): Mobject | undefined | null {
     return this.submobDict.get(key);
   }
   /** `set(key, value)` replaces the submobject of `key` (Manim `vdict[key] = value`).
    * `set(attributes)` is `Mobject.set`. */
-  override set(keyOrAttributes: VDictKey | MobjectAttributes, value?: Mobject): this {
+  override set(keyOrAttributes: VDictKey | MobjectAttributes, value?: Mobject | null | undefined): this {
     if (typeof keyOrAttributes === "object") return super.set(keyOrAttributes);
-    if (value === undefined) return wrong("VDict.set", "give the value of the key");
+    if (value == null) return wrong("VDict.set", "give the value of the key");
     if (this.submobDict.has(keyOrAttributes)) this.remove(keyOrAttributes);
     return this.addKeyValuePair(keyOrAttributes, value);
   }
@@ -110,14 +110,17 @@ export class VDictMobject extends Mobject {
     const children = c.submobjects;
     [...this.submobDict.keys()].forEach((k, i) => {
       const child = children[i];
-      if (child !== undefined) c.submobDict.set(k, child);
+      if (child != null) c.submobDict.set(k, child);
     });
     return c;
   }
 }
 
 /** Manim's `VDict(mappingOrIterable, { showKeys })`: `VDict({ a: square, b: circle })`. */
-export function VDict(mappingOrIterable: VDictEntries = {}, opts: { showKeys?: boolean } = {}): VDictMobject {
+export function VDict(
+  mappingOrIterable: VDictEntries = {},
+  opts: { showKeys?: boolean | null | undefined } = {},
+): VDictMobject {
   const d = new VDictMobject(engine.vGroup([]));
   d.showKeys = opts.showKeys ?? false;
   return d.add(mappingOrIterable);
@@ -158,20 +161,25 @@ export class VectorizedPointMobject extends Mobject {
 
 /** The options of VectorizedPoint (Manim's keyword arguments). */
 export interface VectorizedPointOptions extends StyleOptions {
-  artificialWidth?: number;
-  artificialHeight?: number;
+  artificialWidth?: number | null | undefined;
+  artificialHeight?: number | null | undefined;
 }
 
 /** An invisible point (Manim `VectorizedPoint`): black, no fill, no stroke. */
 export function VectorizedPoint(location: Point = ORIGIN, opts: VectorizedPointOptions = {}): VectorizedPointMobject {
   const {
-    artificialWidth = 0.01,
-    artificialHeight = 0.01,
-    color = BLACK,
-    fillOpacity = 0,
-    strokeWidth = 0,
+    artificialWidth: artificialWidthValue = 0.01,
+    artificialHeight: artificialHeightValue = 0.01,
+    color: colorValue = BLACK,
+    fillOpacity: fillOpacityValue = 0,
+    strokeWidth: strokeWidthValue = 0,
     ...style
   } = opts;
+  const artificialWidth = artificialWidthValue ?? 0.01;
+  const artificialHeight = artificialHeightValue ?? 0.01;
+  const color = colorValue ?? BLACK;
+  const fillOpacity = fillOpacityValue ?? 0;
+  const strokeWidth = strokeWidthValue ?? 0;
   const p = new VectorizedPointMobject(raw(polyline(location, location)));
   p.artificialWidth = artificialWidth;
   p.artificialHeight = artificialHeight;
@@ -188,7 +196,7 @@ export class CurvesAsSubmobjectsMobject extends Mobject {
     if (alpha < 0 || alpha > 1) wrong("pointFromProportion", `alpha ${String(alpha)} is not between 0 and 1`);
     const parts = this.submobjects.filter((p) => p.hasPoints());
     const last = parts.at(-1);
-    if (last === undefined) return wrong("pointFromProportion", "the CurvesAsSubmobjects has no curves");
+    if (last == null) return wrong("pointFromProportion", "the CurvesAsSubmobjects has no curves");
     if (alpha === 1) return last.getEnd();
     const lengths = parts.map(arcLength);
     const target = alpha * lengths.reduce((a, b) => a + b, 0);
@@ -255,14 +263,18 @@ export class ScreenRectangleMobject extends Mobject {
 
 /** Manim's `ScreenRectangle({ aspectRatio, height })`: 16:9 and 4 high by default. */
 export function ScreenRectangle(
-  opts: StyleOptions & { aspectRatio?: number; height?: number } = {},
+  opts: StyleOptions & { aspectRatio?: number | null | undefined; height?: number | null | undefined } = {},
 ): ScreenRectangleMobject {
-  const { aspectRatio = 16 / 9, height = 4, ...style } = opts;
+  const { aspectRatio: aspectRatioValue = 16 / 9, height: heightValue = 4, ...style } = opts;
+  const aspectRatio = aspectRatioValue ?? 16 / 9;
+  const height = heightValue ?? 4;
   return new ScreenRectangleMobject(raw(Rectangle({ width: aspectRatio * height, height, ...style })));
 }
 
 /** A ScreenRectangle as high as the frame: Manim's `FullScreenRectangle`. */
-export function FullScreenRectangle(opts: StyleOptions & { aspectRatio?: number } = {}): ScreenRectangleMobject {
+export function FullScreenRectangle(
+  opts: StyleOptions & { aspectRatio?: number | null | undefined } = {},
+): ScreenRectangleMobject {
   const r = ScreenRectangle(opts);
   r.height = FRAME_HEIGHT;
   return r;
@@ -351,9 +363,14 @@ export class VariableMobject extends Mobject {
 export function Variable(
   variable: number,
   label: string | Mobject,
-  opts: { varType?: typeof DecimalNumber | typeof Integer; numDecimalPlaces?: number } = {},
+  opts: {
+    varType?: typeof DecimalNumber | typeof Integer | null | undefined;
+    numDecimalPlaces?: number | null | undefined;
+  } = {},
 ): VariableMobject {
-  const { varType = DecimalNumber, numDecimalPlaces = 2 } = opts;
+  const { varType: varTypeValue = DecimalNumber, numDecimalPlaces: numDecimalPlacesValue = 2 } = opts;
+  const varType = varTypeValue ?? DecimalNumber;
+  const numDecimalPlaces = numDecimalPlacesValue ?? 2;
   const labelMob = typeof label === "string" ? MathTex(label) : label;
   labelMob.add(MathTex("=").nextTo(labelMob, RIGHT));
   const tracker = ValueTracker(variable);
@@ -376,14 +393,22 @@ export function printFamily(mobject: Mobject, nTabs = 0): string {
 export function indexLabels(
   mobject: Mobject,
   opts: {
-    labelHeight?: number;
-    backgroundStrokeWidth?: number;
-    backgroundStrokeColor?: Color;
-    color?: Color;
-    fontSize?: number;
+    labelHeight?: number | null | undefined;
+    backgroundStrokeWidth?: number | null | undefined;
+    backgroundStrokeColor?: Color | null | undefined;
+    color?: Color | null | undefined;
+    fontSize?: number | null | undefined;
   } = {},
 ): Mobject {
-  const { labelHeight = 0.15, backgroundStrokeWidth = 5, backgroundStrokeColor = BLACK, ...rest } = opts;
+  const {
+    labelHeight: labelHeightValue = 0.15,
+    backgroundStrokeWidth: backgroundStrokeWidthValue = 5,
+    backgroundStrokeColor: backgroundStrokeColorValue = BLACK,
+    ...rest
+  } = opts;
+  const labelHeight = labelHeightValue ?? 0.15;
+  const backgroundStrokeWidth = backgroundStrokeWidthValue ?? 5;
+  const backgroundStrokeColor = backgroundStrokeColorValue ?? BLACK;
   const labels = mobject.submobjects.map((submob, n) => {
     const label = Integer(n, rest);
     label.height = labelHeight;

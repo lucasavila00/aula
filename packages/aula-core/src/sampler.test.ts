@@ -11,7 +11,7 @@ interface Fill {
   /** The transform (a b c d e f) of the fill. */
   transform: number[];
   /** The bounds of the fill in the frame's pixels, when its outline is in this frame (id 0). */
-  bounds?: { lo: [number, number]; hi: [number, number] } | undefined;
+  bounds?: { lo: [number, number]; hi: [number, number] } | undefined | null;
 }
 
 /** The points of the outline at word `at` of `words`/`floats`. */
@@ -67,7 +67,7 @@ test("an error in the scope of a sampler frees the sampler", async () => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   });
   const module = await loadSampler();
-  let kept: SceneSampler | undefined;
+  let kept: SceneSampler | undefined | null;
   const sample = (): void => {
     using sampler = module.load(run.scene);
     kept = sampler;

@@ -75,22 +75,25 @@ const clockOf = (words: readonly string[], rate = 10, clocks: Readonly<Record<st
  * held text waits until the test releases it. */
 function setup(
   options: {
-    fail?: number;
-    wait?: number;
+    fail?: number | null | undefined;
+    wait?: number | null | undefined;
     /** The seed of the music of "demo", and the stems that the music capability gives. */
-    music?: {
-      seed: string;
-      stems: Promise<Either<string, Int16Array[]>>;
-      loaded?: (report: (done: number) => void) => void;
-    };
+    music?:
+      | {
+          seed: string;
+          stems: Promise<Either<string, Int16Array[]>>;
+          loaded?: ((report: (done: number) => void) => void) | null | undefined;
+        }
+      | null
+      | undefined;
     /** The rate of the narrator: 10 samples a second, or the rate of the music library. */
-    rate?: number;
+    rate?: number | null | undefined;
     /** The workers of the voice: 1 by default, so the requests come one at a time. */
-    workers?: number;
+    workers?: number | null | undefined;
     /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
-    soundRate?: number | null;
+    soundRate?: number | null | undefined;
     /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
-    video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> };
+    video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> } | null | undefined;
   } = {},
 ) {
   const rendered: [number, number][] = [];
@@ -101,10 +104,10 @@ function setup(
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
-  const project = (name: string, cues: () => ScriptCue[][], section?: string): LocalVideo => ({
+  const project = (name: string, cues: () => ScriptCue[][], section?: string | null | undefined): LocalVideo => ({
     id: name,
     file: `${name}/index.ts`,
-    sections: section === undefined ? [] : [{ id: section.toLowerCase(), title: section }],
+    sections: section == null ? [] : [{ id: section.toLowerCase(), title: section }],
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
@@ -140,7 +143,7 @@ function setup(
       // A stand-in for the bytes of a scene: they change when the picture changes.
       const scene = new TextEncoder().encode(`scene ${pictures[index] ?? ""}`);
       // With `wait`, the narration of the title waits `wait` samples at its start for a move.
-      if (options.wait === undefined || index !== 0)
+      if (options.wait == null || index !== 0)
         return {
           _tag: "Right",
           right: { scene, frames: 0, moves: [], narration, waits: [], embeds: [], background: "#000000", warnings: [] },
@@ -167,7 +170,7 @@ function setup(
   /** The calls of the narrator, with their voice. */
   const voices: string[] = [];
   /** The player's setting: the voice that it forces, or null to use the recommended voice. */
-  const setting: { picked: Voice | null } = { picked: null };
+  const setting: { picked: Voice | null | undefined } = { picked: null };
   /** The fake clock of the build, in milliseconds: a test moves it. */
   const time = { ms: 0 };
   /** The time of the clock at each request, by its text. */
@@ -205,7 +208,7 @@ function setup(
         await held.get(text);
         work.now--;
         spoken.push(text);
-        const clock = clockOf(words, options.rate, options.video?.clocks);
+        const clock = clockOf(words, options.rate ?? undefined, options.video?.clocks);
         return {
           samples: new Float32Array(clock.samples).fill(0.1),
           sampleRate: clock.sampleRate,
@@ -216,8 +219,9 @@ function setup(
     },
   });
   const built = localVideos(capabilities);
-  const soundRate = options.soundRate === undefined ? 24_000 : options.soundRate;
-  if (soundRate !== null) built.rate(soundRate);
+  // Omitted gives the default rate; an explicit `soundRate: null` is a player that gives none.
+  const soundRate = "soundRate" in options ? options.soundRate : 24_000;
+  if (soundRate != null) built.rate(soundRate);
   /** The last state of each watched video. */
   const states = new Map<string, BuildState>();
   /** Each state that the build gave, in order. */
@@ -471,7 +475,7 @@ describe("the app's build", () => {
     // from "B one.", then "Three.". Chapters 1 and 2 are outside [3]: no request.
     expect(asked).toEqual(["Title.", "B one.", "B two.", "Three."]);
     expect(rendered.map(([index]) => index)).toEqual([3]);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, false, true]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([false, false, false, true]);
     expect(state("demo").building).toBe(false);
   });
 
@@ -493,7 +497,7 @@ describe("the app's build", () => {
     release("A one.");
     await settle();
     expect(asked).toEqual(["Title.", "One.", "A one.", "Two.", "Three.", "B one.", "B two."]);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, false, true, true]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([true, false, true, true]);
     expect(state("demo").building).toBe(false);
   });
 
@@ -508,7 +512,7 @@ describe("the app's build", () => {
     release("A one.");
     await settle();
     expect(asked).toEqual(START);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([true, true, true, false]);
     expect(state("demo").building).toBe(false);
   });
 
@@ -522,12 +526,12 @@ describe("the app's build", () => {
     expect(rendered.map(([index]) => index)).toEqual([0, 1, 2]);
     expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 308]);
     expect(state("demo").duration).toBe(308 + estimate(3) / 10);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([true, true, true, false]);
     // A seek to chapter 3 drops chapters 0 and 1 (they end more than 30 s before), draws 3, and
     // keeps every length.
     seek("demo", { chapter: 3, seconds: 0 });
     await settle();
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, true, true]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([false, false, true, true]);
     expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 308]);
     expect(state("demo").duration).toBe(318);
   });
@@ -683,7 +687,7 @@ describe("the app's build", () => {
     const { built, watch, state, drained, history: states } = setup({ soundRate: null });
     watch("demo");
     await drained();
-    const drawn = state("demo").chapters.map((c) => c !== undefined);
+    const drawn = state("demo").chapters.map((c) => c != null);
     expect(drawn.filter(Boolean).length).toBeGreaterThan(1);
     expect(state("demo").chapters.map((c) => c?.sound)).toEqual(drawn.map(() => undefined));
     expect(state("demo").building).toBe(false);
@@ -692,12 +696,12 @@ describe("the app's build", () => {
     // The first state with sound has the chapter at the position, and the build works while it
     // mixes.
     await drained();
-    const first = states.find((s) => s.chapters.some((c) => c?.sound !== undefined));
-    expect(first?.chapters.map((c) => c?.sound !== undefined)).toEqual(drawn.map((d, i) => d && i === 0));
+    const first = states.find((s) => s.chapters.some((c) => c?.sound != null));
+    expect(first?.chapters.map((c) => c?.sound != null)).toEqual(drawn.map((d, i) => d && i === 0));
     expect(first?.building).toBe(true);
     expect(state("demo").building).toBe(false);
     const after = state("demo").chapters;
-    expect(after.map((c) => c?.sound !== undefined)).toEqual(drawn);
+    expect(after.map((c) => c?.sound != null)).toEqual(drawn);
     expect(after.map((c) => c?.soundRate)).toEqual(drawn.map((d) => (d ? 48_000 : undefined)));
     // The same rate again: nothing changes. Another rate: an error.
     built.rate(48_000);
@@ -712,7 +716,7 @@ describe("the app's build", () => {
     await drained();
     expect(state("demo").speed).toBe(1);
     const plain = state("demo").chapters.map((c) => c?.sound);
-    const drawn = plain.map((sound) => sound !== undefined);
+    const drawn = plain.map((sound) => sound != null);
     expect(drawn.filter(Boolean).length).toBeGreaterThan(1);
     states.length = 0;
     built.speed(2);
@@ -723,14 +727,14 @@ describe("the app's build", () => {
     expect(states[0]?.chapters.slice(1).map((c) => c?.sound)).toEqual(drawn.slice(1).map(() => undefined));
     await drained();
     // The first state with sound has the chapter at the position, while the build works.
-    const first = states.find((one) => one.chapters.some((c) => c?.sound !== undefined));
-    expect(first?.chapters.map((c) => c?.sound !== undefined)).toEqual(drawn.map((d, i) => d && i === 0));
+    const first = states.find((one) => one.chapters.some((c) => c?.sound != null));
+    expect(first?.chapters.map((c) => c?.sound != null)).toEqual(drawn.map((d, i) => d && i === 0));
     expect(first?.building).toBe(true);
     expect(state("demo").building).toBe(false);
     // Each sound at 2× is half as long, with the same pitch (the engine's stretch).
     for (const [i, chapter] of state("demo").chapters.entries()) {
       const length = plain[i]?.length;
-      if (length === undefined) continue;
+      if (length == null) continue;
       expect(chapter?.sound?.length).toBe(Math.ceil(length / 2));
     }
     built.speed(1);
@@ -750,14 +754,14 @@ describe("the app's build", () => {
     expect(states.length).toBeGreaterThan(0);
     for (const one of states) {
       if (one.building) continue;
-      expect(one.chapters.filter((c) => c !== undefined).map((c) => c.sound !== undefined)).not.toContain(false);
+      expect(one.chapters.filter((c) => c != null).map((c) => c.sound != null)).not.toContain(false);
     }
   });
 
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
     const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
     const rate = MUSIC_LIBRARY.sampleRate;
-    const progress: { report?: (done: number) => void } = {};
+    const progress: { report?: ((done: number) => void) | null | undefined } = {};
     const { built, watch, state, events, history } = setup({
       music: {
         seed: "my-video",
@@ -788,10 +792,8 @@ describe("the app's build", () => {
     await settle();
     await built.idle();
     await settle();
-    const first = history.find((s) => s.chapters.some((c) => c?.sound !== undefined));
-    expect(first?.chapters.map((c) => c?.sound !== undefined)).toEqual(
-      before.chapters.map((c, i) => c !== undefined && i === 0),
-    );
+    const first = history.find((s) => s.chapters.some((c) => c?.sound != null));
+    expect(first?.chapters.map((c) => c?.sound != null)).toEqual(before.chapters.map((c, i) => c != null && i === 0));
     // The build works while it mixes.
     expect(first?.building).toBe(true);
     // Then each drawn chapter gets its audio, the speech and the music mixed.
@@ -799,7 +801,7 @@ describe("the app's build", () => {
     expect(after.building).toBe(false);
     expect(after.stems).toBeNull();
     const count = after.chapters.length;
-    expect(after.chapters.map((c) => c?.sound !== undefined)).toEqual(before.chapters.map((c) => c !== undefined));
+    expect(after.chapters.map((c) => c?.sound != null)).toEqual(before.chapters.map((c) => c != null));
     after.chapters.forEach((chapter, i) => {
       if (!chapter?.sound) return;
       // 2 seconds more than the chapter, for the crossfade, except in the last one.
@@ -828,12 +830,12 @@ describe("the app's build", () => {
     built.build.watch("demo", { changed: (changed) => states.push(changed) });
     await drained();
     const total = MUSIC_LIBRARY.instruments.length;
-    const loading = states.filter((changed) => changed.stems !== null);
+    const loading = states.filter((changed) => changed.stems != null);
     expect(loading.length).toBeGreaterThan(0);
     expect(loading.map((changed) => changed.stems?.total)).toEqual(loading.map(() => total));
-    expect(loading.every((changed) => changed.chapters.every((chapter) => chapter?.sound === undefined))).toBe(true);
+    expect(loading.every((changed) => changed.chapters.every((chapter) => chapter?.sound == null))).toBe(true);
     expect(states.at(-1)?.stems).toBeNull();
-    expect(states.at(-1)?.chapters.some((chapter) => chapter?.sound !== undefined)).toBe(true);
+    expect(states.at(-1)?.chapters.some((chapter) => chapter?.sound != null)).toBe(true);
     expect(events.filter((e) => e.startsWith("music"))).toHaveLength(2);
   });
 
@@ -955,7 +957,7 @@ describe("the app's build", () => {
     const { watch, seek, state, rendered, asked } = setup();
     watch("demo");
     await settle();
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([true, true, true, false]);
     const chapter2 = state("demo").chapters[2];
     rendered.length = 0;
     asked.length = 0;
@@ -995,7 +997,7 @@ describe("the app's build", () => {
     expect(heard(state("demo"), 1)).toEqual([true, true, true]);
     seek("demo", { chapter: 3, seconds: 0 });
     await settle();
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, true, true]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([false, false, true, true]);
     rendered.length = 0;
     asked.length = 0;
     // Back to chapter 1: its drawing is made again, with the speech of each cue in it.
@@ -1040,14 +1042,14 @@ describe("the app's build", () => {
     // it waits for "A one.".
     seek("demo", { chapter: 2, seconds: 0 });
     await settle();
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, false, true, true]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([true, false, true, true]);
     expect(state("demo").building).toBe(true);
     // Chapter 0, during that wait: chapter 1 is drawn when "A one." comes.
     seek("demo", { chapter: 0, seconds: 0 });
     await settle();
     release("A one.");
     await settle();
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
+    expect(state("demo").chapters.map((c) => c != null)).toEqual([true, true, true, false]);
     expect(heard(state("demo"), 1)).toEqual([true, true, true]);
     expect(state("demo").building).toBe(false);
   });
@@ -1124,7 +1126,7 @@ async function heldFill(): Promise<{ ahead: number; now: number }[]> {
   for (let i = 0; i < 200; i++) {
     steps.push({ ahead: readyAt(state("demo"), 0), now: work.now });
     const next = asked.find((text) => !spoken.includes(text));
-    if (next === undefined) break;
+    if (next == null) break;
     release(next);
     await settle();
   }
@@ -1289,7 +1291,7 @@ describe("the video on demand", () => {
     const done = state("demo");
     const behind = done.timeline.flatMap((_, i) => ((done.timeline[i + 1]?.start ?? done.duration) < 270 ? [i] : []));
     expect(behind.length).toBeGreaterThan(30);
-    expect(behind.filter((i) => done.chapters[i] !== undefined)).toEqual([]);
+    expect(behind.filter((i) => done.chapters[i] != null)).toEqual([]);
     // A seek back to chapter 0: it is drawn at once with its kept speech, and the narrator gets
     // no request for it.
     const first = (video.script[0] ?? []).map((c) => c.text);
@@ -1332,7 +1334,7 @@ describe("the video on demand", () => {
     for (let i = 0; i < 200 && !next.every((text) => asked.includes(text) || spoken.includes(text)); i++) {
       // Each request of chapter 1 ends; the requests of chapter 2 wait.
       const free = asked.find((text) => !next.includes(text) && !spoken.includes(text));
-      if (free !== undefined) release(free);
+      if (free != null) release(free);
       await settle();
     }
     const done = state("demo");

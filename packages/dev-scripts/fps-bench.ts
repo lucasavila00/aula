@@ -119,7 +119,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   await loadTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [project] = loaded.right.projects;
-  if (project === undefined) throw new Error(`${folder} has no index.ts`);
+  if (project == null) throw new Error(`${folder} has no index.ts`);
   const script = project.script();
   if (script._tag === "Left") throw failure(script.left);
   log.out(`== Narration of ${folder} (not timed)`);
@@ -172,7 +172,7 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("the server has no port");
+  if (address == null || typeof address === "string") throw new Error("the server has no port");
   return {
     url: `http://127.0.0.1:${String(address.port)}/`,
     [Symbol.asyncDispose]: () => server[Symbol.asyncDispose](),
@@ -333,7 +333,7 @@ async function browserRun(url: string, title: string, chapters: number, gpu: boo
 async function titleOf(folder: string): Promise<string> {
   const source = await fs.readFile(path.join(root, folder, "index.ts"), "utf8");
   const title = /title:\s*"([^"]+)"/.exec(source)?.[1];
-  if (title === undefined) throw new Error(`${folder}/index.ts has no title`);
+  if (title == null) throw new Error(`${folder}/index.ts has no title`);
   return title;
 }
 

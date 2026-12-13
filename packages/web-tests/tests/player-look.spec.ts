@@ -57,14 +57,14 @@ async function open(target: Page): Promise<void> {
 interface Pair {
   name: string;
   /** The element and the CSS property of the color that shows. */
-  fg: [selector: string, property: string, pseudo?: string];
+  fg: [selector: string, property: string, pseudo?: string | null | undefined];
   /** The element whose background is under it. */
   bg: string;
   least: number;
   /** The control bar: under it is the scrim of the bar (`--aula-scrim`) over the picture, whose
    * colours come from the theme of the video. The ratio is the lower one over a white and over a
    * black picture. */
-  bar?: true;
+  bar?: true | null | undefined;
 }
 
 /** The contrast of each pair, from the computed colors of the page. */
@@ -90,7 +90,7 @@ async function contrasts(target: Page, pairs: Pair[]): Promise<{ name: string; r
       1,
     ];
     /** The background that shows under `element`: its own, over the ones of its ancestors. */
-    const background = (element: Element | null): Rgba => {
+    const background = (element: Element | null | undefined): Rgba => {
       const layers: Rgba[] = [];
       for (let at = element; at; at = at.parentElement) {
         const color = parse(getComputedStyle(at).backgroundColor);
@@ -257,7 +257,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
 
   // The focus ring: on the bar, in the menu and on the page. A key before the focus makes it a
   // keyboard focus, which shows the ring.
-  const ring = async (selector: string, bg: string, name: string, bar?: true): Promise<void> => {
+  const ring = async (selector: string, bg: string, name: string, bar?: true | null | undefined): Promise<void> => {
     // The first match, as `contrasts` takes it: the sidebar has more than one video that is not chosen.
     const element = page.locator(selector).first();
     await page.keyboard.press("Shift");
@@ -341,7 +341,7 @@ test("the player does 2 layouts a second or fewer while it plays, none while it 
  * is above the seek bar, and the colour of its text. */
 const captionLook = (
   target: Page,
-): Promise<{ half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string } | null> =>
+): Promise<{ half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string } | null | undefined> =>
   target.evaluate(() => {
     const caption = document.querySelector<HTMLElement>(".stage .caption");
     const stage = document.querySelector(".stage");

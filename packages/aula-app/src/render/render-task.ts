@@ -37,37 +37,40 @@ interface Loaded extends PaintedScene<Path2D, Image> {
   /** False once the chapter is dropped: its textures that are being made are closed. */
   live: boolean;
   /** The planned size of the texture of each picture, for the canvas of the last plan. */
-  plans: ({ width: number; height: number } | null)[];
+  plans: ({ width: number; height: number } | null | undefined)[];
   /** The largest planned size that the texture of each picture serves: its level 0, or no limit
    * for a raster file that gave all its pixels. */
-  serves: ({ width: number; height: number } | undefined)[];
+  serves: ({ width: number; height: number } | undefined | null)[];
 }
 
 const chapters = new Map<number, Loaded>();
-let canvas: OffscreenCanvas | null = null;
-let context: OffscreenCanvasRenderingContext2D | null = null;
+let canvas: OffscreenCanvas | null | undefined = null;
+let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
 /** What shows now, and what was painted last (so a frame is not painted two times). A frame is
  * painted again when its camera frame changes. */
-let wanted: { index: number | null; frame: number; camera: number } = { index: null, frame: 0, camera: 0 };
-let painted: { index: number | null; frame: number; camera: number; chapter: Loaded | null } | null = null;
+let wanted: { index: number | null | undefined; frame: number; camera: number } = { index: null, frame: 0, camera: 0 };
+let painted:
+  | { index: number | null | undefined; frame: number; camera: number; chapter: Loaded | null | undefined }
+  | null
+  | undefined = null;
 /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
  * (`pnpm bench:fps`, as `aulaPaintTimes`). */
 const times: number[] = [];
 Reflect.set(self, "aulaPaintTimes", times);
 /** The sampler, loaded on the first task. */
-let sampler: Promise<SamplerModule> | null = null;
+let sampler: Promise<SamplerModule> | null | undefined = null;
 /** The chapters with textures to make, in order. */
 const planning = new Set<Loaded>();
 /** The scratch canvas of the blend of two levels: at the size of the blend that uses it. A canvas
  * that only grew gave other pixels in WebKit: the same frame then had other pixels after a frame
  * with a larger blend (the golden frame picture-zoom after picture-zoom-middle). */
-let scratch: Scratch<Path2D, Image> | null = null;
+let scratch: Scratch<Path2D, Image> | null | undefined = null;
 
 function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
-  if (scratch === null || !(scratch.image instanceof OffscreenCanvas)) {
+  if (scratch == null || !(scratch.image instanceof OffscreenCanvas)) {
     const image = new OffscreenCanvas(width, height);
     const found = image.getContext("2d");
-    if (found === null) throw new Error("the worker has no Canvas 2D");
+    if (found == null) throw new Error("the worker has no Canvas 2D");
     scratch = { context: found, image };
   } else if (scratch.image.width !== width || scratch.image.height !== height) {
     scratch.image.width = width;
@@ -77,12 +80,12 @@ function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
 }
 
 /** What the painter makes and computes, once the sampler is loaded. */
-let tools: Tools<Path2D, Image> | null = null;
+let tools: Tools<Path2D, Image> | null | undefined = null;
 
 /** Paints the wanted frame, when it is not the one on the canvas. */
 function draw(): void {
   if (!context || !canvas || !tools) return;
-  const chapter = wanted.index === null ? null : (chapters.get(wanted.index) ?? null);
+  const chapter = wanted.index == null ? null : (chapters.get(wanted.index) ?? null);
   const frame = chapter ? Math.min(Math.max(Math.round(wanted.frame), 0), chapter.last) : 0;
   const camera = wanted.camera;
   if (painted && painted.chapter === chapter && painted.frame === frame && painted.camera === camera) return;
@@ -110,7 +113,7 @@ function drop(index: number): void {
   chapters.delete(index);
 }
 
-function close(levels: readonly Image[] | undefined): void {
+function close(levels: readonly Image[] | undefined | null): void {
   for (const level of levels ?? []) if (level instanceof ImageBitmap) level.close();
 }
 
@@ -123,21 +126,21 @@ function replan(chapter: Loaded): void {
 }
 
 /** The first picture of `chapter` whose planned size is larger than what its texture serves. */
-function needed(chapter: Loaded): number | null {
+function needed(chapter: Loaded): number | null | undefined {
   for (const [i, plan] of chapter.plans.entries()) {
     const serves = chapter.serves[i];
-    if (plan === null || (serves !== undefined && serves.width >= plan.width && serves.height >= plan.height)) continue;
+    if (plan == null || (serves != null && serves.width >= plan.width && serves.height >= plan.height)) continue;
     return i;
   }
   return null;
 }
 
 /** Makes the next texture that a planned chapter needs, if there is one. */
-async function makeTexture(): Promise<TextureMade | null> {
+async function makeTexture(): Promise<TextureMade | null | undefined> {
   for (const chapter of planning) {
     const i = needed(chapter);
-    const plan = i === null ? null : chapter.plans[i];
-    if (i === null || !plan) {
+    const plan = i == null ? null : chapter.plans[i];
+    if (i == null || !plan) {
       planning.delete(chapter);
       continue;
     }
@@ -164,7 +167,7 @@ async function makeTexture(): Promise<TextureMade | null> {
   return null;
 }
 
-function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | null> | null {
+function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | null | undefined> | null | undefined {
   tools ??= {
     newPath: () => new Path2D(),
     pick: (...args) => module.pick(...args),
@@ -242,7 +245,7 @@ const STILLS: StillSurface<Path2D, Image> = {
   makeCanvas: (width, height) => {
     const made = new OffscreenCanvas(width, height);
     const found = made.getContext("2d");
-    if (found === null) throw new Error("the worker has no Canvas 2D");
+    if (found == null) throw new Error("the worker has no Canvas 2D");
     return { context: found, image: made, blob: () => made.convertToBlob({ type: "image/png" }) };
   },
   newPath: () => new Path2D(),
@@ -283,33 +286,36 @@ export async function stills(
 // paints nothing instead (`loadSlidePicture`, #1386).
 
 /** The slide canvas and what it shows now. */
-let slideCanvas: OffscreenCanvas | null = null;
-let slideContext: OffscreenCanvasRenderingContext2D | null = null;
+let slideCanvas: OffscreenCanvas | null | undefined = null;
+let slideContext: OffscreenCanvasRenderingContext2D | null | undefined = null;
 /** The picture scene loaded on the slide canvas, with its textures made. */
-let slidePicture: (PaintedScene<Path2D, Image> & { key: string; sampler: SceneSampler; last: number }) | null = null;
+let slidePicture:
+  | (PaintedScene<Path2D, Image> & { key: string; sampler: SceneSampler; last: number })
+  | null
+  | undefined = null;
 /** The text scene loaded over the picture, by its key. */
-let slideText: { key: string; sampler: SceneSampler } | null = null;
+let slideText: { key: string; sampler: SceneSampler } | null | undefined = null;
 /** The last slide shown: its paint again on a resize. */
-let slideShown: Extract<ToSlide, { kind: "show" }> | null = null;
+let slideShown: Extract<ToSlide, { kind: "show" }> | null | undefined = null;
 /** The chapter bytes this worker has received, by their key, and the `show`s that wait for a
  * key's bytes. Kept until the files change, as the page kept the chapters until then. */
 const slideChapters = new Map<string, SlideChapterBytes>();
-const slideWaiters = new Map<string, ((chapter: SlideChapterBytes | undefined) => void)[]>();
+const slideWaiters = new Map<string, ((chapter: SlideChapterBytes | undefined | null) => void)[]>();
 
 /** Keeps a chapter's bytes and wakes the `show`s that wait for them. */
 function rememberChapter(chapter: SlideChapterBytes): void {
   slideChapters.set(chapter.key, chapter);
   const waiters = slideWaiters.get(chapter.key);
-  if (waiters === undefined) return;
+  if (waiters == null) return;
   slideWaiters.delete(chapter.key);
   for (const wake of waiters) wake(chapter);
 }
 
 /** The bytes of chapter `key`, when they arrive: the metadata reached the page and its
  * `show` came here, but the bytes travel from the build worker on their own port (#1324). */
-function chapterBytes(key: string): Promise<SlideChapterBytes | undefined> {
+function chapterBytes(key: string): Promise<SlideChapterBytes | undefined | null> {
   const found = slideChapters.get(key);
-  if (found !== undefined) return Promise.resolve(found);
+  if (found != null) return Promise.resolve(found);
   return new Promise((resolve) => {
     const waiters = slideWaiters.get(key) ?? [];
     waiters.push(resolve);
@@ -366,7 +372,7 @@ async function loadSlidePicture(key: string, scene: Uint8Array<ArrayBuffer>): Pr
   try {
     const textures = await Promise.all(
       loaded.plan(fit.scale).map(async (plan, i) => {
-        if (plan === null) return undefined;
+        if (plan == null) return undefined;
         // A picture that does not decode faults here: the catch below frees the sampler and
         // the bitmaps made, then the failure goes up to the slide task (#1326).
         const levels = loaded.texture(i, plan.width, plan.height);
@@ -434,16 +440,16 @@ export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame
         // The chapter's sampler loads here, from the transferred bytes, as it did when the
         // page posted them (#1324): the bytes arrived from the build worker on the port.
         const chapter = await chapterBytes(message.key);
-        if (chapter === undefined || chapter.scene.byteLength === 0) return { frame: message.frame };
+        if (chapter == null || chapter.scene.byteLength === 0) return { frame: message.frame };
         await loadSlidePicture(message.key, chapter.scene);
       }
       if (message.textKey !== (slideText?.key ?? null)) {
         slideText?.sampler.release();
         slideText = null;
-        if (message.textKey !== null) {
+        if (message.textKey != null) {
           // The text bytes of this chapter arrived with its scene, in the one message.
           const text = slideChapters.get(message.key)?.texts.find((one) => one.textKey === message.textKey)?.text;
-          if (text !== undefined && text.byteLength > 0) {
+          if (text != null && text.byteLength > 0) {
             slideText = { key: message.textKey, sampler: module.load(text) };
           }
         }

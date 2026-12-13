@@ -83,7 +83,7 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
 
 /** The `kind` of a message of the pool, or undefined. */
 const kindOf = (message: unknown): unknown =>
-  typeof message === "object" && message !== null ? Reflect.get(message, "kind") : undefined;
+  typeof message === "object" && message != null ? Reflect.get(message, "kind") : undefined;
 /** True when `message` is a task from the pool to a worker. */
 const isTask = (message: unknown): boolean => kindOf(message) === "task";
 /** True when `message` is the result or the error of a task, from a worker. */

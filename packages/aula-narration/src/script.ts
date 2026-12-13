@@ -41,8 +41,8 @@ export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speec
   const spoken = speeches.map((s) => ({
     samples: s.samples.length,
     starts: starts(s.words),
-    ...(s.sentences === null ? {} : { sentences: Float64Array.from(s.sentences) }),
-    ...(s.spoken === undefined ? {} : { words: s.spoken }),
+    ...(s.sentences == null ? {} : { sentences: Float64Array.from(s.sentences) }),
+    ...(s.spoken == null ? {} : { words: s.spoken }),
   }));
   const narration = chapterNarration(cues, spoken, rate);
   const samples = new Float32Array(narration.endFrame);
@@ -120,8 +120,8 @@ export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing
       ? {
           samples: t.samples,
           starts: starts(t.words),
-          ...(t.sentences === null ? {} : { sentences: Float64Array.from(t.sentences) }),
-          ...(t.spoken === undefined ? {} : { words: t.spoken }),
+          ...(t.sentences == null ? {} : { sentences: Float64Array.from(t.sentences) }),
+          ...(t.spoken == null ? {} : { words: t.spoken }),
         }
       : { samples: t.samples },
   );
@@ -165,7 +165,7 @@ export async function narrateScript(
     (cue) => speak(cue.words, cue),
     (index) => {
       const cue = cues[index];
-      if (cue !== undefined) speaking(index + 1, cues.length, cue);
+      if (cue != null) speaking(index + 1, cues.length, cue);
     },
   );
   let at = 0;

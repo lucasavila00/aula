@@ -10,7 +10,7 @@ import { resolvedVideo } from "./test-inputs.ts";
 
 /** A project of two paragraphs: a dot appears, then (when `clears`) fades out in the last
  * paragraph's move, else holds. */
-function project(theme?: ThemePart) {
+function project(theme?: ThemePart | null | undefined) {
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank`,
@@ -37,7 +37,7 @@ function project(theme?: ThemePart) {
       id: "slides",
       music: false,
       title: say`Slides`,
-      ...(theme === undefined ? {} : { theme }),
+      ...(theme == null ? {} : { theme }),
       chapters: [chapter],
     }),
   );

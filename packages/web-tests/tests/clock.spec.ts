@@ -81,7 +81,7 @@ async function recorded(page: Page): Promise<void> {
     // The narrator workers are a fake that speaks the tone on the port to the build worker, as a
     // fast narrator: the cues arrive while the chapter plays.
     class FakeNarrator extends EventTarget {
-      postMessage({ port }: { port?: MessagePort }): void {
+      postMessage({ port }: { port?: MessagePort | null | undefined }): void {
         if (!port) return;
         port.addEventListener(
           "message",
@@ -124,8 +124,8 @@ async function recorded(page: Page): Promise<void> {
     const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
     class Recorded extends AudioContext {
       tap: GainNode;
-      constructor(options?: AudioContextOptions) {
-        super(options);
+      constructor(options?: AudioContextOptions | null | undefined) {
+        super(options ?? undefined);
         window.playedRate = this.sampleRate;
         window.audioClock = () => this.currentTime;
         this.tap = this.createGain();
@@ -150,14 +150,18 @@ async function recorded(page: Page): Promise<void> {
         const start = source.start.bind(source);
         const stop = source.stop.bind(source);
         const voice = { length: 0, start: 0, stop: Infinity };
-        source.start = (when?: number, offset?: number, duration?: number) => {
+        source.start = (
+          when?: number | null | undefined,
+          offset?: number | null | undefined,
+          duration?: number | null | undefined,
+        ) => {
           Object.assign(voice, { length: source.buffer?.length ?? 0, start: Math.max(when ?? 0, this.currentTime) });
           window.voices.push(voice);
-          start(when, offset, duration);
+          start(when ?? undefined, offset ?? undefined, duration ?? undefined);
         };
-        source.stop = (when?: number) => {
+        source.stop = (when?: number | null | undefined) => {
           voice.stop = Math.max(when ?? 0, this.currentTime);
-          stop(when);
+          stop(when ?? undefined);
         };
         return source;
       }
@@ -179,8 +183,8 @@ function faults(page: Page, from: number, to: number) {
   return page.evaluate(
     ({ start, stop, step, gap }) => {
       const rate = window.playedRate;
-      let previous: number | null = null;
-      let next: number | null = null;
+      let previous: number | null | undefined = null;
+      let next: number | null | undefined = null;
       /** The holes in the recording: blocks that the tap did not get. */
       let holes = 0;
       let quiet = 0;
@@ -188,7 +192,7 @@ function faults(page: Page, from: number, to: number) {
       const steps: { at: number; step: number }[] = [];
       const gaps: { at: number; seconds: number }[] = [];
       for (const { time, samples } of window.played) {
-        if (next !== null && Math.abs(time - next) > 0.5 / rate) {
+        if (next != null && Math.abs(time - next) > 0.5 / rate) {
           holes++;
           previous = null;
           quiet = 0;
@@ -197,7 +201,7 @@ function faults(page: Page, from: number, to: number) {
         samples.forEach((sample, i) => {
           const at = time + i / rate;
           if (at < start || at > stop) return;
-          if (previous !== null && Math.abs(sample - previous) > step)
+          if (previous != null && Math.abs(sample - previous) > step)
             steps.push({ at, step: Math.abs(sample - previous) });
           // The music never is exact silence: a run of zeros is a gap in the sound.
           if (sample === 0) quiet++;
@@ -220,7 +224,7 @@ function faults(page: Page, from: number, to: number) {
 async function heard(page: Page, to: number): Promise<void> {
   await page.waitForFunction((until) => {
     const last = window.played.at(-1);
-    return last !== undefined && last.time + last.samples.length / window.playedRate >= until;
+    return last != null && last.time + last.samples.length / window.playedRate >= until;
   }, to);
 }
 
@@ -378,7 +382,7 @@ test("a seek while the video plays: the sound of the new place starts soon", asy
     await seek.fill(String(target));
     /** The audio time from the click to the first sound of the new place, when the recording has
      * it: the first sample that is not 0 after the first sample that is 0. */
-    const delay = (): Promise<number | null> =>
+    const delay = (): Promise<number | null | undefined> =>
       page.evaluate((from) => {
         let silent = false;
         for (const { time, samples } of window.played) {

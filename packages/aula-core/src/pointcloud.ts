@@ -126,22 +126,30 @@ export class PMobjectMobject extends Mobject {
   /** Adds points, in `color` with opacity `alpha`, or one `[r, g, b, a]` each (Manim `add_points`). */
   addPoints(
     points: readonly Point[],
-    opts: { rgbas?: readonly (readonly number[])[]; color?: ParsableManimColor; alpha?: number } = {},
+    opts: {
+      rgbas?: readonly (readonly number[])[] | null | undefined;
+      color?: ParsableManimColor | null | undefined;
+      alpha?: number | null | undefined;
+    } = {},
   ): this {
-    const { rgbas, color, alpha = 1 } = opts;
-    if (rgbas !== undefined && rgbas.length !== points.length) {
+    const { rgbas, color, alpha: alphaValue = 1 } = opts;
+    const alpha = alphaValue ?? 1;
+    if (rgbas != null && rgbas.length !== points.length) {
       wrong("addPoints", "points and rgbas must have the same length");
     }
     const rgba = colorToRgba(color ?? this.color, alpha);
     const added =
-      rgbas === undefined
-        ? points.map(() => rgba)
-        : rgbas.map((c) => [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, c[3] ?? 1] as Rgba);
+      rgbas == null ? points.map(() => rgba) : rgbas.map((c) => [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, c[3] ?? 1] as Rgba);
     return this.#draw([...this.#points(), ...points], [...this.#rgbas(), ...added]);
   }
   /** Gives every point `color` (Manim `set_color`); with `family` (true) also the sub-clouds. */
-  override setColor(color: ParsableManimColor = PURE_YELLOW, opts: { alpha?: number; family?: boolean } = {}): this {
-    const { alpha = 1, family = true } = opts;
+  override setColor(
+    color: ParsableManimColor = PURE_YELLOW,
+    opts: { alpha?: number | null | undefined; family?: boolean | null | undefined } = {},
+  ): this {
+    const { alpha: alphaValue = 1, family: familyValue = true } = opts;
+    const alpha = alphaValue ?? 1;
+    const family = familyValue ?? true;
     const rgba = colorToRgba(color, alpha);
     for (const cloud of family ? clouds(this) : [this]) {
       cloud.#draw(
@@ -176,9 +184,23 @@ export class PMobjectMobject extends Mobject {
   /** Colours the points from `innerColor` at `center` to `outerColor` at `radius` (Manim
    * `set_colors_by_radial_gradient`). */
   override setColorsByRadialGradient(
-    opts: { center?: Point; radius?: number; innerColor?: ParsableManimColor; outerColor?: ParsableManimColor } = {},
+    opts: {
+      center?: Point | null | undefined;
+      radius?: number | null | undefined;
+      innerColor?: ParsableManimColor | null | undefined;
+      outerColor?: ParsableManimColor | null | undefined;
+    } = {},
   ): this {
-    const { center = this.getCenter(), radius = 1, innerColor = WHITE, outerColor = BLACK } = opts;
+    const {
+      center: centerValue = this.getCenter(),
+      radius: radiusValue = 1,
+      innerColor: innerColorValue = WHITE,
+      outerColor: outerColorValue = BLACK,
+    } = opts;
+    const center = centerValue ?? this.getCenter();
+    const radius = radiusValue ?? 1;
+    const innerColor = innerColorValue ?? WHITE;
+    const outerColor = outerColorValue ?? BLACK;
     const [a, b] = [colorToRgba(innerColor), colorToRgba(outerColor)];
     for (const cloud of clouds(this)) {
       const points = cloud.#points();
@@ -234,7 +256,7 @@ export class PMobjectMobject extends Mobject {
     return this;
   }
   /** Moves the colours `alpha` of the way to `color` (Manim `fade_to`). */
-  override fadeTo(color: ParsableManimColor, alpha: number, opts: { family?: boolean } = {}): this {
+  override fadeTo(color: ParsableManimColor, alpha: number, opts: { family?: boolean | null | undefined } = {}): this {
     const target = colorToRgba(color);
     this.#draw(
       this.#points(),
@@ -259,7 +281,7 @@ export class PMobjectMobject extends Mobject {
   /** The colour of the first point (Manim `get_color`). */
   override getColor(): Color {
     const first = this.getAllRgbas()[0];
-    return first === undefined ? this.color : rgbaToColor(first);
+    return first == null ? this.color : rgbaToColor(first);
   }
   /** The point at `alpha` of the list of points (Manim `point_from_proportion`). */
   override pointFromProportion(alpha: number): Point {
@@ -283,7 +305,7 @@ export class PMobjectMobject extends Mobject {
     );
   }
   /** A one-point cloud at `center` (Manim `get_point_mobject`). */
-  override getPointMobject(center?: Point): PointMobject {
+  override getPointMobject(center?: Point | null | undefined): PointMobject {
     return Point(center ?? this.getCenter());
   }
   /** Takes colours and point size `alpha` of the way from `mobject1` to `mobject2` (Manim
@@ -317,14 +339,14 @@ function clouds(m: PMobjectMobject): PMobjectMobject[] {
 /** The options of a point cloud (Manim's keyword arguments). */
 export interface PMobjectOptions {
   /** The size of a point, in pixels of the 854×480 frame (default 4). */
-  strokeWidth?: number;
+  strokeWidth?: number | null | undefined;
   /** The colour of new points (default white). */
-  color?: ParsableManimColor;
+  color?: ParsableManimColor | null | undefined;
 }
 
 function makeCloud<T extends PMobjectMobject>(make: (h: RawMobject) => T, opts: PMobjectOptions, width: number): T {
   const c = make(engine.vGroup([]));
-  c.color = opts.color === undefined ? ink() : rgbaToColor(colorToRgba(opts.color));
+  c.color = opts.color == null ? ink() : rgbaToColor(colorToRgba(opts.color));
   return c.setStrokeWidth(opts.strokeWidth ?? width, false);
 }
 
@@ -345,19 +367,20 @@ export class Mobject1DMobject extends PMobjectMobject {
     return d;
   }
   /** Adds the points of the line from `start` to `end`, `density` on each unit (Manim `add_line`). */
-  addLine(start: Point, end: Point, color?: ParsableManimColor): this {
+  addLine(start: Point, end: Point, color?: ParsableManimColor | null | undefined): this {
     const length = norm(sub(end, start));
     const points =
       length === 0
         ? [start]
         : arange(0, 1, this.epsilon / length).map((t): Point => add(start, mul(sub(end, start), t)));
-    return this.addPoints(points, color === undefined ? {} : { color });
+    return this.addPoints(points, color == null ? {} : { color });
   }
 }
 
 /** `Mobject1D({ density })` (Manim; default density 10). */
-export function Mobject1D(opts: PMobjectOptions & { density?: number } = {}): Mobject1DMobject {
-  const { density = 10, ...rest } = opts;
+export function Mobject1D(opts: PMobjectOptions & { density?: number | null | undefined } = {}): Mobject1DMobject {
+  const { density: densityValue = 10, ...rest } = opts;
+  const density = densityValue ?? 10;
   const c = makeCloud((h) => new Mobject1DMobject(h), rest, 4);
   c.density = density;
   return c;
@@ -377,8 +400,9 @@ export class Mobject2DMobject extends PMobjectMobject {
 }
 
 /** `Mobject2D({ density })` (Manim; default density 25). */
-export function Mobject2D(opts: PMobjectOptions & { density?: number } = {}): Mobject2DMobject {
-  const { density = 25, ...rest } = opts;
+export function Mobject2D(opts: PMobjectOptions & { density?: number | null | undefined } = {}): Mobject2DMobject {
+  const { density: densityValue = 25, ...rest } = opts;
+  const density = densityValue ?? 25;
   const c = makeCloud((h) => new Mobject2DMobject(h), rest, 4);
   c.density = density;
   return c;
@@ -425,9 +449,24 @@ export class PointCloudDotMobject extends Mobject1DMobject {
 /** `PointCloudDot({ center, radius, strokeWidth, density, color })` (Manim; defaults
  * `ORIGIN`, 2, 2, 10 and `PURE_YELLOW`). */
 export function PointCloudDot(
-  opts: PMobjectOptions & { center?: Point; radius?: number; density?: number } = {},
+  opts: PMobjectOptions & {
+    center?: Point | null | undefined;
+    radius?: number | null | undefined;
+    density?: number | null | undefined;
+  } = {},
 ): PointCloudDotMobject {
-  const { center = ORIGIN, radius = 2, density = 10, color = PURE_YELLOW, strokeWidth = 2 } = opts;
+  const {
+    center: centerValue = ORIGIN,
+    radius: radiusValue = 2,
+    density: densityValue = 10,
+    color: colorValue = PURE_YELLOW,
+    strokeWidth: strokeWidthValue = 2,
+  } = opts;
+  const center = centerValue ?? ORIGIN;
+  const radius = radiusValue ?? 2;
+  const density = densityValue ?? 10;
+  const color = colorValue ?? PURE_YELLOW;
+  const strokeWidth = strokeWidthValue ?? 2;
   const c = makeCloud((h) => new PointCloudDotMobject(h), { color, strokeWidth }, 2);
   c.density = density;
   c.radius = radius;
@@ -455,7 +494,8 @@ export class PointMobject extends PMobjectMobject {
 
 /** `Point(location, { color })` (Manim; defaults `ORIGIN` and `BLACK`). */
 export function Point(location: Point = ORIGIN, opts: PMobjectOptions = {}): PointMobject {
-  const { color = BLACK, ...rest } = opts;
+  const { color: colorValue = BLACK, ...rest } = opts;
+  const color = colorValue ?? BLACK;
   const p = makeCloud((h) => new PointMobject(h), { color, ...rest }, 4);
   p.location = location;
   return p.initPoints();

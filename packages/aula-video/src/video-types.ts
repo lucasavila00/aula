@@ -54,7 +54,7 @@ export interface BuiltEmbed {
   /** The file, a path from the workspace root. */
   path: string;
   /** The picture of a sound. */
-  image?: string;
+  image?: string | null | undefined;
   kind: "video" | "sound";
   /** The background of the theme, around the clip. */
   background: string;
@@ -85,7 +85,7 @@ export interface BuiltChapter {
    * it is stretched to `1 / k` of that length, with the same pitch (#1151). A new spoken cue gives
    * a new mix. Undefined while the stems of the music load, and after a change of the speed until
    * the build mixes it again. */
-  sound: Float32Array<ArrayBuffer> | undefined;
+  sound: Float32Array<ArrayBuffer> | undefined | null;
   embeds: BuiltEmbed[];
   /** Caption blocks for this chapter, on the picture clock (waits included). */
   captions: Subtitle[];
@@ -113,7 +113,7 @@ export interface BuildState {
   /** The files that the video needs before its first sound, while they load: `done` of `total`
    * stems of its music. Null when every one is loaded (always for a video with no music). The
    * player does not start before. */
-  stems: { done: number; total: number } | null;
+  stems: { done: number; total: number } | null | undefined;
   /** The voice that speaks the video (`VoiceLike.effective`): the build tag of the player names
    * it. */
   voice: Voice;
@@ -123,7 +123,7 @@ export interface BuildState {
   /** The fields of the project's theme that give the video's value of a setting of the player
    * (#1158): its narrator (the voice of "Use recommended"), its captions and its pauses. Null before the build
    * loads the project. */
-  theme: PlayerTheme | null;
+  theme: PlayerTheme | null | undefined;
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];
@@ -137,12 +137,12 @@ export interface BuildState {
    * waits for this, as the player waits for its timeline. */
   paragraphs: string[][];
   /** Each drawn chapter, by index; undefined before it is drawn. */
-  chapters: (BuiltChapter | undefined)[];
+  chapters: (BuiltChapter | undefined | null)[];
   /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of
    * its `total` cues have their speech. The clock of a cue is its speech, so the drawing of the
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
    * for a drawn chapter. */
-  speeches: ({ done: number; total: number } | null)[];
+  speeches: ({ done: number; total: number } | null | undefined)[];
 }
 
 /** The pauses of the narration (`theme.narration`): the seconds between two paragraphs and between
@@ -163,13 +163,13 @@ export interface PlayerTheme {
   mode: Theme["mode"];
   page: Theme["page"];
   background: Theme["picture"]["background"];
-  notice: string | null;
+  notice: string | null | undefined;
 }
 
 /** The player's settings that change what the build makes (#1115): the pauses of the narration
  * (null: the pauses of the theme of the video) and the mix of the music. */
 export interface Tuning {
-  pauses: Pauses | null;
+  pauses: Pauses | null | undefined;
   mix: MusicMix;
 }
 

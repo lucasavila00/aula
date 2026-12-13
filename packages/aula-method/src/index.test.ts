@@ -194,10 +194,10 @@ function moveStarts(first: TimelineItem): number[] {
   );
   const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { host, narration, lint: true }).value;
-  if (drawn === undefined) throw new Error("the chapter did not draw");
+  if (drawn == null) throw new Error("the chapter did not draw");
   return drawn.moves;
 }
 

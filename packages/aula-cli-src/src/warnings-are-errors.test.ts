@@ -90,7 +90,7 @@ function jsonOf(out: string[]): {
   notes: readonly unknown[];
 } {
   const parsed: unknown = JSON.parse(out[0] ?? "");
-  if (typeof parsed !== "object" || parsed === null) throw new Error("check --json is not an object");
+  if (typeof parsed !== "object" || parsed == null) throw new Error("check --json is not an object");
   const findings: unknown = Reflect.get(parsed, "findings");
   if (!Array.isArray(findings)) throw new Error("check --json has no findings array");
   const parsedNotes: unknown = Reflect.get(parsed, "notes");
@@ -102,7 +102,7 @@ function jsonOf(out: string[]): {
     openMoves: Reflect.get(parsed, "openMoves"),
     others: Reflect.get(parsed, "others"),
     findings: findings.map((finding: unknown) => {
-      if (typeof finding !== "object" || finding === null) throw new Error("a finding is not an object");
+      if (typeof finding !== "object" || finding == null) throw new Error("a finding is not an object");
       return { severity: Reflect.get(finding, "severity"), code: Reflect.get(finding, "code") };
     }),
     notes: parsedNotes.map((note: unknown) => note),
@@ -151,7 +151,7 @@ test("a series with true and a video with false: the video's value wins (#1409)"
   expect(resolved.get("inherits")?.warningsAreErrors).toBe(true);
 
   const ownOff = resolved.get("own-off");
-  if (ownOff === undefined) throw new Error("no own-off video");
+  if (ownOff == null) throw new Error("no own-off video");
   const offRun = await runCheck(ownOff, [], true);
   expect(offRun.ok).toBe(true);
   expect(jsonOf(offRun.out).findings).toEqual([
@@ -159,7 +159,7 @@ test("a series with true and a video with false: the video's value wins (#1409)"
   ]);
 
   const inherits = resolved.get("inherits");
-  if (inherits === undefined) throw new Error("no inherits video");
+  if (inherits == null) throw new Error("no inherits video");
   const onRun = await runCheck(inherits, [], true);
   expect(onRun.ok).toBe(false);
   expect(jsonOf(onRun.out).findings).toEqual([
@@ -190,25 +190,25 @@ const warnChapter = AulaChapter({
   ],
 });
 
-const ruleProject = (warningsAreErrors?: boolean): ResolvedVideo =>
+const ruleProject = (warningsAreErrors?: boolean | null | undefined): ResolvedVideo =>
   resolvedVideo(
     AulaVideo({
       id: "rule-warning",
       title: say`Rule warning`,
       music: false,
-      ...(warningsAreErrors === undefined ? {} : { warningsAreErrors }),
+      ...(warningsAreErrors == null ? {} : { warningsAreErrors }),
       theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
       chapters: [warnChapter],
     }),
   );
 
 /** A video with the warning rule and nothing else (for the series resolution test above). */
-const warnVideo = (id: string, warningsAreErrors?: boolean): AulaVideoType =>
+const warnVideo = (id: string, warningsAreErrors?: boolean | null | undefined): AulaVideoType =>
   AulaVideo({
     id,
     title: say`Warn`,
     music: false,
-    ...(warningsAreErrors === undefined ? {} : { warningsAreErrors }),
+    ...(warningsAreErrors == null ? {} : { warningsAreErrors }),
     theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
     chapters: [warnChapter],
   });

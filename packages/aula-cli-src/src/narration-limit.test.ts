@@ -72,7 +72,7 @@ test("timeline: the long paragraph is its one error", async () => {
 });
 
 /** The codes of the read of a one-paragraph chapter whose say has `count` words. */
-function codesOfSay(count: number): (string | undefined)[] {
+function codesOfSay(count: number): (string | undefined | null)[] {
   const words = Array.from({ length: count }, () => "word").join(" ");
   const text = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
   const chapter = AulaChapter({

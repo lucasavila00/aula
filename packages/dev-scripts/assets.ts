@@ -132,7 +132,7 @@ type AssetCapabilities = Capabilities<GetCapability | SleepCapability | LogCapab
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 /** Why `bytes` is not `asset`, or null when it is. */
-function problemOf(asset: Asset, bytes: Uint8Array): string | null {
+function problemOf(asset: Asset, bytes: Uint8Array): string | null | undefined {
   if (bytes.byteLength !== asset.bytes) {
     return `${String(bytes.byteLength)} bytes, not ${String(asset.bytes)}`;
   }
@@ -145,7 +145,7 @@ async function fetchAsset(capabilities: AssetCapabilities, asset: Asset): Promis
   const name = path.basename(asset.file);
   if (capabilities.fs.existsSync(asset.file)) {
     const kept = new Uint8Array(await capabilities.fs.readFile(asset.file));
-    if (problemOf(asset, kept) === null) return false;
+    if (problemOf(asset, kept) == null) return false;
   }
   const problems: string[] = [];
   for (let attempt = 1; attempt <= TRIES; attempt++) {
@@ -153,7 +153,7 @@ async function fetchAsset(capabilities: AssetCapabilities, asset: Asset): Promis
     capabilities.log(`Downloading ${name} (${asset.url}), try ${String(attempt)} of ${String(TRIES)}`);
     const got = await capabilities.get(asset.url);
     const problem = got._tag === "Left" ? got.left : problemOf(asset, got.right);
-    if (got._tag === "Right" && problem === null) {
+    if (got._tag === "Right" && problem == null) {
       // A stop during the write leaves only the `.part` file: the kept file is whole or absent.
       await capabilities.fs.mkdir(path.dirname(asset.file), { recursive: true });
       await capabilities.fs.writeFile(`${asset.file}.part`, got.right);

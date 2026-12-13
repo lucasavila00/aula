@@ -81,7 +81,7 @@ export const DOWNLOAD_FIRST_WAIT = 500;
 function transportReason(error: unknown): string {
   const cause: unknown = error instanceof Error ? error.cause : undefined;
   if (typeof cause === "string" && cause !== "") return cause;
-  if (typeof cause === "object" && cause !== null) {
+  if (typeof cause === "object" && cause != null) {
     const code: unknown = Reflect.get(cause, "code");
     if (typeof code === "string" && code !== "") return code;
   }
@@ -142,7 +142,7 @@ async function download(
   let failure: VoiceDownload = { url, status: null, reason: "the download failed" };
   for (let attempt = 1; attempt <= DOWNLOAD_TRIES; attempt++) {
     if (attempt > 1) await options.sleep(DOWNLOAD_FIRST_WAIT * 2 ** (attempt - 2));
-    let bytes: Uint8Array | null = null;
+    let bytes: Uint8Array | null | undefined = null;
     let retrying = true;
     try {
       const response = await options.fetch(url, { headers: { "User-Agent": "aula" } });
@@ -153,14 +153,14 @@ async function download(
         const body = new Uint8Array(await response.arrayBuffer());
         // A compressed body (GitHub Pages sends the weight file with gzip) has the length of the
         // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
-        const plain = response.headers.get("Content-Encoding") === null;
+        const plain = response.headers.get("Content-Encoding") == null;
         // Content-Length is optional in HTTP: a server may omit it, and a value that is not a
         // number names no length. Either way this length check is skipped; the pinned SHA-256
         // below still gates every accepted body, so skipping accepts nothing by itself. A length
         // of 0 (or a negative one) is kept as the number it parses to, as before.
         const lengthHeader = response.headers.get("Content-Length");
-        const expected = lengthHeader === null ? null : Number(lengthHeader);
-        if (plain && expected !== null && !Number.isNaN(expected) && expected !== 0 && body.byteLength !== expected) {
+        const expected = lengthHeader == null ? null : Number(lengthHeader);
+        if (plain && expected != null && !Number.isNaN(expected) && expected !== 0 && body.byteLength !== expected) {
           failure = { url, status: null, reason: "the download is not complete; run again to retry" };
         } else if (sha256(body) !== hash) {
           failure = { url, status: null, reason: "the download has the wrong SHA-256" };
@@ -171,7 +171,7 @@ async function download(
     } catch (error) {
       failure = { url, status: null, reason: transportReason(error) };
     }
-    if (bytes !== null) {
+    if (bytes != null) {
       await writeAtomic(capabilities, destination, bytes);
       if (attempt > 1) options.downloadTried({ kind: "downloaded", file, attempt, tries: DOWNLOAD_TRIES });
       return { _tag: "Right", right: bytes };
@@ -213,7 +213,7 @@ export interface AulaVoiceOptions {
 
 /** The asset cache of aula, from the environment `env` and the home folder `home`: `AULA_CACHE`,
  * or `~/.cache/aula/assets`. */
-export const assetCache = (env: Readonly<Record<string, string | undefined>>, home: string): string =>
+export const assetCache = (env: Readonly<Record<string, string | undefined | null>>, home: string): string =>
   env["AULA_CACHE"] ?? path.join(home, ".cache/aula/assets");
 
 /** The place of `file` in the asset cache `cache`: `<cache>/<sha256>/<file>`. */
@@ -461,7 +461,7 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
           const key = keyOf(voice);
           if (voice === "aula/aula") {
             const kept = aulaClocks.get(key);
-            if (kept !== undefined) return kept;
+            if (kept != null) return kept;
             return cueTimes(key, () => narrator.tryTime(storage, words, text));
           }
           const result = cueTimes(key, () => narrator.tryTime(storage, words, text));
@@ -470,7 +470,7 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
             result.then((timed) => {
               if (timed._tag === "Left") return timed;
               const reference = timed.right.reference;
-              if (reference === undefined)
+              if (reference == null)
                 fault("a timing of a voice that is not aula-voice has no aula-voice reference", "report it");
               return { _tag: "Right" as const, right: reference };
             }),

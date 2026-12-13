@@ -37,13 +37,13 @@ function run(cmd: string, args: string[], cwd: string): string {
 const aulaTgz = process.env.AULA_TGZ ?? join(temp, "aula.tgz");
 const cliTgz = process.env.CLI_TGZ ?? join(temp, "aula-cli.tgz");
 const methodTgz = process.env.METHOD_TGZ ?? join(temp, "aula-method.tgz");
-if (process.env.AULA_TGZ === undefined || process.env.CLI_TGZ === undefined) {
+if (process.env.AULA_TGZ == null || process.env.CLI_TGZ == null) {
   run("pnpm", ["--filter", "@beff/aula", "build"], ROOT);
   run("pnpm", ["--filter", "aula-cli-src", "build"], ROOT);
   run("pnpm", ["pack", "--out", aulaTgz], join(ROOT, "packages/aula"));
   run("pnpm", ["pack", "--out", cliTgz], join(ROOT, "packages/aula-cli"));
 }
-if (process.env.METHOD_TGZ === undefined) {
+if (process.env.METHOD_TGZ == null) {
   run("pnpm", ["--filter", "@beff/aula-method", "build"], ROOT);
   run("pnpm", ["pack", "--out", methodTgz], join(ROOT, "packages/aula-method"));
 }
@@ -224,7 +224,7 @@ if (check.status !== 0 && (check.stdout ?? "") === "") {
   throw new Error("aula check --json failed with no stdout");
 }
 const parsed: unknown = JSON.parse(check.stdout ?? "");
-if (typeof parsed !== "object" || parsed === null) throw new Error("check --json is not an object");
+if (typeof parsed !== "object" || parsed == null) throw new Error("check --json is not an object");
 if (!("findings" in parsed) && !("errors" in parsed) && !("warnings" in parsed)) {
   throw new Error("check --json missing findings/errors/warnings");
 }
@@ -233,7 +233,7 @@ if (/"code":\s*"(asset|import)-/.test(check.stdout ?? "")) {
 }
 
 const installedRaw: unknown = JSON.parse(readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8"));
-if (typeof installedRaw !== "object" || installedRaw === null) throw new Error("installed package.json missing");
+if (typeof installedRaw !== "object" || installedRaw == null) throw new Error("installed package.json missing");
 writeFileSync(
   join(install, "node_modules/@beff/aula/package.json"),
   JSON.stringify({ ...installedRaw, version: "0.0.0-old" }, null, 2) + "\n",

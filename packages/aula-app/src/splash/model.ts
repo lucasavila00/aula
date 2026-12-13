@@ -29,11 +29,11 @@ export interface SplashState {
   app: boolean;
   engine: EnginePhase;
   /** The count of videos that the page lists, or null before the list. */
-  videos: number | null;
+  videos: number | null | undefined;
   voice: VoicePhase;
   /** The bytes of the weight file that arrived, and its length (null when it is unknown). */
   received: number;
-  total: number | null;
+  total: number | null | undefined;
 }
 
 export const START: SplashState = {
@@ -60,7 +60,7 @@ const voiceDetail = (state: SplashState, strings: UiStrings): string => {
   if (state.voice === "downloaded") return splash.downloaded;
   if (state.voice === "start") return splash.starting;
   if (state.voice === "done") return splash.ready;
-  if (state.total === null)
+  if (state.total == null)
     return state.received === 0
       ? splash.downloading
       : fill(splash.downloadingReceived, { mb: megabytes(state.received) });
@@ -95,9 +95,9 @@ export function rows(state: SplashState, strings: UiStrings = uiStrings("en")): 
     {
       name: "videos",
       label: splash.videosRow,
-      mode: videos !== null ? "done" : state.app ? "loading" : "waiting",
+      mode: videos != null ? "done" : state.app ? "loading" : "waiting",
       detail:
-        videos !== null
+        videos != null
           ? fill(plural(splash.videosCount, videos, strings.language), { count: videos })
           : state.app
             ? splash.loadingList
@@ -117,7 +117,7 @@ export function status(state: SplashState, strings: UiStrings = uiStrings("en"))
   const splash = strings.splash;
   if (!state.app) return splash.loadingAula;
   if (state.engine !== "done") return splash.loadingEngine;
-  if (state.videos === null) return splash.loadingVideos;
+  if (state.videos == null) return splash.loadingVideos;
   if (state.voice !== "done") return splash.loadingVoice;
   return splash.drawingFirst;
 }
@@ -130,12 +130,12 @@ const ENGINE_SHARE: Record<EnginePhase, number> = { engine: 0, project: 0.8, don
 
 /** The bar's fill, from 0 to 1. */
 export function progress(state: SplashState): number {
-  const download = state.total === null || state.total <= 0 ? 0 : Math.min(state.received / state.total, 1);
+  const download = state.total == null || state.total <= 0 ? 0 : Math.min(state.received / state.total, 1);
   const voice = { waiting: 0, download: 0.9 * download, downloaded: 0.9, start: 0.95, done: 1 }[state.voice];
   const sum =
     WEIGHTS.app * (state.app ? 1 : 0) +
     WEIGHTS.engine * ENGINE_SHARE[state.engine] +
-    WEIGHTS.videos * (state.videos === null ? 0 : 1) +
+    WEIGHTS.videos * (state.videos == null ? 0 : 1) +
     WEIGHTS.voice * voice;
   return Math.min(Math.max(sum, 0), 1);
 }
@@ -158,7 +158,7 @@ export function withVoice(
   state: SplashState,
   phase: VoicePhase,
   received = 0,
-  total: number | null = null,
+  total: number | null | undefined = null,
 ): SplashState {
   const voice = later(VOICE_PHASES, state.voice, phase);
   if (voice !== phase) return state;

@@ -16,7 +16,7 @@ import { m, renderScene, type Theme } from "@beff/aula-core";
 export interface SlideRef {
   id: string;
   chapter: number;
-  paragraph: number | null;
+  paragraph: number | null | undefined;
 }
 
 /** The slides of a video, in order: the title slide, then for each chapter its card slide

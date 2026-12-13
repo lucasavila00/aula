@@ -39,7 +39,7 @@ export function packProblems(files: readonly PackedFile[]): string[] {
       problems.push(`${path}: ${String(bytes)} bytes, over ${String(MAX_BYTES)}`);
     }
     const kept = first.get(sha256);
-    if (kept === undefined) first.set(sha256, path);
+    if (kept == null) first.set(sha256, path);
     else problems.push(`${path}: the same bytes as ${kept} (ship each file one time)`);
   }
   return problems;
