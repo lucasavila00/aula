@@ -81,7 +81,7 @@ async function browser(): Promise<ScriptCue[][]> {
   const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
-  if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
+  if (project == null) throw new Error(`${EXAMPLE} has no index.ts`);
   const script = project.script();
   if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
   return script.right.script;

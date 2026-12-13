@@ -118,7 +118,7 @@ async function withWork<T>(
 async function parallel<T>(items: readonly T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
   const worker = async (): Promise<void> => {
-    for (let item = items[next++]; item !== undefined; item = items[next++]) await task(item);
+    for (let item = items[next++]; item != null; item = items[next++]) await task(item);
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
@@ -151,7 +151,7 @@ async function drawChapter(
   scene: string,
 ): Promise<Drawn> {
   const built = renderChapter(project, index, { host: host(capabilities, root), narration });
-  if (!built.ok || built.value === undefined) {
+  if (!built.ok || built.value == null) {
     return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], moves: [], narration };
   }
   await capabilities.fs.writeFile(scene, built.value.scene);
@@ -169,12 +169,12 @@ async function placedClips(
   return Promise.all(
     overlays.map(async (o) => {
       const file = diskPath(capabilities, root, o.path);
-      const picture = o.image === undefined ? undefined : diskPath(capabilities, root, o.image);
+      const picture = o.image == null ? undefined : diskPath(capabilities, root, o.image);
       const video = o.kind === "video";
       return {
         file,
         picture,
-        seen: video || picture !== undefined,
+        seen: video || picture != null,
         heard: !video || (await hasAudio(capabilities, file)),
         at: o.at,
         seconds: o.seconds,
@@ -190,7 +190,7 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: 
     ...group,
     tiles: group.tiles.map((tile) => {
       const { embed } = tile;
-      if (embed?.picture === undefined) return tile;
+      if (embed?.picture == null) return tile;
       return { ...tile, embed: { ...embed, picture: diskPath(capabilities, root, embed.picture) } };
     }),
   }));
@@ -214,7 +214,7 @@ function printCounts(
   counts: Parameters<typeof countLine>[0] & Parameters<typeof othersLine>[0],
 ): void {
   const others = othersLine(counts);
-  if (others !== undefined) capabilities.log.out(others);
+  if (others != null) capabilities.log.out(others);
   capabilities.log.out(countLine(counts));
 }
 
@@ -349,14 +349,14 @@ export async function checkRoot(
   only: readonly string[],
   json = false,
   includeDrafts = false,
-  videoId?: string,
+  videoId?: string | null | undefined,
 ): Promise<boolean> {
   const root = await loadIndex(capabilities, cwd, folder, only);
   const resolved = seriesVideos(root).videos.map(({ video }) => ({ label: video.id, video }));
   // With `--video <id>`, only that video is checked, picked as the commands of one video pick
   // theirs (`oneVideo`): an unknown id lists the ids, a draft needs `--include-drafts`.
   const loaded =
-    videoId === undefined
+    videoId == null
       ? resolved
       : [
           {
@@ -502,7 +502,7 @@ export async function preview(
   );
   const counts = { name: project.id, ...checked, openMoves: checked.open };
   // Only an error of the chapters that it draws stops the preview (and then there is no clock).
-  if (checked.errors > 0 || n === null) {
+  if (checked.errors > 0 || n == null) {
     await printDiagnostics(capabilities, root, checked.findings.filter(isError));
     printCounts(capabilities, counts);
     return false;
@@ -568,13 +568,13 @@ export async function exportVideo(
   root: string,
   declared: AulaVideo,
   file: string,
-  srt?: string,
-  given?: Voice,
-  notice?: string,
+  srt?: string | null | undefined,
+  given?: Voice | null | undefined,
+  notice?: string | null | undefined,
   format: VideoFormat = VIDEO,
 ): Promise<boolean> {
   const noticed =
-    notice === undefined ? declared : { ...declared, theme: m.mergeTheme(declared.theme, { picture: { notice } }) };
+    notice == null ? declared : { ...declared, theme: m.mergeTheme(declared.theme, { picture: { notice } }) };
   const voice = runVoice(noticed, given);
   // A non-commercial voice (#1438) adds its notice to the export, whatever `--notice` gives.
   const project = { ...noticed, theme: withVoiceNotice(noticed.theme, voice) };
@@ -604,7 +604,7 @@ export async function exportVideo(
       capabilities.env.parallelism,
       async (index) => {
         const narration = narrated[index]?.narration;
-        if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
+        if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
         const chapter = await drawChapter(capabilities, root, project, index, narration, scenes[index] ?? "");
         drawn[index] = chapter;
         if (!chapter.ok) problems.push(...chapter.findings);
@@ -668,7 +668,7 @@ export async function exportVideo(
       format,
     });
     capabilities.log.out(file);
-    if (srt !== undefined) {
+    if (srt != null) {
       await capabilities.fs.mkdir(path.dirname(srt), { recursive: true });
       await capabilities.fs.writeFile(srt, captions, "utf8");
       capabilities.log.out(srt);
@@ -712,7 +712,7 @@ export async function tokens(
     const parsed = Parsers.TokensLine.safeParse(JSON.parse(line));
     if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
     const { id, text } = parsed.data;
-    capabilities.log.out(JSON.stringify({ ...(id === undefined ? {} : { id }), batches: await tokensOf(text) }));
+    capabilities.log.out(JSON.stringify({ ...(id == null ? {} : { id }), batches: await tokensOf(text) }));
   }
   return true;
 }

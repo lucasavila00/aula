@@ -42,7 +42,7 @@ test("a line is a part that moves and fades alone", () => {
   const code = m.Code({ codeString: SOURCE, language: "ts", addLineNumbers: false });
   expect(code.lineNumbers).toBeUndefined();
   const line = code.codeLines.submobjects[3];
-  if (line === undefined) throw new Error("no line 4");
+  if (line == null) throw new Error("no line 4");
   const before = code.codeLines.submobjects[2]?.getCenter();
   const dim = line.animate.setOpacity(0.2).shift(m.RIGHT);
   dim.begin();
@@ -67,7 +67,7 @@ test("the light style, the window and the options of the panel and the text", ()
 });
 
 test("a language with no grammar is an error at the Code call", () => {
-  let call: Error | undefined;
+  let call: Error | undefined | null;
   const chapter = AulaChapter({
     id: "code",
     heading: say`Code`,
@@ -100,7 +100,7 @@ test("a language with no grammar is an error at the Code call", () => {
       ],
     ]
   `);
-  const before = call === undefined ? undefined : v8Frames(call)[0]?.line;
+  const before = call == null ? undefined : v8Frames(call)[0]?.line;
   expect(diagnostics[0]?.location?.line).toBe((before ?? 0) + 1);
   expect(diagnostics[0]?.hint).toContain("TypeScript");
 });

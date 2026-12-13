@@ -20,10 +20,12 @@ const theme: m.ThemePart = {
 
 /** The progress of each probe of `move` at each frame (60 a second), from the start of its play:
  * one line for each probe, `-` before it begins. A probe is a linear animation named `name`. */
-function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOptions) => m.Animation) => void) {
+function timings(
+  move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOptions | null | undefined) => m.Animation) => void,
+) {
   const now = new Map<string, number>();
   const rows = new Map<string, string[]>();
-  const probe = (name: string, opts: m.AnimationOptions = {}): m.Animation => {
+  const probe = (name: string, opts: m.AnimationOptions | null | undefined = {}): m.Animation => {
     rows.set(name, []);
     return m.UpdateFromAlphaFunc(m.Dot(), (_, alpha) => now.set(name, alpha), { rateFunc: m.linear, ...opts });
   };

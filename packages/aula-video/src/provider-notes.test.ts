@@ -41,7 +41,7 @@ const project = AulaVideo({
   chapters: [chapter],
 });
 const read = readChapter(project, 1, { host });
-if (read.value === undefined) throw new Error("the chapter did not read");
+if (read.value == null) throw new Error("the chapter did not read");
 const script = narrationScript(project, [read.value]);
 
 test("each run: a note for each word with phonemes and no say, for phonon, with its uses", () => {
@@ -51,7 +51,7 @@ test("each run: a note for each word with phonemes and no say, for phonon, with 
     ["Lottie", "provider", "phonon", 1],
   ]);
   const [note] = notes;
-  if (note === undefined) throw new Error("no note");
+  if (note == null) throw new Error("no note");
   expect(noteLine(note)).toMatch(
     /^note: "lead": it has no reading for phonon, so the voices of phonon say it as written\. Give its reading a say: \{ say: "…", phonemes: … \} \(2 uses, the first at provider-notes\.test\.ts:\d+\)$/,
   );
@@ -86,7 +86,7 @@ test("one run: a word with phonemes and no say gives a note for phonon, and a wo
     ["read", "provider", "aula", 1],
   ]);
   const [, aulaNote] = notes;
-  if (aulaNote === undefined) throw new Error("no aula note");
+  if (aulaNote == null) throw new Error("no aula note");
   expect(noteLine(aulaNote)).toBe(
     'note: "read": it has no reading for aula, so the voices of aula say it as written. Give its reading a say: { say: "…", phonemes: … } (1 use, at providers.ts:3)',
   );
@@ -94,7 +94,7 @@ test("one run: a word with phonemes and no say gives a note for phonon, and a wo
 
 test("a voice of each provider speaks its own reading", () => {
   const cue = script[1]?.[1];
-  if (cue === undefined) throw new Error("no cue");
+  if (cue == null) throw new Error("no cue");
   // aula speaks the phonemes, else the say (in misaki's inline form); phonon speaks the say.
   expect(cue.words.slice(0, 7)).toEqual([
     "The",

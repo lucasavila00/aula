@@ -101,7 +101,7 @@ export function encodePng(image: Bitmap): Uint8Array {
       row[x * 3 + 1] = rgba[(y * width + x) * 4 + 1] ?? 0;
       row[x * 3 + 2] = rgba[(y * width + x) * 4 + 2] ?? 0;
     }
-    let best: Uint8Array | null = null;
+    let best: Uint8Array | null | undefined = null;
     let bestSum = Number.POSITIVE_INFINITY;
     for (let filter = 0; filter <= 4; filter++) {
       const out = new Uint8Array(stride + 1);

@@ -46,7 +46,7 @@ import { useShell } from "./context.ts";
 const SWIPE_PX = 40;
 
 /** The paragraph of `data` whose window holds frame `k`, or null before the first. */
-function paragraphAtFrame(data: ChapterSlidesMeta, k: number): number | null {
+function paragraphAtFrame(data: ChapterSlidesMeta, k: number): number | null | undefined {
   const at = data.windows.findIndex(([from, to]) => k >= from && k < to);
   return at < 0 ? null : at;
 }
@@ -64,9 +64,9 @@ function backingSize(canvas: HTMLCanvasElement): { width: number; height: number
 
 /** True when the focus is in a link, a button or a field: Home and End then do not walk the
  * slides (the link or button keeps its own keys). */
-function inControl(target: EventTarget | null): boolean {
+function inControl(target: EventTarget | null | undefined): boolean {
   return (
-    target instanceof HTMLElement && target.closest("a, button, input, textarea, select, [contenteditable]") !== null
+    target instanceof HTMLElement && target.closest("a, button, input, textarea, select, [contenteditable]") != null
   );
 }
 
@@ -78,10 +78,10 @@ const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "pass
 /** True when the focus is in a text field: a `textarea`, a `[contenteditable]`, or an `input` of
  * a text type. Left and Right there move the caret, and the slides do not move. Everywhere else
  * (a button, a link, a select, a non-text field, the body) Left and Right step the slides. */
-function inTextField(target: EventTarget | null): boolean {
+function inTextField(target: EventTarget | null | undefined): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const field = target.closest("textarea, [contenteditable], input");
-  if (field === null) return false;
+  if (field == null) return false;
   if (field.matches("textarea, [contenteditable]")) return true;
   return field instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(field.type);
 }
@@ -97,25 +97,27 @@ export function Slides() {
     (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen }),
     { compare: shallow },
   );
-  const ready = video !== undefined && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
+  const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
   const slides = slideRefs(paragraphs.map((paragraph) => paragraph.length));
   const [at, setAt] = useState(0);
-  const [settled, setSettled] = useState<string | null>(null);
-  const [info, setInfo] = useState<{ chapter: number; alts: string[]; embeds: boolean[] } | null>(null);
+  const [settled, setSettled] = useState<string | null | undefined>(null);
+  const [info, setInfo] = useState<{ chapter: number; alts: string[]; embeds: boolean[] } | null | undefined>(null);
   /** The chapter the target waits to be painted, and whether its wait has passed the
    * player's indicator delay (`DELAY` of playback.ts, the player's own: a fast chapter does
    * not make the indicator flash). The frame is busy from the click; the ring and its text
    * show only after the delay, and clear when the slide paints. */
-  const [waiting, setWaiting] = useState<number | null>(null);
+  const [waiting, setWaiting] = useState<number | null | undefined>(null);
   const [showWaiting, setShowWaiting] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   /** The canvas given to the render worker (once). */
-  const given = useRef<HTMLCanvasElement | null>(null);
+  const given = useRef<HTMLCanvasElement | null | undefined>(null);
   /** The slide last painted on the canvas (its chapter's key included). */
-  const shown = useRef<{ slide: SlideRef; frame: number; key: string; textKey: string | null } | null>(null);
+  const shown = useRef<
+    { slide: SlideRef; frame: number; key: string; textKey: string | null | undefined } | null | undefined
+  >(null);
   /** The target slide (#1324): the one ref every step starts from. It moves at the click,
    * before the chapter paints, and `at` follows it at once. */
-  const targetRef = useRef<SlideRef | null>(null);
+  const targetRef = useRef<SlideRef | null | undefined>(null);
   /** The number of the last navigation: a stale move paints no more. */
   const move = useRef(0);
   /** Whether this mount is still the page: toggling the view away unmounts it (#1386), and a
@@ -123,19 +125,19 @@ export function Slides() {
    * gone, and its `show` would reach the render worker before the next mount gives its canvas. */
   const mounted = useRef(true);
   /** The indicator delay timer of the current navigation. */
-  const waitTimer = useRef<number | null>(null);
+  const waitTimer = useRef<number | null | undefined>(null);
   /** The fragment the last navigation replaced the URL with: its own change is no navigation. */
-  const replaced = useRef<string | null>(null);
-  const touch = useRef<{ x: number; y: number } | null>(null);
+  const replaced = useRef<string | null | undefined>(null);
+  const touch = useRef<{ x: number; y: number } | null | undefined>(null);
   const current = slides[Math.min(at, slides.length - 1)] ?? slides[0];
 
   /** The window of the page, for the indicator's delay timer. */
-  const view = (): Window | null => shell.main.ownerDocument.defaultView;
+  const view = (): Window | null | undefined => shell.main.ownerDocument.defaultView;
 
   /** Stops the indicator delay of the navigation `seq` started, and hides the indicator. */
   const endWaiting = (seq: number): void => {
     if (seq !== move.current) return;
-    if (waitTimer.current !== null) view()?.clearTimeout(waitTimer.current);
+    if (waitTimer.current != null) view()?.clearTimeout(waitTimer.current);
     waitTimer.current = null;
     setWaiting(null);
     setShowWaiting(false);
@@ -144,12 +146,12 @@ export function Slides() {
   /** Starts waiting for chapter `chapter` at navigation `seq`: busy at once, the ring and
    * "Drawing chapter <n>…" (the player's words, `waitText` of view.ts) after `DELAY`. */
   const startWaiting = (seq: number, chapter: number): void => {
-    if (waitTimer.current !== null) view()?.clearTimeout(waitTimer.current);
+    if (waitTimer.current != null) view()?.clearTimeout(waitTimer.current);
     waitTimer.current = null;
     setWaiting(chapter);
     setShowWaiting(false);
     const pageWindow = view();
-    if (pageWindow === null) return;
+    if (pageWindow == null) return;
     waitTimer.current = pageWindow.setTimeout(() => {
       if (seq === move.current) setShowWaiting(true);
     }, DELAY * 1000);
@@ -172,7 +174,7 @@ export function Slides() {
    * as elsewhere (`void … .catch(() => undefined)`, wake.ts): a chapter that fails to load
    * ahead of time does not crash navigation; stepping into it asks in the usual way. */
   const prefetch = (chapter: number): void => {
-    if (video === undefined) return;
+    if (video == null) return;
     for (const neighbour of [chapter - 1, chapter + 1]) {
       if (!slides.some((slide) => slide.chapter === neighbour)) continue;
       // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a chapter asked for ahead of time that fails does not crash navigation; stepping into it asks in the usual way (#1324)
@@ -184,37 +186,37 @@ export function Slides() {
    * `from` when both are paragraph slides of that chapter. Navigation `seq` owns the
    * indicator: it clears as this slide settles. */
   const paint = async (target: SlideRef, from: typeof shown.current, seq: number): Promise<void> => {
-    if (video === undefined) return;
+    if (video == null) return;
     /** This paint is superseded, or its mount unmounted while it flew (#1386). */
     const gone = (): boolean => seq !== move.current || !mounted.current;
     const data = await shell.slides.chapter(video, target.chapter, revision);
     if (gone()) return;
-    if (data === null) {
+    if (data == null) {
       endWaiting(seq);
       return;
     }
     await giveCanvas();
     if (gone()) return;
     const frameOf = (slide: SlideRef): number =>
-      slide.paragraph === null ? data.cardFrame : (data.frames[slide.paragraph] ?? 0);
-    const send = async (frame: number, paragraph: number | null): Promise<void> => {
-      const textKey = paragraph === null ? null : (data.textKeys[paragraph] ?? null);
+      slide.paragraph == null ? data.cardFrame : (data.frames[slide.paragraph] ?? 0);
+    const send = async (frame: number, paragraph: number | null | undefined): Promise<void> => {
+      const textKey = paragraph == null ? null : (data.textKeys[paragraph] ?? null);
       await shell.slides.show({
         kind: "show",
         key: data.key,
         frame,
         camera: frame,
-        chrome: paragraph === null && frame === frameOf(target),
+        chrome: paragraph == null && frame === frameOf(target),
         textKey,
       } satisfies ToSlide);
       shown.current = { slide: target, frame, key: data.key, textKey };
     };
     const reduced = canvas.current?.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (
-      from !== null &&
+      from != null &&
       from.slide.chapter === target.chapter &&
-      from.slide.paragraph !== null &&
-      target.paragraph !== null &&
+      from.slide.paragraph != null &&
+      target.paragraph != null &&
       reduced !== true
     ) {
       // The move is timed by the clock (#1350): at each animation frame, the timeline frame at
@@ -222,7 +224,7 @@ export function Slides() {
       // skips frames, and the move still ends on time.
       const fromFrame = from.frame;
       const toFrame = frameOf(target);
-      let start: number | null = null;
+      let start: number | null | undefined = null;
       let painted = fromFrame;
       for (;;) {
         const now = await shell.slides.frame();
@@ -258,12 +260,12 @@ export function Slides() {
    * fragment follows by replace; from the URL itself the fragment is already the
    * destination, and navigating would bounce a Back that passes through this view. */
   const goTo = (dest: SlideRef, navigate: boolean): void => {
-    if (video === undefined || dest.id === targetRef.current?.id) return;
+    if (video == null || dest.id === targetRef.current?.id) return;
     const from = shown.current;
     targetRef.current = dest;
     const seq = ++move.current;
     setAt(slides.findIndex((slide) => slide.id === dest.id));
-    if (from === null || from.key !== slideChapterKey(revision, video, dest.chapter)) {
+    if (from == null || from.key !== slideChapterKey(revision, video, dest.chapter)) {
       startWaiting(seq, dest.chapter);
     } else {
       endWaiting(seq);
@@ -283,14 +285,14 @@ export function Slides() {
   /** Goes to slide `index` (a dot, Home, End), with the fragment by replace. */
   const go = (index: number): void => {
     const dest = slides[Math.min(Math.max(index, 0), slides.length - 1)];
-    if (dest !== undefined) goTo(dest, true);
+    if (dest != null) goTo(dest, true);
   };
 
   /** Steps `delta` slides from the target (#1324), never from the painted slide: a step
    * during a paint goes one slide from the target, exactly as clicked. */
   const step = (delta: number): void => {
     const base = targetRef.current ?? shown.current?.slide ?? current;
-    if (base === undefined) return;
+    if (base == null) return;
     go(slides.findIndex((slide) => slide.id === base.id) + delta);
   };
 
@@ -302,7 +304,7 @@ export function Slides() {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (waitTimer.current !== null) shell.main.ownerDocument.defaultView?.clearTimeout(waitTimer.current);
+      if (waitTimer.current != null) shell.main.ownerDocument.defaultView?.clearTimeout(waitTimer.current);
       waitTimer.current = null;
     };
   }, [shell]);
@@ -312,7 +314,7 @@ export function Slides() {
   // there. The fragment this view replaced the URL with is its own navigation, already run.
   const hashId = hash.startsWith("#") ? hash.slice(1) : hash;
   useEffect(() => {
-    if (!ready || video === undefined) return;
+    if (!ready || video == null) return;
     const dest = slideOf(slides, hashId === "" ? "c0" : hashId);
     if (dest.id === targetRef.current?.id) {
       if (replaced.current === dest.id) replaced.current = null;
@@ -349,7 +351,7 @@ export function Slides() {
   // End keep their rule: they walk the slides only when the focus is not in a control.
   useEffect(() => {
     const pageWindow = shell.main.ownerDocument.defaultView;
-    if (!ready || pageWindow === null) return undefined;
+    if (!ready || pageWindow == null) return undefined;
     const key = (event: KeyboardEvent): void => {
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         if (inTextField(event.target)) return;
@@ -366,19 +368,19 @@ export function Slides() {
     };
   });
 
-  if (!ready || video === undefined || current === undefined) return null;
+  if (!ready || video == null || current == null) return null;
   const title = chapters[0]?.title ?? "";
-  const here = info !== null && info.chapter === current.chapter ? info : null;
-  const alt = current.paragraph === null ? "" : (here?.alts[current.paragraph] ?? "");
+  const here = info != null && info.chapter === current.chapter ? info : null;
+  const alt = current.paragraph == null ? "" : (here?.alts[current.paragraph] ?? "");
   const name =
-    current.paragraph === null
+    current.paragraph == null
       ? (chapters[current.chapter]?.title ?? title)
       : (paragraphs[current.chapter]?.[current.paragraph] ?? "");
   const index = slides.findIndex((slide) => slide.id === current.id);
-  const embed = current.paragraph === null ? false : (here?.embeds[current.paragraph] ?? false);
+  const embed = current.paragraph == null ? false : (here?.embeds[current.paragraph] ?? false);
   /** The name of a slide for assistive tools: its chapter title, or its paragraph text. */
   const nameOf = (slide: SlideRef): string =>
-    slide.paragraph === null
+    slide.paragraph == null
       ? (chapters[slide.chapter]?.title ?? title)
       : (paragraphs[slide.chapter]?.[slide.paragraph] ?? "");
   // The dots, grouped by chapter in slide order.
@@ -406,13 +408,13 @@ export function Slides() {
         onPointerUp={(event) => {
           const from = touch.current;
           touch.current = null;
-          if (from === null || event.pointerType !== "touch") return;
+          if (from == null || event.pointerType !== "touch") return;
           const dx = event.clientX - from.x;
           if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(event.clientY - from.y)) return;
           step(dx < 0 ? 1 : -1);
         }}
       >
-        <div className="slides-frame mt-aula-3 touch-none" aria-busy={waiting === null ? undefined : true}>
+        <div className="slides-frame mt-aula-3 touch-none" aria-busy={waiting == null ? undefined : true}>
           <canvas
             ref={canvas}
             role="img"
@@ -426,7 +428,7 @@ export function Slides() {
               has not passed the player's delay yet. */}
           <div className="waits">
             <p className="busy" role="status" aria-live="polite">
-              {showWaiting && waiting !== null ? waitText({ kind: "draw", chapter: waiting }) : ""}
+              {showWaiting && waiting != null ? waitText({ kind: "draw", chapter: waiting }) : ""}
             </p>
           </div>
         </div>
@@ -456,7 +458,7 @@ export function Slides() {
             className="slide-dots flex min-w-0 flex-1 items-center justify-center gap-aula-2"
             data-current-chapter={current.chapter}
           >
-            {beforeChapter === null ? null : (
+            {beforeChapter == null ? null : (
               <span className="slide-chapter-before shrink-0 text-row text-page-fg-2">{beforeChapter}</span>
             )}
             {groups.map((group) => (
@@ -484,7 +486,7 @@ export function Slides() {
                 ))}
               </span>
             ))}
-            {afterChapter === null ? null : (
+            {afterChapter == null ? null : (
               <span className="slide-chapter-after shrink-0 text-row text-page-fg-2">{afterChapter}</span>
             )}
           </div>

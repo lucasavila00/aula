@@ -45,14 +45,15 @@ const cue = (timeline: () => TimelineItem[], lexicon: Lexicon = LEXICON) => {
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const found = narrationScript(project, [text])[1]?.[1];
-  if (found === undefined) throw new Error("no cue");
+  if (found == null) throw new Error("no cue");
   return found;
 };
 
 /** The spoken text of one say: its words, as the narrator joins them. */
-const spoken = (timeline: () => TimelineItem[], lexicon?: Lexicon) => cue(timeline, lexicon).words.join(" ");
+const spoken = (timeline: () => TimelineItem[], lexicon?: Lexicon | null | undefined) =>
+  cue(timeline, lexicon ?? undefined).words.join(" ");
 
 const one = (text: TemplateStringsArray) => () => [paragraph(), say(text), show`a hold``25%`];
 
@@ -110,7 +111,10 @@ test("phonemize takes the lexicon, so a reading can be tested before the narrati
 });
 
 /** The file and the line of a diagnostic. */
-const at = (d: { location?: { file: string; line: number } | undefined }) => [d.location?.file, d.location?.line];
+const at = (d: { location?: { file: string; line: number } | undefined | null }) => [
+  d.location?.file,
+  d.location?.line,
+];
 
 test("aula check: a key that is not one word, an empty say and a phoneme not in the token table are errors at AulaVideo", () => {
   // The AulaVideo call is on the next line.
@@ -132,7 +136,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       },
     },
   });
-  const line = 117;
+  const line = 121;
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
     ["bad", { words: "x" }],
@@ -198,12 +202,12 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   // The chapter card draws the heading of the chapter's text: it has no reading in it.
   expect(text.heading).toBe("What aula's Mobject draws");
   const script = narrationScript(project, [text]);
   const [title, heading, first] = [script[0]?.[0], script[1]?.[0], script[1]?.[1]];
-  if (title === undefined || heading === undefined || first === undefined) throw new Error("no cue");
+  if (title == null || heading == null || first == null) throw new Error("no cue");
   expect(title.text).toBe("Aula and GB.");
   expect(title.words.join(" ")).toBe(`[Aula](/ˈWlə/) and [GB](/${phonemize("Great Britain")}/).`);
   expect(heading.text).toBe("What aula's Mobject draws.");

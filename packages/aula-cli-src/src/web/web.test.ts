@@ -35,7 +35,7 @@ import { openHost, serve, sitePath } from "./server.ts";
 async function bundleNameAt(url: string): Promise<string> {
   const html = await (await fetch(`${url}/`)).text();
   const id = /<script type="module"[^>]*src="[^"]*assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
-  if (id === undefined) throw new Error("the list page has no entry chunk under assets/<id>/");
+  if (id == null) throw new Error("the list page has no entry chunk under assets/<id>/");
   return `bundle-${id}.json`;
 }
 
@@ -43,7 +43,7 @@ async function bundleNameAt(url: string): Promise<string> {
 async function bundleFileIn(folder: string): Promise<string> {
   const names = (await fs.readdir(folder)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name));
   const [name] = names;
-  if (name === undefined || names.length !== 1) throw new Error(`no single site bundle in ${folder}`);
+  if (name == null || names.length !== 1) throw new Error(`no single site bundle in ${folder}`);
   return name;
 }
 
@@ -236,7 +236,7 @@ describe("aula web", () => {
 
     const lines: string[] = [];
     let timers: AbortController[] = [];
-    let changed: ((file: string) => void) | undefined;
+    let changed: ((file: string) => void) | undefined | null;
     const stop = new AbortController();
     const capabilities = Capabilities.create<
       | ClockCapability
@@ -269,7 +269,7 @@ describe("aula web", () => {
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
     while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
     const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
-    if (url === undefined) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
+    if (url == null) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
     const bundle = await bundleNameAt(url);
     /** The files `files` change, the quiet time passes, and the server makes its files again: the
      * lines that it printed. */
@@ -339,9 +339,9 @@ const urlOf = (file: string): string => `/${file.split("/").map(encodeURICompone
 describe("aula web examples", () => {
   const lines: string[] = [];
   const stop = new AbortController();
-  let running: Promise<void> | undefined;
+  let running: Promise<void> | undefined | null;
   let url = "";
-  let written: fs.DisposableTempDir | undefined;
+  let written: fs.DisposableTempDir | undefined | null;
   /** The folder of `aula site examples`. */
   /** The HTTP status of each route, one request at a time (a POST sends a text to speak). */
   const statuses = async (
@@ -356,7 +356,7 @@ describe("aula web examples", () => {
     return result;
   };
   const out = (): string => {
-    if (written === undefined) throw new Error("the site of examples is not written");
+    if (written == null) throw new Error("the site of examples is not written");
     return written.path;
   };
 
@@ -387,7 +387,7 @@ describe("aula web examples", () => {
     const start = lines.length;
     while (lines.length === start) await new Promise((r) => setTimeout(r, 10));
     const open = /http:\/\/127\.0\.0\.1:\d+/.exec(lines.at(-1) ?? "")?.[0];
-    if (open === undefined) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
+    if (open == null) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
     url = open;
     // The server makes its files once, at its start: the tests wait for them here.
     const bundle = await fetch(`${url}/${await bundleNameAt(url)}`, { method: "HEAD" });
@@ -527,7 +527,7 @@ describe("aula web examples", () => {
 
   test("each answer has the headers of cross-origin isolation (#933): the page is isolated on its first load", async () => {
     const script = /<script type="module"[^>]*src="([^"]+)"/.exec(await (await fetch(`${url}/`)).text())?.[1];
-    if (script === undefined) throw new Error("the list page has no module script");
+    if (script == null) throw new Error("the list page has no module script");
     const bundleId = script.replace(/^\.\//, "").split("/").at(-2);
     const routes = [
       "/",
@@ -536,7 +536,7 @@ describe("aula web examples", () => {
       `/${script.replace(/^\.?\//, "")}`,
       "/nothing/",
     ];
-    const isolation: Record<string, (string | null)[]> = {};
+    const isolation: Record<string, (string | null | undefined)[]> = {};
     for (const route of routes) {
       const { headers } = await fetch(`${url}${route}`);
       isolation[route] = [

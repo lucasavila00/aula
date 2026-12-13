@@ -16,9 +16,9 @@ const theme: m.ThemePart = {
 function findings(
   move: (s: m.Scene) => void,
   options: {
-    picture?: m.ThemePart["picture"];
-    ruleSet?: readonly Rule[];
-    camera?: "off" | "push-in" | "drift" | "breathe";
+    picture?: m.ThemePart["picture"] | null | undefined;
+    ruleSet?: readonly Rule[] | null | undefined;
+    camera?: "off" | "push-in" | "drift" | "breathe" | null | undefined;
   } = {},
 ): string[] {
   const chapter = AulaChapter({
@@ -41,10 +41,10 @@ function findings(
 }
 
 /** The findings of one play that fades `objects` in. */
-const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>[1]): string[] =>
+const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>[1] | null | undefined): string[] =>
   findings((s) => {
     s.play(...objects().map((o) => m.FadeIn(o)));
-  }, options);
+  }, options ?? undefined);
 
 const label = (text: string, fontSize = 21): m.Mobject => m.Text(text, { fontSize });
 

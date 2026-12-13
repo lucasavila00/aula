@@ -124,11 +124,11 @@ export function check(text: ChapterText): Diagnostic[] {
  * in the drawing (`ChapterRun.moves`); a move that is not in it gets the second of its say. With
  * no narration (an error stopped the clock), every item is there with no second. */
 export function timeline(
-  narration: Narration | undefined,
+  narration: Narration | undefined | null,
   text: ChapterText,
   moves: readonly number[] = [],
 ): TimelineEntry[] {
-  return engine.timeline(narration, text, new Uint32Array(moves));
+  return engine.timeline(narration ?? undefined, text, new Uint32Array(moves));
 }
 
 /** The frame where each paragraph of a chapter starts (its cue start), in order, up to the
@@ -159,7 +159,7 @@ export function words(text: string): string[] {
 }
 
 /** The index of the paragraph that holds chapter line `line`. */
-export function paragraphAt(text: ChapterText, line: number): number | undefined {
+export function paragraphAt(text: ChapterText, line: number): number | undefined | null {
   return engine.paragraphAt(text, line);
 }
 

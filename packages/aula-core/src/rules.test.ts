@@ -56,8 +56,14 @@ const every: Rule = {
   }),
 };
 
-const lines = (found: readonly { severity: string; code?: string; message: string; location?: { line: number } }[]) =>
-  found.map((d) => `${d.severity} ${String(d.code)} ${String((d.location?.line ?? 0) - LINE)}: ${d.message}`);
+const lines = (
+  found: readonly {
+    severity: string;
+    code?: string | null | undefined;
+    message: string;
+    location?: { line: number } | null | undefined;
+  }[],
+) => found.map((d) => `${d.severity} ${String(d.code)} ${String((d.location?.line ?? 0) - LINE)}: ${d.message}`);
 
 test("aula check calls play after each animation, paragraph after its last move and chapter at its end", () => {
   // The card's plays come first: the heading and its number, then the move of the chapter.
@@ -72,7 +78,7 @@ test("aula check calls play after each animation, paragraph after its last move 
 test("the clock calls timedMove for each move and timedChapter for the chapter", () => {
   const project = video([every]);
   const text = readChapter(project, 1).value;
-  if (text === undefined) throw new Error("the chapter did not read");
+  if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   expect(lines(renderChapter(project, 1, { narration, lint: true }).diagnostics)).toEqual([
     "warning every-hook 13: move timed",

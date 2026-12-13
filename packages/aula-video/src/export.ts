@@ -49,7 +49,7 @@ export interface ExportedChapter {
  * none when it is null, and the narration of the chapter with its waits), and the chapters
  * joined. The web app mixes each chapter with the same mixer on the same timeline. */
 export function exportAudio(
-  bed: LoadedBed | null,
+  bed: LoadedBed | null | undefined,
   chapters: readonly ExportedChapter[],
 ): { chapters: Float32Array<ArrayBuffer>[]; samples: Float32Array<ArrayBuffer>; sampleRate: number } {
   const parts = chapters.map(({ narrated, waits, embeds }, index) => {
@@ -112,7 +112,7 @@ export interface Overlay {
   /** The file: its path from the root of the run (`resolveAsset`). */
   path: string;
   /** The picture of a sound, from the root of the run; undefined for no picture of its own. */
-  image: string | undefined;
+  image: string | undefined | null;
   kind: EmbedKind;
   /** The second where the clip starts in the whole video. */
   at: number;

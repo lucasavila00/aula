@@ -32,7 +32,7 @@ function runMove(move: (s: m.Scene) => void): Uint8Array {
   });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const render = renderChapter(project, 0, { narration });
-  if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
+  if (!render.ok || render.value == null) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
   return render.value.scene;
 }
 

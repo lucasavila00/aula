@@ -38,7 +38,7 @@ function fakeModel(sounds: { count: number }): PhononModel {
 }
 
 const voiceFile = VOICES["phonon/hugh"].files[3];
-if (voiceFile === undefined) throw new Error("phonon/hugh has no voice file");
+if (voiceFile == null) throw new Error("phonon/hugh has no voice file");
 
 test("one tryTime makes the reference speech once, and Timing.reference is its tryTime", async () => {
   let makeCalls = 0;

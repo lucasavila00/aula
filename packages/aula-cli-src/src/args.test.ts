@@ -176,7 +176,7 @@ describe("aula", () => {
   test("the entry point: bare aula, --version and check --help", { timeout: 60_000 }, async () => {
     const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
     const run = (args: string[]) =>
-      new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
+      new Promise<{ code: number | null | undefined; stdout: string; stderr: string }>((resolve) => {
         const child = spawn("node", [cli, ...args], { cwd: fileURLToPath(ROOT), stdio: ["ignore", "pipe", "pipe"] });
         let stdout = "";
         let stderr = "";

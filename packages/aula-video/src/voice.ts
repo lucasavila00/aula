@@ -11,7 +11,7 @@ import { error, Problems } from "./diagnostics.ts";
 
 /** The voice of a run of `project`: `given` (the run's setting), else the narrator of the
  * project's theme. */
-export const runVoice = (project: Pick<AulaVideo, "theme">, given?: Voice): Voice =>
+export const runVoice = (project: Pick<AulaVideo, "theme">, given?: Voice | null | undefined): Voice =>
   given ?? project.theme.narration.narrator;
 
 /** The voice of the option `--voice <value>`: `voice-unknown` when `value` is not a voice. */
@@ -52,9 +52,9 @@ export async function projectNarrator(
     throw new Problems([
       error(`cannot download the voice ${voice}: ${url}: ${reason}`, {
         code: "voice-download",
-        ...(named === undefined ? {} : { location: { file: named, line: frame.line, col: frame.col } }),
+        ...(named == null ? {} : { location: { file: named, line: frame.line, col: frame.col } }),
         hint:
-          status === null
+          status == null
             ? "run the command again; if it fails again, report it"
             : "check the network, and run the command again",
       }),
@@ -66,7 +66,7 @@ export async function projectNarrator(
 /** The player's setting of the voice. */
 export interface VoiceChoice {
   /** "Use recommended" (null, the default) or the id of the picked voice. */
-  picked: Voice | null;
+  picked: Voice | null | undefined;
 }
 
 /** The voice that speaks a video whose project recommends `recommended`, with the setting
@@ -76,6 +76,6 @@ export interface VoiceChoice {
  * the recommended voice speaks it. */
 export function effectiveVoice(recommended: Voice, choice: VoiceChoice, language: AulaVideo["language"]): Voice {
   const picked = choice.picked;
-  if (picked !== undefined && picked !== null && !speaks(picked, language)) return recommended;
+  if (picked != null && !speaks(picked, language)) return recommended;
   return picked ?? recommended;
 }

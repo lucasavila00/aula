@@ -18,7 +18,7 @@ interface VoiceEdge {
   /** Stops the indicator of the load of a voice. */
   cancelLoad(): void;
   /** The player waits for the first sound of `voice` at its place; null: it waits no more. */
-  expect(voice: Voice | null): void;
+  expect(voice: Voice | null | undefined): void;
   /** The build makes the video again with `choice`, from the place that plays. */
   useVoice(choice: VoiceChoice): void;
   /** The load of a voice failed (#1315): the app stops, and the error screen shows `message`. */
@@ -58,7 +58,7 @@ export interface UiEdge extends Outside {
 
 /** The full screen API of the document, the element with the focus, and its window. */
 export type FullscreenDocument = Pick<Document, "fullscreenElement" | "exitFullscreen" | "activeElement"> & {
-  defaultView: LockWindow | null;
+  defaultView: LockWindow | null | undefined;
 };
 
 /** The edge of the page on `dom`, with what the app gives (`outside`). The page gives the output of
@@ -88,7 +88,7 @@ export function browserEdge(
       }
       await dom.player.requestFullscreen();
       const view = document.defaultView;
-      return view === null ? false : fillScreen(view);
+      return view == null ? false : fillScreen(view);
     },
     volume: page.volume,
     after: page.after,

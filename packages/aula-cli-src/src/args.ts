@@ -10,17 +10,17 @@ interface Argument {
   /** The name in the usage line, such as `<folder>` or `<chapter>[:<line>]`. */
   name: string;
   /** `required` (the default), `optional` (one, or none) or `repeated` (any number, last). */
-  kind?: "optional" | "repeated";
+  kind?: "optional" | "repeated" | null | undefined;
   about: string;
 }
 
 /** An option: a flag, or an option with a value (`value` names it, such as `<id>`). */
 interface Option {
-  value?: string;
+  value?: string | null | undefined;
   /** The value is a whole number. */
-  number?: boolean;
+  number?: boolean | null | undefined;
   /** The values the option takes, as written on the command line. */
-  choices?: readonly string[];
+  choices?: readonly string[] | null | undefined;
   about: string;
 }
 
@@ -186,7 +186,7 @@ export interface Args {
 /** The text of an option in a usage line: `[--json]`, `[--video <id>]`. */
 function optionText(name: OptionName): string {
   const option: Option = OPTIONS[name];
-  return option.value === undefined ? `[${name}]` : `[${name} ${option.value}]`;
+  return option.value == null ? `[${name}]` : `[${name} ${option.value}]`;
 }
 
 /** The text of an argument in a usage line: `<folder>`, `[<folder>]`, `[<chapter> ...]`. */
@@ -244,7 +244,7 @@ export function commandHelp(command: CommandName): string {
     ...columns(
       options.map((name): [string, string] => {
         const option: Option = OPTIONS[name];
-        return [option.value === undefined ? name : `${name} ${option.value}`, option.about];
+        return [option.value == null ? name : `${name} ${option.value}`, option.about];
       }),
     ),
     "",
@@ -272,11 +272,12 @@ export function commandList(): string {
 }
 
 /** The hint of each argument error of `command`. */
-const hint = (command: CommandName | undefined): string =>
-  command === undefined ? "run `aula --help`" : `run \`aula ${command} --help\``;
+const hint = (command: CommandName | undefined | null): string =>
+  command == null ? "run `aula --help`" : `run \`aula ${command} --help\``;
 
 /** An argument error of `command`, with the one hint. */
-const argumentError = (command: CommandName | undefined, message: string) => wrongArgument(message, hint(command));
+const argumentError = (command: CommandName | undefined | null, message: string) =>
+  wrongArgument(message, hint(command));
 
 /** Parses the arguments after `command` with its row of the table. Throws the argument errors. */
 export function parseArgs(command: CommandName, argv: readonly string[]): Args {
@@ -292,25 +293,25 @@ export function parseArgs(command: CommandName, argv: readonly string[]): Args {
     if (!row.options.includes(arg)) throw argumentError(command, `aula ${command} takes no ${arg}`);
     if (args.flags.has(arg) || args.values.has(arg)) throw argumentError(command, `${arg} is given two times`);
     const option: Option = OPTIONS[arg];
-    if (option.value === undefined) {
+    if (option.value == null) {
       args.flags.add(arg);
       continue;
     }
     i += 1;
     const value = argv[i];
-    if (value === undefined) throw argumentError(command, `missing ${option.value} after ${arg}`);
+    if (value == null) throw argumentError(command, `missing ${option.value} after ${arg}`);
     if (option.number === true && !/^[0-9]+$/.test(value))
       throw argumentError(command, `${arg} ${value} is not a number`);
-    if (option.choices !== undefined && !option.choices.includes(value))
+    if (option.choices != null && !option.choices.includes(value))
       throw argumentError(command, `${arg} ${value} must be one of ${option.choices.join(", ")}`);
     args.values.set(arg, option.number === true ? Number(value) : value);
   }
-  const required = row.arguments.filter((argument) => argument.kind === undefined);
+  const required = row.arguments.filter((argument) => argument.kind == null);
   const missing = required[args.positional.length];
-  if (missing !== undefined) throw argumentError(command, `missing ${missing.name}`);
+  if (missing != null) throw argumentError(command, `missing ${missing.name}`);
   const most = row.arguments.some((argument) => argument.kind === "repeated") ? Infinity : row.arguments.length;
   const extra = args.positional[most];
-  if (extra !== undefined) throw argumentError(command, `unexpected argument ${extra}`);
+  if (extra != null) throw argumentError(command, `unexpected argument ${extra}`);
   return args;
 }
 
@@ -334,15 +335,15 @@ function commandOf(name: string): CommandName {
  * the commands as an error: a call with nothing to do. Throws the argument errors. */
 export function commandLine(argv: readonly string[]): CommandLine {
   const [first, ...rest] = argv;
-  if (first === undefined) return { kind: "print", text: commandList(), error: true };
+  if (first == null) return { kind: "print", text: commandList(), error: true };
   if (HELP.includes(first)) {
     const [name, extra] = rest;
-    if (extra !== undefined) throw argumentError(undefined, `unexpected argument ${extra}`);
-    return { kind: "print", text: name === undefined ? commandList() : commandHelp(commandOf(name)), error: false };
+    if (extra != null) throw argumentError(undefined, `unexpected argument ${extra}`);
+    return { kind: "print", text: name == null ? commandList() : commandHelp(commandOf(name)), error: false };
   }
   if (first === "--version" || first === "-V") {
     const [extra] = rest;
-    if (extra !== undefined) throw argumentError(undefined, `unexpected argument ${extra}`);
+    if (extra != null) throw argumentError(undefined, `unexpected argument ${extra}`);
     return { kind: "version" };
   }
   const command = commandOf(first);
@@ -354,6 +355,6 @@ export function commandLine(argv: readonly string[]): CommandLine {
 /** The required argument at `index` of `args`: `parseArgs` checked that it is there. */
 export function argumentAt(args: Args, index: number): string {
   const value = args.positional[index];
-  if (value === undefined) throw new Error(`no argument ${String(index)}: parseArgs checks the arguments`);
+  if (value == null) throw new Error(`no argument ${String(index)}: parseArgs checks the arguments`);
   return value;
 }

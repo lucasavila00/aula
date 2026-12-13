@@ -30,12 +30,12 @@ export interface SideState {
   /** The title of the site: the name of the series in the header of the playlist box. */
   site: string;
   /** The list of videos: null while it loads. */
-  videos: readonly Video[] | null;
+  videos: readonly Video[] | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
-  chosen: string | null;
+  chosen: string | null | undefined;
   /** The error that shows under the title block, with the text of each diagnostic (the build
    * worker's `shown` diagnostics). */
-  error: { message: string; diagnostics: readonly ShownDiagnostic[] } | null;
+  error: { message: string; diagnostics: readonly ShownDiagnostic[] } | null | undefined;
   /** The chapters of the chosen video and its length. */
   chapters: readonly TimelineChapter[];
   duration: number;
@@ -47,14 +47,14 @@ export interface SideState {
   paragraphs: readonly string[][];
   /** The text of the notice of the chosen video (`theme.picture.notice`), as the build gives it:
    * the title block shows it under the title, and the article at its top. Null: none. */
-  notice: string | null;
+  notice: string | null | undefined;
   /** The chapter at the position, the caption block at the position (-1: none) and its word at the
    * position (-1: none). */
   current: { chapter: number; block: number; word: number };
   /** The chapter that the loading indicator waits for: its row has a ring. Null: none. */
-  busy: number | null;
+  busy: number | null | undefined;
   /** The last request to move the focus into the side column: a new `id` is a new request. */
-  focus: { target: SideFocus; id: number } | null;
+  focus: { target: SideFocus; id: number } | null | undefined;
 }
 
 export const SIDE_START: SideState = {
@@ -74,8 +74,10 @@ export const SIDE_START: SideState = {
 
 /** All the caption blocks of `transcript`, in order: a block of a chapter with no times is null.
  * The index of a block here is its index in `SideState.current`. */
-export const transcriptBlocks = (transcript: readonly Transcribed[]): (Subtitle | null)[] =>
-  transcript.flatMap((chapter): (Subtitle | null)[] => [...(chapter.blocks ?? chapter.texts.map(() => null))]);
+export const transcriptBlocks = (transcript: readonly Transcribed[]): (Subtitle | null | undefined)[] =>
+  transcript.flatMap((chapter): (Subtitle | null | undefined)[] => [
+    ...(chapter.blocks ?? chapter.texts.map(() => null)),
+  ]);
 
 /** The build tag of the Info dialog (build-tag.ts): the aula and aula-voice versions this page
  * was built with, and the commit of a Pages build ("" outside one). */
@@ -96,10 +98,10 @@ export interface Shell {
   buildTag: BuildTag;
   /** The voice that speaks the video, for the build tag of the Info dialog: null before its
    * first build. */
-  playingVoice: Readable<Voice | null>;
+  playingVoice: Readable<Voice | null | undefined>;
   /** The last request to move the focus in the player (a menu item, the current voice of its
    * dialog, the context menu, or the settings button): a new `id` is a new request. */
-  playerFocus: Readable<{ target: FocusTarget; id: number } | null>;
+  playerFocus: Readable<{ target: FocusTarget; id: number } | null | undefined>;
   side: Readable<SideState>;
   /** The UI state of the controls (src/ui/): the one store of it, which the island writes. The side
    * column reads the tab, the playlist box and the number of videos; the settings menu and its

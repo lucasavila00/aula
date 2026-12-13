@@ -37,7 +37,7 @@ async function videoIdOf(
   capabilities: Capabilities<FsCapability>,
   cwd: string,
   folder: string,
-): Promise<string | undefined> {
+): Promise<string | undefined | null> {
   const entry = await attempt(loadIndex(capabilities, cwd, folder, []));
   return entry._tag === "Right" && isAulaVideo(entry.right) ? entry.right.id : undefined;
 }
@@ -57,11 +57,11 @@ export async function refuseNotRoot(
   args: Args,
 ): Promise<void> {
   const declared = await declaredRoot(capabilities, cwd, folder);
-  if (declared === null || declared.folder === path.resolve(folder)) return;
+  if (declared == null || declared.folder === path.resolve(folder)) return;
   const shown = (where: string): string => path.relative(cwd, where) || ".";
   const given = args.values.get("--video");
   const id =
-    given !== undefined
+    given != null
       ? String(given)
       : command === "web" || command === "site"
         ? undefined
@@ -70,8 +70,8 @@ export async function refuseNotRoot(
   const afterOutput = command === "preview" || command === "export" || command === "site";
   const suggestion = [
     shown(declared.folder),
-    ...(afterOutput && first !== undefined ? [first] : []),
-    ...(id === undefined ? [] : ["--video", id]),
+    ...(afterOutput && first != null ? [first] : []),
+    ...(id == null ? [] : ["--video", id]),
     ...(afterOutput ? more : args.positional.slice(1)),
   ];
   throw new Problems([
@@ -84,9 +84,9 @@ export async function refuseNotRoot(
 
 /** The voice of the run (`--voice <voice>`), when the command line gives one: `voice-unknown`
  * when it is not a voice. With none, the run speaks the narrator of the project's theme. */
-export function voiceOption(values: ReadonlyMap<string, number | string>): Voice | undefined {
+export function voiceOption(values: ReadonlyMap<string, number | string>): Voice | undefined | null {
   const value = values.get("--voice");
-  return value === undefined ? undefined : voiceArgument(String(value));
+  return value == null ? undefined : voiceArgument(String(value));
 }
 
 /** The options of `check`: the required folder whose projects it checks (absolute), the
@@ -96,14 +96,14 @@ export function voiceOption(values: ReadonlyMap<string, number | string>): Voice
 export function checkOptions(
   cwd: string,
   args: Args,
-): { root: string; only: string[]; json: boolean; includeDrafts: boolean; video: string | undefined } {
+): { root: string; only: string[]; json: boolean; includeDrafts: boolean; video: string | undefined | null } {
   const video = args.values.get("--video");
   return {
     root: path.resolve(cwd, argumentAt(args, 0)),
     only: args.positional.slice(1),
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
-    video: video === undefined ? undefined : String(video),
+    video: video == null ? undefined : String(video),
   };
 }
 
@@ -118,8 +118,8 @@ export interface FileArgumentOptions {
 /** Writes the allowed endings for an error message (`.mp4`, `.mp4 or .webm`, `.a, .b or .c`). */
 function extensionList(extensions: readonly string[]): string {
   const [first, second, ...rest] = extensions;
-  if (first === undefined) throw new Error("fileArgument needs at least one file ending");
-  if (second === undefined) return first;
+  if (first == null) throw new Error("fileArgument needs at least one file ending");
+  if (second == null) return first;
   if (rest.length === 0) return `${first} or ${second}`;
   return `${[first, second, ...rest.slice(0, -1)].join(", ")} or ${rest[rest.length - 1] ?? ""}`;
 }
@@ -151,9 +151,9 @@ export function exportFormat(values: ReadonlyMap<string, number | string>): Vide
 }
 
 /** The text of `--notice`, or undefined without it: one line that is not empty. */
-function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined {
+function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
   const given = values.get("--notice");
-  if (given === undefined) return undefined;
+  if (given == null) return undefined;
   const text = String(given);
   if (text.trim() === "" || /[\r\n]/.test(text)) {
     throw wrongArgument(
@@ -193,8 +193,7 @@ export async function run(
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const srt = values.get("--srt");
-      const captions =
-        srt === undefined ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
+      const captions = srt == null ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
       return commands.exportVideo(
         capabilities,
         cwd,
@@ -238,7 +237,7 @@ export function siteOptions(
 ): {
   folder: string;
   out: string;
-  base: string | null;
+  base: string | null | undefined;
   includeDrafts: boolean;
   copyAssets: boolean;
 } {

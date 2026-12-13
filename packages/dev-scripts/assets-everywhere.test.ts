@@ -42,14 +42,14 @@ test(
     // The host of Node.
     const series = await loadIndex(capabilities, ROOT, path.join(ROOT, EXAMPLES));
     const project = seriesVideos(series).videos.find((video) => video.video.id === VIDEO)?.video;
-    if (project === undefined) throw new Error(`${EXAMPLES}/index.ts has no video ${VIDEO}`);
+    if (project == null) throw new Error(`${EXAMPLES}/index.ts has no video ${VIDEO}`);
     const disk = host(capabilities, ROOT);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
       estimateNarration(cues, project.language),
     );
     const scenes = narrations.map((narration, index) => {
       const drawn = renderChapter(project, index, { host: disk, narration });
-      if (drawn.value === undefined) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
+      if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
       return new Uint8Array(drawn.value.scene);
     });
     const logo = sha(readFileSync(path.join(ROOT, KIT_LOGO)));
@@ -58,7 +58,7 @@ test(
     // `aula preview`: the still of the end of the title card has the logo; the same card without
     // it gives another still.
     const [title] = narrations;
-    if (title === undefined) throw new Error("no title card");
+    if (title == null) throw new Error("no title card");
     const plain = renderChapter(
       { ...project, theme: { ...project.theme, picture: { ...project.theme.picture, card: m.card } } },
       0,
@@ -103,7 +103,7 @@ test(
     const loaded = await loadBuiltVideos(bundled.right.bundle, workspaceHost(plainFrames, media), loader, player);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const opened = loaded.right.projects.find((video) => video.id === VIDEO);
-    if (opened === undefined) throw new Error("the bundle has no project");
+    if (opened == null) throw new Error("the bundle has no project");
     narrations.forEach((narration, index) => {
       const drawn = opened.render(index, narration);
       if (drawn._tag === "Left") throw new Error(drawn.left.map((d) => d.message).join("\n"));

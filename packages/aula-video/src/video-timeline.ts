@@ -33,17 +33,17 @@ export interface ChapterItem {
   line: number;
   col: number;
   /** Seconds from the start of the chapter, or null when the chapter is not timed. */
-  seconds: number | null;
+  seconds: number | null | undefined;
   /** The words of a `say`, or the note of a move or an `embed`. Empty for a paragraph. */
   text: string;
   /** `show` and `open`: the timing as written (`25%`, `2s`). */
-  timing?: string;
+  timing?: string | null | undefined;
   /** `paragraph`: the notes of the kit, in order (`mechanism`, `sources`). */
-  notes?: [key: string, values: string[]][];
+  notes?: [key: string, values: string[]][] | null | undefined;
   /** `embed`: the file and the length of the clip. */
-  clip?: { path: string; length: string };
+  clip?: { path: string; length: string } | null | undefined;
   /** `show`, `open` and `embed`: the name of its still in `preview` (`L0131`, `E0020`). */
-  still?: string;
+  still?: string | null | undefined;
   findings: Diagnostic[];
   unclear: WordNote[];
 }
@@ -57,15 +57,15 @@ export interface ChapterTimeline {
   metaphor: string;
   camera: AulaChapter["camera"];
   /** The length of the chapter, or null when it is not timed. */
-  seconds: number | null;
+  seconds: number | null | undefined;
   /** The findings and the notes of the chapter that no item owns. */
   findings: Diagnostic[];
   notes: WordNote[];
   items: ChapterItem[];
   /** The pace of the chapter, or null: not timed, not counted, or only one paragraph. */
-  pace: Pace | null;
+  pace: Pace | null | undefined;
   /** `<chapter>:<line>`: the line whose paragraph the items are. */
-  line?: number;
+  line?: number | null | undefined;
 }
 
 /** The model of a video: what `aula timeline --json` prints. */
@@ -86,15 +86,15 @@ export interface VideoTimeline {
   notes: WordNote[];
   chapters: ChapterTimeline[];
   /** The pace of the video (of its chapters in the scope), or null. */
-  video: Pace | null;
+  video: Pace | null | undefined;
 }
 
 /** One chapter run on the predicted clock, with no frames. */
 interface ClockRun {
   /** The narration on the clock of the picture, or undefined when the run failed. */
-  narration: Narration | undefined;
+  narration: Narration | undefined | null;
   moves: readonly number[];
-  pace: Pace | undefined;
+  pace: Pace | undefined | null;
   errors: Diagnostic[];
   warnings: Diagnostic[];
 }
@@ -104,12 +104,12 @@ interface ClockRun {
  * stops the clock, and then there are no runs. */
 interface Clock {
   runs: Map<number, ClockRun>;
-  unclear: ScriptUnclear | null;
+  unclear: ScriptUnclear | null | undefined;
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
 /** The chapters of `only` (all when null) that have a clock: not the title card. */
-function timedChapters(project: AulaVideo, only: readonly number[] | null): number[] {
+function timedChapters(project: AulaVideo, only: readonly number[] | null | undefined): number[] {
   return (only ?? chapterNames(project).map((_, i) => i)).filter((i) => i > 0);
 }
 
@@ -122,8 +122,8 @@ async function predictedClock(
   project: AulaVideo,
   host: Host,
   cues: readonly ScriptCue[][],
-  only: readonly number[] | null,
-): Promise<Clocked | null> {
+  only: readonly number[] | null | undefined,
+): Promise<Clocked | null | undefined> {
   if (timedChapters(project, only).length === 0) return null;
   const names = chapterNames(project);
   const narrator = await projectNarrator(narrators, project, DEFAULT_VOICE, host);
@@ -135,11 +135,11 @@ function clockRuns(
   project: AulaVideo,
   host: Host,
   cues: readonly ScriptCue[][],
-  only: readonly number[] | null,
-  clocked: Clocked | null,
+  only: readonly number[] | null | undefined,
+  clocked: Clocked | null | undefined,
 ): Clock {
   const runs = new Map<number, ClockRun>();
-  if (clocked === null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
+  if (clocked == null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
   for (const index of timedChapters(project, only)) {
@@ -159,13 +159,16 @@ function clockRuns(
 /** The index of the item of `items` that owns a finding at `at`: the last item of its file whose
  * line is at or before its line. A move function is below its `show` line and before the next
  * item, so a finding inside it goes to its move. Undefined when no item is there. */
-export function itemAt(items: readonly Pick<EngineItem, "place">[], at: Location | undefined): number | undefined {
-  if (at === undefined) return undefined;
-  let found: number | undefined;
+export function itemAt(
+  items: readonly Pick<EngineItem, "place">[],
+  at: Location | undefined | null,
+): number | undefined | null {
+  if (at == null) return undefined;
+  let found: number | undefined | null;
   let line = -1;
   items.forEach((item, i) => {
     const place = item.place;
-    if (place !== undefined && place.file === at.file && place.line <= at.line && place.line >= line) {
+    if (place != null && place.file === at.file && place.line <= at.line && place.line >= line) {
       found = i;
       line = place.line;
     }
@@ -174,15 +177,15 @@ export function itemAt(items: readonly Pick<EngineItem, "place">[], at: Location
 }
 
 /** The place of a note (`file:line`), or undefined for the title. */
-function notePlace(note: WordNote): Location | undefined {
-  if (note.place === null) return undefined;
+function notePlace(note: WordNote): Location | undefined | null {
+  if (note.place == null) return undefined;
   const colon = note.place.lastIndexOf(":");
   const line = Number(note.place.slice(colon + 1));
   return colon > 0 && Number.isInteger(line) ? { file: note.place.slice(0, colon), line, col: 0 } : undefined;
 }
 
 /** The name of the still of an item in `preview`: `L0131` for a move, `E0020` for an `embed`. */
-function stillName(item: EngineItem): string | undefined {
+function stillName(item: EngineItem): string | undefined | null {
   const line = String(item.place?.line ?? 0).padStart(4, "0");
   if (item.kind === "show" || item.kind === "open") return `L${line}`;
   return item.kind === "embed" ? `E${line}` : undefined;
@@ -199,8 +202,8 @@ export function timelineItem(item: EngineItem): ChapterItem {
     text: item.text,
     ...(item.kind === "show" || item.kind === "open" ? { timing: item.timing } : {}),
     ...(item.kind === "paragraph" ? { notes: item.notes.map((n): [string, string[]] => [n.key, n.values]) } : {}),
-    ...(item.clip === undefined ? {} : { clip: { path: item.clip.path, length: item.clip.length } }),
-    ...(still === undefined ? {} : { still }),
+    ...(item.clip == null ? {} : { clip: { path: item.clip.path, length: item.clip.length } }),
+    ...(still == null ? {} : { still }),
     findings: [],
     unclear: [],
   };
@@ -236,7 +239,7 @@ export async function videoTimeline(
     cues,
     timed: clocked,
   } = await checkTimed(project, host, only, pause, (script) => predictedClock(narrators, project, host, script, only));
-  const timed = clocked === null ? null : clockRuns(project, host, cues, only, clocked);
+  const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   // A pt-BR cue has no notes (#1429, #1416 decision 5): eSpeak NG reads every word by its
@@ -249,7 +252,7 @@ export async function videoTimeline(
   const video: VideoTimeline = {
     name: project.id,
     title: project.title,
-    storyboard: project.storyboard,
+    storyboard: project.storyboard ?? "",
     voice: DEFAULT_VOICE,
     errors: checked.errors,
     warnings: checked.warnings,
@@ -262,19 +265,22 @@ export async function videoTimeline(
   };
   video.errors += unspoken.get(0)?.length ?? 0;
   const indexes = [...new Set(targets.map((t) => t.index).filter((i) => i > 0))];
-  const chapters = new Map<number, { chapter: ChapterTimeline; items: EngineItem[]; text: ChapterText | undefined }>();
+  const chapters = new Map<
+    number,
+    { chapter: ChapterTimeline; items: EngineItem[]; text: ChapterText | undefined | null }
+  >();
   for (const index of indexes) {
     const read = checked.texts[index - 1];
-    const text = read !== undefined && !checked.unloaded.has(index) ? read : undefined;
+    const text = read != null && !checked.unloaded.has(index) ? read : undefined;
     const run = timed?.runs.get(index);
-    const items = text === undefined ? [] : engineTimeline(run?.narration, text, run?.moves ?? []);
+    const items = text == null ? [] : engineTimeline(run?.narration, text, run?.moves ?? []);
     const chapter: ChapterTimeline = {
       name: names[index] ?? "",
       heading: text?.heading ?? "",
       file: text?.place?.file ?? "",
       metaphor: text?.metaphor ?? "",
       camera: project.chapters[index - 1]?.camera ?? "off",
-      seconds: run?.narration === undefined ? null : run.narration.endFrame / run.narration.sampleRate,
+      seconds: run?.narration == null ? null : run.narration.endFrame / run.narration.sampleRate,
       findings: [],
       notes: [],
       items: items.map(timelineItem),
@@ -286,35 +292,35 @@ export async function videoTimeline(
     video.warnings += run?.warnings.length ?? 0;
     for (const d of findings) {
       const at = itemAt(items, d.location);
-      (at === undefined ? chapter.findings : (chapter.items[at]?.findings ?? chapter.findings)).push(d);
+      (at == null ? chapter.findings : (chapter.items[at]?.findings ?? chapter.findings)).push(d);
     }
     chapters.set(index, { chapter, items, text });
   }
   for (const note of notes) {
     const at = notePlace(note);
     const owner = [...chapters.values()].flatMap(({ chapter, items, text }) => {
-      if (at === undefined) return [];
+      if (at == null) return [];
       if (text?.place?.file === at.file && text.place.line === at.line) return [chapter.notes];
       const item = items.findIndex(
         (r) => r.kind === "paragraph" && r.place?.file === at.file && r.place.line === at.line,
       );
       const owned = chapter.items[item];
-      return owned === undefined ? [] : [owned.unclear];
+      return owned == null ? [] : [owned.unclear];
     })[0];
     (owner ?? video.notes).push(note);
   }
   for (const target of targets) {
     const entry = chapters.get(target.index);
-    if (entry === undefined) continue;
+    if (entry == null) continue;
     const { chapter, text } = entry;
-    if (target.line === null || text === undefined) {
+    if (target.line == null || text == null) {
       video.chapters.push(chapter);
       continue;
     }
     const cue = paragraphCue(text, target.name, target.line);
     video.chapters.push({ ...chapter, line: target.line, items: paragraphItems(chapter.items, cue), pace: null });
   }
-  const paces = video.chapters.flatMap((c) => (c.pace === null ? [] : [c.pace]));
+  const paces = video.chapters.flatMap((c) => (c.pace == null ? [] : [c.pace]));
   video.video = paces.length === 0 ? null : videoPace(paces);
   return video;
 }

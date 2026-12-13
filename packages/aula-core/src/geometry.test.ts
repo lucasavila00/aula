@@ -12,7 +12,7 @@ function r<T>(v: T): T {
     JSON.stringify(v, (_, x: unknown) => (typeof x === "number" ? Math.round(x * 1000) / 1000 + 0 : x)),
   ) as T;
 }
-function box(mob: m.Mobject): [m.Point, m.Point] | undefined {
+function box(mob: m.Mobject): [m.Point, m.Point] | undefined | null {
   return r(mob.bounds());
 }
 

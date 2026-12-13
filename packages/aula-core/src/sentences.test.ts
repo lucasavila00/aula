@@ -33,7 +33,7 @@ test("each cue has the text of each word for a text voice, and the first word of
   const p = project(chapter);
   const read = readChapter(p, 1, { host });
   expect(read.diagnostics).toEqual([]);
-  if (read.value === undefined) throw new Error("the chapter did not read");
+  if (read.value == null) throw new Error("the chapter did not read");
   const cue = narrationScript(p, [read.value])[1]?.[1];
   expect(cue?.plain).toEqual([
     "It",

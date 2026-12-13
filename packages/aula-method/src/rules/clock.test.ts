@@ -46,7 +46,7 @@ function drawn(timeline: () => TimelineItem[]): string[] {
     chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline })],
   });
   const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
+  if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
   return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => `${String(d.code)}: ${d.message}`);
 }
@@ -91,7 +91,7 @@ const at = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 function timedChapter(
   says: readonly boolean[],
   timed: TimedParagraph,
-  pace?: { words: number; seconds: number },
+  pace?: { words: number; seconds: number } | null | undefined,
 ): TimedChapter {
   return {
     place: at(1),
@@ -121,7 +121,7 @@ function timedChapter(
       },
     ],
     pace:
-      pace === undefined
+      pace == null
         ? undefined
         : {
             ...pace,
@@ -154,9 +154,9 @@ function findings(
   return out;
 }
 
-const counted = (spokenWords: number | undefined) =>
+const counted = (spokenWords: number | undefined | null) =>
   timedChapter([true], {
-    ...(spokenWords === undefined ? {} : { spokenWords }),
+    ...(spokenWords == null ? {} : { spokenWords }),
     seconds: 14,
     wordTimes: false,
     says: Float64Array.of(0, 14),

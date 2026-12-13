@@ -46,7 +46,7 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
 }
 
 /** The codes of the findings of chapter `index` of `project`. */
-const codes = (project: AulaVideo, index = 1): (string | undefined)[] =>
+const codes = (project: AulaVideo, index = 1): (string | undefined | null)[] =>
   checkChapter(project, index).diagnostics.map((d) => d.code);
 
 /** What `read` gives of the stage after each play of chapter `index` of `project`, as a rule of
@@ -139,11 +139,11 @@ function drawnScene(project: AulaVideo, index: number): Uint8Array {
       ? (narrationScript(project, [])[0] ?? [])
       : (() => {
           const read = readChapter(project, index);
-          if (read.value === undefined) throw new Error(`chapter ${index} did not read`);
+          if (read.value == null) throw new Error(`chapter ${index} did not read`);
           return narrationScript(project, [read.value])[index] ?? [];
         })();
   const drawn = renderChapter(project, index, { narration: estimateNarration(cues, "en") });
-  if (!drawn.ok || drawn.value?.scene === undefined) {
+  if (!drawn.ok || drawn.value?.scene == null) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   }
   return drawn.value.scene;

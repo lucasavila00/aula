@@ -26,7 +26,7 @@ test("before the script runs, only the app loads", () => {
   expect(progress(START)).toBe(0);
 });
 
-const detail = (state: SplashState): string | undefined => rows(state)[1]?.detail;
+const detail = (state: SplashState): string | undefined | null => rows(state)[1]?.detail;
 
 test("the engine row goes through the engine and the project", () => {
   expect(detail(started)).toBe("Loading the engine…");

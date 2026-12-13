@@ -32,7 +32,7 @@ const importers = new Map<string, { specifier: string; parent: string }>();
 const textOf = (url: string): string => readFileSync(new URL(url), "utf8");
 
 const codeOf = (error: unknown): unknown =>
-  typeof error === "object" && error !== null ? Reflect.get(error, "code") : undefined;
+  typeof error === "object" && error != null ? Reflect.get(error, "code") : undefined;
 
 const relative = (specifier: string): boolean => specifier.startsWith("./") || specifier.startsWith("../");
 
@@ -62,7 +62,7 @@ export const load: LoadHookSync = (url, context, next) => {
     return next(url, context);
   } catch (error) {
     const from = importers.get(url);
-    if (codeOf(error) !== "ERR_UNKNOWN_FILE_EXTENSION" || from === undefined) throw error;
+    if (codeOf(error) !== "ERR_UNKNOWN_FILE_EXTENSION" || from == null) throw error;
     throw importError(unknownFile(from.specifier), framePath(from.parent), textOf(from.parent), from.specifier);
   }
 };

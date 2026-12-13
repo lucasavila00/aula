@@ -240,7 +240,7 @@ const SUBTITLES = {
 };
 
 /** True when ffmpeg and ffprobe are on the PATH. */
-const media = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]).error === undefined);
+const media = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]).error == null);
 
 // Outside CI it skips when ffmpeg or ffprobe is missing. In CI it always runs: the workflow
 // installs them, and a missing ffmpeg fails the test with "ffmpeg is not on the PATH".
@@ -267,7 +267,7 @@ function cueSound(seconds: number): Float32Array {
   return sound;
 }
 
-test.skipIf(!media && process.env["CI"] === undefined)(
+test.skipIf(!media && process.env["CI"] == null)(
   "the mixer resamples as the export does: at 48 kHz and 44.1 kHz, the mix is the export's resample of the 24 kHz mix",
   { timeout: 60_000 },
   async () => {
@@ -339,7 +339,7 @@ test("a missing ffmpeg is the same AulaError with and without a stdin feeder", a
   }
 });
 
-test.skipIf(!media && process.env["CI"] === undefined)(
+test.skipIf(!media && process.env["CI"] == null)(
   "when the input of ffmpeg throws, its error comes out and ffmpeg stops",
   async () => {
     const children: ChildProcess[] = [];
@@ -354,16 +354,16 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const args = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", "2x2", "-i", "-", "-f", "null", "-"];
     await expect(ffmpegFed(capabilities, args, failingFrames)).rejects.toThrow("the frame cannot be drawn");
     const [child] = children;
-    if (child === undefined) throw new Error("ffmpeg did not start");
+    if (child == null) throw new Error("ffmpeg did not start");
     expect(child.pid).toBeTypeOf("number");
     // The SIGTERM is sent; ffmpeg can catch it and exit with its own code.
     expect(child.killed).toBe(true);
-    if (child.exitCode === null && child.signalCode === null) await once(child, "exit");
-    expect(child.exitCode !== null || child.signalCode !== null).toBe(true);
+    if (child.exitCode == null && child.signalCode == null) await once(child, "exit");
+    expect(child.exitCode != null || child.signalCode != null).toBe(true);
   },
 );
 
-test.skipIf(!media && process.env["CI"] === undefined)(
+test.skipIf(!media && process.env["CI"] == null)(
   "export writes an H.264 and AAC-LC MP4 at 1280x720 and 60 fps, as long as the narration",
   { timeout: 120_000 },
   async () => {
@@ -372,7 +372,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const out: string[] = [];
     // The narrator speaks the test signal. The test keeps the narration file that the engine
     // writes for ffmpeg: the samples of the engine's mix.
-    let mixed: Uint8Array | undefined;
+    let mixed: Uint8Array | undefined | null;
     const writeFile = async (...args: Parameters<typeof fs.writeFile>): Promise<void> => {
       const [file, data] = args;
       if (typeof file === "string" && file.endsWith("narration.wav") && data instanceof Uint8Array) {
@@ -458,7 +458,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
   },
 );
 
-test.skipIf(!media && process.env["CI"] === undefined)(
+test.skipIf(!media && process.env["CI"] == null)(
   "export --resolution and --fps: the file has the size and the rate asked for, as ffprobe reports them",
   { timeout: 240_000 },
   async () => {
@@ -544,7 +544,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
   },
 );
 
-const near = (a: number | undefined, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
+const near = (a: number | undefined | null, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
 
 /** A video with the embed items of examples/embed-clip and a short say between two clips. */
 const EMBED_ITEMS = fileURLToPath(new URL("./fixtures/embed-items", import.meta.url));
@@ -579,7 +579,7 @@ async function greenSeconds(
   return seconds;
 }
 
-test.skipIf(!media && process.env["CI"] === undefined)(
+test.skipIf(!media && process.env["CI"] == null)(
   "export lays the clips of the embed rows over the picture and into the audio",
   { timeout: 240_000 },
   async () => {
@@ -623,7 +623,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
   },
 );
 
-test.skipIf(!media && process.env["CI"] === undefined)(
+test.skipIf(!media && process.env["CI"] == null)(
   "export --notice: the file has the notice in its comment and copyright tags, and a clip stops above the notice band",
   { timeout: 240_000 },
   async () => {
@@ -667,7 +667,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
   },
 );
 
-test.skipIf(!media && process.env["CI"] === undefined)(
+test.skipIf(!media && process.env["CI"] == null)(
   "export mixes the sound of an embed clip at 48 kHz: a tone at 16 kHz stays",
   { timeout: 240_000 },
   async () => {

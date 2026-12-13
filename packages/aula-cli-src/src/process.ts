@@ -10,8 +10,8 @@ import type { SpawnCapability } from "./capabilities.ts";
 
 /** How a command ended: its exit code (null after a signal) and its output. */
 export interface Ran {
-  code: number | null;
-  signal: NodeJS.Signals | null;
+  code: number | null | undefined;
+  signal: NodeJS.Signals | null | undefined;
   stdout: string;
   stderr: string;
 }
@@ -25,13 +25,13 @@ export async function run(
   capabilities: Capabilities<SpawnCapability>,
   command: string,
   args: readonly string[],
-  options: { cwd?: string; feed?: (stdin: Writable) => Promise<void> } = {},
+  options: { cwd?: string | null | undefined; feed?: ((stdin: Writable) => Promise<void>) | null | undefined } = {},
 ): Promise<Ran> {
   const { feed } = options;
   const child =
-    feed === undefined
-      ? capabilities.spawn(command, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"] })
-      : capabilities.spawn(command, args, { cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"] });
+    feed == null
+      ? capabilities.spawn(command, args, { cwd: options.cwd ?? undefined, stdio: ["ignore", "pipe", "pipe"] })
+      : capabilities.spawn(command, args, { cwd: options.cwd ?? undefined, stdio: ["pipe", "pipe", "pipe"] });
   let stdout = "";
   let stderr = "";
   child.stdout.setEncoding("utf8");
@@ -56,7 +56,7 @@ export async function run(
       child.stdin?.destroy();
     },
   };
-  if (feed !== undefined && child.stdin !== null) {
+  if (feed != null && child.stdin != null) {
     await feed(child.stdin);
     child.stdin.end();
   }

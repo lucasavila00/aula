@@ -90,7 +90,7 @@ const ROOT = new URL("https://host.example/site/");
 export async function openPage(
   path: string,
   loaded: Record<string, LoadedText> = {},
-  given?: Outside,
+  given?: Outside | null | undefined,
   heldChapters: number[] = [],
 ): Promise<TestPage> {
   document.body.innerHTML = MARKUP;

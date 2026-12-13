@@ -24,7 +24,7 @@ const series = (id: string, title: string): AulaSeries =>
 /** The project of the video `id` of `root`. */
 const of = (root: AulaVideo | AulaSeries, id: string): AulaVideo => {
   const found = seriesVideos(root).videos.find((each) => each.video.id === id)?.video;
-  if (found === undefined) throw new Error(`no video ${id}`);
+  if (found == null) throw new Error(`no video ${id}`);
   return found;
 };
 

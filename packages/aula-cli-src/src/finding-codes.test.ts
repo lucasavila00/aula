@@ -20,11 +20,11 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The findings of one `aula check --json` result. */
 function findingsOf(result: unknown): readonly { code: unknown; message: unknown }[] {
-  if (typeof result !== "object" || result === null) throw new Error("check --json is not an object");
+  if (typeof result !== "object" || result == null) throw new Error("check --json is not an object");
   const findings = Reflect.get(result, "findings");
   if (!Array.isArray(findings)) throw new Error("check --json has no findings array");
   return findings.map((finding) => {
-    if (typeof finding !== "object" || finding === null) throw new Error("a finding is not an object");
+    if (typeof finding !== "object" || finding == null) throw new Error("a finding is not an object");
     return { code: Reflect.get(finding, "code"), message: Reflect.get(finding, "message") };
   });
 }
@@ -80,7 +80,7 @@ test("the text of aula check shows the code of each finding: the first line is s
     await check(capabilities(checked), ROOT, project, []);
     const fromText = checked.flatMap((text) => {
       const first = /^(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(text.split("\n")[0] ?? "");
-      return first === null ? [] : [`${first[1] ?? ""}: ${first[2] ?? ""}`];
+      return first == null ? [] : [`${first[1] ?? ""}: ${first[2] ?? ""}`];
     });
     expect(fromText.toSorted()).toEqual(fromJson.toSorted());
   }
@@ -112,7 +112,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
   expect(await check(capabilities(out), ROOT, project, [], true)).toBe(false);
   expect(out).toHaveLength(1);
   const result: unknown = JSON.parse(out[0] ?? "");
-  if (typeof result !== "object" || result === null) throw new Error("check --json is not an object");
+  if (typeof result !== "object" || result == null) throw new Error("check --json is not an object");
   const findings = Reflect.get(result, "findings");
   expect(findings).toContainEqual(expect.objectContaining({ severity: "error", code: "test-missing-glyph", message }));
   expect(Reflect.get(result, "errors")).toBeGreaterThan(0);

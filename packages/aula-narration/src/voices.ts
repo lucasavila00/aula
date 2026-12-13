@@ -37,7 +37,7 @@ export interface VoiceEntry {
   /** The samples a second of its speech: 24,000 for each voice (the rate of the mixer). */
   sampleRate: number;
   files: readonly PinnedFile[];
-  card: { name: string; source: string; license: string; licenseFile?: PinnedFile };
+  card: { name: string; source: string; license: string; licenseFile?: PinnedFile | null | undefined };
 }
 
 /** The table of the voices, by id. */

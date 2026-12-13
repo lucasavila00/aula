@@ -54,7 +54,7 @@ const clockOf = (speech: Speech): Timing => ({
   sampleRate: speech.sampleRate,
   sentences: speech.sentences,
   words: speech.words,
-  ...(speech.spoken === undefined ? {} : { spoken: speech.spoken }),
+  ...(speech.spoken == null ? {} : { spoken: speech.spoken }),
 });
 
 test("the clock of each cue of examples/ is the clock of its speech", { timeout: 1_200_000 }, async () => {

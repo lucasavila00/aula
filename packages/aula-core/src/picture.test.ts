@@ -223,7 +223,7 @@ const host: Host = {
   exists: () => true,
   media: (file) => {
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
-    return found === undefined ? undefined : { size: found[1].length, read: () => found[1] };
+    return found == null ? undefined : { size: found[1].length, read: () => found[1] };
   },
 };
 

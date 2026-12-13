@@ -92,7 +92,7 @@ export interface LocalVideo {
   /** The background of the picture of the theme of the video: the colour of the player box. */
   background: Engine.Theme["picture"]["background"];
   /** The text of the notice of the theme of the video (`theme.picture.notice`): null for none. */
-  notice: string | null;
+  notice: string | null | undefined;
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -102,17 +102,20 @@ export interface LocalVideo {
   /** `script` after it reads the files that the texts of the chapters ask for (the clips of the
    * `embed` items, in the web build), which the engine cannot read at once. It runs `script` once
    * when no file is missing. A host with synchronous files has none: the build calls `script`. */
-  readScript?(pauses?: Pauses): Promise<Either<Diagnostic[], { script: ScriptCue[][] }>>;
+  readScript?:
+    | ((pauses?: Pauses | null | undefined) => Promise<Either<Diagnostic[], { script: ScriptCue[][] }>>)
+    | null
+    | undefined;
   /** Reads the files that the moves of chapter `index` ask for (the pictures of `m.Image`: a move
    * makes them, and `script` runs no move), before `render` draws it. `walk` finds them. A host
    * with synchronous files has none. */
-  readChapter?(index: number): Promise<void>;
+  readChapter?: ((index: number) => Promise<void>) | null | undefined;
   /** Runs the moves of chapter `index` with no clock and no frames, so that the host sees the files
    * that they ask for. `readChapter` calls it. */
-  walk?(index: number): void;
+  walk?: ((index: number) => void) | null | undefined;
   /** The narration script of the engine, from the chapters' texts, with the pauses `pauses` (the
    * pauses of the theme by default); a Left has the diagnostics. */
-  script(pauses?: Pauses): Either<Diagnostic[], { script: ScriptCue[][] }>;
+  script(pauses?: Pauses | null | undefined): Either<Diagnostic[], { script: ScriptCue[][] }>;
   /** The text of each chapter (chapter 1 first): its heading and its paragraphs, with their notes;
    * a Left has the diagnostics. */
   texts(): Either<Diagnostic[], ChapterText[]>;
@@ -122,7 +125,7 @@ export interface LocalVideo {
    * the fonts of this video at the one size of the video (#1349). Undefined in a host that
    * gives none (the slides then have no text scene: the page falls back to no text over the
    * picture). */
-  slideText?(text: string): Uint8Array;
+  slideText?: ((text: string) => Uint8Array) | null | undefined;
 }
 
 /** A chapter drawn against its narration. */
@@ -147,13 +150,14 @@ interface DrawnChapter {
 }
 
 /** The name of a frame's file in a workspace: its path from the root, or undefined for a URL. */
-const workspaceName = (file: string): string | undefined => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file);
+const workspaceName = (file: string): string | undefined | null =>
+  /^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file;
 
 /** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
  * the workspace's files (paths from its root), and a frame in any other script (a URL) is glue.
  * An imported file has its path from the root of the tree too (`assetModule`), and `media` reads
  * it. There are no other files to look at, so each path is taken as a file. */
-export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Host => ({
+export const workspaceHost = (frames: Host["frames"], media?: Host["media"] | null | undefined): Host => ({
   frames,
   name: workspaceName,
   exists: () => true,
@@ -185,9 +189,9 @@ export interface DeclaredModules {
  * bundle has none (built without an `aula.json`). A bundle may be prebuilt or served, so a
  * record that is there but does not parse throws naming `__aulaJson` and each failure: a
  * missing field is never read as another value or another language. */
-export function declaredModulesOf(exports: unknown): DeclaredModules | undefined {
+export function declaredModulesOf(exports: unknown): DeclaredModules | undefined | null {
   const value: unknown = propertyOf(exports, "__aulaJson");
-  if (value === undefined) return undefined;
+  if (value == null) return undefined;
   const parsed = Parsers.BundledAulaJson.safeParse(value);
   if (!parsed.success) {
     return fault(`the bundle's __aulaJson does not have its format: ${printErrors(parsed.errors)}`, "report it");
@@ -205,7 +209,7 @@ export async function themePartOf(
 ): Promise<Engine.ThemePart> {
   const checked = await attempt(
     Promise.resolve().then(() => {
-      if (exported === undefined) throw new Error("the theme must be an object of groups");
+      if (exported == null) throw new Error("the theme must be an object of groups");
       Engine.checkThemePart(source.file, exported, new Error("aula.json theme"), "theme");
     }),
   );
@@ -234,7 +238,7 @@ export async function loadBuiltVideos(
   host: Host,
   modules: ModulesLike,
   player: ImportMap,
-  engineLoaded?: () => void,
+  engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   await loadEngine();
   await initG2p();
@@ -248,7 +252,7 @@ export async function loadBuiltVideos(
     return {
       _tag: "Left",
       left: [
-        declared === undefined
+        declared == null
           ? error(notIndexMessage(INDEX), {
               code: "not-index",
               location: { file: INDEX, line: 1, col: 0 },
@@ -269,7 +273,7 @@ export async function loadBuiltVideos(
   // the entry's own theme part, as `loadIndex` does for a folder load.
   let entry: typeof exported = exported;
   const themeExport: unknown = propertyOf(loaded.right.exports, "__aulaTheme");
-  if (declared !== undefined && themeExport !== undefined) {
+  if (declared != null && themeExport != null) {
     const part = await attempt(
       themePartOf({ file: declared.file, written: declared.themeWritten, module: declared.themePath }, themeExport),
     );
@@ -298,7 +302,7 @@ export async function loadVideos(
   modules: ModulesLike,
   bundler: Bundler,
   player: ImportMap,
-  engineLoaded?: () => void,
+  engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const root = await files.name();
   const [bundled] = await Promise.all([
@@ -341,7 +345,7 @@ export const playerTheme = (
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
 export function listedProjects(
   projects: readonly LocalVideo[],
-  options: { includeDrafts?: boolean } = {},
+  options: { includeDrafts?: boolean | null | undefined } = {},
 ): LocalVideo[] {
   if (options.includeDrafts) return [...projects];
   return projects.filter((project) => !project.draft);
@@ -365,20 +369,20 @@ export function localProject(
     const runs: { value: ChapterText; diagnostics: Diagnostic[] }[] = [];
     for (const i of definition.chapters.keys()) {
       const { value, diagnostics } = Engine.readChapter(definition, i + 1, { host });
-      if (value === undefined) return { _tag: "Left", left: diagnostics };
+      if (value == null) return { _tag: "Left", left: diagnostics };
       runs.push({ value, diagnostics });
     }
     return { _tag: "Right", right: runs };
   };
   /** The one size and wrap of this video's slide text (#1349), computed on its first text
    * scene from all its paragraphs and kept for the rest. */
-  let slideLayout: ReturnType<typeof slideTextFontSize> | undefined;
+  let slideLayout: ReturnType<typeof slideTextFontSize> | undefined | null;
   return {
     id: definition.id,
     file: definedAt(definition, host).file,
     sections,
     title: definition.title,
-    draft: definition.draft,
+    draft: definition.draft ?? false,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
     language: definition.language,
@@ -411,7 +415,7 @@ export function localProject(
       }
       const chapters = read.right.map((run) => run.value);
       const { theme } = definition;
-      const narration = pauses === undefined ? theme.narration : { ...theme.narration, ...pauses };
+      const narration = pauses == null ? theme.narration : { ...theme.narration, ...pauses };
       const script = narrationScript(
         { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
         chapters,
@@ -423,7 +427,7 @@ export function localProject(
     },
     slideText: (text) =>
       withProjectFonts(definition, host, () => {
-        if (slideLayout === undefined) {
+        if (slideLayout == null) {
           const read = reads();
           const paragraphs =
             read._tag === "Right" ? read.right.flatMap((run) => run.value.paragraphs.map(paragraphText)) : [text];
@@ -433,7 +437,7 @@ export function localProject(
       }),
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
-      if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
+      if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
       const { scene, frames, moves, narration: timed, waits, embeds, diagnostics } = run.value;
       return {
         _tag: "Right",
@@ -455,16 +459,22 @@ export function localProject(
 /** The video of a command that needs one (`preview`, `export`, `timeline`) from the
  * videos of the `index.ts` of `folder`, in order, with their drafts: `video` (`--video <id>`)
  * names it. A video alone needs no `--video`; a series does. A draft needs `includeDrafts`. */
-export function oneVideo<T extends { id: string; draft: boolean }>(
+export function oneVideo<T extends { id: string; draft: boolean | null | undefined }>(
   videos: readonly T[],
-  options: { command: string; folder: string; series: boolean; video: string | undefined; includeDrafts: boolean },
+  options: {
+    command: string;
+    folder: string;
+    series: boolean;
+    video: string | undefined | null;
+    includeDrafts: boolean;
+  },
 ): T {
   const { command, folder, series, video, includeDrafts } = options;
   const listed = videos.filter((each) => includeDrafts || !each.draft);
   const ids = `the ids of the videos: ${listed.map((each) => each.id).join(", ") || "none"}`;
-  if (video === undefined) {
+  if (video == null) {
     const [only] = videos;
-    if (!series && only !== undefined) {
+    if (!series && only != null) {
       if (only.draft && !includeDrafts) {
         throw wrongArgument(`aula ${command}: ${only.id} is a draft`, "pass --include-drafts to run a draft");
       }
@@ -473,7 +483,7 @@ export function oneVideo<T extends { id: string; draft: boolean }>(
     throw wrongArgument(`aula ${command} needs one video: ${folder}/${INDEX} is a series; give --video <id>`, ids);
   }
   const found = videos.find((each) => each.id === video);
-  if (found === undefined) throw wrongArgument(`aula ${command}: ${folder}/${INDEX} has no video ${video}`, ids);
+  if (found == null) throw wrongArgument(`aula ${command}: ${folder}/${INDEX} has no video ${video}`, ids);
   if (found.draft && !includeDrafts) {
     throw wrongArgument(`aula ${command}: ${video} is a draft`, "pass --include-drafts to run a draft");
   }

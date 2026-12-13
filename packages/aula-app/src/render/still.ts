@@ -47,7 +47,7 @@ export async function paintStills<P extends PathLike, I>(
     const fit = fitOf(info.width, info.height, STILL_WIDTH, STILL_HEIGHT);
     const textures = await Promise.all(
       sampler.plan(fit.scale).map(async (plan, i) => {
-        if (plan === null) return undefined;
+        if (plan == null) return undefined;
         // A picture that does not decode faults here: the stills task fails with the decode
         // message (#1326), instead of a PNG with the picture missing.
         const levels = sampler.texture(i, plan.width, plan.height);
@@ -71,7 +71,7 @@ export async function paintStills<P extends PathLike, I>(
       frames.map((frame) => {
         const at = Math.min(Math.max(Math.round(frame), 0), last);
         let found = blobs.get(at);
-        if (found === undefined) {
+        if (found == null) {
           const canvas = surface.makeCanvas(STILL_WIDTH, STILL_HEIGHT);
           // At 1× the camera frame is the frame itself, as in the live video at speed 1. Without
           // the chrome (#1284): no docked heading in a still.

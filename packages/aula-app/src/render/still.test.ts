@@ -106,16 +106,16 @@ function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
   });
   const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
   const read = readChapter(project, 1, { host: photoHost });
-  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
     narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const good = drawn.value?.scene;
-  if (good === undefined) throw new Error("chapter 1 did not draw");
+  if (good == null) throw new Error("chapter 1 did not draw");
   const bad = new Uint8Array(good);
   const picture = sceneInfo(bad).pictures[0];
-  if (picture === undefined) throw new Error("the scene has no picture");
+  if (picture == null) throw new Error("the scene has no picture");
   bad.fill(0, picture.bytes.byteOffset + 8, picture.bytes.byteOffset + picture.bytes.length);
   return { good, bad };
 }
@@ -162,13 +162,13 @@ test("a still has no docked heading: the title and its chapter number do not pai
   });
   const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
   const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   const scene = drawn.value?.scene;
-  if (scene === undefined) throw new Error("chapter 1 did not draw");
+  if (scene == null) throw new Error("chapter 1 did not draw");
   const { made } = surface();
   const blobs = await paintStills(await loadSampler(), scene, [sceneInfo(scene).frames - 1], made);
   const text = await blobs[0]?.text();
@@ -203,12 +203,12 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
     chapters: [chapter],
   });
   const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
-  if (scene === undefined) throw new Error("chapter 1 did not draw");
+  if (scene == null) throw new Error("chapter 1 did not draw");
   return scene;
 }
 
@@ -273,12 +273,12 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   });
   const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
   const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
-  if (scene === undefined) throw new Error("chapter 1 did not draw");
+  if (scene == null) throw new Error("chapter 1 did not draw");
   const module = await loadSampler();
   using pic = module.load(scene);
   using words = module.load(slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE));

@@ -82,7 +82,7 @@ export interface Services {
   narrator(
     weights: Promise<Uint8Array<ArrayBuffer>>,
     progress: (report: NarratorProgress) => void,
-    loading: (load: VoiceLoad | null) => void,
+    loading: (load: VoiceLoad | null | undefined) => void,
   ): MessagePort;
   /** The viewer cancelled the load of a voice: its indicator goes. */
   cancelLoad(): void;
@@ -165,7 +165,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   );
   page.showView(place.view);
   /** The voice of the video that plays, for the bug report: null before its first build. */
-  let voiceInUse: Voice | null = null;
+  let voiceInUse: Voice | null | undefined = null;
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
@@ -226,7 +226,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The errors after the first one, for the bug report; and the function that writes the report
    * of the error screen again. */
   const later: Crash[] = [];
-  let reported: (() => void) | null = null;
+  let reported: (() => void) | null | undefined = null;
   /** Runs `effect` of an event of the workspace. */
   const run = (effect: Effect): void => {
     switch (effect.kind) {
@@ -355,7 +355,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
    * and goes up to the page's one handler, which stops the app with the reload screen. */
   async function list(): Promise<void> {
     const listing = await files.files()?.listing();
-    if (listing !== null && listing !== undefined) {
+    if (listing != null) {
       page.siteTitle(listing.title);
       send({ type: "listed", result: { _tag: "Right", right: listing.videos }, site: listing.title });
       return;

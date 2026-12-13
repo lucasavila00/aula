@@ -15,7 +15,7 @@
 import { Link, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { Fragment, type KeyboardEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 
 import {
   chapterLabel,
@@ -38,7 +38,7 @@ import type { ViewData } from "./router.ts";
 
 /** Scrolls `box` (a panel or the list of the playlist box: a box with its own scroll) to show
  * `row`. The page never scrolls for it. A box that does not show does not scroll. */
-function reveal(box: HTMLElement | null, row: HTMLElement | null): void {
+function reveal(box: HTMLElement | null | undefined, row: HTMLElement | null | undefined): void {
   if (!row || !box || box.scrollHeight <= box.clientHeight) return;
   const shown = box.getBoundingClientRect();
   const at = row.getBoundingClientRect();
@@ -47,12 +47,12 @@ function reveal(box: HTMLElement | null, row: HTMLElement | null): void {
 }
 
 /** The view of the URL, its video and its data: the route that matches last has them (router.ts). */
-function shownView(leaf: { params: object; loaderData?: ViewData | undefined } | undefined): {
-  video: string | null;
+function shownView(leaf: { params: object; loaderData?: ViewData | undefined | null } | undefined | null): {
+  video: string | null | undefined;
   data: ViewData;
 } {
   const data = leaf?.loaderData;
-  if (leaf === undefined || data === undefined) throw new Error("the side column shows before the data of its view");
+  if (leaf == null || data == null) throw new Error("the side column shows before the data of its view");
   const params: Partial<Record<string, string>> = leaf.params;
   return { video: params["video"] ?? null, data };
 }
@@ -75,7 +75,12 @@ const ROW =
 
 /** The inside of a row: the lead `lead`, the title, the line `sub` under it (none: no line), and
  * the trail `trail` (none: none). */
-function RowInside(props: { lead: string; title: string; sub?: ReactNode; trail?: string }) {
+function RowInside(props: {
+  lead: string;
+  title: string;
+  sub?: ReactNode | null | undefined;
+  trail?: string | null | undefined;
+}) {
   return (
     <>
       <span className="lead text-page-fg-2 tabular-nums group-aria-[current]:text-inherit">
@@ -85,7 +90,7 @@ function RowInside(props: { lead: string; title: string; sub?: ReactNode; trail?
         <span className="title truncate">{props.title}</span>
         {props.sub}
       </span>
-      {props.trail === undefined ? null : (
+      {props.trail == null ? null : (
         <span className="trail text-meta text-page-fg-2 tabular-nums group-aria-[current]:text-inherit">
           {props.trail}
         </span>
@@ -142,14 +147,14 @@ function VideoItems({
 }: {
   items: readonly Item[];
   videos: readonly Video[];
-  chosen: string | null;
+  chosen: string | null | undefined;
   view: ViewName;
-  currentRef: RefObject<HTMLElement | null>;
+  currentRef: { current: HTMLElement | null | undefined };
 }) {
   const shell = useShell();
   const many = videos.length > 1;
   /** Keeps the row of the chosen video. */
-  const keep = (element: HTMLElement | null): void => {
+  const keep = (element: HTMLElement | null | undefined): void => {
     currentRef.current = element;
   };
   return items.map((item) => {
@@ -272,9 +277,9 @@ function Playlist({
 }: {
   view: ViewName;
   meta: string;
-  headerRef: RefObject<HTMLButtonElement | null>;
-  listRef: RefObject<HTMLElement | null>;
-  currentRef: RefObject<HTMLElement | null>;
+  headerRef: Ref<HTMLButtonElement>;
+  listRef: { current: HTMLElement | null | undefined };
+  currentRef: { current: HTMLElement | null | undefined };
 }) {
   const shell = useShell();
   const { site, videos, chosen } = useSelector(
@@ -318,7 +323,9 @@ function Playlist({
         </svg>
       </button>
       <section
-        ref={listRef}
+        ref={(element) => {
+          listRef.current = element;
+        }}
         className="playlist-list max-h-(--aula-playlist-height) overflow-y-auto overscroll-contain border-t border-page-line py-aula-1 focus-visible:-outline-offset-2"
         id="panel-videos"
         aria-label="Videos"
@@ -326,10 +333,10 @@ function Playlist({
         hidden={!playlist}
       >
         <nav aria-label="Videos">
-          <output className="loading muted m-aula-4 block text-page-fg-2" aria-live="polite" hidden={videos !== null}>
+          <output className="loading muted m-aula-4 block text-page-fg-2" aria-live="polite" hidden={videos != null}>
             Loading videos…
           </output>
-          <p className="empty muted m-aula-4 text-page-fg-2" hidden={videos === null || listed.length > 0}>
+          <p className="empty muted m-aula-4 text-page-fg-2" hidden={videos == null || listed.length > 0}>
             No videos yet.
           </p>
           <ol aria-label="Videos">
@@ -357,7 +364,7 @@ const PANEL = "panel min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain 
  * card is 0), its title, its start under the title and its length. A click plays from its start.
  * The chapter at the position is the current one (`currentRef` gets its row), and the chapter that
  * the player waits for has a ring in place of its length. */
-function ChapterRows({ currentRef }: { currentRef: RefObject<HTMLButtonElement | null> }) {
+function ChapterRows({ currentRef }: { currentRef: Ref<HTMLButtonElement> }) {
   const shell = useShell();
   const {
     chapters,
@@ -411,7 +418,7 @@ function TranscriptChapter({
   chapter: Transcribed;
   block: number;
   word: number;
-  cueRef: RefObject<HTMLParagraphElement | null>;
+  cueRef: Ref<HTMLParagraphElement>;
 }) {
   const shell = useShell();
   return (
@@ -531,7 +538,7 @@ const NAMES: Record<ListPanel, string> = { chapters: "Chapters", transcript: "Tr
 
 /** The tab list of the video (the WAI-ARIA tabs pattern, with automatic activation) and the panel
  * of each tab: Chapters and Transcript. `tabRefs` gets the button of each tab. */
-function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, RefObject<HTMLButtonElement | null>> }) {
+function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, Ref<HTMLButtonElement>> }) {
   const shell = useShell();
   const tab = useSelector(shell.ui, (ui) => ui.tab);
   const chapter = useSelector(shell.side, (side) => side.current.chapter);
@@ -659,8 +666,8 @@ function Errors() {
   const shell = useShell();
   const error = useSelector(shell.side, (side) => side.error);
   return (
-    <div className="error mt-aula-4 text-error" role="alert" hidden={error === null}>
-      {error === null ? null : (
+    <div className="error mt-aula-4 text-error" role="alert" hidden={error == null}>
+      {error == null ? null : (
         <>
           <p>{error.message}</p>
           {error.diagnostics.length > 0 ? (
@@ -703,8 +710,8 @@ export function Side() {
   // The focus goes where the UI state asks, after the new state shows: the header of the playlist
   // box, its current video (else its list), or a tab.
   useLayoutEffect(() => {
-    if (focus === null) return;
-    const targets: Record<SideFocus, HTMLElement | null> = {
+    if (focus == null) return;
+    const targets: Record<SideFocus, HTMLElement | null | undefined> = {
       playlist: headerRef.current,
       "current video": currentRef.current ?? listRef.current,
       "tab:chapters": chaptersTabRef.current,
@@ -726,8 +733,8 @@ export function Side() {
       <Playlist view={view} meta={meta} headerRef={headerRef} listRef={listRef} currentRef={currentRef} />
       <div className="title-block wide:px-aula-3">
         <Title className="video-title mt-aula-3 text-title leading-title font-semibold">{title}</Title>
-        {notice === null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}
-        {video === undefined ? null : <ViewSwitch video={video} />}
+        {notice == null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}
+        {video == null ? null : <ViewSwitch video={video} />}
       </div>
       <Errors />
       {shown.data.view === "video" ? (

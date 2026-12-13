@@ -10,7 +10,7 @@ const onMessage = (listener: unknown): listener is (event: { data: FromWorker })
 /** A fake worker: the test sends its messages to the page, and sees what the page posted. */
 function fakeWorker() {
   const posted: { message: ToWorker; transfer: Transferable[] }[] = [];
-  let listener: ((event: { data: FromWorker }) => void) | undefined;
+  let listener: ((event: { data: FromWorker }) => void) | undefined | null;
   return {
     posted,
     send: (data: FromWorker) => listener?.({ data }),
@@ -31,7 +31,7 @@ test("a shared value is made one time and copied to each worker that asks, never
   const pool = browserPool({
     worker: () => {
       const next = started.shift();
-      if (next === undefined) throw new Error("no more workers");
+      if (next == null) throw new Error("no more workers");
       return next.worker;
     },
     size: 2,

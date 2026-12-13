@@ -55,7 +55,7 @@ export interface Paced {
   /** The sample where the samples of each sentence start: `LEAD_MARGIN` before its first sound. */
   begins: number[];
   /** The time of each word, when the voice gave the word times of each sentence. */
-  words: WordTime[] | null;
+  words: WordTime[] | null | undefined;
 }
 
 /** The places of a cue that is paced, without its samples: the same numbers as `Paced`, for a
@@ -68,7 +68,7 @@ export interface PacedTimes {
   /** The number of samples of the paced cue. */
   length: number;
   /** The time of each word, when the voice gave the word times of each sentence. */
-  words: WordTime[] | null;
+  words: WordTime[] | null | undefined;
 }
 
 /** The places of a cue whose sentences have the sound `spans[k]` (samples `[start, end)` of the
@@ -83,7 +83,7 @@ export function paceSpans(
   spans: readonly Span[],
   rate: number,
   pause: number,
-  times?: readonly (readonly WordTime[])[],
+  times?: readonly (readonly WordTime[])[] | null | undefined,
 ): PacedTimes {
   const lead = Math.round(LEAD_MARGIN * rate);
   const trail = Math.round(TRAIL_MARGIN * rate);
@@ -119,7 +119,7 @@ export function pacedSpeech(
   rate: number,
   pause: number,
   texts: readonly string[],
-  times?: readonly (readonly WordTime[])[],
+  times?: readonly (readonly WordTime[])[] | null | undefined,
 ): Paced {
   const spans = sounds.map((sound, k) => {
     const span = soundSpan(sound, rate);
@@ -154,7 +154,7 @@ const SOUND = 10 ** (-40 / 20);
 /** The span of sound of `piece` at `rate`: from the start of its first 10 ms frame above -40 dBFS
  * RMS to the end of its last one (a last frame that is shorter counts too). None when no frame is
  * sound. */
-export function soundSpan(piece: Float32Array, rate: number): Span | null {
+export function soundSpan(piece: Float32Array, rate: number): Span | null | undefined {
   const frame = frameOf(rate);
   let first = -1;
   let last = -1;

@@ -32,8 +32,8 @@ const keeping = (seen: VideoFacts[][]): Rule => ({
   }),
 });
 
-const video = (id: string, title: SayTimelineItem, music: false | { seed: string }, rule?: Rule) =>
-  AulaVideo({ id, title, music, chapters: [], ...(rule === undefined ? {} : { theme: { ruleSet: [rule] } }) });
+const video = (id: string, title: SayTimelineItem, music: false | { seed: string }, rule?: Rule | null | undefined) =>
+  AulaVideo({ id, title, music, chapters: [], ...(rule == null ? {} : { theme: { ruleSet: [rule] } }) });
 
 test("the series hook of each rule runs one time with the facts of every video", () => {
   const seen: VideoFacts[][] = [];

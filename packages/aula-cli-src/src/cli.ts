@@ -198,7 +198,7 @@ async function main(argv: readonly string[]): Promise<number> {
         watch: (folder, changed) => {
           // A folder that is not there is not watched.
           if (!existsSync(folder)) return { close: () => undefined };
-          const watcher = watch(folder, (_event, file) => changed(file === null ? folder : join(folder, file)));
+          const watcher = watch(folder, (_event, file) => changed(file == null ? folder : join(folder, file)));
           // The folder went away: any of its modules may have changed.
           watcher.on("error", () => changed(folder));
           return watcher;
@@ -242,8 +242,8 @@ async function main(argv: readonly string[]): Promise<number> {
     if (language === "pt-BR") {
       return (await tokens(capabilities, portugueseTokens(), readLines())) ? 0 : 1;
     }
-    if (folder !== undefined) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
-    const video = folder === undefined ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);
+    if (folder != null) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
+    const video = folder == null ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);
     // A pt-BR folder reads Portuguese with its lexicon (#1429); another folder, English.
     const read =
       video?.language === "pt-BR"
@@ -272,7 +272,7 @@ async function pickVideo(args: Args, command: string, root: string, only: readon
       command,
       folder: relative(cwd, root) || ".",
       series: isAulaSeries(entry),
-      video: video === undefined ? undefined : String(video),
+      video: video == null ? undefined : String(video),
       includeDrafts: args.flags.has("--include-drafts"),
     },
   ).video;

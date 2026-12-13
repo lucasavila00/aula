@@ -64,7 +64,7 @@ interface DrawnSlides {
   windows: [number, number][];
   alts: string[];
   embeds: boolean[];
-  texts: (Uint8Array<ArrayBuffer> | null)[];
+  texts: (Uint8Array<ArrayBuffer> | null | undefined)[];
 }
 
 /** What the build task (build-task.ts) gives. */
@@ -104,12 +104,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       return promise;
     };
     return {
-      bundle: async (): Promise<Either<Diagnostic[], WorkspaceBundle> | null> => {
+      bundle: async (): Promise<Either<Diagnostic[], WorkspaceBundle> | null | undefined> => {
         const answer = await ask({ kind: "bundle" });
         if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
         return answer.result;
       },
-      bytes: async (path: string): Promise<Uint8Array | null> => {
+      bytes: async (path: string): Promise<Uint8Array | null | undefined> => {
         const answer = await ask({ kind: "bytes", path });
         if (answer.kind !== "bytes")
           throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
@@ -118,7 +118,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     };
   };
   /** The videos of the last load: the stills read them. */
-  let last: Promise<Either<Diagnostic[], LocalVideo[]>> | null = null;
+  let last: Promise<Either<Diagnostic[], LocalVideo[]>> | null | undefined = null;
   const projects = (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
     last = load();
     return last;
@@ -127,11 +127,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const files = filesOf(trees++);
     // The clips of the `embed` items and the pictures of `m.Image`: the engine reads their headers
     // at once, so the build reads the files first. Each load reads them again.
-    const clips = new Map<string, Uint8Array | null>();
+    const clips = new Map<string, Uint8Array | null | undefined>();
     const wanted = new Set<string>();
-    const media = (path: string): MediaSource | undefined => {
+    const media = (path: string): MediaSource | undefined | null => {
       const found = clips.get(path);
-      if (found === undefined) wanted.add(path);
+      if (found == null) wanted.add(path);
       return found ? { size: found.length, read: () => found } : undefined;
     };
     // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
@@ -144,7 +144,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       }),
     ]);
     // No files: no videos.
-    if (prebuilt === null) {
+    if (prebuilt == null) {
       env.post({ kind: "stage", stage: "project" }, []);
       return { _tag: "Right", right: [] };
     }
@@ -177,7 +177,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       const walked = new Set<number>();
       return {
         ...project,
-        readScript: async (pauses?: Pauses) => {
+        readScript: async (pauses?: Pauses | null | undefined) => {
           await loadTex();
           return read(() => project.script(pauses));
         },
@@ -193,15 +193,15 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   };
   /** The stills of chapter `chapter` of the video `name` (#1265), from the videos of the last load
    * (or a load, before the first). */
-  const stills = async (name: string, chapter: number): Promise<ChapterStills | null> => {
+  const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
     const loaded = await (last ?? projects());
     if (loaded._tag === "Left") return null;
     const project = loaded.right.find((one) => one.id === name);
-    if (project === undefined) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
+    if (project == null) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
     const texts = project.texts();
     if (texts._tag === "Left") return null;
     const text = texts.right[chapter];
-    if (text === undefined || text.paragraphs.length === 0) return null;
+    if (text == null || text.paragraphs.length === 0) return null;
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter + 1);
@@ -223,11 +223,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
    * the last load: like the stills, and for each paragraph its window, whether it has an
    * `embed`, and its text scene (the engine shapes its words, centred for the band). The title card
    * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
-  const slides = async (name: string, chapter: number): Promise<DrawnSlides | null> => {
+  const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
     const loaded = await (last ?? projects());
     if (loaded._tag === "Left") return null;
     const project = loaded.right.find((one) => one.id === name);
-    if (project === undefined) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
+    if (project == null) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
@@ -241,7 +241,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const texts = project.texts();
     if (texts._tag === "Left") return null;
     const text = texts.right[chapter - 1];
-    if (text === undefined) return null;
+    if (text == null) return null;
     const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
     const headingEnd = narration.cues[0]?.endFrame ?? 0;
     return {
@@ -253,7 +253,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       embeds: text.paragraphs.map((paragraph) => paragraph.embeds.length > 0),
       texts: text.paragraphs.map((paragraph) => {
         const made = project.slideText?.(paragraphText(paragraph));
-        return made === undefined ? null : new Uint8Array(made);
+        return made == null ? null : new Uint8Array(made);
       }),
     };
   };
@@ -269,9 +269,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   );
 
   /** The chapters that the page has of the current watch. */
-  let sent: (BuiltChapter | undefined)[] = [];
+  let sent: (BuiltChapter | undefined | null)[] = [];
   const post = (watch: number, { chapters, ...state }: BuildState): void => {
-    const changed: [number, ChapterMessage | undefined][] = [];
+    const changed: [number, ChapterMessage | undefined | null][] = [];
     const transfer: Transferable[] = [];
     chapters.forEach((chapter, index) => {
       const old = sent[index];
@@ -355,12 +355,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       case "stills":
         void stills(message.name, message.chapter).then((found) => {
-          env.post({ kind: "stilled", id: message.id, stills: found }, found === null ? [] : [found.scene.buffer]);
+          env.post({ kind: "stilled", id: message.id, stills: found }, found == null ? [] : [found.scene.buffer]);
         });
         return;
       case "slides":
         void slides(message.name, message.chapter).then((found) => {
-          if (found === null) {
+          if (found == null) {
             env.post({ kind: "slided", id: message.id, slides: null }, []);
             return;
           }
@@ -369,7 +369,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
           // the chapter key and its place, the same name in both messages.
           const textKey = (paragraph: number): string => `${message.key}#${String(paragraph)}`;
           const texts = found.texts.flatMap((text, paragraph) =>
-            text === null ? [] : [{ textKey: textKey(paragraph), text }],
+            text == null ? [] : [{ textKey: textKey(paragraph), text }],
           );
           env.sendSlides({ kind: "chapter", key: message.key, scene: found.scene, texts }, [
             found.scene.buffer,
@@ -386,7 +386,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
                 windows: found.windows,
                 alts: found.alts,
                 embeds: found.embeds,
-                textKeys: found.texts.map((text, paragraph) => (text === null ? null : textKey(paragraph))),
+                textKeys: found.texts.map((text, paragraph) => (text == null ? null : textKey(paragraph))),
               },
             },
             [],

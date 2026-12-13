@@ -261,7 +261,7 @@ describe("aula CLI", () => {
       child.stdout.destroy();
       let stderr = "";
       child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
-      const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+      const code = await new Promise<number | null | undefined>((resolve) => child.on("close", resolve));
       expect(stderr).not.toContain("EPIPE");
       expect(code).toBe(0);
     },

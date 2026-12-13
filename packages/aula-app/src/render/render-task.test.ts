@@ -32,7 +32,7 @@ const photoHost: Host = {
 
 /** The scene with the photo's bytes after its PNG signature zeroed, so the sampler's PNG
  * decoder faults when a task makes its texture. */
-let bad: Uint8Array<ArrayBuffer> | undefined;
+let bad: Uint8Array<ArrayBuffer> | undefined | null;
 
 beforeAll(() => {
   const chapter = AulaChapter({
@@ -50,16 +50,16 @@ beforeAll(() => {
   });
   const project = AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] });
   const read = readChapter(project, 1, { host: photoHost });
-  if (read.value === undefined) throw new Error("chapter 1 did not read");
+  if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
     narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const good = drawn.value?.scene;
-  if (good === undefined) throw new Error("chapter 1 did not draw");
+  if (good == null) throw new Error("chapter 1 did not draw");
   bad = new Uint8Array(good);
   const picture = sceneInfo(bad).pictures[0];
-  if (picture === undefined) throw new Error("the scene has no picture");
+  if (picture == null) throw new Error("the scene has no picture");
   bad.fill(0, picture.bytes.byteOffset + 8, picture.bytes.byteOffset + picture.bytes.length);
 });
 
@@ -79,7 +79,7 @@ function fakeCanvas(): OffscreenCanvas {
 }
 
 test("the player's texture task fails with the decode message, and fails again instead of never retrying the picture (#1326)", async () => {
-  if (bad === undefined) throw new Error("the bad scene was not made");
+  if (bad == null) throw new Error("the bad scene was not made");
   await take(null, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   await take(null, { kind: "add", index: 0, id: 1, scene: bad });
   await expect(take(null, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
@@ -93,7 +93,7 @@ test("the player's texture task fails with the decode message, and fails again i
 // its chapter loaded, #1386) paints nothing, as a `show` whose bytes never came does, instead
 // of failing with "the slide canvas is not given yet".
 test("a slide show before any canvas is given paints nothing instead of failing (#1386)", async () => {
-  if (bad === undefined) throw new Error("the bad scene was not made");
+  if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await slidePort(null, { port: channel.port2 });
   channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: bad.slice(), texts: [] });
@@ -106,7 +106,7 @@ test("a slide show before any canvas is given paints nothing instead of failing 
 });
 
 test("a slide whose picture does not decode fails the slide task with the decode message (#1326)", async () => {
-  if (bad === undefined) throw new Error("the bad scene was not made");
+  if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await slidePort(null, { port: channel.port2 });
   await slide(null, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });

@@ -70,9 +70,9 @@ const panelName = (panel: Panel): string => (panel === "main" ? "Settings" : MEN
 const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
 
 /** The id of the item `element` is in, or null. */
-const itemOf = (element: Element | null): ItemId | null => {
+const itemOf = (element: Element | null | undefined): ItemId | null | undefined => {
   const id = element?.closest("[data-item]")?.getAttribute("data-item") ?? null;
-  if (id === null) return null;
+  if (id == null) return null;
   if (!isItem(id)) throw new Error(`the menu has an item that the UI does not know: ${id}`);
   return id;
 };
@@ -80,7 +80,7 @@ const itemOf = (element: Element | null): ItemId | null => {
 /** True or false when the item `item` is a radio item of a submenu (the Captions, the Caption
  * colours, the Highlight spoken word, the Speed, the Appearance) and is
  * checked in `state`; null for the other items. */
-const checked = (state: UiState, item: ItemId): boolean | null => {
+const checked = (state: UiState, item: ItemId): boolean | null | undefined => {
   const captions = setting(state, "captions");
   const speed = setting(state, "speed");
   if (item === "show:on") return captions.on;
@@ -158,7 +158,7 @@ const Close = () => (
  * value, else the viewer's value alone, with a mark (`data-choice="viewer"`, app.css). The row
  * is one line: a value that is too long ends with "…" (app.css), so the full text is the name of
  * the row and its tooltip: "Narrator: Auto · aula-voice". */
-function rowValue(state: UiState, id: RowId): { value: string; label: string; choice: string } | null {
+function rowValue(state: UiState, id: RowId): { value: string; label: string; choice: string } | null | undefined {
   const entry = MENU_ROWS[id];
   if (!("setting" in entry)) return null;
   const name = entry.setting;
@@ -243,13 +243,23 @@ function Reset({ state, id }: { state: UiState; id: RowId }) {
  * or with Enter, sends `field change`), so the field keeps its typed text: a new number from the
  * state writes it only when the field does not have the focus, and leaving the field writes the
  * number of the state (as the hand-written render did). */
-function NumberField({ state, id, label, min }: { state: UiState; id: ItemId; label: string; min?: number }) {
+function NumberField({
+  state,
+  id,
+  label,
+  min,
+}: {
+  state: UiState;
+  id: ItemId;
+  label: string;
+  min?: number | null | undefined;
+}) {
   if (!isField(id)) throw new Error(`the menu has no field ${id}`);
   const value = String(fieldValue(state, id));
   const ref = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     const field = ref.current;
-    if (field !== null && field !== field.ownerDocument.activeElement) field.value = value;
+    if (field != null && field !== field.ownerDocument.activeElement) field.value = value;
   }, [value]);
   return (
     <label className="field">
@@ -260,7 +270,7 @@ function NumberField({ state, id, label, min }: { state: UiState; id: ItemId; la
         tabIndex={-1}
         data-item={id}
         defaultValue={value}
-        min={min}
+        min={min ?? undefined}
         step="0.1"
         onBlur={(event) => {
           event.currentTarget.value = value;
@@ -362,19 +372,19 @@ function SettingsMenu({ state, send }: { state: UiState; send: (event: UiEvent) 
   const shown: Panel = state.menu.open ? state.menu.panel : "main";
   useEffect(() => {
     const menu = ref.current;
-    if (menu === null) return undefined;
+    if (menu == null) return undefined;
     // The menu's own listeners, native as the hand-written menu's were: a click is a `menu
     // click` of its item, a key of the menu is a `menu key` with the item that has the focus
     // (Tab keeps its default action), and a number field's `change` (on leaving it, or with
     // Enter) is a `field change` with its number.
     const onChange = (event: Event): void => {
       const id = itemOf(event.target instanceof HTMLInputElement ? event.target : null);
-      if (id === null || !isField(id) || !(event.target instanceof HTMLInputElement)) return;
+      if (id == null || !isField(id) || !(event.target instanceof HTMLInputElement)) return;
       send({ type: "field change", field: id, value: event.target.valueAsNumber });
     };
     const onClick = (event: MouseEvent): void => {
       const id = itemOf(event.target instanceof Element ? event.target : null);
-      if (id !== null) send({ type: "menu click", item: id });
+      if (id != null) send({ type: "menu click", item: id });
     };
     const onKeyDown = (event: KeyboardEvent): void => {
       const { key } = event;
@@ -449,11 +459,11 @@ function VoiceRow({
   current,
   onPick,
 }: {
-  picked: Voice | null;
+  picked: Voice | null | undefined;
   label: string;
   description: string;
   current: boolean;
-  onPick: (picked: Voice | null) => void;
+  onPick: (picked: Voice | null | undefined) => void;
 }) {
   const described = description === "" ? undefined : `voice-description-${(picked ?? "").replace("/", "-")}`;
   return (
@@ -468,7 +478,7 @@ function VoiceRow({
       }}
     >
       <span className="voice-name">{label}</span>
-      {described === undefined ? null : (
+      {described == null ? null : (
         <span className="voice-description" id={described}>
           {description}
         </span>
@@ -481,16 +491,16 @@ function VoiceRow({
  * while it shows), and calls `closed` when the browser closes it (Escape, or a programmatic
  * close from the state, which the state then ignores) and on a click on the dialog itself (its
  * backdrop). The listeners are native, as the hand-written dialogs' were. */
-function useDialog(ref: { current: HTMLDialogElement | null }, open: boolean, closed: () => void): void {
+function useDialog(ref: { current: HTMLDialogElement | null | undefined }, open: boolean, closed: () => void): void {
   useLayoutEffect(() => {
     const dialog = ref.current;
-    if (dialog === null) return;
+    if (dialog == null) return;
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
   }, [open, ref]);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog === null) return undefined;
+    if (dialog == null) return undefined;
     const onClose = (): void => {
       closed();
     };
@@ -601,7 +611,7 @@ function InfoDialog({
   open: boolean;
   tag: string;
   commit: string;
-  voice: Voice | null;
+  voice: Voice | null | undefined;
   send: (event: UiEvent) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -639,7 +649,7 @@ function InfoDialog({
             </a>
           </>
         )}
-        {voice === null ? null : (
+        {voice == null ? null : (
           <>
             {" · "}
             <span className="playing-voice">{`voice ${voice}`}</span>
@@ -673,16 +683,16 @@ export function PlayerDialogs() {
     [shell],
   );
   useLayoutEffect(() => {
-    if (focus === null) return;
+    if (focus == null) return;
     const { target } = focus;
-    const element = ((): HTMLElement | null => {
+    const element = ((): HTMLElement | null | undefined => {
       if (target === "settings") return shell.player.querySelector<HTMLElement>(".settings-button");
       if (target === "current voice")
         return shell.player.querySelector<HTMLElement>('.voices-list [aria-current="true"]');
       if (target === "context") return shell.player.querySelector<HTMLElement>(".context-menu [role=menuitem]");
       return shell.player.querySelector<HTMLElement>(`[data-item="${target}"]`);
     })();
-    if (element === null) throw new Error(`the page has no element for the focus target ${target}`);
+    if (element == null) throw new Error(`the page has no element for the focus target ${target}`);
     element.focus();
   }, [focus, shell.player]);
   return createPortal(

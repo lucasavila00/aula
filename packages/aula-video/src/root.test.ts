@@ -249,7 +249,7 @@ async function badOf(text: string) {
 }
 
 test("a malformed aula.json is bad-aula-json, with the error of its format, before anything runs", async () => {
-  const message = async (text: string): Promise<string | undefined> => (await badOf(text))[0]?.message;
+  const message = async (text: string): Promise<string | undefined | null> => (await badOf(text))[0]?.message;
   expect(await badOf("not json")).toEqual([
     expect.objectContaining({ severity: "error", code: "bad-aula-json", message: "aula.json: invalid JSON" }),
   ]);

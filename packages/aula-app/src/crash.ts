@@ -34,7 +34,7 @@ export interface Crash {
   /** The message, then one `caused by: <message>` line for each cause. */
   message: string;
   /** `file:line:col` of the top frame of the deepest cause, or null when it has no stack. */
-  place: string | null;
+  place: string | null | undefined;
   /** Each frame of the deepest cause, `at function (file:line:col)`. */
   stack: string[];
 }
@@ -53,7 +53,7 @@ export function crashOf(error: unknown, frames: (error: Error) => StackFrame[]):
   // The error and its causes, in order: a cause that is in the chain already ends it.
   const chain: unknown[] = [error];
   let last: unknown = error;
-  while (last instanceof Error && last.cause !== undefined && !chain.includes(last.cause)) {
+  while (last instanceof Error && last.cause != null && !chain.includes(last.cause)) {
     last = last.cause;
     chain.push(last);
   }
@@ -127,7 +127,7 @@ export function showCrash(document: Document, crash: Crash, actions: CrashAction
   const screen = element("div", "crash", "");
   screen.setAttribute("role", "alert");
   screen.append(element("h1", "", "The app stopped because of an error."), element("p", "message", crash.message));
-  if (crash.place !== null) screen.append(element("p", "place", `at ${crash.place}`));
+  if (crash.place != null) screen.append(element("p", "place", `at ${crash.place}`));
   if (crash.stack.length > 0) screen.append(element("pre", "stack", crash.stack.join("\n")));
   const report = element("details", "report", "");
   const text = element("pre", "", actions.report());

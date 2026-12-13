@@ -50,7 +50,7 @@ const BUILT_IN = {
 function exportScenes(project: AulaVideo, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
   return narrations.map((narration, index) => {
     const drawn = renderChapter(project, index, { host: disk, narration });
-    if (drawn.value === undefined) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
+    if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
     return new Uint8Array(drawn.value.scene);
   });
 }
@@ -65,7 +65,7 @@ function shapes(mobject: m.Mobject): Shape[] {
   for (const leaf of mobject.familyMembersWithPoints()) {
     const points = leaf.getPoints();
     const first = points[0];
-    if (first === undefined) continue;
+    if (first == null) continue;
     found.push(points.flatMap((p) => p.map((x, i) => x - (first[i] ?? 0))));
   }
   return found;
@@ -93,11 +93,11 @@ function kindShapes(project: AulaVideo, disk: Host, everyKind: () => Record<stri
  * engine objects. The example is userspace, so this package reads it at run time. */
 async function loadEveryKind(): Promise<() => Record<string, m.Mobject>> {
   const module: unknown = await import(path.join(EXAMPLE, "every-text.ts"));
-  const make: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "everyKind") : undefined;
+  const make: unknown = typeof module === "object" && module != null ? Reflect.get(module, "everyKind") : undefined;
   if (typeof make !== "function") throw new Error("every-text.ts exports no everyKind function");
   return () => {
     const made: unknown = Reflect.apply(make, undefined, []);
-    if (typeof made !== "object" || made === null) throw new Error("everyKind gives no object");
+    if (typeof made !== "object" || made == null) throw new Error("everyKind gives no object");
     const kinds: Record<string, m.Mobject> = {};
     for (const [kind, mobject] of Object.entries(made)) {
       if (!(mobject instanceof m.Mobject)) throw new Error(`everyKind: ${kind} is not an engine object`);

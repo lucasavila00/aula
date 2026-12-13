@@ -26,7 +26,7 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
   const writes = new Writes();
   const store = createStore(state);
   /** The download of the pick that loads: an effect `cancel load` stops it. */
-  let download: AbortController | null = null;
+  let download: AbortController | null | undefined = null;
   /** Does `effect` of the state that shows through `edge`. */
   const run = (effect: Effect): void => {
     const shown = store.state;

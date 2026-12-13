@@ -278,7 +278,7 @@ function endMove(drawn: Command[]): number {
     for (const b of drawn) {
       a.paths.forEach((p, j) => {
         const q = b.paths[j];
-        if (q === undefined || p.length < 2 || q.length < 2) return;
+        if (q == null || p.length < 2 || q.length < 2) return;
         for (const d of [2, 1]) most = Math.max(most, Math.abs((p[p.length - d] ?? 0) - (q[q.length - d] ?? 0)));
       });
     }
@@ -298,8 +298,8 @@ function kin(c: Command, d: Command): boolean {
  * pairs in drawing order whose cost is least. A pair of two kin commands costs the distance of
  * their first points; a command with no pair costs `SKIP`. A layer that shows in one frame and
  * not in the other has no pair. */
-function pairs(x: Command[], y: Command[]): (Command | undefined)[] {
-  if (x.length === y.length && x.every((c, i) => y[i] !== undefined && kin(c, y[i]))) return [...y];
+function pairs(x: Command[], y: Command[]): (Command | undefined | null)[] {
+  if (x.length === y.length && x.every((c, i) => y[i] != null && kin(c, y[i]))) return [...y];
   const cost = (c: Command, d: Command) =>
     kin(c, d)
       ? Math.hypot((c.paths[0]?.[0] ?? 0) - (d.paths[0]?.[0] ?? 0), (c.paths[0]?.[1] ?? 0) - (d.paths[0]?.[1] ?? 0))
@@ -309,7 +309,7 @@ function pairs(x: Command[], y: Command[]): (Command | undefined)[] {
   const at = (i: number, j: number) => best[i * (m + 1) + j] ?? 0;
   const pair = (i: number, j: number) => {
     const [c, d] = [x[i], y[j]];
-    return c === undefined || d === undefined ? Number.POSITIVE_INFINITY : cost(c, d) + at(i + 1, j + 1);
+    return c == null || d == null ? Number.POSITIVE_INFINITY : cost(c, d) + at(i + 1, j + 1);
   };
   for (let i = n; i >= 0; i--) {
     for (let j = m; j >= 0; j--) {
@@ -317,7 +317,7 @@ function pairs(x: Command[], y: Command[]): (Command | undefined)[] {
         i === n || j === m ? SKIP * (n - i + m - j) : Math.min(pair(i, j), SKIP + at(i + 1, j), SKIP + at(i, j + 1));
     }
   }
-  const out: (Command | undefined)[] = [];
+  const out: (Command | undefined | null)[] = [];
   let [i, j] = [0, 0];
   while (i < n) {
     if (j < m && at(i, j) === pair(i, j)) {
@@ -369,21 +369,26 @@ function partBetween(c: Command, drawn: Command[]): boolean {
  *
  * And each command of the oracle at `k` that the scene does not draw is not drawn at `k - 1` or
  * `k + 1` either. */
-function agrees(scene: Command[], oracle: (k: number) => Command[] | undefined, k: number, between: boolean): boolean {
+function agrees(
+  scene: Command[],
+  oracle: (k: number) => Command[] | undefined | null,
+  k: number,
+  between: boolean,
+): boolean {
   const at = oracle(k) ?? [];
   if (equal(scene, at)) return true;
   if (!between) return false;
-  const near = [oracle(k - 1), at, oracle(k + 1)].filter((n): n is Command[] => n !== undefined);
+  const near = [oracle(k - 1), at, oracle(k + 1)].filter((n): n is Command[] => n != null);
   const paired = near.map((n) => pairs(scene, n));
-  const outer = [oracle(k - 2), oracle(k + 2)].flatMap((n) => (n === undefined ? [] : [pairs(scene, n)]));
+  const outer = [oracle(k - 2), oracle(k + 2)].flatMap((n) => (n == null ? [] : [pairs(scene, n)]));
   const mine = scene.every((c, i) => {
-    const drawn = paired.flatMap((p) => (p[i] === undefined ? [] : [p[i]]));
+    const drawn = paired.flatMap((p) => (p[i] == null ? [] : [p[i]]));
     if (drawn.length === 0) return false;
     const absent = drawn.length < near.length;
     const same = drawn.filter((d) => sameForm([c], [d]));
     if (same.length === 0) return partBetween(c, drawn);
     const wide = absent
-      ? [...same, ...outer.flatMap((p) => (p[i] !== undefined && sameForm([c], [p[i]]) ? [p[i]] : []))]
+      ? [...same, ...outer.flatMap((p) => (p[i] != null && sameForm([c], [p[i]]) ? [p[i]] : []))]
       : same;
     const ends = endMove(absent ? [...drawn, ...wide] : drawn);
     let within = true;
@@ -396,9 +401,9 @@ function agrees(scene: Command[], oracle: (k: number) => Command[] | undefined, 
     return within;
   });
   if (!mine) return false;
-  const missing = pairs(at, scene).flatMap((d, i) => (d === undefined ? [i] : []));
-  const sides = [oracle(k - 1), oracle(k + 1)].flatMap((n) => (n === undefined ? [] : [pairs(at, n)]));
-  return missing.every((i) => sides.some((p) => p[i] === undefined));
+  const missing = pairs(at, scene).flatMap((d, i) => (d == null ? [i] : []));
+  const sides = [oracle(k - 1), oracle(k + 1)].flatMap((n) => (n == null ? [] : [pairs(at, n)]));
+  return missing.every((i) => sides.some((p) => p[i] == null));
 }
 
 /** The output frames that lie between two tape frames of the oracle: next to a key whose time is
@@ -429,8 +434,7 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
       const narration = estimateNarration(cues, "en");
       const drawn = renderChapter(project, index, { host: h, narration })?.value?.scene;
       const kept = renderChapter(project, index, { host: h, narration, oracle: true })?.value?.scene;
-      if (drawn === undefined || kept === undefined)
-        throw new Error(`${project.id} chapter ${String(index)} did not draw`);
+      if (drawn == null || kept == null) throw new Error(`${project.id} chapter ${String(index)} did not draw`);
       using one = sampler.load(drawn);
       using other = sampler.load(kept);
       const [info, oracleInfo] = [sceneInfo(drawn), sceneInfo(kept)];
@@ -442,10 +446,10 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
         flatten(other, oracleInfo, k, flat).copy(),
       );
       const oracleCommands = new Map<number, Command[]>();
-      const oracle = (k: number): Command[] | undefined => {
+      const oracle = (k: number): Command[] | undefined | null => {
         if (k < 0 || k >= oracleInfo.frames) return undefined;
         let found = oracleCommands.get(k);
-        if (found === undefined) {
+        if (found == null) {
           found = commands(other, oracleInfo, k);
           oracleCommands.set(k, found);
         }
@@ -454,7 +458,7 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
       const between = betweenTapeFrames(kept);
       for (let k = 0; k < info.frames; k++) {
         const at = oracleFlat[k];
-        if (at !== undefined && sameFlat(flatten(one, info, k, flat), at)) continue;
+        if (at != null && sameFlat(flatten(one, info, k, flat), at)) continue;
         if (!agrees(commands(one, info, k), oracle, k, between.has(k))) {
           problems.push(`${project.id} chapter ${String(index)} frame ${String(k)}`);
         }
