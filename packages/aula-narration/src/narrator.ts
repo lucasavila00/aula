@@ -100,10 +100,7 @@ export function narratorOf(
     tryTime: async (storage, words, text) => {
       const timed = await base.tryTime(storage, words, text);
       if (timed._tag === "Left") return timed;
-      // A pt-BR or an es-419 cue has no English cue phonemes for the notes of `aula check`
-      // (#1429, #1418).
-      if (language === "pt-BR" || language === "es-419") return timed;
-      return { _tag: "Right", right: { ...timed.right, cue: cuePhonemesFor(storage, words) } };
+      return { _tag: "Right", right: { ...timed.right, cue: cuePhonemesFor(storage, words, language) } };
     },
   };
 }

@@ -243,13 +243,7 @@ export async function videoTimeline(
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
-  // A pt-BR or an es-419 cue has no notes (#1429, #1418, #1416 decision 5): eSpeak NG reads every
-  // word by its rules (no dictionary to miss), the ambiguous list is English, and only the
-  // aula-voice of the language speaks it (no second provider to miss a reading).
-  const notes =
-    project.language === "pt-BR" || project.language === "es-419"
-      ? []
-      : [...wordNotes(cues, only, timed?.unclear), ...providerNotes(cues, only)];
+  const notes = [...wordNotes(cues, only, timed?.unclear, project.language), ...providerNotes(cues, only)];
   const video: VideoTimeline = {
     name: project.id,
     title: project.title,

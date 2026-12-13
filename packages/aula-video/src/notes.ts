@@ -2,6 +2,7 @@
 // finding: it does not change the result of the check. The author gives each word its reading
 // with `pronounce` or in the video lexicon, and then the word has no note.
 
+import type { NarrationLanguage } from "@beff/aula-core";
 import { unclearWords, type ScriptCue, type UnclearKind, type UnclearWord } from "@beff/aula-core/text";
 
 /** One word of the narration whose reading is not clear. */
@@ -11,12 +12,16 @@ export interface WordNote {
   /** `ambiguous`: the context decides its reading, and aula's lexicon gives it one reading.
    * `unknown`: no dictionary has it, so eSpeak NG guesses it. `provider`: it has a reading for
    * one provider of voices, but none for the other (`reading` names it, #1071, #1385): the
-   * voices of that provider say the word as written. */
-  kind: UnclearKind | "provider";
-  /** The reading now: words for an ambiguous word, phonemes for an unknown word, and the
-   * provider with no reading (`aula` or `phonon`) for a `provider` note. */
+   * voices of that provider say the word as written. `missing-data`: the language has no data
+   * for the word notes (no ambiguous list, and no dictionary to miss), so `word` is the
+   * language and `reading` names what is missing (#1462). */
+  kind: UnclearKind | "provider" | "missing-data";
+  /** The reading now: words for an ambiguous word, phonemes for an unknown word, the provider
+   * with no reading (`aula` or `phonon`) for a `provider` note, and the missing data for a
+   * `missing-data` note. */
   reading: string;
-  /** The number of times that the narration has the word. */
+  /** The number of times that the narration has the word: for a `missing-data` note, the
+   * number of cues of the narration in the scope. */
   uses: number;
   /** Where the first use is: the heading or the paragraph (`file:line`), or null for the title. */
   place: string | null | undefined;
@@ -46,11 +51,13 @@ export function scriptUnclear(
  * key of the video lexicon matches the two. The script has what the narrator speaks, so the
  * notes are the same in each place that reads the project. Pass `unclear` from `scriptUnclear`
  * (or from the clock) when the caller already has those lists, so this does not call
- * `unclearWords` again. */
+ * `unclearWords` again. `language` is the narration language: a language with no ambiguous
+ * list and no dictionary to miss gets one `missing-data` note naming that (#1462). */
 export function wordNotes(
   script: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
   unclear: ScriptUnclear | null | undefined = null,
+  language: NarrationLanguage = "en",
 ): WordNote[] {
   const lists = unclear ?? scriptUnclear(script, only);
   const notes = new Map<string, WordNote>();
@@ -69,7 +76,39 @@ export function wordNotes(
       }
     });
   });
-  return [...notes.values()];
+  return [...missingDataNote(script, only, language), ...notes.values()];
+}
+
+/** The one missing-data note of a language with no data for the word notes (#1462): no
+ * ambiguous list, and no dictionary in its pipe for a word to miss (eSpeak NG reads each word
+ * by its rules). One note for the narration in the scope — its `uses` is its cues, its `place`
+ * its first cue — naming what is missing, instead of a silent empty list. English has the
+ * data, so it has no such note. */
+function missingDataNote(
+  script: readonly ScriptCue[][],
+  only: readonly number[] | null | undefined,
+  language: NarrationLanguage,
+): WordNote[] {
+  if (language === "en") return [];
+  let uses = 0;
+  let place: string | null | undefined;
+  for (const [index, cues] of script.entries()) {
+    if (only != null && !only.includes(index)) continue;
+    for (const cue of cues) {
+      if (uses === 0) place = cue.place == null ? null : cue.place;
+      uses += 1;
+    }
+  }
+  if (uses === 0) return [];
+  return [
+    {
+      word: language,
+      kind: "missing-data",
+      reading: "no ambiguous list and no dictionary to miss",
+      uses,
+      place,
+    },
+  ];
 }
 
 /** misaki's inline form of a word (`[word](/phonemes/)`): its written word. */
@@ -119,7 +158,9 @@ export function noteLine(note: WordNote): string {
       ? `the context decides its reading, and the lexicon says "${note.reading}"`
       : note.kind === "provider"
         ? `it has no reading for ${note.reading}, so the voices of ${note.reading} say it as written. Give its reading a say: { say: "…", phonemes: … }`
-        : `no dictionary has it, and eSpeak NG says /${note.reading}/`;
+        : note.kind === "missing-data"
+          ? `aula has ${note.reading} for ${note.word}, so a word whose reading the context decides gets no note here`
+          : `no dictionary has it, and eSpeak NG says /${note.reading}/`;
   const place = note.place ?? "the title";
   const uses = note.uses === 1 ? `1 use, at ${place}` : `${String(note.uses)} uses, the first at ${place}`;
   return `note: ${JSON.stringify(note.word)}: ${why} (${uses})`;
