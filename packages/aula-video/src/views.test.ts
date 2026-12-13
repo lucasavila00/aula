@@ -14,7 +14,6 @@ import {
   VIEWS,
 } from "./views.ts";
 
-
 const ENGLISH = uiStrings("en");
 const enPlace = (place: string, total: string): string => fill(ENGLISH.title.place, { place, total });
 const enNext = (position: string, title: string): string => fill(ENGLISH.next.label, { position, title });

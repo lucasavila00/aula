@@ -1072,7 +1072,12 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
-  const main = after(start("en"), kept(VIDEO, VIDEO), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
+  const main = after(
+    start("en"),
+    kept(VIDEO, VIDEO),
+    { type: "video", name: "slow", theme },
+    { type: "settings click" },
+  ).state;
   // The video's pauses go to the build as null: the build uses the pauses of each video's theme.
   expect(tuning(main)).toEqual({ pauses: null, mix: MUSIC_MIX });
   expect(reduce(main, key("ArrowRight", "pauses")).effects).toEqual(focus("pause:paragraph"));

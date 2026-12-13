@@ -116,11 +116,15 @@ const measure = (t: Mobject): Measured => ({ width: t.width, glyphs: t.submobjec
 function made(make: () => Mobject, fonts: readonly FontFile[]): Measured {
   let measured: Measured | undefined | null;
   const found = check(
-    project(() => {
-      const text = make();
-      measured = measure(text);
-      return text;
-    }, fonts, theme),
+    project(
+      () => {
+        const text = make();
+        measured = measure(text);
+        return text;
+      },
+      fonts,
+      theme,
+    ),
   );
   expect(found.filter((d) => d.startsWith("error"))).toEqual([]);
   if (measured == null) throw new Error("the timeline did not run");

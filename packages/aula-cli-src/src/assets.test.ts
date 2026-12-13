@@ -195,7 +195,11 @@ const pictureAsClip = (): TimelineItem[] => [paragraph({}, {}), say`A clip plays
 
 /** Timeline items with an embed of a string, at line `STRING_LINE`. */
 const STRING_LINE = here() + 1;
-const stringAsClip = (): TimelineItem[] => [paragraph({}, {}), say`A clip plays.`, embed`a clip`(notAFile("clips/demo.mp4"))];
+const stringAsClip = (): TimelineItem[] => [
+  paragraph({}, {}),
+  say`A clip plays.`,
+  embed`a clip`(notAFile("clips/demo.mp4")),
+];
 
 describe("the errors of a file have the place of the line that uses it", () => {
   const cases: { code: string; line: number; move: () => unknown; message: string }[] = [

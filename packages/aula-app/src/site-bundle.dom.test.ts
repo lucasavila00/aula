@@ -5,7 +5,6 @@ import { showStale } from "./crash.ts";
 import { siteFiles, StaleBundleError } from "./site-bundle.ts";
 import { next, start } from "./workspace.ts";
 
-
 // A stale site bundle after a deploy (#1314): a new entry script reads an old bundle from the
 // browser's cache, whose rows have no `views`. The loader rejects it as stale (never the
 // TypeError `n.views is undefined`), the workspace stops with the stale effect, and the page

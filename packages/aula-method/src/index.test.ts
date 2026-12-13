@@ -36,10 +36,7 @@ const theme: m.ThemePart = {
 /** The diagnostics of `check` on a one-chapter project: it runs its moves in order, and the
  * paragraph checks run then. Each is `<severity> line <n>: <message>`. `exists` says which paths
  * are files. */
-function diagnostics(
-  chapter: ReturnType<typeof AulaChapter>,
-  exists: (path: string) => boolean,
-): string[] {
+function diagnostics(chapter: ReturnType<typeof AulaChapter>, exists: (path: string) => boolean): string[] {
   const project = resolvedVideo(
     AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] }),
   );

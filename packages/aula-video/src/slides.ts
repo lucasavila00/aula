@@ -156,12 +156,7 @@ export function slideTextFontSize(paragraphs: readonly string[], theme: Theme): 
  * text complete; the sampler moves its centre into the band (the bottom third of the frame)
  * and scales the picture into the part above it, so the two never overlap. The size already
  * fits the band's inner box, so no slide scales its text alone. */
-export function slideTextScene(
-  text: string,
-  theme: Theme,
-  fontSize: number,
-  chars: number,
-): Uint8Array {
+export function slideTextScene(text: string, theme: Theme, fontSize: number, chars: number): Uint8Array {
   const ink = theme.picture.ink;
   const body = m.Text(wrapSlideText(text, chars), { role: "body", fontSize, color: ink });
   const run = renderScene((s) => {

@@ -181,9 +181,9 @@ test("base is no longer a field: AulaVideo and AulaSeries reject it (#1433)", ()
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], base: {} }]),
   ).toThrow("AulaVideo: a video has no field base");
-  expect(() => Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", base: {}, videos: [video("v", {})] }])).toThrow(
-    "AulaSeries: a series has no field base",
-  );
+  expect(() =>
+    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", base: {}, videos: [video("v", {})] }]),
+  ).toThrow("AulaSeries: a series has no field base");
 });
 
 test("the nearest warningsAreErrors applies: the video's, else the nearest series above it, else false (#1409)", () => {
@@ -339,9 +339,9 @@ test("two chapters or two sibling series with one id, two videos with one id in 
   expect(() => AulaSeries({ id: "s", title: "S", videos: [series("same", "One"), series("same", "Two")] })).toThrow(
     'AulaSeries: two series have the id "same": "One" and "Two"',
   );
-  expect(() => resolveVideos(AulaSeries({ id: "s", title: "S", videos: [video("same", {}), video("same", {})] }), EN)).toThrow(
-    'AulaSeries: two videos have the id "same": "Video" and "Video"',
-  );
+  expect(() =>
+    resolveVideos(AulaSeries({ id: "s", title: "S", videos: [video("same", {}), video("same", {})] }), EN),
+  ).toThrow('AulaSeries: two videos have the id "same": "Video" and "Video"');
   // A video and a series of one list can share an id: a video id is unique among the videos.
   const shared = AulaSeries({ id: "s", title: "S", videos: [video("same", {}), series("same", "Other")] });
   expect(resolveVideos(shared, EN).videos.map((each) => each.id)).toEqual(["same", "other"]);

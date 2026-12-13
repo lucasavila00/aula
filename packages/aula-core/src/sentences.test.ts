@@ -4,7 +4,17 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { checkTitle, AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, type SayTimelineItem, show } from "./index.ts";
+import {
+  checkTitle,
+  AulaChapter,
+  AulaVideo,
+  paragraph,
+  pronounce,
+  readChapter,
+  say,
+  type SayTimelineItem,
+  show,
+} from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript } from "./text.ts";
 import { resolvedVideo } from "./test-inputs.ts";

@@ -240,7 +240,11 @@ test(
     // Completion order varies with the pool, so compare the lines, not their order.
     const expected = each.toSorted().join("\n");
     for (const size of [1, 4, 1, 4]) {
-      const { ok, out } = await checkOn(testPool(size, () => undefined), SERIES, true);
+      const { ok, out } = await checkOn(
+        testPool(size, () => undefined),
+        SERIES,
+        true,
+      );
       expect(ok).toBe(true);
       expect(out.toSorted().join("\n")).toBe(expected);
     }

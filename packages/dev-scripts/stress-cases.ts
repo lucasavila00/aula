@@ -723,12 +723,7 @@ export interface Drawn {
 /** Reads and draws each chapter of `built` at length `t`, as `aula preview` does: `readChapter`,
  * then `renderChapter` on the narration. `scene` gets the scene of each chapter (the stills of
  * the bench). It stops at the first error. `now` is the clock in milliseconds. */
-export function draw(
-  built: Built,
-  t: number,
-  now: () => number,
-  scene: (bytes: Uint8Array) => void,
-): Drawn {
+export function draw(built: Built, t: number, now: () => number, scene: (bytes: Uint8Array) => void): Drawn {
   const scenes: number[] = [];
   let seconds = 0;
   for (let index = 1; index <= built.project.chapters.length; index++) {

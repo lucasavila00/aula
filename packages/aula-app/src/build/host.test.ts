@@ -136,7 +136,14 @@ describe("buildHost", () => {
       heading: say`Many`,
       metaphor: "a list",
       camera: "off",
-      timeline: () => [paragraph({}, {}), say`One goes.`, paragraph({}, {}), say`Two goes.`, paragraph({}, {}), say`Three goes.`],
+      timeline: () => [
+        paragraph({}, {}),
+        say`One goes.`,
+        paragraph({}, {}),
+        say`Two goes.`,
+        paragraph({}, {}),
+        say`Three goes.`,
+      ],
     });
     const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
     const narrator = new MessageChannel();

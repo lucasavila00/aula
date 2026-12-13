@@ -115,12 +115,14 @@ function nested(levels: number): m.Animation {
 test("animations nested 100 levels deep play, and one more level is an error at the call", () => {
   expect(firstError(() => moving((s) => s.play(nested(100))), 1)).toBeUndefined();
   let line = 0;
-  const found = firstError(() =>
-    moving((s) => {
-      const deep = nested(100);
-      line = here() + 1;
-      s.play(m.Succession(deep, m.FadeIn(m.Dot())));
-    }), 1,
+  const found = firstError(
+    () =>
+      moving((s) => {
+        const deep = nested(100);
+        line = here() + 1;
+        s.play(m.Succession(deep, m.FadeIn(m.Dot())));
+      }),
+    1,
   );
   expect(found).toEqual({
     message: "these animations are nested 101 levels deep; the limit is 100",
@@ -156,12 +158,14 @@ const grid = (count: number): m.Mobject[] =>
 test("a move that shows 20 000 shapes draws, and one more shape is an error at the play", { timeout: 120_000 }, () => {
   expect(firstError(() => moving((s) => s.play(m.FadeIn(m.VGroup(...grid(20_000))))), 1)).toBeUndefined();
   let line = 0;
-  const found = firstError(() =>
-    moving((s) => {
-      const dots = m.VGroup(...grid(20_001));
-      line = here() + 1;
-      s.play(m.FadeIn(dots));
-    }), 1,
+  const found = firstError(
+    () =>
+      moving((s) => {
+        const dots = m.VGroup(...grid(20_001));
+        line = here() + 1;
+        s.play(m.FadeIn(dots));
+      }),
+    1,
   );
   expect(found).toEqual({
     message: "this move shows 20 001 shapes at one time; the limit is 20 000",

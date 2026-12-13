@@ -114,9 +114,9 @@ test("reading the text runs no move, and each item has the line of its call", ()
 });
 
 test("a say has one move at most", () => {
-  expect(failure(() => [paragraph({}, {}), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`])).toContain(
-    "show: the say above already has a move",
-  );
+  expect(
+    failure(() => [paragraph({}, {}), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`]),
+  ).toContain("show: the say above already has a move");
 });
 
 test("timeline gives each item with its line, its second and the notes of each paragraph", () => {
@@ -134,7 +134,8 @@ test("timeline gives each item with its line, its second and the notes of each p
       narrationScript({ titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" }, [text])[1] ?? [],
       "en",
     ),
-    text, [],
+    text,
+    [],
   );
   expect(
     items.map((r) =>
@@ -249,9 +250,9 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
   expect(errors(() => [paragraph({}, {}), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "GB"'],
   ]);
-  expect(errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`])).toEqual([
-    ["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`],
-  ]);
+  expect(
+    errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`]),
+  ).toEqual([["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`]]);
 });
 
 test("a lead below 0 or not a number is an error at its paragraph", () => {

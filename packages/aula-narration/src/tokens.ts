@@ -182,7 +182,10 @@ export async function tokenBatches(
   phonemize: Phonemize,
   text: string,
 ): Promise<TokenBatch[]> {
-  return (await batchesOf(phonemize, text, MAX_PHONEME_LENGTH)).map((phonemes) => ({ phonemes, ids: tokenize(vocab, phonemes).ids }));
+  return (await batchesOf(phonemize, text, MAX_PHONEME_LENGTH)).map((phonemes) => ({
+    phonemes,
+    ids: tokenize(vocab, phonemes).ids,
+  }));
 }
 
 const STRESS = "ˈˌ";

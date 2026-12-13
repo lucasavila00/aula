@@ -37,7 +37,6 @@ import { host, loadVideo } from "../aula-video/src/node.ts";
 import { bandLevels, loudness, truePeak } from "./loudness.ts";
 import { MUSIC_MIX } from "../aula-narration/src/music.ts";
 
-
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
 

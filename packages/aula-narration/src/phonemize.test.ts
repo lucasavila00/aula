@@ -40,7 +40,8 @@ test("a number is read whole, with its currency after it", async () => {
 test("long text splits into balanced batches at sentences", async () => {
   const sentence = "The bank keeps a small part of its deposits as reserves, and it lends the rest.";
   const phonemes = await phonemize(Array.from({ length: 8 }, () => sentence).join(" "));
-  expect(splitPhonemes(phonemes, MAX_PHONEME_LENGTH).map((batch) => [batch.length, batch.slice(-3)])).toMatchInlineSnapshot(`
+  expect(splitPhonemes(phonemes, MAX_PHONEME_LENGTH).map((batch) => [batch.length, batch.slice(-3)]))
+    .toMatchInlineSnapshot(`
     [
       [
         339,

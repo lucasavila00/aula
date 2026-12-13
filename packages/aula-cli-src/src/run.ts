@@ -144,10 +144,7 @@ export function fileArgument(cwd: string, value: string, options: FileArgumentOp
 export function exportFormat(values: ReadonlyMap<string, number | string>): VideoFormat {
   const resolution = values.get("--resolution");
   const fps = values.get("--fps");
-  return videoFormat(
-    typeof resolution === "number" ? resolution : 720,
-    typeof fps === "number" ? fps : 60,
-  );
+  return videoFormat(typeof resolution === "number" ? resolution : 720, typeof fps === "number" ? fps : 60);
 }
 
 /** The text of `--notice`, or undefined without it: one line that is not empty. */

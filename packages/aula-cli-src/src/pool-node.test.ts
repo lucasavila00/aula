@@ -100,7 +100,11 @@ describe("tasks on worker processes", () => {
   });
 
   test("after close, no worker thread is alive", { timeout: 60_000 }, async () => {
-    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options), Number.POSITIVE_INFINITY, () => ({ [Symbol.dispose]: () => undefined }));
+    const { capabilities, ended } = threadsOf(
+      (entry, options) => new Worker(entry, options),
+      Number.POSITIVE_INFINITY,
+      () => ({ [Symbol.dispose]: () => undefined }),
+    );
     const pool = nodePool(capabilities, 3, POOL_WORKER, undefined);
     pool.warm(3);
     await Promise.all([1, 2, 3].map((n) => pool.run(SIGNAL, n)));
@@ -186,16 +190,24 @@ function threadsOf(
 /** Fake worker threads that run `scripts` in order (the last one again). */
 function fakeWorkers(scripts: readonly string[]): ReturnType<typeof threadsOf> {
   let started = 0;
-  return threadsOf((_entry, options) => {
-    const script = scripts[Math.min(started, scripts.length - 1)] ?? "";
-    started += 1;
-    return new Worker(script, { ...options, eval: true });
-  }, Number.POSITIVE_INFINITY, () => ({ [Symbol.dispose]: () => undefined }));
+  return threadsOf(
+    (_entry, options) => {
+      const script = scripts[Math.min(started, scripts.length - 1)] ?? "";
+      started += 1;
+      return new Worker(script, { ...options, eval: true });
+    },
+    Number.POSITIVE_INFINITY,
+    () => ({ [Symbol.dispose]: () => undefined }),
+  );
 }
 
 describe("the pool with fake worker threads", () => {
   test("a worker whose module is not there: the task fails fast", { timeout: 5_000 }, async () => {
-    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options), Number.POSITIVE_INFINITY, () => ({ [Symbol.dispose]: () => undefined }));
+    const { capabilities, ended } = threadsOf(
+      (entry, options) => new Worker(entry, options),
+      Number.POSITIVE_INFINITY,
+      () => ({ [Symbol.dispose]: () => undefined }),
+    );
     const pool = nodePool(capabilities, 2, new URL("no-such-worker.ts", import.meta.url));
     await expect(pool.run(ANY, 1)).rejects.toThrow("the worker did not start (exit 1)");
     await expect(pool.run(ANY, 1)).rejects.toThrow(PoolFailure);
@@ -280,7 +292,8 @@ describe("the pool with fake worker threads", () => {
   test("the first worker writes one line to err: the size for the cores given (#1366)", async () => {
     const { capabilities, lines } = threadsOf(
       (_entry, options) => new Worker(BIG, { ...options, eval: true }),
-      2 * 1024 ** 3, () => ({ [Symbol.dispose]: () => undefined }),
+      2 * 1024 ** 3,
+      () => ({ [Symbol.dispose]: () => undefined }),
     );
     const cores = 8;
     const size = poolSize(cores, 2 * 1024 ** 3, WORKER_MEMORY);

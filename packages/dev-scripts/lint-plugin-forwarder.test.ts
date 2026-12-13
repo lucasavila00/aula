@@ -122,7 +122,9 @@ test("a returned await of a forwarding call is reported", () => {
 });
 
 test("a forwarder to a member chain whose root is no parameter is reported", () => {
-  expect(functionMessages(arrow([ident("a")], call(member(ident("ctx"), "run", false), ident("a")), "f"))).toEqual([MESSAGE]);
+  expect(functionMessages(arrow([ident("a")], call(member(ident("ctx"), "run", false), ident("a")), "f"))).toEqual([
+    MESSAGE,
+  ]);
 });
 
 test("a single-props JSX spread forwarder is reported", () => {

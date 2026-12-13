@@ -185,7 +185,8 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
           chapters: [],
           theme: { narration: { lexicon: LEXICON } },
         }),
-      ), {},
+      ),
+      {},
     ),
   ).toEqual([]);
 });

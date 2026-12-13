@@ -41,13 +41,7 @@ const fetchFailed = (code: string): TypeError =>
 
 /** The options of a stem download from the fake `fetch`, recording each wait in `waits`, each
  * reported try in `tried` and each start in `starts`. */
-const optionsFor = (
-  cache: string,
-  fetch: Fetch,
-  waits: number[],
-  tried: DownloadTried[],
-  starts: string[],
-) => ({
+const optionsFor = (cache: string, fetch: Fetch, waits: number[], tried: DownloadTried[], starts: string[]) => ({
   fetch,
   sleep: (ms: number) => {
     waits.push(ms);
@@ -93,9 +87,9 @@ test("a fetch that always rejects fails with the URL and the cause code, after e
     calls++;
     return Promise.reject(fetchFailed("UND_ERR_SOCKET"));
   };
-  await expect(musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, tried, []), [FILE])).rejects.toThrow(
-    `cannot download ${URL_OF_FILE}: UND_ERR_SOCKET`,
-  );
+  await expect(
+    musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, tried, []), [FILE]),
+  ).rejects.toThrow(`cannot download ${URL_OF_FILE}: UND_ERR_SOCKET`);
   expect(calls).toBe(DOWNLOAD_TRIES);
   expect(waits).toEqual([DOWNLOAD_FIRST_WAIT, 2 * DOWNLOAD_FIRST_WAIT, 4 * DOWNLOAD_FIRST_WAIT]);
   expect(tried).toEqual([
@@ -143,7 +137,9 @@ test("an HTTP 500 is tried again, then succeeds", async () => {
     calls++;
     return Promise.resolve(calls === 1 ? new Response("not here", { status: 500 }) : new Response(BYTES));
   };
-  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE])).toEqual([BYTES]);
+  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE])).toEqual([
+    BYTES,
+  ]);
   expect(calls).toBe(2);
   expect(waits).toEqual([DOWNLOAD_FIRST_WAIT]);
 });
@@ -157,9 +153,9 @@ test("an HTTP 404 fails at once, with the HTTP reason and no wait", async () => 
     calls++;
     return Promise.resolve(new Response("not here", { status: 404 }));
   };
-  await expect(musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, tried, []), [FILE])).rejects.toThrow(
-    `cannot download ${URL_OF_FILE}: HTTP 404`,
-  );
+  await expect(
+    musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, tried, []), [FILE]),
+  ).rejects.toThrow(`cannot download ${URL_OF_FILE}: HTTP 404`);
   expect(calls).toBe(1);
   expect(waits).toEqual([]);
   expect(tried).toEqual([
@@ -177,9 +173,9 @@ test("a body that fails to arrive is tried again, and fails with the URL and the
     Object.defineProperty(response, "arrayBuffer", { value: () => Promise.reject(fetchFailed("ECONNRESET")) });
     return Promise.resolve(response);
   };
-  await expect(musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE])).rejects.toThrow(
-    `cannot download ${URL_OF_FILE}: ECONNRESET`,
-  );
+  await expect(
+    musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE]),
+  ).rejects.toThrow(`cannot download ${URL_OF_FILE}: ECONNRESET`);
   expect(calls).toBe(DOWNLOAD_TRIES);
   expect(existsSync(cachedAsset(cacheFolder.path, FILE))).toBe(false);
 });
@@ -192,9 +188,9 @@ test("a short plain body is tried again, and fails with the incomplete reason", 
     calls++;
     return Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "7" } }));
   };
-  await expect(musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE])).rejects.toThrow(
-    `cannot download ${URL_OF_FILE}: the download is not complete; run again to retry`,
-  );
+  await expect(
+    musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE]),
+  ).rejects.toThrow(`cannot download ${URL_OF_FILE}: the download is not complete; run again to retry`);
   expect(calls).toBe(DOWNLOAD_TRIES);
   expect(existsSync(cachedAsset(cacheFolder.path, FILE))).toBe(false);
 });
@@ -203,7 +199,9 @@ test("a body with an invalid Content-Length is accepted by its SHA-256 (the leng
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const waits: number[] = [];
   const fetch: Fetch = () => Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "not a number" } }));
-  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE])).toEqual([BYTES]);
+  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE])).toEqual([
+    BYTES,
+  ]);
   expect(waits).toEqual([]);
 });
 
@@ -216,7 +214,9 @@ test("a body with another SHA-256 is tried again, then succeeds", async () => {
     calls++;
     return Promise.resolve(new Response(calls === 1 ? wrong : BYTES));
   };
-  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE])).toEqual([BYTES]);
+  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, waits, [], []), [FILE])).toEqual([
+    BYTES,
+  ]);
   expect(calls).toBe(2);
   expect(waits).toEqual([DOWNLOAD_FIRST_WAIT]);
 });

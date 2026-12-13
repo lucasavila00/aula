@@ -101,7 +101,8 @@ test("the still of a move is the frame before the next move starts in the drawin
   });
   const { value: text } = readChapter(
     resolvedVideo(AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] })),
-    1, {},
+    1,
+    {},
   );
   if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {

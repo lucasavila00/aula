@@ -1132,7 +1132,10 @@ describe("the player with cues", () => {
               { at: 1.5, length: 2.5, spoken: false, sentences: 3 },
             ],
           },
-        ], true, null, 1,
+        ],
+        true,
+        null,
+        1,
       ),
     );
     expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speech", done: 2, total: 5 } });
@@ -1280,7 +1283,10 @@ describe("the player with cues", () => {
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
     player.expect("phonon/hugh");
-    publish({ ...timeline(lengths, [stale(done(3, 0)), stale(done(84, 0)), null], true, null, 1), voice: "phonon/hugh" });
+    publish({
+      ...timeline(lengths, [stale(done(3, 0)), stale(done(84, 0)), null], true, null, 1),
+      voice: "phonon/hugh",
+    });
     // The new voice made chapter 1: about 60 s are ready after the position, so the build stops
     // and does not make chapter 2 yet.
     publish({ ...timeline(lengths, [stale(done(3, 0)), done(84, 1), null], false, null, 1), voice: "phonon/hugh" });
@@ -1356,7 +1362,13 @@ describe("the player with cues", () => {
     // silence of the title card is ready, but the speech after it is not.
     publish({ ...timeline([2, 4], [stale(title), stale(done(4, 0))], true, null, 1), voice: "phonon/hugh" });
     publish({
-      ...timeline([2, 4], [title, { length: 4, cues: [{ at: 0, length: 4, spoken: false, sentences: 2 }] }], true, null, 1),
+      ...timeline(
+        [2, 4],
+        [title, { length: 4, cues: [{ at: 0, length: 4, spoken: false, sentences: 2 }] }],
+        true,
+        null,
+        1,
+      ),
       voice: "phonon/hugh",
     });
     audio.advance(0.5);
@@ -1449,7 +1461,10 @@ describe("the player with cues", () => {
               { at: 6, length: 4, spoken: false },
             ],
           },
-        ], true, null, 1,
+        ],
+        true,
+        null,
+        1,
       ),
     );
     player.seek(2);
@@ -1650,7 +1665,15 @@ describe("the player with cues", () => {
     player.choose("a", true);
     publish(timeline([4], [done(4, 0)], true, null, 1));
     audio.advance(1);
-    publish(timeline([4], [{ length: 4, cues: [{ at: 0, length: 4, spoken: false, version: 1 }], picture: 1 }], true, null, 1));
+    publish(
+      timeline(
+        [4],
+        [{ length: 4, cues: [{ at: 0, length: 4, spoken: false, version: 1 }], picture: 1 }],
+        true,
+        null,
+        1,
+      ),
+    );
     audio.advance(1);
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: true });
     expect(player.tick()?.now).toBeCloseTo(1, 1);

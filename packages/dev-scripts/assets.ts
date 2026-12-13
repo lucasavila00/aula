@@ -40,7 +40,6 @@ import {
 import { assetCache, cachedAsset } from "../aula-narration/src/node.ts";
 import { AULA_VOICE_RELEASE } from "../aula-narration/src/aula-voice.ts";
 
-
 /** aula's asset cache: the CLI and the tests keep the pinned files here. */
 export const ASSETS = assetCache(process.env, os.homedir());
 

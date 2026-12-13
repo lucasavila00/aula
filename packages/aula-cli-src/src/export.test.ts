@@ -158,15 +158,12 @@ function cues(srt: string): { start: number; end: number; text: string }[] {
 /** The streams of `file`, as ffprobe reports them. */
 async function streams(capabilities: Capabilities<SpawnCapability>, file: string): Promise<unknown> {
   const entries = "stream=codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels";
-  const probe = await run(capabilities, "ffprobe", [
-    "-v",
-    "error",
-    "-of",
-    "json",
-    "-show_entries",
-    `${entries}:stream_tags=language:stream_disposition=default`,
-    file,
-  ], {});
+  const probe = await run(
+    capabilities,
+    "ffprobe",
+    ["-v", "error", "-of", "json", "-show_entries", `${entries}:stream_tags=language:stream_disposition=default`, file],
+    {},
+  );
   return JSON.parse(probe.stdout);
 }
 
@@ -657,15 +654,12 @@ test.skipIf(!media && process.env["CI"] == null)(
     const example = resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
     const file = path.join(temp, "notice.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
-    const probe = await run(capabilities, "ffprobe", [
-      "-v",
-      "error",
-      "-of",
-      "json",
-      "-show_entries",
-      "format_tags=comment,copyright",
-      file,
-    ], {});
+    const probe = await run(
+      capabilities,
+      "ffprobe",
+      ["-v", "error", "-of", "json", "-show_entries", "format_tags=comment,copyright", file],
+      {},
+    );
     expect(JSON.parse(probe.stdout)).toMatchObject({ format: { tags: { comment: notice, copyright: notice } } });
     // The pictures of the clips show, as with no notice, but not in the band: the bottom 36 rows
     // of the 720 (0.4 of the 8 units of the frame) stay the picture of the chapter.
@@ -749,7 +743,9 @@ test("export stops at check on an open move", async () => {
     capabilities,
     ROOT,
     resolvedVideo(AulaVideo({ id: "open", music: false, title: say`Open`, theme, chapters: [open] })),
-    "x.mp4", undefined, VIDEO,
+    "x.mp4",
+    undefined,
+    VIDEO,
   );
   expect(ok).toBe(false);
   expect(out.join("\n")).toContain('show: the move "a move to come" has no animation yet');
@@ -801,7 +797,9 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
         chapters: [glyph],
       }),
     ),
-    "x.mp4", undefined, VIDEO,
+    "x.mp4",
+    undefined,
+    VIDEO,
   );
   expect(ok).toBe(false);
   expect(out.join("\n")).toContain("error[test-missing-glyph]: no glyph for 日本: ok 日本");

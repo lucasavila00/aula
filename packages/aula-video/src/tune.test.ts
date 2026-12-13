@@ -36,7 +36,15 @@ const stems = MUSIC_LIBRARY.instruments.map((_, i) => new Int16Array(RATE).fill(
 
 /** The build of examples/two-columns with music, and each cue that the narrator was asked for. */
 async function build() {
-  const loaded = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples/two-columns"), [], [], undefined);
+  const loaded = await loadVideo(
+    capabilities,
+    (url) => import(url),
+    ROOT,
+    path.join(ROOT, "examples/two-columns"),
+    [],
+    [],
+    undefined,
+  );
   const local = localProject({ ...loaded, music: { seed: "tune" } }, host(capabilities, ROOT, []));
   /** The pause between the sentences of each cue that the narrator was asked for. */
   const asked: { sentencePause: number }[] = [];

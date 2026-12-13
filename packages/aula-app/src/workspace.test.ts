@@ -48,7 +48,13 @@ const chosenB = (): Open => open(run(start(null, "video"), listed(TWO, SITE), { 
 /** One state of each kind of list and choice, and the crashed state. */
 const states = (): Workspace[] => {
   const opening = start(null, "video");
-  return [opening, start("b", "video"), chosenB(), { ...opening, list: { kind: "failed", errors: BROKE } }, { kind: "crashed" }];
+  return [
+    opening,
+    start("b", "video"),
+    chosenB(),
+    { ...opening, list: { kind: "failed", errors: BROKE } },
+    { kind: "crashed" },
+  ];
 };
 
 /** The open states of `states`. */
@@ -215,7 +221,11 @@ describe("the URL and the title", () => {
 
   test("a URL of the chosen video keeps it: the player does not start it again", () => {
     // At the list, the first video is chosen: its own URL keeps it.
-    const step = next(run(start(null, "video"), listed(TWO, SITE)), { type: "url changed", name: "a", view: "video" }, EN_LABELS);
+    const step = next(
+      run(start(null, "video"), listed(TWO, SITE)),
+      { type: "url changed", name: "a", view: "video" },
+      EN_LABELS,
+    );
     expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false }, url: "a" });
     expect(step.effects).toEqual([{ kind: "title", text: "The a" }]);
   });
@@ -277,7 +287,11 @@ describe("the views of a video (#1281)", () => {
   });
 
   test("the article of another video chooses that video, paused; a click on a video opens its player", () => {
-    const article = run(run(start("b", "video"), listed(TWO, SITE)), { type: "url changed", name: "a", view: "article" });
+    const article = run(run(start("b", "video"), listed(TWO, SITE)), {
+      type: "url changed",
+      name: "a",
+      view: "article",
+    });
     expect(article).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false }, view: "article" });
     expect(effects(article, { type: "chose", name: "a" })).toEqual([
       { kind: "push", name: "a" },

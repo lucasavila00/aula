@@ -121,9 +121,9 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
   expectPredictorOnly(timed);
 
   const previewed = counting();
-  expect(await preview(capabilities(previewed, [], work.path), ROOT, phonon, path.join(work.path, "out"), [], false)).toBe(
-    true,
-  );
+  expect(
+    await preview(capabilities(previewed, [], work.path), ROOT, phonon, path.join(work.path, "out"), [], false),
+  ).toBe(true);
   expectPredictorOnly(previewed);
 });
 

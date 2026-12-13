@@ -100,7 +100,6 @@ import { tempFolder } from "./temp.ts";
 import { host, loadIndex } from "./video.ts";
 import { MUSIC_MIX } from "../../aula-narration/src/music.ts";
 
-
 /** The capabilities of the commands that draw frames. */
 type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
 

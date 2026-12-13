@@ -78,9 +78,13 @@ test("a config of another format or with no student_config is an error, from the
 });
 
 test("a missing tensor, an unknown tensor or a cut file is an error", () => {
-  expect(() => studentWeightFile(SMALL, config(SETTINGS, "aula-voice-raw"))).toThrow('no tensor "encoder.blocks.0.norm1.weight"');
+  expect(() => studentWeightFile(SMALL, config(SETTINGS, "aula-voice-raw"))).toThrow(
+    'no tensor "encoder.blocks.0.norm1.weight"',
+  );
   const extra = safetensors({ "tokens.weight": [2, 192], "voices.weight": [1, 192], "critic.weight": [1] }, {});
-  expect(() => studentWeightFile(extra, config({ ...SETTINGS, head_blocks: 0 }, "aula-voice-raw"))).toThrow("critic.weight");
+  expect(() => studentWeightFile(extra, config({ ...SETTINGS, head_blocks: 0 }, "aula-voice-raw"))).toThrow(
+    "critic.weight",
+  );
   expect(() => studentWeightFile(SMALL.subarray(0, 100), config(SETTINGS, "aula-voice-raw"))).toThrow("truncated");
 });
 
@@ -89,7 +93,9 @@ test("a tensor that is not F32 is an error", () => {
     { "tokens.weight": [2, 192], "voices.weight": [1, 192], "head.blocks.0.gamma": [256] },
     { "head.blocks.0.gamma": "F16" },
   );
-  expect(() => studentWeightFile(mixed, config(SETTINGS, "aula-voice-raw"))).toThrow('the tensor "head.blocks.0.gamma" is not F32');
+  expect(() => studentWeightFile(mixed, config(SETTINGS, "aula-voice-raw"))).toThrow(
+    'the tensor "head.blocks.0.gamma" is not F32',
+  );
 });
 
 /** A safetensors file with the raw header `header` (JSON) and `data` after it. */
@@ -103,20 +109,32 @@ function rawSafetensors(header: unknown, dataLength: number): Uint8Array {
 
 test("a malformed tensor entry is an error from the parser, naming the tensor and the path", () => {
   const entry = { dtype: "F32", shape: [1], data_offsets: [0, 4] };
-  expect(() => studentWeightFile(rawSafetensors({ "tokens.weight": { ...entry, shape: [-1] } }, 8), config(SETTINGS, "aula-voice-raw"))).toThrow(
-    'the tensor "tokens.weight" is not valid: shape[0]: expected number with format "count"',
-  );
   expect(() =>
-    studentWeightFile(rawSafetensors({ "tokens.weight": { ...entry, data_offsets: [0] } }, 8), config(SETTINGS, "aula-voice-raw")),
+    studentWeightFile(
+      rawSafetensors({ "tokens.weight": { ...entry, shape: [-1] } }, 8),
+      config(SETTINGS, "aula-voice-raw"),
+    ),
+  ).toThrow('the tensor "tokens.weight" is not valid: shape[0]: expected number with format "count"');
+  expect(() =>
+    studentWeightFile(
+      rawSafetensors({ "tokens.weight": { ...entry, data_offsets: [0] } }, 8),
+      config(SETTINGS, "aula-voice-raw"),
+    ),
   ).toThrow('the tensor "tokens.weight" is not valid: data_offsets[1]');
   expect(() =>
-    studentWeightFile(rawSafetensors({ "tokens.weight": { shape: [1], data_offsets: [0, 4] } }, 8), config(SETTINGS, "aula-voice-raw")),
+    studentWeightFile(
+      rawSafetensors({ "tokens.weight": { shape: [1], data_offsets: [0, 4] } }, 8),
+      config(SETTINGS, "aula-voice-raw"),
+    ),
   ).toThrow('the tensor "tokens.weight" is not valid: dtype: expected string');
   expect(() => studentWeightFile(rawSafetensors([1, 2], 8), config(SETTINGS, "aula-voice-raw"))).toThrow(
     "the header of model.safetensors is not an object: expected object",
   );
   // Valid entry, but its offsets do not fit its shape: the conversion's own check.
-  expect(() => studentWeightFile(rawSafetensors({ "tokens.weight": { ...entry, shape: [2] } }, 8), config(SETTINGS, "aula-voice-raw"))).toThrow(
-    'the data offsets of "tokens.weight" do not fit its shape or the file',
-  );
+  expect(() =>
+    studentWeightFile(
+      rawSafetensors({ "tokens.weight": { ...entry, shape: [2] } }, 8),
+      config(SETTINGS, "aula-voice-raw"),
+    ),
+  ).toThrow('the data offsets of "tokens.weight" do not fit its shape or the file');
 });

@@ -86,13 +86,16 @@ interface Node {
   argument?: Node | null | undefined;
   body?: Node | readonly Node[] | null | undefined;
   arguments?: readonly Node[] | null | undefined;
-  callee?: {
-    type: string;
-    name?: string | null | undefined;
-    computed?: boolean | null | undefined;
-    object?: Node | null | undefined;
-    property?: Node | null | undefined;
-  } | null | undefined;
+  callee?:
+    | {
+        type: string;
+        name?: string | null | undefined;
+        computed?: boolean | null | undefined;
+        object?: Node | null | undefined;
+        property?: Node | null | undefined;
+      }
+    | null
+    | undefined;
   params?: readonly Node[] | null | undefined;
   computed?: boolean | null | undefined;
   object?: Node | null | undefined;
@@ -242,8 +245,7 @@ function hasType(types: readonly Node[], kind: string): boolean {
   return types.some((member) => typeNodeOf(member)?.type === kind);
 }
 
-const NO_DEFAULT_PARAMETER =
-  "Avoid default parameters. Make callers pass the argument explicitly instead.";
+const NO_DEFAULT_PARAMETER = "Avoid default parameters. Make callers pass the argument explicitly instead.";
 const NO_REACT_PROP_DEFAULT =
   "Avoid default values in React component props. Make callers pass the prop explicitly instead.";
 
@@ -286,7 +288,13 @@ function exportTargets(text: string): readonly ExportTarget[] {
   match = typed.exec(text);
   while (match != null) {
     const { names, typeNames } = listNames(match[1] ?? "");
-    targets.push({ source: match[2] ?? "", star: false, names: [], typeNames: [...names, ...typeNames], typeOnly: true });
+    targets.push({
+      source: match[2] ?? "",
+      star: false,
+      names: [],
+      typeNames: [...names, ...typeNames],
+      typeOnly: true,
+    });
     match = typed.exec(text);
   }
   const star = /export\s*\*\s*from\s*["']([^"']+)["']/g;
@@ -814,8 +822,10 @@ const plugin = {
         const bindingInSurface = (name: string | null | undefined): boolean => {
           if (name == null) return inSurface(null);
           if (exported.has(name) && inSurface(name)) return true;
+          // An alias in the map is a name this file exports the binding under, so its being
+          // in the surface is enough (the local name, not the alias, is in `exported`).
           for (const alias of aliases.get(name) ?? []) {
-            if (exported.has(alias) && inSurface(alias)) return true;
+            if (inSurface(alias)) return true;
           }
           return false;
         };

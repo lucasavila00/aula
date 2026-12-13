@@ -102,7 +102,8 @@ test("a file that is missing, or that is not a clip, is an error at the embed li
 });
 
 test("an embed with no say before it, or a second embed after one say, is an error", () => {
-  expect(diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`])).toMatchInlineSnapshot(`
+  expect(diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
+    .toMatchInlineSnapshot(`
     [
       "error 105: embed: called before the first say of its paragraph",
     ]

@@ -303,8 +303,10 @@ test("check options: required folder, chapters, --video, --json, --include-draft
 });
 
 test("--video <id> <chapter> on a series checks only that video and chapter, with the theme of the series root (#1426, #1433)", async () => {
-  const { ok, out, err } = await withCaps((capabilities) =>
-    checkRoot(capabilities, ROOT, PLAYLIST, ["one"], false, false, "intro"), () => 0, 4,
+  const { ok, out, err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], false, false, "intro"),
+    () => 0,
+    4,
   );
   expect(ok).toBe(true);
   const text = out.join("\n");
@@ -319,12 +321,20 @@ test("--video <id> <chapter> on a series checks only that video and chapter, wit
   // One video picked: no progress lines, as a single-video run.
   expect(err).toEqual([]);
 
-  const json = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true, false, "intro"), () => 0, 4);
+  const json = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true, false, "intro"),
+    () => 0,
+    4,
+  );
   expect(jsonResults(json.out)).toEqual([expect.objectContaining({ name: "intro", errors: 0 })]);
 });
 
 test("a series with no --video still checks every video, with no chapters (#1426)", async () => {
-  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, undefined), () => 0, 4);
+  const { ok, out, err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, undefined),
+    () => 0,
+    4,
+  );
   expect(ok).toBe(true);
   expect(
     jsonResults(out)
@@ -337,7 +347,11 @@ test("a series with no --video still checks every video, with no chapters (#1426
 
 test("chapters on a series with no --video keep an error, with a hint to give --video and the ids (#1426)", async () => {
   await expect(
-    withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true, false, undefined), () => 0, 4),
+    withCaps(
+      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true, false, undefined),
+      () => 0,
+      4,
+    ),
   ).rejects.toMatchObject({
     diagnostics: [
       {
@@ -350,7 +364,11 @@ test("chapters on a series with no --video keep an error, with a hint to give --
 
 test("an unknown --video id is an error that lists the ids, on a series and on one video (#1426)", async () => {
   await expect(
-    withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope"), () => 0, 4),
+    withCaps(
+      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope"),
+      () => 0,
+      4,
+    ),
   ).rejects.toMatchObject({
     diagnostics: [
       {
@@ -362,13 +380,19 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
 
   // On a folder that gives one video, --video must name that video, as in `timeline`.
   await expect(
-    withCaps((capabilities) => checkRoot(capabilities, ROOT, INTRO, [], true, false, "outro"), () => 0, 4),
+    withCaps(
+      (capabilities) => checkRoot(capabilities, ROOT, INTRO, [], true, false, "outro"),
+      () => 0,
+      4,
+    ),
   ).rejects.toThrow(`aula check: ${path.relative(ROOT, INTRO)}/index.ts has no video outro`);
 });
 
 test("--video naming the one video of a folder works, with only its own theme (#1426, #1433)", async () => {
-  const { ok, out } = await withCaps((capabilities) =>
-    checkRoot(capabilities, ROOT, INTRO, ["one"], false, false, "intro"), () => 0, 4,
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, INTRO, ["one"], false, false, "intro"),
+    () => 0,
+    4,
   );
   expect(ok).toBe(true);
   const text = out.join("\n");
@@ -379,8 +403,10 @@ test("--video naming the one video of a folder works, with only its own theme (#
 });
 
 test("warningsAreErrors of the series applies under --video (#1426)", async () => {
-  const { ok, out } = await withCaps((capabilities) =>
-    checkRoot(capabilities, ROOT, STRICT_PLAYLIST, ["one"], false, false, "intro"), () => 0, 4,
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, STRICT_PLAYLIST, ["one"], false, false, "intro"),
+    () => 0,
+    4,
   );
   expect(ok).toBe(false);
   expect(out.join("\n")).toContain("error[paragraph-no-move]: the paragraph has no move");
@@ -389,15 +415,27 @@ test("warningsAreErrors of the series applies under --video (#1426)", async () =
 
 test("--video naming a draft needs --include-drafts, as in the commands of one video (#1426)", async () => {
   await expect(
-    withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, "wip"), () => 0, 4),
+    withCaps(
+      (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, "wip"),
+      () => 0,
+      4,
+    ),
   ).rejects.toThrow("aula check: wip is a draft");
-  const { ok, out } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, true, "wip"), () => 0, 4);
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, true, "wip"),
+    () => 0,
+    4,
+  );
   expect(ok).toBe(true);
   expect(jsonResults(out)).toEqual([expect.objectContaining({ name: "wip", errors: 0 })]);
 });
 
 test("multi list: skips drafts with the shared message and checks the rest", async () => {
-  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined), () => 0, 4);
+  const { ok, out, err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
+    () => 0,
+    4,
+  );
   expect(ok).toBe(true);
   expect(out).toContain(draftSkipMessage("wip"));
   // Results print in completion order, which for these instant narrators is not promised: both
@@ -421,14 +459,22 @@ test("multi list: skips drafts with the shared message and checks the rest", asy
 });
 
 test("singleton list: skips a draft project folder with the shared message and exits 0", async () => {
-  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, false, undefined), () => 0, 4);
+  const { ok, out, err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, false, undefined),
+    () => 0,
+    4,
+  );
   expect(ok).toBe(true);
   expect(out).toEqual([draftSkipMessage("wip")]);
   expect(err).toEqual([]);
 });
 
 test("singleton list: --include-drafts checks a draft project folder", async () => {
-  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, true), () => 0, 4);
+  const { ok, out, err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, true),
+    () => 0,
+    4,
+  );
   expect(ok).toBe(true);
   expect(out.some((line) => line.includes("skipping"))).toBe(false);
   expect(jsonResults(out)).toEqual([expect.objectContaining({ name: "wip", errors: 0 })]);
@@ -436,13 +482,21 @@ test("singleton list: --include-drafts checks a draft project folder", async () 
 });
 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
-  const { ok: resolved } = await withCaps((capabilities) => resolveRootProjects(capabilities, SERIES, true), () => 0, 4);
+  const { ok: resolved } = await withCaps(
+    (capabilities) => resolveRootProjects(capabilities, SERIES, true),
+    () => 0,
+    4,
+  );
   expect(resolved.projects.map((p) => p.id)).toEqual(["start-here", "next-steps", "wip"]);
 });
 
 test("a theme from a package specifier loads in aula check and its rules run (#1444)", async () => {
   await using temp = await kitSpecifierRoot();
-  const { ok, out } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, temp.path, [], false, false, undefined), () => 0, 4);
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, temp.path, [], false, false, undefined),
+    () => 0,
+    4,
+  );
   expect(ok).toBe(true);
   // A warning only the kit theme provides: the specifier resolved to the kit, and its rule ran.
   expect(out.join("\n")).toContain("warning[kit-only-rule]: the kit rule fired");
@@ -451,7 +505,11 @@ test("a theme from a package specifier loads in aula check and its rules run (#1
 
 test("a theme from a package specifier bundles (site/web) from the declared root and applies (#1444)", async () => {
   await using temp = await kitSpecifierRoot();
-  const { ok: resolved } = await withCaps((capabilities) => resolveRootProjects(capabilities, temp.path, false), () => 0, 4);
+  const { ok: resolved } = await withCaps(
+    (capabilities) => resolveRootProjects(capabilities, temp.path, false),
+    () => 0,
+    4,
+  );
   expect(resolved.projects.map((p) => p.id)).toEqual(["kit-video"]);
   // The kit theme is in the bundle (the synthetic entry imports the specifier from the root)
   // and laid under the video: its background is the project's.
@@ -460,7 +518,11 @@ test("a theme from a package specifier bundles (site/web) from the declared root
 });
 
 test("a series: the order of videos, not of the folder names; false when any video fails", async () => {
-  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true, false, undefined), () => 0, 4);
+  const { ok, out, err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true, false, undefined),
+    () => 0,
+    4,
+  );
   expect(ok).toBe(false);
   expect(out).toContain(draftSkipMessage("wip"));
   const results = new Map(jsonResults(out).map((r) => [r.name, r.errors]));
@@ -483,7 +545,11 @@ test("a series: the order of videos, not of the folder names; false when any vid
 });
 
 test("multi list: progress and summary stay on stderr with --json", async () => {
-  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined), () => 0, 4);
+  const { ok, out, err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
+    () => 0,
+    4,
+  );
   expect(ok).toBe(true);
   for (const line of out) {
     if (line.startsWith("{")) JSON.parse(line);
@@ -497,7 +563,8 @@ test("multi list: summary uses the clock for total time", async () => {
   let calls = 0;
   const { err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
-    () => (calls++ === 0 ? 0 : 4500), 4,
+    () => (calls++ === 0 ? 0 : 4500),
+    4,
   );
   expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 4.5 s");
 });
@@ -506,7 +573,8 @@ test("multi list: a total of 119.6 seconds is 2 min 0 s, never 60 seconds", asyn
   let calls = 0;
   const { err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
-    () => (calls++ === 0 ? 0 : 119_600), 4,
+    () => (calls++ === 0 ? 0 : 119_600),
+    4,
   );
   expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 2 min 0 s");
 });
@@ -584,17 +652,33 @@ test("a folder with no index.ts is an error that names it", async () => {
   await fs.mkdir(path.join(root, "video"));
   await fs.writeFile(path.join(root, "video", "index.ts"), "export default 1;\n");
   const message = noIndexMessage(path.relative(ROOT, root));
-  await expect(withCaps((capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined), () => 0, 4)).rejects.toThrow(message);
-  await expect(withCaps((capabilities) => resolveRootProjects(capabilities, root, false), () => 0, 4)).rejects.toThrow(
-    noIndexMessage(root),
-  );
+  await expect(
+    withCaps(
+      (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+      () => 0,
+      4,
+    ),
+  ).rejects.toThrow(message);
+  await expect(
+    withCaps(
+      (capabilities) => resolveRootProjects(capabilities, root, false),
+      () => 0,
+      4,
+    ),
+  ).rejects.toThrow(noIndexMessage(root));
 });
 
 test("an index.ts that exports something else is an error that names the file", async () => {
   await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-other-"));
   const root = rootFolder.path;
   await fs.writeFile(path.join(root, "index.ts"), "export default 1;\n");
-  await expect(withCaps((capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined), () => 0, 4)).rejects.toThrow(
+  await expect(
+    withCaps(
+      (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+      () => 0,
+      4,
+    ),
+  ).rejects.toThrow(
     `the default export of ${path.relative(ROOT, path.join(root, "index.ts"))} is not an AulaVideo or an AulaSeries`,
   );
 });

@@ -24,7 +24,6 @@ import { paintStills, type StillSurface } from "./still.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 import { slideWrapChars } from "../../../aula-video/src/slides.ts";
 
-
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {
   calls: string[] = [];
@@ -232,7 +231,9 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   const scene = await dotScene(true);
   const module = await loadSampler();
   using pic = module.load(scene);
-  using words = module.load(slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)));
+  using words = module.load(
+    slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)),
+  );
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);
@@ -289,7 +290,9 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   if (scene == null) throw new Error("chapter 1 did not draw");
   const module = await loadSampler();
   using pic = module.load(scene);
-  using words = module.load(slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)));
+  using words = module.load(
+    slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)),
+  );
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);

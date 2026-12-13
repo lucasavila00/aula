@@ -39,7 +39,6 @@ import type {
 import type { Args } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
-
 // Node's compile cache (its code cache, and the code of the TypeScript files without their
 // types), kept between runs in NODE_COMPILE_CACHE, or in node-compile-cache in the temp folder.
 // Node compiles the modules of the static imports before any line of this file runs, so the

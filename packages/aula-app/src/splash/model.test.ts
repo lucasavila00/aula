@@ -55,7 +55,10 @@ test("the videos row counts the videos", () => {
 });
 
 test("the voice row shows the download in megabytes", () => {
-  expect(rows(withVoice(started, "download", 0, null), ENGLISH)[3]).toMatchObject({ mode: "loading", detail: "Downloading…" });
+  expect(rows(withVoice(started, "download", 0, null), ENGLISH)[3]).toMatchObject({
+    mode: "loading",
+    detail: "Downloading…",
+  });
   expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), ENGLISH)[3]?.detail).toBe(
     "Downloading… 5.1 of 31.7 MB",
   );

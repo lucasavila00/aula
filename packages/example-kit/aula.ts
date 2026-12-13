@@ -26,8 +26,7 @@ export const INK = palette.INK;
 const LABEL = 22;
 
 /** A label in the house font. */
-export const label = (text: string, color: m.Color, size: number): m.Mobject =>
-  m.Text(text, { fontSize: size, color });
+export const label = (text: string, color: m.Color, size: number): m.Mobject => m.Text(text, { fontSize: size, color });
 
 /** A rounded box with a faint fill of its colour, and its name above it (none when `name` is ""). */
 export function box(

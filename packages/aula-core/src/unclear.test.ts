@@ -26,7 +26,12 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 
 /** The unclear words of each cue of a one-chapter project with these timeline: the title, the
  * heading and the first paragraph. */
-const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title: SayTimelineItem, heading: SayTimelineItem) => {
+const ofProject = (
+  timeline: () => TimelineItem[],
+  lexicon: Lexicon,
+  title: SayTimelineItem,
+  heading: SayTimelineItem,
+) => {
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
@@ -44,7 +49,8 @@ const ofProject = (timeline: () => TimelineItem[], lexicon: Lexicon, title: SayT
 };
 
 /** The unclear words of the first paragraph of a one-chapter project with these timeline. */
-const ofTimeline = (timeline: () => TimelineItem[], lexicon: Lexicon) => ofProject(timeline, lexicon, say`Words`, say`Words`)[2];
+const ofTimeline = (timeline: () => TimelineItem[], lexicon: Lexicon) =>
+  ofProject(timeline, lexicon, say`Words`, say`Words`)[2];
 
 /** Each unclear word of a text as `kind word: reading`. */
 const lines = (text: string) => unclearWords(words(text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);

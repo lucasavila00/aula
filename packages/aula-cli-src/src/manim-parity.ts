@@ -266,7 +266,8 @@ function anims(): Record<string, () => AnimFrame[]> {
     ReplacementTransform: () => playOf((s) => s.play(m.ReplacementTransform(sq(0), target()), { runTime: 1 })),
     SpinInFromNothing: () => playOf((s) => s.play(m.SpinInFromNothing(sq(0)), { runTime: 1 })),
     ClockwiseTransform: () => playOf((s) => s.play(m.ClockwiseTransform(sq(0), target()), { runTime: 1 })),
-    CounterclockwiseTransform: () => playOf((s) => s.play(m.CounterclockwiseTransform(sq(0), target()), { runTime: 1 })),
+    CounterclockwiseTransform: () =>
+      playOf((s) => s.play(m.CounterclockwiseTransform(sq(0), target()), { runTime: 1 })),
     GrowFromPoint: () => playOf((s) => s.play(m.GrowFromPoint(sq(0), [1, 0]), { runTime: 1 })),
     ApplyMatrix: () =>
       playOf((s) =>

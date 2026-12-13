@@ -224,7 +224,9 @@ describe("the processor of the player's sound", () => {
       it.run(300);
       // A cue spoken after the limit: its samples from its start, and a new limit.
       if (patch)
-        it.send(audio(1, [{ index: 0, start: 0, from: 600, samples: chapterOf(400, 0, (i) => tone(i)) }], 0.6, 0, [], 1));
+        it.send(
+          audio(1, [{ index: 0, start: 0, from: 600, samples: chapterOf(400, 0, (i) => tone(i)) }], 0.6, 0, [], 1),
+        );
       it.run(300);
       return it.out;
     };
@@ -268,7 +270,16 @@ describe("the processor of the player's sound", () => {
     // The value of each sample is its index: the output says the position.
     const { send, run, out, received } = processor(RATE);
     const total = 4000;
-    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(total, 0, (i) => i / 4096) }], total / RATE, 0, [], 1));
+    send(
+      audio(
+        1,
+        [{ index: 0, start: 0, from: 0, samples: chapterOf(total, 0, (i) => i / 4096) }],
+        total / RATE,
+        0,
+        [],
+        1,
+      ),
+    );
     send({ kind: "play", id: 1, at: 0, limit: total / RATE });
     run(500);
     send({ kind: "pause", id: 2 });

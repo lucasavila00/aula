@@ -10,7 +10,6 @@ import { Writes } from "../writes.ts";
 import { listen, render, type UiDom, uiDom } from "./render.ts";
 import { start, type UiEvent, type UiState } from "./state.ts";
 
-
 // The hand-written render of the player island (render.ts): the bar, the captions button and
 // line, the banner, the toast, the context menu and the controls. The settings menu, the dialog
 // of the voices and the Info dialog are React (src/pages/settings.tsx), and their tests are in

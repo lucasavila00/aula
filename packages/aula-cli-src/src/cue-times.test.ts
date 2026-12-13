@@ -26,7 +26,6 @@ import { timeline } from "./commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CHAPTERS = ["camera-push-in", "camera-drift", "camera-breathe", "camera-off"];
 
@@ -142,9 +141,9 @@ test("a damaged entry fails with its path", async () => {
   if (entry == null) throw new Error("no entry was kept");
   const file = path.join(folder.path, entry);
   await fs.writeFile(file, '{"_tag": "Ri');
-  await expect(narrators(folder.path, [], []).of("aula/aula", "en").tryTime(storage, words, textOf(words))).rejects.toThrow(
-    file,
-  );
+  await expect(
+    narrators(folder.path, [], []).of("aula/aula", "en").tryTime(storage, words, textOf(words)),
+  ).rejects.toThrow(file);
 });
 
 test("a cache entry of another shape fails with its path and is not timed from it", async () => {

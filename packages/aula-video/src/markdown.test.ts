@@ -44,10 +44,14 @@ test("the text of a paragraph: the written words of its say rows; the notes for 
 
 test("the Markdown: the title as #, a numbered ## per chapter, one paragraph per paragraph, in order", () => {
   expect(
-    videoMarkdown("Start Here", [
-      chapter("A dot appears", [paragraph(["A dot", "appears."], {}), paragraph(["Then it moves."], {})]),
-      chapter("Empty", []),
-    ], null),
+    videoMarkdown(
+      "Start Here",
+      [
+        chapter("A dot appears", [paragraph(["A dot", "appears."], {}), paragraph(["Then it moves."], {})]),
+        chapter("Empty", []),
+      ],
+      null,
+    ),
   ).toBe("# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n\nThen it moves.\n\n## 2. Empty\n");
 });
 

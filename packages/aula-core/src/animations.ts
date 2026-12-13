@@ -404,10 +404,7 @@ function lazy(
   target: () => Mobject,
   opts: TransformOptions,
   hooks: TransformHooks | null | undefined,
-  Cls: new (
-    mobject?: Mobject | null | undefined,
-    opts?: AnimationOptions | null | undefined,
-  ) => TransformAnimation,
+  Cls: new (mobject?: Mobject | null | undefined, opts?: AnimationOptions | null | undefined) => TransformAnimation,
 ): TransformAnimation {
   const { pathArcCenters, replaceMobjectWithTargetInScene: _replace, pathArc, pathFunc, ...rest } = opts;
   const a = new Cls(mobject, rest);
@@ -438,7 +435,8 @@ export function ApplyMethod(method: (...args: never[]) => unknown, ...args: unkn
       return target;
     },
     {},
-    { check: (m) => checkMethod("ApplyMethod", m) }, TransformAnimation,
+    { check: (m) => checkMethod("ApplyMethod", m) },
+    TransformAnimation,
   );
 }
 /** Moves every point through `function` (Manim `ApplyPointwiseFunction`; 3 seconds by default). */
@@ -455,7 +453,13 @@ export function ApplyPointwiseFunctionToCenter(
   mobject: Mobject,
   opts: TransformOptions = {},
 ): TransformAnimation {
-  return lazy(mobject, () => mobject.copy().moveTo(func(mobject.getCenter())), { runTime: 3, ...opts }, {}, TransformAnimation);
+  return lazy(
+    mobject,
+    () => mobject.copy().moveTo(func(mobject.getCenter())),
+    { runTime: 3, ...opts },
+    {},
+    TransformAnimation,
+  );
 }
 /** Changes the colour of the mobject (Manim `FadeToColor`). */
 export function FadeToColor(mobject: Mobject, color: Color, opts: TransformOptions = {}): TransformAnimation {
@@ -485,7 +489,9 @@ export function ApplyFunction(
       }
       return target;
     },
-    opts, {}, TransformAnimation,
+    opts,
+    {},
+    TransformAnimation,
   );
 }
 /** The 2x2 matrix of a 2x2 or 3x3 matrix (Manim `initialize_matrix`). */
@@ -559,7 +565,9 @@ export function CyclicReplace(...args: (Mobject | TransformOptions)[]): Transfor
       });
       return target;
     },
-    { pathArc: 90 * DEGREES, ...opts }, {}, TransformAnimation,
+    { pathArc: 90 * DEGREES, ...opts },
+    {},
+    TransformAnimation,
   );
 }
 /** Two mobjects change places (Manim `Swap`: `CyclicReplace` of two). */
@@ -751,7 +759,8 @@ export function FadeTransform(
     FadeTransformAnimation,
     engine.fadeTransform(raw(mobject), raw(targetMobject), stretch, dimToMatch),
     mobject,
-    rest, {},
+    rest,
+    {},
   );
   a.targetMobject = targetMobject;
   a.stretch = stretch;
@@ -785,7 +794,8 @@ export function FadeTransformPieces(
     FadeTransformPiecesAnimation,
     engine.fadeTransformPieces(raw(mobject), raw(targetMobject), stretch, dimToMatch),
     mobject,
-    rest, {},
+    rest,
+    {},
   );
   a.targetMobject = targetMobject;
   a.stretch = stretch;

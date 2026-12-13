@@ -58,29 +58,27 @@ const clockOf = (words: readonly string[], rate: number, clocks: Readonly<Record
  * narrator. `rendered` records each draw: the chapter and its cue count. `asked` records each
  * request to the narrator when it comes, and `spoken` each speech when it ends: the speech of a
  * held text waits until the test releases it. */
-function setup(
-  options: {
-    fail?: number | null | undefined;
-    wait?: number | null | undefined;
-    /** The seed of the music of "demo", and the stems that the music capability gives. */
-    music?:
-      | {
-          seed: string;
-          stems: Promise<Either<string, Int16Array[]>>;
-          loaded?: ((report: (done: number) => void) => void) | null | undefined;
-        }
-      | null
-      | undefined;
-    /** The rate of the narrator: 10 samples a second, or the rate of the music library. */
-    rate?: number | null | undefined;
-    /** The workers of the voice: 1 by default, so the requests come one at a time. */
-    workers?: number | null | undefined;
-    /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
-    soundRate?: number | null | undefined;
-    /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
-    video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> } | null | undefined;
-  },
-) {
+function setup(options: {
+  fail?: number | null | undefined;
+  wait?: number | null | undefined;
+  /** The seed of the music of "demo", and the stems that the music capability gives. */
+  music?:
+    | {
+        seed: string;
+        stems: Promise<Either<string, Int16Array[]>>;
+        loaded?: ((report: (done: number) => void) => void) | null | undefined;
+      }
+    | null
+    | undefined;
+  /** The rate of the narrator: 10 samples a second, or the rate of the music library. */
+  rate?: number | null | undefined;
+  /** The workers of the voice: 1 by default, so the requests come one at a time. */
+  workers?: number | null | undefined;
+  /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
+  soundRate?: number | null | undefined;
+  /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
+  video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> } | null | undefined;
+}) {
   const rendered: [number, number][] = [];
   /** The order of the reads of the files, the drawings and the requests to the narrator. */
   const events: string[] = [];

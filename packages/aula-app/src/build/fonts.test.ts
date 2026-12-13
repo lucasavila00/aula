@@ -26,7 +26,6 @@ import { buildHost } from "./host.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
 import { INDEX } from "../../../aula-bundle/src/index.ts";
 
-
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const EXAMPLE = path.join(ROOT, "examples/video-fonts");
 const NAME = "video-fonts";
@@ -185,7 +184,15 @@ test(
 
     // aula export: the same project from the disk, on the same clock of each cue.
     const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-    const project = await loadVideo(capabilities, (url) => import(/* @vite-ignore */ url), ROOT, EXAMPLE, [], [], undefined);
+    const project = await loadVideo(
+      capabilities,
+      (url) => import(/* @vite-ignore */ url),
+      ROOT,
+      EXAMPLE,
+      [],
+      [],
+      undefined,
+    );
     const disk = host(capabilities, ROOT, []);
     const script = narrationScript(project, texts(project, disk));
     expect(script.length).toBe(count);

@@ -91,7 +91,10 @@ test(
       capabilities,
       (url) => import(url),
       ROOT,
-      path.join(ROOT, "examples/language-pt-br"), [], [], undefined,
+      path.join(ROOT, "examples/language-pt-br"),
+      [],
+      [],
+      undefined,
     );
     expect(ptProject.language).toBe("pt-BR");
     const ptScript = narrationScript(ptProject, texts(ptProject, host(capabilities, ROOT, [])));

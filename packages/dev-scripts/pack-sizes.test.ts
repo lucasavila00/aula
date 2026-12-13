@@ -16,7 +16,11 @@ test("a model, voice or music file in a package breaks the rule, at any size", (
   expect(
     packProblems([
       file("package/dist/aula-voice-62dc1918e2c0.avw", 34_099_104, "package/dist/aula-voice-62dc1918e2c0.avw"),
-      file("package/dist/web/site/music/v0.1.0/pulse-0.wav", 1_720_364, "package/dist/web/site/music/v0.1.0/pulse-0.wav"),
+      file(
+        "package/dist/web/site/music/v0.1.0/pulse-0.wav",
+        1_720_364,
+        "package/dist/web/site/music/v0.1.0/pulse-0.wav",
+      ),
       file("package/dist/model.onnx", 10, "package/dist/model.onnx"),
       file("package/dist/model.q8.gguf", 10, "package/dist/model.q8.gguf"),
     ]),
@@ -32,12 +36,24 @@ test("a file over the limit breaks the rule, except the engine's large files", (
       file("package/dist/generated/aula.core5.wasm", 8_480_844, "package/dist/generated/aula.core5.wasm"),
       file("package/dist/generated/tagger.bin", 6_282_056, "package/dist/generated/tagger.bin"),
       file("package/dist/src-Bdy09LOw.js.map", 7_004_570, "package/dist/src-Bdy09LOw.js.map"),
-      file("package/dist/web/app/assets/phonon_tts_simd_bg-DvN6vjkD.wasm", 5_178_000, "package/dist/web/app/assets/phonon_tts_simd_bg-DvN6vjkD.wasm"),
+      file(
+        "package/dist/web/app/assets/phonon_tts_simd_bg-DvN6vjkD.wasm",
+        5_178_000,
+        "package/dist/web/app/assets/phonon_tts_simd_bg-DvN6vjkD.wasm",
+      ),
       file("package/dist/small.js", MAX_BYTES, "package/dist/small.js"),
     ]),
   ).toEqual([]);
   // Phonon's builds without SIMD are not shipped: no page loads them.
-  expect(packProblems([file("package/dist/web/app/assets/phonon_tts_bg-CfLDEriB.wasm", 5_197_250, "package/dist/web/app/assets/phonon_tts_bg-CfLDEriB.wasm")])).toHaveLength(1);
+  expect(
+    packProblems([
+      file(
+        "package/dist/web/app/assets/phonon_tts_bg-CfLDEriB.wasm",
+        5_197_250,
+        "package/dist/web/app/assets/phonon_tts_bg-CfLDEriB.wasm",
+      ),
+    ]),
+  ).toHaveLength(1);
 });
 
 test("a file with the same bytes as another file of the package breaks the rule, at any size", () => {

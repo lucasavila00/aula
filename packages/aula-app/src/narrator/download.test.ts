@@ -24,7 +24,8 @@ test("it gives the bytes and reports the bytes that arrived, of the length of th
     sent([[1, 2], [3], [4, 5, 6]], {}),
     6,
     (received, total) => reports.push([received, total]),
-    () => (clock += 100), 100,
+    () => (clock += 100),
+    100,
   );
   expect([...bytes]).toEqual([1, 2, 3, 4, 5, 6]);
   expect(reports[0]).toEqual([0, 6]);
@@ -39,7 +40,8 @@ test("it reports at most once in the interval", async () => {
     sent([[1], [2], [3], [4]], {}),
     4,
     (received) => reports.push(received),
-    () => 0, 100,
+    () => 0,
+    100,
   );
   expect(bytes.length).toBe(4);
   expect(reports).toEqual([0, 4]);
@@ -52,7 +54,8 @@ test("the length is the pinned one, whatever the server says", async () => {
       sent([[1]], headers),
       1,
       (_, total) => totals.push(total),
-      () => 0, 100,
+      () => 0,
+      100,
     );
     expect(totals.every((total) => total === 1)).toBe(true);
   }
