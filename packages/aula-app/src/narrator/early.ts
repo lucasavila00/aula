@@ -26,7 +26,10 @@ import { ISOLATION_ERROR, ISOLATION_FAIL_MARK, registerIsolation } from "../isol
  * app's error handler the same way, and shows the error screen (#1315). */
 export function voiceScript(path: string, pathPt?: string): string {
   // The language of the root (in the hosts element, #1429) picks the host and the path: the
-  // English weights by default, the pt-BR ones for a pt-BR root.
+  // English weights by default, the pt-BR ones for a pt-BR root. This pre-paint read cannot
+  // import the app's Beff parsers and decides only where the early download starts: the app
+  // re-validates the same element with `Parsers.Hosts` in `pageHosts` (src/hosts.ts) before it
+  // uses any host or language, and a malformed element fails there at page load.
   const hosts = `JSON.parse(document.getElementById(${JSON.stringify(HOSTS_ID)}).textContent)`;
   const host =
     pathPt === undefined

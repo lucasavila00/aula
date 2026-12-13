@@ -9,9 +9,9 @@
 import type { Readable } from "@tanstack/store";
 
 import type { Voice } from "@beff/aula-core";
-import type { Diagnostic } from "@beff/aula-core/text";
 import type { Subtitle, TimelineChapter, Video } from "@beff/aula-video";
 
+import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Transcribed } from "./player.ts";
 import type { Slides } from "./slides.ts";
 import type { Stills } from "./stills.ts";
@@ -34,8 +34,9 @@ export interface SideState {
   videos: readonly Video[] | null;
   /** The chosen video: the player plays it, and the title block names it. */
   chosen: string | null;
-  /** The error that shows under the title block, with the text of each diagnostic. */
-  error: { message: string; diagnostics: readonly Diagnostic[] } | null;
+  /** The error that shows under the title block, with the text of each diagnostic (the build
+   * worker's `shown` diagnostics). */
+  error: { message: string; diagnostics: readonly ShownDiagnostic[] } | null;
   /** The chapters of the chosen video and its length. */
   chapters: readonly TimelineChapter[];
   duration: number;

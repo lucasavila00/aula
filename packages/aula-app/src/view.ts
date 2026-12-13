@@ -13,7 +13,8 @@
 import { createStore } from "@tanstack/store";
 
 import { sceneInfo } from "@beff/aula-core/sampler";
-import type { Diagnostic } from "@beff/aula-core/text";
+
+import type { ShownDiagnostic } from "./build/protocol.ts";
 
 import { NARRATORS, NOTICE_BAND_SHARE, type Voice } from "@beff/aula-core";
 import {
@@ -836,7 +837,7 @@ export class Page implements View {
   }
 
   /** Shows `message`, and the text of each diagnostic under it. */
-  fail(message: string, diagnostics: readonly Diagnostic[] = []): void {
+  fail(message: string, diagnostics: readonly ShownDiagnostic[] = []): void {
     this.publish({ error: { message, diagnostics } });
     this.onSettled();
   }
