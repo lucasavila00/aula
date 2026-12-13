@@ -1,0 +1,5 @@
+{
+  "parser": "./src/parsers.ts",
+  "outputDir": "./generated",
+  "numberFormats": [{ "name": "count" }]
+}

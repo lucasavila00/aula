@@ -4,6 +4,7 @@ import { AulaVideo, AulaSeries, say } from "@beff/aula-core";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import {
+  declaredModulesOf,
   draftSkipMessage,
   listedProjects,
   loadBuiltVideos,
@@ -159,6 +160,84 @@ describe("loadBuiltVideos", () => {
         },
       ],
     });
+  });
+});
+
+describe("declaredModulesOf", () => {
+  const record = {
+    file: "aula.json",
+    entry: "./main.ts",
+    theme: "./theme.ts",
+    entryPath: "main.ts",
+    themePath: "theme.ts",
+    language: "en",
+  };
+
+  test("none without __aulaJson, and the record as written with one", () => {
+    expect(declaredModulesOf({ default: [] })).toBeUndefined();
+    expect(declaredModulesOf({ __aulaJson: record })).toEqual({
+      file: "aula.json",
+      entryWritten: "./main.ts",
+      themeWritten: "./theme.ts",
+      entryPath: "main.ts",
+      themePath: "theme.ts",
+      language: "en",
+    });
+    expect(declaredModulesOf({ __aulaJson: { ...record, language: "pt-BR" } })).toEqual({
+      file: "aula.json",
+      entryWritten: "./main.ts",
+      themeWritten: "./theme.ts",
+      entryPath: "main.ts",
+      themePath: "theme.ts",
+      language: "pt-BR",
+    });
+  });
+
+  test("a record that does not parse throws, naming __aulaJson and each failure", () => {
+    expect(() => declaredModulesOf({ __aulaJson: { ...record, entryPath: 3 } })).toThrow(
+      "the bundle's __aulaJson does not have its format: (entryPath) expected string, received: 3",
+    );
+    expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
+      "the bundle's __aulaJson does not have its format:",
+    );
+    expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
+      "(file) expected string, received: undefined",
+    );
+    expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
+      '(language) expected one of "en", "pt-BR", received: undefined',
+    );
+    expect(() => declaredModulesOf({ __aulaJson: { ...record, language: "en-GB" } })).toThrow(
+      '(language) expected one of "en", "pt-BR", received: "en-GB"',
+    );
+    expect(() => declaredModulesOf({ __aulaJson: "aula.json" })).toThrow(
+      'the bundle\'s __aulaJson does not have its format: expected object, received: "aula.json"',
+    );
+  });
+
+  test("loadBuiltVideos throws the bundle's __aulaJson fault", async () => {
+    const bundle: WorkspaceBundle = {
+      name: "course",
+      code: "",
+      map: '{"version":3,"sources":[],"mappings":""}',
+    };
+    await expect(
+      loadBuiltVideos(
+        bundle,
+        workspaceHost(() => []),
+        {
+          load: () =>
+            Promise.resolve({
+              url: "blob:bundle",
+              exports: {
+                default: AulaVideo({ id: "intro", music: false, title: say`Intro`, chapters: [] }),
+                __aulaJson: { ...record, themePath: 3 },
+              },
+            }),
+        },
+        PROVIDED_IMPORTS,
+        recommendedVoice,
+      ),
+    ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
   });
 });
 

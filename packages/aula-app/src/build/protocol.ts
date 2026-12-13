@@ -12,18 +12,17 @@ import type { BuildState, BuiltChapter, Place, Tuning, Video, VoiceChoice } from
 
 /** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula-core/text` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
- * page shows it (`diagnosticText`). */
-type ShownDiagnostic = Diagnostic & { text: string };
+ * page shows it (`diagnosticText`). Every diagnostic the page shows comes from `shown` in the
+ * same run, so it is read as this type. */
+export type ShownDiagnostic = Diagnostic & { text: string };
 
 /** `diagnostics` with their texts, in the build worker. */
 export const shown = (diagnostics: readonly Diagnostic[]): ShownDiagnostic[] =>
   diagnostics.map((diagnostic) => ({ ...diagnostic, text: renderDiagnostic(diagnostic) }));
 
 /** The text of a diagnostic that the build worker gave (`shown`), in the page. */
-export function diagnosticText(diagnostic: Diagnostic): string {
-  const text: unknown = Reflect.get(diagnostic, "text");
-  if (typeof text !== "string") throw new Error(`a diagnostic with no text: ${diagnostic.message}`);
-  return text;
+export function diagnosticText(diagnostic: ShownDiagnostic): string {
+  return diagnostic.text;
 }
 
 /** A question of the build worker about the workspace: its prebuilt bundle, or the bytes of a
@@ -104,8 +103,9 @@ export interface ChapterSlidesMeta {
 }
 
 /** The state of a build without its chapters (they come apart, only when they change) and without
- * its timing warnings (`aula check` and `aula preview` print those; the player does not show them). */
-type StateMessage = Omit<BuildState, "chapters" | "warnings">;
+ * its timing warnings (`aula check` and `aula preview` print those; the player does not show them).
+ * Its `errors` are the worker's `shown` diagnostics, with their texts. */
+type StateMessage = Omit<BuildState, "chapters" | "warnings" | "errors"> & { errors: ShownDiagnostic[] };
 
 /** A new state of a chapter as it goes to the page: its scene when it is new, and its audio when it
  * is new. The page keeps the rest. */
@@ -122,7 +122,7 @@ export type LoadStage = "engine" | "project";
 
 /** Build worker to page. */
 export type FromBuild =
-  | { kind: "listed"; id: number; videos: Either<Diagnostic[], Video[]> }
+  | { kind: "listed"; id: number; videos: Either<ShownDiagnostic[], Video[]> }
   /** The new state of the build of watch `watch`: its `count` chapters, and each chapter that
    * changed by its index (undefined: not drawn). The build posts each animation one time and each
    * audio one time, and transfers the samples. */

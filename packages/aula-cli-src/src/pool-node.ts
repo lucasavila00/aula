@@ -69,21 +69,10 @@ export function nodeTask<F extends (capabilities: TaskCapabilities, arg: never) 
   return taskRef<F>(module, name);
 }
 
-/** True when `value` is a message of a worker. */
-function isWorkerMessage(value: unknown): value is WorkerMessage {
-  if (typeof value !== "object" || value === null) return false;
-  const kind: unknown = Reflect.get(value, "kind");
-  if (kind === "ready") return true;
-  const id: unknown = Reflect.get(value, "id");
-  const memory: unknown = Reflect.get(value, "memory");
-  if (typeof id !== "number" || typeof memory !== "number") return false;
-  if (kind === "fail") return typeof Reflect.get(value, "message") === "string";
-  return kind === "result";
-}
-
-/** True in a worker thread of the pool: its `workerData` has `POOL_WORKER_MARK`. */
-function isPoolWorker(data: unknown): boolean {
-  return typeof data === "object" && data !== null && Reflect.get(data, POOL_WORKER_MARK) === true;
+/** The `workerData` that `nodePool` starts a worker with, written in this process in the
+ * same run: the pool reads it as this type, with no check. */
+interface PoolWorkerData {
+  readonly [POOL_WORKER_MARK]?: boolean;
 }
 
 /** The pool of this process: at most `size` worker threads (`poolSize` in the CLI), each one only
@@ -96,6 +85,7 @@ export function nodePool(
   entry: URL = POOL_WORKER,
   cores?: number,
 ): Pool {
+  const data: PoolWorkerData | undefined = workerData;
   return createPool(
     {
       start(listener) {
@@ -116,9 +106,18 @@ export function nodePool(
         };
         worker.stdout.on("data", lines);
         worker.stderr.on("data", lines);
-        worker.on("message", (message: unknown) => {
-          if (isWorkerMessage(message)) listener.message(message);
-          else listener.bad(JSON.stringify(message));
+        // The worker is aula's own (`pool-worker.ts`, this run): its messages are read as
+        // their type, as the browser transport reads them (`pool/messages.ts` of aula-app).
+        worker.on("message", (message: WorkerMessage) => {
+          switch (message.kind) {
+            case "ready":
+            case "result":
+            case "fail":
+              listener.message(message);
+              return;
+            default:
+              listener.bad(JSON.stringify(message));
+          }
         });
         worker.on("messageerror", (error: Error) => listener.bad(error.message));
         // An error that the thread did not catch: it ends with exit code 1, after this.
@@ -135,7 +134,7 @@ export function nodePool(
       size: Math.max(1, size),
       cores,
       recycleAt: MEMORY_CAP,
-      inWorker: isPoolWorker(workerData),
+      inWorker: data?.[POOL_WORKER_MARK] === true,
       log: (line) => capabilities.log.err(line),
       memory: { free: () => capabilities.freeMemory(), worker: WORKER_MEMORY, after: capabilities.timer },
     },
